@@ -42,6 +42,19 @@ describe('rows from a seam', () => {
 		}
 	});
 
+	it('joins a first file too narrow for a row of its own to the row under it', () => {
+		const wide = files(0, 5).map((one) => ({ ...one, width: 16, height: 9 }));
+		const { rows, skipped } = lay(wide, 3, true, true);
+		expect(skipped).toBe(0);
+		expect(ids(rows)).toEqual([
+			['a0', 'a1', 'a2'],
+			['a3', 'a4']
+		]);
+		expect(rows[0].height).toBeLessThan(rows[1].height);
+		const across = rows[0].tiles.reduce((sum, tile) => sum + tile.width, 0);
+		expect(across + 2 * SHAPE.gutter).toBe(SHAPE.containerWidth);
+	});
+
 	it('is the ordinary layout with no files before the seam', () => {
 		expect(lay(files(0, 60), 0, true, true).rows).toEqual(justify(files(0, 60), SHAPE));
 	});

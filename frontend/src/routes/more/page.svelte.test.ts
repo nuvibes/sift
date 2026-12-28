@@ -4,13 +4,16 @@ import { flushSync, mount, unmount } from 'svelte';
 
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { SETTINGS_SECTIONS } from '$lib/settings-ui/sections';
+import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
+import { noServerAt } from '../../test-setup';
+
+/* The messages row counts on its way up. */
+noServerAt('/api/messages/unread');
 
 const mocks = vi.hoisted(() => ({
 	admin: true,
 	openSettingsInstead: vi.fn((event: MouseEvent) => event.preventDefault()),
-	signOut: vi.fn(async () => undefined),
-	offered: false,
-	ask: vi.fn(async () => undefined)
+	signOut: vi.fn(async () => undefined)
 }));
 
 vi.mock('$lib/shell/session.svelte', () => ({
@@ -26,14 +29,6 @@ vi.mock('$lib/shell/session.svelte', () => ({
 vi.mock('$lib/settings-ui/settings-view', () => ({
 	openSettingsInstead: mocks.openSettingsInstead
 }));
-vi.mock('$lib/shell/install.svelte', () => ({
-	install: {
-		get offered() {
-			return mocks.offered;
-		},
-		ask: mocks.ask
-	}
-}));
 vi.mock('$lib/shell/sign-out', () => ({ signOut: mocks.signOut }));
 
 const Page = (await import('./+page.svelte')).default;
@@ -46,7 +41,8 @@ afterEach(() => {
 	drawn = undefined;
 	host?.remove();
 	phoneWidth.yes = false;
-	mocks.offered = false;
+	vault.loaded = vault.unlocked = vault.pinSet = false;
+	vi.restoreAllMocks();
 	vi.clearAllMocks();
 });
 
@@ -68,6 +64,16 @@ function sections(page: HTMLElement): string[] {
 describe('the More list', () => {
 	it('lists every section of Settings for an admin, in the order Settings does', () => {
 		expect(sections(open(true))).toEqual(SETTINGS_SECTIONS.map((one) => `/settings/${one.id}`));
+	});
+
+	it("leaves a phone's list without the keys, and names Downloads apart from its tab", () => {
+		phoneWidth.yes = true;
+		const page = open(true);
+		expect(sections(page)).toEqual(
+			SETTINGS_SECTIONS.filter((one) => one.id !== 'shortcuts').map((one) => `/settings/${one.id}`)
+		);
+		const downloads = page.querySelector('a[href="/settings/downloads"] .name');
+		expect(downloads?.textContent).toBe('Download settings');
 	});
 
 	it('offers a guest only the sections a guest can open', () => {
@@ -124,31 +130,43 @@ describe('the More list', () => {
 	});
 });
 
-describe('the Install Sift row', () => {
-	const install = (page: HTMLElement) =>
-		[...page.querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Install');
+describe("what a phone's top bar does not hold", () => {
+	const words = (page: HTMLElement) =>
+		[...page.querySelectorAll('button')].map((one) => one.textContent?.trim() ?? '');
 
-	it('stands above every section on a phone, and makes the offer the browser gave', () => {
+	it('is Messages, first on the page, and nothing on a wide window', () => {
 		phoneWidth.yes = true;
-		mocks.offered = true;
-		const page = open(false);
-
-		expect(page.textContent).toContain('Install Sift');
-		const after = install(page)!.compareDocumentPosition(page.querySelector('a.go')!);
-		expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-		install(page)!.click();
-
-		expect(mocks.ask).toHaveBeenCalledOnce();
-	});
-
-	it('is not drawn without an offer, nor on a wide window', () => {
-		phoneWidth.yes = true;
-		expect(install(open(true))).toBeUndefined();
+		vault.loaded = true;
+		const first = open(false).querySelector('.section-stack button');
+		expect(first?.getAttribute('aria-label')).toBe('Messages');
 		unmount(drawn!);
 		host?.remove();
 
 		phoneWidth.yes = false;
-		mocks.offered = true;
-		expect(install(open(true))).toBeUndefined();
+		const wide = open(false);
+		expect(wide.querySelector('button[aria-label="Messages"]')).toBeNull();
+		expect(words(wide).join(' ')).not.toContain('Hidden');
+	});
+
+	it('is Hidden, in the words of the press the desk has', () => {
+		phoneWidth.yes = true;
+		expect(words(open(true)).join(' '), 'drawn before its state is known').not.toContain('Hidden');
+
+		vault.loaded = true;
+		flushSync();
+		expect(words(host!).join(' ')).toContain('Set a PIN to use Hidden');
+		vault.pinSet = true;
+		flushSync();
+		const ask = vi.spyOn(vaultPrompt, 'ask').mockImplementation(() => undefined);
+		const press = (say: string) =>
+			[...host!.querySelectorAll('button')].find((one) => one.textContent?.includes(say))!.click();
+		press('Unlock Hidden (PIN)');
+		expect(ask).toHaveBeenCalledOnce();
+
+		vault.unlocked = true;
+		flushSync();
+		const lock = vi.spyOn(vault, 'lock').mockResolvedValue(true);
+		press('Lock Hidden');
+		expect(lock).toHaveBeenCalledOnce();
 	});
 });

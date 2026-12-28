@@ -8,6 +8,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn(), preloadCode: vi.fn(async () =
 
 import { preloadCode } from '$app/navigation';
 import AuthCard from './AuthCard.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { api, ApiError } from '$lib/api/client';
 
 let host: HTMLElement;
@@ -15,6 +16,7 @@ let mounted: Record<string, unknown> | null = null;
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	phoneWidth.yes = false;
 	if (mounted) void unmount(mounted);
 	mounted = null;
 	host?.remove();
@@ -212,5 +214,57 @@ describe('a sign-in the server refuses', () => {
 				'Incorrect username or password.'
 			);
 		});
+	});
+});
+
+describe('a refusal on a phone', () => {
+	const fill = (where: HTMLElement, values: Record<string, string>) => {
+		for (const [name, value] of Object.entries(values)) {
+			const box = where.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+			box.value = value;
+			box.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+		where
+			.querySelector('form')!
+			.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+	};
+	/** The sentence under a box, and that the box is marked and has the focus. */
+	const under = async (where: HTMLElement, name: string, said: string) => {
+		await vi.waitFor(() => {
+			flushSync();
+			const box = where.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+			expect(box.closest('.field')?.querySelector('[role="alert"]')?.textContent).toBe(said);
+			expect(box.getAttribute('aria-invalid')).toBe('true');
+			expect(document.activeElement).toBe(box);
+		});
+		expect(where.querySelector('.problem')?.textContent ?? '').not.toContain(said);
+	};
+
+	it('stands under the box it is about', async () => {
+		phoneWidth.yes = true;
+		const post = vi.spyOn(api, 'post');
+		const where = render('setup');
+		fill(where, { username: 'kate', password: 'one', confirmation: 'two' });
+		await under(where, 'confirmation', "The two passwords don't match.");
+
+		post.mockRejectedValue(new ApiError(422, 'No.', 'Add a symbol.'));
+		fill(where, { confirmation: 'one' });
+		await under(where, 'password', 'Add a symbol.');
+	});
+
+	it('stands under the password for a refused sign-in, and by itself for a fault of no box', async () => {
+		phoneWidth.yes = true;
+		const post = vi.spyOn(api, 'post').mockRejectedValue(new ApiError(401, 'No.'));
+		const where = render('login');
+		fill(where, { username: 'kate', password: 'one' });
+		await under(where, 'password', 'Incorrect username or password.');
+
+		post.mockRejectedValue(new Error('offline'));
+		fill(where, {});
+		await vi.waitFor(() => {
+			flushSync();
+			expect(where.querySelector('.problem')?.textContent).toContain("Sift couldn't be reached.");
+		});
+		expect(where.querySelector('.field [role="alert"]')).toBeNull();
 	});
 });

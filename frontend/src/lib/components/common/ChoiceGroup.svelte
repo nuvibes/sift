@@ -6,7 +6,7 @@
 		category: 'control',
 		role: 'one of a few choices, picked like radio buttons: the group the cards sit in',
 		basis: 'bits-ui:RadioGroup',
-		states: ['grid', 'column']
+		states: ['grid', 'column', 'swatches']
 	} satisfies DesignEntry;
 </script>
 
@@ -22,8 +22,8 @@
 		onchange?: (value: string) => void;
 		/** Names the group for a screen reader: "Background", "What to do with these files". */
 		label: string;
-		/** Cards in a wrapping grid (the default), or stacked in one column. */
-		layout?: 'grid' | 'column';
+		/** Cards in a wrapping grid (the default), stacked in one column, or small in one row. */
+		layout?: 'grid' | 'column' | 'swatches';
 		disabled?: boolean;
 		children: Snippet;
 	}
@@ -60,6 +60,13 @@
 
 	.choices.grid {
 		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	}
+
+	.choices.swatches {
+		--choice-pad: var(--space-1);
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+		gap: var(--space-2);
 	}
 
 	/* No card left on a row of its own: four are one row where the group is wide (the share turns

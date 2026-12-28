@@ -979,7 +979,9 @@
 	/* Docked at a phone's width: the bar the width of the screen less its gutter, on top of the tabs
 	   by the one height they are drawn at, above the home indicator and a page's footer. */
 	.mini.docked {
-		inset-block-end: calc(var(--tab-bar-height) + var(--safe-bottom) + var(--space-2));
+		inset-block-end: calc(
+			var(--tab-bar-height) + var(--safe-bottom) + var(--space-2) + var(--foot-under-player, 0px)
+		);
 		inset-inline: calc(var(--space-2) + var(--safe-left)) calc(var(--space-2) + var(--safe-right));
 		inline-size: auto;
 		translate: none;
@@ -1001,7 +1003,8 @@
 
 	:global(:root:has(.frame > .frame-footer)) .mini.docked {
 		inset-block-end: calc(
-			var(--tab-bar-height) + var(--safe-bottom) + var(--page-footer-height) + var(--space-2)
+			var(--tab-bar-height) + var(--safe-bottom) + var(--page-footer-height) + var(--space-2) +
+				var(--foot-under-player, 0px)
 		);
 	}
 

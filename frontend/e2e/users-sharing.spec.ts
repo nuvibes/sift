@@ -204,27 +204,46 @@ test('a sharing list that scrolls stops short of the note under it, and its bar 
 	const person = await aPerson(page);
 	const panel = page.locator('.share-sheet');
 
-	for (const size of [
-		{ width: 1524, height: 860 },
-		{ width: 393, height: 850 }
+	/* A phone's rows scroll with the whole sheet, over its buttons, and its help is folded away. */
+	for (const { list, under, answers, ...size } of [
+		{
+			width: 1524,
+			height: 860,
+			list: '.rows-box .scroll-root',
+			under: '.rows-box ~ .note',
+			answers: '.choices button'
+		},
+		{
+			width: 393,
+			height: 480,
+			list: '.sheet-scroll .scroll-root',
+			under: '.sheet-foot',
+			answers: '.segments button'
+		}
 	]) {
 		await page.setViewportSize(size);
 		await page.goto(`/people/${person}`);
 		await openSharing(page);
 		await expect(panel.locator('.scroll-bar.vertical[data-state="visible"]')).toBeVisible();
 		await settled(panel);
-		const room = await panel.evaluate((node) => {
-			const box = (one: Element) => one.getBoundingClientRect();
-			const list = node.querySelector('.rows-box .scroll-root')!;
-			const buttons = [...list.querySelectorAll('.choices button')];
-			return {
-				under: box(node.querySelector('.rows-box ~ .note')!).top - box(list).bottom,
-				beside:
-					box(list.querySelector('.scroll-bar')!).left -
-					Math.max(...buttons.map((one) => box(one).right))
-			};
-		});
-		expect(room.under, `the list runs into the note at ${size.width}`).toBeGreaterThanOrEqual(12);
+		const room = await panel.evaluate(
+			(node, at) => {
+				const box = (one: Element) => one.getBoundingClientRect();
+				const rows = node.querySelector(at.list)!;
+				const presses = [...rows.querySelectorAll(at.answers)];
+				return {
+					under: box(node.querySelector(at.under)!).top - box(rows).bottom,
+					beside:
+						box(rows.querySelector('.scroll-bar')!).left -
+						Math.max(...presses.map((one) => box(one).right))
+				};
+			},
+			{ list, under, answers }
+		);
+		expect(
+			room.under,
+			`the list runs into what is under it at ${size.width}`
+		).toBeGreaterThanOrEqual(12);
 		expect(room.beside, `the bar covers a button at ${size.width}`).toBeGreaterThanOrEqual(0);
 	}
 });

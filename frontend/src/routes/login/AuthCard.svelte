@@ -13,6 +13,7 @@
 		Problem,
 		TextInput
 	} from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { bridge } from '$lib/bridge';
 	import { api, ApiError } from '$lib/api/client';
 	import { session, type Viewer } from '$lib/shell/session.svelte';
@@ -34,6 +35,10 @@
 	let codeAsked = $state(false);
 	let code = $state('');
 	let error = $state<string | null>(null);
+	/* The box a refusal is about, by its name: on a phone the sentence stands under that box. */
+	type Box = 'password' | 'confirmation' | 'code';
+	let about = $state<Box | null>(null);
+	const under = (box: Box) => (phoneWidth.yes && about === box ? (error ?? undefined) : undefined);
 	let busy = $state(false);
 
 	/* Where an accepted form lands: its code is fetched while the form is filled in, not after. */
@@ -76,12 +81,22 @@
 		return caught.message;
 	}
 
+	/* On a phone the box and the words under it can be off the screen, so the box takes the focus. */
+	async function showBox(): Promise<void> {
+		if (!phoneWidth.yes || about === null) return;
+		await tick();
+		document.querySelector<HTMLInputElement>(`input[name="${about}"]`)?.focus();
+	}
+
 	async function submit(event: Event) {
 		event.preventDefault();
 		error = null;
+		about = null;
 
 		if (mode === 'setup' && password !== confirmation) {
 			error = "The two passwords don't match.";
+			about = 'confirmation';
+			await showBox();
 			return;
 		}
 
@@ -97,10 +112,13 @@
 			if (caught instanceof ApiError && caught.codeAsked && mode === 'login') {
 				/* The first ask is the field appearing; a code refused says so. */
 				error = codeAsked || caught.status === 429 ? (caught.detail ?? caught.message) : null;
+				about = 'code';
 				codeAsked = true;
 				code = '';
 			} else {
 				error = refusal(caught);
+				const refused = mode === 'setup' ? 422 : 401;
+				about = caught instanceof ApiError && caught.status === refused ? 'password' : null;
 			}
 		} finally {
 			busy = false;
@@ -109,7 +127,7 @@
 			/* `autofocus` gives way to the field the form was sent from. */
 			await tick();
 			document.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
-		}
+		} else await showBox();
 		/* WHAT WAS TYPED IS KEPT WHEN THE ATTEMPT FAILED. */
 	}
 </script>
@@ -117,7 +135,7 @@
 <!-- The heading is DRAWN on the setup side only. "Sign in" over two fields and a button reading
      "Sign in" is the same word twice; "Create your Sift admin account" says what the button
      cannot. It is still the page's h1 either way. See `drawHeading`. -->
-<DoorCard {heading} drawHeading={mode === 'setup'} centred onsubmit={submit}>
+<DoorCard {heading} drawHeading={mode === 'setup'} centred pinned onsubmit={submit}>
 	<Field label="Username">
 		{#snippet control({ id, describedBy })}
 			<TextInput
@@ -135,11 +153,12 @@
 		{/snippet}
 	</Field>
 
-	<Field label="Password">
-		{#snippet control({ id, describedBy })}
+	<Field label="Password" error={under('password')}>
+		{#snippet control({ id, describedBy, invalid })}
 			<PasswordInput
 				{id}
 				{describedBy}
+				{invalid}
 				name="password"
 				bind:value={password}
 				autocomplete={mode === 'setup' ? 'new-password' : 'current-password'}
@@ -149,7 +168,11 @@
 
 	{#if codeAsked}
 		<!-- Letters too: a backup code is typed here as well, so `numeric` is a keyboard hint only. -->
-		<Field label="Code" help="From your authenticator app, or one of your backup codes.">
+		<Field
+			label="Code"
+			help="From your authenticator app, or one of your backup codes."
+			error={under('code')}
+		>
 			{#snippet control({ id, describedBy, invalid })}
 				<TextInput
 					{id}
@@ -175,11 +198,12 @@
 		     something nobody can change from here. -->
 		<PasswordStrength {password} />
 
-		<Field label="Password again">
-			{#snippet control({ id, describedBy })}
+		<Field label="Password again" error={under('confirmation')}>
+			{#snippet control({ id, describedBy, invalid })}
 				<PasswordInput
 					{id}
 					{describedBy}
+					{invalid}
 					name="confirmation"
 					bind:value={confirmation}
 					autocomplete="new-password"
@@ -200,7 +224,7 @@
 	<!-- The form's answer, in the one shape every screen says a refusal in, announced, because
 	     somebody using a screen reader has no other way to know the form came back with something
 	     to say. -->
-	<Problem message={error} />
+	<Problem message={about !== null && under(about) ? null : error} />
 
 	<!-- Busy the way every button is busy: the spinner beside the same words, which stay, because
 	     "what did I just press" is the question a spinner alone cannot answer. As wide as the fields

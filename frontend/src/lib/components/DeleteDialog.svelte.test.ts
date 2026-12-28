@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import { forgetDeleteConfirmation } from '$lib/shell/remembered.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import DeleteDialog from './DeleteDialog.svelte';
 import { fileVerbs, type FileVerbHandlers } from '$lib/grid/verbs';
 
@@ -23,6 +24,7 @@ afterEach(() => {
 	// Whatever a test taught this browser about skipping the second question, forgotten: the flag
 	// outlives a component, so one test's tick would otherwise be the next test's starting state.
 	forgetDeleteConfirmation();
+	phoneWidth.yes = false;
 	host?.remove();
 	// The dialog is portalled to the end of the document, so removing the host leaves it behind,
 	// and the next test's queries would then find the previous test's markup.
@@ -261,6 +263,27 @@ describe('when deleting from disk is not possible here', () => {
  * cards stay, because that is where the choice between "out of Sift" and "off the disk" is made and
  * it is the one that stops a tidy-up deleting files. What may be agreed away is the restatement.
  */
+describe("on a phone's sheet", () => {
+	const sentences = () =>
+		[...document.querySelectorAll('.consequence')].map((one) => one.textContent?.trim());
+
+	it('leaves the safe answer to its card, and says what deleting from disk does', () => {
+		phoneWidth.yes = true;
+		open();
+		expect(sentences()).toEqual([]);
+		expect(text()).toContain('Your file stays on disk, and scans skip the file');
+		tier('Delete from disk').click();
+		flushSync();
+		expect(sentences()).toHaveLength(1);
+		expect(sentences()[0]).toContain('Nothing goes to the Recycle Bin');
+	});
+
+	it('keeps the sentence on a wide window', () => {
+		open();
+		expect(sentences()[0]).toContain('later scans skip it');
+	});
+});
+
 describe('the second question', () => {
 	/** The tick row on the permanent-delete dialog. */
 	function dontAskAgain(): HTMLElement {

@@ -32,6 +32,8 @@
 		explain?: string | null;
 		/** Centre the whole stack: signing in, setting up, an invite and the lock screen. */
 		centred?: boolean;
+		/** On a phone at the top of the screen, its submit kept over the keyboard: a form of passwords. */
+		pinned?: boolean;
 		children: Snippet;
 		/** Wraps the contents. A form when the screen submits one; a plain box when it does not. */
 		onsubmit?: (event: SubmitEvent) => void;
@@ -46,11 +48,12 @@
 		onsubmit,
 		drawHeading = true,
 		centred = false,
+		pinned = false,
 		element = $bindable(null)
 	}: Props = $props();
 </script>
 
-<main class="page">
+<main class="page" class:pinned>
 	{#if onsubmit}
 		<form class="card" class:centred bind:this={element} {onsubmit}>
 			{@render inside()}
@@ -140,6 +143,25 @@
 	.centred :global(.note) {
 		justify-content: center;
 		text-align: start;
+	}
+
+	/* The window gives way to the keyboard, so the foot of the window is the top of the keyboard. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.page.pinned {
+			align-items: start;
+			padding-block-start: calc(var(--window-chrome) + var(--safe-top) + var(--space-4));
+		}
+
+		.pinned > .card > :global(button[type='submit']) {
+			position: sticky;
+			z-index: 1;
+			inset-block-end: calc(var(--space-4) + var(--safe-bottom));
+		}
+
+		/* A box brought into view stops above that button, with room for the words under it. */
+		.pinned > .card :global(input) {
+			scroll-margin-block-end: calc(2 * var(--touch-target) + var(--space-8));
+		}
 	}
 
 	.explain {

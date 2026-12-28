@@ -36,6 +36,9 @@
 		leaves: (row: Row) => boolean;
 		/** Act on the row that was drawn. */
 		onchoose: (row: Row) => void;
+		/** Put the thing a row names in the search as a filter. A phone's, whose rows offer it beside
+		 *  opening the thing, and say a filter by its name with no syntax to type. */
+		onfilter?: (row: Row) => void;
 		onremoverecent: (event: Event, remembered: Remembered) => void;
 		onclearrecent: (event: Event) => void;
 		/** As wide as its rows, past the field's edges where it must, rather than the field's width. */
@@ -47,6 +50,7 @@
 		typing,
 		leaves,
 		onchoose,
+		onfilter,
 		onremoverecent,
 		onclearrecent,
 		wide = false
@@ -88,6 +92,12 @@
 		recent: 'Recent'
 	};
 
+	/** The value a press beside the row would filter by, or null where it has none to offer. */
+	function filtersBy(row: Row): string | null {
+		if (!onfilter || row.kind !== 'match' || row.match.field == null || !leaves(row)) return null;
+		return row.match.value;
+	}
+
 	function headingAt(index: number): string | null {
 		const rows = searchBox.rows;
 		const row = rows[index];
@@ -126,7 +136,8 @@
 								{/if}
 							</li>
 						{/if}
-						<li class:recent={row.kind === 'recent'}>
+						{@const value = filtersBy(row)}
+						<li class:recent={row.kind === 'recent' || value !== null}>
 							<!-- tabindex=-1: focus stays on the input, the combobox pattern. -->
 							<button
 								type="button"
@@ -148,7 +159,10 @@
 									<Icon name={kind.icon} size={16} label={kind.name} />
 								</Tooltip>
 
-								{#if row.kind === 'filter'}
+								{#if row.kind === 'filter' && onfilter}
+									<span class="named">{@render marked(row.filter.label)}</span>
+									<span class="value hint">{row.filter.set_from ?? row.filter.hint}</span>
+								{:else if row.kind === 'filter'}
 									<!-- The label first (whatever put the row on the list), the hint unmarked, and the
 								     example carrying the token, the short thing to type. -->
 									<span class="token">{@render marked(row.filter.label)}</span>
@@ -188,6 +202,22 @@
 								{/if}
 							</button>
 							<!-- A sibling of the row: a button inside a button is markup browsers take apart. -->
+							{#if value !== null}
+								<span class="remove">
+									<Tooltip label="Filter by this">
+										<Button
+											tone="ghost"
+											icon="filter_alt"
+											tabindex={-1}
+											aria-label="Filter by {value}"
+											onmousedown={(event: MouseEvent) => {
+												event.preventDefault();
+												onfilter?.(row);
+											}}
+										/>
+									</Tooltip>
+								</span>
+							{/if}
 							{#if row.kind === 'recent'}
 								{@const remembered = row.remembered}
 								<span class="remove">
@@ -307,6 +337,22 @@
 
 	.hits li > button.on .token {
 		color: inherit;
+	}
+
+	/* A finger's height on a phone, where each filter is said by its name and what it is for. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.hits li:not(.head) > button {
+			min-block-size: var(--touch-target);
+		}
+	}
+
+	.named {
+		flex: none;
+	}
+
+	.hint {
+		color: var(--sift-ink-3);
+		font: var(--text-body-sm);
 	}
 
 	/* The row that reveals more is an offer about the list: centred, only as wide as its words. */

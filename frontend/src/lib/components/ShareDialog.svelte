@@ -11,6 +11,9 @@
 	import UserManagementLink from '$lib/components/UserManagementLink.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import SharingHelp from '$lib/components/SharingHelp.svelte';
+	import SharingRows from '$lib/components/SharingRows.svelte';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { loadCounts } from '$lib/entity/related.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -38,10 +41,11 @@
 		type ShareTarget,
 		type ShareableUser,
 		type ShareableType,
+		type SharingReason,
 		type Standing,
 		type VaultSource
 	} from '$lib/library/sharing';
-	import { HIDDEN_EXPLAINS, HIDDEN_VERB, ONE_GUEST_EACH } from '$lib/library/sharing-marks';
+	import { HIDDEN_EXPLAINS, HIDDEN_VERB } from '$lib/library/sharing-marks';
 	import {
 		fetchGroupGrants,
 		fetchGroups,
@@ -100,6 +104,13 @@
 
 	/* Two lists are told apart by a heading each; guests alone need none. */
 	const sectioned = $derived(groups.length > 0 || groupsFailed);
+
+	const SAID: Record<Reading, string> = {
+		shared: 'Shared',
+		restricted: 'Restricted',
+		mixed: 'Mixed',
+		private: 'Not shared'
+	};
 
 	const nothingToDecide = $derived(!loading && !failed && guests.length === 0);
 
@@ -228,9 +239,12 @@
 	}
 
 	function chooseGroup(group: GuestGroup, word: Standing) {
+		setGroup(group, groupReading(group) === word ? 'private' : word);
+	}
+
+	function setGroup(group: GuestGroup, desired: Standing) {
 		// Nothing is chosen while the last choices are being written.
 		if (saving) return;
-		const desired: Standing = groupReading(group) === word ? 'private' : word;
 		const next = { ...groupStaged };
 		if (desired === groupReadingOf(groupRecorded, group.id)) delete next[group.id];
 		else next[group.id] = desired;
@@ -292,16 +306,7 @@
 	}
 
 	/** Restricts first; every grant that reaches the file is listed. */
-	function reasons(user: ShareableUser): {
-		effect: Effect;
-		verb: string;
-		lead: string;
-		name: string | null;
-		type: ShareableType;
-		id: string | null;
-		decides: boolean;
-		why: string;
-	}[] {
+	function reasons(user: ShareableUser): SharingReason[] {
 		const kind = targets[0]?.type ?? 'item';
 		const chosen = staged[user.id];
 		const decisive = wordToEffect(reading(user));
@@ -328,6 +333,7 @@
 						name: words.name,
 						type: source.source_type,
 						id: source.source_id,
+						here: source.here,
 						decides,
 						why: decides ? '' : beatenBy(source)
 					};
@@ -340,6 +346,7 @@
 						name: null,
 						type: kind,
 						id: null,
+						here: false,
 						decides: one.effect === decisive,
 						why:
 							one.effect === decisive
@@ -356,7 +363,10 @@
 	 */
 	function choose(user: ShareableUser, word: Standing) {
 		// Against what is recorded HERE, not the resolved answer.
-		const desired: Standing = localReading(user) === word ? 'private' : word;
+		setGuest(user, localReading(user) === word ? 'private' : word);
+	}
+
+	function setGuest(user: ShareableUser, desired: Standing) {
 		const stored = readingOf(direct, user.id);
 		// Choosing back what is recorded is not a change.
 		const next = { ...staged };
@@ -438,6 +448,75 @@
 	<UserManagementLink {changes} onleave={cancel} />
 {/snippet}
 
+{#snippet whys(word: Reading, given: SharingReason[])}
+	<!-- POSITION in the key: neither words nor names are unique. -->
+	{#each given as reason, at (`${at}:${reason.verb}${reason.lead}${reason.name ?? ''}`)}
+		{#if reason.decides}
+			<span class="reason">
+				<!--
+				Weight on the verb and the name, never a whole red line. The
+				verb the line above already says is not said again.
+				-->
+				{#if reason.verb.toLowerCase() !== word}
+					<span class="verb" data-effect={reason.effect}>{reason.verb}</span>
+				{/if}
+				{reason.lead}
+				{#if reason.name}
+					{@render named(reason.type, reason.id, reason.name)}
+				{/if}
+			</span>
+		{:else}
+			<Tooltip label={reason.why} placement="bottom">
+				<span class="reason beaten">
+					<span class="verb">{reason.verb}</span>
+					{reason.lead}
+					{#if reason.name}
+						{@render named(reason.type, reason.id, reason.name)}
+					{/if}
+				</span>
+			</Tooltip>
+		{/if}
+	{/each}
+{/snippet}
+
+{#snippet notes(user: ShareableUser)}
+	{#if user.disabled}
+		<p class="signin-off">
+			This guest's sign-in is turned off, so they see nothing until you turn on sign-in in {@render management()}.
+		</p>
+	{/if}
+	<!-- Taking off their own share while a group still gives it changes nothing
+	     they see: said under the row, with the press that does. -->
+	{#each stillThrough(user) as one (one.group_id)}
+		<p class="still">
+			<span>
+				{user.disabled
+					? `This is still shared with ${user.username}`
+					: `${user.username} still sees this`} through the group {one.name}. To stop that, remove
+				{user.username} from the group in
+				{@render management()}, or stop sharing with the whole group.
+			</span>
+			<Button onclick={() => stopSharingWith(one.group_id)}>
+				Stop sharing with {one.name}
+			</Button>
+		</p>
+	{/each}
+{/snippet}
+
+{#snippet answers()}
+	<div class="buttons">
+		<!-- ONE BUTTON when there is nothing to decide. -->
+		{#if nothingToDecide}
+			<Button tone="primary" onclick={cancel}>Close</Button>
+		{:else}
+			<Button onclick={cancel}>Cancel</Button>
+			<Button tone="primary" disabled={momentary(saving || loading)} onclick={() => void apply()}>
+				Apply{changes > 0 ? ` (${changes})` : ''}
+			</Button>
+		{/if}
+	</div>
+{/snippet}
+
 <Modal
 	bind:open
 	onOpenChange={(next) => {
@@ -449,7 +528,8 @@
 	title="Sharing"
 	description={subject}
 	sheetClass="share-sheet"
-	scrolls={false}
+	scrolls={phoneWidth.yes}
+	footer={phoneWidth.yes ? answers : undefined}
 >
 	<!--
 	What is hiding this from YOU, above the rows because it outranks them; solid where it is on this
@@ -505,6 +585,23 @@
 			You have no guests to share with yet. Add a guest in
 			{@render management()}, and the guest appears here.
 		</p>
+	{:else if phoneWidth.yes}
+		<SharingRows
+			{groups}
+			failed={groupsFailed ? { why: groupsFailure } : null}
+			{guests}
+			{saving}
+			said={SAID}
+			{groupReading}
+			{localReading}
+			{reading}
+			{reasons}
+			ongroup={setGroup}
+			onguest={setGuest}
+			{whys}
+			{notes}
+		/>
+		<SharingHelp folded {subject} several={targets.length > 1} />
 	{:else}
 		<div class="rows-box">
 			<Scroller>
@@ -518,13 +615,7 @@
 									<span class="name">{group.name}</span>
 									<span class="kind">Group of {guestsSaid(group.members)}</span>
 									<span class="standing" data-standing={held}>
-										{held === 'shared'
-											? 'Shared'
-											: held === 'restricted'
-												? 'Restricted'
-												: held === 'mixed'
-													? 'Mixed'
-													: 'Not shared'}
+										{SAID[held]}
 									</span>
 								</span>
 								<span class="choices">
@@ -574,43 +665,10 @@
 								<span class="who">
 									<span class="name">{user.username}</span>
 									<span class="standing" data-standing={word}>
-										{word === 'shared'
-											? 'Shared'
-											: word === 'restricted'
-												? 'Restricted'
-												: word === 'mixed'
-													? 'Mixed'
-													: 'Not shared'}
+										{SAID[word]}
 									</span>
 
-									<!-- POSITION in the key: neither words nor names are unique. -->
-									{#each reasons(user) as reason, at (`${at}:${reason.verb}${reason.lead}${reason.name ?? ''}`)}
-										{#if reason.decides}
-											<span class="reason">
-												<!--
-												Weight on the verb and the name, never a whole red line. The
-												verb the line above already says is not said again.
-												-->
-												{#if reason.verb.toLowerCase() !== word}
-													<span class="verb" data-effect={reason.effect}>{reason.verb}</span>
-												{/if}
-												{reason.lead}
-												{#if reason.name}
-													{@render named(reason.type, reason.id, reason.name)}
-												{/if}
-											</span>
-										{:else}
-											<Tooltip label={reason.why} placement="bottom">
-												<span class="reason beaten">
-													<span class="verb">{reason.verb}</span>
-													{reason.lead}
-													{#if reason.name}
-														{@render named(reason.type, reason.id, reason.name)}
-													{/if}
-												</span>
-											</Tooltip>
-										{/if}
-									{/each}
+									{@render whys(word, reasons(user))}
 								</span>
 
 								<span class="choices">
@@ -635,29 +693,7 @@
 										Restrict
 									</Button>
 								</span>
-								{#if user.disabled}
-									<p class="signin-off">
-										This guest's sign-in is turned off, so they see nothing until you turn on
-										sign-in in {@render management()}.
-									</p>
-								{/if}
-								<!-- Taking off their own share while a group still gives it changes nothing
-								     they see: said under the row, with the press that does. -->
-								{#each stillThrough(user) as one (one.group_id)}
-									<p class="still">
-										<span>
-											{user.disabled
-												? `This is still shared with ${user.username}`
-												: `${user.username} still sees this`} through the group {one.name}. To stop
-											that, remove
-											{user.username} from the group in
-											{@render management()}, or stop sharing with the whole group.
-										</span>
-										<Button onclick={() => stopSharingWith(one.group_id)}>
-											Stop sharing with {one.name}
-										</Button>
-									</p>
-								{/each}
+								{@render notes(user)}
 							</li>
 						{/each}
 					</ul>
@@ -665,27 +701,10 @@
 			</Scroller>
 		</div>
 
-		<p class="note">
-			A guest set to Restricted never sees {targets.length === 1 ? subject : `these ${subject}`},
-			even if you later share a folder or tag that includes {targets.length === 1 ? 'it' : 'them'}.
-		</p>
-		<p class="note">
-			To share one file from a restricted folder, take the restriction off the folder first.
-		</p>
-		<p class="note">{ONE_GUEST_EACH}</p>
+		<SharingHelp {subject} several={targets.length > 1} />
 	{/if}
 
-	<div class="buttons">
-		<!-- ONE BUTTON when there is nothing to decide. -->
-		{#if nothingToDecide}
-			<Button tone="primary" onclick={cancel}>Close</Button>
-		{:else}
-			<Button onclick={cancel}>Cancel</Button>
-			<Button tone="primary" disabled={momentary(saving || loading)} onclick={() => void apply()}>
-				Apply{changes > 0 ? ` (${changes})` : ''}
-			</Button>
-		{/if}
-	</div>
+	{#if !phoneWidth.yes}{@render answers()}{/if}
 </Modal>
 
 <style>

@@ -14,7 +14,7 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import RecapCard from '$lib/components/insights/RecapCard.svelte';
 	import Defines from '$lib/components/insights/board/Defines.svelte';
-	import { onlySays, type Tile } from '$lib/components/insights/board/tiles';
+	import { fewRows, onlySays, type Shape, type Tile } from '$lib/components/insights/board/tiles';
 	import { BOARD_WORDS } from '$lib/components/insights/words';
 
 	interface Props {
@@ -32,10 +32,14 @@
 	/* The tiles about the whole period stand on its files; a tile with pictures of its own, on them. */
 	const GROUNDED = new Set(['headline', 'viewed']);
 
-	/* On a phone a tile that only says a sentence is that sentence's height, and the period's line,
-	   which has no picture, is a short tile: a square of either is half a screen of nothing. */
+	/* On a phone a tile that only says a sentence is that sentence's height, and a square with
+	   nothing to fill it is a short tile. */
 	const quiet = (tile: Tile) => phoneWidth.yes && tile.card !== null && onlySays(tile.card);
-	const shapeOf = (tile: Tile) => (phoneWidth.yes && tile.slot === 'headline' ? '2x1' : tile.shape);
+	const shapeOf = (tile: Tile): Shape => {
+		if (!phoneWidth.yes || tile.shape !== '2x2') return tile.shape;
+		if (tile.slot === 'headline') return '2x1';
+		return tile.card !== null && fewRows(tile.card) ? '2x1' : tile.shape;
+	};
 </script>
 
 <div class="board" class:stale aria-busy={stale || tiles.some((tile) => tile.card === null)}>
@@ -226,6 +230,24 @@
 				--unit: calc((100cqi - var(--space-4)) / 2);
 				grid-row: auto;
 				block-size: calc(var(--h) * var(--unit) + (var(--h) - 1) * var(--space-4));
+			}
+
+			/* A card of words and figures, or a square of rows, is as tall as they are: its tile stops being a box they
+			   are fitted to, so nothing in it is given up for room, and its type counts in its width. */
+			.tile:has(> :global(.recap-card:not([data-design], .hidden-card))),
+			.tile[data-shape='2x2']:has(> :global([data-design='list'])) {
+				--tile-by: inline-size;
+				--tile-high: auto;
+				--tile-text-hero: var(--tile-text-hero-phone);
+				--tile-text-hero-wide: var(--tile-text-hero-phone);
+				--tile-text-hero-far: var(--tile-text-hero-phone);
+				container-type: inline-size;
+				block-size: auto;
+			}
+
+			/* A small tile's figure stands under what-counts, not beside it. */
+			.tile[data-shape='1x1']:has(:global(.defines)) > :global(.recap-card > .inside) {
+				padding-block-start: var(--space-10);
 			}
 		}
 

@@ -4,6 +4,10 @@
 
 	import { page } from '$app/state';
 	import Icon from '$lib/components/Icon.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { inbox } from '$lib/messages/inbox.svelte';
+	import UnreadBadge from '$lib/messages/UnreadBadge.svelte';
+	import { MESSAGES } from '$lib/messages/messages-words';
 	import { session } from '$lib/shell/session.svelte';
 	import { MOBILE_TABS, isTabActive } from './nav';
 
@@ -12,14 +16,31 @@
 	/* A guest is not offered a tab whose screen is an admin's, for the rail's reason: the server
 	   refuses what is behind it, and a door that will not open is worse than none. */
 	const tabs = $derived(MOBILE_TABS.filter((item) => !item.admin || session.isAdmin));
+
+	/* The messages are at the top of More, so its tab wears their count, and follows it for a phone. */
+	$effect(() => {
+		if (phoneWidth.yes) inbox.follow();
+	});
 </script>
 
 <nav class="tabs" aria-label="Main">
 	{#each tabs as item (item.href)}
 		{@const active = isTabActive(item, pathname)}
+		{@const unread = item.id === 'more' ? inbox.unread : 0}
 		<!-- Plain links: More is a screen at its own address, so Back lands on it again. -->
-		<a href={item.href} class="tab" class:active aria-current={active ? 'page' : undefined}>
-			<span class="lit"><Icon name={item.icon} filled={active} size={20} /></span>
+		<a
+			href={item.href}
+			class="tab"
+			class:active
+			aria-current={active ? 'page' : undefined}
+			aria-label={unread > 0 ? `${item.label}, ${MESSAGES.envelope(unread)}` : undefined}
+		>
+			<span class="lit">
+				<span class="glyph">
+					<Icon name={item.icon} filled={active} size={20} />
+					<span class="corner"><UnreadBadge {unread} /></span>
+				</span>
+			</span>
 			<span>{item.label}</span>
 		</a>
 	{/each}
@@ -56,6 +77,18 @@
 		font: var(--text-label);
 		/* The lit colour steps over `--dur-instant`, as a selection does everywhere. */
 		transition: color var(--dur-instant) var(--ease);
+	}
+
+	.glyph {
+		position: relative;
+		display: inline-flex;
+	}
+
+	/* Over the glyph's corner, running outward, so the glyph is still read. */
+	.corner {
+		position: absolute;
+		inset-block-end: calc(100% - var(--space-3));
+		inset-inline-start: calc(100% - var(--space-2));
 	}
 
 	/* On its side a phone has the width: the word stands beside its glyph. */

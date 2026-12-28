@@ -8,6 +8,7 @@
 	import { onDestroy } from 'svelte';
 
 	import { Pressable, Tooltip } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { copyText } from '$lib/shell/clipboard';
 	import { toasts } from '$lib/shell/toasts.svelte';
 
@@ -42,7 +43,8 @@
 	});
 </script>
 
-<Tooltip label={copied ? 'Copied' : 'Copy'} staysOnPress {shrinks}>
+<!-- A finger opens no tooltip, so on a phone the word is shown for as long as it is true. -->
+<Tooltip label={copied ? 'Copied' : 'Copy'} staysOnPress held={copied && phoneWidth.yes} {shrinks}>
 	<Pressable
 		class="copyable {className}"
 		feedback="wash"

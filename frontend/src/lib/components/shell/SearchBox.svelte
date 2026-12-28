@@ -16,6 +16,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Icon from '$lib/components/Icon.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	// Shared, because the settings pane can switch Smart Search off under an open box.
 	import { availability } from '$lib/jobs/semantic-runs.svelte';
 	import { prepareByLook } from '$lib/search/semantic.svelte';
@@ -387,8 +388,9 @@
 	}
 
 	/* Act on the row that was DRAWN, never an index into the store, which an answer reaches before
-	   the markup does. The keyboard reads the clamped `rows[highlighted]`. */
-	function choose(row: Row | undefined) {
+	   the markup does. The keyboard reads the clamped `rows[highlighted]`. `asFilter` puts a thing in
+	   the search where picking it would open its page. */
+	function choose(row: Row | undefined, asFilter = false) {
 		// The list can shrink under a highlight (clearing the history does), so the index may be past
 		// the end.
 		if (row === undefined) return;
@@ -408,7 +410,7 @@
 
 		/* Straight to the thing a row is: no chip, the box emptied, and recorded on the way so
 		   Recent holds it. */
-		const picked = placeOf(row, searchBox.suggestions.token);
+		const picked = asFilter ? null : placeOf(row, searchBox.suggestions.token);
 		const destination = picked === null ? null : pageFor(picked);
 		if (picked !== null && destination !== null) {
 			void searchBox.rememberPick(picked);
@@ -778,6 +780,8 @@
 					aria-label="Search"
 					autocomplete="off"
 					spellcheck="false"
+					enterkeyhint={phoneWidth.yes ? 'search' : undefined}
+					autocapitalize={phoneWidth.yes ? 'none' : undefined}
 					role="combobox"
 					aria-expanded={showing}
 					aria-controls={showing ? 'search-suggestions' : undefined}
@@ -828,7 +832,8 @@
 		{showing}
 		{typing}
 		{leaves}
-		onchoose={choose}
+		onchoose={(row) => choose(row)}
+		onfilter={phoneWidth.yes ? (row) => choose(row, true) : undefined}
 		onremoverecent={(event, remembered) => void removeRecent(event, remembered)}
 		onclearrecent={(event) => void clearRecent(event)}
 	/>

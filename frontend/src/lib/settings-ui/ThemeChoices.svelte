@@ -223,13 +223,19 @@
 	     looking at a picture rather than from a row, which is why there is no row to carry the id. -->
 	<SectionHeading id="appearance.theme_base">Background</SectionHeading>
 
-	<ChoiceGroup label="Background" value={theme.base} onchange={(next) => chooseBase(next as Base)}>
+	<!-- A phone draws the four as one row of swatches, and says the chosen one's words under it. -->
+	<ChoiceGroup
+		label="Background"
+		layout={phoneWidth.yes ? 'swatches' : 'grid'}
+		value={theme.base}
+		onchange={(next) => chooseBase(next as Base)}
+	>
 		{#each BASES as option (option)}
 			<ChoiceCard
 				name={BASE_LABELS[option]}
 				value={option}
-				aside={isDefault('base', option) ? '(default)' : undefined}
-				note={BASE_NOTES[option]}
+				aside={isDefault('base', option) && !phoneWidth.yes ? '(default)' : undefined}
+				note={phoneWidth.yes ? undefined : BASE_NOTES[option]}
 			>
 				{#snippet preview()}
 					<!--
@@ -244,6 +250,12 @@
 			</ChoiceCard>
 		{/each}
 	</ChoiceGroup>
+	{#if phoneWidth.yes}
+		<p class="chosen-note">
+			{BASE_NOTES[theme.base]}
+			{#if isDefault('base', theme.base)}<span class="default">(default)</span>{/if}
+		</p>
+	{/if}
 </section>
 
 <section class="block" aria-busy={!theme.loaded || undefined}>
@@ -487,6 +499,18 @@
 		block-size: 100%;
 		border-radius: var(--radius-sm);
 		background: var(--sift-accent);
+	}
+
+	.chosen-note {
+		margin: 0;
+		font: var(--text-body-sm);
+		color: var(--sift-ink-2);
+	}
+
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.sample-accent {
+			inline-size: var(--space-3);
+		}
 	}
 
 	.accents {

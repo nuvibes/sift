@@ -62,7 +62,7 @@ interface PlayerParts {
 	pickQuality(quality: Quality): void;
 	markPoint(): void;
 	toMini(bar?: boolean): void;
-	/** Whether the Audio player is offered: not on a phone, and not without a clip. */
+	/** Whether the Audio player is offered: not without a clip. */
 	audioOffered(): boolean;
 	/** Say in the corner what a key did. */
 	echo(what: Echo): void;

@@ -99,7 +99,7 @@
 		gap: var(--space-1);
 		/* The card's own ink, for a picture that takes the text colour. */
 		color: var(--sift-ink-2);
-		padding: var(--space-3);
+		padding: var(--choice-pad, var(--space-3));
 		/* The edge is a layer under this transparent border (see `--sift-card`). */
 		border: 1px solid transparent;
 		border-radius: var(--radius-md);

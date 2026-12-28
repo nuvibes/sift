@@ -2,11 +2,14 @@
  * The file panel on a phone, growing out of the tile that was pressed and stepping with the finger,
  * and what it hands the file it holds.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 
 const run = vi.hoisted(() => ({
 	next: 'f-next' as string | null,
+	place: null as { at: number; of: number } | null,
 	showAsset: vi.fn(),
 	stepArrival: vi.fn(async () => {})
 }));
@@ -20,6 +23,7 @@ vi.mock('$lib/player/asset-view', () => ({
 	dismissingAsset: () => {},
 	dropAhead: () => {},
 	lookAhead: () => {},
+	placeInList: () => run.place,
 	playOn: async () => null,
 	runGoesOn: () => false,
 	showAsset: run.showAsset,
@@ -52,6 +56,7 @@ let moves: string[] = [];
 
 beforeEach(() => {
 	run.next = 'f-next';
+	run.place = null;
 	vi.clearAllMocks();
 	moves = [];
 	phoneWidth.yes = true;
@@ -179,7 +184,7 @@ describe('closing at a desk', () => {
 describe("a phone's head", () => {
 	it('names the file under its name on disk, else the one it came in under', () => {
 		open();
-		const title = () => host.querySelector('.title')?.textContent;
+		const title = () => host.querySelector('.title')?.textContent?.trim();
 		expect(title()).toBe('');
 
 		loaded('f-here');
@@ -194,6 +199,56 @@ describe("a phone's head", () => {
 		host.querySelector<HTMLButtonElement>('.head button')!.click();
 
 		expect(onclose).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('the name on the strip', () => {
+	const name = () => host.querySelector<HTMLButtonElement>('.head .title button');
+
+	it('copies itself when pressed, and says so where a finger opens no tooltip', async () => {
+		const wrote = vi.fn(async () => {});
+		Object.defineProperty(navigator, 'clipboard', {
+			configurable: true,
+			value: { writeText: wrote }
+		});
+		onTestFinished(() => void Reflect.deleteProperty(navigator, 'clipboard'));
+		open();
+		expect(name(), 'nothing to copy before the file is known').toBeNull();
+		callback('onloaded')({ id: 'f-here', filename: 'heron at dusk.mp4' });
+		flushSync();
+
+		expect(name()?.textContent?.trim()).toBe('heron at dusk.mp4');
+		name()!.click();
+		await vi.waitFor(() => expect(wrote).toHaveBeenCalledExactlyOnceWith('heron at dusk.mp4'));
+		await vi.waitFor(() =>
+			expect(document.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe('Copied')
+		);
+	});
+});
+
+describe('the place in the list on the strip', () => {
+	const place = () => host.querySelector('.head .place')?.textContent;
+
+	it('says which one of how many, beside the name', () => {
+		run.place = { at: 258, of: 2522 };
+		open();
+		expect(place()).toBe(`258 of ${(2522).toLocaleString()}`);
+	});
+
+	it('says nothing where the list never said how long it is', () => {
+		open();
+		expect(place()).toBeUndefined();
+	});
+});
+
+describe('a picture tapped to be alone', () => {
+	it('puts the strip and the bar out of sight, and out of reach', () => {
+		const css = readFileSync('src/lib/components/AssetModal.svelte', 'utf8');
+		const rule =
+			/((?:\s*\.sheet\.fills:has\(:global\(\.stage\[data-alone\]\)\)[^{]+)) \{([^}]+)\}/.exec(css);
+		expect(rule?.[1]).toContain('.head');
+		expect(rule?.[1]).toContain('.acts.fills');
+		expect(rule?.[2]).toMatch(/visibility: hidden/);
 	});
 });
 

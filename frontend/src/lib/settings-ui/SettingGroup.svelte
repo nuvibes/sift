@@ -29,7 +29,7 @@
 <section class="group" class:continues={!heading} id={heading ? undefined : id}>
 	{#if heading}<SectionHeading {id}>{heading}</SectionHeading>{/if}
 	{#if help}<p class="lede">{help}</p>{/if}
-	{#if more}<div class="more"><MoreAbout text={more} /></div>{/if}
+	{#if more}<div class="more"><MoreAbout text={more} row={() => heading ?? ''} /></div>{/if}
 	{#if children}
 		<!-- DRESSED BY: .choices (LabelledRow draws no line between the rows of a group of choices) -->
 		<div class="rows" class:choices>
@@ -59,6 +59,29 @@
 	/* The block's fold stands apart from the first row, which has a fold of its own. */
 	.more {
 		margin-block-end: var(--space-3);
+	}
+
+	/* On a phone it is a press at the end of the block's own sentence. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.group:has(> .lede + .more) {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			column-gap: var(--space-4);
+		}
+
+		.group:has(> .lede + .more) > :global(*) {
+			grid-column: 1 / -1;
+		}
+
+		.group > .lede:has(+ .more) {
+			grid-column: 1;
+		}
+
+		.group > .lede + .more {
+			grid-column: 2;
+			margin-block: calc(-1 * var(--space-3)) 0;
+			margin-inline-end: calc(-1 * var(--space-3));
+		}
 	}
 
 	/* The rows keep their own last margin. */

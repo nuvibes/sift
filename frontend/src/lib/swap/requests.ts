@@ -153,6 +153,10 @@ export const REQUEST_WORDS = {
 		const as = alone ? `the ${one} is` : `the ${many} are`;
 		return `Ask the admin to send every file of ${these} shared with you, as ${as} when the admin approves. After your request is approved, join the swap with the token shown under Requests.`;
 	},
+	/** Files and things together, or things of several kinds. */
+	askPicksTitle: (n: number) => `Ask for ${counted(n)} things in a swap?`,
+	askPicksWhat:
+		'Ask the admin to send the files you chose, and every file shared with you of the other things you chose, to your own Sift. After your request is approved, join the swap with the token shown under Requests.',
 	ask: 'Send request',
 	/** Said before what was asked for, by name. */
 	sent: 'Request sent for ',

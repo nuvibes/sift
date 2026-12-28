@@ -9,6 +9,7 @@
 	import { api } from '$lib/api/client';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import type { components } from '$lib/api/schema';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import {
 		Checkbox,
 		ChoiceCard,
@@ -142,6 +143,9 @@
 			: 'Your files stay on disk, and scans skip the files until you press Try again under Organize > Skipped.'
 	);
 
+	/* The safe card says the same as the sentence over it, and a phone has no room for both. */
+	const said = $derived(phoneWidth.yes && mode === 'sift' && !allInside);
+
 	const leftBehind = $derived.by(() => {
 		if (!reach || kept === 0) return undefined;
 		const { inside_archives: inside, unwritable = 0 } = reach;
@@ -184,6 +188,7 @@
 	bind:open
 	{title}
 	{consequence}
+	says={!said}
 	{confirmLabel}
 	destructive={mode === 'disk'}
 	onconfirm={answered}

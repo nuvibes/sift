@@ -1,4 +1,4 @@
-/* The frame an asset is shown in, shared between the thing showing it and the thing controlling it.
+/* The frame an asset is shown in, shared between what shows it and what controls it.
  *
  * `MediaStage` owns the box: its size, whether it is fullscreen, and whether the controls have
  * faded out because nobody has moved. The player draws its own bar inside that box and needs three
@@ -7,9 +7,7 @@
  * pointer is on me, do not fade".
  *
  * Passed through context rather than as props, because what needs them is not the stage's direct
- * child: it is whatever the caller put inside, at whatever depth. Threading three props through
- * every layer between would make each of those layers know about fullscreen, which is exactly the
- * thing this exists to keep in one place.
+ * child: it is whatever the caller put inside, at whatever depth.
  */
 
 import { getContext, setContext } from 'svelte';
@@ -24,18 +22,21 @@ interface StageHandle {
 	/**
 	 * Whether the controls are on screen, or have faded out because nobody is doing anything.
 	 *
-	 * Anything the bar opens (a menu, a popover) goes when the bar goes, or it hangs over the
-	 * picture with nothing under it. One clock, asked, never a second kept in step by hand.
+	 * Anything the bar opens (a menu, a popover) goes when the bar goes. One clock, asked.
 	 */
 	readonly showing: boolean;
 	/** Go fullscreen, or come back out. */
 	toggleFullscreen(): void;
 	/** Something happened: show the controls and restart the idle clock. */
 	wake(): void;
-	/** The pointer is on the controls. Keep them up until it leaves. */
+	/** The pointer is on the controls: they stay up until it leaves. */
 	hold(event?: PointerEvent): void;
 	/** Whether a clip is playing here: only then do a phone's controls go by themselves. */
 	plays(on: boolean): void;
+	/** Whether a tap put away all there is round the picture. */
+	readonly alone: boolean;
+	/** Put it away, or back. */
+	aside(): void;
 	/** A menu the controls opened is up, or has gone: neither clock hides them while one is. */
 	keep(up: boolean): void;
 }
@@ -46,8 +47,7 @@ export function setStage(handle: StageHandle): void {
 
 /** The stage this is being drawn inside, or null when there is none.
  *
- * Null rather than a throw: the player is also rendered on its own page, and a component that
- * refused to exist outside a stage would make that page impossible for no benefit.
+ * Null rather than a throw: the player is also rendered on its own page.
  */
 export function getStage(): StageHandle | null {
 	return getContext<StageHandle | undefined>(KEY) ?? null;

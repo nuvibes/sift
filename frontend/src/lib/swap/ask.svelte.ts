@@ -17,6 +17,7 @@ import {
 	type AskedThing,
 	type ThingKind
 } from './requests';
+import type { SwapPick } from './mode.svelte';
 import { requestHref } from './swaps-page';
 
 /** One thing to ask for, with the name the question says. */
@@ -48,8 +49,30 @@ class SwapAsk {
 		this.open = true;
 	}
 
+	/** Everything a guest picked in swap mode, in one request. */
+	picks(picks: readonly SwapPick[], done?: () => void): void {
+		if (picks.length === 0) return;
+		const files = picks.filter((one) => one.kind === 'asset');
+		const things = picks.filter((one): one is SwapPick & NamedThing => one.kind !== 'asset');
+		const named = things.length > 0 && files.length > 0 ? picks : files;
+		this.asking = {
+			files: files.map((one) => one.id),
+			names: named.map((one) => one.name),
+			things,
+			done
+		};
+		this.open = true;
+	}
+
+	/** Whether one kind's words cannot say what is asked for. */
+	get #mixed(): boolean {
+		const { files, things } = this.asking;
+		return things.some((one) => files.length > 0 || one.kind !== things[0].kind);
+	}
+
 	get title(): string {
 		const { files, names, things } = this.asking;
+		if (this.#mixed) return REQUEST_WORDS.askPicksTitle(files.length + things.length);
 		if (things.length === 0) return REQUEST_WORDS.askTitle(files.length, names[0]);
 		return REQUEST_WORDS.askThingsTitle(
 			things[0].kind,
@@ -59,6 +82,7 @@ class SwapAsk {
 
 	get consequence(): string {
 		const { files, names, things } = this.asking;
+		if (this.#mixed) return REQUEST_WORDS.askPicksWhat;
 		if (things.length === 0) return REQUEST_WORDS.askWhat(files.length, names[0]);
 		return REQUEST_WORDS.askThingsWhat(
 			things[0].kind,

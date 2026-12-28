@@ -7,6 +7,7 @@
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import type { ReadonlyURLSearchParams } from '$app/state';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { quoted, valuesIn } from '$lib/search/quoting';
 import { FIRST_FEW, stepFrom } from '$lib/components/common/first-few';
 import { nextStep } from '$lib/components/common/show-more.svelte';
@@ -65,13 +66,14 @@ export const SHORTEST_WORD = 3;
 /**
  * Whether what is typed is worth asking about before Enter: not while the word at its end is a bare
  * one or two letters, which matches nearly everything. An empty box and a finished word (a space
- * after it) are always asked, and a field's token (`tags:b`) is never that short.
+ * after it) are always asked, and a field's token (`tags:b`) is never that short. A phone asks from
+ * the first letter: its rows are picked instead of typed, and nothing there says to keep typing.
  */
 export function worthAsking(text: string): boolean {
 	if (text === '' || /\s$/.test(text)) return true;
 	const word = text.split(/\s+/).pop() ?? '';
 	const letters = [...word.replace(/^[-"']+/, '')].length;
-	return letters === 0 || letters >= SHORTEST_WORD;
+	return letters === 0 || letters >= (phoneWidth.yes ? 1 : SHORTEST_WORD);
 }
 
 /** One row of the dropdown: the arrow keys walk one list, so the kinds are one union. */
@@ -257,12 +259,13 @@ export class SearchBox {
 		this.#shown = { ...this.#shown, [group]: shown + stepFrom(shown) };
 	}
 
-	/* The typed words, FIRST since they are what Enter does; never inside a token. */
+	/* The typed words, FIRST since they are what Enter does; never inside a token. A phone draws them
+	   with no match under them too, so typing always answers. */
 	#textRow(): Row[] {
 		const query = this.suggestions.for_query.trim();
 		if (!query) return [];
 		if (this.suggestions.token !== null) return [];
-		if (this.suggestions.matches.length === 0) return [];
+		if (this.suggestions.matches.length === 0 && !phoneWidth.yes) return [];
 		return [{ kind: 'text', query }];
 	}
 

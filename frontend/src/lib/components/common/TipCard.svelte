@@ -19,6 +19,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 
+	import { phoneWidth } from './phone-width.svelte';
 	import { placeTip, windowRoom, type TipSide } from './tip-place';
 
 	interface Props {
@@ -42,6 +43,14 @@
 	let side = $state<TipSide | null>(null);
 	let arrow = $state(0);
 
+	/* On a phone the bar is what a first visit reaches for, so a tip keeps under its foot. */
+	function room() {
+		const all = windowRoom();
+		if (!phoneWidth.yes) return all;
+		const foot = document.querySelector('header.topbar')?.getBoundingClientRect().bottom ?? 0;
+		return { ...all, ceiling: Math.max(all.ceiling, foot) };
+	}
+
 	function place() {
 		if (!card || !anchor || !anchor.isConnected) {
 			side = null;
@@ -51,7 +60,7 @@
 			anchor.getBoundingClientRect(),
 			card.getBoundingClientRect(),
 			placement,
-			windowRoom()
+			room()
 		);
 		x = at.x;
 		y = at.y;
@@ -123,6 +132,12 @@
 	.card.cornered {
 		inset-block-start: calc(var(--window-chrome) + var(--space-16));
 		inset-inline-end: var(--space-4);
+	}
+
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.card.cornered {
+			inset-block-start: calc(var(--topbar-height) + var(--safe-top) + var(--space-2));
+		}
 	}
 
 	:global(:root[data-motion='reduce']) .card {

@@ -24,6 +24,7 @@
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import PickMenu from '$lib/components/common/PickMenu.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { menuGroups, type OnAlready, type Verb } from '$lib/components/common/verbs';
 
 	interface Props {
@@ -61,6 +62,10 @@
 	/* The destructive group is last, if any; the surface's rows go before it. */
 	const destroying = $derived(groups.at(-1)?.[0]?.destructive ? groups.at(-1) : undefined);
 	const benign = $derived(destroying ? groups.slice(0, -1) : groups);
+
+	/* In a phone's sheet the last row is the thumb's, so one run stands under the one that destroys. */
+	const under = $derived(phoneWidth.yes && destroying ? benign.at(-1) : undefined);
+	const over = $derived(under ? benign.slice(0, -1) : benign);
 
 	/* One group needs no fence or line. */
 	const fenced = $derived(
@@ -164,9 +169,13 @@ refused row's line is its reason, otherwise its note. -->
 	{/if}
 {/snippet}
 
-{#each benign as rows, at (rows[0].id)}
+{#each over as rows, at (rows[0].id)}
 	{@render run(rows, at === 0 ? heading : undefined)}
 {/each}
+{#if under && destroying}
+	{@render run(destroying)}
+	{@render run(under, over.length === 0 ? heading : undefined)}
+{/if}
 {#if extra}
 	{#if extraGrouped}
 		{@render extra()}
@@ -176,7 +185,7 @@ refused row's line is its reason, otherwise its note. -->
 		{@render extra()}
 	{/if}
 {/if}
-{#if destroying}
+{#if destroying && !under}
 	{@render run(destroying)}
 {/if}
 

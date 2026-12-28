@@ -269,7 +269,7 @@ describe('the labels on the bar', () => {
 
 /*
  * At a phone's width the bar is one line of squares: the search and one control for Filter and Sort
- * at the start, Hidden and Add at the end. The unit environment answers only a plain `screen` media
+ * at the start, Add at the end. The unit environment answers only a plain `screen` media
  * rule, so the phone rules are read with their condition swapped for it; which CONTROLS are drawn
  * is a branch in the markup, on `phone`, and is set directly.
  */
@@ -292,7 +292,7 @@ describe("the bar at a phone's width", () => {
 		expect(topBarSource, 'the bar has no phone rule').toContain(media);
 		applyStyles(topBarSource.replaceAll(media, '@media screen'), bar);
 
-		expect(getComputedStyle(bar).gridTemplateColumns).toBe('max-content minmax(0, 1fr)');
+		expect(getComputedStyle(bar).gridTemplateColumns).toBe('minmax(0, 1fr) max-content');
 		expect(getComputedStyle(host.querySelector('.lead') as HTMLElement).justifyContent).toBe(
 			'flex-start'
 		);
@@ -304,13 +304,14 @@ describe("the bar at a phone's width", () => {
 		expect(getComputedStyle(host.querySelector('.preview') as HTMLElement).display).toBe('none');
 	});
 
-	it('draws a search square in place of the field, which opens the search the shortcut opens', () => {
+	it('draws a search square over cards, which opens the search the shortcut opens', () => {
 		/*
 		 * The field squeezed beside the squares would come out about 72px wide with its words cut at
 		 * three letters. Drawn in place rather than beside a hidden field: a field hidden by a stylesheet
 		 * is a second search box in the tab order.
 		 */
 		phoneWidth.yes = true;
+		screenBar.publish(Symbol('people'), { filterable: true, subject: 'person' });
 		render();
 
 		expect(host.querySelector('.search'), 'the field is still on the bar').toBeNull();
@@ -352,14 +353,72 @@ describe("the bar at a phone's width", () => {
 		expect(both.disabled).toBe(false);
 	});
 
-	it("dims the control, with the screen's reason, where it neither filters nor orders", () => {
+	const buttons = () =>
+		[...host.querySelectorAll('button')]
+			.filter((one) => !one.closest('.collapse, .preview'))
+			.map((one) => one.getAttribute('aria-label') ?? '');
+
+	it('holds nothing over a screen that neither filters nor orders, and gives its height back', () => {
 		phoneWidth.yes = true;
-		screenBar.publish(Symbol('settings'), { filterable: 'Nothing to filter in Settings' });
+		screenBar.publish(Symbol('organize'), { filterable: 'Nothing to filter here' });
 		render();
 
-		const both = host.querySelector('button[aria-label="Filter and sort"]') as HTMLButtonElement;
-		expect(both.disabled).toBe(true);
-		expect(topBarSource).toContain('whyNot(screenBar.tools.filterable, NOT_HERE.filter)');
+		expect(buttons()).toEqual([]);
+		const bar = host.querySelector('.topbar') as HTMLElement;
+		expect(bar.classList.contains('bare')).toBe(true);
+		const media =
+			'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
+		applyStyles(topBarSource.replaceAll(media, '@media screen'), bar);
+		expect(getComputedStyle(bar).height).toBe('var(--safe-top)');
+	});
+
+	it('leaves Hidden and Messages to Library and More, over a wall and off one', () => {
+		phoneWidth.yes = true;
+		screenBar.publish(Symbol('wall'), { filterable: true });
+		render();
+
+		expect(buttons().join(' ')).not.toMatch(/Hidden|Messages/);
+		expect(buttons()).toHaveLength(3);
+		expect(host.querySelector('.reserved'), 'a place is held for nothing').toBeNull();
+	});
+
+	it('offers a guest no Add over a wall', () => {
+		phoneWidth.yes = true;
+		mocks.session.isAdmin = false;
+		screenBar.publish(Symbol('wall'), { filterable: true });
+		render();
+		expect(buttons()).not.toContain('Add');
+	});
+
+	it('keeps its height when a tab of the same page has nothing to filter', () => {
+		phoneWidth.yes = true;
+		const wall = Symbol('wall');
+		screenBar.publish(wall, { filterable: true });
+		render();
+		screenBar.release(wall);
+		flushSync();
+
+		expect(buttons()).toEqual([]);
+		expect(host.querySelector('.topbar')?.classList.contains('bare')).toBe(false);
+	});
+
+	it('stands for what a screen puts up there itself', () => {
+		phoneWidth.yes = true;
+		const sound = createRawSnippet(() => ({ render: () => '<button aria-label="Mute"></button>' }));
+		screenBar.publish(Symbol('own'), { topExtra: sound });
+		render();
+		expect(buttons()).toEqual(['Mute']);
+		expect(host.querySelector('.topbar')?.classList.contains('bare')).toBe(false);
+	});
+
+	it('stands for a panel a screen opens from there', () => {
+		phoneWidth.yes = true;
+		const content = (() => undefined) as never;
+		const keys = { id: 'keys', icon: 'settings' as const, label: 'Shortcuts', content };
+		screenBar.publish(Symbol('own'), { panels: [{ ...keys, atTheTop: true }] });
+		render();
+		expect(buttons()).toEqual(['Shortcuts']);
+		expect(host.querySelector('.topbar')?.classList.contains('bare')).toBe(false);
 	});
 
 	it('keeps the search field on one line with its mode pair, taking what the pair leaves', () => {

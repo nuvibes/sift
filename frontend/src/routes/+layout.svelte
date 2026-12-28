@@ -13,7 +13,6 @@
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import DropOverlay from '$lib/components/shell/DropOverlay.svelte';
 	import { loadMotionPreference } from '$lib/shell/motion.svelte';
-	import { install } from '$lib/shell/install.svelte';
 	import { keyboard } from '$lib/shell/keyboard.svelte';
 	import { refuseHoldsOnPictures } from '$lib/components/common/menu-touch';
 	import MobileTabs from '$lib/components/shell/MobileTabs.svelte';
@@ -205,8 +204,6 @@
 
 	/* The on-screen keyboard: the tab bar stands down under it (`keyboard.svelte.ts`). */
 	onMount(() => keyboard.watch());
-	/* The browser's offer to install Sift comes once, on whichever screen is up; More makes it. */
-	onMount(() => install.watch());
 
 	/* Ask who this is again whenever the window comes back to the front: an account blocked or
 	 * expired meanwhile is told so. On focus, not a timer, which would poll every hidden tab. */
@@ -836,13 +833,14 @@
 
 	/* Below the medium breakpoint: one column and a bar at the bottom. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
-		/* The tabs are the shell's child, so the card is the row above them. */
+		/* The tabs are the shell's child, so the card is the row above them, over swap mode's bar. */
 		.shell {
 			grid-template-areas:
 				'content'
+				'swap'
 				'tabs';
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: minmax(0, 1fr) auto;
+			grid-template-rows: minmax(0, 1fr) auto auto;
 			/* A phone turned sideways puts its notch at one side: the shell's own sides clear it. */
 			padding-inline: var(--safe-left) var(--safe-right);
 		}

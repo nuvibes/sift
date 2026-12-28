@@ -6,7 +6,7 @@ import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { words } from '$lib/design/testing.svelte';
 import type { InsightsBlock, InsightsPage } from '$lib/components/insights/period';
 import Board from './Board.svelte';
-import { onlySays, skeletonOf, tilesOf } from './tiles';
+import { fewRows, onlySays, skeletonOf, tilesOf } from './tiles';
 
 const plain = (text: string) => ({
 	text,
@@ -83,6 +83,32 @@ describe('the board on a phone', () => {
 		draw();
 		expect(tile('headline').dataset.shape).toBe('2x1');
 		expect(tile('headline').querySelector('.recap-card')?.getAttribute('data-shape')).toBe('2x1');
+	});
+
+	it('draws a list of one or two as a short tile', () => {
+		const card = tilesOf(ANSWER)[0].card!;
+		const row = { cover: null } as (typeof card.rows)[number];
+		expect(fewRows(card), 'no rows at all').toBe(false);
+		expect(fewRows({ ...card, rows: [row, row] })).toBe(true);
+		expect(fewRows({ ...card, rows: [row, row, row] })).toBe(false);
+		expect(fewRows({ ...card, rows: [row], cover: '/api/assets/a1/cover' })).toBe(false);
+
+		phoneWidth.yes = true;
+		const named = {
+			...row,
+			piece: plain('Ava Example'),
+			value: 3,
+			unit: 'count',
+			said: '3'
+		} as const;
+		const people = { ...card, headline: [], context: [], rows: [named] } as typeof card;
+		const square = { shape: '2x2', family: 'people', block: 'b', title: 'People' } as const;
+		draw([
+			{ ...square, slot: 'people', card: people },
+			{ ...square, slot: 'photo_sets', card: { ...people, rows: [named, named, named] } }
+		]);
+		expect(tile('people').dataset.shape).toBe('2x1');
+		expect(tile('photo_sets').dataset.shape).toBe('2x2');
 	});
 
 	it('draws every tile a card, at its own shape, on a wide window', () => {

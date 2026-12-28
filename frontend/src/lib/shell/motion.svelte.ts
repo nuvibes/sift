@@ -400,6 +400,17 @@ export function veil(node: Element, options: MoveOptions = {}): Directed {
 	return arrive(node, { pace: 'base', ...options });
 }
 
+/** A sheet let go of by a finger, going from where it was let go to where it now stands. */
+export function comesToRest(sheet: HTMLElement, was: { block: number; y: number }): void {
+	if (motion.reduced || typeof sheet.animate !== 'function') return;
+	const from = { translate: `0 ${was.y}px`, maxBlockSize: `${was.block}px` };
+	const to = { translate: '0 0', maxBlockSize: `${sheet.offsetHeight}px` };
+	sheet.animate([from, to], {
+		duration: paceMs('base'),
+		easing: `cubic-bezier(${easingToken('--ease', [0.2, 0, 0, 1]).join(', ')})`
+	});
+}
+
 export type Edge = 'foot' | 'end';
 
 /**

@@ -9,7 +9,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { abLoop } from '$lib/player/loop.svelte';
+import { ACTS } from '$lib/player/acts';
+import { mini } from '$lib/player/mini.svelte';
 import { run } from '$lib/player/run.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { commanded } from '$lib/shell/shortcuts';
 
 vi.mock('$lib/player/playback', async () => {
@@ -105,5 +108,37 @@ describe("the player's answers to the Remote", () => {
 		expect(commanded(offered.actions, 'player.saveLoop', null)).toBe(false);
 		// You can't open a random file from here: a player drawn with nowhere to open one.
 		expect(commanded(offered.actions, 'player.random', null)).toBe(false);
+	});
+});
+
+describe('the Audio player press', () => {
+	afterEach(() => {
+		phoneWidth.yes = false;
+		mini.left();
+	});
+
+	it.each([
+		['a phone', true],
+		['a wide window', false]
+	])('takes the clip down to its sound on %s, by the bar and by its key', async (_where, phone) => {
+		phoneWidth.yes = phone;
+		const player = await drawn();
+		const press = await vi.waitFor(() => {
+			flushSync();
+			const one = host.querySelector<HTMLButtonElement>(
+				`.player-bar [aria-label="${ACTS.audioPlayer}"]`
+			);
+			if (one === null) throw new Error('no press yet');
+			return one;
+		});
+		expect(press.disabled).toBe(false);
+		press.click();
+		flushSync();
+		expect(mini.bar).toBe(true);
+		expect(mini.asset?.id).toBe('asset-1');
+
+		mini.left();
+		expect(commanded(player.remote().actions, 'player.audioOnly', null)).toBe(true);
+		expect(mini.bar).toBe(true);
 	});
 });

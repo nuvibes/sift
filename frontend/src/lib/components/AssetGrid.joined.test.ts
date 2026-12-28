@@ -14,7 +14,10 @@ import { LOOP_SOURCE, type RowSource } from '$lib/grid/grid.svelte';
 const server = vi.hoisted(() => ({
 	ids: [] as string[],
 	failing: false,
-	asked: [] as Record<string, unknown>[]
+	asked: [] as Record<string, unknown>[],
+	/* Queries kept waiting, and what lets them be answered. */
+	holds: null as ((query: Record<string, unknown>) => boolean) | null,
+	until: Promise.resolve()
 }));
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/browse') }));
 
@@ -25,6 +28,7 @@ vi.mock('$lib/api/client', () => ({
 			if (path !== '/assets' && path !== '/loops') return {};
 			const query = options?.query ?? {};
 			server.asked.push(query);
+			if (server.holds?.(query)) await server.until;
 			if (server.failing) throw new Error('not answering');
 			let offset = Number(query.offset ?? 0);
 			if ('from' in query) {
@@ -121,6 +125,7 @@ beforeEach(() => {
 	server.ids = Array.from({ length: 1500 }, (_unused, index) => `a${index}`);
 	server.failing = false;
 	server.asked = [];
+	server.holds = null;
 	replaced.length = 0;
 });
 
@@ -144,11 +149,11 @@ async function settle() {
 	flushSync();
 }
 
-async function wall(source?: RowSource) {
+async function wall(source?: RowSource, query: Record<string, string> = {}) {
 	host = document.body.appendChild(document.createElement('div'));
 	mounted = mount(AssetGrid, {
 		target: host,
-		props: { query: {}, title: 'Files', empty: 'Nothing here', ...(source ? { source } : {}) }
+		props: { query, title: 'Files', empty: 'Nothing here', ...(source ? { source } : {}) }
 	});
 	await settle();
 	await settle();
@@ -245,6 +250,18 @@ describe('scrolling on', () => {
 		expect(server.asked.length).toBe(asked);
 	});
 
+	it('goes on by position through a photo set, whose own order names no row', async () => {
+		await wall(undefined, { photo_set: 'p1' });
+		for (let step = 0; step < 12; step += 1) {
+			await scrollBy(600);
+			whole();
+		}
+		expect(whole()).toBeGreaterThan(30);
+		expect(server.asked.some((one) => 'after' in one)).toBe(false);
+		const places = server.asked.map((one) => Number(one.offset ?? 0));
+		expect(new Set(places).size).toBe(places.length);
+	});
+
 	it('says a page could not be read, and reads it at a press', async () => {
 		await wall();
 		server.failing = true;
@@ -269,17 +286,70 @@ describe('a place in the wall', () => {
 		expect(host.querySelector('.thumb')).not.toBeNull();
 	});
 
-	it('is jumped to by its position, and scrolls on both ways from there', async () => {
-		await wall();
+	async function jumpTo(position: number) {
 		host.querySelector<HTMLElement>('.where')!.click();
 		flushSync();
 		const box = host.querySelector<HTMLInputElement>('.jump input')!;
-		box.value = '901';
+		box.value = String(position);
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		box.dispatchEvent(new Event('change', { bubbles: true }));
 		box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 		await settle();
 		await settle();
+	}
+
+	/** Keep these queries waiting until the answer is let go. */
+	function hold(which: (query: Record<string, unknown>) => boolean): () => Promise<void> {
+		let release = () => {};
+		server.until = new Promise((done) => (release = done));
+		server.holds = which;
+		return async () => {
+			server.holds = null;
+			release();
+			await settle();
+			await settle();
+		};
+	}
+
+	it('drops a page still on its way for the place that was left', async () => {
+		const answer = hold((query) => 'after' in query);
+		await wall();
+		for (let step = 0; step < 6; step += 1) await scrollBy(400);
+		const late = server.asked.filter((one) => 'after' in one);
+		expect(late).toHaveLength(1);
+
+		server.holds = (query) => query === late[0];
+		await jumpTo(901);
+		expect(whole()).toBe(900);
+		const before = onScreen();
+		await answer();
+		expect([...onScreen()]).toEqual([...before]);
+		expect(whole()).toBe(900);
+		for (let step = 0; step < 8; step += 1) {
+			await scrollBy(600);
+			whole();
+		}
+	});
+
+	it('asks once for the page above where files deleted there leave only ones it holds', async () => {
+		await wall();
+		const above = (query: Record<string, unknown>) =>
+			Number(query.offset) > 0 && Number(query.offset) < 900;
+		const answer = hold(above);
+		await jumpTo(901);
+		const asked = () => server.asked.filter(above);
+		expect(asked()).toHaveLength(1);
+		const before = onScreen();
+
+		server.ids = server.ids.slice(Number(asked()[0].limit));
+		await answer();
+		expect([...onScreen()]).toEqual([...before]);
+		expect(asked()).toHaveLength(1);
+	});
+
+	it('is jumped to by its position, and scrolls on both ways from there', async () => {
+		await wall();
+		await jumpTo(901);
 		expect(whole()).toBe(900);
 		for (let step = 0; step < 14; step += 1) {
 			await scrollBy(-600);
@@ -369,7 +439,12 @@ describe('a place in the wall', () => {
 });
 
 describe('a phone on its side', () => {
-	const said = position;
+	/* The words of the press, without the glyph it ends in. */
+	const said = () =>
+		host
+			.querySelector('.pager .where')
+			?.textContent?.replace(/[\s\p{Co}]+/gu, ' ')
+			.trim();
 
 	it('names the first row where the header alone fills the screen, never no files', async () => {
 		TALL = 98;

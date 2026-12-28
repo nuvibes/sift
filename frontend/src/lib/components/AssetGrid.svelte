@@ -269,7 +269,7 @@
 		return item.swap_refused === true;
 	}
 	const swapGesture = new TileGesture(swapPicks, () => grid.items.map((each) => each.id));
-	const swapping = $derived(swapMode.on && session.isAdmin);
+	const swapping = $derived(swapMode.on);
 
 	/* Files picked when the mode starts, or picked on the wall during it, are offered in the swap. */
 	$effect(() => {

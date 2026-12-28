@@ -107,7 +107,7 @@ export const TOURS: readonly Tour[] = [
 		on: true,
 		// Offered by swap mode's drawer the first time it opens; the code needs a running tunnel.
 		pageOffers: true,
-		opens: () => swapMode.enter(),
+		opens: () => swapMode.review(),
 		steps: [
 			{
 				at: 'swap-tunnel',

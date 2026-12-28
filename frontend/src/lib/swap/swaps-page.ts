@@ -48,6 +48,9 @@ export const SWAPS_WORDS = {
 	swap: 'Swap',
 	start: 'Start a swap',
 	join: 'Join a swap',
+	/* Each door's one line, where a phone draws it as a row. */
+	startNote: 'Send files, receive files, or both.',
+	joinNote: 'Paste the token the other person sent you.',
 	startExchange: 'Start an exchange',
 	joinExchange: 'Join an exchange',
 	again: 'Swap again'

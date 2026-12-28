@@ -152,6 +152,7 @@ export { default as Covered } from './Covered.svelte';
 export { default as DropOffer } from './DropOffer.svelte';
 export { default as TargetEdge } from './TargetEdge.svelte';
 export { default as PageShield } from './PageShield.svelte';
+export { default as Segments } from './Segments.svelte';
 export { default as Separator } from './Separator.svelte';
 /* The heading over a group of a page, and its hairline. */
 export { default as SectionHeading } from './SectionHeading.svelte';

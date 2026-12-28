@@ -23,6 +23,7 @@
 		Tabs,
 		type TabChoice
 	} from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import type { components } from '$lib/api/schema';
 	import {
@@ -117,6 +118,109 @@
 	]);
 </script>
 
+<!-- A pane. On a phone the Info sheet is the one thing that scrolls. -->
+{#snippet inside(which: string)}
+	{#if which === 'about'}
+		{#if file.where}
+			<div class="location">
+				<span class="location-label">Location</span>
+				<p class="location-path">
+					<Copyable text={file.where} what="The file's location">
+						<PathText path={file.where} />
+					</Copyable>
+				</p>
+			</div>
+		{/if}
+		<!-- Every field, empty ones included: an empty row draws "Add", which opens the
+		     form on that row. -->
+		<RecordGrid
+			subject="asset"
+			{formId}
+			{values}
+			{editing}
+			group="record"
+			onadd={session.isAdmin ? (key) => onedit(key) : undefined}
+			focusField={adding}
+			label="File info"
+			{onsave}
+			oncancel={onclose}
+		>
+			<!-- Where the song's name came from, under the Music it explains. -->
+			{#snippet under(one)}
+				{#if one.key === 'music'}
+					<MusicSource
+						source={file.music_source}
+						from={file.music_from}
+						site={onlySite}
+						onundo={file.music_undo
+							? () => void thread.undo(file.music_undo!, onreload)
+							: undefined}
+						undoing={thread.undoing !== null && thread.undoing === file.music_undo?.id}
+					/>
+				{/if}
+			{/snippet}
+		</RecordGrid>
+	{:else if which === 'media'}
+		<!-- Only what the file answers (`appliesToKind` drops a still's frame rate), and
+		     read-only: nothing measured is an opinion. -->
+		{#if mediaCount === 0}
+			<Empty scope="block" icon="info">Sift hasn't read this file's details yet.</Empty>
+		{:else}
+			<RecordGrid
+				subject="asset"
+				{values}
+				group="media"
+				mediaType={file.media_type ?? null}
+				onlyFilled
+				label="Media details"
+			/>
+		{/if}
+		<!-- A standing verdict, not a failure: why this file can never be compared. -->
+		{#if file.fingerprint_verdict}
+			<Note tone="caution">
+				Sift couldn't read this file's frames, so Sift can't compare the file with others to find
+				duplicates. {file.fingerprint_verdict}
+			</Note>
+		{/if}
+	{:else}
+		<div class="thread">
+			<!-- Oldest first, newest at the bottom, through the one row every history uses.
+		     A stash-box disagreeing with this file sits at the top of its thread, as on
+		     every entity's History tab, an admin's to settle. -->
+			{#if session.isAdmin}
+				<Disagreements subject="asset" localId={shownId} onwritten={() => void onreload()} />
+			{/if}
+			{#if thread.failed}
+				<Problem failure={thread.failure} message="Sift couldn't read this file's history." />
+			{:else if thread.events === null}
+				<Empty scope="block" busy>Reading the history of {name}</Empty>
+			{:else}
+				{#if thread.mayGoFurther}
+					<!-- A word at the thread's cut end. -->
+					<Button
+						tone="link"
+						busy={thread.widening}
+						onclick={() => void thread.showEarlier(current)}
+					>
+						Show {counted(thread.nextEarlier)} earlier {thread.nextEarlier === 1
+							? 'event'
+							: 'events'}
+					</Button>
+				{/if}
+				<HistoryList
+					events={thread.events}
+					undoing={thread.undoing}
+					onundo={(event) => {
+						if (event.undo) void thread.undo(event.undo, onreload);
+					}}
+					own={{ kind: 'asset', id: shownId }}
+					emptyText="Nothing has been recorded about {name} yet."
+				/>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 <Fold
 	section
 	weight={450}
@@ -151,119 +255,13 @@
 					bind:value={tab}
 					onchange={onchoose}
 					label="File details"
+					fits={phoneWidth.yes}
 				>
 					{#snippet pane(which)}
-						{#if which === 'about'}
-							<Scroller>
-								{#if file.where}
-									<div class="location">
-										<span class="location-label">Location</span>
-										<p class="location-path">
-											<Copyable text={file.where} what="The file's location">
-												<PathText path={file.where} />
-											</Copyable>
-										</p>
-									</div>
-								{/if}
-								<!-- Every field, empty ones included: an empty row draws "Add", which opens the
-								     form on that row. -->
-								<RecordGrid
-									subject="asset"
-									{formId}
-									{values}
-									{editing}
-									group="record"
-									onadd={session.isAdmin ? (key) => onedit(key) : undefined}
-									focusField={adding}
-									label="File info"
-									{onsave}
-									oncancel={onclose}
-								>
-									<!-- Where the song's name came from, under the Music it explains. -->
-									{#snippet under(one)}
-										{#if one.key === 'music'}
-											<MusicSource
-												source={file.music_source}
-												from={file.music_from}
-												site={onlySite}
-												onundo={file.music_undo
-													? () => void thread.undo(file.music_undo!, onreload)
-													: undefined}
-												undoing={thread.undoing !== null && thread.undoing === file.music_undo?.id}
-											/>
-										{/if}
-									{/snippet}
-								</RecordGrid>
-							</Scroller>
-						{:else if which === 'media'}
-							<Scroller>
-								<!-- Only what the file answers (`appliesToKind` drops a still's frame rate), and
-								     read-only: nothing measured is an opinion. -->
-								{#if mediaCount === 0}
-									<Empty scope="block" icon="info">Sift hasn't read this file's details yet.</Empty>
-								{:else}
-									<RecordGrid
-										subject="asset"
-										{values}
-										group="media"
-										mediaType={file.media_type ?? null}
-										onlyFilled
-										label="Media details"
-									/>
-								{/if}
-								<!-- A standing verdict, not a failure: why this file can never be compared. -->
-								{#if file.fingerprint_verdict}
-									<Note tone="caution">
-										Sift couldn't read this file's frames, so Sift can't compare the file with
-										others to find duplicates. {file.fingerprint_verdict}
-									</Note>
-								{/if}
-							</Scroller>
+						{#if phoneWidth.yes}
+							{@render inside(which)}
 						{:else}
-							<Scroller>
-								<div class="thread">
-									<!-- Oldest first, newest at the bottom, through the one row every history uses.
-								     A stash-box disagreeing with this file sits at the top of its thread, as on
-								     every entity's History tab, an admin's to settle. -->
-									{#if session.isAdmin}
-										<Disagreements
-											subject="asset"
-											localId={shownId}
-											onwritten={() => void onreload()}
-										/>
-									{/if}
-									{#if thread.failed}
-										<Problem
-											failure={thread.failure}
-											message="Sift couldn't read this file's history."
-										/>
-									{:else if thread.events === null}
-										<Empty scope="block" busy>Reading the history of {name}</Empty>
-									{:else}
-										{#if thread.mayGoFurther}
-											<!-- A word at the thread's cut end. -->
-											<Button
-												tone="link"
-												busy={thread.widening}
-												onclick={() => void thread.showEarlier(current)}
-											>
-												Show {counted(thread.nextEarlier)} earlier {thread.nextEarlier === 1
-													? 'event'
-													: 'events'}
-											</Button>
-										{/if}
-										<HistoryList
-											events={thread.events}
-											undoing={thread.undoing}
-											onundo={(event) => {
-												if (event.undo) void thread.undo(event.undo, onreload);
-											}}
-											own={{ kind: 'asset', id: shownId }}
-											emptyText="Nothing has been recorded about {name} yet."
-										/>
-									{/if}
-								</div>
-							</Scroller>
+							<Scroller>{@render inside(which)}</Scroller>
 						{/if}
 					{/snippet}
 				</Tabs>

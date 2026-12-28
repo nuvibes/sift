@@ -9,7 +9,8 @@ import { agreed, settled } from './settled';
 
 /*
  * What a finger meets on a phone: a hold on a picture never raises the browser's own menu, a pull
- * at the top of a list stays in the list, and every press on the pager, the file's bar and the
+ * at the top of a list stays in the list, a stroke up or down the viewer turns to the next file and
+ * one across closes it or opens Info, one tap leaves a picture alone, and every press on the pager, the file's bar and the
  * sharing panel can be reached. The library is intercepted, so the files are the same each run.
  */
 
@@ -186,7 +187,8 @@ for (const file of [PHOTO, CLIP]) {
 		expect(await refused(picture, 'touch'), 'the viewer let the browser menu up').toBe(true);
 		expect(await refused(picture, 'mouse'), "a mouse's right-click was taken away").toBe(false);
 
-		await picture.tap();
+		// A tap on a picture puts its controls away, so only a clip's are asked for by one.
+		if (file.media_type === 'video') await picture.tap();
 		await page.getByRole('button', { name: 'Full screen', exact: true }).tap();
 		await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
 		expect(await refused(picture, 'touch'), 'full screen let the browser menu up').toBe(true);
@@ -217,7 +219,10 @@ test("a hold on a person's cover raises no browser menu", async ({ page }) => {
 test('a hold still raises the menu of a field, where pasting is', async ({ page }) => {
 	await serve(page, PHOTO);
 	await page.goto('/browse');
-	await page.getByRole('button', { name: 'Search', exact: true }).tap();
+	await page
+		.locator('header.topbar')
+		.getByRole('button', { name: /^Search/ })
+		.tap();
 	const field = page.getByRole('combobox').first();
 	await expect(field).toBeVisible();
 	expect(await refused(field, 'touch')).toBe(false);
@@ -290,15 +295,142 @@ for (const phone of PHONES) {
 	});
 }
 
-test("a still has no player's rows on a phone, only the press that fills the screen", async ({
+/** Another file under `file` on the wall, for the viewer to turn to. */
+const AFTER = { ...PHOTO, id: 'p3', original_filename: 'after.jpg' };
+
+/** Two pictures on the wall, the first of the library, with the first of them open. */
+async function openTheFirstOfTwo(page: Page): Promise<void> {
+	await serve(page, AFTER);
+	await serve(page, PHOTO);
+	await page.route('**/api/assets?*', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ items: [PHOTO, AFTER], total: 900, limit: 50, offset: 0 })
+		})
+	);
+	await page.goto('/browse');
+	await page.locator('.tile').first().tap();
+	await expect(page.locator('.stage img').first()).toBeVisible();
+	await expect(named(page)).toHaveText('photo.jpg');
+	await settled(page.locator('.sheet').first());
+}
+
+const viewer = (page: Page) => page.getByRole('dialog').first();
+const named = (page: Page) => page.locator('.sheet > .head .title');
+
+/** One finger drawn over the middle of the picture by so much, slowly enough to be no flick. */
+async function draw(page: Page, x: number, y: number): Promise<void> {
+	const { width, height } = page.viewportSize()!;
+	const from = { x: width / 2 - x / 2, y: height / 2 - y / 2 };
+	const finger = await page.context().newCDPSession(page);
+	const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', share: number) =>
+		finger.send('Input.dispatchTouchEvent', {
+			type,
+			touchPoints:
+				type === 'touchEnd' ? [] : [{ x: from.x + x * share, y: from.y + y * share, id: 1 }]
+		});
+	await send('touchStart', 0);
+	for (let step = 1; step <= 10; step += 1) await send('touchMove', step / 10);
+	await send('touchEnd', 1);
+	await finger.detach();
+}
+
+test('a stroke up turns to the next file and one down to the one before', async ({ page }) => {
+	await openTheFirstOfTwo(page);
+	const place = page.locator('.sheet > .head .place');
+	await expect(place).toHaveText('1 of 900');
+
+	await draw(page, 0, -400);
+	await expect(named(page)).toHaveText('after.jpg');
+	await expect(place).toHaveText('2 of 900');
+	await expect(page).toHaveURL(/\/asset\/p3$/);
+
+	await draw(page, 0, 400);
+	await expect(named(page)).toHaveText('photo.jpg');
+
+	// Nothing is before the first: it gives a little and goes back, and the viewer stays.
+	await draw(page, 0, 400);
+	await expect(page).toHaveURL(/\/asset\/p2$/);
+	await expect(viewer(page)).toBeVisible();
+});
+
+test('a stroke to the left opens Info and one to the right closes the viewer', async ({ page }) => {
+	await openTheFirstOfTwo(page);
+	await draw(page, -300, 0);
+	const info = page.locator('aside.drawer.open');
+	await expect(info).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(info).toHaveCount(0);
+	await expect(viewer(page)).toBeVisible();
+
+	await draw(page, 300, 0);
+	await expect(page.locator('.sheet')).toHaveCount(0);
+	await expect(page).toHaveURL(/\/browse/);
+});
+
+test('one tap leaves a picture alone on the screen, and the next brings the rest back', async ({
 	page
 }) => {
-	await openTheFile(page, PHOTO);
-	const stage = page.locator('.stage');
-	await expect(stage.getByRole('button', { name: 'Full screen', exact: true })).toBeVisible();
-	await expect(stage.getByRole('button')).toHaveCount(1);
-	await expect(stage.getByRole('slider')).toHaveCount(0);
+	const picture = await openTheFile(page, PHOTO);
+	// It grows out of its tile as it opens.
+	await settled(page.locator('.sheet').first());
+	const round = [
+		page.locator('.sheet > .head'),
+		page.locator('.acts'),
+		page.locator('.stage .player-bar')
+	];
+	for (const one of round) await expect(one).toHaveCSS('opacity', '1');
+	const stood = await picture.boundingBox();
+
+	await picture.tap();
+	for (const one of round) await expect(one).toHaveCSS('opacity', '0');
+	expect(await picture.boundingBox(), 'the picture moved').toEqual(stood);
+	await shot(page, 'picture-alone');
+
+	await picture.tap();
+	for (const one of round) await expect(one).toHaveCSS('opacity', '1');
 });
+
+for (const width of [412, 360, 320]) {
+	test(`a still keeps its controls on one row ${width} wide`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 800 });
+		await openTheFile(page, PHOTO);
+		await settled(page.locator('.sheet').first());
+		const bar = page.locator('.stage .player-bar');
+		// Neither the position track nor the sound, which a still can never use.
+		await expect(bar.getByRole('slider')).toHaveCount(0);
+		await shot(page, `still-bar-${width}`);
+		const boxes = await bar.getByRole('button').evaluateAll((buttons) =>
+			buttons.map((button) => {
+				const { left, right, top, bottom } = button.getBoundingClientRect();
+				return {
+					name: button.getAttribute('aria-label'),
+					left,
+					right,
+					middle: (top + bottom) / 2
+				};
+			})
+		);
+		expect(boxes.map((one) => one.name).slice(1)).toEqual([
+			'More controls',
+			'This picture has no sound',
+			'Open mini player',
+			'Full screen'
+		]);
+		for (const [at, one] of boxes.entries()) {
+			expect(one.left, `${one.name} starts off the screen`).toBeGreaterThanOrEqual(0);
+			expect(one.right, `${one.name} runs off the screen`).toBeLessThanOrEqual(width);
+			expect(one.middle, `${one.name} is on another row`).toBeCloseTo(boxes[0].middle, 0);
+			if (at > 0) expect(one.left).toBeGreaterThanOrEqual(boxes[at - 1].right - 0.5);
+		}
+
+		await bar.getByRole('button', { name: 'More controls' }).tap();
+		const drawer = bar.locator('.bridge');
+		await expect(drawer.getByRole('button')).toHaveCount(9);
+		await expect(drawer.getByRole('button', { name: 'Shuffle', exact: true })).toBeEnabled();
+	});
+}
 
 for (const width of [412, 360, 320]) {
 	test(`the file's bar fits a screen ${width} wide`, async ({ page }) => {
@@ -319,6 +451,13 @@ for (const width of [412, 360, 320]) {
 				return { name: words, left, right, wide, height };
 			})
 		);
+		// The words, all but the counter's figure, give way to the glyphs where a column cannot hold
+		// one, and are still there to be read out.
+		const clipped = await bar
+			.locator('.words, .label')
+			.evaluateAll((words) => words.map((word) => getComputedStyle(word).clipPath !== 'none'));
+		const narrow = width <= 350;
+		expect(clipped).toEqual([narrow, narrow, false, narrow, narrow, narrow, narrow]);
 		// Each glyph wears its word: a finger has no tooltip to read one from.
 		expect(boxes.map((one) => one.name.replace(/^5 /, ''))).toEqual([
 			'Favorite',
@@ -373,10 +512,17 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 				expect(await reach(link), 'the link is a press too small').toBeGreaterThanOrEqual(FINGER);
 			if (phone) await fromTheFoot(page, panel, size);
 			else await expect(panel.locator('.menu-sheet-head')).toHaveCount(0);
+			if (phone) {
+				const over = await panel
+					.locator('[data-scroll-area-viewport]')
+					.evaluate((view) => view.scrollHeight - view.clientHeight);
+				expect(over, 'two rows and a fold scroll in a sheet with room').toBeLessThanOrEqual(0);
+			}
 			await shot(page, `sharing-link-${size.width}`);
 
 			// A choice not applied is asked about, and kept by staying.
-			await panel.getByRole('button', { name: 'Share', exact: true }).click();
+			if (phone) await panel.getByRole('radio', { name: 'Shared', exact: true }).click();
+			else await panel.getByRole('button', { name: 'Share', exact: true }).click();
 			await link.click();
 			const question = page.getByRole('alertdialog');
 			await expect(question).toContainText('1 change');
@@ -410,6 +556,116 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 		}
 	});
 }
+
+/** A finger put down on `on`, drawn `dy` down in steps, slowly enough to be a drag, and let go. */
+async function drag(page: Page, on: Locator, dy: number): Promise<void> {
+	const box = (await on.boundingBox())!;
+	const x = Math.round(box.x + box.width / 2);
+	const y = Math.round(box.y + Math.min(box.height / 2, 24));
+	const touch = await page.context().newCDPSession(page);
+	const at = (to: number) => [{ x, y: to, id: 1 }];
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(y) });
+	for (let step = 1; step <= 10; step += 1) {
+		await touch.send('Input.dispatchTouchEvent', {
+			type: 'touchMove',
+			touchPoints: at(y + Math.round((dy * step) / 10))
+		});
+		await page.waitForTimeout(90);
+	}
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await touch.detach();
+}
+
+test('a sheet is dragged between half and full, scrolls once it is up, and is dragged away', async ({
+	page
+}) => {
+	const faces = Array.from({ length: 12 }, (_, index) => ({
+		track_id: `t${index}`,
+		asset_id: CLIP.id,
+		person_id: null,
+		person_name: index === 0 ? 'Wren Halloway' : null,
+		pile_id: null,
+		pile_status: null,
+		started_ms: index * 100,
+		ended_ms: index * 100 + 50,
+		picture_ms: index * 100,
+		confidence: 0.9,
+		art: null,
+		attribution: null
+	}));
+	await page.route('**/api/assets/*/faces', (route) =>
+		route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify({ faces, looked: true })
+		})
+	);
+	await page.route('**/api/faces/*/crop*', (route) =>
+		route.fulfill({ status: 200, contentType: 'image/jpeg', body: REAL_JPG })
+	);
+	await openTheFile(page, CLIP);
+	await page.getByRole('button', { name: 'Show info' }).tap();
+	const sheet = page.locator('.drawer[data-side="bottom"].open');
+	const head = sheet.locator('.menu-sheet-head');
+	const row = sheet.getByRole('button', { name: /Wren Halloway/ });
+	await expect(row).toBeVisible();
+	const height = async () => (await agreed(page, () => sheet.boundingBox()))!.height;
+	const window = PHONES[0].height;
+	expect(await height(), 'it opens at half').toBeCloseTo(window / 2, -1);
+	await shot(page, 'info-half');
+
+	await drag(page, row, -300);
+	const full = await height();
+	expect(full, 'it is pulled up to the top bar').toBeGreaterThan(window * 0.8);
+	await expect(page.locator('.menu-sheet'), 'the drag pressed the row').toHaveCount(0);
+	await shot(page, 'info-full');
+
+	const scrolled = () =>
+		sheet.evaluate((node) => {
+			const views = [...node.querySelectorAll<HTMLElement>('[data-scroll-area-viewport]')];
+			return views.filter((one) => one.scrollHeight > one.clientHeight + 1).length;
+		});
+	expect(await scrolled(), 'one thing in it scrolls').toBe(1);
+	const view = sheet.locator('.body > .scroll-root > [data-scroll-area-viewport]');
+	await drag(page, row, -200);
+	await expect.poll(() => view.evaluate((one) => one.scrollTop)).toBeGreaterThan(50);
+	expect(await height()).toBe(full);
+	await view.evaluate((one) => one.scrollTo(0, one.scrollHeight));
+	await shot(page, 'info-end');
+	await view.evaluate((one) => one.scrollTo(0, 0));
+
+	await row.tap();
+	const doings = page.locator('.menu-sheet');
+	await expect(doings).toBeVisible();
+	await settled(doings);
+	await shot(page, 'info-face');
+	await doings.getByRole('button', { name: 'Close' }).tap();
+	await expect(doings).toHaveCount(0);
+
+	await drag(page, head, 260);
+	expect(await height(), 'it steps down to half').toBeCloseTo(window / 2, -1);
+	await drag(page, head, 220);
+	await expect(sheet).toHaveCount(0);
+	await expect(page.locator('.acts')).toBeVisible();
+});
+
+test('the row that removes a file is never the nearest to the thumb', async ({ page }) => {
+	await openTheFile(page, PHOTO);
+	await page.getByRole('button', { name: 'More for this file' }).tap();
+	const sheet = page.locator('.menu-sheet');
+	const rows = sheet.getByRole('menuitem');
+	await expect(sheet.locator('.item.destructive')).toBeVisible();
+	await settled(sheet);
+	await shot(page, 'file-more');
+	await expect(rows.last()).not.toHaveClass(/destructive/);
+	const line = sheet.locator('.menu-group:has(.destructive) > .menu-separator');
+	await expect(line).toBeVisible();
+	await sheet.locator('.item.destructive').tap();
+	const question = page.getByRole('alertdialog');
+	await settled(question);
+	await expect(question.locator('.consequence')).toHaveCount(0);
+	await shot(page, 'remove-question');
+});
 
 /** How tall the box around a link is that a finger can press, ring included. */
 async function reach(link: Locator): Promise<number> {

@@ -737,6 +737,12 @@ describe('on a phone', () => {
 		expect(host.querySelector('.fold')).toBeNull();
 	});
 
+	it('keeps the reach of each press on its bar within its own column', () => {
+		const css = readFileSync('src/lib/components/AssetView.svelte', 'utf8');
+		const ring = /\.acts\.fills :global\(button::after\) \{([^}]+)\}/.exec(css)?.[1];
+		expect(ring?.trim()).toBe('inset-inline: 0;');
+	});
+
 	/* jsdom lays nothing out, so the rule is read off the stylesheet and asked what it picks. */
 	it('gives up its words on the narrowest screens, keeping each as a name and the figure', async () => {
 		served.detail = detail();

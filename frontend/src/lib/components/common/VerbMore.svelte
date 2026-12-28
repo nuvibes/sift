@@ -41,6 +41,11 @@
 
 	let { verbs, ids, count = ids.length, noun = 'selection', plural, door = null }: Props = $props();
 
+	/* One plain verb is the press itself on a phone: a sheet of one row is a press more. */
+	const only = $derived(
+		phoneWidth.yes && verbs.length === 1 && verbs[0].run !== undefined ? verbs : null
+	);
+
 	/* Counted, as the bar's own count is: one or none is "this". */
 	const label = $derived(
 		count > 1
@@ -67,6 +72,8 @@
 {:else if door}
 	<!-- Nothing behind the dots: the door is a press of its own. -->
 	<VerbButtons verbs={[door]} {ids} />
+{:else if only}
+	<VerbButtons verbs={only} {ids} />
 {:else if verbs.length > 0}
 	{#if phoneWidth.yes}
 		<!-- At a phone's width the door is the bar's fifth worded column. -->

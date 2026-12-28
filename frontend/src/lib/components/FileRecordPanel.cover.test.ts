@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { fields, type FieldDescription } from '$lib/entity/records.svelte';
 import type { HistoryEvent } from './common/history';
 import { FileHistory } from './file-history.svelte';
@@ -100,6 +101,7 @@ beforeEach(() => {
 afterEach(() => {
 	if (drawn) void unmount(drawn);
 	drawn = null;
+	phoneWidth.yes = false;
 	document.body.innerHTML = '';
 	localStorage.clear();
 	vi.unstubAllGlobals();
@@ -275,5 +277,24 @@ describe('a stash-box that disagrees', () => {
 
 		expect(mocks.get).not.toHaveBeenCalled();
 		expect(buttons('Take theirs')).toHaveLength(0);
+	});
+});
+
+describe('the record in the Info sheet on a phone', () => {
+	const scrollers = () => host.querySelectorAll('[data-scroll-area-viewport]');
+
+	it('has no box of its own that scrolls, on any of its panes', async () => {
+		phoneWidth.yes = true;
+		await draw('history', { where: 'D:/library/quillmoss.mp4' }, [event()]);
+		expect(scrollers()).toHaveLength(0);
+		expect(host.querySelector('.pane.bounded')).toBeNull();
+		expect(words(host)).toContain('You moved this file');
+		expect(words(host)).toContain('Location');
+	});
+
+	it('keeps each pane its own scroll on a wide window', async () => {
+		await draw('about');
+		expect(scrollers()).toHaveLength(3);
+		expect(host.querySelector('.pane.bounded')).not.toBeNull();
 	});
 });

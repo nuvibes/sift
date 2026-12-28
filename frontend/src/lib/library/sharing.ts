@@ -93,6 +93,21 @@ export async function fetchUsers(): Promise<ShareableUser[]> {
 	return api.get<ShareableUser[]>('/sharing/users');
 }
 
+/** One line under a guest: something that reaches the thing for them, and whether it decides. */
+export interface SharingReason {
+	effect: Effect;
+	verb: string;
+	lead: string;
+	name: string | null;
+	type: ShareableType;
+	id: string | null;
+	/** Set on the thing itself. */
+	here: boolean;
+	decides: boolean;
+	/** What outranks it, where it does not decide. */
+	why: string;
+}
+
 /** One grant that reaches a thing, and what it was actually made on. */
 export type GrantSource = components['schemas']['GrantSourceResponse'];
 

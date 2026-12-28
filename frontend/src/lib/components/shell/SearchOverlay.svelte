@@ -9,6 +9,7 @@
 	import { page } from '$app/state';
 	import SearchBox from '$lib/components/shell/SearchBox.svelte';
 	import { arrive } from '$lib/shell/motion.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Veil from '$lib/components/common/Veil.svelte';
 	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { keystrokeIsUnanswered } from '$lib/shell/layers';
@@ -48,7 +49,8 @@
 			searchBox.switching = false;
 			return;
 		}
-		if (from && to && from.url.pathname === to.url.pathname) {
+		// On a phone the same words asked again go back to their files: nothing else moves under it.
+		if (!phoneWidth.yes && from && to && from.url.pathname === to.url.pathname) {
 			const asked = (url: URL) => url.searchParams.get('q') ?? '';
 			if (asked(from.url) === asked(to.url)) return;
 		}

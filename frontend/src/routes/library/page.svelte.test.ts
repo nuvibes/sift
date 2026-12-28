@@ -51,6 +51,8 @@ vi.mock('$lib/api/client', async (real) => {
 const { assetState, filesGone, libraryChanges } = await import('$lib/library/changes.svelte');
 const { rail } = await import('$lib/components/shell/rail-state.svelte');
 const { heldBoard } = await import('$lib/organize/organize.svelte');
+const { phoneWidth } = await import('$lib/components/common/phone-width.svelte');
+const { vault, vaultPrompt } = await import('$lib/shell/vault.svelte');
 const Page = (await import('./+page.svelte')).default;
 
 let host: HTMLElement | undefined;
@@ -67,6 +69,9 @@ afterEach(() => {
 	heldBoard.found = null;
 	rail.reset();
 	opened.mockClear();
+	phoneWidth.yes = false;
+	vault.loaded = vault.unlocked = vault.pinSet = false;
+	vi.restoreAllMocks();
 });
 
 function open(admin: boolean): HTMLAnchorElement[] {
@@ -213,5 +218,44 @@ describe('the Library list', () => {
 		open(true);
 
 		expect(host?.querySelector('h1')?.textContent).toContain('Library');
+	});
+});
+
+describe("Hidden's row on a phone", () => {
+	const press = () => host!.querySelector<HTMLButtonElement>('.act button');
+
+	it('opens and shuts Hidden from its end, without leaving the list', () => {
+		phoneWidth.yes = true;
+		vault.loaded = vault.pinSet = true;
+		open(false);
+		const row = press()!.closest('li')!;
+		expect(row.querySelector('a')?.getAttribute('href')).toBe('/hidden');
+		expect(host!.querySelectorAll('.act')).toHaveLength(1);
+		expect(row.querySelectorAll('.onward')).toHaveLength(1);
+		expect(press()!.closest('a'), 'a press inside a link').toBeNull();
+
+		const ask = vi.spyOn(vaultPrompt, 'ask').mockImplementation(() => undefined);
+		expect(press()!.getAttribute('aria-label')).toBe('Unlock Hidden');
+		expect(press()!.getAttribute('aria-pressed')).toBe('false');
+		press()!.click();
+		expect(ask).toHaveBeenCalledOnce();
+
+		vault.unlocked = true;
+		flushSync();
+		const lock = vi.spyOn(vault, 'lock').mockResolvedValue(true);
+		expect(press()!.getAttribute('aria-label')).toBe('Lock Hidden');
+		expect(press()!.getAttribute('aria-pressed')).toBe('true');
+		press()!.click();
+		expect(lock).toHaveBeenCalledOnce();
+	});
+
+	it('has no press until the server has answered, nor on a wide window', () => {
+		phoneWidth.yes = true;
+		open(true);
+		expect(press()).toBeNull();
+		phoneWidth.yes = false;
+		vault.loaded = true;
+		flushSync();
+		expect(press()).toBeNull();
 	});
 });

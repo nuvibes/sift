@@ -59,6 +59,7 @@ import {
 	OPENS_NO_FILE,
 	openAsset,
 	panelPlace,
+	placeInList,
 	playOn,
 	playOnAfter,
 	runGoesOn,
@@ -682,6 +683,62 @@ describe('a file deleted while it was open', () => {
 		forgetAsset('z');
 
 		expect(neighboursOf('b')).toEqual({ previous: 'a', next: 'c' });
+	});
+});
+
+describe('which one of the list a file is', () => {
+	const beyond = (more: Partial<Continues> = {}): Continues => ({
+		from: 256,
+		total: 2522,
+		shuffles: true,
+		fetch: async () => [],
+		...more
+	});
+	const opened = (more: Continues | null = beyond()) =>
+		openAsset('b', [PHOTO('a'), PHOTO('b'), CLIP('c')], undefined, undefined, more);
+
+	it('counts from the start of the whole list, not of the page', () => {
+		opened();
+		expect(placeInList('a')).toEqual({ at: 257, of: 2522 });
+		expect(placeInList('c')).toEqual({ at: 259, of: 2522 });
+	});
+
+	it('is not said without a list, for a file not in it, or under Shuffle', () => {
+		opened(null);
+		expect(placeInList('b')).toBeNull();
+		opened();
+		expect(placeInList('z')).toBeNull();
+		run.shuffle = true;
+		expect(placeInList('b')).toBeNull();
+		run.shuffle = false;
+	});
+
+	it('gives a file from Randomize no place, and counts past it', () => {
+		opened();
+		showStranger('far', 'b', false);
+		expect(placeInList('far')).toBeNull();
+		expect(placeInList('c')).toEqual({ at: 259, of: 2522 });
+		forgetAsset('far');
+		expect(placeInList('c')).toEqual({ at: 259, of: 2522 });
+	});
+
+	it('is one fewer once a file of the list is deleted', () => {
+		opened();
+		forgetAsset('a');
+		expect(placeInList('b')).toEqual({ at: 257, of: 2521 });
+	});
+
+	it('is found again when Shuffle goes off on a file from beyond the page', async () => {
+		opened(
+			beyond({
+				locate: async () => 900,
+				fetch: async (offset) => [PHOTO(`at-${offset}`), PHOTO('deep')]
+			})
+		);
+		run.shuffle = true;
+		toggleShuffle('deep');
+		expect(placeInList('deep'), 'before the list has answered').toBeNull();
+		await vi.waitFor(() => expect(placeInList('deep')).toEqual({ at: 872, of: 2522 }));
 	});
 });
 

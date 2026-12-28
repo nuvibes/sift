@@ -7,6 +7,8 @@
 	 */
 	import type { Snippet } from 'svelte';
 
+	import { pressOnCard } from '$lib/components/common/card-press';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { BEHIND } from '$lib/components/charts/series';
 	import type { TableRow } from '$lib/components/charts/table';
 	import { CHART_WORDS } from '$lib/components/charts/words';
@@ -50,6 +52,12 @@
 		unseen = false
 	}: Props = $props();
 
+	/* On a phone a press anywhere on a named row is a press on its name's link. */
+	function pressRow(event: MouseEvent & { currentTarget: HTMLElement }): void {
+		if (!phoneWidth.yes || !named) return;
+		pressOnCard(event, event.currentTarget.querySelector('a[href]')?.getAttribute('href') ?? '');
+	}
+
 	const most = $derived(Math.max(0, ...(shares ?? [])));
 </script>
 
@@ -70,7 +78,10 @@
 	</thead>
 	<tbody>
 		{#each rows as row, index (index)}
-			<tr>
+			<!-- svelte-ignore a11y_click_events_have_key_events: the row hands its press to the link in
+			     it, which is the keyboard's way in. -->
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+			<tr onclick={pressRow}>
 				{#if ranked}<td class="rank">{index + 1}</td>{/if}
 				<th scope="row">
 					{#if shares}<span

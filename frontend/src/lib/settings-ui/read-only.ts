@@ -2,7 +2,7 @@
 import { getContext, setContext } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
-/** The sections a phone's width draws read only, by the section's id. */
+/** The sections a phone's width draws read only: a few facts and the note, in place of the settings, by the section's id. */
 export const READ_ONLY_ON_A_PHONE: ReadonlySet<string> = new Set([
 	'performance',
 	'backup',
@@ -10,8 +10,7 @@ export const READ_ONLY_ON_A_PHONE: ReadonlySet<string> = new Set([
 ]);
 
 /** What a read-only pane says under its title. */
-export const READ_ONLY_NOTE =
-	'These settings are read only on a phone. Change them in Sift on the computer running Sift.';
+export const READ_ONLY_NOTE = 'Change these in Sift on the computer running Sift.';
 
 const HELD = Symbol('settings-pane-held');
 

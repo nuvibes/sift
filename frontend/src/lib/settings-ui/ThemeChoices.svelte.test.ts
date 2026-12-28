@@ -287,3 +287,32 @@ describe('the saved colors', () => {
 		expect(theme.swatches).toHaveLength(MAX_SWATCHES);
 	});
 });
+
+describe('the backgrounds on a phone', () => {
+	afterEach(() => (phoneWidth.yes = false));
+
+	it("are one row of four swatches, the chosen one's words under them", async () => {
+		phoneWidth.yes = true;
+		render();
+		const row = () => host.querySelector('[aria-label="Background"]')!;
+		expect(row().classList.contains('swatches')).toBe(true);
+		expect(cards('Background').map((card) => card.name)).toEqual([
+			'Obsidian',
+			'Midnight',
+			'Graphite',
+			'Chrome'
+		]);
+		const said = () => host.querySelector('.chosen-note')?.textContent?.replace(/\s+/g, ' ').trim();
+		expect(said()).toMatch(/\(default\)$/);
+		cards('Background')[2].press();
+		await tick();
+		flushSync();
+		expect(said()).toBe('The same gray as Chrome, darker throughout. Neutral rather than blue.');
+	});
+
+	it('are cards with their own words on a desktop window', () => {
+		render();
+		expect(host.querySelector('.chosen-note')).toBeNull();
+		expect(cards('Background')[1].name).toContain('Near-black');
+	});
+});

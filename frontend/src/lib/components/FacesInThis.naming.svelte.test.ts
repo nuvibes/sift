@@ -64,6 +64,7 @@ vi.mock('$lib/api/client', () => ({
 	ApiError: class extends Error {}
 }));
 
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import FacesInThis from './FacesInThis.svelte';
 import { goto } from '$app/navigation';
 import { api } from '$lib/api/client';
@@ -108,6 +109,7 @@ beforeEach(() => {
 afterEach(() => {
 	if (mounted) unmount(mounted);
 	mounted = null;
+	phoneWidth.yes = false;
 	host?.remove();
 	document.body.innerHTML = '';
 });
@@ -121,10 +123,10 @@ async function settle() {
 	flushSync();
 }
 
-async function strip() {
+async function strip(more: Record<string, unknown> = {}) {
 	host = document.createElement('div');
 	document.body.append(host);
-	mounted = mount(FacesInThis, { target: host, props: { id: 'asset-1' } });
+	mounted = mount(FacesInThis, { target: host, props: { id: 'asset-1', ...more } });
 	await settle();
 }
 
@@ -271,5 +273,68 @@ describe('discarding and deleting, refused', () => {
 		await settle();
 
 		expect(said.map(text)).toContain("That face couldn't be deleted");
+	});
+});
+
+describe('the faces on a phone', () => {
+	const rows = () => [...host.querySelectorAll<HTMLElement>('.listed > li > *')];
+	const items = () => [...document.querySelectorAll<HTMLElement>('.menu-sheet [role="menuitem"]')];
+	const first = (one: HTMLElement) => words(one.querySelector('.said span') ?? one);
+
+	async function open(row: HTMLElement) {
+		row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await settle();
+	}
+
+	beforeEach(() => {
+		phoneWidth.yes = true;
+	});
+
+	it('are rows with a name each, whose press opens what can be done', async () => {
+		const onseek = vi.fn();
+		faces.list = [
+			face({ attribution: 'suggested', person_id: 'p1', person_name: 'Wren Halloway' }),
+			face({ track_id: 't2', turned: true })
+		];
+		await strip({ seekable: true, onseek });
+		expect(rows().map((one) => words(one.querySelector('.called')!))).toEqual([
+			'Wren Halloway',
+			'Not named yet'
+		]);
+		expect(rows()[1].querySelector('.turned')).not.toBeNull();
+		expect(host.querySelector('.doings')).toBeNull();
+
+		await open(rows()[0]);
+		expect(items().map(first)).toEqual([
+			expect.stringMatching(/^Play from /),
+			'Show this person',
+			'Add as person',
+			'Clear the name Wren Halloway',
+			'Delete',
+			'Discard'
+		]);
+		expect(words(items()[4])).toContain("Permanently delete something that isn't a face");
+		items()[0].click();
+		await settle();
+		expect(onseek).toHaveBeenCalledExactlyOnceWith({ ms: 1_500 });
+	});
+
+	it('give a guest the doors alone, and no press where there are none', async () => {
+		who.isAdmin = false;
+		faces.list = [face({ pile_id: 'pile-9', pile_status: 'open' }), face({ track_id: 't2' })];
+		await strip();
+		expect(rows()[1].tagName).toBe('DIV');
+		await open(rows()[0]);
+		expect(items().map(first)).toEqual(['Show the face group']);
+	});
+
+	it('draw the first few of many, and the rest on a press', async () => {
+		faces.list = Array.from({ length: 8 }, (_, at) => face({ track_id: `t${at}` }));
+		await strip();
+		expect(rows()).toHaveLength(5);
+		expect(words(host)).toContain('5 of 8 faces');
+		[...host.querySelectorAll('button')].find((one) => words(one) === 'Show 3 more')!.click();
+		await settle();
+		expect(rows()).toHaveLength(8);
 	});
 });

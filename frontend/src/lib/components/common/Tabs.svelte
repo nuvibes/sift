@@ -124,6 +124,7 @@
 		keepFocus?: undefined;
 		value?: undefined;
 		pane?: undefined;
+		fits?: undefined;
 		onchange?: undefined;
 	}
 
@@ -146,6 +147,7 @@
 		keepFocus?: boolean;
 		value?: undefined;
 		pane?: undefined;
+		fits?: undefined;
 		onchange?: undefined;
 	}
 
@@ -162,6 +164,11 @@
 		 * `rule`: the accent rule under the one showing. `segmented`: the positions of one switch.
 		 */
 		look?: 'rule' | 'segmented';
+		/**
+		 * As tall as the pane showing, not the tallest, and no pane scrolls: for a page that is one
+		 * scroll itself.
+		 */
+		fits?: boolean;
 		current?: undefined;
 		onselect?: undefined;
 		controls?: undefined;
@@ -181,6 +188,7 @@
 		pane,
 		onchange,
 		look = 'rule',
+		fits = false,
 		keepFocus = false
 	}: Props = $props();
 
@@ -280,7 +288,8 @@
 		const boxes = panes.filter((one): one is HTMLElement => one !== null);
 		if (boxes.length === 0) return;
 		const measured = boxes.filter((_, index) => !tabs[index]?.scrolls);
-		const counting = measured.length > 0 ? measured : boxes;
+		const showing = fits ? panes[at] : null;
+		const counting = showing ? [showing] : measured.length > 0 ? measured : boxes;
 		const laidOutHeight = new Map<Element, number>();
 		const measure = () => {
 			let most = 0;
@@ -459,7 +468,7 @@
 									<div
 										{...laidOut(content)}
 										class="pane"
-										class:bounded={tab.scrolls}
+										class:bounded={tab.scrolls && !fits}
 										inert={index === at ? undefined : true}
 										aria-hidden={index === at ? undefined : 'true'}
 										bind:this={panes[index]}

@@ -70,6 +70,7 @@ vi.mock('$lib/shell/motion.svelte', () => ({
 }));
 
 import { page } from '$app/state';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import SearchOverlay from './SearchOverlay.svelte';
 
 let host: HTMLElement;
@@ -261,4 +262,15 @@ describe('closing it', () => {
 
 		await closed();
 	});
+});
+
+it('shuts on a phone when the same words are asked again, which is a search back to its files', async () => {
+	phoneWidth.yes = true;
+	try {
+		await opened();
+		navigate('http://localhost/browse?q=beach', 'http://localhost/browse?q=beach');
+		await vi.waitFor(() => expect(sheet()).toBeNull());
+	} finally {
+		phoneWidth.yes = false;
+	}
 });

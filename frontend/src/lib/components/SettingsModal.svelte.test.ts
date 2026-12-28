@@ -19,6 +19,7 @@ vi.mock('$app/state', () => ({
 
 const { api } = await import('$lib/api/client');
 const { session } = await import('$lib/shell/session.svelte');
+const { phoneWidth } = await import('$lib/components/common/phone-width.svelte');
 const SettingsModal = (await import('./SettingsModal.svelte')).default;
 
 let host: HTMLElement | undefined;
@@ -39,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
+	phoneWidth.yes = false;
 	host?.remove();
 	session.viewer = undefined;
 	vi.restoreAllMocks();
@@ -67,6 +69,13 @@ describe('the panel', () => {
 		expect(where.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Settings');
 		where.querySelector<HTMLButtonElement>('.close-slot button')?.click();
 		expect(closed).toHaveBeenCalledTimes(1);
+	});
+
+	it('has one way out on a phone: the arrow, and no close beside it', async () => {
+		phoneWidth.yes = true;
+		const where = await open('appearance');
+		expect(where.querySelector('.close-slot')).toBeNull();
+		expect(where.querySelector('.back-slot a')?.getAttribute('href')).toBe('/more');
 	});
 
 	it('is one sheet for a table, a page of rows and a short page', async () => {

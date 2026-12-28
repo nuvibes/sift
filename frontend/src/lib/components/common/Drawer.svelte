@@ -61,6 +61,15 @@
 	/* A sheet over the page. Beside it, the drawer is part of the page and its owner closes it. */
 	const sheeted = $derived(phoneWidth.yes && edge === 'bottom' && !beside);
 
+	/* It is read beside the page, so it opens at half; one given a height of its own needs it. */
+	const half = $derived(
+		sheeted && open && sheet !== null && heightOf(sheet) === heightOf(document.documentElement)
+	);
+
+	function heightOf(node: Element): string {
+		return getComputedStyle(node).getPropertyValue('--drawer-height');
+	}
+
 	function close(): void {
 		open = false;
 		onclose?.();
@@ -113,12 +122,13 @@
 	data-side={edge}
 	class:open
 	class:beside
+	class:sheeted
 	aria-label={label}
 	aria-hidden={!open}
 	inert={!open}
 >
 	{#if sheeted}
-		<SheetHead title={label} live={open} onclose={close} {heading} />
+		<SheetHead title={label} live={open} {half} onclose={close} {heading} />
 	{:else}
 		{@render heading()}
 	{/if}
@@ -236,6 +246,15 @@
 		flex: 1;
 		flex-direction: column;
 		min-block-size: 0;
+	}
+
+	/* A phone's sheet keeps its scroll bar in its own inset, off the ends of the rows. */
+	.sheeted .body {
+		margin-inline-end: calc(-1 * var(--space-3));
+	}
+
+	.sheeted .body > :global(.scroll-root > [data-scroll-area-viewport]) {
+		padding-inline-end: var(--space-3);
 	}
 
 	/* The list's scroll stops at its end rather than chaining into the page. */

@@ -16,6 +16,8 @@
 		 * (a Settings section). The row stays a real link either way.
 		 */
 		open?: (event: MouseEvent) => void;
+		/** A press of the row's own at its end, for the one thing done there without going in. */
+		act?: { icon: IconName; name: string; label: string; pressed: boolean; press: () => void };
 	}
 </script>
 
@@ -34,8 +36,10 @@
 	 * is a press that misses. A link rather than a pressable row because each row is an address: it
 	 * can be opened in a new tab, copied and read as a link.
 	 */
+	import Button from '$lib/components/common/Button.svelte';
 	import DataRow from '$lib/components/common/DataRow.svelte';
 	import DataRows from '$lib/components/common/DataRows.svelte';
+	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { counted } from '$lib/entity/entity-counts';
 
@@ -51,14 +55,33 @@
 <div class="places">
 	<DataRows {items} key={(item) => item.id} {label}>
 		{#snippet row(item)}
-			<DataRow>
+			{@const act = item.act}
+			{#snippet end()}
+				{#if act}
+					<span class="act">
+						<Tooltip label={act.label}>
+							<Button
+								tone="ghost"
+								icon={act.icon}
+								aria-label={act.name}
+								aria-pressed={act.pressed}
+								onclick={act.press}
+							/>
+						</Tooltip>
+					</span>
+					<span class="onward"><Icon name="chevron_right" size={20} /></span>
+				{/if}
+			{/snippet}
+			<DataRow trailing={act ? end : undefined}>
 				<a class="go" href={item.href} onclick={item.open}>
 					<Icon name={item.icon} size={20} />
 					<span class="name">{item.label}</span>
 					{#if item.count !== undefined}
 						<span class="count">{counted(item.count)}{item.unit ? ` ${item.unit}` : ''}</span>
 					{/if}
-					<span class="onward"><Icon name="chevron_right" size={20} /></span>
+					{#if !act}
+						<span class="onward"><Icon name="chevron_right" size={20} /></span>
+					{/if}
 				</a>
 			</DataRow>
 		{/snippet}
@@ -96,6 +119,13 @@
 
 	.go:focus-visible::after {
 		box-shadow: var(--focus-ring);
+	}
+
+	/* Over the link's cover, so its press is its own. */
+	.act {
+		position: relative;
+		z-index: 1;
+		display: inline-flex;
 	}
 
 	.name {

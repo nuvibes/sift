@@ -1,6 +1,6 @@
 /*
- * What stands at the foot of the window, bottom first: the Audio player's strip, the selection bar,
- * the toasts. Each sits clear of everything under it, so a later one never draws over an earlier.
+ * What stands at the foot of the window, bottom first: a phone's swap bar, the Audio player's
+ * strip, the selection bar, the toasts. Each sits clear of everything under it, so a later one never draws over an earlier.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,8 +39,8 @@ afterEach(() => {
 });
 
 describe('the foot of the window', () => {
-	it('stacks the player, then the selection bar, then the toasts', () => {
-		expect(FOOT).toEqual(['player', 'selection', 'toasts']);
+	it('stacks swap mode, the player, the selection bar, then the toasts', () => {
+		expect(FOOT).toEqual(['swap', 'player', 'selection', 'toasts']);
 	});
 
 	it('lifts the selection bar and the toasts clear of the Audio player', () => {
@@ -61,6 +61,12 @@ describe('the foot of the window', () => {
 		expect(under('toasts')).toBe('calc(50px + 1 * var(--space-2))');
 		bar();
 		expect(under('toasts')).toBe('0px');
+	});
+
+	it('lifts the Audio player clear of the swap bar', () => {
+		gone.push(standsAtTheFoot('swap')(block(52)) as () => void);
+		expect(under('swap')).toBe('0px');
+		expect(under('player')).toBe('calc(52px + 1 * var(--space-2))');
 	});
 
 	it('follows a layer that grows', () => {

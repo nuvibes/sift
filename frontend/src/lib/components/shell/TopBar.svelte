@@ -16,17 +16,20 @@
 	/*
 	 * The bar across the top: what acts on the library or the application, and the screen's own
 	 * menus. The row below says what is in force (its chips). A control that cannot act here is drawn
-	 * disabled rather than removed, so the row keeps its shape between screens.
+	 * disabled rather than removed, so the row keeps its shape between screens; a phone's bar has no
+	 * room for that, and leaves it off.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
 	import Envelope from './Envelope.svelte';
+	import { page } from '$app/state';
 	import RecordingMark from '$lib/diagnosis/RecordingMark.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { sentenceOf } from '$lib/tips/hints';
-	import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
+	import { hiddenPress, vault } from '$lib/shell/vault.svelte';
+	import { recorder } from '$lib/diagnosis/recording.svelte';
 	import { rail } from './rail-state.svelte';
 	import {
 		NOT_HERE,
@@ -48,6 +51,7 @@
 	import { pageTrail } from './trail.svelte';
 	import ScreenMenus from './ScreenMenus.svelte';
 	import SearchBox from './SearchBox.svelte';
+	import SearchDoor from './SearchDoor.svelte';
 
 	/** Whether the screen under this bar has tiles the slider would change. */
 	const sizable = $derived(ableTo(screenBar.tools.resizable));
@@ -85,19 +89,30 @@
 		return bar ? screenBar.watchRoom(bar) : undefined;
 	});
 
-	function toggleVault() {
-		if (vault.unlocked) {
-			void vault.lock();
-			return;
-		}
-		// On `vaultPrompt`, since a toast must be able to ask for the PIN too.
-		vaultPrompt.ask();
-	}
+	/* A phone's bar holds what acts on the screen under it: Search, Filter and Add over a screen that
+	   filters or orders, and nothing over one that does neither. */
+	const acting = $derived(!phoneWidth.yes || narrowable);
+
+	/* What stands there whatever the screen filters: a recording, and what a screen puts up. */
+	const standing = $derived(
+		recorder.running ||
+			screenBar.tools.topExtra !== undefined ||
+			(screenBar.tools.panels ?? []).some((one) => one.atTheTop)
+	);
+
+	/* The address the bar last held something at: a tab with nothing to filter keeps its height, so
+	   the page does not move under the finger that pressed it. */
+	let heldAt = $state<string | null>(null);
+	$effect(() => {
+		if (acting || standing) heldAt = page.url.pathname;
+	});
+	const bare = $derived(!acting && !standing && heldAt !== page.url.pathname);
 </script>
 
 <header
 	class="topbar"
 	class:compact={screenBar.compact}
+	class:bare
 	bind:this={bar}
 	style:--bar-end="{screenBar.barEnd}px"
 	style:--centre-floor="{screenBar.centreFloor}px"
@@ -129,26 +144,25 @@
 					<Breadcrumbs crumbs={pageTrail.crumbs} fit />
 				{/if}
 			</div>
-		{:else}
-			<!-- A phone's bar is a row of squares: this one opens the search the shortcut opens. -->
-			<Tooltip label="Search" placement="bottom">
-				<Button
-					tone="ghost"
-					icon="search"
-					data-tip="search"
-					aria-label="Search"
-					aria-haspopup="dialog"
-					onclick={() => searchBox.askForSheet()}
-				/>
-			</Tooltip>
+		{:else if acting}
+			<!-- The search the shortcut opens: a field to press over files, and a square over a wall of
+			     anything else, whose own box searches it. -->
+			{#if screenBar.tools.subject === undefined}
+				<SearchDoor />
+			{:else}
+				<Tooltip label="Search" placement="bottom">
+					<Button
+						tone="ghost"
+						icon="search"
+						data-tip="search"
+						aria-label="Search"
+						aria-haspopup="dialog"
+						onclick={() => searchBox.askForSheet()}
+					/>
+				</Tooltip>
+			{/if}
 			<!-- Filter and Sort as one control, opening a sheet with both (`PHONE_SHEET`). -->
-			<Hint
-				heading="Filter and sort"
-				sentence={narrowable
-					? filtersSaid(filtersOn)
-					: sentenceOf(whyNot(screenBar.tools.filterable, NOT_HERE.filter))}
-				placement="bottom"
-			>
+			<Hint heading="Filter and sort" sentence={filtersSaid(filtersOn)} placement="bottom">
 				<Button
 					tone="ghost"
 					icon="filter_alt"
@@ -156,9 +170,8 @@
 					aria-label={filterNamed('Filter and sort', filtersOn)}
 					inUse={filtersOn !== null}
 					aria-haspopup="dialog"
-					disabled={!narrowable}
-					pressed={narrowable && screenBar.open === PHONE_SHEET}
-					aria-expanded={narrowable ? screenBar.open === PHONE_SHEET : undefined}
+					pressed={screenBar.open === PHONE_SHEET}
+					aria-expanded={screenBar.open === PHONE_SHEET}
 					onclick={() => screenBar.toggle(PHONE_SHEET)}
 				/>
 			</Hint>
@@ -200,26 +213,20 @@
 			</span>
 
 			<!-- Hidden holds one place on every screen, after play. Showing costs the PIN every time; hiding
-			     never fails, since it is also the panic button. Nothing is drawn until the server answers. -->
-			{#if vault.loaded}
-				<Tooltip
-					label={vault.unlocked
-						? 'Lock Hidden'
-						: vault.pinSet
-							? 'Unlock Hidden (PIN)'
-							: 'Set a PIN to use Hidden'}
-					placement="bottom"
-				>
+			     never fails, since it is also the panic button. Nothing is drawn until the server answers.
+			     A phone has it on Library's Hidden row and in More. -->
+			{#if !phoneWidth.yes && vault.loaded}
+				<Tooltip label={hiddenPress.label} placement="bottom">
 					<Button
 						tone="ghost"
-						icon={vault.unlocked ? 'visibility' : 'visibility_off'}
-						aria-label={vault.unlocked ? 'Lock Hidden' : 'Unlock Hidden'}
+						icon={hiddenPress.icon}
+						aria-label={hiddenPress.name}
 						aria-pressed={vault.unlocked}
-						onclick={toggleVault}
+						onclick={hiddenPress.press}
 						class={vault.unlocked ? 'open' : ''}
 					/>
 				</Tooltip>
-			{:else}
+			{:else if !phoneWidth.yes}
 				<!-- Its place, held so the row does not change width when the answer arrives. -->
 				<span class="reserved" aria-hidden="true"></span>
 			{/if}
@@ -245,31 +252,33 @@
 			<!-- A diagnostics recording, stoppable from any page while it runs. -->
 			<RecordingMark />
 
-			<!-- The signed-in User's own messages, on every screen. -->
-			<Envelope />
+			<!-- The signed-in User's own messages, on every screen; a phone's are at the top of More. -->
+			{#if !phoneWidth.yes}<Envelope />{/if}
 
-			<!-- Tile size, dimmed rather than hidden where there is nothing to resize. -->
-			<Hint
-				heading="Tile size"
-				sentence={sizable ? '' : sentenceOf(whyNot(screenBar.tools.resizable, NOT_HERE.resize))}
-				placement="bottom"
-			>
-				<label class="size" class:off={!sizable}>
-					<Icon name="grid_view" size={18} label="Tile size" />
-					<Slider
-						class="steps"
-						label="Tile size"
-						max={SIZE_STEPS.length - 1}
-						disabled={!sizable}
-						value={nearestStep(gridSize.step)}
-						valueText="{nearestStep(gridSize.step) + 1} of {SIZE_STEPS.length}"
-						oninput={(step) => gridSize.set(SIZE_STEPS[step])}
-					/>
-				</label>
-			</Hint>
+			<!-- Tile size, dimmed rather than hidden where there is nothing to resize; no phone has it. -->
+			{#if !phoneWidth.yes}
+				<Hint
+					heading="Tile size"
+					sentence={sizable ? '' : sentenceOf(whyNot(screenBar.tools.resizable, NOT_HERE.resize))}
+					placement="bottom"
+				>
+					<label class="size" class:off={!sizable}>
+						<Icon name="grid_view" size={18} label="Tile size" />
+						<Slider
+							class="steps"
+							label="Tile size"
+							max={SIZE_STEPS.length - 1}
+							disabled={!sizable}
+							value={nearestStep(gridSize.step)}
+							valueText="{nearestStep(gridSize.step) + 1} of {SIZE_STEPS.length}"
+							oninput={(step) => gridSize.set(SIZE_STEPS[step])}
+						/>
+					</label>
+				</Hint>
+			{/if}
 
 			<!-- Admin only: every route behind Add is refused a guest. -->
-			{#if session.isAdmin}
+			{#if session.isAdmin && acting}
 				<AddButton />
 			{/if}
 		</div>
@@ -402,22 +411,16 @@
 		opacity: 0.5;
 	}
 
-	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
-		.size {
-			display: none;
-		}
-	}
-
 	/* Boxes that lay nothing out; they exist to be left off the phone's bar. */
 	.collapse,
 	.preview {
 		display: contents;
 	}
 
-	/* The phone's bar: one line of squares, the screen's at the start and the window's at the end. */
+	/* The phone's bar: one line, what decides the screen at the start with the room, Add at the end. */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.topbar {
-			grid-template-columns: max-content minmax(0, 1fr);
+			grid-template-columns: minmax(0, 1fr) max-content;
 			gap: var(--space-2);
 			/* Every square a thumb's target. */
 			--control-height: var(--touch-target);
@@ -427,7 +430,13 @@
 			justify-content: flex-end;
 		}
 
-		/* No tile size here, so Add stays beside Hidden. */
+		/* Nothing on it: only the safe area's ground, so the page starts at the top. */
+		.topbar.bare {
+			height: var(--safe-top);
+			border-block-end: 0;
+		}
+
+		/* No tile size here, so Add stays at the end. */
 		.trailing {
 			margin-inline-start: 0;
 		}

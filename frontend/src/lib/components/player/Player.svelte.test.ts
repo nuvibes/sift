@@ -5,11 +5,12 @@
  * and leaves the scrubber alone when there is no sheet.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { pressWithMouse } from '../../../test-setup';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { abLoop } from '$lib/player/loop.svelte';
 import { run } from '$lib/player/run.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { handover, mini } from '$lib/player/mini.svelte';
 import { arrivals } from '$lib/library/changes.svelte';
 
@@ -1613,6 +1614,24 @@ describe('a finger on the picture', () => {
 		}
 		video.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 	}
+
+	it('skips ten seconds on by a double tap on the right third of a phone, and says so', async () => {
+		phoneWidth.yes = true;
+		onTestFinished(() => void (phoneWidth.yes = false));
+		await render();
+		announceLength(60);
+		const video = host.querySelector('video') as HTMLVideoElement;
+		video.currentTime = 20;
+		for (let i = 0; i < 2; i++) {
+			video.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }));
+			video.dispatchEvent(
+				new MouseEvent('click', { bubbles: true, clientX: window.innerWidth - 10 })
+			);
+		}
+		flushSync();
+		expect(video.currentTime).toBe(30);
+		expect(host.querySelector('.key-echoes')?.textContent).toContain('+10s');
+	});
 
 	it('does not fill the screen on a double tap, and does on a double click', async () => {
 		await render();

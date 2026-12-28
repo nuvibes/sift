@@ -5,6 +5,7 @@
 	 */
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { Button, EditMarks, Problem } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import FieldEditor from '$lib/components/record/FieldEditor.svelte';
 	import RecordValue from '$lib/components/record/RecordValue.svelte';
 	import {
@@ -81,13 +82,31 @@
 			.filter((one) => !onlyFilled || editing || filledIn(values[one.key]))
 	);
 
+	/* On a phone an empty fact is a press under the filled ones, said as what it adds. */
+	const adds = $derived(
+		phoneWidth.yes && onadd && !editing
+			? all.filter((one) => one.editable && !filledIn(values[one.key]))
+			: []
+	);
+	const facts = $derived(all.filter((one) => !adds.includes(one)));
+
+	/* The fields whose name alone does not read after "Add". */
+	const SAID: Record<string, string> = {
+		title: 'a title',
+		site_code: 'a Site code',
+		release_date: 'a release date',
+		production_date: 'the date it was shot on',
+		download_url: 'where it was downloaded from'
+	};
+	const addSaid = (one: FieldDescription) => `Add ${SAID[one.key] ?? one.label.toLowerCase()}`;
+
 	/* Short facts first, the wide ones last across the width: a paragraph's box is four lines. */
 	const WIDE = ['paragraph', 'names', 'links', 'tags', 'accounts', 'sources'];
-	const shown = $derived(all.filter((one) => !WIDE.includes(one.kind)));
+	const shown = $derived(facts.filter((one) => !WIDE.includes(one.kind)));
 
 	/* The wide half with the paragraph LAST, the one thing with no bound on its height. */
 	const wide = $derived(
-		all
+		facts
 			.filter((one) => WIDE.includes(one.kind))
 			.toSorted((a, b) => Number(a.kind === 'paragraph') - Number(b.kind === 'paragraph'))
 	);
@@ -139,6 +158,11 @@
 	/* ONE FIELD alone, from "Add": its tick saves that field only, never the rest as loaded. */
 	let alone = $state<string | null>(null);
 	let aloneValue = $state<unknown>(null);
+
+	function add(key: string) {
+		if (onsave) void openAlone(key);
+		else onadd?.(key);
+	}
 
 	async function openAlone(key: string) {
 		alone = key;
@@ -229,13 +253,7 @@
 		<!--
 		"Add" where the value would be, in the `link` tone, announced with the field's name.
 		-->
-		<Button
-			tone="link"
-			aria-label="Add {one.label}"
-			onclick={() => (onsave ? void openAlone(one.key) : onadd(one.key))}
-		>
-			Add
-		</Button>
+		<Button tone="link" aria-label="Add {one.label}" onclick={() => add(one.key)}>Add</Button>
 	{:else}
 		<!-- Not editable on the server: drawn as it reads in both modes. -->
 		<RecordValue
@@ -280,6 +298,24 @@
 					</div>
 				{/each}
 			</dl>
+		{/if}
+
+		{#if adds.length > 0}
+			<ul class="adds">
+				{#each adds as one (one.key)}
+					<li>
+						{#if alone === one.key}
+							<label for="{uid}-{one.key}-box">{one.label}</label>
+							{@render cell(one)}
+						{:else}
+							<Button tone="ghost" icon="add" full onclick={() => add(one.key)}>
+								{addSaid(one)}
+							</Button>
+						{/if}
+						{@render under?.(one)}
+					</li>
+				{/each}
+			</ul>
 		{/if}
 
 		<!-- Only the message: Save and Cancel are the page's, through `form=`. -->
@@ -336,6 +372,23 @@
 
 	.alone {
 		min-inline-size: 0;
+	}
+
+	/* A phone's presses for the empty facts, a row each, their words where the facts' are. */
+	.adds {
+		margin: var(--space-3) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.adds li > :global(button) {
+		justify-content: flex-start;
+		padding-inline: 0;
+	}
+
+	.adds label {
+		font: var(--text-label);
+		color: var(--sift-ink-3);
 	}
 
 	/* The same grid as the facts above. */

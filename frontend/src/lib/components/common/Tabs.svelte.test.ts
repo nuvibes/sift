@@ -390,6 +390,20 @@ describe('how tall the window is', () => {
 		}
 	});
 
+	it('is as tall as the pane showing where the page is the one scroll', () => {
+		const answering = paneHeights({ about: 120, media: 300, provenance: 4000 });
+		try {
+			const drawn = render({
+				tabs: [THREE[0], THREE[1], { ...THREE[2], scrolls: true }],
+				fits: true
+			});
+			expect(drawn.height()).toBe('120px');
+			expect(host.querySelector('.pane.bounded')).toBeNull();
+		} finally {
+			answering.mockRestore();
+		}
+	});
+
 	it('measures every pane where every one of them scrolls', () => {
 		/*
 		 * When every pane scrolls, nothing is left to cap them at, so the tallest of what there is

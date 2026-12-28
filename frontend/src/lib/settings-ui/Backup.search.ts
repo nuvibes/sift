@@ -44,6 +44,9 @@ export const COPY = {
 	notLoaded: "Couldn't load these settings. Reload the page to try again.",
 	/** The backup task's When, drawn here as Faces draws its task's. */
 	when: 'When to run',
+	/** The facts a phone reads beside it. */
+	folder: 'Backup folder',
+	newest: 'Newest backup',
 	besideData:
 		'Your backups are on the same disk as your library, so one disk failure would lose both. Choose a backup folder on another drive above, outside your library folders.',
 	/* The Backup folder row: what an empty folder means, and the way back to it. */

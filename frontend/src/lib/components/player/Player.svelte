@@ -36,7 +36,6 @@
 	import FullscreenButton from './FullscreenButton.svelte';
 	import { keepPlayingAcrossExit } from './fullscreen';
 	import { handPlace } from './motion';
-	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import StatsPanel from './StatsPanel.svelte';
 	import PlayerBar from './PlayerBar.svelte';
 	import PlayerDrawer from './PlayerDrawer.svelte';
@@ -610,7 +609,7 @@
 		pickQuality,
 		markPoint,
 		toMini,
-		audioOffered: () => !compact && video !== null && !phoneWidth.yes,
+		audioOffered: () => !compact && video !== null,
 		echo,
 		pressed: (which) => {
 			if (which === 'repeat') repeatPresses += 1;
@@ -938,19 +937,17 @@
 
 <!-- The end of the row, outside the drawer. -->
 {#snippet trailing()}
-	<!-- The two smaller sizes: the Audio player (not on a phone) and the corner panel, on the bar
-	     rather than in the drawer because they are reached mid-clip. -->
-	{#if !phoneWidth.yes}
-		<Separator vertical />
-		<Tooltip label={ACTS.audioPlayer} shortcut={keyOf('audioPlayer', 'player')}>
-			<Button
-				tone="ghost"
-				icon="cadence"
-				aria-label={ACTS.audioPlayer}
-				onclick={() => toMini(true)}
-			/>
-		</Tooltip>
-	{/if}
+	<!-- The two smaller sizes: the Audio player and the corner panel, on the bar rather than in the
+	     drawer because they are reached mid-clip. -->
+	<Separator vertical />
+	<Tooltip label={ACTS.audioPlayer} shortcut={keyOf('audioPlayer', 'player')}>
+		<Button
+			tone="ghost"
+			icon="cadence"
+			aria-label={ACTS.audioPlayer}
+			onclick={() => toMini(true)}
+		/>
+	</Tooltip>
 
 	<Tooltip label={ACTS.miniPlayer} shortcut={keyOf('miniPlayer', 'player')}>
 		<Button

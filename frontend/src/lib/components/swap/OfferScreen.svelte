@@ -35,6 +35,7 @@
 	 * (`weighAnswer`), since which files a skip drops is the server's rule and not this screen's.
 	 */
 	import { SvelteSet } from 'svelte/reactivity';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import {
 		Button,
 		Checkbox,
@@ -56,6 +57,9 @@
 	import { HELD_SEEN, heldFileWords, heldWords, uncomparedWords } from './manifest';
 	import { GREYED } from '$lib/tips/greyed';
 	import { sentenceOf } from '$lib/tips/hints';
+
+	/* On a phone a tick's whole line is its press. */
+	const line = $derived(phoneWidth.yes ? 'label' : 'span');
 
 	interface Props {
 		screen: OfferScreen;
@@ -207,13 +211,15 @@
 			<NarrowBox bind:value={find} label="Search the people offered" placeholder="Search people" />
 			<ul class="people">
 				{#each everyone as row (row.index)}
-					<li class="ticked">
-						<Checkbox
-							state={skipped.has(row.index) ? 'off' : 'on'}
-							label="Take {row.name}"
-							onchange={(next) => (next === 'on' ? take(row) : skip(row))}
-						/>
-						<span>{row.name}: {detail(row)}</span>
+					<li>
+						<svelte:element this={line} class="ticked">
+							<Checkbox
+								state={skipped.has(row.index) ? 'off' : 'on'}
+								label="Take {row.name}"
+								onchange={(next) => (next === 'on' ? take(row) : skip(row))}
+							/>
+							<span>{row.name}: {detail(row)}</span>
+						</svelte:element>
 					</li>
 				{/each}
 			</ul>
@@ -233,21 +239,27 @@
 		{#if heldOpen}
 			<ul class="held">
 				{#each heldSteps.of(screen.held) as file (file.key)}
-					<li class="ticked">
-						{#if file.reason === 'same'}
-							<Hint onlyWhy heading={file.title} sentence={sentenceOf(heldFileWords('same') ?? '')}>
-								<Checkbox state="off" disabled label="{file.title}, not taken" />
-							</Hint>
-						{:else}
-							<Checkbox
-								state={ticked.has(file.key) ? 'on' : 'off'}
-								label="Take {file.title}"
-								onchange={(next) =>
-									next === 'on' ? ticked.add(file.key) : ticked.delete(file.key)}
-							/>
-						{/if}
-						<span>{file.title}</span>
-						<span class="here">{whyHeld(file.reason)}</span>
+					<li>
+						<svelte:element this={line} class="ticked">
+							{#if file.reason === 'same'}
+								<Hint
+									onlyWhy
+									heading={file.title}
+									sentence={sentenceOf(heldFileWords('same') ?? '')}
+								>
+									<Checkbox state="off" disabled label="{file.title}, not taken" />
+								</Hint>
+							{:else}
+								<Checkbox
+									state={ticked.has(file.key) ? 'on' : 'off'}
+									label="Take {file.title}"
+									onchange={(next) =>
+										next === 'on' ? ticked.add(file.key) : ticked.delete(file.key)}
+								/>
+							{/if}
+							<span>{file.title}</span>
+							<span class="here">{whyHeld(file.reason)}</span>
+						</svelte:element>
 					</li>
 				{/each}
 			</ul>
@@ -325,6 +337,12 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.ticked {
+			min-block-size: var(--touch-target);
+		}
 	}
 
 	.who {

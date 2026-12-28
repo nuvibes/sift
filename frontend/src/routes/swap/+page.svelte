@@ -10,10 +10,13 @@
 		Button,
 		Empty,
 		Panel,
+		Pressable,
 		Problem,
 		SectionHeading,
 		SettingLink
 	} from '$lib/components/common';
+	import Icon from '$lib/components/Icon.svelte';
+	import type { IconName } from '$lib/design/icons';
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
@@ -61,6 +64,8 @@
 	import SwapPartners from '$lib/components/swap/SwapPartners.svelte';
 	import SwapRequests from '$lib/components/swap/SwapRequests.svelte';
 	import SwapsRunning from '$lib/components/swap/SwapsRunning.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { swapMode } from '$lib/swap/mode.svelte';
 	import { requestIn, SWAPS_HREF, SWAPS_WORDS } from '$lib/swap/swaps-page';
 	import { session as viewer } from '$lib/shell/session.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -148,6 +153,16 @@
 	function open(params: Record<string, string>): void {
 		void goto(`${SWAPS_HREF}?${new URLSearchParams(params)}`);
 	}
+
+	/* A guest's walls, each press picking what the request asks for. */
+	function pickToAsk(): void {
+		swapMode.enter();
+		void goto('/browse');
+	}
+
+	/* Join's other half, whose door a phone draws none of. */
+	const joinInstead = (to: string) =>
+		void goto(`${SWAPS_HREF}?${new URLSearchParams({ door: to })}`, { replaceState: true });
 
 	/* The way back to the page from one swap or one door. */
 	const DOORS: Readonly<Record<string, string>> = {
@@ -272,6 +287,27 @@
 			<Button tone="quiet" {busy} onclick={() => void end()}>End the {noun}</Button>
 		</div>
 	</Panel>
+{/snippet}
+
+{#snippet way(to: string, icon: IconName, name: string, note: string)}
+	<li>
+		<Pressable class="way" feedback="wash" onclick={() => open({ door: to })}>
+			<Icon name={icon} size={20} />
+			<span class="way-words">
+				<span>{name}</span>
+				<span class="way-note">{note}</span>
+			</span>
+			<Icon name="chevron_right" size={20} />
+		</Pressable>
+	</li>
+{/snippet}
+
+{#snippet instead(to: string, words: string)}
+	{#if phoneWidth.yes}
+		<div class="finish">
+			<Button tone="quiet" onclick={() => joinInstead(to)}>{words}</Button>
+		</div>
+	{/if}
 {/snippet}
 
 {#snippet what()}{admin ? SWAPS_WORDS.lede : SWAPS_WORDS.guestLede}{/snippet}
@@ -416,10 +452,12 @@
 			<StartSwap onstarted={(started) => open({ session: started.session_id })} />
 		{:else if door === 'join'}
 			<JoinSwap onjoined={(id) => open({ session: id })} />
+			{@render instead('both-join', 'Join an exchange instead')}
 		{:else if door === 'both'}
 			<StartSwap both onstarted={(started) => open({ session: started.session_id })} />
 		{:else if door === 'both-join'}
 			<JoinSwap exchange onjoined={(id) => open({ session: id, exchange: '1' })} />
+			{@render instead('join', 'Join a swap instead')}
 		{:else if !admin}
 			<!-- How to ask first; on a wide window it stands beside the requests, in an admin's columns. -->
 			<div class="sections">
@@ -428,41 +466,52 @@
 						<SectionHeading>{SWAPS_WORDS.ask.heading}</SectionHeading>
 						<p class="door">{SWAPS_WORDS.ask.how}</p>
 						<p class="door">{SWAPS_WORDS.ask.next}</p>
+						{#if phoneWidth.yes}
+							<Button tone="primary" full onclick={pickToAsk}>{SWAPS_WORDS.ask.heading}</Button>
+						{/if}
 					</Panel>
 				</div>
 				<div class="asked"><SwapRequests {request} /></div>
 			</div>
 		{:else}
-			<div class="doors">
-				<Panel label="Start a swap">
-					<p class="door">
-						Send files to another person's Sift, receive files from it, or both. Sift gives you a
-						token to send to that person.
-					</p>
-					<div class="finish">
-						<Button tone="primary" onclick={() => open({ door: 'start' })}>Start a swap</Button>
-					</div>
-				</Panel>
-				<Panel label="Join a swap">
-					<p class="door">
-						Paste the token the other person sent you, and choose where the files you receive are
-						saved.
-					</p>
-					<div class="finish">
-						<Button onclick={() => open({ door: 'join' })}>Join a swap</Button>
-					</div>
-				</Panel>
-				<Panel label="Exchange">
-					<p class="door">
-						You and the other person each send files. One of you starts the exchange and sends a
-						token, and the other joins with that token.
-					</p>
-					<div class="finish both">
-						<Button onclick={() => open({ door: 'both-join' })}>Join an exchange</Button>
-						<Button onclick={() => open({ door: 'both' })}>Start an exchange</Button>
-					</div>
-				</Panel>
-			</div>
+			{#if phoneWidth.yes}
+				<!-- Start asks which way the swap goes, and Join has the exchange under it. -->
+				<ul class="ways">
+					{@render way('start', 'swap_horiz', SWAPS_WORDS.start, SWAPS_WORDS.startNote)}
+					{@render way('join', 'content_paste', SWAPS_WORDS.join, SWAPS_WORDS.joinNote)}
+				</ul>
+			{:else}
+				<div class="doors">
+					<Panel label="Start a swap">
+						<p class="door">
+							Send files to another person's Sift, receive files from it, or both. Sift gives you a
+							token to send to that person.
+						</p>
+						<div class="finish">
+							<Button tone="primary" onclick={() => open({ door: 'start' })}>Start a swap</Button>
+						</div>
+					</Panel>
+					<Panel label="Join a swap">
+						<p class="door">
+							Paste the token the other person sent you, and choose where the files you receive are
+							saved.
+						</p>
+						<div class="finish">
+							<Button onclick={() => open({ door: 'join' })}>Join a swap</Button>
+						</div>
+					</Panel>
+					<Panel label="Exchange">
+						<p class="door">
+							You and the other person each send files. One of you starts the exchange and sends a
+							token, and the other joins with that token.
+						</p>
+						<div class="finish both">
+							<Button onclick={() => open({ door: 'both-join' })}>Join an exchange</Button>
+							<Button onclick={() => open({ door: 'both' })}>Start an exchange</Button>
+						</div>
+					</Panel>
+				</div>
+			{/if}
 			<!-- In reading order; on a wide window the two that grow stand on the left. -->
 			<div class="sections">
 				<div class="asked"><SwapRequests {request} /></div>
@@ -495,6 +544,36 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 		gap: var(--space-4);
+	}
+
+	.ways {
+		display: grid;
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.ways :global(.way) {
+		display: flex;
+		align-items: center;
+		gap: var(--space-4);
+		inline-size: 100%;
+		padding: var(--space-4);
+		background: var(--sift-card);
+	}
+
+	.way-words {
+		display: grid;
+		flex: 1;
+		gap: var(--space-1);
+		min-inline-size: 0;
+		font: var(--text-h3);
+	}
+
+	.way-note {
+		font: var(--text-body-sm);
+		color: var(--sift-ink-3);
 	}
 
 	.door,

@@ -3,15 +3,16 @@
 	import { bridge } from '$lib/bridge';
 	import { abLoop } from '$lib/player/loop.svelte';
 	import { onMount, untrack } from 'svelte';
-	import Copyable from '$lib/components/record/Copyable.svelte';
 	import { offerViewer } from '$lib/remote/offer.svelte';
 	import { judge, tally } from '$lib/library/judgement.svelte';
 	import { api, ApiError, isMissing } from '$lib/api/client';
 	import AssetDetailControls from '$lib/components/AssetDetailControls.svelte';
+	import AssetNamed from '$lib/components/AssetNamed.svelte';
 	import { thumbUrl } from '$lib/entity/art';
 	import { runNowVerb, type Verb } from '$lib/grid/verbs';
 	import { loadRunNowGroups, runNow, runNowGroups } from '$lib/jobs/run-now.svelte';
 	import FileActions from '$lib/components/FileActions.svelte';
+	import FileMore from '$lib/components/FileMore.svelte';
 	import { askOrganize, type OrganizeAsk } from '$lib/organize/copies';
 	import FileRecordPanel from '$lib/components/FileRecordPanel.svelte';
 	import FileBandRows from '$lib/components/FileBandRows.svelte';
@@ -24,7 +25,6 @@
 		MenuButton,
 		Selection,
 		SettingLink,
-		SharingMark,
 		SplitButton,
 		Tooltip,
 		VerbMenuItems
@@ -47,7 +47,6 @@
 	import { session } from '$lib/shell/session.svelte';
 	import { fields, SaveRefused } from '$lib/entity/records.svelte';
 	import FacesInThis from '$lib/components/FacesInThis.svelte';
-	import EnrichmentMarks from '$lib/components/entity/EnrichmentMarks.svelte';
 	import LooksLikeThis from '$lib/components/LooksLikeThis.svelte';
 	import SameMusic from '$lib/components/SameMusic.svelte';
 	import {
@@ -666,30 +665,9 @@
 					<!-- The file's name names what the controls act on; not a heading. On a phone the name is on
 					     the strip above the picture and this row is the file's bar. -->
 					{#if !phoneWidth.yes}
-						<div class="named">
-							<!-- The name is the control: pressing it copies it (`Copyable`), and it is the one thing
-							     in the row that gives ground (`shrinks`). -->
-							<div class="name">
-								<Copyable text={label ?? file.id} what="The file name" class="filename" shrinks />
-							</div>
-							<!-- Which passes wrote to this file, beside its name, by the marks every page wears. -->
-							<EnrichmentMarks sources={file.enriched_by ?? []} />
-							<!-- Who else can see this, as the mark every tile draws; pressing it opens the sharing
-							     panel. Plain text where there is no sharing verb. -->
-							<SharingMark
-								file
-								shared={file.shared}
-								restricted={file.restricted}
-								shared_here={file.shared_here}
-								restricted_here={file.restricted_here}
-								guests_off={file.guests_off}
-								hidden={file.hidden}
-								onopen={share ? () => share.run?.(on) : undefined}
-								onhidden={share ? () => share.run?.(on) : undefined}
-							/>
-						</div>
+						<AssetNamed {file} {label} onshare={share ? () => share.run?.(on) : undefined} />
 						<!-- Save to device is a menu row (and Ctrl-S); everything else is behind one door. Expand,
-						     centred on the row by `.named` and `.ends` sharing its free space, is a disclosure. -->
+						     centred on the row by `AssetNamed` and `.ends` sharing its free space, is a disclosure. -->
 						<Button
 							tone="ghost"
 							icon={expanded ? 'expand_less' : 'expand_more'}
@@ -746,30 +724,16 @@
 									>
 										Info
 									</Button>
-									<MenuButton label="More for this file">
-										{#snippet trigger({ props })}
-											<Button
-												{...props}
-												tone="ghost"
-												icon="more_vert"
-												iconSize={20}
-												aria-label="More for this file"
-											>
-												More
-											</Button>
-										{/snippet}
-										<VerbMenuItems
-											verbs={[
-												...listed,
-												...enriching,
-												...changing,
-												...ownVerbs(file, canOrganize, rename, undo, undoLabel),
-												...destroys
-											]}
-											ids={on}
-											subjectId={file.id}
-										/>
-									</MenuButton>
+									<FileMore
+										verbs={[
+											...listed,
+											...enriching,
+											...changing,
+											...ownVerbs(file, canOrganize, rename, undo, undoLabel),
+											...destroys
+										]}
+										id={file.id}
+									/>
 								{:else}
 									<SplitButton
 										icon="add"
@@ -867,7 +831,7 @@
 {/if}
 
 <style>
-	/* What can be done with it, under the stage; the name takes the room between (`.named`). */
+	/* What can be done with it, under the stage; the name takes the room between (`AssetNamed`). */
 	.acts {
 		display: flex;
 		align-items: center;
@@ -876,40 +840,7 @@
 		margin-block-start: var(--space-3);
 	}
 
-	/* The name and its marks: `flex: 1 1 0` and no minimum keep a long name off a second row. */
-	.named {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		flex: 1 1 0;
-		min-inline-size: 0;
-	}
-
-	/* Only the name gives ground; the marks are fixed-size glyphs. `.name` wins on specificity. */
-	.named > :global(*) {
-		flex: none;
-	}
-
-	.named > .name {
-		display: flex;
-		align-items: center;
-		flex: 1 1 0;
-		min-inline-size: 0;
-	}
-
-	/* One line with an ellipsis, at a control's ink. `:global`: the class is handed to `Pressable`. */
-	.named :global(.filename) {
-		display: block;
-		min-inline-size: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font: var(--text-body);
-		color: var(--sift-ink-2);
-		text-align: start;
-	}
-
-	/* The trailing end as ONE box, half the row with `.named`: Expand on the centre line. */
+	/* The trailing end as ONE box, half the row with `AssetNamed`: Expand on the centre line. */
 	.ends {
 		display: flex;
 		align-items: center;
@@ -974,6 +905,11 @@
 		gap: var(--space-1);
 		padding-inline: 0;
 		font: var(--text-label);
+	}
+
+	/* Each column is all its press has across: a mark's reach grows up and down, never over the next. */
+	.acts.fills :global(button::after) {
+		inset-inline: 0;
 	}
 
 	/* Seven columns too narrow for their words: the glyphs alone. The words stay as the presses'

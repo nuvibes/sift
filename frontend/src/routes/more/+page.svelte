@@ -7,7 +7,8 @@
 	import TurboModeRow from '$lib/components/shell/TurboModeRow.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
-	import { install } from '$lib/shell/install.svelte';
+	import Envelope from '$lib/components/shell/Envelope.svelte';
+	import { hiddenPress, vault } from '$lib/shell/vault.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { SETTINGS_GROUPS } from '$lib/settings-ui/sections';
 	import ActionRow from '$lib/settings-ui/ActionRow.svelte';
@@ -22,10 +23,11 @@
 			heading: group.heading,
 			rows: group.sections
 				.filter((section) => !section.admin || session.isAdmin)
+				.filter((section) => !section.desk || !phoneWidth.yes)
 				.map((section): Destination => ({
 					id: section.id,
 					href: `/settings/${section.id}`,
-					label: section.label,
+					label: (phoneWidth.yes && section.phoneLabel) || section.label,
 					icon: section.icon,
 					open: (event) => openSettingsInstead(event, section.id)
 				}))
@@ -56,16 +58,18 @@
 	{/snippet}
 
 	<div class="section-stack">
-		{#if phoneWidth.yes && install.offered}
-			<ActionRow
-				label="Install Sift"
-				help="Put Sift on your home screen, and open it like any other app."
-				action="Install"
-				onclick={() => void install.ask()}
-			/>
-		{/if}
+		{#if phoneWidth.yes}<Envelope row />{/if}
 		<!-- The rail's leaf or bolt, on the device that has no rail; nothing while it has nothing to say. -->
 		<TurboModeRow />
+		<!-- The desk's bar holds this press; nothing until the server has said which way it is. -->
+		{#if phoneWidth.yes && vault.loaded}
+			<ActionRow
+				label="Hidden"
+				icon={hiddenPress.icon}
+				action={hiddenPress.label}
+				onclick={hiddenPress.press}
+			/>
+		{/if}
 		<SectionHeading>Settings</SectionHeading>
 		{#each groups as group (group.heading)}
 			<SectionHeading band>{group.heading}</SectionHeading>

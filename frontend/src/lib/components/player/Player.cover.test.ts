@@ -45,6 +45,7 @@ vi.mock('$lib/settings-ui/settings', () => ({
 import Player from './Player.svelte';
 import PlayerHarness from './PlayerHarness.svelte';
 import { saveSettings } from '$lib/settings-ui/settings';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { MUTED_KEY } from '$lib/player/playback';
 import { abLoop } from '$lib/player/loop.svelte';
 import { loudness } from '$lib/player/loudness.svelte';
@@ -328,6 +329,42 @@ describe('a magnified picture', () => {
 		} finally {
 			void unmount(drawn);
 			Reflect.deleteProperty(document, 'fullscreenElement');
+		}
+	});
+});
+
+describe("a phone's double tap", () => {
+	it('skips ten seconds the way of the side tapped, and says so on the picture', async () => {
+		phoneWidth.yes = true;
+		host = document.body.appendChild(document.createElement('div'));
+		const drawn = mount(PlayerHarness, { target: host, props: { id: 'asset-1' } });
+		try {
+			await settled();
+			announceLength(60);
+			video().currentTime = 30;
+			const tapTwice = (share: number) => {
+				const clientX = window.innerWidth * share;
+				for (let tap = 0; tap < 2; tap += 1) {
+					video().dispatchEvent(
+						new PointerEvent('pointerdown', { pointerType: 'touch', clientX, bubbles: true })
+					);
+					video().dispatchEvent(new MouseEvent('click', { clientX, bubbles: true }));
+				}
+				flushSync();
+			};
+			const said = (words: string) =>
+				host.querySelector(`.key-echoes [role="status"][aria-label="${words}"]`);
+
+			tapTwice(0.9);
+			expect(video().currentTime).toBe(40);
+			expect(said('Forward +10s')).not.toBeNull();
+
+			tapTwice(0.1);
+			expect(video().currentTime).toBe(30);
+			expect(said('Back -10s')).not.toBeNull();
+		} finally {
+			void unmount(drawn);
+			phoneWidth.yes = false;
 		}
 	});
 });

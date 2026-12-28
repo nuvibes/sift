@@ -23,6 +23,8 @@
 </script>
 
 <script lang="ts">
+	import { counted } from '$lib/entity/entity-counts';
+	import Copyable from '$lib/components/record/Copyable.svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* An asset opened over the grid: the veil, the focus, Escape, and closing back in history. */
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -41,6 +43,7 @@
 		dismissingAsset,
 		dropAhead,
 		lookAhead,
+		placeInList,
 		playOn as playOnFrom,
 		runGoesOn,
 		showAsset,
@@ -81,6 +84,7 @@
 	 */
 	const forward = $derived(canStepForward(id));
 	const back = $derived(canStepBack(id));
+	const place = $derived(placeInList(id));
 	/* Answerable without a request, since it decides whether the player gets an advance handler. */
 	const playOn = $derived(runGoesOn(id, { pictures: dwell.pictures }));
 
@@ -247,7 +251,12 @@
 			<Tooltip label={ACTS.close}>
 				<Button tone="ghost" icon="arrow_back" aria-label={ACTS.close} onclick={dismiss} />
 			</Tooltip>
-			<p class="title">{named ?? ''}</p>
+			<div class="title">
+				{#if named}<Copyable text={named} what="The file name" class="filename" shrinks />{/if}
+			</div>
+			{#if place}
+				<span class="place">{counted(place.at)} of {counted(place.of)}</span>
+			{/if}
 		</div>
 	{/if}
 	<Scroller>
@@ -348,6 +357,20 @@
 		padding-inline-end: 0;
 	}
 
+	.sheet.fills .head,
+	.sheet.fills :global(.acts.fills) {
+		transition:
+			opacity var(--dur-fast) var(--ease),
+			visibility var(--dur-fast) var(--ease);
+	}
+
+	/* A tap on a picture leaves it alone on the screen, in the place it stood. */
+	.sheet.fills:has(:global(.stage[data-alone])) .head,
+	.sheet.fills:has(:global(.stage[data-alone])) :global(.acts.fills) {
+		opacity: 0;
+		visibility: hidden;
+	}
+
 	.head :global(button) {
 		min-inline-size: var(--touch-target);
 		min-block-size: var(--touch-target);
@@ -361,10 +384,24 @@
 		padding-inline: var(--space-2);
 	}
 
+	/* Shrinks with the strip, so the name in it can cut with an ellipsis. */
 	.title {
+		display: flex;
 		flex: 1 1 0;
 		min-inline-size: 0;
-		margin: 0;
+	}
+
+	/* Whole beside a name that gives way, its figures as wide as each other as the run is stepped. */
+	.place {
+		flex: none;
+		padding-inline-end: var(--space-2);
+		font: var(--text-label);
+		font-variant-numeric: tabular-nums;
+		color: var(--sift-ink-2);
+	}
+
+	/* Its reach is its own height (`.head button`), since a cut name would clip a ring round it. */
+	.title :global(.filename) {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

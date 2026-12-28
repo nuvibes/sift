@@ -13,6 +13,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import StillHarness from './StillHarness.svelte';
 import { forgetHeic } from './heic';
 import { mini } from '$lib/player/mini.svelte';
+import { TAP_AGAIN_MS } from './taps';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { noServerAt } from '../../../test-setup';
 
@@ -89,6 +90,16 @@ function render(
 	// still null until this. In a browser the two are never observed apart; in a test they are.
 	flushSync();
 	return host;
+}
+
+/** The server's answer to the HEAD the view asks after a failed draw, and what was asked. */
+function serverSays(status: number): string[] {
+	const asked: string[] = [];
+	vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+		asked.push(`${init?.method ?? 'GET'} ${String(input)}`);
+		return new Response(null, { status });
+	});
+	return asked;
 }
 
 /** jsdom implements neither half of the fullscreen API, so both ends are stood in for. */
@@ -815,16 +826,6 @@ describe('a picture this browser cannot draw', () => {
 	   The element's `error` says the same for a missing file and an undrawable one, so the server
 	   is asked which it is, and each of the three answers has its own screen. */
 
-	/** The server's answer to the HEAD the view asks after a failed draw, and what was asked. */
-	function serverSays(status: number): string[] {
-		const asked: string[] = [];
-		vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-			asked.push(`${init?.method ?? 'GET'} ${String(input)}`);
-			return new Response(null, { status });
-		});
-		return asked;
-	}
-
 	/** The picture element fails to draw what it was given, and every answer after it lands. */
 	async function failsToDraw(): Promise<void> {
 		host.querySelector('img')?.dispatchEvent(new Event('error'));
@@ -995,7 +996,12 @@ describe('a picture on a phone', () => {
 		expect(wide.querySelector('.volume')).toBeNull();
 		expect(wide.querySelector('.row')!.classList.contains('phone')).toBe(false);
 		expect(names(wide)).toEqual(
-			expect.arrayContaining(['More controls', 'Open mini player', 'Full screen'])
+			expect.arrayContaining([
+				'More controls',
+				'This picture has no sound',
+				'Open mini player',
+				'Full screen'
+			])
 		);
 	});
 
@@ -1022,6 +1028,52 @@ describe('a picture on a phone', () => {
 		(globalThis as { ImageDecoder?: unknown }).ImageDecoder = class {};
 		render('g-1', { mediaType: 'gif' });
 		expect(host.querySelector('.player-bar .scrub-line')).not.toBeNull();
+	});
+
+	describe('tapped once', () => {
+		beforeEach(() => vi.useFakeTimers());
+		afterEach(() => vi.useRealTimers());
+		const alone = () => host.querySelector('.stage')!.hasAttribute('data-alone');
+		const resting = () => host.querySelector('.stage')!.classList.contains('resting');
+		const waited = () => {
+			vi.advanceTimersByTime(TAP_AGAIN_MS);
+			flushSync();
+		};
+
+		it('is left alone on the screen, and by the next tap is not', () => {
+			const picture = drawn();
+			tap(picture);
+			expect(alone(), 'it may be the first of two').toBe(false);
+			waited();
+			expect([alone(), resting()]).toEqual([true, true]);
+			vi.advanceTimersByTime(TAP_AGAIN_MS);
+			tap(picture);
+			waited();
+			expect([alone(), resting()]).toEqual([false, false]);
+		});
+
+		it('is only magnified by two', () => {
+			const picture = drawn();
+			tap(picture);
+			tap(picture);
+			waited();
+			expect(picture.style.scale).toBe('2.5');
+			expect(alone()).toBe(false);
+		});
+
+		it('has the rest back by itself where there is no picture left to tap', async () => {
+			serverSays(404);
+			const picture = drawn();
+			tap(picture);
+			waited();
+			expect(alone()).toBe(true);
+			picture.dispatchEvent(new Event('error'));
+			await vi.waitFor(() => {
+				flushSync();
+				expect(host.querySelector('img')).toBeNull();
+			});
+			expect(alone()).toBe(false);
+		});
 	});
 
 	it('is magnified by a double tap and not by one, and back by the next', () => {

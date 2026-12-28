@@ -31,7 +31,7 @@
 	import { toggleShuffle } from '$lib/player/asset-view';
 	import { api, fetchInSession } from '$lib/api/client';
 	import StatsPanel from './StatsPanel.svelte';
-	import { Taps } from './taps';
+	import { TAP_AGAIN_MS, Taps } from './taps';
 	import { type FileFacts } from '$lib/player/facts';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { mini } from '$lib/player/mini.svelte';
@@ -295,8 +295,10 @@
 
 	function onPress(event: MouseEvent): void {
 		if (byFinger) {
-			frame?.wake();
+			/* One tap leaves the picture alone or brings the rest back, once it is not the first of two. */
+			forgetTheHeldPress();
 			if (taps.count(event) % 2 === 0) view.doubleTap(event);
+			else waiting = setTimeout(() => frame?.aside(), TAP_AGAIN_MS);
 			return;
 		}
 		/* The second click of a double-click is not a press. */
@@ -331,6 +333,15 @@
 	});
 	/* No delay here: the stage owns the waiting. A held press dies with the picture. */
 	onDestroy(forgetTheHeldPress);
+
+	/* With no picture left to tap, what a tap put away comes back by itself. */
+	function backAround(): void {
+		if (frame?.alone) frame.wake();
+	}
+	$effect(() => {
+		if (undrawable || unreachable) untrack(backAround);
+	});
+	onDestroy(backAround);
 
 	function holdControl(event?: PointerEvent) {
 		frame?.hold(event);
@@ -631,11 +642,9 @@
 
 {#snippet pictureTrailing()}
 	<Separator vertical />
-	{#if !phoneWidth.yes}
-		<Hint heading={ACTS.audioPlayer} sentence="This picture has no sound.">
-			<Button tone="ghost" icon="cadence" aria-label="This picture has no sound" disabled />
-		</Hint>
-	{/if}
+	<Hint heading={ACTS.audioPlayer} sentence="This picture has no sound.">
+		<Button tone="ghost" icon="cadence" aria-label="This picture has no sound" disabled />
+	</Hint>
 	<Tooltip label={ACTS.miniPlayer} shortcut={keyOf('miniPlayer', 'picture')}>
 		<Button tone="ghost" icon="picture_in_picture" aria-label={ACTS.miniPlayer} onclick={toMini} />
 	</Tooltip>

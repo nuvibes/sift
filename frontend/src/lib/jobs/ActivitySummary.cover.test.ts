@@ -114,6 +114,20 @@ function press(label: string, within: ParentNode = host): void {
 	flushSync();
 }
 
+/** Open a card's three dots, and read the rows of the sheet they open. */
+function choices(card: HTMLElement): string[] {
+	const dots = card.querySelector<HTMLElement>('[aria-label^="More for "]')!;
+	dots.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+	flushSync();
+	return [...document.querySelectorAll('[role="menuitem"]')].map(words);
+}
+
+function choose(label: string): void {
+	const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+	rows.find((one) => words(one) === label)!.click();
+	flushSync();
+}
+
 beforeEach(() => {
 	host = document.body.appendChild(document.createElement('div'));
 });
@@ -164,13 +178,16 @@ describe('a pass of several parts', () => {
 			'30'
 		);
 
-		named('Pause: Files looked at for faces')!.click();
-		named('Resume: Files read for watermarks')!.click();
+		choices(cards[1]);
+		choose('Pause');
+		choices(cards[2]);
+		choose('Resume');
 		expect(onpause.mock.calls).toEqual([
 			[{ type: 'faces' }, true, 'Files looked at for faces'],
 			[{ type: 'marks' }, false, 'Files read for watermarks']
 		]);
-		named('Cancel: Files looked at for faces')!.click();
+		choices(cards[1]);
+		choose('Cancel');
 		expect(oncancelpass).toHaveBeenCalledExactlyOnceWith(
 			{ type: 'faces' },
 			'Files looked at for faces'
@@ -190,20 +207,45 @@ describe('a row as a card on a phone', () => {
 		expect(card.querySelector('[aria-label="Generate: 40 of 100"]')).not.toBeNull();
 		expect(facts(card)).toEqual(['40 of 100', 'About 2 hours', 'In progress']);
 		expect(words(card.lastElementChild)).toBe('Slower while you watch');
-		card.querySelector<HTMLElement>('[aria-label="Pause: Generate"]')!.click();
+		expect(choices(card)).toEqual(['Run now', 'Pause', 'Cancel']);
+		choose('Pause');
 		expect(onpause).toHaveBeenCalledExactlyOnceWith({ family: 'generate' }, true, 'Generate');
 	});
 
 	it('says of another task how its last run went, with no bar and nothing to pause', async () => {
 		draw([], [chore()]);
 		const card = host.querySelector<HTMLElement>('.card')!;
-		expect(facts(card)).toEqual(['Finished 2 hours ago', '', 'Up to date']);
+		expect(facts(card)).toEqual(['Last run: Finished 2 hours ago', '', 'Up to date']);
 		expect(card.querySelector('[role="progressbar"]')).toBeNull();
-		expect(card.querySelector('[aria-label^="Pause"]')).toBeNull();
-		press('Run now', card);
+		expect(choices(card)).toEqual(['Run now']);
+		choose('Run now');
 		await settle();
 		expect(mocks.press).toHaveBeenCalledExactlyOnceWith([{ task: 'duplicates' }], 'now');
 		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+
+	it('says its state once, in the chip', () => {
+		const done = {
+			now: 'Up to date',
+			tone: 'good',
+			done: 'Up to date',
+			when: 'Up to date.'
+		} as const;
+		draw([pass(done)]);
+		expect(facts(host.querySelector<HTMLElement>('.card')!)).toEqual(['', '', 'Up to date']);
+	});
+
+	it("keeps a part's own presses behind its own dots", () => {
+		draw([pass({ parts: [part(), part({ type: 'marks', label: 'Marks', paused: true })] })]);
+		const cards = [...host.querySelectorAll<HTMLElement>('.card')];
+		expect(choices(cards[2])).toEqual(['Resume', 'Cancel']);
+		choose('Cancel');
+		expect(oncancelpass).toHaveBeenCalledExactlyOnceWith({ type: 'marks' }, 'Marks');
+	});
+
+	it('draws no dots on a card with nothing to press', () => {
+		draw([], [chore({ task: null })]);
+		expect(host.querySelector('.card button[aria-haspopup]')).toBeNull();
 	});
 });
 

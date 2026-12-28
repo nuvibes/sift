@@ -473,6 +473,21 @@
 		background: var(--sift-surface-2);
 	}
 
+	/* On a phone the log is the screen's height, less the way back over it and a finger's room under
+	   it to scroll the page by; what the files are called goes below. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.lines {
+			block-size: calc(
+				100dvh - var(--safe-top) - var(--safe-bottom) - var(--space-4) - 2 * var(--touch-target)
+			);
+		}
+
+		.covers,
+		.where {
+			order: 1;
+		}
+	}
+
 	/* A line comes to rest whole, under the pinned day rather than half behind it: the list
 	   snaps each line's top to the edge of the band. */
 	.lines :global([data-scroll-area-viewport]) {

@@ -75,7 +75,7 @@ describe('what stands under the picture', () => {
 		// checks only that no grey chip is drawn.
 		expect(drawn).not.toContain('WatermarkMark');
 		expect(source).not.toContain("from '$lib/components/entity/WatermarkMark.svelte'");
-		expect(drawn).toContain('<EnrichmentMarks');
+		expect(drawn).toContain('<AssetNamed');
 	});
 
 	it('draws Trim, Create GIF and Compress from the one table the wall reads', () => {

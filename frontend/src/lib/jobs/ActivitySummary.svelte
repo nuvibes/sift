@@ -4,7 +4,10 @@
 		Badge,
 		Button,
 		DataRow,
+		ContextMenuGroup,
+		ContextMenuItem,
 		DataRows,
+		MenuButton,
 		ProgressBar,
 		SettingLink
 	} from '$lib/components/common';
@@ -117,10 +120,18 @@
 		return one.task ? [{ task: one.task }] : [];
 	}
 
+	/* A card's facts stand under its state's own chip, so words the chip already says are not said. */
+	const apart = (said: string, now: string): string =>
+		phoneWidth.yes && said.replace(/\.$/, '') === now ? '' : said;
+
+	/* A card has no column's heading over the words to say whose time it is. */
+	const lastSaid = (chore: ChoreView): string =>
+		phoneWidth.yes ? `${COPY.columns.last}: ${chore.last}` : chore.last;
+
 	/* A pass's time, with its sentence after it on a card; in columns the sentence is under the row. */
 	function timeSaid(pass: Pass): string {
 		if (!phoneWidth.yes) return pass.when;
-		return [pass.when.replace(/\.$/, ''), pass.aside].filter(Boolean).join('. ');
+		return [apart(pass.when, pass.now).replace(/\.$/, ''), pass.aside].filter(Boolean).join('. ');
 	}
 
 	function underSaid(pass: Pass): string {
@@ -153,6 +164,29 @@
 			<Icon name="close" size={16} />
 		</Button>
 	</Tooltip>
+{/snippet}
+
+<!-- A card's presses on a phone, as the rows of the one sheet behind its three dots. -->
+{#snippet cardPresses(title: string, run: (() => void) | null, which?: Which, paused = false)}
+	{#if run || which}
+		<MenuButton label="More for {title}">
+			<ContextMenuGroup>
+				{#if run}<ContextMenuItem label={COPY.runNow} icon="play_arrow" onselect={run} />{/if}
+				{#if which}
+					<ContextMenuItem
+						label={paused ? COPY.resume : COPY.pause}
+						icon={paused ? 'play_arrow' : 'pause'}
+						onselect={() => void doPause(which, !paused, title)}
+					/>
+					<ContextMenuItem
+						label={COPY.cancel}
+						icon="close"
+						onselect={() => askCancelPass(which, title)}
+					/>
+				{/if}
+			</ContextMenuGroup>
+		</MenuButton>
+	{/if}
 {/snippet}
 
 <!-- One list for passes and housekeeping on the tab's columns (`ACTIVITY_COLUMNS`), so every
@@ -196,7 +230,15 @@
 				/>
 				{#snippet partCard()}
 					<span class="card">
-						<span class="card-head">{@render partName()}{@render partActions()}</span>
+						<span class="card-head">
+							{@render partName()}
+							{@render cardPresses(
+								line.part.label,
+								null,
+								{ type: line.part.type },
+								line.part.paused
+							)}
+						</span>
 						<span class="card-facts">{@render partCount()}</span>
 						{@render partBar()}
 					</span>
@@ -271,7 +313,15 @@
 				-->
 				{#snippet lineCard()}
 					<span class="card">
-						<span class="card-head">{@render title()}{@render lineActions()}</span>
+						<span class="card-head">
+							{@render title()}
+							{@render cardPresses(
+								one.title,
+								pressesOf(one).length > 0 ? () => void runNow(one) : null,
+								line.kind === 'pass' ? { family: line.pass.id as Which['family'] } : undefined,
+								line.kind === 'pass' && line.pass.paused
+							)}
+						</span>
 						{#if line.kind === 'pass'}{@render passBar()}{/if}
 						<span class="card-facts">
 							{#if line.kind === 'pass'}{@render passCount()}{:else}{@render lastRun()}{/if}{@render timeLeft()}{@render nowWord()}
@@ -375,7 +425,7 @@
 				{/snippet}
 				{#snippet passCount()}
 					{#if line.kind === 'pass' && (line.pass.parts.length === 0 || line.pass.moving)}
-						<span class="pass-count" data-live>{line.pass.done}</span>
+						<span class="pass-count" data-live>{apart(line.pass.done, one.now)}</span>
 					{/if}
 				{/snippet}
 				<!-- No bar for a chore: nothing counts the files that want a duplicate sweep, so the
@@ -387,12 +437,12 @@
 						<span class="pass-last" data-live>
 							<Hint heading={COPY.failed} sentence={COPY.failedWhy(line.chore.why)}>
 								<Button tone="link" class="failed-run" onclick={showFailed}>
-									{line.chore.last}
+									{lastSaid(line.chore)}
 								</Button>
 							</Hint>
 						</span>
 					{:else if line.kind === 'chore'}<span class="pass-last" data-live>
-							{line.chore.last}
+							{lastSaid(line.chore)}
 						</span>{/if}
 				{/snippet}
 			{/if}
@@ -421,9 +471,13 @@
 	/* The name at the start and the row's one action at the card's end, on one line. */
 	.card-head {
 		display: flex;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
+	}
+
+	.card-facts > :empty {
+		display: none;
 	}
 
 	.pass-title {

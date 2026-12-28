@@ -27,6 +27,7 @@ vi.mock('$lib/player/asset-view', () => ({
 	dismissingAsset: () => {},
 	dropAhead: () => {},
 	lookAhead: view.lookAhead,
+	placeInList: () => null,
 	playOn: view.playOn,
 	runGoesOn: () => view.goesOn,
 	showAsset: view.showAsset,

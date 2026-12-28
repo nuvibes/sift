@@ -37,6 +37,8 @@ vi.mock('$lib/shell/session.svelte', () => ({
 
 import MobileTabs from './MobileTabs.svelte';
 import { MOBILE_TABS } from './nav';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import { inbox } from '$lib/messages/inbox.svelte';
 
 let host: HTMLElement;
 
@@ -48,6 +50,9 @@ beforeEach(() => {
 
 afterEach(() => {
 	host?.remove();
+	inbox.unread = 0;
+	phoneWidth.yes = false;
+	vi.restoreAllMocks();
 	document.body.innerHTML = '';
 });
 
@@ -185,5 +190,34 @@ describe('the bar a phone navigates with', () => {
 		draw();
 
 		expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe('Main');
+	});
+});
+
+describe('the unread messages, which are at the top of More', () => {
+	it('are counted on the More tab alone, and said in its name', () => {
+		inbox.unread = 3;
+		draw();
+
+		expect([...host.querySelectorAll('.badge')].map((one) => one.closest('a'))).toEqual([
+			tab('/more')
+		]);
+		expect(tab('/more').querySelector('.badge')?.textContent).toBe('3');
+		expect(tab('/more').getAttribute('aria-label')).toBe('More, Messages, 3 unread');
+		expect(tab('/browse').getAttribute('aria-label')).toBeNull();
+	});
+
+	it('leave the tab as it is at nought', () => {
+		draw();
+		expect(host.querySelector('.badge')).toBeNull();
+		expect(tab('/more').getAttribute('aria-label')).toBeNull();
+	});
+
+	it('are followed on a phone, which has no envelope to follow them', () => {
+		const follow = vi.spyOn(inbox, 'follow').mockImplementation(() => undefined);
+		draw();
+		expect(follow).not.toHaveBeenCalled();
+		phoneWidth.yes = true;
+		flushSync();
+		expect(follow).toHaveBeenCalled();
 	});
 });

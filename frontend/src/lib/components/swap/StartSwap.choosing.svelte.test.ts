@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { api } from '$lib/api/client';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
 import { savedSearches } from '$lib/search/saved-searches.svelte';
 import StartSwap from './StartSwap.svelte';
@@ -39,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
 	if (drawn) void unmount(drawn);
 	drawn = undefined;
+	phoneWidth.yes = false;
 	document.body.innerHTML = '';
 	vi.restoreAllMocks();
 });
@@ -126,6 +128,51 @@ describe("a guest's own offer", () => {
 		const bound = await draw({ pickOnly: true, sendsOnly: true });
 		expect(words(host)).toContain('The other person only receives');
 		host.querySelector<HTMLElement>('.ticked button, .ticked input')!.click();
+		await settle();
+		expect(bound.shareBoxes).toBe(false);
+	});
+});
+
+describe('on a phone', () => {
+	const rows = () => [...host.querySelectorAll<HTMLElement>('.pick-row')].map(words);
+	const row = (kind: string) =>
+		[...host.querySelectorAll<HTMLElement>('.pick-row')].find((one) =>
+			words(one).startsWith(kind)
+		)!;
+
+	it('is a row for each kind, with what is chosen at its end', async () => {
+		phoneWidth.yes = true;
+		const bound = await draw({ pickOnly: true });
+		expect(rows()).toEqual([
+			'People None',
+			'Sites None',
+			'Tags None',
+			'Collections None',
+			'Photo Sets None',
+			'Facial fingerprints None'
+		]);
+
+		row('People').click();
+		await settle();
+		const sheet = document.querySelector('.pick-sheet')!;
+		expect(sheet.classList.contains('from-foot'), 'not a sheet').toBe(true);
+		expect(document.activeElement?.getAttribute('type'), 'the keyboard would rise').not.toBe(
+			'search'
+		);
+
+		[...sheet.querySelectorAll<HTMLButtonElement>('.rows button')][0].click();
+		await settle();
+		await press('Add');
+		expect(words(row('People'))).toBe('People Wren Hale');
+		expect(bound.chosen).toEqual([{ kind: 'person', id: 'p1' }]);
+	});
+
+	it('takes a press anywhere on the line of a tick', async () => {
+		phoneWidth.yes = true;
+		const bound = await draw({ pickOnly: true });
+		const line = host.querySelector<HTMLElement>('label.ticked')!;
+		expect(words(line)).toBe('Share stash-box ids');
+		line.click();
 		await settle();
 		expect(bound.shareBoxes).toBe(false);
 	});

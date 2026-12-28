@@ -9,12 +9,17 @@
 		PickDialog,
 		Pressable,
 		type Choice,
+		FirstFew,
+		MenuButton,
+		ShowMore,
+		VerbMenuItems,
 		Scroller,
 		Tooltip,
 		Hint
 	} from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { SideScroll } from '$lib/components/common/side-scroll.svelte';
 	/*
 	 * Who is in this file, as faces. A face with no name is drawn as one and nothing asks why: the
@@ -129,6 +134,33 @@
 				: { ...verb, disabled: true, why: cannot };
 		});
 	}
+
+	/**
+	 * What a phone's row opens: the card's play and its doors, then the card's verbs, each saying
+	 * under it what its tooltip says. The doors alone for a guest.
+	 */
+	function rowVerbs(face: Sighting): Verb[] {
+		const play: Verb[] =
+			seekable && onseek
+				? [
+						{
+							id: 'play',
+							label: `Play from ${formatRange(face.picture_ms, face.picture_ms)}`,
+							icon: 'play_arrow',
+							run: () => onseek({ ms: face.picture_ms })
+						}
+					]
+				: [];
+		const acts = verbsFor(face).filter(
+			(verb) => session.isAdmin || (verb.id === 'show-group' && !verb.disabled)
+		);
+		return [
+			...play,
+			...acts.map((verb) => ({ ...verb, note: verb.why ? undefined : oneFaceSays(verb.id) }))
+		];
+	}
+
+	const few = new FirstFew(() => faces.length);
 
 	/* Two functions sharing the QUESTION, not the act. */
 	function askOrSetAside(): void {
@@ -404,6 +436,40 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 	</Hint>
 {/snippet}
 
+<!-- A phone's row: the face, who it is, and one press that opens everything the card holds. -->
+{#snippet asRow(face: Sighting)}
+	{@const verbs = rowVerbs(face)}
+	{@const name = face.person_name ?? NOT_NAMED}
+	{#snippet said()}
+		{@render picture(face)}
+		<span class="said">
+			<span class="naming">
+				<span class="called">{name}</span>
+				{#if face.person_name && face.attribution === 'suggested'}
+					<FaceMark kind="asking" size="small" />
+				{/if}
+				{@render turnedMark(face)}
+			</span>
+			{#if seekable && onseek}
+				<span class="when">{formatRange(face.started_ms, face.ended_ms)}</span>
+			{/if}
+		</span>
+	{/snippet}
+	{#if verbs.length > 0}
+		<MenuButton label={name}>
+			{#snippet trigger({ props })}
+				<Pressable {...props} class="row" radius="md" feedback="wash">
+					{@render said()}
+					<Icon name="more_vert" size={18} />
+				</Pressable>
+			{/snippet}
+			<VerbMenuItems {verbs} ids={[face.track_id]} />
+		</MenuButton>
+	{:else}
+		<div class="row">{@render said()}</div>
+	{/if}
+{/snippet}
+
 {#snippet crop(face: Sighting)}
 	{@const acts = session.isAdmin ? verbsFor(face) : []}
 	{@const keeps = acts.filter((verb) => !verb.destructive)}
@@ -514,19 +580,28 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 {#if faces.length > 0}
 	<section class="faces" aria-label="Faces in this file">
 		<Fold section summary="Who is in this file" remember="sift.file.fold.faces" weight={450}>
-			<div class="strip">
-				{#if strip.canBack}{@render arrow(-1, 'chevron_left', 'Earlier faces')}{/if}
-				<Scroller horizontal onviewport={strip.take}>
-					<ul>
-						{#each faces as face (face.track_id)}
-							<li>
-								{@render crop(face)}
-							</li>
-						{/each}
-					</ul>
-				</Scroller>
-				{#if strip.canOn}{@render arrow(1, 'chevron_right', 'Later faces')}{/if}
-			</div>
+			{#if phoneWidth.yes}
+				<ul class="listed">
+					{#each few.of(faces) as face (face.track_id)}
+						<li>{@render asRow(face)}</li>
+					{/each}
+				</ul>
+				<ShowMore of={few} noun="faces" />
+			{:else}
+				<div class="strip">
+					{#if strip.canBack}{@render arrow(-1, 'chevron_left', 'Earlier faces')}{/if}
+					<Scroller horizontal onviewport={strip.take}>
+						<ul>
+							{#each faces as face (face.track_id)}
+								<li>
+									{@render crop(face)}
+								</li>
+							{/each}
+						</ul>
+					</Scroller>
+					{#if strip.canOn}{@render arrow(1, 'chevron_right', 'Later faces')}{/if}
+				</div>
+			{/if}
 		</Fold>
 	</section>
 
@@ -607,6 +682,43 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 		margin: 0;
 		padding: 0;
 		list-style: none;
+	}
+
+	/* A phone's rows, one under another in the sheet's own scroll. */
+	.listed {
+		flex-direction: column;
+		gap: 0;
+	}
+
+	.listed li {
+		display: block;
+	}
+
+	.listed :global(.row) {
+		--crop: var(--touch-target);
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		inline-size: 100%;
+		padding-block: var(--space-1);
+	}
+
+	.listed img {
+		flex: none;
+		block-size: var(--crop);
+		border-radius: var(--radius-md);
+	}
+
+	.said {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-inline-size: 0;
+	}
+
+	.called {
+		font: var(--text-body);
+		overflow-wrap: anywhere;
 	}
 
 	li {

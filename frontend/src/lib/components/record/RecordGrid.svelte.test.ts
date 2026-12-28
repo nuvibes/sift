@@ -32,6 +32,8 @@ vi.mock('$lib/entity/records.svelte', async (importOriginal) => {
 	return { ...real, fields: new Standing() };
 });
 
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import { words } from '$lib/design/testing.svelte';
 import RecordGrid from './RecordGrid.svelte';
 
 function field(over: Partial<FieldDescription> = {}): FieldDescription {
@@ -59,6 +61,7 @@ let drawn: Record<string, unknown> | null = null;
 afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = null;
+	phoneWidth.yes = false;
 	host?.remove();
 });
 
@@ -374,5 +377,60 @@ describe('a line under one field', () => {
 		draw({ music: 'A song' }, { under, editing: true });
 
 		expect(host.querySelector('.under-line')).toBeNull();
+	});
+});
+
+describe('the empty facts on a phone', () => {
+	const presses = () => [...host.querySelectorAll('.adds button')].map((one) => words(one));
+
+	beforeEach(() => {
+		phoneWidth.yes = true;
+		mocks.all = [
+			field({ key: 'title', label: 'Title' }),
+			field({ key: 'music', label: 'Music' }),
+			field({ key: 'container', label: 'Container', editable: false })
+		];
+	});
+
+	it('are presses under the filled ones, said as what they add', () => {
+		draw({ title: null, music: null, container: null }, { onadd: () => undefined });
+		expect(labels()).toEqual(['Container']);
+		expect(presses()).toEqual(['Add a title', 'Add music']);
+	});
+
+	it('open the box where they stand, and save that one field', async () => {
+		const saved: unknown[] = [];
+		const onsave = async (next: Record<string, unknown>) => void saved.push(next);
+		draw({ title: null, music: 'the tide song' }, { onadd: () => undefined, onsave });
+		host.querySelector<HTMLButtonElement>('.adds button')!.click();
+		flushSync();
+		await tick();
+		const box = host.querySelector<HTMLInputElement>('.adds input')!;
+		expect(host.querySelector('.adds label')?.getAttribute('for')).toBe(box.id);
+		expect(document.activeElement).toBe(box);
+		box.value = 'A walk';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		host.querySelector<HTMLButtonElement>('button[aria-label="Save Title"]')!.click();
+		await tick();
+		expect(saved).toEqual([{ title: 'A walk' }]);
+	});
+
+	it("hand the key back where the form is somebody else's", () => {
+		const asked: string[] = [];
+		draw({ title: null, music: 'x' }, { onadd: (key: string) => asked.push(key) });
+		host.querySelector<HTMLButtonElement>('.adds button')!.click();
+		expect(asked).toEqual(['title']);
+	});
+
+	it('are not offered to a guest, nor while the form is open', () => {
+		draw({ title: null, music: null });
+		expect(host.querySelector('.adds')).toBeNull();
+		unmount(drawn!);
+		drawn = null;
+		host.remove();
+		draw({ title: null, music: null }, { onadd: () => undefined, editing: true });
+		expect(host.querySelector('.adds')).toBeNull();
+		expect(labels()).toEqual(['Title', 'Music', 'Container']);
 	});
 });

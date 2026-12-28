@@ -27,6 +27,8 @@
 		/** Required: the consequence and the count, never "Are you sure?". Two sentences at most:
 		 * what happens and what is lost (`check_message_length.js`). */
 		consequence: string;
+		/** False where a choice in `extra` says the consequence itself. */
+		says?: boolean;
 		/** Anything else worth knowing, folded under "More about this". */
 		more?: string;
 		/** Say the verb. "Delete", never "OK": a button called OK is a button nobody read. */
@@ -54,6 +56,7 @@
 		open = $bindable(false),
 		title,
 		consequence,
+		says = true,
 		more,
 		confirmLabel,
 		destructive = true,
@@ -76,7 +79,7 @@
 <Modal
 	bind:open
 	{title}
-	description={consequence}
+	description={says ? consequence : undefined}
 	descriptionClass={consequenceClass}
 	{portalTo}
 	{onOpenAutoFocus}

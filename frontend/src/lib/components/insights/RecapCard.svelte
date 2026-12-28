@@ -324,7 +324,10 @@
 					{#key beat}
 						<div class="later" class:waiting={beat === 1} in:arrive={{ y: 12, pace: 'slow' }}>
 							{#if card.figure && own !== 'first_last'}
-								<div class="number {size === 'micro' ? '' : reach}">
+								<div
+									class="number {size === 'micro' ? '' : reach}"
+									class:clock={card.figure.unit === 'minute_of_day'}
+								>
 									<FigureCard
 										label={card.figure.label}
 										value={card.figure.value}
@@ -426,10 +429,11 @@
 	.tile {
 		--card-face: var(--tile-face);
 		--card-face-small: var(--tile-face-small);
-		container: tile / size;
+		/* A phone's board sets both, for a tile as tall as its words. */
+		container: tile / var(--tile-by, size);
 		grid-template-columns: minmax(0, 1fr);
 		inline-size: 100%;
-		block-size: 100%;
+		block-size: var(--tile-high, 100%);
 	}
 
 	/* Inside a story or hero card the page's sizes are the card's: the same at 360 wide, and in
@@ -894,6 +898,17 @@
 			-webkit-box-orient: vertical;
 			-webkit-line-clamp: 2;
 			line-clamp: 2;
+		}
+	}
+
+	/* On a phone a time of day keeps to one line, set to fit the smallest tile. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.tile .clock :global(.count) {
+			white-space: nowrap;
+		}
+
+		.tile[data-shape='1x1'] .number.clock {
+			--text-figure: var(--tile-text-hero-far);
 		}
 	}
 

@@ -88,9 +88,12 @@ for (const phone of PHONES) {
 			await page.setViewportSize({ width: phone.width, height: phone.height });
 		});
 
-		test('the bar is one row of squares with no search field on it', async ({ page }) => {
+		test('the bar is one row, the search a press as wide as a field', async ({ page }) => {
 			await page.goto('/browse');
-			await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible();
+			const door = page.locator('header.topbar').getByRole('button', { name: /^Search/ });
+			await expect(door).toBeVisible();
+			/* A field to look at: most of the bar, which Filter and Add leave it. */
+			expect((await door.boundingBox())!.width).toBeGreaterThan(phone.width / 2);
 			await expect(page.locator('header.topbar .search')).toHaveCount(0);
 			await expect(page.locator('header.topbar [aria-label="Filter"]')).toHaveCount(0);
 			await expectOneRow(page, `${phone.width} on Browse`);
@@ -98,9 +101,48 @@ for (const phone of PHONES) {
 			expect(wide, 'the page scrolls sideways').toBeLessThanOrEqual(phone.width);
 		});
 
-		test('the search square opens a field the width of the screen', async ({ page }) => {
+		test('the bar holds what acts on the screen, and nothing over one with nothing to filter', async ({
+			page
+		}) => {
 			await page.goto('/browse');
-			await page.getByRole('button', { name: 'Search', exact: true }).click();
+			await expect(page.getByRole('button', { name: 'Filter and sort' })).toBeVisible();
+			const names = (await barControls(page)).map((one) => one.name);
+			expect(names).toHaveLength(3);
+			expect(names.join(' ')).not.toMatch(/Hidden|Messages/);
+
+			for (const list of ['/library', '/more', '/remote']) {
+				await page.goto(list);
+				await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+				await expect(page.locator('header.topbar')).toHaveClass(/bare/);
+				expect(await barControls(page), list).toEqual([]);
+				expect((await barBox(page)).height, `an empty band over ${list}`).toBeLessThanOrEqual(1);
+			}
+		});
+
+		test('Hidden and Messages are in Library and More, a finger wide', async ({ page }) => {
+			await page.goto('/library');
+			const eye = page.getByRole('main').getByRole('button', { name: 'Unlock Hidden' });
+			await expect(eye).toBeVisible();
+			expect((await eye.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+			await eye.click();
+			await expect(page).toHaveURL(/\/library$/);
+
+			await page.goto('/more');
+			await expect(page.getByRole('main').getByRole('button', { name: /Hidden/ })).toBeVisible();
+			const messages = page.getByRole('main').getByRole('button', { name: /^Messages/ });
+			const row = (await messages.boundingBox())!;
+			expect(row.height).toBeGreaterThanOrEqual(48);
+			expect(row.width).toBeGreaterThan(phone.width / 2);
+			await messages.click();
+			await expect(page.getByRole('dialog', { name: 'Messages' })).toBeVisible();
+		});
+
+		test('the search opens a field the width of the screen', async ({ page }) => {
+			await page.goto('/browse');
+			await page
+				.locator('header.topbar')
+				.getByRole('button', { name: /^Search/ })
+				.click();
 			const field = page.getByRole('dialog', { name: 'Search' }).locator('input').first();
 			await expect(field).toBeFocused();
 			/* The overlay arrives on a motion; measured mid-way it is 98% of its width. */
@@ -120,6 +162,34 @@ for (const phone of PHONES) {
 			   pressed. */
 			const size = await field.evaluate((one) => parseFloat(getComputedStyle(one).fontSize));
 			expect(size).toBeGreaterThanOrEqual(16);
+		});
+
+		test('typing answers as it goes, a filter is a row to press, and the words stay on the bar', async ({
+			page
+		}) => {
+			await page.goto('/browse');
+			const door = page.locator('header.topbar').getByRole('button', { name: /^Search/ });
+			await door.click();
+			const field = page.getByRole('dialog', { name: 'Search' }).getByRole('combobox');
+			const rows = page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option');
+			await expect(rows.filter({ hasText: 'Someone in the file' })).toBeVisible();
+			await expect(rows.filter({ hasText: 'people:' })).toHaveCount(0);
+			/* Once the overlay has arrived: mid-way it is drawn a little under its size. */
+			await expect
+				.poll(async () => (await rows.first().boundingBox())!.height)
+				.toBeGreaterThanOrEqual(48);
+
+			await field.pressSequentially('zq');
+			await expect(rows.first()).toContainText('zq');
+			await field.press('Enter');
+			await expect(page.getByRole('dialog', { name: 'Search' })).toBeHidden();
+			await expect(door).toHaveAccessibleName('Search: zq');
+
+			await door.click();
+			await expect(field).toHaveValue('zq');
+			await field.fill('');
+			await rows.filter({ hasText: 'Someone in the file' }).click();
+			await expect(page.locator('.search .pending')).toContainText('people:');
 		});
 
 		test('Filter and Sort open one sheet holding both', async ({ page }) => {

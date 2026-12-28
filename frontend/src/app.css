@@ -1265,6 +1265,8 @@
 	--tile-text-hero-wide: 760 clamp(1.25rem, min(23cqb, 20cqi), 4.25rem) / 0.95 var(--font-display);
 	--tile-text-hero-far: 760 clamp(1rem, min(17cqb, 15cqi), 3.25rem) / 1 var(--font-display);
 	/* A wide tile with no picture says its one figure the larger. */
+	/* A phone's tile takes its height from its words, so the figure is counted in its width. */
+	--tile-text-hero-phone: 760 clamp(1.25rem, 15cqi, 3.25rem) / 1 var(--font-display);
 	--tile-text-hero-lone: 760 clamp(2rem, min(44cqb, 20cqi), 7rem) / 0.92 var(--font-display);
 	--tile-text-hero-lone-far: 760 clamp(1.5rem, min(30cqb, 13cqi), 5rem) / 0.95 var(--font-display);
 	--tile-text-headline: 650 clamp(1.0625rem, 10cqb, 2rem) / 1.12 var(--font-display);
@@ -1438,8 +1440,8 @@
 		/* One inset on a phone: the layout's gutter and a framed screen's pad as two numbers
 		   (16 and 24) would start pages and walls at different x. */
 		--page-pad: var(--space-4);
-		/* A phone's Info sheet is taller than a desktop drawer: most of the screen. */
-		--drawer-height: 32rem;
+		/* A phone's sheet pulled up: the window below the top bar. It opens at half (`Drawer`). */
+		--drawer-height: calc(100% - var(--safe-top) - var(--topbar-height));
 		/* The viewer's stage on a phone: the window less its two bars and the safe areas. Written
 		   here because it is a share of the WINDOW, and only the window's own file says such a thing. */
 		--viewer-bars: calc(2 * var(--topbar-height));

@@ -637,14 +637,12 @@
 	}
 
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
-		/* The strip at the top of a section: the way back at its start, the panel's close over
-		   its end; a finger's height, so the two stand level. */
+		/* The strip at the top of a section: the way back, a finger's height. */
 		.back-slot {
 			display: flex;
 			flex: none;
 			align-items: center;
 			min-block-size: var(--touch-target);
-			padding-inline-end: calc(var(--touch-target) + var(--space-2));
 		}
 
 		/* A phone scrolls the SECTION, as the wide layout does: the panel is the whole screen

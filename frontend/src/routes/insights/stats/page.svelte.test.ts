@@ -34,6 +34,7 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 	};
 });
 
+import { pressWithMouse } from '../../../test-setup';
 import Stats from './+page.svelte';
 
 const HOUR = 3_600_000;
@@ -388,6 +389,36 @@ describe('the Stats view', () => {
 		expect(mocks.copyText).toHaveBeenLastCalledWith(
 			'What\tFigure\tHidden\tTrend\nViewed\t3 h\t\t1 h, 2 h\nDaily average\t30 min\t10 min\t'
 		);
+	});
+
+	it("keeps Copy behind a table's three dots on a phone, and a row's press is its link's", async () => {
+		phoneWidth.yes = true;
+		mocks.insights.mockResolvedValue(answer());
+		const screen = await open({ period: 'week', at: null });
+		const people = panel(screen, 'most_viewed-person');
+		expect(people.querySelector('button[aria-label="Copy this table"]')).toBeNull();
+		pressWithMouse(people.querySelector('button[aria-label^="More for "]'));
+		const row = await vi.waitFor(() => {
+			flushSync();
+			const found = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+				(one) => words(one) === 'Copy this table'
+			);
+			if (!found) throw new Error('no Copy in the menu');
+			return found;
+		});
+		mocks.copyText.mockClear();
+		row.click();
+		await vi.waitFor(() => expect(mocks.copyText).toHaveBeenCalledTimes(1));
+
+		const link = people.querySelector<HTMLAnchorElement>('tbody a')!;
+		const pressed = vi.fn((event: Event) => event.preventDefault());
+		link.addEventListener('click', pressed);
+		const figure = people.querySelector<HTMLElement>('tbody td:last-child')!;
+		figure.click();
+		expect(pressed).toHaveBeenCalledTimes(1);
+		phoneWidth.yes = false;
+		figure.click();
+		expect(pressed, 'a wide window has the name alone').toHaveBeenCalledTimes(1);
 	});
 
 	it('lights every panel of the block a tile opened it at, and hands the first focus', async () => {

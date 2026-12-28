@@ -24,4 +24,7 @@
 <button type="button" class="probe-plays" onclick={() => frame?.plays(true)}>plays</button>
 <button type="button" class="probe-stops" onclick={() => frame?.plays(false)}>stops</button>
 <button type="button" class="probe-wake" onclick={() => frame?.wake()}>wake</button>
+<button type="button" class="probe-aside" onclick={() => frame?.aside()}>
+	{frame?.alone ? 'alone' : 'aside'}
+</button>
 <span class="probe-has-frame">{frame ? 'yes' : 'no'}</span>

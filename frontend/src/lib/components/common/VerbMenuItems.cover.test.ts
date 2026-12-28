@@ -4,6 +4,7 @@ import { createRawSnippet, flushSync, getAllContexts, mount, unmount, type Snipp
 
 import { words } from '$lib/design/testing.svelte';
 import ContextMenu from './ContextMenu.svelte';
+import { phoneWidth } from './phone-width.svelte';
 import VerbMenuItems from './VerbMenuItems.svelte';
 import type { Verb } from './verbs';
 
@@ -46,6 +47,7 @@ beforeEach(() => {
 afterEach(async () => {
 	if (drawn) await unmount(drawn, { outro: false });
 	drawn = undefined;
+	phoneWidth.yes = false;
 	document.body.innerHTML = '';
 });
 
@@ -135,6 +137,38 @@ describe('a rating that opens to the side', () => {
 		await choice('5 stars');
 		expect(document.querySelector('.choice[aria-checked="true"]')).toBeNull();
 		expect(document.querySelectorAll('.choice')).toHaveLength(5);
+	});
+});
+
+describe("the one that destroys, in a phone's sheet", () => {
+	const runs = (menu: HTMLElement) =>
+		[...menu.querySelectorAll('.menu-group')].map((one) => words(one));
+	const erase = plain('erase', { destructive: true });
+
+	it('stands in a run of its own over the last one, never at the foot', async () => {
+		phoneWidth.yes = true;
+		const verbs = [
+			erase,
+			plain('open', { group: 'open' }),
+			plain('edit', { group: 'change' }),
+			plain('share', { group: 'share' })
+		];
+		expect(runs(await open({ verbs, heading: '3 files' }))).toEqual([
+			'3 files open',
+			'edit',
+			'erase',
+			'share'
+		]);
+	});
+
+	it('goes first where there is one other run, and stands alone where there is none', async () => {
+		phoneWidth.yes = true;
+		expect(runs(await open({ verbs: [erase, plain('open')] }))).toEqual(['erase', 'open']);
+		await unmount(drawn!, { outro: false });
+		document.body.innerHTML = '';
+		host = document.body.appendChild(document.createElement('div'));
+		const alone = await open({ verbs: [erase] });
+		expect(words(alone)).toContain('erase');
 	});
 });
 

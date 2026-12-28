@@ -125,9 +125,9 @@
 		</div>{/if}
 	<!-- After the press, which stands higher: Tab reaches the row's own press first. -->
 	{#if typeof disclosure === 'string'}
-		<div class="fold"><MoreAbout text={disclosure} /></div>
+		<div class="fold"><MoreAbout text={disclosure} row={() => label} /></div>
 	{:else if disclosure}
-		<div class="fold"><MoreAbout>{@render disclosure()}</MoreAbout></div>
+		<div class="fold"><MoreAbout row={() => label}>{@render disclosure()}</MoreAbout></div>
 	{/if}
 </div>
 
@@ -250,8 +250,19 @@
 			grid-template-rows: none;
 		}
 
+		/* What more there is to read is a press at the end of the name's line. */
+		.row.folded {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+
+		.row.folded > .fold {
+			grid-area: 1 / 2;
+			margin-block: calc(-1 * var(--space-3));
+			margin-inline-end: calc(-1 * var(--space-3));
+		}
+
 		.row.folded > .control {
-			grid-area: auto;
+			grid-area: 2 / 1 / auto / -1;
 		}
 
 		.control {

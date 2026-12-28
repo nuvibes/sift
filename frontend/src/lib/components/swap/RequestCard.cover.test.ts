@@ -15,6 +15,7 @@ vi.mock('$lib/player/asset-view', async (real) => ({
 vi.mock('$lib/settings-ui/settings-link', () => ({ followSettingsLink: held.follow }));
 
 import { words } from '$lib/design/testing.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import {
 	REQUEST_WORDS,
@@ -22,6 +23,7 @@ import {
 	type RequestedFile,
 	type SwapRequestRow
 } from '$lib/swap/requests';
+import { noServerAt } from '../../../test-setup';
 import RequestCard from './RequestCard.svelte';
 
 const NOW = 1_800_000_000;
@@ -214,4 +216,36 @@ it('says the rest of the files could not be read, and offers them again', async 
 	});
 	expect(host.querySelectorAll('.files li')).toHaveLength(5);
 	expect(host.querySelector<HTMLButtonElement>('[data-step="more"]')?.disabled).toBe(false);
+});
+
+describe('answering a request on a phone', () => {
+	/* Which files were sent before is read by the card, and is not what is pressed here. */
+	beforeEach(() => noServerAt('/api/swap/requests/r1/sent'));
+
+	afterEach(() => {
+		phoneWidth.yes = false;
+	});
+
+	it('has Decline as a button beside Approve, and Send again pressed by its words', async () => {
+		phoneWidth.yes = true;
+		const onapprove = vi.fn();
+		const ondecline = vi.fn();
+		await draw({ request: asked({ already_sent: 2 }), onapprove, ondecline });
+		expect(button(REQUEST_WORDS.decline)!.classList.contains('secondary')).toBe(true);
+		button(REQUEST_WORDS.decline)!.click();
+		expect(ondecline).toHaveBeenCalledTimes(1);
+
+		const again = host.querySelector<HTMLElement>('label.again')!;
+		expect(words(again)).toBe(REQUEST_WORDS.sendAgain);
+		again.click();
+		flushSync();
+		button(REQUEST_WORDS.approve)!.click();
+		expect(onapprove).toHaveBeenCalledExactlyOnceWith(true);
+	});
+
+	it('leaves Decline the quiet word on a wide window', async () => {
+		await draw({ request: asked({ already_sent: 2 }) });
+		expect(button(REQUEST_WORDS.decline)!.classList.contains('secondary')).toBe(false);
+		expect(host.querySelector('label.again')).toBeNull();
+	});
 });

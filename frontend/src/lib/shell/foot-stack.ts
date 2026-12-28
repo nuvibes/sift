@@ -5,7 +5,7 @@
  */
 import type { Attachment } from 'svelte/attachments';
 
-export const FOOT = ['player', 'selection', 'toasts'] as const;
+export const FOOT = ['swap', 'player', 'selection', 'toasts'] as const;
 
 type FootLayer = (typeof FOOT)[number];
 

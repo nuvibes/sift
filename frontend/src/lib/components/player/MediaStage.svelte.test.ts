@@ -429,6 +429,18 @@ describe("a phone's controls", () => {
 		expect(after(2999)).toBe(false);
 	});
 
+	it('are put away by a tap on a picture, and are back for a clip that plays after it', () => {
+		press('aside');
+		expect(stage.hasAttribute('data-alone')).toBe(true);
+		expect(after(0), 'the controls with the rest').toBe(true);
+		press('plays');
+		expect(stage.hasAttribute('data-alone')).toBe(false);
+		expect(after(0)).toBe(false);
+		press('aside');
+		press('aside');
+		expect(stage.hasAttribute('data-alone')).toBe(false);
+	});
+
 	it('are left to the pointer in a wide window', () => {
 		phoneWidth.yes = false;
 		press('plays');

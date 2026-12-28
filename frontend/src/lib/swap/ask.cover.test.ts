@@ -92,6 +92,24 @@ describe('the question', () => {
 		);
 	});
 
+	it('says everything picked at once: files, one kind, or several', () => {
+		const clip = { kind: 'asset' as const, id: 'a1', name: 'harbor-walk.mp4' };
+		swapAsk.picks([]);
+		expect(swapAsk.open).toBe(false);
+
+		swapAsk.picks([clip]);
+		expect(swapAsk.title).toBe('Ask for the file "harbor-walk.mp4" in a swap?');
+		swapAsk.picks([TAG]);
+		expect(swapAsk.title).toBe('Ask for the tag "beach" in a swap?');
+		swapAsk.picks([TAG, { kind: 'person', id: 'p1', name: 'Bryn Calloway' }]);
+		expect(swapAsk.title).toBe('Ask for 2 things in a swap?');
+
+		swapAsk.picks([clip, TAG]);
+		expect(swapAsk.title).toBe('Ask for 2 things in a swap?');
+		expect(swapAsk.consequence).toContain('every file shared with you of the other things');
+		expect(swapAsk.asking.names).toEqual(['harbor-walk.mp4', 'beach']);
+	});
+
 	it('is offered to no admin, and over nothing not known yet', () => {
 		expect(askForThing(true, 'tag', TAG)).toEqual([]);
 		expect(askForThing(false, 'tag', null)).toEqual([]);
@@ -122,6 +140,16 @@ describe('sending the request', () => {
 		expect(goto).not.toHaveBeenCalled();
 		follow();
 		expect(goto).toHaveBeenCalledExactlyOnceWith('/swap#request-r1');
+	});
+
+	it('sends files and things picked together in one request', async () => {
+		const done = vi.fn();
+		swapAsk.picks([{ kind: 'asset', id: 'a1', name: 'harbor-walk.mp4' }, TAG], done);
+		await swapAsk.send();
+		expect(post).toHaveBeenCalledExactlyOnceWith('/swap/requests', {
+			body: { asset_ids: ['a1'], things: [{ kind: 'tag', id: 't1' }] }
+		});
+		expect(done).toHaveBeenCalledTimes(1);
 	});
 
 	it('sends the files by id', async () => {

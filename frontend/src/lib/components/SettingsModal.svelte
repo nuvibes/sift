@@ -89,18 +89,21 @@
 	bind:this={panel}
 	transition:comes
 >
-	<!-- The corner is THIS box: on the button it would be placed against the tooltip's wrapper. -->
-	<div class="close-slot">
-		<Tooltip label="Close settings" shortcut="app.dismiss">
-			<Button
-				tone="ghost"
-				class="close"
-				icon="close"
-				aria-label="Close settings"
-				onclick={onclose}
-			/>
-		</Tooltip>
-	</div>
+	<!-- One way out on a phone: the arrow at the section's top (`SettingsShell`), and its Back. -->
+	{#if !phoneWidth.yes}
+		<!-- The corner is THIS box: on the button it would be placed against the tooltip's wrapper. -->
+		<div class="close-slot">
+			<Tooltip label="Close settings" shortcut="app.dismiss">
+				<Button
+					tone="ghost"
+					class="close"
+					icon="close"
+					aria-label="Close settings"
+					onclick={onclose}
+				/>
+			</Tooltip>
+		</div>
+	{/if}
 
 	<div class="inner">
 		<SettingsShell {current} showingSection={true} onselect={showSettingsSection}>
@@ -174,17 +177,6 @@
 			inset: 0;
 			border: 0;
 			border-radius: 0;
-		}
-
-		/* Level with the section's way back (`SettingsShell`). */
-		.close-slot {
-			inset-block-start: calc(var(--space-4) + var(--safe-top));
-			inset-inline-end: calc(var(--space-4) + var(--safe-right));
-		}
-
-		.close-slot :global(.close) {
-			inline-size: var(--touch-target);
-			block-size: var(--touch-target);
 		}
 	}
 </style>

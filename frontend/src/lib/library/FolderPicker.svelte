@@ -3,6 +3,7 @@
 	import { Button, Checkbox, Pressable, Problem, Tooltip } from '$lib/components/common';
 	import { bridge } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { PICK_A_FOLDER, chosenSays, type Entry, type Picker } from './picker.svelte';
 	import { momentary } from '$lib/tips/greyed';
@@ -27,6 +28,8 @@
 		explorer?: (path: string) => void;
 		/** Whether the folder chosen is added to the library, so its files are imported. */
 		imports?: boolean;
+		/** On a phone the list is its caller's whole width and height, scrolled by the caller. */
+		whole?: boolean;
 	}
 
 	let {
@@ -36,7 +39,8 @@
 		selectable = false,
 		device = false,
 		explorer,
-		imports = false
+		imports = false,
+		whole = false
 	}: Props = $props();
 
 	const canExplore = $derived(
@@ -54,6 +58,13 @@
 				? 'Drives on the computer running Sift'
 				: 'Folders already in Sift'
 	);
+
+	/* A phone's trail is one line: it stands at its end, where the open folder is. */
+	let trail = $state<HTMLElement | null>(null);
+	$effect(() => {
+		void picker.breadcrumb;
+		if (trail) trail.scrollLeft = trail.scrollWidth;
+	});
 
 	function enter(entry: Entry) {
 		picker.open(entry.path);
@@ -99,25 +110,35 @@
 	<div class="list-head end">{@render explorerPress()}</div>
 {/if}
 
-<div class="picker">
+{#snippet steps()}
+	{#each picker.breadcrumb as crumb, index (crumb.path)}
+		{#if index > 0}
+			<Icon name="chevron_right" />
+		{/if}
+		<Button
+			tone="ghost"
+			class="crumb"
+			aria-current={index === picker.breadcrumb.length - 1 ? 'true' : undefined}
+			disabled={momentary(picker.loading)}
+			onclick={() => picker.open(crumb.path)}
+		>
+			{crumb.name}
+		</Button>
+	{/each}
+{/snippet}
+
+<div class="picker" class:whole>
 	<!-- Only inside a folder: over the list of folders Sift already has there is no place to name,
 	     and the heading above the picker already says what the list is. -->
 	{#if !picker.atTopLevel}
 		<nav class="crumbs" aria-label="Folder location">
-			{#each picker.breadcrumb as crumb, index (crumb.path)}
-				{#if index > 0}
-					<Icon name="chevron_right" />
-				{/if}
-				<Button
-					tone="ghost"
-					class="crumb"
-					aria-current={index === picker.breadcrumb.length - 1 ? 'true' : undefined}
-					disabled={momentary(picker.loading)}
-					onclick={() => picker.open(crumb.path)}
-				>
-					{crumb.name}
-				</Button>
-			{/each}
+			{#if phoneWidth.yes}
+				<Scroller horizontal visibility="scroll" onviewport={(element) => (trail = element)}>
+					<div class="one-line-trail">{@render steps()}</div>
+				</Scroller>
+			{:else}
+				{@render steps()}
+			{/if}
 		</nav>
 	{/if}
 
@@ -376,5 +397,46 @@
 	 * rendered by the shared region rather than written here. */
 	.viewport :global(.scroll-root) {
 		max-block-size: 15rem;
+	}
+
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.crumbs {
+			display: block;
+			padding-block: 0;
+		}
+
+		.one-line-trail {
+			display: flex;
+			align-items: center;
+			gap: var(--space-1);
+			inline-size: max-content;
+		}
+
+		.entries :global(.entry) {
+			height: var(--touch-target);
+		}
+
+		.list-head {
+			flex-wrap: wrap;
+			row-gap: 0;
+		}
+
+		/* No box round it and no scrolling of its own; the trail stays in view over the list. */
+		.picker.whole {
+			overflow: visible;
+			border-inline: 0;
+			border-radius: 0;
+			background: none;
+		}
+
+		.whole .crumbs {
+			position: sticky;
+			z-index: 1;
+			inset-block-start: 0;
+		}
+
+		.whole .viewport :global(.scroll-root) {
+			max-block-size: none;
+		}
 	}
 </style>

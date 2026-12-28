@@ -59,12 +59,15 @@
 		ChipRow,
 		Panel,
 		PickDialog,
+		Pressable,
 		Problem,
 		SectionHeading,
 		Select,
 		type Choice,
 		type PickChoice
 	} from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import { people, sites } from '$lib/people/people.svelte';
 	import { tags } from '$lib/entity/tags.svelte';
 	import { collections } from '$lib/library/collections.svelte';
@@ -114,6 +117,8 @@
 		kind: EntityKind;
 		/** The button that opens the sheet. */
 		label: string;
+		/** What it chooses, as a phone's row reads. */
+		name: string;
 		title: string;
 		/** What the sheet says under its title: what offering these sends. */
 		subject: string;
@@ -133,6 +138,7 @@
 		{
 			kind: 'person',
 			label: 'Choose people',
+			name: 'People',
 			title: 'Choose people to offer',
 			subject: FILES_SUBJECT,
 			placeholder: "Person's name",
@@ -143,6 +149,7 @@
 		{
 			kind: 'site',
 			label: 'Choose Sites',
+			name: 'Sites',
 			title: 'Choose Sites to offer',
 			subject: FILES_SUBJECT,
 			placeholder: 'Site name',
@@ -153,6 +160,7 @@
 		{
 			kind: 'tag',
 			label: 'Choose tags',
+			name: 'Tags',
 			title: 'Choose tags to offer',
 			subject: FILES_SUBJECT,
 			placeholder: 'Tag name',
@@ -163,6 +171,7 @@
 		{
 			kind: 'collection',
 			label: 'Choose Collections',
+			name: 'Collections',
 			title: 'Choose Collections to offer',
 			subject: FILES_SUBJECT,
 			placeholder: 'Collection name',
@@ -173,6 +182,7 @@
 		{
 			kind: 'photo_set',
 			label: 'Choose Photo Sets',
+			name: 'Photo Sets',
 			title: 'Choose Photo Sets to offer',
 			subject: FILES_SUBJECT,
 			placeholder: 'Photo Set name',
@@ -183,6 +193,7 @@
 		{
 			kind: 'facial_fingerprints',
 			label: 'Choose facial fingerprints',
+			name: 'Facial fingerprints',
 			title: 'Choose whose facial fingerprints to offer',
 			subject:
 				"The facial fingerprints of the people you choose are offered after you've both confirmed the code. None of those people's files are offered.",
@@ -255,6 +266,12 @@
 		picked = picked.filter((one) => !(one.kind === kind && one.id === id));
 	}
 
+	const chosenOf = (kind: EntityKind) =>
+		picked
+			.filter((one) => one.kind === kind)
+			.map((one) => one.name)
+			.join(', ');
+
 	const filters = $derived(savedSearches.on(ASSET_WALL));
 	const filterOptions = $derived([
 		{ value: '', label: 'No saved filter' },
@@ -276,13 +293,29 @@
 </script>
 
 {#snippet pickers()}
-	<div class="pickers">
-		{#each PICKERS as picker (picker.kind)}
-			<Button icon={picker.icon} onclick={() => void open(picker)}>
-				{picker.label}
-			</Button>
-		{/each}
-	</div>
+	{#if phoneWidth.yes}
+		<ul class="rows">
+			{#each PICKERS as picker (picker.kind)}
+				{@const names = chosenOf(picker.kind)}
+				<li>
+					<Pressable class="pick-row" feedback="wash" radius="md" onclick={() => void open(picker)}>
+						<Icon name={picker.icon} size={20} />
+						<span class="kind">{picker.name}</span>
+						<span class="says" class:some={names !== ''}>{names || 'None'}</span>
+						<Icon name="chevron_right" size={20} />
+					</Pressable>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<div class="pickers">
+			{#each PICKERS as picker (picker.kind)}
+				<Button icon={picker.icon} onclick={() => void open(picker)}>
+					{picker.label}
+				</Button>
+			{/each}
+		</div>
+	{/if}
 	<p class="line">{FINGERPRINTS_LINE}</p>
 	{#if picked.length > 0}
 		<ChipRow>
@@ -362,6 +395,45 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
+	}
+
+	/* The Filter sheet's rows: what is chosen, and its values at the end of the line. */
+	.rows {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.rows > li + li {
+		border-block-start: 1px solid var(--sift-line);
+	}
+
+	.rows :global(.pick-row) {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		inline-size: 100%;
+		min-block-size: var(--touch-target);
+		padding-inline: var(--space-2);
+		font: var(--text-body);
+	}
+
+	.kind {
+		flex: none;
+	}
+
+	.says {
+		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--sift-ink-3);
+		text-align: end;
+	}
+
+	.says.some {
+		color: var(--sift-accent-text);
 	}
 
 	.line {

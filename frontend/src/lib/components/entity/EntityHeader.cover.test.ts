@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 import EntityHeader from './EntityHeader.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { words } from '$lib/design/testing.svelte';
 
 const mocks = vi.hoisted(() => ({ show: vi.fn() }));
@@ -26,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
 	if (drawn) void unmount(drawn);
 	drawn = null;
+	phoneWidth.yes = false;
 	document.body.innerHTML = '';
 	vi.unstubAllGlobals();
 	vi.resetAllMocks();
@@ -187,6 +189,20 @@ describe('the picture', () => {
 		const large = document.querySelector('.viewer img.picture');
 		expect(large?.getAttribute('src')).toBe(drawnAt);
 		expect(large?.getAttribute('alt')).toBe('quillmoss');
+	});
+
+	it("is the same beside a phone's name: the file's still until drawn, full size at a press", async () => {
+		phoneWidth.yes = true;
+		pictures((address) => !address.includes('/cover'));
+		await shown();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host.querySelector('.cover.small')).not.toBeNull();
+			expect(showing()).toBe('/api/assets/a1/thumb');
+		});
+
+		await press('See the picture of quillmoss full size');
+		expect(document.querySelector('.viewer img.picture')?.getAttribute('alt')).toBe('quillmoss');
 	});
 });
 

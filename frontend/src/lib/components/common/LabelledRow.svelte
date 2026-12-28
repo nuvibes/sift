@@ -109,7 +109,7 @@
 	</div>
 
 	<!-- After the control, which stands higher: Tab reaches the row's own control first. -->
-	{#if disclosure}<div class="fold"><MoreAbout text={disclosure} /></div>{/if}
+	{#if disclosure}<div class="fold"><MoreAbout text={disclosure} row={said} /></div>{/if}
 
 	<!-- A wide row's foot takes a line of its own under both columns. -->
 	{#if foot && wide}<div class="foot spans">{@render foot()}</div>{/if}
@@ -275,8 +275,20 @@
 			grid-template-rows: none;
 		}
 
-		.row.folded:not(.stacked) > .control {
-			grid-area: auto;
+		/* What more there is to read is a press at the end of the name's line. */
+		.row.folded {
+			grid-template-columns: minmax(0, 1fr) auto;
+		}
+
+		.row.folded > .fold {
+			grid-area: 1 / 2;
+			margin-block: calc(-1 * var(--space-3));
+			margin-inline-end: calc(-1 * var(--space-3));
+		}
+
+		.row.folded:not(.stacked) > .control,
+		.row.folded.stacked > .control {
+			grid-area: 2 / 1 / auto / -1;
 		}
 
 		.control,
@@ -298,6 +310,25 @@
 			column-gap: var(--space-4);
 		}
 
+		.row.folded:has(> .control :global(.switch)):not(
+				:has(> .control :global(button:not(.switch)))
+			) {
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			column-gap: var(--space-1);
+		}
+
+		/* Every switch down a pane stands on one edge, so the press stands before it. */
+		.row.folded:not(:has(> .control :global(button:not(.switch))))
+			> .control:has(:global(.switch)) {
+			grid-area: 1 / 3;
+		}
+
+		.row.folded:has(> .control :global(.switch)):not(:has(> .control :global(button:not(.switch))))
+			> .fold {
+			align-self: center;
+			margin-inline-end: 0;
+		}
+
 		.row:not(:has(> .control :global(button:not(.switch)))) > .control:has(:global(.switch)) {
 			grid-area: 1 / 2;
 			align-self: center;
@@ -312,7 +343,7 @@
 			inset: 0;
 		}
 
-		.row:has(> .control :global(.switch)) > :is(.fold, .foot) {
+		.row:has(> .control :global(.switch)) > .foot {
 			grid-column: 1 / -1;
 		}
 

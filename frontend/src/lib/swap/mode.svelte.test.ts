@@ -148,6 +148,19 @@ describe('swapMode', () => {
 		expect(swapMode.picks).toEqual([]);
 	});
 
+	it("ends a guest's picking when that guest signs out, and writes none of it down", () => {
+		swapMode.adopt('guest-1', false);
+		swapMode.enter();
+		swapMode.toggle({ kind: 'tag', id: 't1', name: 'beach' });
+		swapMode.adopt('guest-1', false);
+		expect(swapMode.picks).toHaveLength(1);
+		expect(sessionStorage.getItem(KEPT_AS)).toBeNull();
+
+		swapMode.adopt(null, false);
+		expect(swapMode.on).toBe(false);
+		expect(swapMode.picks).toEqual([]);
+	});
+
 	it('believes nothing in storage that is not a pick', () => {
 		sessionStorage.setItem(
 			KEPT_AS,

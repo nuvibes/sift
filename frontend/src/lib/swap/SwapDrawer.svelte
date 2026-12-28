@@ -25,16 +25,19 @@
 	 * (`keepExchangePicks`). Each is complete where it is, so nobody has to leave the drawer for the
 	 * page to do the other half.
 	 */
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import {
 		Button,
 		Chip,
 		ChipRow,
+		ConfirmDialog,
 		Drawer,
 		FirstFewEach,
 		SectionHeading,
 		ShowMore,
-		Tabs
+		Tabs,
+		Tooltip
 	} from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import EntityPreview, { entityPicture } from '$lib/components/EntityPreview.svelte';
@@ -43,11 +46,20 @@
 	import { pageOf, type EntityKind } from '$lib/entity/related.svelte';
 	import type { SwapStarted } from '$lib/components/swap/swap';
 	import type { IconName } from '$lib/design/icons';
+	import { strokes } from '$lib/components/player/swipe';
+	import { counted } from '$lib/entity/entity-counts';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
+	import { standsAtTheFoot } from '$lib/shell/foot-stack';
+	import { keyboard } from '$lib/shell/keyboard.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { askNames, nameNow } from '$lib/entity/names-now.svelte';
 	import { tick, untrack } from 'svelte';
 	import { guide } from '$lib/tips/guide.svelte';
+	import { standsAside } from '$lib/tips/tours';
+	import { session } from '$lib/shell/session.svelte';
+	import { swapAsk } from './ask.svelte';
 	import { swapMode, type SwapKind } from './mode.svelte';
+	import { REQUEST_WORDS } from './requests';
 	import { keepExchangePicks } from './exchange';
 
 	// Who the mode belongs to and when it ends are `SwapModeKeeper`'s, mounted outside the shell
@@ -117,9 +129,21 @@
 		}).filter((one) => one.picks.length > 0)
 	);
 
-	function started(session: SwapStarted): void {
+	/* A guest starts no swap: what a guest picks is what the request asks for. The way in is a
+	   phone's (`/swap`), so a window that is not one any more has no mode to hold. */
+	const asks = $derived(session.viewer?.role === 'guest');
+	$effect(() => {
+		if (swapMode.on && asks && !phoneWidth.yes) swapMode.leave();
+	});
+
+	function ask(): void {
+		fold();
+		swapAsk.picks(swapMode.picks, () => swapMode.leave());
+	}
+
+	function started(begun: SwapStarted): void {
 		swapMode.leave();
-		void goto(`/swap?${new URLSearchParams({ session: session.session_id })}`);
+		void goto(`/swap?${new URLSearchParams({ session: begun.session_id })}`);
 	}
 
 	/** Send the picks, receive what somebody else sends, or both: the Swap page's three doors. */
@@ -142,13 +166,40 @@
 	   would ask the tunnels and the download folders at each load: work nobody asked for, and for
 	   a guest refusals in the console, since swapping is an admin's. */
 	let entered = $state(false);
+	/* Whether leaving the mode is being asked. */
+	let leaving = $state(false);
 	$effect(() => {
 		if (swapMode.on) entered = true;
+		else leaving = false;
 	});
+
+	/* A phone picks with the drawer folded to a bar, and what it holds comes up over the wall. */
+	const up = $derived(swapMode.on && (!phoneWidth.yes || swapMode.reviewing));
+	const picks = $derived(
+		swapMode.picks.length > 0 ? `${counted(swapMode.picks.length)} picked` : 'Nothing picked'
+	);
+
+	function fold(): void {
+		swapMode.reviewing = false;
+	}
+
+	/* A pick's page, its file or Settings, opened from the drawer, is not left under it. The tour's
+	   own way here is a `goto`, with the drawer up. */
+	const covered = $derived(standsAside(page.state));
+	afterNavigate(({ type }) => {
+		if (type !== 'goto') fold();
+	});
+	$effect(() => {
+		if (covered) fold();
+	});
+
+	/* Under the drawer's own layer, so Back folds it first. A file or Settings over the page is a
+	   step in history, which Back takes. */
+	closesOnBack({ open: () => swapMode.on && !covered, close: () => (leaving = true) });
 
 	/* The first swap's tour, the first time the drawer opens, once its doors are drawn. */
 	$effect(() => {
-		if (swapMode.on) void tick().then(() => guide.offer('tour.first_swap'));
+		if (up && !asks) void tick().then(() => guide.offer('tour.first_swap'));
 	});
 
 	function joined(sessionId: string): void {
@@ -169,15 +220,39 @@
 </script>
 
 <!--
-	At a phone's width the drawer rises from the foot rather than standing at the right. Beside the
-	page at the right it would take nearly the whole width and leave the wall a column too narrow
-	for a file to be pressed. From the foot it leaves the wall
-	its whole width and the top half of the screen, with the page still live to pick from. The half is
-	this drawer's own height (`--drawer-height`, set on the box around it), because a bottom sheet
-	elsewhere is most of the screen and this one has to leave room to pick.
+	On a phone the drawer is a sheet over the page, and while somebody picks it is folded to one bar
+	over the tabs, so the wall keeps the screen. Beside the page it would leave the wall a column too
+	narrow for a file to be pressed.
 -->
 <div class="swap-drawer">
-	<Drawer open={swapMode.on} label="Swap" beside side={phoneWidth.yes ? 'bottom' : 'right'}>
+	{#if phoneWidth.yes && swapMode.on && !keyboard.up}
+		<div class="folded" role="region" aria-label="Swap" {@attach standsAtTheFoot('swap')}>
+			<span class="handle" aria-hidden="true"></span>
+			<!-- svelte-ignore a11y_no_static_element_interactions: the bar hands a press or a stroke up
+			     anywhere on it to Review, which is the keyboard's way in. -->
+			<!-- svelte-ignore a11y_click_events_have_key_events -->
+			<div
+				class="pull"
+				onclick={() => swapMode.review()}
+				{@attach strokes(() => ({ live: true, on: { up: () => swapMode.review() } }))}
+			>
+				<Button tone="ghost" full aria-expanded={swapMode.reviewing}>
+					<span aria-live="polite">{picks}</span> &middot; Review
+				</Button>
+			</div>
+			<Tooltip label="Close">
+				<Button tone="ghost" icon="close" aria-label="Close" onclick={() => (leaving = true)} />
+			</Tooltip>
+		</div>
+	{/if}
+
+	<Drawer
+		open={up}
+		label="Swap"
+		beside={!phoneWidth.yes}
+		side={phoneWidth.yes ? 'bottom' : 'right'}
+		onclose={fold}
+	>
 		<!-- One group per kind and one for starting the swap, a gap between groups: a heading
 		     owns only the space under it, so without this each heading would stand on the
 		     chips above it. -->
@@ -231,7 +306,11 @@
 				{/each}
 			{/if}
 
-			{#if entered}
+			{#if asks}
+				{#if swapMode.picks.length > 0}
+					<Button tone="primary" full onclick={ask}>{REQUEST_WORDS.act}</Button>
+				{/if}
+			{:else if entered}
 				<section>
 					<SectionHeading>
 						{direction === 'both' ? 'Start the exchange' : 'Start the swap'}
@@ -303,25 +382,68 @@
 			</Button>
 		{/snippet}
 	</Drawer>
+
+	<ConfirmDialog
+		bind:open={leaving}
+		title="Leave swap mode?"
+		consequence="Everything you picked is deselected. Pressing a file opens it again."
+		confirmLabel="Deselect all and leave"
+		cancelLabel="Keep picking"
+		destructive={false}
+		onconfirm={() => swapMode.leave()}
+	/>
 </div>
 
 <style>
-	/* A box for the drawer's height to be set on, and nothing else: it draws no box of its own. */
+	/* A box for the drawer's height and layer to be set on: it draws no box of its own. */
 	.swap-drawer {
 		display: contents;
 	}
 
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.swap-drawer {
-			--drawer-height: 50%;
+			--drawer-height: calc(100% - var(--safe-top) - var(--space-10));
+			/* A sheet's layer, so the first swap's tour is drawn over what it points at. */
+			--z-menu: var(--z-dialog-sheet);
 		}
 	}
 
-	/* Half of a phone on its side is a head and a foot with no pick between them. */
-	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
-		.swap-drawer {
-			--drawer-height: 80%;
-		}
+	/* The row over the tabs, so the wall ends above it. */
+	.folded {
+		grid-area: swap;
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-inline-size: 0;
+		padding-block-start: var(--space-2);
+		padding-inline: var(--space-2);
+		border-block-start: 1px solid var(--sift-line);
+		background: var(--sift-surface-1);
+	}
+
+	/* The stroke up is script's, as on a sheet's head. */
+	.pull {
+		flex: 1;
+		min-inline-size: 0;
+		cursor: pointer;
+		touch-action: none;
+	}
+
+	/* A stroke is never read from a control, so the press is the bar's and the button only names it. */
+	.pull > :global(.btn) {
+		pointer-events: none;
+	}
+
+	.handle {
+		position: absolute;
+		inset-block-start: var(--space-1);
+		inset-inline: 0;
+		margin-inline: auto;
+		inline-size: var(--space-8);
+		block-size: var(--space-1);
+		border-radius: var(--radius-full);
+		background: var(--sift-ink-3);
 	}
 
 	.groups {

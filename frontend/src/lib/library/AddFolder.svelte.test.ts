@@ -10,6 +10,7 @@ vi.mock('$lib/bridge', () => ({
 }));
 
 import AddFolder from './AddFolder.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { Library } from './library.svelte';
 import type { Grants } from './grants-state.svelte';
 import { PICK_A_FOLDER, type Picker } from './picker.svelte';
@@ -24,6 +25,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 	choose.mockReset();
 	inApp.on = false;
+	phoneWidth.yes = false;
 });
 
 function doubles(canAdd: boolean) {
@@ -272,5 +274,49 @@ describe('a refusal under the picker', () => {
 		stand.at = BEACH;
 		flushSync();
 		expect(document.querySelector('#picker-error'), 'said again on the way back').not.toBeNull();
+	});
+});
+
+describe('on a phone', () => {
+	const submit = () => document.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+	const HOLIDAY = { name: 'Holiday', path: 'D:\\media\\Holiday' };
+
+	it('names the folder the press adds, and is grey while there is none to name', async () => {
+		phoneWidth.yes = true;
+		const { picker } = render(false);
+		press('Add a folder');
+		await settle();
+		expect(submit().querySelector('.adds')?.textContent).toBe('Add folder');
+		expect(submit().disabled).toBe(true);
+		await unmount(mounted!);
+		mounted = null;
+
+		const open = render(false);
+		Object.assign(open.picker, { atTopLevel: false, selected: HOLIDAY, target: HOLIDAY });
+		press('Add a folder');
+		await settle();
+		expect(submit().querySelector('.adds')?.textContent).toBe('Add \u201cHoliday\u201d');
+		expect(submit().disabled).toBe(false);
+		expect(picker.open).toHaveBeenCalled();
+	});
+
+	it('reads a folder just opened from its first row', async () => {
+		phoneWidth.yes = true;
+		const made = doubles(false);
+		const stand = $state({ path: '' });
+		Object.defineProperty(made.picker, 'path', { get: () => stand.path });
+		host = document.body.appendChild(document.createElement('div'));
+		mounted = mount(AddFolder, {
+			target: host,
+			props: made as unknown as { library: Library; grants: Grants; picker: Picker }
+		});
+		flushSync();
+		press('Add a folder');
+		await settle();
+		const list = document.querySelector<HTMLElement>('.add-scroll')!;
+		list.scrollTop = 200;
+		stand.path = HOLIDAY.path;
+		flushSync();
+		expect(list.scrollTop).toBe(0);
 	});
 });

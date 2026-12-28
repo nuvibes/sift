@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 import labelledSource from '$lib/components/common/LabelledRow.svelte?raw';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import Switch from '$lib/components/common/Switch.svelte';
 import switchSource from '$lib/components/common/Switch.svelte?raw';
 import ActionRow from './ActionRow.svelte';
@@ -25,6 +26,7 @@ let drawn: ReturnType<typeof mount> | undefined;
 afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
+	phoneWidth.yes = false;
 	removeStyles();
 	document.body.innerHTML = '';
 });
@@ -94,6 +96,7 @@ describe('LabelledRow', () => {
 
 describe('a row whose one control is a switch', () => {
 	const drawAtPhone = (beside = false) => {
+		phoneWidth.yes = true;
 		const row = switched(beside);
 		applyStyles(atPhoneWidth(switchSource));
 		applyStyles(atPhoneWidth(labelledSource), row);
@@ -102,7 +105,7 @@ describe('a row whose one control is a switch', () => {
 
 	it('stands the switch at its end and makes the whole row its press', () => {
 		const row = drawAtPhone();
-		expect(getComputedStyle(row).gridTemplateColumns).toBe('minmax(0, 1fr) auto');
+		expect(getComputedStyle(row).gridTemplateColumns).toBe('minmax(0, 1fr) auto auto');
 		expect(getComputedStyle(row).position).toBe('relative');
 		/* The ring is placed against the row: nothing between the two is positioned. */
 		expect(getComputedStyle(row.querySelector('.switch')!).position).toBe('static');
@@ -110,15 +113,19 @@ describe('a row whose one control is a switch', () => {
 		expect(labelledSource).toMatch(/:global\(\.switch\)::before \{\s*inset: 0;/);
 	});
 
-	it('keeps "More about this" its own press, over the ring', () => {
-		const fold = getComputedStyle(drawAtPhone().querySelector('.fold')!);
+	it('keeps "More about this" its own press, over the ring, before the switch', () => {
+		const row = drawAtPhone();
+		expect(row.querySelector('.fold button[aria-label="More about this"]')).not.toBeNull();
+		const fold = getComputedStyle(row.querySelector('.fold')!);
+		expect(fold.gridArea).toBe('1 / 2');
+		expect(getComputedStyle(row.querySelector('.control')!).gridArea).toBe('1 / 3');
 		expect(fold.position).toBe('relative');
 		expect(fold.zIndex).toBe('1');
 	});
 
 	it('leaves a switch beside another press its own reach, under the name', () => {
 		const row = drawAtPhone(true);
-		expect(getComputedStyle(row).gridTemplateColumns).toBe('minmax(0, 1fr)');
+		expect(getComputedStyle(row).gridTemplateColumns).toBe('minmax(0, 1fr) auto');
 		expect(getComputedStyle(row.querySelector('.switch')!).position).toBe('relative');
 	});
 

@@ -11,6 +11,7 @@
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
 	import { Button, Checkbox, Panel, ShowMore, Tooltip } from '$lib/components/common';
 	import Fold from '$lib/components/common/Fold.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { hrefOf, markOfLinkKind, whenText } from '$lib/components/common/history';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
@@ -133,6 +134,14 @@
 			file
 		)}{' '}{/if}{@render nameLink(file)}{/snippet}
 
+{#snippet again()}
+	<Checkbox
+		state={sendAgain ? 'on' : 'off'}
+		label={REQUEST_WORDS.sendAgain}
+		onchange={(next) => (sendAgain = next === 'on')}
+	/>
+{/snippet}
+
 {#snippet picture(file: RequestedFile)}
 	<span class="picture">
 		{#if isThing(file)}
@@ -221,13 +230,15 @@
 			{:else if row?.state === 'waiting'}
 				<div class="finish">
 					{#if sent > 0}
-						<Checkbox
-							state={sendAgain ? 'on' : 'off'}
-							label={REQUEST_WORDS.sendAgain}
-							onchange={(next) => (sendAgain = next === 'on')}
-						/>
+						{#if phoneWidth.yes}
+							<label class="again">{@render again()}{REQUEST_WORDS.sendAgain}</label>
+						{:else}
+							{@render again()}
+						{/if}
 					{/if}
-					<Button tone="quiet" {busy} onclick={ondecline}>{REQUEST_WORDS.decline}</Button>
+					<Button tone={phoneWidth.yes ? 'secondary' : 'quiet'} {busy} onclick={ondecline}>
+						{REQUEST_WORDS.decline}
+					</Button>
 					<Button tone="primary" {busy} onclick={() => onapprove?.(sendAgain)}>
 						{REQUEST_WORDS.approve}
 					</Button>
@@ -391,6 +402,15 @@
 		align-items: center;
 		justify-content: flex-end;
 		gap: var(--space-2);
+	}
+
+	/* The whole line is the tick's press. */
+	.again {
+		display: flex;
+		flex-basis: 100%;
+		align-items: center;
+		gap: var(--space-2);
+		min-block-size: var(--touch-target);
 	}
 
 	/* A narrow card has no room beside the words: the buttons go under them. */

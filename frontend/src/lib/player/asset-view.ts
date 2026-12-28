@@ -51,6 +51,9 @@ export interface RunOrder {
 
 let continues: Continues | null = null;
 
+/** In the sequence but not from the list there (Randomize, a shuffled walk), so they have no place in it. */
+const strangers = new Set<string>();
+
 /** About a page of the wall, so crossing a boundary is one request. */
 const BLOCK = 60;
 
@@ -73,6 +76,7 @@ export function openAsset(
 ): void {
 	sequence = among;
 	continues = more;
+	strangers.clear();
 	ahead = null;
 	planBeside(id);
 	run.reset();
@@ -215,6 +219,7 @@ export function showStranger(id: string, from: string | null, runs: boolean): vo
 	if (indexOf(id) < 0) {
 		const after = from === null ? -1 : indexOf(from);
 		sequence.splice(after + 1, 0, { id, runs });
+		strangers.add(id);
 	}
 	// A shuffled walk takes it as a detour, not as a file the walk drew.
 	const walk = run.shuffle ? run.walk : null;
@@ -226,6 +231,9 @@ export function showStranger(id: string, from: string | null, runs: boolean): vo
 export function forgetAsset(id: string): void {
 	const at = indexOf(id);
 	if (at >= 0) sequence.splice(at, 1);
+	/* The list is one shorter too, unless it never held the file. */
+	if (at >= 0 && !strangers.delete(id) && continues)
+		continues = { ...continues, total: continues.total - 1 };
 	run.walk?.forget(id);
 	ahead = null;
 }
@@ -284,6 +292,18 @@ export function neighboursOf(id: string): { previous: string | null; next: strin
 		previous: at > 0 ? sequence[at - 1].id : null,
 		next: at < sequence.length - 1 ? sequence[at + 1].id : null
 	};
+}
+
+/**
+ * Which one of the whole list a file is, from 1. Null where the list never said how long it is, for
+ * a file that is not from it, and under Shuffle, whose next file would be any number.
+ */
+export function placeInList(id: string): { at: number; of: number } | null {
+	void run.relisted;
+	const index = indexOf(id);
+	if (run.shuffle || continues === null || index < 0 || strangers.has(id)) return null;
+	const before = sequence.slice(0, index).filter((each) => !strangers.has(each.id)).length;
+	return { at: continues.from + before + 1, of: continues.total };
 }
 
 /** Stepping over stills, among what is held; `playOnAfter` reads more. */
@@ -398,6 +418,7 @@ export function toggleShuffle(onScreen: string | null): void {
 	const after = walk === null ? -1 : indexOf(walk.start.id);
 	const runs = walk?.runsOf(onScreen) ?? true;
 	sequence.splice(after + 1, 0, { id: onScreen, runs });
+	strangers.add(onScreen);
 	run.moved();
 	void findInList(onScreen);
 }
@@ -421,6 +442,7 @@ async function findInList(id: string): Promise<void> {
 	}
 	if (continues !== more || run.shuffle || !block.some((each) => each.id === id)) return;
 	sequence = block;
+	strangers.clear();
 	continues = { ...more, from };
 	run.moved();
 }

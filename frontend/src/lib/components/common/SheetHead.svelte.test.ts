@@ -16,7 +16,7 @@ afterEach(() => {
 function draw(props: Partial<ComponentProps<typeof SheetHead>> = {}) {
 	const onclose = vi.fn();
 	drawn = mount(SheetHead, {
-		target: document.body,
+		target: document.body.appendChild(document.createElement('div')),
 		props: { title: 'More for this file', onclose, ...props }
 	});
 	flushSync();

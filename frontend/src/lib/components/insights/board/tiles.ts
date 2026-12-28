@@ -76,6 +76,12 @@ export function onlySays(card: RecapCard): boolean {
 	);
 }
 
+/** Whether a card's picture is one or two rows, which a short tile holds as well as a square. */
+export function fewRows(card: RecapCard): boolean {
+	const { cover, chart, calendar, rows } = card;
+	return !(cover || chart || calendar) && rows.length > 0 && rows.length <= 2;
+}
+
 /** The board before its answer: the first screen's tiles, empty. */
 export function skeletonOf(period: Span): Tile[] {
 	return slotsOf(period).map((one) => ({ ...one, title: '', card: null }));

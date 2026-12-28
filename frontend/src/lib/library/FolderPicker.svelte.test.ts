@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import FolderPicker from './FolderPicker.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { PICK_A_FOLDER, chosenSays, type Picker } from './picker.svelte';
 
 let host: HTMLElement;
@@ -13,6 +14,7 @@ afterEach(() => {
 	if (mounted) void unmount(mounted);
 	mounted = null;
 	host?.remove();
+	phoneWidth.yes = false;
 });
 
 /* A stand-in for the store: this file is about what gets drawn for a given state, and every state
@@ -371,4 +373,15 @@ describe("this computer's own folder dialog", () => {
 		render(picker(TOP), false, true);
 		expect(press()).toBeUndefined();
 	});
+});
+
+it("keeps a phone's trail on one line, stood at the open folder", () => {
+	phoneWidth.yes = true;
+	const breadcrumb = ['D:', 'media', 'Holiday'].map((name) => ({ name, path: name }));
+	const wide = vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(640);
+	const where = render(picker({ breadcrumb, atTopLevel: false, canGoUp: true }));
+	wide.mockRestore();
+	const line = where.querySelector('.one-line-trail')!;
+	expect(line.querySelectorAll('.crumb')).toHaveLength(3);
+	expect(line.closest('[data-scroll-area-viewport]')?.scrollLeft).toBe(640);
 });

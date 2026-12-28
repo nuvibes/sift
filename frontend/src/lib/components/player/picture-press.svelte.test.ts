@@ -32,6 +32,8 @@ beforeEach(() => {
 				wake,
 				hold: () => {},
 				plays: () => {},
+				alone: false,
+				aside: () => {},
 				keep: () => {}
 			}),
 			toggle,

@@ -11,6 +11,10 @@ export interface SettingsSection {
 	admin?: boolean;
 	/** A `table` takes the whole pane; every other section is one column (`SettingsPane`). */
 	layout?: 'table';
+	/** Of no use without a keyboard: left off a phone's list, and still at its address. */
+	desk?: true;
+	/** Its name on a phone's list, where a tab beside the list has the shorter one. */
+	phoneLabel?: string;
 }
 
 interface SettingsGroup {
@@ -36,7 +40,13 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			},
 			/* Sift's own noun for the thing, which the vocabulary gate insists on. */
 			{ id: 'sites', label: 'Sites and Tunnels', icon: 'public', admin: true },
-			{ id: 'downloads', label: 'Downloads', icon: 'download', admin: true },
+			{
+				id: 'downloads',
+				label: 'Downloads',
+				phoneLabel: 'Download settings',
+				icon: 'download',
+				admin: true
+			},
 			{ id: 'swaps', label: 'Swaps', icon: 'swap_horiz', admin: true },
 			/* Compression is here: two doors for two questions asked in the same breath would be
 			   one too many. */
@@ -62,7 +72,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 			{ id: 'users', label: 'User Management', icon: 'supervised_user_circle', admin: true },
 			/* Not a preference, and here anyway: a list of what the keyboard does is looked UP
 			   in Settings. */
-			{ id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard' }
+			{ id: 'shortcuts', label: 'Shortcuts', icon: 'keyboard', desk: true }
 		]
 	},
 	{

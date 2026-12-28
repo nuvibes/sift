@@ -111,10 +111,14 @@ class SwapMode {
 	on = $state(false);
 	/** What is picked, in the order it was picked. */
 	picks = $state<SwapPick[]>([]);
+	/** On a phone, whether the drawer is up over the wall or folded to its bar. */
+	reviewing = $state(false);
 
 	#keys = $derived(new Set(this.picks.map((one) => keyOf(one.kind, one.id))));
 	/** The admin the mode belongs to, once the page knows who is signed in. */
 	#user: string | null = null;
+	/** The guest picking for a request, whose picks are never written down. */
+	#guest: string | null = null;
 
 	/**
 	 * Who is signed in now, said by the shell whenever that changes. For the admin whose mode was
@@ -123,13 +127,13 @@ class SwapMode {
 	 */
 	adopt(user: string | null, admin: boolean): void {
 		const who = user && admin ? user : null;
-		if (who === this.#user) return;
+		const guest = admin ? null : user;
+		if (who === this.#user && guest === this.#guest) return;
 		this.#user = who;
+		this.#guest = guest;
 		const kept = who === null ? null : keptFor(who);
 		if (kept === null) {
-			this.on = false;
-			this.picks = [];
-			keep(null);
+			this.leave();
 			return;
 		}
 		this.on = true;
@@ -141,9 +145,16 @@ class SwapMode {
 		this.#keep();
 	}
 
+	/** The mode with its drawer up, which a phone otherwise folds to a bar. */
+	review(): void {
+		this.enter();
+		this.reviewing = true;
+	}
+
 	/** Leave the mode. The picks go with it: a mode left is an offer abandoned. */
 	leave(): void {
 		this.on = false;
+		this.reviewing = false;
 		this.picks = [];
 		keep(null);
 	}

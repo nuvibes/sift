@@ -2,6 +2,8 @@
 	/* Library: the last files opened, then every kind of thing the files are grouped into, one row
 	 * each with how many, in the order this account gave its rail. */
 	import { untrack } from 'svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { hiddenPress, vault } from '$lib/shell/vault.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import DestinationList from '$lib/components/shell/DestinationList.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
@@ -38,15 +40,29 @@
 		return cards.reduce((sum, card) => sum + card.count, 0);
 	});
 
+	/* The desk's bar opens and shuts Hidden; a phone does it on Hidden's own row. */
+	const hidden = $derived(
+		phoneWidth.yes && vault.loaded
+			? {
+					icon: hiddenPress.icon,
+					name: hiddenPress.name,
+					label: hiddenPress.label,
+					pressed: vault.unlocked,
+					press: hiddenPress.press
+				}
+			: undefined
+	);
+
 	/* A guest is shown the rows a guest can open, for the rail's reason. */
 	const rows = $derived(
 		libraryRows(rail.order)
 			.filter((item) => !item.admin || session.isAdmin)
-			.map((item) =>
-				item.id === 'organize'
-					? { ...item, count: waiting, unit: 'waiting' }
-					: { ...item, count: counts.of[item.id] }
-			)
+			.map((item) => ({
+				...item,
+				count: item.id === 'organize' ? waiting : counts.of[item.id],
+				unit: item.id === 'organize' ? 'waiting' : undefined,
+				act: item.id === 'hidden' ? hidden : undefined
+			}))
 	);
 </script>
 

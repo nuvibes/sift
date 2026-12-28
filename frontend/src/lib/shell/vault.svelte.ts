@@ -160,3 +160,22 @@ class VaultPrompt {
 }
 
 export const vaultPrompt = new VaultPrompt();
+
+/** The one press that opens and shuts Hidden, wherever it is drawn: what it says and what it does. */
+export const hiddenPress = {
+	get icon(): 'visibility' | 'visibility_off' {
+		return vault.unlocked ? 'visibility' : 'visibility_off';
+	},
+	get name(): string {
+		return vault.unlocked ? 'Lock Hidden' : 'Unlock Hidden';
+	},
+	/** The name with what the press asks for first. */
+	get label(): string {
+		if (vault.unlocked) return 'Lock Hidden';
+		return vault.pinSet ? 'Unlock Hidden (PIN)' : 'Set a PIN to use Hidden';
+	},
+	press(): void {
+		if (vault.unlocked) void vault.lock();
+		else vaultPrompt.ask();
+	}
+};

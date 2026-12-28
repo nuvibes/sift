@@ -34,9 +34,13 @@ vi.mock('$lib/components/swap/SwapsRunning.svelte', stand('running'));
 vi.mock('$lib/components/swap/SwapPartners.svelte', stand('devices'));
 vi.mock('$lib/components/swap/PastSwaps.svelte', stand('past'));
 vi.mock('$lib/components/swap/StartSwap.svelte', stand('start'));
+vi.mock('$lib/components/swap/JoinSwap.svelte', stand('join'));
 
 import { pageTrail } from '$lib/components/shell/trail.svelte';
 import { SWAPS_WORDS } from '$lib/swap/swaps-page';
+import { goto } from '$app/navigation';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import { swapMode } from '$lib/swap/mode.svelte';
 import Page from './+page.svelte';
 
 let host: HTMLElement;
@@ -46,6 +50,8 @@ afterEach(() => {
 	if (shown) unmount(shown);
 	shown = undefined;
 	host?.remove();
+	phoneWidth.yes = false;
+	swapMode.leave();
 });
 
 async function draw(admin: boolean, address = '/swap'): Promise<HTMLElement> {
@@ -80,6 +86,35 @@ it('draws an admin the doors, then requests, in progress, devices and past swaps
 	expect(pageTrail.crumbs).toEqual([]);
 });
 
+it('draws an admin two rows on a phone, with the exchange inside each', async () => {
+	phoneWidth.yes = true;
+	const drawn = await draw(true);
+	const ways = [...drawn.querySelectorAll<HTMLElement>('.way')];
+	expect(ways.map((one) => one.querySelector('.way-words > span')?.textContent)).toEqual([
+		SWAPS_WORDS.start,
+		SWAPS_WORDS.join
+	]);
+	expect(drawn.querySelector('.doors')).toBeNull();
+	ways[0].click();
+	expect(goto).toHaveBeenLastCalledWith('/swap?door=start');
+	ways[1].click();
+	expect(goto).toHaveBeenLastCalledWith('/swap?door=join');
+});
+
+it.each([
+	['join', 'Join an exchange instead', 'both-join'],
+	['both-join', 'Join a swap instead', 'join']
+])('has the other way to join under %s on a phone', async (door, says, to) => {
+	const other = (drawn: HTMLElement) =>
+		[...drawn.querySelectorAll('button')].find((one) => one.textContent?.trim() === says);
+	const drawn = await draw(true, `/swap?door=${door}`);
+	expect(other(drawn), 'a wide window has a door for each').toBeUndefined();
+	phoneWidth.yes = true;
+	await tick();
+	other(drawn)!.click();
+	expect(goto).toHaveBeenLastCalledWith(`/swap?door=${to}`, { replaceState: true });
+});
+
 it('draws a guest how to ask and their requests, and no door', async () => {
 	const drawn = await draw(false);
 	expect(drawn.textContent).toContain(SWAPS_WORDS.guestLede);
@@ -91,6 +126,19 @@ it('draws a guest how to ask and their requests, and no door', async () => {
 	expect(drawn.querySelector('.sections > .asked [data-stands-for="requests"]')).not.toBeNull();
 	expect(presses(drawn)).not.toContain('Start a swap');
 	expect(drawn.querySelector('a[href="/settings/swaps"]')).toBeNull();
+});
+
+it('starts a guest picking what to ask for from a phone', async () => {
+	const ask = (drawn: HTMLElement) =>
+		[...drawn.querySelectorAll('button')].find((one) =>
+			one.textContent?.includes(SWAPS_WORDS.ask.heading)
+		);
+	expect(ask(await draw(false)), 'a wide window asks from the menus').toBeUndefined();
+	phoneWidth.yes = true;
+	await tick();
+	ask(host)!.click();
+	expect(swapMode.on).toBe(true);
+	expect(goto).toHaveBeenCalledWith('/browse');
 });
 
 it('opens no door for a guest whatever the address asks for', async () => {

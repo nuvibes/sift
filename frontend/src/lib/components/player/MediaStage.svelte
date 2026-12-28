@@ -39,6 +39,8 @@
 	let filling = $state(false);
 	/** False once the pointer has gone idle; see `wake`. */
 	let controlsUp = $state(true);
+	/** Put away by a tap: the viewer round the stage reads the mark and goes with it. */
+	let alone = $state(false);
 	let idleTimer: ReturnType<typeof setTimeout> | null = null;
 	let noticeUp = $state(true);
 	let noticeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -57,6 +59,7 @@
 		if (leftTimer) clearTimeout(leftTimer);
 		leftTimer = null;
 		pointed = true;
+		alone = false;
 		controlsUp = true;
 		noticeUp = true;
 		if (idleTimer) clearTimeout(idleTimer);
@@ -70,6 +73,15 @@
 	/* On a phone a finger on the picture is a stroke, a pinch or a tap, and only the tap wakes it. */
 	function moved(event: PointerEvent) {
 		if (!(phoneWidth.yes && event.pointerType === 'touch')) wake();
+	}
+
+	function aside() {
+		if (!controlsUp) return wake();
+		if (idleTimer) clearTimeout(idleTimer);
+		if (noticeTimer) clearTimeout(noticeTimer);
+		alone = true;
+		controlsUp = false;
+		noticeUp = false;
 	}
 
 	function plays(on: boolean) {
@@ -154,6 +166,10 @@
 		wake,
 		hold,
 		plays,
+		get alone() {
+			return alone;
+		},
+		aside,
 		keep
 	});
 
@@ -181,6 +197,7 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 	class:fullscreen={isFullscreen || filling}
 	class:filling
 	class:resting={!controlsUp}
+	data-alone={alone ? '' : undefined}
 	class:pointed
 	bind:this={stage}
 	use:screenChanges={{ key: filling }}

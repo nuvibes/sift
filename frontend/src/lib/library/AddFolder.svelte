@@ -7,6 +7,7 @@
 	import type { Picker } from '$lib/library/picker.svelte';
 	import type { Grants } from '$lib/library/grants-state.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
 	/* `offer` is where it stands. In Settings it is one row of a pane: the name and its sentence
@@ -33,6 +34,18 @@
 	const addError = $derived(
 		refused && picker.target?.path === refused.at ? refused.said : undefined
 	);
+
+	/* What the press would add, by its name: on a phone the open folder's name is not beside it. */
+	const adds = $derived(
+		phoneWidth.yes && picker.target ? `Add \u201c${picker.target.name}\u201d` : 'Add folder'
+	);
+
+	/* A folder just opened is read from its first row. */
+	let list = $state<HTMLElement | null>(null);
+	$effect(() => {
+		void picker.path;
+		if (phoneWidth.yes && list) list.scrollTop = 0;
+	});
 
 	async function openAdd() {
 		refused = undefined;
@@ -93,13 +106,14 @@
 		two paragraphs.
 	-->
 	<form onsubmit={add} class="add">
-		<Scroller viewportClass="add-scroll">
+		<Scroller viewportClass="add-scroll" onviewport={(element) => (list = element)}>
 			<div class="add-body">
 				<div class="field">
 					<FolderPicker
 						{picker}
 						device
 						imports
+						whole
 						explorer={(path) => void addPath(path, true)}
 						labelledBy="picker-label"
 						describedBy={addError ? 'picker-help picker-error' : 'picker-help'}
@@ -131,7 +145,7 @@
 			<Button onclick={() => (addOpen = false)}>Cancel</Button>
 			<Hint
 				onlyWhy
-				heading="Add folder"
+				heading={adds}
 				sentence={picker.target || picker.loading ? '' : GREYED.noFolder}
 			>
 				<Button
@@ -140,7 +154,7 @@
 					icon="add"
 					disabled={library.busy || picker.loading || !picker.target}
 				>
-					Add folder
+					<span class="adds">{adds}</span>
 				</Button>
 			</Hint>
 		</div>
@@ -222,6 +236,35 @@
 
 	/* The picker's own list height is declared ONCE, by the picker itself: `.picker
 	   :global(.scroll-root)` in `FolderPicker.svelte`. */
+
+	/* On a phone the sheet is the screen's height and the list its width, with no card between. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		:global(.add-sheet) {
+			block-size: 100%;
+		}
+
+		/* The words at the end of a line stand clear of the scrollbar. */
+		:global(.add-scroll) {
+			padding-inline-end: var(--space-3);
+		}
+
+		.add {
+			margin-block-start: 0;
+			padding: 0;
+			border: 0;
+			background: none;
+			max-inline-size: none;
+		}
+
+		/* A long name is cut in the press rather than pushing Cancel off the line. */
+		.adds {
+			display: block;
+			max-inline-size: 50vw;
+			overflow: hidden;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
+	}
 
 	/* The row of answers at the foot of the add dialog: apart from the scrolling body above
 	   them, and against the far end so the primary is where it is in every other sheet, not two

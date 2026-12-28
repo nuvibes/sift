@@ -9,6 +9,7 @@
 	import Fold from '$lib/components/common/Fold.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
+	import RowMenu from '$lib/components/common/RowMenu.svelte';
 	import FiguresTable from '$lib/components/charts/FiguresTable.svelte';
 	import HeatMap from '$lib/components/charts/HeatMap.svelte';
 	import { tableText } from '$lib/components/charts/table';
@@ -158,14 +159,29 @@
 				</div>
 				{#if table}
 					{@const copied = table}
-					<Button
-						tone="ghost"
-						icon="content_copy"
-						aria-label={STATS_WORDS.copyLabel}
-						onclick={() => copy(copied)}
-					>
-						{STATS_WORDS.copy}
-					</Button>
+					{#if phoneWidth.yes}
+						<RowMenu
+							label="More for {called}"
+							ids={[panel.id]}
+							verbs={[
+								{
+									id: 'copy',
+									label: STATS_WORDS.copyLabel,
+									icon: 'content_copy',
+									run: () => void copy(copied)
+								}
+							]}
+						/>
+					{:else}
+						<Button
+							tone="ghost"
+							icon="content_copy"
+							aria-label={STATS_WORDS.copyLabel}
+							onclick={() => copy(copied)}
+						>
+							{STATS_WORDS.copy}
+						</Button>
+					{/if}
 				{/if}
 			</div>
 

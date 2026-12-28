@@ -27,36 +27,44 @@ for (const width of [2286, 420]) {
 		const body = await open(page, 'playback');
 		const rows = await body.evaluate((pane) =>
 			[...pane.querySelectorAll('.ruled-row')]
-				.filter((row) => row.querySelector('summary'))
+				.filter((row) => row.querySelector('.fold'))
 				.map((row) => {
 					const box = (what: string) => row.querySelector(what)!.getBoundingClientRect();
-					const [named, control, fold] = [box('.named'), box('.control'), box('details')];
+					const [named, control, fold] = [box('.named'), box('.control'), box('.fold > *')];
 					const stops = [...row.querySelectorAll('button, input, summary')];
+					const switched = row.querySelector('.control .switch') !== null;
 					return {
 						name: row.querySelector('.name')!.textContent,
-						last: stops.at(-1)!.tagName,
+						last: stops.at(-1)!.closest('.fold') !== null,
 						starts: Math.round(fold.left - named.left),
 						under: Math.round(fold.top - named.bottom),
 						control: Math.round(control.top - named.top),
-						after: Math.round(fold.top - control.bottom)
+						/* On a phone: a press on the name's line, before a switch and over any other control. */
+						beside: fold.left >= named.right,
+						clear: switched ? fold.right <= control.left : fold.top < control.top,
+						press: Math.round(Math.min(fold.width, fold.height))
 					};
 				})
 		);
 		expect(rows.length).toBeGreaterThanOrEqual(9);
 		for (const row of rows) {
-			expect(row.last, `Tab reaches the fold of ${row.name} before its control`).toBe('SUMMARY');
-			expect(row.starts, row.name!).toBe(0);
+			expect(row.last, `Tab reaches the fold of ${row.name} before its control`).toBe(true);
 			if (width === 420) {
-				expect(row.after, `the fold of ${row.name} is over its control`).toBeGreaterThan(0);
+				expect(row.beside, `the press of ${row.name} is on its words`).toBe(true);
+				expect(row.clear, `the press of ${row.name} is on its control`).toBe(true);
+				expect(row.press, row.name!).toBeGreaterThanOrEqual(48);
 			} else {
+				expect(row.starts, row.name!).toBe(0);
 				expect(row.under, `the fold of ${row.name} left its words`).toBe(8);
 				expect(row.control, `the control of ${row.name} left its name's line`).toBe(0);
 			}
 		}
 	});
 
-	test(`the four numbers of backups kept are one width at ${width}`, async ({ page }) => {
-		await page.setViewportSize({ width, height: 1000 });
+	// A phone reads this pane and sets nothing on it: the narrow case is the first width past one.
+	const narrow = Math.max(width, 768);
+	test(`the four numbers of backups kept are one width at ${narrow}`, async ({ page }) => {
+		await page.setViewportSize({ width: narrow, height: 1000 });
 		const body = await open(page, 'backup');
 		const boxes = body.locator('.number');
 		await expect(boxes).toHaveCount(4);
@@ -85,7 +93,7 @@ test('a row whose one control is a switch is all of it that press on a phone', a
 				].map((one) => one.getBoundingClientRect());
 				const words = row.querySelector('.name')!.getBoundingClientRect();
 				const at = (x: number, y: number) => document.elementFromPoint(x, y);
-				const fold = row.querySelector('summary');
+				const fold = row.querySelector('.fold button');
 				const folded = fold?.getBoundingClientRect();
 				return {
 					name: row.querySelector('.name')!.textContent!.trim(),
@@ -93,11 +101,11 @@ test('a row whose one control is a switch is all of it that press on a phone', a
 					level: turn.top < named.bottom && turn.bottom > named.top,
 					end: Math.round(whole.right - turn.right),
 					onName: at(words.left + 4, words.top + words.height / 2)?.closest('.switch') !== null,
-					between: at((named.right + turn.left) / 2, named.top + 4)?.closest('.switch') !== null,
+					between: at(named.right - 2, named.top + 4)?.closest('.switch') !== null,
 					onFold:
 						!fold || !folded
 							? true
-							: fold.contains(at(folded.left + 8, folded.top + folded.height / 2))
+							: fold.contains(at(folded.left + folded.width / 2, folded.top + folded.height / 2))
 				};
 			})
 	);

@@ -32,7 +32,7 @@ const calls = {
 };
 
 let drawn: Record<string, unknown> | null = null;
-let props: { inbox: InboxLike; open: boolean };
+let props: { inbox: InboxLike; open: boolean; row: boolean };
 const stay = (event: Event) => event.preventDefault();
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function draw(more: Partial<InboxLike> = {}): void {
+function draw(more: Partial<InboxLike> = {}, row = false): void {
 	const inbox = {
 		unread: 0,
 		messages: [],
@@ -60,7 +60,7 @@ function draw(more: Partial<InboxLike> = {}): void {
 		...calls,
 		...more
 	} as InboxLike;
-	props = reactiveProps({ inbox, open: false });
+	props = reactiveProps({ inbox, open: false, row });
 	drawn = mount(Envelope, { target: document.body, props }) as Record<string, unknown>;
 	flushSync();
 }
@@ -88,6 +88,19 @@ describe('the count', () => {
 		expect(document.querySelector('.badge')?.textContent ?? null).toBe(badge);
 		expect(envelope().getAttribute('aria-label')).toBe(name);
 	});
+});
+
+it('is the same door as a row, with its name in words and the count at its end', async () => {
+	draw({ unread: 3, messages: [message()], total: 1 }, true);
+	const row = document.querySelector<HTMLElement>('.place button')!;
+	expect(document.querySelector('.envelope')).toBeNull();
+	expect(row.getAttribute('aria-label')).toBe('Messages, 3 unread');
+	expect(row.querySelector('.name')?.textContent).toBe('Messages');
+	expect(row.querySelector('.badge')?.textContent).toBe('3');
+	pressWithMouse(row);
+	await pass();
+	expect(calls.open).toHaveBeenCalledOnce();
+	expect(panel()?.textContent).toContain('Bryn Calloway shared marram with you.');
 });
 
 describe('the panel', () => {
