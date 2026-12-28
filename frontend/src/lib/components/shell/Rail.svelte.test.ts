@@ -208,6 +208,34 @@ describe('the leaf and the bolt above the rule', () => {
 		expect(holder.compareDocumentPosition(rule) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
+	/* A window too short for the whole list has no room to spare above the rule, so a leaf that
+	   took its room as it came moved every row under it. */
+	it('keeps its room for an admin before the leaf comes, so no row moves as it does', () => {
+		render();
+		const rows = () => [...(host.querySelector('.footer') as HTMLElement).children];
+		const before = rows();
+		const [room] = before;
+		expect(room?.className).toContain('turbo-mode');
+		expect(turboModeButton()).toBeNull();
+		applyStyles(source, room);
+		expect(getComputedStyle(room as HTMLElement).minBlockSize).toBe(
+			'calc(var(--control-height) + var(--space-2))'
+		);
+		removeStyles();
+
+		imports.page = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
+		flushSync();
+
+		expect(turboModeButton()).not.toBeNull();
+		expect(rows()).toEqual(before);
+	});
+
+	it('keeps no room for a guest, who is never shown the leaf', () => {
+		mocks.session.isAdmin = false;
+		render();
+		expect(host.querySelector('.turbo-mode')).toBeNull();
+	});
+
 	it("draws the leaf in the app's client mode as in a browser: nothing reads the window", () => {
 		(window as { sift?: unknown }).sift = { isDesktop: true, localHardware: async () => ({}) };
 		try {

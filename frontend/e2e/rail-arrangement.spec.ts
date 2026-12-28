@@ -4,6 +4,7 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin, tipsSeen } from './admin';
 import { agreed, settled } from './settled';
+import { rewrite } from './routes';
 
 /* A drag that ends with no drop leaves nothing in a photograph: keep the recording. */
 test.use({ trace: 'retain-on-failure' });
@@ -644,3 +645,40 @@ test('the sidebar can be rearranged from Appearance as well', async ({ page }) =
 	await expect(page.getByRole('heading', { name: 'Appearance' })).toBeVisible();
 	expect((await order())[0]).toBe(second);
 });
+
+for (const height of [460, 900])
+	test(`the leaf comes and goes without moving a row, in a window ${height} tall`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1400, height });
+		let eco = false;
+		await page.route('**/api/jobs', (route) =>
+			rewrite<{ counts: Record<string, number>; stepping_back: boolean; turbo_mode: boolean }>(
+				route,
+				(body) => {
+					body.counts.running = 1;
+					body.stepping_back = eco;
+					body.turbo_mode = false;
+				}
+			)
+		);
+		const leaf = page.locator('nav.rail .turbo-mode button');
+		const open = async () => {
+			const read = page.waitForResponse('**/api/jobs');
+			await page.goto('/browse');
+			await read;
+			await drawn(page);
+			await expect(leaf).toHaveCount(eco ? 1 : 0);
+			return agreed(page, () =>
+				page
+					.locator('nav.rail a.item')
+					.evaluateAll((rows) =>
+						rows.map((row) => `${row.getAttribute('href')} ${row.getBoundingClientRect().top}`)
+					)
+			);
+		};
+
+		const before = await open();
+		eco = true;
+		expect(await open()).toEqual(before);
+	});

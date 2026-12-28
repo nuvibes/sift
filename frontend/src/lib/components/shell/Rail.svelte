@@ -558,26 +558,29 @@
 			<!-- The bottom of the rail, and the rule above it: a position in the arrangement, not a wall. -->
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="group footer" class:zoned={rail.editing} class:over={overZone === 'below'}>
-				<!-- The leaf in eco mode, the bolt for turbo mode (`turbo-mode.ts`); not while arranging. -->
-				{#if turboMode !== null && !rail.editing}
+				<!-- The leaf in eco mode, the bolt for turbo mode (`turbo-mode.ts`); not while arranging. Its
+				     room is there before it is, so no row moves as it comes and goes. -->
+				{#if session.isAdmin && !rail.editing}
 					<div class="turbo-mode">
-						<Hint
-							heading={turboModeHeading(turboMode)}
-							sentence={turboModeTip(turboMode)}
-							placement="right"
-						>
-							<Button
-								tone="ghost"
-								shape="circle"
-								class={leafDimmed(turboMode) ? 'rail-turbo-mode dimmed' : 'rail-turbo-mode'}
-								icon={turboMode === 'full' ? 'bolt_boost' : 'energy_savings_leaf'}
-								iconSize={20}
-								iconFilled
-								aria-label={TURBO_MODE_COPY.name}
-								pressed={turboMode === 'full'}
-								onclick={() => void press()}
-							/>
-						</Hint>
+						{#if turboMode !== null}
+							<Hint
+								heading={turboModeHeading(turboMode)}
+								sentence={turboModeTip(turboMode)}
+								placement="right"
+							>
+								<Button
+									tone="ghost"
+									shape="circle"
+									class={leafDimmed(turboMode) ? 'rail-turbo-mode dimmed' : 'rail-turbo-mode'}
+									icon={turboMode === 'full' ? 'bolt_boost' : 'energy_savings_leaf'}
+									iconSize={20}
+									iconFilled
+									aria-label={TURBO_MODE_COPY.name}
+									pressed={turboMode === 'full'}
+									onclick={() => void press()}
+								/>
+							</Hint>
+						{/if}
 					</div>
 				{/if}
 				<Separator class="rail-rule" />
@@ -636,6 +639,7 @@
 		display: flex;
 		/* No inline padding: the button is a row's glyph cell wide, so the centres line up. */
 		padding-block-end: var(--space-2);
+		min-block-size: calc(var(--control-height) + var(--space-2));
 	}
 
 	.rail.collapsed .turbo-mode {
