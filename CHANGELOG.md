@@ -9,206 +9,206 @@ is published.
 
 ### 🆕 Additions and New Features
 
-- `889cb0388` **The folder picker says when it is still reading, and when Sift has no folders yet.**
+- `ff531908d` **The folder picker says when it is still reading, and when Sift has no folders yet.**
   Its sheet opens immediately instead of waiting for a slow drive.
-- `328019823` **The Detailed log counts every write that held the library too long.** Once a minute
+- `8ac119435` **The Detailed log counts every write that held the library too long.** Once a minute
   it says how many there were, how long together, and the longest.
-- `23330cf32` **History shows the part of a task that ran before Sift was closed.** The line says
-  how long it ran and over how many files.
-- `8ffa600d5` **A folder named in the Sharing panel is a link.** A press opens the folder in Browse.
-- `88698e50c` **The benchmark says when other programs may spoil it.** Its line in Tasks and
+- `850fd117a` **History shows the part of a task that ran before Sift was closed.** You see how long
+  it ran and over how many files.
+- `f96a14e4c` **A folder named in the Sharing panel is a link.** A press opens the folder in Browse.
+- `22329bd8d` **The benchmark says when other programs may spoil it.** Its line in Tasks and
   Activity says from the start that it may not get enough usable readings.
-- `210aab363` **Things shared together arrive as one message.** A guest sees one message with a
+- `87c85680e` **Things shared together arrive as one message.** A guest sees one message with a
   count, and "Show each" lists them.
-- `9065757f5` **You can unlock Hidden from a run's report.** The button stands beside the sentence
+- `06e06ee88` **You can unlock Hidden from a run's report.** The button stands beside the sentence
   that asks for it, and with no PIN yet it offers to create one.
-- `ebc7347ca` **A right-click on a file now selects it, and the menu says how many files it acts
-  on.** Right-click a file in your selection to act on all of it.
-- `8bbf0af7a` **Deleting a large folder no longer keeps you waiting.** Activity shows how far the
+- `bf46a1d74` **A right-click on a file now selects it, and the top of the menu shows how many files
+  you're acting on.** Right-click a file in your selection to act on all of it.
+- `abd42a66e` **Deleting a large folder no longer keeps you waiting.** Activity shows how far the
   delete has got and lets you cancel it. Only the files that were in the folder when you pressed
   Delete are deleted.
-- `dd75a3cca` **You can delete the other copies in one group of duplicates.** Each group under Near
+- `8362d1832` **You can delete the other copies in one group of duplicates.** Each group under Near
   duplicates has its own button, and it asks first.
 
 ### 🪲 Fixes
 
-- `95674bd10` **Deleting other copies keeps the file the question named.** If the library changed
+- `a46d56968` **Deleting other copies keeps the file the question named.** If the library changed
   while the question was open, Sift could keep a different copy.
-- `e66ce379f` **Sift no longer deletes copies when the file to keep is missing.** The group is left
+- `4629f4f31` **Sift no longer deletes copies when the file to keep is missing.** The group is left
   alone until that file is back on the disk.
-- `b093d7c2c` **A file you marked to keep stays marked.** Answering another group, or any change to
+- `413acaf8d` **A file you marked to keep stays marked.** Answering another group, or any change to
   the library, no longer resets the choice under Near duplicates.
-- `ebf4ffcf9` **Canceling a large delete no longer leaves files in Sift that are already gone from
-  the disk.** The canceled row says how many files went and how many are left, and Try again
-  finishes the rest.
-- `02dcdeb23` **One press opens a folder in the folder picker.** The folder you're in is the one
+- `c0d27271d` **Canceling a large delete no longer leaves files in Sift that are already gone from
+  the disk.** The canceled row shows how many files went and how many are left. Press Try again
+  for the rest.
+- `a546f4306` **One press opens a folder in the folder picker.** The folder you're in is the one
   Sift takes, wherever you choose a folder.
-- `a6bd1f6e0` **`Settings > Folders` shows every library folder at once.** There is no Show more to
+- `cf5719395` **`Settings > Folders` shows every library folder at once.** There is no Show more to
   press.
-- `4618507b6` **Yes on a person's faces offers Undo in its toast.** The toast says how many faces
+- `b8828cff4` **Yes on a person's faces offers Undo in its toast.** The toast says how many faces
   are theirs now, and Undo puts them back under Needs your input. For more than 200 faces, Undo is
   in History once the task ends.
-- `380a5920b` **A notice no longer covers the page's controls.** News such as new Smart Search
+- `0afdadb7f` **A notice no longer covers the page's controls.** News such as new Smart Search
   models now has a line of its own at the top, and the page moves down for it.
-- `e1c2c70ec` **The audio player stays on the screen in Theater.** After leaving full screen it
+- `d3b8df725` **The audio player stays on the screen in Theater.** After leaving full screen it
   could open below the window's edge, where it couldn't be pressed.
-- `b387488d3` **Repeat all no longer skips a file after Randomize.** The run carries on with the
+- `ba57f6cd5` **Repeat all no longer skips a file after Randomize.** The run carries on with the
   next file of the list, and the last file of a list is always reached.
-- `a0556438b` **Undo on a History line says what was undone.** A toast repeats the line that was
-  undone, in App History, on every History tab and in a file's own history.
-- `ede764325` **Sift says once that it couldn't measure a folder's storage.** It keeps trying
+- `ca04df2e2` **After Undo on a History line you see what was undone.** A toast shows the undone
+  line, in App History, on every History tab and in a file's own history.
+- `3a445a313` **Sift says once that it couldn't measure a folder's storage.** It keeps trying
   quietly, and tells you again only for a new reason, a new folder there, or when it succeeds.
-- `526b429c4` **A task set to run as files are imported no longer says it runs only when you press
+- `ca51fb44c` **A task set to run as files are imported no longer says it runs only when you press
   Run now.** That sentence now shows only on tasks set to run when you press.
-- `b231be697` **Each pass over the faces is its own line in History.** Undo all takes back that pass
+- `241bd326d` **Each pass over the faces is its own line in History.** Undo all takes back that pass
   and no other.
-- `325252a3e` **Switching the recognition model now says which names it did not give again.**
+- `efc8449dc` **Switching the recognition model now says which names it did not give again.**
   History has one line a person, and Undo puts the names back. A named face removed because its
   stored picture was missing is said too.
-- `3a107ecb2` **Undo works on faces of a person you've since merged into somebody else.** The merge
+- `ccc86dca9` **Undo works on faces of a person you've since merged into somebody else.** The merge
   dialog also counts every face that moves, not only confirmed ones.
-- `d3a4709b3` **Sift closes a media tool's pipe when it stops the tool early.** It could stay open
+- `31a3b96a2` **Sift closes a media tool's pipe when it stops the tool early.** It could stay open
   for a while when Sift stopped reading a tool's output partway.
-- `08a417206` **If part of Sift's own page doesn't load, Sift now says so instead of staying
+- `2c0f99baa` **If part of Sift's own page doesn't load, Sift now says so instead of staying
   blank.** Try again loads the page again.
-- `5ae166b6c` **Sift works out the questions about folders faster on a large library.** It no longer
+- `97927184a` **Sift works out the questions about folders faster on a large library.** It no longer
   reads a folder's whole list of files to show the first few that don't match: on a made-up library
   of 60,000 files that read took 0.7 seconds instead of 1.3.
-- `1ef638838` **A message about a sign-in from outside, a used invite link or a shared library opens
+- `930bc7c1f` **A message about a sign-in from outside, a used invite link or a shared library opens
   its page again.** Pressing one did nothing before.
-- `a5f200e5c` **Adding a folder that's already in Sift says so.** It names the library folder, where
+- `a8dcdcf11` **Adding a folder that's already in Sift says so.** It names the library folder, where
   it used to say folders can't sit inside one another.
-- `c7f5811f6` **Browse says how many files are importing only when it knows.** A large import reads
+- `45f74698e` **Browse says how many files are importing only when it knows.** A large import reads
   Importing files, where it said 50 files however many were left.
-- `81c5dc4b4` **A Browse tab left open notices when a folder is added in another tab.** It used to
+- `6bcf132bd` **A Browse tab left open notices when a folder is added in another tab.** It used to
   say Sift has no folders yet until you reloaded it.
-- `6f585b2f8` **Sift's first start on a new library no longer waits for PowerShell to name your
+- `80db19bd2` **Sift's first start on a new library no longer waits for PowerShell to name your
   graphics card.** On one computer, reading the card went from about 0.8 seconds to 5 milliseconds.
-- `8570e64b4` **Saving a Theater layout answers with the layout as it was kept.** An old filter
+- `f6fe80682` **Saving a Theater layout answers with the layout as it was kept.** An old filter
   spelling is no longer handed back.
-- `0997c9c4c` **Organize no longer says a folder has no faces when nothing has looked.** It now says
+- `3d7668ed1` **Organize no longer says a folder has no faces when nothing has looked.** It now says
   when face recognition is turned off, or when some of the folder's files are still to be looked at.
-- `06fba72e5` **Sift keeps answering while many helper programs end at once.** Putting back the
+- `6229ab0c6` **Sift keeps answering while many helper programs end at once.** Putting back the
   files they wrote no longer holds up every screen.
-- `7ffedc3dd` **Show each on a long run says its deleted files are among the newest.** The line
+- `249a43515` **Show each on a long run says its deleted files are among the newest.** The line
   keeps a run's newest files, so it no longer reads as a count for the whole run.
-- `d7fca2850` **The History of a large Collection, Photo Set or song looks up fewer names.** Only
+- `ea33cab96` **The History of a large Collection, Photo Set or song looks up fewer names.** Only
   the files a line or its list names are read by name.
-- `96b0570d2` **A username with no name is called a username in History.** It read "an unnamed
+- `976afb545` **A username with no name is called a username in History.** It read "an unnamed
   thing" before.
-- `f8aa6c4cc` **One very quick file no longer throws off Time left.** The other kinds of task keep
+- `0f297c951` **One quick file no longer throws off Time left.** The other kinds of task keep
   the times fitted to the run.
-- `daa7065de` **A delete no longer blames another program for a file Sift has open.** The message
+- `19d6ddbf3` **A delete no longer blames another program for a file Sift has open.** The message
   and the Activity line say Sift has it open, for a task or a player.
-- `4201bb32a` **A second scan of a folder starts as soon as the first one ends.** It looked every 15
+- `4108274a2` **A second scan of a folder starts as soon as the first one ends.** It looked every 15
   seconds before.
-- `d23004a66` **Run now on Scan starts a scan that was waiting for quiet hours.** The press skipped
+- `a17e04a2a` **Run now on Scan starts a scan that was waiting for quiet hours.** The press skipped
   that folder before.
-- `2e0c03122` **Sift opens even when a file you dragged out of it is still open in another
+- `3a80e8a32` **Sift opens even when a file you dragged out of it is still open in another
   program.** Clearing last time's copies could fail and stop the window from appearing.
-- `3b368fc04` **The sidebar stays still when the eco mode leaf appears.** In a short window the rows
+- `b74cbb9e0` **The sidebar stays still when the eco mode leaf appears.** In a short window the rows
   under it used to drop.
-- `9eddde22e` **A ZIP file whose pictures are all in your locked Hidden is reported as not found
+- `bbeec399e` **A ZIP file whose pictures are all in your locked Hidden is reported as not found
   when you create Photo Sets.** It used to say the file had no photos.
-- `831b18be2` **Cancel all no longer marks a finished scan as canceled.** Only tasks with work left
+- `6e0331c74` **Cancel all no longer marks a finished scan as canceled.** Only tasks with work left
   are stopped.
-- `f18b69100` **A video keeps playing when its repaired copy can't be opened.** Sift plays the
+- `f05248b75` **A video keeps playing when its repaired copy can't be opened.** Sift plays the
   original instead of saying it couldn't find the file.
-- `c97dee27b` **Every finished task is on the record.** One that ended while its run was being saved
+- `6cabffa4a` **Every finished task is on the record.** One that ended while its run was being saved
   was left out before.
-- `71fe4318b` **Files under a folder such as ~archive are scanned when they change.** Undo of
+- `eb932cd10` **Files under a folder such as ~archive are scanned when they change.** Undo of
   removed copies scans them too.
-- `568c05919` **The Choose press in Change location says its own word to a screen reader.** Its
+- `373e27d14` **The Choose press in Change location says its own word to a screen reader.** Its
   field's name follows.
-- `336655c7c` **Long lists of requests and swaps open further with fewer reads.** Each press reads
+- `442a9b2d0` **Long lists of requests and swaps open further with fewer reads.** Each press reads
   the list once, as far as it opens.
-- `3215ea1dc` **A list you opened stays open when something changes.** This covers files waiting
+- `87ddce83e` **A list you opened stays open when something changes.** This covers files waiting
   from Stash, copies that stayed, and what a group of guests was given.
-- `25b2990c5` **A swap says why a saved filter offers no files when one of its values is too long.**
+- `082174ed9` **A swap says why a saved filter offers no files when one of its values is too long.**
   It names the filter and the most a value can hold.
-- `bd5101724` **A folder setting with no folder chosen is read whole in a narrow window.** The press
+- `5d2c0d5c6` **A folder setting with no folder chosen is read whole in a narrow window.** The press
   moves to its own line where there's no room.
-- `918a36613` **A shared Collection says it is shared everywhere Sift reads it.**
-- `f2f07f1bc` **A Site shared through its network is shown as shared.** The Sharing panel no longer
+- `dd54a754e` **A shared Collection says it is shared everywhere Sift reads it.**
+- `3c53dae49` **A Site shared through its network is shown as shared.** The Sharing panel no longer
   says that share has no effect, and Sharing status counts the Site.
-- `64a58f178` **Changing a library folder's location no longer waits forever on a drive that never
+- `70f14e428` **Changing a library folder's location no longer waits forever on a drive that never
   answers.** Importing a folder of faces by its path gives up the same way.
-- `2860524dd` **A task whose file couldn't be read waits before it tries again.** Three tries no
+- `3c4143272` **A task whose file couldn't be read waits before it tries again.** Three tries no
   longer fall inside the same second of trouble.
-- `892886b62` **One interrupted read no longer marks a file's pictures as failed.** Sift looks at
+- `0a0627f3a` **One interrupted read no longer marks a file's pictures as failed.** Sift looks at
   the file a second time first.
-- `1673795a8` **A screen keeps updating after one of its reads never answers.** It waits two
+- `7b0b161eb` **A screen keeps updating after one of its reads never answers.** It waits two
   minutes, then reads again.
-- `432724bc9` **The player's Keep on top window opens at the size you left it.** On a scaled display
+- `9d5fd8c28` **The player's Keep on top window opens at the size you left it.** On a scaled display
   it grew a little and moved left each time.
-- `2fd065269` **The notice after a library repair says who must sign in again.** That's anyone who
+- `c7a3e53f3` **The notice after a library repair says who must sign in again.** That's anyone who
   signed in after the damage was found.
-- `a73ddd39c` **The installer's last page is right after an update.** It said Sift would ask where
+- `8ae8059e9` **The installer's last page is right after an update.** It said Sift would ask where
   to keep your library, which only a first install does.
-- `290f9d98c` **On Maintenance, Tab reaches a row's button before "More about this".**
-- `0dec5f6a8` **Counts nobody uses no longer take up room in the database.** After a week unasked, a
+- `90b1ff725` **On Maintenance, Tab reaches a row's button before "More about this".**
+- `081b0482c` **Counts nobody uses no longer take up room in the database.** After a week unasked, a
   count is set aside, and it's built again when needed.
-- `ebef89842` **A file you put on something a guest may not see leaves that guest's screen
+- `e3b91e99c` **A file you put on something a guest may not see leaves that guest's screen
   immediately.** It could stay drawn for up to ten seconds, though the guest could no longer open
   it.
-- `435be58c8` **A recording of a slow page shows how much of the CPU the system itself used.** It
+- `588796026` **A recording of a slow page shows how much of the CPU the system itself used.** It
   also no longer blames other programs when memory is almost full.
-- `0adf06720` **Library tasks and Other tasks in Activity look alike.** The headings under Library
+- `efab28170` **Library tasks and Other tasks in Activity look alike.** The headings under Library
   tasks have the same room and line.
-- `0875c59bd` **History no longer says Sift moved a folder that you renamed yourself.** It says Sift
+- `8df8c0ef0` **History no longer says Sift moved a folder that you renamed yourself.** It says Sift
   found the folder moved or renamed outside Sift.
-- `e3079c6cc` **A slow disk no longer holds up everything Sift shows.** Sift looked at one of its
+- `82945a0e2` **A slow disk no longer holds up everything Sift shows.** Sift looked at one of its
   own files for every answer, and a disk that was slow to reply stopped them all.
-- `0fedff1b5` **A recap's cards stand in the middle of the page on a wide window.**
-- `baa2361b6` **The move to new Smart Search models counts up while the page is open.** It showed
+- `136baf14c` **A recap's cards stand in the middle of the page on a wide window.**
+- `d9215c12f` **The move to new Smart Search models counts up while the page is open.** It showed
   the same count until you loaded the page again.
-- `b47a97bed` **Organize shows a feature's questions as soon as you turn the feature on.** An open
+- `3a0448236` **Organize shows a feature's questions as soon as you turn the feature on.** An open
   page kept saying "Nothing in Organize has that name".
-- `75d1c7d51` **A long folder in Settings is shown whole.** The backup folder and the place for a
+- `e47308eba` **A long folder in Settings is shown whole.** The backup folder and the place for a
   new library no longer lose their start.
-- `a89d67391` **Tasks no longer all read one drive at once just after Sift starts.** Each drive's
+- `bfc8c1bc5` **Tasks no longer all read one drive at once just after Sift starts.** Each drive's
   measured limit is in place before the first task.
-- `d956d3b65` **A folder you move to a place of its own is scanned ahead of background work.**
-- `48e0e090e` **Saving a filter that is past the limit is refused, with the reason.** A search holds
+- `0b87bd742` **A folder you move to a place of its own is scanned ahead of background work.**
+- `00be66ea3` **Saving a filter that is past the limit is refused, with the reason.** A search holds
   at most 32 filters, and a value at most 200 characters.
-- `0437affcf` **A name that's already taken is said in one sentence.** It says a file or folder with
+- `37b1ccb97` **A name that's already taken is said in one sentence.** It says a file or folder with
   that name is there, and what to do.
-- `044d0dde7` **A page opened from a cut or changed address says why it shows no files.**
-- `95b2cddcd` **On a phone, the number of failed sign-ins stands beside its name.** It used to stand
+- `5919910f8` **A page opened from a cut or changed address says why it shows no files.**
+- `c0faad691` **On a phone, the number of failed sign-ins stands beside its name.** It used to stand
   alone under the warning.
-- `6f996bb93` **Insights counts fingerprints made during other work.** Files fingerprinted by an
+- `ecf79390c` **Insights counts fingerprints made during other work.** Files fingerprinted by an
   import or a task you start are now included. Days already added up keep their figure.
-- `1dee72c5b` **A merge says how many files the kept one gained.** The line in History counted the
+- `4a8525ecf` **A merge says how many files the kept one gained.** The line in History counted the
   wrong files.
-- `6e1d07f42` **The report of a face folder import says what each count is of.** It names the
+- `be04c7167` **The report of a face folder import says what each count is of.** It names the
   folders it skipped, and reads a folder again if it gave no usable photo.
-- `e6e41eab9` **Messages about hidden files now say Hidden.** Some still called it the vault.
-- `8eb92f96f` **The mini player's messages are no longer covered by its buttons.** A file Sift can't
+- `30baf0ab3` **Messages about hidden files now say Hidden.** Some still called it the vault.
+- `4129ba22a` **The mini player's messages are no longer covered by its buttons.** A file Sift can't
   reach now says so on its own, with nothing drawn over it.
-- `5808fb2bb` **A swap no longer sends a file again because your library folder stopped answering.**
+- `9cc53e2be` **A swap no longer sends a file again because your library folder stopped answering.**
   Sift keeps what it received, and the next swap with the same device adds the file.
-- `0d357632a` **Files Sift writes into a folder that links to a network share are no longer hidden
+- `d508ad848` **Files Sift writes into a folder that links to a network share are no longer hidden
   from others.** Sift now follows the link before it writes.
-- `445179239` **No on a person's card under People can be undone from its toast.** A long No says it
+- `dd6b96dea` **No on a person's card under People can be undone from its toast.** A long No says it
   has started and offers no Undo yet.
-- `7d622eddf` **Deleting a person holds up other changes less on a large library.** Sift looks for
+- `90b8e9e53` **Deleting a person holds up other changes less on a large library.** Sift looks for
   the faces to put back before it starts saving.
-- `6ba0b31e4` **Going back while adding a rule for moving files returns to the folder you chose.**
+- `349a26b52` **Going back while adding a rule for moving files returns to the folder you chose.**
   Before, Next could take a different folder as the one to move files from. The button is now called
   Back to the original folder.
-- `9c6bad3f7` **Sift says why a filter can't be saved when you already have 200.** The message now
+- `888d82ae9` **Sift says why a filter can't be saved when you already have 200.** The message now
   tells you to delete one first, instead of asking you to try again.
-- `b3493b7d6` **On a phone, a dialog opened from the Filter panel can be pressed again.** Naming or
-  renaming a saved filter opened its dialog under the panel, so Save could not be reached. Dialogs,
+- `874c3c5f0` **On a phone, you can press a dialog opened from the Filter panel again.** Naming or
+  renaming a saved filter opened its dialog under the panel, so you couldn't reach Save. Dialogs,
   menus and tips now always open over the sheet they came from.
-- `3c809ded1` **On a phone, the buttons of a form in a sheet stay above the keyboard.** Save PIN no
+- `f9865dd60` **On a phone, the buttons of a form in a sheet stay above the keyboard.** Save PIN no
   longer waits under the part you can see.
-- `320571daa` **On a phone, the links to each section of Stats are tall enough to press.**
-- `9a07fd718` **On a phone, every step of a swap can be read and pressed.** Names in an offer are
+- `ac6a10057` **On a phone, the links to each section of Stats are tall enough to press.**
+- `6c6760c92` **On a phone, every step of a swap can be read and pressed.** Names in an offer are
   whole, and ticking a group no longer takes a precise press.
-- `734a9892b` **A canceled task's row in Activity says what it had done.** A canceled delete, for
+- `020c9b13e` **A canceled task's row in Activity says what it had done.** A canceled delete, for
   example, says how many files went and how many were left.
-- `b070a45c9` **Deleting duplicates says when the file to keep is missing from your disk.** The page
+- `453c5ddeb` **Deleting duplicates says when the file to keep is missing from your disk.** The page
   names the file, says nothing in its group was deleted, and says what to do next.
 
 ## 0.2.7 - 2026-12-27
