@@ -47,7 +47,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue import _check_payload, _for_the_record
 from sift.kernel.jobs.queue_enqueue import SETTLE_SLACK_SECONDS
-from sift.kernel.jobs.quiet_hours import AT_NOW
+from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 from sift.kernel.jobs.switchboard import JobSwitchedOff, Switch
 from sift.kernel.jobs.tuning import (
     MAX_ATTEMPTS_CEILING,
@@ -661,6 +661,74 @@ async def test_a_press_collapsing_onto_a_press_put_off_runs_it_now(job_queue: Jo
     assert job is not None and job.timing == "now" and job.run_after is None
     claimed = await job_queue.claim("worker-1")
     assert claimed is not None and claimed.id == put_off
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("waits_at", "pressed_at", "runs_at"), [(120, 40, 40), (10, 40, 10)], ids=["raised", "kept"]
+)
+async def test_a_waiting_job_brought_forward_is_the_next_one_run(
+    job_queue: JobQueue, waits_at: int, pressed_at: int, runs_at: int
+) -> None:
+    """Run now over a scan held for later: that scan starts, a worker is told of it, and it is as
+    urgent as the press unless it was more urgent already."""
+    scan = noop_handler("scan")
+    held = await job_queue.enqueue(
+        scan,
+        {"root_id": "r1"},
+        priority=waits_at,
+        at=AT_QUIET,
+        run_after=int(time.time()) + 3600,
+    )
+    assert await job_queue.claim(WORKER) is None, "not claimable while it is held"
+    woken: list[int] = []
+    job_queue.listen_for_work(lambda: woken.append(1))
+
+    forward = await job_queue.bring_forward(scan, {"root_id": "r1"}, priority=pressed_at)
+
+    assert forward == held
+    assert woken == [1]
+    claimed = await job_queue.claim(WORKER)
+    assert claimed is not None and claimed.id == held
+    assert (claimed.timing, claimed.run_after, claimed.priority) == (AT_NOW, None, runs_at)
+
+
+@pytest.mark.integration
+async def test_only_a_job_held_for_later_is_brought_forward(job_queue: JobQueue) -> None:
+    """None waiting for that folder, or one that was to run now already: there is nothing to
+    start, so nothing is counted as started and no worker is told."""
+    scan = noop_handler("scan")
+    pressed = await job_queue.enqueue(scan, {"root_id": "r1"}, at=AT_NOW, priority=50)
+    woken: list[int] = []
+    job_queue.listen_for_work(lambda: woken.append(1))
+
+    assert await job_queue.bring_forward(scan, {"root_id": "r2"}, priority=1) is None
+    assert await job_queue.bring_forward(scan, {"root_id": "r1"}, priority=1) is None
+
+    job = await job_queue.get(pressed)
+    assert job is not None and job.priority == 50
+    assert woken == []
+
+
+@pytest.mark.integration
+async def test_a_job_whose_wait_is_over_may_be_claimed_at_once(job_queue: JobQueue) -> None:
+    """A scan put back behind another starts as that one ends, not at its next look. One already
+    claimed, or already free to run, has no wait to end and wakes nobody."""
+    waiting = await job_queue.enqueue(
+        noop_handler("scan"), {"root_id": "r1"}, run_after=int(time.time()) + 120
+    )
+    assert await job_queue.claim(WORKER) is None
+    woken: list[int] = []
+    job_queue.listen_for_work(lambda: woken.append(1))
+
+    assert await job_queue.end_wait(waiting) is True
+    assert woken == [1]
+    assert await job_queue.end_wait(waiting) is False, "it waits for no moment now"
+
+    claimed = await job_queue.claim(WORKER)
+    assert claimed is not None and claimed.id == waiting
+    assert await job_queue.end_wait(waiting) is False, "it is running"
+    assert woken == [1]
 
 
 @pytest.mark.integration
@@ -1333,7 +1401,6 @@ async def test_a_listener_stopped_twice_is_stopped_once(job_queue: JobQueue) -> 
 
 def test_quiet_hours_closed_hold_back_their_work_and_only_theirs(job_queue: JobQueue) -> None:
     from sift.kernel.jobs.queue_core import Arrival
-    from sift.kernel.jobs.quiet_hours import AT_QUIET
     from sift.kernel.jobs.switchboard import QuietHold
 
     job_queue._quiet_seen = (0, QuietHold(open=False, types=frozenset({"nightly"})))
