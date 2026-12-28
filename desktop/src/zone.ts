@@ -3,6 +3,8 @@
 
 import * as fs from 'node:fs';
 
+import { originOf } from './originof';
+
 /** The stream's text for a file fetched from `url`, or null when it came from `local`, this
  *  machine's own Sift. An address with no origin of its own (`data:`) is judged by `page`, the page
  *  that saved it. */
@@ -11,15 +13,6 @@ export function zoneFor(url: string, local: string, page: string | null = null):
 	if (origin === local) return null;
 	const from = origin === null ? '' : `HostUrl=${origin}/\r\n`;
 	return `[ZoneTransfer]\r\nZoneId=3\r\n${from}`;
-}
-
-function originOf(url: string): string | null {
-	try {
-		const origin = new URL(url).origin;
-		return origin === 'null' ? null : origin;
-	} catch {
-		return null;
-	}
 }
 
 /** Put the mark on `file`, unless it already has one; never fails the file over it. */

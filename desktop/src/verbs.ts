@@ -76,6 +76,7 @@ import { readClipboard, writeClipboardPicture, type ClipboardContents } from './
 import { firewallState, openFirewall, type FirewallReport, type FirewallScope } from './firewall';
 import { GESTURE_WINDOW_MS, takeGesture } from './gesture';
 import { linesAsked, log, setDetail, setHidePersonal, tail as tailShellLog } from './log';
+import { originOf } from './originof';
 import { isHomeNetworkAddress, onPopoutPage, type Reach } from './origins';
 import { machineName, thisMachine, type LocalMachine } from './machine';
 import { mayUseShare, shareOf, type ShareBook } from './shareask';
@@ -390,16 +391,6 @@ export function isBackupPath(path: unknown): path is string {
 	return BACKUP_NAME.test(basename(path)) && BACKUP_NAME.test(win32.basename(path));
 }
 
-/* The origin to ask about a file is the origin of the page ASKING, which reaches its own server
- * over relative `/api` paths, in all three shapes this shell runs in. */
-function originOf(url: string): string | null {
-	try {
-		return new URL(url).origin;
-	} catch {
-		return null;
-	}
-}
-
 /** A plain CSS hex colour, and nothing else. See `SET_TITLE_BAR`. */
 function isHexColor(value: unknown): value is string {
 	return typeof value === 'string' && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value);
@@ -583,6 +574,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 			});
 			return 'unavailable';
 		}
+		/* The page ASKING, which reaches its own server over relative `/api` paths. */
 		const origin = originOf(frame.url);
 		if (origin === null) {
 			log.warning('drag.refused', { why: 'no-origin', url: frame.url });

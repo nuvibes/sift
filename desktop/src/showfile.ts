@@ -6,6 +6,7 @@ import { ipcMain, session, shell, type WebContents } from 'electron';
 import { reachedHere } from './assets';
 import { SHOW_FILE } from './channels';
 import { log } from './log';
+import { originOf } from './originof';
 import { mayUseShare, shareOf, type ShareBook } from './shareask';
 import { askingFrame, isShareFromElsewhere, pressedHere, type ReachCheck } from './verbs';
 
@@ -66,12 +67,8 @@ export function registerShowFile(reachOf: ReachCheck, shares: ShareBook | null =
 		const frame = askingFrame(event, reachOf, SHOW_FILE);
 		if (frame === null || typeof assetId !== 'string' || assetId === '') return 'unavailable';
 		if (!pressedHere(event, 'show_file')) return 'unavailable';
-		let origin: string;
-		try {
-			origin = new URL(frame.url).origin;
-		} catch {
-			return 'unavailable';
-		}
+		const origin = originOf(frame.url);
+		if (origin === null) return 'unavailable';
 		const answered = await where(origin, assetId);
 		if (answered === null || answered === 'missing') return answered ?? 'unavailable';
 

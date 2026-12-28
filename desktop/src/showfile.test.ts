@@ -111,6 +111,14 @@ describe('on the computer running Sift', () => {
 		expect(revealed).toEqual([]);
 	});
 
+	it('refuses a trusted page whose address has no origin, and asks nobody', async () => {
+		registerVerbs(() => 'local');
+		sender.senderFrame = { url: 'not an address', parent: null };
+
+		expect(await show()).toBe('unavailable');
+		expect(fetched).toEqual([]);
+	});
+
 	it('refuses a page that has been navigated somewhere else', async () => {
 		at('https://example.com');
 		fetchAnswers.push(reply({ path: temp, shared_path: null }));

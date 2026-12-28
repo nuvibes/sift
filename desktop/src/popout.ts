@@ -5,6 +5,7 @@ import { BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent } from 'electro
 
 import { CLOSE_POPOUT, OPEN_POPOUT } from './channels';
 import { log } from './log';
+import { originOf } from './originof';
 import { POPOUT_PATH } from './origins';
 import { appIconFile } from './paths';
 import { MIN_HEIGHT, MIN_WIDTH, placeFor, remembered, type SavedPlace } from './popout-place';
@@ -166,16 +167,6 @@ export class Popout {
 		const bounds = window.getBounds();
 		const display = screen.getDisplayMatching(bounds);
 		this.host.keep(remembered(this.host.places(), display.id, bounds));
-	}
-}
-
-/** The origin of the page that asked, never one the page names. */
-function originOf(url: string): string | null {
-	try {
-		const origin = new URL(url).origin;
-		return origin === 'null' ? null : origin;
-	} catch {
-		return null;
 	}
 }
 

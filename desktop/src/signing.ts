@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import { GET_SIGNING, KEEP_SIGNING_OFF, SET_SIGNING } from './channels';
 import { isRemoteDrive, type DriveKindAsker } from './drives';
 import { log } from './log';
+import { originOf } from './originof';
 import { askingFrame, pressedHere, type ReachCheck } from './verbs';
 
 /** What Windows says now: `unknown` where it could not be asked. */
@@ -240,12 +241,8 @@ export function registerSigning(reachOf: ReachCheck, hooks: SigningHooks): void 
 	/* Turning it off holds HERE, not in the page: the admin signed in to this window gave the
 	 * password again just now, and that proof has not turned it off before. */
 	const provedJustNow = async (url: string): Promise<boolean> => {
-		let origin: string;
-		try {
-			origin = new URL(url).origin;
-		} catch {
-			return false;
-		}
+		const origin = originOf(url);
+		if (origin === null) return false;
 		const answer = await proof(origin);
 		if (answer === null || !answer.admin || answer.proved_at === used) return false;
 		if (answer.seconds_ago < 0 || answer.seconds_ago >= PROVED_WITHIN_SECONDS) return false;
