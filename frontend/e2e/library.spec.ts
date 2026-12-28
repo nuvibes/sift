@@ -345,15 +345,9 @@ function rootRow(page: Page, name: string) {
 		.filter({ has: page.getByRole('button', { name: new RegExp(`what is inside ${name}$`) }) });
 }
 
-/** A folder's row, on screen: the list draws a first few, and the rest behind a press. */
+/** A folder's row, on screen: the list draws every library folder. */
 async function reachRoot(page: Page, name: string): Promise<void> {
-	const more = page
-		.getByRole('region', { name: 'Your folders' })
-		.getByRole('button', { name: /^Show \d+ more$/ });
-	await expect(async () => {
-		if (await more.isVisible()) await more.click({ timeout: 1_000 });
-		await expect(rootRow(page, name)).toBeVisible({ timeout: 1_000 });
-	}).toPass({ timeout: 10_000 });
+	await expect(rootRow(page, name)).toBeVisible();
 }
 
 /** One of a folder row's actions, behind its menu. */

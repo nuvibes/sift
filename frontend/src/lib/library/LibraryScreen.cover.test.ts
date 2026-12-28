@@ -308,6 +308,21 @@ describe('two library folders picked together', () => {
 	});
 });
 
+it('lists every library folder, however many there are, with no press for the rest', async () => {
+	roots = Array.from({ length: 23 }, (_, at) => root(`r${at + 1}`, `Folder ${at + 1}`));
+	mounted = mount(LibraryScreen, { target: host });
+	const list = () => host.querySelector('[aria-label="Library folders"]');
+	await vi.waitFor(() => {
+		flushSync();
+		expect(list()).not.toBeNull();
+	});
+	expect([...list()!.querySelectorAll('.name-words')].map(words)).toEqual(
+		Array.from({ length: 23 }, (_, at) => `Folder ${at + 1}`)
+	);
+	const inSection = [...list()!.closest('section')!.querySelectorAll('button')].map(words);
+	expect(inSection.filter((label) => /^Show \d+ more$/.test(label))).toEqual([]);
+});
+
 describe('a press on a library folder', () => {
 	it('opens it out, and picks nothing', async () => {
 		await open();

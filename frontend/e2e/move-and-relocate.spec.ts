@@ -190,15 +190,7 @@ test('the presses of Change location stay inside the sheet on a narrow window', 
 		})
 	);
 	await page.goto('/settings/library');
-	// The list draws a first few folders, and the rest behind a press.
 	const row = page.locator('.subject', { hasText: SOURCE }).first();
-	const more = page
-		.getByRole('region', { name: 'Your folders' })
-		.getByRole('button', { name: /^Show \d+ more$/ });
-	await expect(async () => {
-		if (await more.isVisible()) await more.click({ timeout: 1_000 });
-		await expect(row).toBeVisible({ timeout: 1_000 });
-	}).toPass({ timeout: 10_000 });
 	await row.click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Change location' }).click();
 	const sheet = page.locator('.change-location');
