@@ -720,6 +720,7 @@ GATES = REPO / "tests" / "gates"
 WHOLE_RUN_ONLY: dict[str, str] = {
     "test_an_ordinary_test_starts_on_a_prepared_library.py": "starts the application three times",
     "test_every_statement_has_room_on_this_engine.py": "builds a library and compiles every statement",
+    "test_a_write_that_walks_the_library_is_known.py": "builds a library and plans every write",
     "test_a_filtered_read_takes_every_filter_a_query_may_carry.py": "builds a library and runs every filtered read",
     "test_a_panels_room_does_not_grow_with_its_filters.py": "builds a library and asks the panel under every filter",
     "test_a_guest_never_reads_an_admins_notes.py": "builds a library and asks every route",

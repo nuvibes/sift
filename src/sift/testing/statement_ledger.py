@@ -741,7 +741,11 @@ def plan_of(db_path: Path, sql: str, params: Any) -> list[str]:
 
 def rewound(db_path: Path, sql: str, params: Any) -> set[str]:
     """The tables this statement's program starts from an end of, themselves or by an index."""
-    program, pages = _explained(db_path, "EXPLAIN ", sql, params)
+    return from_an_end(*_explained(db_path, "EXPLAIN ", sql, params))
+
+
+def from_an_end(program: list[Any], pages: list[Any]) -> set[str]:
+    """The same, of a program and the page each table or index of its library starts at."""
     starts = {int(page): str(table).lower() for page, table in pages}
     cursors: dict[int, set[str]] = {}
     for _at, op, cursor, page, *_rest in program:
