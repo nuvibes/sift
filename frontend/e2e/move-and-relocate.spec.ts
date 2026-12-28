@@ -194,8 +194,8 @@ test('the presses of Change location stay inside the sheet on a narrow window', 
 	await row.click({ button: 'right' });
 	await page.getByRole('menuitem', { name: 'Change location' }).click();
 	const sheet = page.locator('.change-location');
-	// The press takes its field's label as its name.
-	await sheet.getByRole('button', { name: 'New location' }).click();
+	// The press is named by its own word and its field.
+	await sheet.getByRole('button', { name: 'Choose\u2026 New location' }).click();
 	const picker = page.getByRole('dialog').last();
 	await picker.locator('ul.entries button').first().click();
 	await picker.getByRole('button', { name: 'Use this folder' }).click();
@@ -241,7 +241,7 @@ test('a folder inside a library folder refuses a new place inside a library fold
 	await expect(sheet).toContainText('the folder becomes a library folder of its own');
 
 	// A location inside a library folder is refused in words, and the sheet stays to choose again.
-	await sheet.getByRole('button', { name: 'New location' }).click();
+	await sheet.getByRole('button', { name: 'Choose\u2026 New location' }).click();
 	const chooser = page.getByRole('dialog', { name: 'New location' });
 	await chooser.getByRole('button', { name: 'Back to the folders in Sift' }).click();
 	await goInto(chooser, MEDIA_NAME);

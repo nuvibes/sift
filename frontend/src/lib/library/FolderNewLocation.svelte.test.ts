@@ -59,6 +59,12 @@ const pressOf = (words: string) =>
 		one.textContent?.includes(words)
 	);
 
+it('names the press that chooses the place by its own word and its field', () => {
+	expect(pressOf(NEW_LOCATION_COPY.choose)?.getAttribute('aria-label')).toBe(
+		`${NEW_LOCATION_COPY.choose} ${NEW_LOCATION_COPY.place}`
+	);
+});
+
 /** Choose the place in the one folder sheet, through the app's own dialog, then change it. */
 async function submit(place: string): Promise<void> {
 	expect(document.querySelector('.folder-new-location input'), 'no path is typed').toBeNull();

@@ -146,6 +146,7 @@
 						</span>
 						<Button
 							{id}
+							aria-label={`${COPY.choose} ${COPY.newPlace}`}
 							aria-describedby={describedBy}
 							icon="folder"
 							onclick={() => void sheet?.show()}

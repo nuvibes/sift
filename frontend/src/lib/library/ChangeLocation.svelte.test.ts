@@ -65,6 +65,12 @@ function button(words: string): HTMLButtonElement {
 	return found;
 }
 
+it('names the press that chooses the new place by its own word and its field', () => {
+	mounted = mount(ChangeLocation, { target: document.body, props: { open: true, from: PLACE } });
+	flushSync();
+	expect(button(COPY.choose).getAttribute('aria-label')).toBe(`${COPY.choose} ${COPY.newPlace}`);
+});
+
 /** Choose the new place in the folder sheet: go into the copy on the list, then use it. */
 async function chooseNewPlace(): Promise<void> {
 	button(COPY.choose).click();
