@@ -76,6 +76,8 @@
 		onvolume: (level: number) => void;
 
 		compact?: boolean;
+		/** A phone's still: the presses on one row, without a track or a sound it can never have. */
+		oneRow?: boolean;
 
 		/* --- what this caller has that the other does not */
 		/** Drawn at the start of the transport row, told what the rest of it takes, so it folds first. */
@@ -125,6 +127,7 @@
 		onmute,
 		onvolume,
 		compact = false,
+		oneRow = false,
 		lead,
 		tray,
 		trayLabel = 'This file',
@@ -311,27 +314,29 @@
 	The scrub line on its own row, the whole width, with the clock on it except on a narrow bar or a
 	photograph.
 	-->
-	<ScrubLine
-		{position}
-		{duration}
-		{sheet}
-		{sheetUrl}
-		{replays}
-		{pointA}
-		{pointB}
-		{onseek}
-		{onmark}
-		disabled={!seekable}
-		why={seekable ? '' : seekWhy}
-		label={scrubberLabel}
-		timed={!compact && timed}
-		keepRoom={!compact && variant === 'theater'}
-		keepHeight={!compact}
-	/>
+	{#if !oneRow}
+		<ScrubLine
+			{position}
+			{duration}
+			{sheet}
+			{sheetUrl}
+			{replays}
+			{pointA}
+			{pointB}
+			{onseek}
+			{onmark}
+			disabled={!seekable}
+			why={seekable ? '' : seekWhy}
+			label={scrubberLabel}
+			timed={!compact && timed}
+			keepRoom={!compact && variant === 'theater'}
+			keepHeight={!compact}
+		/>
+	{/if}
 
 	<div
 		class="row"
-		class:phone={phoneWidth.yes}
+		class:phone={phoneWidth.yes && !oneRow}
 		class:led={lead !== undefined}
 		class:follows={lead !== undefined && variant === 'theater'}
 	>
@@ -371,7 +376,7 @@
 			Mute and level, one control: the level pops out of the speaker; dropped in a small
 			panel.
 			-->
-			{#if !compact}
+			{#if !compact && !oneRow}
 				<!-- `off` with no sound, every control refused. -->
 				<div
 					class="volume"

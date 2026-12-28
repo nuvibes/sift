@@ -17,6 +17,7 @@ import { mini } from '$lib/player/mini.svelte';
 import { saveSettings } from '$lib/settings-ui/settings';
 import type { LoopMode } from '$lib/player/loop-modes';
 import { keyOf } from '$lib/player/acts';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/settings-ui/settings')>()),
@@ -250,5 +251,42 @@ describe('the phone, on a picture', () => {
 
 		expect(remote.actions['player.shuffle']?.({ key: null, value: 1 })).toBe(true);
 		expect(run.shuffle).toBe(true);
+	});
+});
+
+describe('Play on a phone, on the one row a picture has there', () => {
+	const middle = () => [...host.querySelectorAll<HTMLButtonElement>('.middle button')];
+	const said = () => middle().map((one) => [one.ariaLabel, one.disabled]);
+
+	beforeEach(() => {
+		phoneWidth.yes = true;
+	});
+	afterEach(() => {
+		phoneWidth.yes = false;
+	});
+
+	it('starts the run from a picture somebody opened', () => {
+		answers('loop_all');
+		const next = vi.fn();
+		picture(next, false);
+		vi.advanceTimersByTime(PICTURE_SECONDS * 1000 * 2);
+		expect(next).not.toHaveBeenCalled();
+
+		middle()
+			.find((one) => one.ariaLabel === 'Play')!
+			.click();
+		flushSync();
+		vi.advanceTimersByTime(PICTURE_SECONDS * 1000);
+		expect(next).toHaveBeenCalledOnce();
+	});
+
+	it('is dimmed with the reason a wide window gives', () => {
+		answers('loop_one');
+		picture(vi.fn());
+		const here = said();
+		phoneWidth.yes = false;
+		picture(vi.fn());
+		expect(here).toEqual(said());
+		expect(here.some(([, dimmed]) => dimmed)).toBe(true);
 	});
 });

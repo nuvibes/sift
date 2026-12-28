@@ -986,19 +986,42 @@ describe('a picture on a phone', () => {
 		for (const type of ['pointerdown', 'pointerup', 'click']) send(on, type, x);
 	}
 
-	it('has the full screen press alone, and none of the rows of a player', () => {
-		render();
-		expect(host.querySelector('.player-bar')).toBeNull();
-		expect([...host.querySelectorAll('button')].map((one) => one.ariaLabel)).toEqual([
-			'Full screen'
-		]);
+	const names = (within: ParentNode) =>
+		[...within.querySelectorAll('button')].map((one) => one.ariaLabel);
+
+	it('keeps every press on one row, without the track and the sound it can never have', () => {
+		const wide = render().querySelector('.player-bar')!;
+		expect(wide.querySelector('.scrub-line')).toBeNull();
+		expect(wide.querySelector('.volume')).toBeNull();
+		expect(wide.querySelector('.row')!.classList.contains('phone')).toBe(false);
+		expect(names(wide)).toEqual(
+			expect.arrayContaining(['More controls', 'Open mini player', 'Full screen'])
+		);
 	});
 
-	it('keeps the bar for a GIF, which plays', () => {
+	it('opens the same drawer as a wide window, each control with its name and its reason', () => {
+		const drawer = () => {
+			render();
+			host.querySelector<HTMLButtonElement>('[aria-label="More controls"]')!.click();
+			flushSync();
+			return [...host.querySelectorAll<HTMLButtonElement>('.bridge button')].map((one) => [
+				one.ariaLabel,
+				one.disabled
+			]);
+		};
+		const here = drawer();
+		phoneWidth.yes = false;
+		expect(here).toEqual(drawer());
+		expect(here).toHaveLength(9);
+		expect(here.map(([name]) => name)).toEqual(
+			expect.arrayContaining(['Screenshot', 'Shuffle', 'Stats for nerds'])
+		);
+	});
+
+	it('keeps the whole bar for a GIF, which plays', () => {
 		(globalThis as { ImageDecoder?: unknown }).ImageDecoder = class {};
 		render('g-1', { mediaType: 'gif' });
-		expect(host.querySelector('.player-bar')).not.toBeNull();
-		expect(host.querySelector('.still-control')).toBeNull();
+		expect(host.querySelector('.player-bar .scrub-line')).not.toBeNull();
 	});
 
 	it('is magnified by a double tap and not by one, and back by the next', () => {
@@ -1020,7 +1043,7 @@ describe('a picture on a phone', () => {
 		send(picture, 'pointerdown', 200);
 		picture.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 		expect(fill).not.toHaveBeenCalled();
-		host.querySelector('button')!.click();
+		host.querySelector<HTMLButtonElement>('[aria-label="Full screen"]')!.click();
 		expect(fill).toHaveBeenCalledOnce();
 	});
 

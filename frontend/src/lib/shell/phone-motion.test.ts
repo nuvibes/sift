@@ -117,16 +117,16 @@ describe('a step through the run', () => {
 		return frame;
 	}
 
-	it('brings the next file in from the right and the one before from the left', async () => {
+	it('moves the next file up into place and the one before down', async () => {
 		await stepArrival(viewer(), 'next');
 		await stepArrival(viewer(), 'previous');
 
 		const [first, second] = animate.mock.calls as unknown as [
-			[Element, { x: number[] }],
-			[Element, { x: number[] }]
+			[Element, { y: number[] }],
+			[Element, { y: number[] }]
 		];
-		expect(first[1].x).toEqual([STEP_TRAVEL, 0]);
-		expect(second[1].x).toEqual([-STEP_TRAVEL, 0]);
+		expect(first[1].y).toEqual([STEP_TRAVEL, 0]);
+		expect(second[1].y).toEqual([-STEP_TRAVEL, 0]);
 	});
 
 	it('takes its inline style off again once it has arrived', async () => {

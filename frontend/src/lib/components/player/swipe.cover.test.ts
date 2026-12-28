@@ -16,6 +16,7 @@ beforeEach(() => {
 		live: true,
 		next: true,
 		previous: true,
+		info: true,
 		follow: () => {},
 		land
 	}))(node);
@@ -47,7 +48,7 @@ const click = () => (node.firstElementChild as HTMLElement).click();
 
 it('takes the click that comes with the stroke, and only that one', () => {
 	stroke();
-	expect(land).toHaveBeenCalledExactlyOnceWith('next');
+	expect(land).toHaveBeenCalledExactlyOnceWith('info');
 
 	click();
 	expect(clicked).not.toHaveBeenCalled();

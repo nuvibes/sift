@@ -697,8 +697,8 @@ describe('the band after a pick', () => {
 
 /*
  * On a phone the viewer owns the screen: the file's verbs are a bar, what the library knows about
- * the file is a sheet from Info rather than a fold under the picture, and a finger drawn sideways
- * steps through the run in place of the bar's Previous and Next.
+ * the file is a sheet from Info rather than a fold under the picture, and a finger drawn up
+ * or down steps through the run in place of the bar's Previous and Next.
  */
 describe('on a phone', () => {
 	/* A window at a phone's width with a finger as its pointer, set on the two shared readings. */
@@ -783,7 +783,7 @@ describe('on a phone', () => {
 		expect(document.querySelector('aside.drawer.open')).toBeNull();
 	});
 
-	it('steps on a sideways stroke and draws no Previous or Next on the bar', async () => {
+	it('steps on a stroke up and draws no Previous or Next on the bar', async () => {
 		served.detail = detail();
 		const onnext = vi.fn();
 		await show({ onnext, onprevious: () => {} });
@@ -791,7 +791,7 @@ describe('on a phone', () => {
 
 		expect(host.querySelector('[aria-label="Next"]')).toBeNull();
 		const picture = host.querySelector('.swipe .stage') as HTMLElement;
-		for (const [type, x] of [
+		for (const [type, y] of [
 			['pointerdown', 300],
 			['pointerup', 60]
 		] as const) {
@@ -801,8 +801,8 @@ describe('on a phone', () => {
 					pointerType: 'touch',
 					isPrimary: true,
 					pointerId: 1,
-					clientX: x,
-					clientY: 100
+					clientX: 100,
+					clientY: y
 				})
 			);
 		}

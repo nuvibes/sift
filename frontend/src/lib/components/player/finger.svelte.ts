@@ -2,7 +2,7 @@
 /*
  * Whether a finger is the main pointer, watched rather than read once.
  *
- * The viewer's sideways stroke is a finger's, so on a phone held in the hand the bar's Previous and
+ * The viewer's stroke up and down is a finger's, so on a phone held in the hand the bar's Previous and
  * Next give way to it; a narrow desktop window with a mouse keeps them. The width is the shell's
  * own reading (`phoneWidth`); this is only the other half of the question.
  *

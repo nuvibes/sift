@@ -4,7 +4,7 @@
 	export const design = {
 		name: 'PagesBeside',
 		category: 'composition',
-		role: 'the files either side of the one on a phone stage, carried in by the finger',
+		role: 'the files above and below the one on a phone stage, carried in by the finger',
 		basis: 'own',
 		states: ['beside', 'covering']
 	} satisfies DesignEntry;
@@ -18,18 +18,17 @@
 
 	interface Props {
 		pages: Pages;
-		beside: Parameters<Pages['drawn']>[0];
 		/** The picture on the stage is up, so its neighbours may be asked for without queueing first. */
 		up: boolean;
 	}
 
-	let { pages, beside, up }: Props = $props();
+	let { pages, up }: Props = $props();
 
 	const near = $derived(up || pages.carry !== null);
 </script>
 
 <div class="pages" aria-hidden="true">
-	{#each pages.drawn(beside) as one (one.id)}
+	{#each pages.drawn() as one (one.id)}
 		<div class="page {one.place}" out:arrive={{ pace: 'fast' }}>
 			{#if one.id !== null}
 				<img src={near || one.place === 'here' ? thumbUrl({ id: one.id }) : undefined} alt="" />
@@ -56,10 +55,10 @@
 	}
 
 	.page.next {
-		translate: 100% 0;
+		translate: 0 100%;
 	}
 
 	.page.previous {
-		translate: -100% 0;
+		translate: 0 -100%;
 	}
 </style>

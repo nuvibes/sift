@@ -139,6 +139,9 @@
 				});
 	}
 
+	/* How far a finger has taken the whole viewer aside, the wall showing behind it. */
+	let pulled = $state(0);
+
 	/* A phone's step arrives from the side it came from (`stepArrival`). */
 	let stepping: { to: string; way: SwipeWay } | null = null;
 
@@ -229,6 +232,8 @@
 <div
 	class="sheet"
 	class:fills={phoneWidth.yes}
+	class:pulled={pulled > 0}
+	style:translate={pulled > 0 ? `${pulled}px 0` : undefined}
 	role="dialog"
 	aria-modal="true"
 	aria-label={named ?? 'File'}
@@ -256,6 +261,7 @@
 				onnext={forward ? () => void stepForward(id).then((to) => stepped(to, 'next')) : undefined}
 				onprevious={back ? () => stepped(stepBack(id), 'previous') : undefined}
 				oncarried={steppedByFinger}
+				onpulled={(x) => (pulled = x)}
 				onplayedthrough={playOn ? playedThrough : undefined}
 				reachedByRun={reachedByRun === id}
 				onstarted={started}
@@ -327,6 +333,11 @@
 		--sheet-ground: var(--sift-bg);
 		--stage-radius: 0;
 		--stage-height: var(--phone-stage-height);
+	}
+
+	/* Let go of early, it eases back; under the finger it keeps up. */
+	.sheet.fills:not(.pulled) {
+		transition: translate var(--dur-fast) var(--ease);
 	}
 
 	.sheet.fills:focus-visible {

@@ -197,6 +197,21 @@ describe("a phone's head", () => {
 	});
 });
 
+describe('taken aside by a finger', () => {
+	it('goes whole with the finger, and eases back when let go of', () => {
+		open();
+		const pulled = handed.props?.onpulled as (x: number) => void;
+		pulled(120);
+		flushSync();
+		expect(sheet().style.translate).toBe('120px 0');
+		expect(sheet().classList.contains('pulled')).toBe(true);
+		pulled(0);
+		flushSync();
+		expect(sheet().style.translate).toBe('');
+		expect(sheet().classList.contains('pulled')).toBe(false);
+	});
+});
+
 describe('stepping on a phone', () => {
 	it('brings the file stepped to in from its own side, once, when it has loaded', async () => {
 		open();

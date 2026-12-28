@@ -550,15 +550,13 @@
 		{/key}
 	</div>
 {/if}
-{#if !compact && phoneWidth.yes && !driven}
-	<!-- A still has nothing to play, so on a phone the picture has the height of the player's rows. -->
-	<div class="still-control"><FullscreenButton keyboard="picture" /></div>
-{:else if !compact}
+{#if !compact}
 	<PlayerBar
 		position={0}
 		duration={0}
 		onseek={() => {}}
 		seekable={false}
+		oneRow={phoneWidth.yes && !driven}
 		sound={false}
 		playing={looksPlaying}
 		playable={driven || rest !== null || waits}
@@ -661,12 +659,6 @@
 		flex-direction: column;
 		gap: var(--space-2);
 		pointer-events: none;
-	}
-
-	/* A ground of its own, since a glyph alone is lost on a bright picture. */
-	.still-control {
-		border-radius: var(--radius-md);
-		background: var(--sift-scrim);
 	}
 
 	/* Only the box; `align-content` keeps words taller than the stage in its middle. */

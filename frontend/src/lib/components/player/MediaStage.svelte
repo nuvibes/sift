@@ -406,14 +406,6 @@ draggable, so `ondragstart` only runs for a drag that began on the media, never 
 		pointer-events: none;
 	}
 
-	/* A finger points at nothing, so a phone's still keeps its one press in sight in the window. */
-	@media (max-width: 767px) {
-		.stage:not(.fullscreen) :global(.still-control) {
-			opacity: 1;
-			pointer-events: auto;
-		}
-	}
-
 	.stage.resting {
 		cursor: none;
 	}

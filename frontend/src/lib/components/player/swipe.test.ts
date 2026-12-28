@@ -1,11 +1,10 @@
 /*
- * What a finger's stroke is read as, and the file it carries across the viewer or down it.
+ * What a finger's stroke is read as, and the file it carries up, down or across the viewer.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	goesOn,
-	PULL_DISTANCE,
 	readStroke,
 	strokes,
 	swipeBetween,
@@ -130,96 +129,100 @@ describe('the stroke that puts a sheet away, read as it ends', () => {
 });
 
 describe('the file under the finger', () => {
-	/* A quarter of jsdom's 1024px window is short of a third of it; half is past it. */
-	const SHORT = 256;
-	const PAST = 512;
-
-	function viewer({ live = true, next = true, previous = true } = {}) {
+	/* jsdom's window is 1024 by 768: a third is 341 across and 256 down. */
+	function viewer({ live = true, next = true, previous = true, info = true } = {}) {
 		const video = put('<video></video><div class="player-bar"><button>Play</button></div>');
 		const follow = vi.fn();
 		const land = vi.fn();
-		stop = swipeBetween(() => ({ live, next, previous, follow, land }))(node);
+		stop = swipeBetween(() => ({ live, next, previous, info, follow, land }))(node);
 		return { video, follow, land };
 	}
 
-	/* Far apart in time, so that nothing here is a flick unless it says so. */
-	function drag(target: Element, to: [number, number][], slow = true, more: PointerEventInit = {}) {
+	/* From 500, 400, and far apart in time, so that nothing here is a flick unless it says so. */
+	function drag(target: Element, by: [number, number][], slow = true, more: PointerEventInit = {}) {
+		const to = by.map(([x, y]): [number, number] => [500 + x, 400 + y]);
 		const now = vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue(0);
-		point(target, 'pointerdown', [600, 200], more);
+		point(target, 'pointerdown', [500, 400], more);
 		now.mockReturnValue(slow ? SWIPE_TIME + 1 : 100);
 		for (const at of to) point(target, 'pointermove', at, more);
 		point(target, 'pointerup', to[to.length - 1], more);
 		now.mockRestore();
 	}
 
-	it('goes with it from the first few pixels, and lands on a slow drag past a third', () => {
+	it('goes with it from the first few pixels, up to the next and down to the one before', () => {
 		const { video, follow, land } = viewer();
 		drag(video, [
-			[595, 200],
-			[500, 210],
-			[600 - PAST, 210]
+			[0, -5],
+			[10, -100],
+			[10, -256]
 		]);
 		expect(follow.mock.calls).toEqual([
-			[-100, 0],
-			[-PAST, 0]
+			[0, -100],
+			[0, -256]
 		]);
 		expect(land).toHaveBeenCalledExactlyOnceWith('next');
 
-		drag(video, [[600 + PAST, 200]]);
+		drag(video, [[0, 256]]);
 		expect(land).toHaveBeenLastCalledWith('previous');
 	});
 
-	it('goes back when let go of short of that, or once the finger has come back', () => {
-		const { video, land } = viewer();
-		drag(video, [[600 - SHORT, 200]]);
-		drag(video, [
-			[600 - PAST, 200],
-			[600 - PAST + TAKEN_BACK + 1, 200]
-		]);
-		expect(land.mock.calls).toEqual([[null], [null]]);
+	it('goes out to the right with the finger, and only leans to the left before Info opens', () => {
+		const { video, follow, land } = viewer();
+		drag(video, [[342, 10]]);
+		expect(follow).toHaveBeenLastCalledWith(342, 0);
+		expect(land).toHaveBeenLastCalledWith('close');
+		drag(video, [[-400, 10]]);
+		expect(follow).toHaveBeenLastCalledWith(-120, 0);
+		expect(land).toHaveBeenLastCalledWith('info');
 	});
 
-	it('lands on a flick with no move heard on the way', () => {
+	it.each([
+		['up', [0, -255]],
+		['down', [0, 255]],
+		['right', [341, 0]],
+		['left', [-341, 0]]
+	] as [string, [number, number]][])('goes back when let go of short of a third %s', (_way, by) => {
 		const { video, land } = viewer();
-		drag(video, [[600 - SWIPE_DISTANCE, 200]], false);
-		expect(land).toHaveBeenCalledExactlyOnceWith('next');
-	});
-
-	it('gives a little and goes back where there is nothing that way', () => {
-		const { video, follow, land } = viewer({ next: false });
-		drag(video, [[500, 200]], false);
-		expect(follow).toHaveBeenCalledWith(-30, 0);
+		drag(video, [by]);
 		expect(land).toHaveBeenCalledExactlyOnceWith(null);
 	});
 
-	it('follows a pull down and puts the viewer away past the distance', () => {
-		const { video, follow, land } = viewer();
-		drag(video, [[610, 200 + PULL_DISTANCE]]);
-		expect(follow).toHaveBeenCalledWith(0, PULL_DISTANCE);
-		expect(land).toHaveBeenLastCalledWith('down');
-
-		drag(video, [[610, 199 + PULL_DISTANCE]]);
-		expect(land).toHaveBeenLastCalledWith(null);
-	});
-
-	it('never carries the file above where it rests', () => {
-		const { video, follow, land } = viewer();
+	it('goes back once the finger has come back from its furthest', () => {
+		const { video, land } = viewer();
 		drag(video, [
-			[600, 220],
-			[600, 100]
+			[0, -350],
+			[0, -350 + TAKEN_BACK + 1]
 		]);
-		expect(follow).toHaveBeenLastCalledWith(0, 0);
 		expect(land).toHaveBeenCalledExactlyOnceWith(null);
 	});
 
-	it('leaves a stroke up alone, and a pull in a box scrolled off its top', () => {
-		const { video, follow, land } = viewer();
-		drag(video, [[600, 20]], false);
-		Object.defineProperty(node, 'scrollTop', { configurable: true, get: () => 40 });
-		drag(video, [[600, 400]], false);
-		expect(follow).not.toHaveBeenCalled();
-		expect(land).not.toHaveBeenCalled();
+	it.each([
+		['next', [0, -SWIPE_DISTANCE]],
+		['previous', [0, SWIPE_DISTANCE]],
+		['close', [SWIPE_DISTANCE, 0]],
+		['info', [-SWIPE_DISTANCE, 0]]
+	] as [string, [number, number]][])('lands on a flick to %s, no move heard', (way, by) => {
+		const { video, land } = viewer();
+		const now = vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue(0);
+		point(video, 'pointerdown', [500, 400]);
+		point(video, 'pointerup', [500 + by[0], 400 + by[1]]);
+		now.mockRestore();
+		expect(land).toHaveBeenCalledExactlyOnceWith(way);
 	});
+
+	it.each([
+		['before the first', { previous: false }, [0, 300], [0, 90]],
+		['after the last', { next: false }, [0, -300], [0, -90]],
+		['known about it', { info: false }, [-400, 0], [-120, 0]]
+	] as [string, object, [number, number], [number, number]][])(
+		'gives a little and goes back where there is nothing %s',
+		(_what, has, by, given) => {
+			const { video, follow, land } = viewer(has);
+			drag(video, [by], false);
+			expect(follow).toHaveBeenLastCalledWith(...given);
+			expect(land).toHaveBeenCalledExactlyOnceWith(null);
+		}
+	);
 
 	it('goes back when a second finger lands or the browser takes the touch', () => {
 		const { video, follow, land } = viewer();
@@ -228,27 +231,28 @@ describe('the file under the finger', () => {
 			['pointercancel', {}]
 		] as const) {
 			land.mockClear();
-			point(video, 'pointerdown', [600, 200]);
-			point(video, 'pointermove', [400, 200]);
-			point(video, type, [300, 200], more);
+			point(video, 'pointerdown', [500, 600]);
+			point(video, 'pointermove', [500, 400]);
+			point(video, type, [500, 300], more);
 			expect(land).toHaveBeenCalledExactlyOnceWith(null);
 			follow.mockClear();
-			point(video, 'pointermove', [100, 200]);
-			point(video, 'pointerup', [100, 200]);
+			point(video, 'pointermove', [500, 100]);
+			point(video, 'pointerup', [500, 100]);
 			expect(follow).not.toHaveBeenCalled();
 			expect(land).toHaveBeenCalledOnce();
 		}
 	});
 
-	it('leaves a tap, a mouse, a control and a viewer that is not listening alone', () => {
+	it('leaves a tap, a mouse, the bar and a viewer that is not listening alone', () => {
 		const { video, follow, land } = viewer();
-		drag(video, [[605, 203]], false);
-		drag(video, [[100, 200]], false, { pointerType: 'mouse' });
-		drag(node.querySelector('button')!, [[100, 200]], false);
+		drag(video, [[5, 3]], false);
+		drag(video, [[0, -400]], false, { pointerType: 'mouse' });
+		drag(node.querySelector('button')!, [[0, -400]], false);
+		drag(node.querySelector('.player-bar')!, [[400, 0]], false);
 		stop?.();
 		node.remove();
 		const idle = viewer({ live: false });
-		drag(idle.video, [[100, 200]], false);
+		drag(idle.video, [[0, -400]], false);
 		for (const heard of [follow, land, idle.follow, idle.land])
 			expect(heard).not.toHaveBeenCalled();
 	});

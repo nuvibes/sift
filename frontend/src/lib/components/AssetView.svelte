@@ -62,7 +62,7 @@
 	import { saveToDevice } from '$lib/capture/copy-out';
 	import type { components } from '$lib/api/schema';
 	import { matches, stepAsked } from '$lib/shell/shortcuts';
-	import { motion, reveal } from '$lib/shell/motion.svelte';
+	import { reveal } from '$lib/shell/motion.svelte';
 	import {
 		popoutExpanded,
 		recallInterfaceState,
@@ -83,7 +83,9 @@
 		onprevious?: () => void;
 		/** Step to the file a finger has already carried in; false where there turned out to be none. */
 		oncarried?: (way: SwipeWay) => Promise<boolean>;
-		/** Put this view away, however it is being shown: a stroke down the picture on a phone. */
+		/** Taken by a finger this far towards the way out on a phone, 0 for let go of. */
+		onpulled?: (x: number) => void;
+		/** Put this view away, however it is being shown: a stroke to the right on a phone. */
 		onclose?: () => void;
 		/** Where a clip goes when it plays to its end and "Repeat all" is on. Skips stills. */
 		onplayedthrough?: () => void;
@@ -107,6 +109,7 @@
 		onnext,
 		onprevious,
 		oncarried,
+		onpulled,
 		onclose,
 		onplayedthrough,
 		reachedByRun = false,
@@ -329,20 +332,20 @@
 	}
 
 	/* The files either side, for the finger to carry in; Shuffle draws its next only at the step. */
-	const pages = new Pages();
 	const beside = $derived.by(() => {
 		void run.relisted;
 		return run.shuffle ? { previous: null, next: null } : neighboursOf(id);
 	});
+	const pages = new Pages({
+		id: () => id,
+		beside: () => beside,
+		step: (way) => (way === 'next' ? onnext : onprevious),
+		carried: () => oncarried,
+		pulled: (x) => onpulled?.(x),
+		close: () => onclose?.(),
+		info: () => (asset?.concealed ? undefined : openDetails)
+	});
 	onMount(() => () => pages.stop());
-
-	async function letGoOf(way: SwipeWay | 'down' | null): Promise<void> {
-		if (way === 'down') return onclose?.();
-		if (way === null) return pages.back();
-		if (motion.reduced || !oncarried) return (way === 'next' ? onnext : onprevious)?.();
-		const turn = { from: id, to: beside[way], width: window.innerWidth };
-		return pages.turn(way, turn, () => oncarried(way));
-	}
 
 	/* The file turned to is the one drawn, so what its picture says is about it. */
 	const underCover = $derived(pages.covers(id, shownId));
@@ -551,15 +554,7 @@
 		onerrorcapture={(event) => {
 			if (!(event.target as Element).closest('.pages')) pictured();
 		}}
-		{@attach swipeBetween(() => ({
-			live: phoneWidth.yes && !pages.turning && !shownStill?.isMagnified(),
-			next: onnext !== undefined,
-			previous: onprevious !== undefined,
-			follow: (x, y) => {
-				if (!motion.reduced) pages.follow(x, y);
-			},
-			land: (way) => void letGoOf(way)
-		}))}
+		{@attach swipeBetween(() => pages.targets(shownStill?.isMagnified() ?? false))}
 	>
 		<MediaStage
 			notice={!asset.concealed && noticeWords(plan, asset.playback_repair)
@@ -624,7 +619,7 @@
 					/>
 				{/if}
 				{#if phoneWidth.yes}
-					<PagesBeside {pages} {beside} up={band.settled === id} />
+					<PagesBeside {pages} up={band.settled === id} />
 				{/if}
 			{/snippet}
 		</MediaStage>

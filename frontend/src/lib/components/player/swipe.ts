@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
  * The readers of a touch stroke: a quick straight one down a sheet's head puts it away, read as it
- * ends; one across the viewer or down it carries the file with the finger. Never from a control.
+ * ends; one up, down or across the viewer carries it with the finger. Never from a control.
  */
 import type { Attachment } from 'svelte/attachments';
 
@@ -44,13 +44,6 @@ export type SwipeWay = 'next' | 'previous';
 interface StrokeTargets {
 	live: boolean;
 	on: Partial<Record<StrokeWay, () => void>>;
-}
-
-function atTheTop(target: EventTarget | null): boolean {
-	for (let at = target instanceof Element ? target : null; at; at = at.parentElement) {
-		if (at.scrollTop > 0) return false;
-	}
-	return (document.scrollingElement?.scrollTop ?? 0) <= 0;
 }
 
 /* The click a lifting finger may still produce is swallowed; the element needs `touch-action`. */
@@ -105,13 +98,11 @@ export function strokes(targets: () => StrokeTargets): Attachment<HTMLElement> {
 
 /** Before a finger has gone this far it may still be a tap. */
 const CARRY_BEGINS = 10;
-/** The share of the width past which a file let go of is stepped, however slowly it went. */
+/** The share of the screen past which what is let go of goes on, however slowly it went. */
 const CARRY_SHARE = 1 / 3;
 /** How far back from its furthest a finger comes to have changed its mind. */
 export const TAKEN_BACK = 24;
-/** How far down a slow pull puts the viewer away. */
-export const PULL_DISTANCE = 120;
-/** What a finger's travel is worth where there is nothing that way. */
+/** What a finger's travel is worth where nothing comes with it. */
 const NOTHING_THERE = 0.3;
 
 interface Carried {
@@ -122,7 +113,7 @@ interface Carried {
 	ms: number;
 }
 
-/** Whether a file let go of goes on the way it was carried: far enough, or a flick, not taken back. */
+/** Whether what is let go of goes on the way it was carried: far enough, or a flick, not taken back. */
 export function goesOn({ along, across, reach, ms }: Carried, enough: number): boolean {
 	const far = Math.abs(along);
 	if (reach - far > TAKEN_BACK) return false;
@@ -130,26 +121,32 @@ export function goesOn({ along, across, reach, ms }: Carried, enough: number): b
 	return far >= enough || flick === 'left' || flick === 'right';
 }
 
-interface SwipeTargets {
+/** On to a file, out of the viewer, or to what is known about the file. */
+type Landing = SwipeWay | 'close' | 'info';
+
+export interface SwipeTargets {
 	live: boolean;
 	/** Whether there is a file that way. */
 	next: boolean;
 	previous: boolean;
+	/** Whether there is anything known about the file to open. */
+	info: boolean;
 	/** Where the finger has carried the file to, in pixels from where it began. */
 	follow: (x: number, y: number) => void;
-	/** Let go: on to a file, down and away, or null for back where it was. */
-	land: (way: SwipeWay | 'down' | null) => void;
+	/** Let go, null for back where it was. */
+	land: (way: Landing | null) => void;
 }
 
 const STEPS_ATTRIBUTE = 'data-steps';
 
 /**
- * The file under the finger: left is next, right previous, down from the top puts the viewer away.
+ * The file under the finger: up is next and down previous, right puts the viewer away and left opens
+ * what is known about the file.
  * The element needs `touch-action: none`, or the browser takes the finger for a scroll.
  */
 export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElement> {
 	return (node) => {
-		type Held = { x: number; y: number; at: number; pointer: number; top: boolean };
+		type Held = { x: number; y: number; at: number; pointer: number };
 		let held: Held | null = null;
 		let axis: 'x' | 'y' | null = null;
 		let reach = 0;
@@ -166,8 +163,7 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 				x: event.clientX,
 				y: event.clientY,
 				at: event.timeStamp,
-				pointer: event.pointerId,
-				top: atTheTop(event.target)
+				pointer: event.pointerId
 			};
 		};
 
@@ -178,11 +174,7 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 			const y = event.clientY - held.y;
 			if (axis === null) {
 				if (Math.max(Math.abs(x), Math.abs(y)) < CARRY_BEGINS) return null;
-				axis = Math.abs(x) >= Math.abs(y) ? 'x' : 'y';
-				if (axis === 'y' && (y < 0 || !held.top)) {
-					held = null;
-					return null;
-				}
+				axis = Math.abs(x) > Math.abs(y) ? 'x' : 'y';
 			}
 			const [along, across] = axis === 'x' ? [x, y] : [y, x];
 			reach = Math.max(reach, Math.abs(along));
@@ -193,9 +185,11 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 			const now = carried(event);
 			if (now === null) return;
 			const { next, previous, follow } = targets();
-			if (axis === 'y') return follow(0, Math.max(0, now.along));
-			const there = now.along < 0 ? next : previous;
-			follow(there ? now.along : now.along * NOTHING_THERE, 0);
+			/* The way to what is known opens a sheet, so the picture only leans that way. */
+			const comes = axis === 'x' ? now.along > 0 : now.along < 0 ? next : previous;
+			const gone = comes ? now.along : now.along * NOTHING_THERE;
+			if (axis === 'x') follow(gone, 0);
+			else follow(0, gone);
 		};
 
 		const up = (event: PointerEvent) => {
@@ -204,11 +198,14 @@ export function swipeBetween(targets: () => SwipeTargets): Attachment<HTMLElemen
 			if (event.pointerId === held?.pointer) held = null;
 			if (now === null) return;
 			swallowNextClick(node);
-			const { next, previous, land } = targets();
-			if (took === 'y') return land(now.along > 0 && goesOn(now, PULL_DISTANCE) ? 'down' : null);
-			const way = now.along < 0 ? 'next' : 'previous';
-			const there = way === 'next' ? next : previous;
-			land(there && goesOn(now, window.innerWidth * CARRY_SHARE) ? way : null);
+			const { next, previous, info, land } = targets();
+			const forth = now.along < 0;
+			const across = took === 'x';
+			const there = across ? !forth || info : forth ? next : previous;
+			const screen = across ? window.innerWidth : window.innerHeight;
+			if (!there || !goesOn(now, screen * CARRY_SHARE)) return land(null);
+			if (across) land(forth ? 'info' : 'close');
+			else land(forth ? 'next' : 'previous');
 		};
 
 		const drop = () => {
@@ -246,7 +243,7 @@ export function stepArrival(within: Element | null, way: SwipeWay): Promise<void
 		(box as HTMLElement).style.removeProperty('transform');
 		(box as HTMLElement).style.removeProperty('opacity');
 	};
-	return move(box, { x: [from, 0], opacity: [0, 1] }, { pace: 'fast' }).then(settle, settle);
+	return move(box, { y: [from, 0], opacity: [0, 1] }, { pace: 'fast' }).then(settle, settle);
 }
 
 const CLICK_AFTER_STROKE_MS = 400;
