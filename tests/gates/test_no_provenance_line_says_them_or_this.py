@@ -78,6 +78,8 @@ _SPENT = re.compile(r"^(debug|info|warning|error|exception|critical|compile|spli
 
 _CONTAINERS = (str, dict, list, tuple, frozenset, int, bytes)
 _BUILT_IN = frozenset(dir(builtins)) | {name for kind in _CONTAINERS for name in dir(kind)}
+#: The built-ins that answer a number whatever they are handed: a count of names says none of them.
+_NUMBERS = frozenset({"len", "int", "float", "bool", "sum", "min", "max", "abs", "round"})
 
 
 def refused(text: str) -> str | None:
@@ -319,6 +321,8 @@ class Reader:
     def _call(self, module: Module, func: Func | None, call: ast.Call) -> None:
         """What a call says: its answer's words where it answers words, and what it was handed."""
         name, first = _name_of(call.func), _first_name(call.func)
+        if isinstance(call.func, ast.Name) and name in _NUMBERS and name not in module.functions:
+            return
         found = [] if not name or name in _BUILT_IN else self._homes(module, name, first)
         if found and not any(_ANSWERS_WORDS.search(_answer(one)) for _, one in found):
             return
@@ -603,6 +607,40 @@ def test_the_line_this_gate_was_written_for_is_refused() -> None:
     ):
         assert refused(text), text
     assert refused("Sift recognized {person} in {file}, {sure}% sure") is None
+
+
+_PLANTED = """
+def names() -> list[str]:
+    return ["the scan finds them"]
+
+
+def {name}() -> None:
+    record(title="Kept", detail={detail}, payload={{}})
+"""
+
+
+def _planted(detail: str) -> set[str]:
+    """What the reader gathers for a receipt whose detail is written this way."""
+    source = _PLANTED.format(name="kept", detail=detail)
+    return {
+        one.text
+        for one in Reader([Module("slices/planted/service.py", ast.parse(source))]).read().said
+    }
+
+
+def test_a_count_of_names_says_none_of_them() -> None:
+    """A number is all that leaves `len` and its like, however the count is then worded."""
+    for detail in (
+        'f"{len(names())} files kept"',
+        '"Kept " + str(len(names()))',
+        "str(max(1, len(names())))",
+    ):
+        assert "the scan finds them" not in _planted(detail), detail
+
+
+def test_names_handed_on_as_words_are_still_read() -> None:
+    for detail in ("names()[0]", '", ".join(names())', 'f"Kept {names()}"', "str(names())"):
+        assert "the scan finds them" in _planted(detail), detail
 
 
 #: Each page with a History of its own, and how its lines are read.
