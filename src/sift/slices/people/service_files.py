@@ -14,6 +14,7 @@ from sift.kernel.access import (
     clear_refusal_on,
     file_assets_under_site_on,
 )
+from sift.kernel.access.stamps import restricted_for
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, announce_taken, telling
 from sift.kernel.db import Connection
@@ -158,6 +159,10 @@ class FilesMixin(PeopleBase):
                     now=self._now(),
                 )
                 announce(told, About.LIBRARY)
+                if changed:
+                    for person_id in person_ids:
+                        if kept := await restricted_for(connection, ObjectType.PERSON, person_id):
+                            announce_taken(kept)
             written += len(changed)
             if landed is not None:
                 landed.extend(changed)
@@ -199,6 +204,8 @@ class FilesMixin(PeopleBase):
                         object=Object(kind="site", id=key, name=name),
                         into=acts.get(key),
                     )
+                    if kept := await restricted_for(connection, ObjectType.SITE, key):
+                        announce_taken(kept)
             return (time.monotonic() - began) * 1000
 
         await _in_paced_pages(asset_ids, write_page)

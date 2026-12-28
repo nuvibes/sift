@@ -6,16 +6,15 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 
-from sift.kernel.access import (
-    UsernameNumber,
-)
+from sift.kernel.access import ObjectType, UsernameNumber
 from sift.kernel.access.made_person import (
     MADE_FOR_THIS,
     about_to_undo_made_on,
     let_go_of_made,
 )
+from sift.kernel.access.stamps import restricted_for
 from sift.kernel.audience import EVERY_ADMIN
-from sift.kernel.changes import About, telling, whoever_sees
+from sift.kernel.changes import About, announce_taken, telling, whoever_sees
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
@@ -131,6 +130,8 @@ class UsernamesMixin(PeopleBase):
                 alias_id=added.id if added is not None else None,
                 made=made,
             )
+            if kept := await restricted_for(connection, ObjectType.PERSON, landed):
+                announce_taken(kept)
         return landed
 
     async def let_go_of_made(self, person_id: str) -> str | None:
@@ -232,6 +233,7 @@ class UsernamesMixin(PeopleBase):
                 await about_to_undo_made_on(connection, str(held))
             if held:
                 await connection.execute_fetchall(_UNFILE_FROM_PERSON, (held, username_id))
+                announce_taken(EVERY_ADMIN)
             if alias is not None:
                 await self._remove_alias_on(connection, *alias, alias_holder, actor=actor)
             # One transaction for both writes AND the event, which `_write_shared` could not give:

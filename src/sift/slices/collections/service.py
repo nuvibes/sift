@@ -13,6 +13,7 @@ from sift.kernel.access import ObjectType, Repository, Viewer, bump_stamps_for_o
 from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.access.filter_parts import guest_shelf
 from sift.kernel.access.kept_counts import CountsOf, kept_counts
+from sift.kernel.access.stamps import restricted_for
 from sift.kernel.audience import NOBODY, Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import About, announce, announce_taken, telling
@@ -495,6 +496,10 @@ class CollectionService:
                 connection, collection_id, asset_ids, now, actor, named, acts
             )
             announce(told, About.LIBRARY)
+            if landed and (
+                kept := await restricted_for(connection, ObjectType.COLLECTION, collection_id)
+            ):
+                announce_taken(kept)
         return landed, (time.monotonic() - began) * 1000
 
     async def _add_rows(

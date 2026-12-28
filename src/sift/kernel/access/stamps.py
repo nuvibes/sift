@@ -85,3 +85,29 @@ async def bump_stamps_for_object(
         raise ValueError(f"not a logical object: {kind}")
     rows = await connection.execute_fetchall(statement, {"kind": kind, "object": object_id})
     return Audience.of(rows)
+
+
+#: The users one tag, person or Collection is restricted for.
+_RESTRICTED_FOR = """
+SELECT DISTINCT subject_user_id AS id FROM acl_grants
+ WHERE object_type = :kind AND object_id = :object AND effect = 'restrict'
+"""
+
+#: The same of a Site: a restriction of one above it reaches its files too.
+_RESTRICTED_FOR_SITE = """
+WITH RECURSIVE above(id) AS (
+  SELECT :object
+  UNION SELECT s.parent_id FROM above JOIN sites s ON s.id = above.id WHERE s.parent_id IS NOT NULL
+)
+SELECT DISTINCT g.subject_user_id AS id FROM above
+  JOIN acl_grants g ON g.object_type = :kind AND g.object_id = above.id AND g.effect = 'restrict'
+"""
+
+
+async def restricted_for(connection: Connection, object_type: str, object_id: str) -> Audience:
+    """The users one logical object is restricted for: files put on it are files taken from them."""
+    kind = str(object_type)
+    statement = _RESTRICTED_FOR_SITE if kind == "site" else _RESTRICTED_FOR
+    return Audience.of(
+        await connection.execute_fetchall(statement, {"kind": kind, "object": object_id})
+    )

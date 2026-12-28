@@ -297,6 +297,10 @@ BOUNDED: dict[str, str] = {
         "the Sites of one press a page's files came off"
     ),
     "slices/people/service_files.py::write_page::page": "one paced page",
+    "slices/people/service_files.py::write_page::person_ids": (
+        "the people of one press, at most 500 by its route; one read each, inside the time the"
+        " paced page is measured by"
+    ),
     "slices/people/service_files.py::write_page::site_ids": "the Sites of one press",
     "slices/people/service_files.py::write_page::site_names": "the Sites of one press",
     "slices/semantic/store.py::_forget_in_batches::executemany [(int(row[0]),) for row in rows]": (
