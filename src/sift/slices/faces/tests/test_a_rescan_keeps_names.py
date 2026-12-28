@@ -189,15 +189,17 @@ async def test_the_undo_reaches_a_face_that_lost_its_question_and_never_one_answ
     written: WorkbenchStore,
     admin: Viewer,
 ) -> None:
-    """A rematch that stopped asking leaves the Undo standing; a No, or another name, does not."""
+    """A re-match keeps the question; the Undo reaches a face with no question left; a No, or
+    another name, stops it."""
     await _only_picture(store, temp_db, person, NOTHING)
     now = await rescan()
     (receipt,) = await _no_longer_sure(written)
     records = IdentifiedRecords(service)
 
-    assert await service.rematch() == 1
-    gone = await store.track(now.id)
-    assert gone is not None and gone.person_id is None
+    assert await service.rematch() == 0
+    await temp_db.execute(
+        "UPDATE face_tracks SET person_id = NULL, attribution = NULL, confidence = NULL"
+    )
     assert await records.reverse(admin, receipt.id, receipt.payload)
     back = await store.track(now.id)
     assert back is not None and back.attribution is Attribution.MATCHED
@@ -344,3 +346,27 @@ async def test_who_asked_long_ago_does_not_turn_a_recognized_face_into_a_questio
     await temp_db.execute("UPDATE face_tracks SET asked_by = 'undone'")
     now = await rescan()
     assert (now.person_id, now.attribution) == (person, Attribution.MATCHED)
+
+
+@pytest.mark.parametrize("score", [WONDERS, NOTHING])
+async def test_the_question_a_rescan_asks_stands_through_a_re_match_and_another_rescan(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    person: str,
+    rescan: Rescan,
+    score: float,
+) -> None:
+    """Under the line for asking too: a name Sift took back is never dropped unasked."""
+    await _only_picture(store, temp_db, person, score)
+    asked = await rescan()
+
+    await service.rematch()
+    again = await rescan()
+    await service.rematch()
+
+    now = await store.track(again.id)
+    assert now is not None and asked.attribution is Attribution.SUGGESTED
+    assert (now.person_id, now.attribution) == (person, Attribution.SUGGESTED)
+    askers = await temp_db.fetch_all("SELECT asked_by FROM face_tracks WHERE id = ?", (now.id,))
+    assert [one["asked_by"] for one in askers] == ["unsure"]

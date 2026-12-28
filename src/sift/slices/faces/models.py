@@ -68,6 +68,10 @@ class AskedBy(StrEnum):
     UNSURE = "unsure"
 
 
+#: The askers whose question waits for a person: no pass names it or stops asking it.
+KEPT_FOR_A_PERSON = frozenset({AskedBy.UNDONE, AskedBy.UNSURE})
+
+
 class NamedBy(StrEnum):
     """Who gave a face its name, read only beside a name (`MATCHED`, `CONFIRMED`): a pass, or a
     person, whose word covers the rest of a group they named. GROUP is a pass too: the face was

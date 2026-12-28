@@ -19,6 +19,7 @@ from sift.slices.faces import crop as cropping
 from sift.slices.faces import recognize, tuning, weights
 from sift.slices.faces.frames import Reader
 from sift.slices.faces.models import (
+    KEPT_FOR_A_PERSON,
     Appearance,
     AskedBy,
     Attribution,
@@ -65,7 +66,7 @@ def _kept_name(track: StoredTrack, old: Standing) -> Ruling | None:
         confidence=(
             old.confidence if theirs and track.person_id != old.person_id else track.confidence
         ),
-        asked_by=AskedBy.MATCH,
+        asked_by=AskedBy.UNSURE,
         named_by=NamedBy.PERSON if theirs else None,
     )
 
@@ -438,7 +439,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             and old.person_id is not None
             and (
                 old.attribution is Attribution.MATCHED
-                or (old.attribution is Attribution.SUGGESTED and old.asked_by is AskedBy.UNDONE)
+                or (old.attribution is Attribution.SUGGESTED and old.asked_by in KEPT_FOR_A_PERSON)
             )
         ]
         fresh = [one for one in track_ids if one not in carried]
@@ -520,11 +521,11 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
     async def _still_asked(
         self, carried: Mapping[str, Standing], matched: dict[str, list[tuple[str, float]]]
     ) -> None:
-        """Keep a face whose name was taken back a question (`AskedBy.UNDONE`) after a rescan."""
+        """Keep a face whose name was taken back a question (`KEPT_FOR_A_PERSON`) after a rescan."""
         held = {
             new: old.person_id
             for new, old in carried.items()
-            if old.asked_by is AskedBy.UNDONE
+            if old.asked_by in KEPT_FOR_A_PERSON
             and old.attribution is Attribution.SUGGESTED
             and old.person_id is not None
         }
@@ -536,14 +537,15 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
                 track_id=track.id,
                 was_person=track.person_id,
                 was=track.attribution,
-                person_id=track.person_id,
+                person_id=held[track.id],
                 attribution=Attribution.SUGGESTED,
                 confidence=track.confidence,
-                asked_by=AskedBy.UNDONE,
+                asked_by=carried[track.id].asked_by,
             )
             for track in now.values()
-            if track.person_id == held[track.id]
-            and track.attribution in (Attribution.MATCHED, Attribution.SUGGESTED)
+            # Also where the new scan found nobody for the face: the question was never answered.
+            if track.person_id in (None, held[track.id])
+            and track.attribution in (None, Attribution.MATCHED, Attribution.SUGGESTED)
         ]
         landed = await self._store.restate(rulings)
         for person_id, pairs in matched.items():
