@@ -188,6 +188,40 @@ describe('a re-read at a walking pace', () => {
 		expect(read).toHaveBeenCalledTimes(2);
 	});
 
+	it('waits two minutes for a read that never answers, and then reads for what came meanwhile', () => {
+		const read = vi.fn(() => new Promise<void>(() => undefined));
+		const pace = new WalkingPace(read);
+		pace.bell();
+		pace.bell();
+		vi.advanceTimersByTime(120_000 - 1);
+		expect(read).toHaveBeenCalledTimes(1);
+		vi.advanceTimersByTime(1 + RE_ASKED_EVERY_MS);
+		expect(read, 'the bell was held for ever').toHaveBeenCalledTimes(2);
+
+		pace.taken();
+		pace.taken();
+		expect(read).toHaveBeenCalledTimes(3);
+		vi.advanceTimersByTime(120_000);
+		expect(read, 'the taking was held for ever').toHaveBeenCalledTimes(4);
+		pace.stop();
+		vi.advanceTimersByTime(300_000);
+		expect(read).toHaveBeenCalledTimes(4);
+	});
+
+	it('counts a read that answers after its wait once', async () => {
+		const answers: (() => void)[] = [];
+		const read = vi.fn(() => new Promise<void>((done) => void answers.push(done)));
+		const pace = new WalkingPace(read);
+		pace.bell();
+		await vi.advanceTimersByTimeAsync(120_000 + RE_ASKED_EVERY_MS);
+		pace.bell();
+		expect(read).toHaveBeenCalledTimes(2);
+		answers[0]();
+		await vi.advanceTimersByTimeAsync(RE_ASKED_EVERY_MS * 2);
+		pace.bell();
+		expect(read, 'the late answer was taken for the one still out').toHaveBeenCalledTimes(2);
+	});
+
 	it('tells a store that lives as long as the tab of something taken immediately', () => {
 		const read = vi.fn();
 		libraryChanges.subscribe(new WalkingPace(read));

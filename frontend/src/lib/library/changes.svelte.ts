@@ -39,6 +39,10 @@ export const RE_ASKED_EVERY_MS = 10_000;
  * picture no longer theirs would stay drawn until the window ends. */
 export const TAKEN_EVERY_MS = 1000;
 
+/** How long a read still out holds back the bells and the takings: one that never answers, on a
+ * connection that died without a word, would hold them until the page is loaded again. */
+const HELD_MOST_MS = 120_000;
+
 /**
  * One re-read at a walking pace. The first bell after a quiet window reads immediately; the bells
  * within `RE_ASKED_EVERY_MS` of the last answer read once, at the window's end, so a change is on
@@ -110,21 +114,30 @@ export class WalkingPace {
 		if (!(asked instanceof Promise)) return;
 		this.#out += 1;
 		if (taken) this.#takenOut += 1;
-		void asked
-			.catch(() => undefined)
-			.finally(() => {
-				this.#out -= 1;
-				this.#last = Date.now();
-				if (taken) this.#takenOut -= 1;
-				if (this.#takenOwed && this.#takenOut === 0) {
-					this.#takenOwed = false;
-					this.taken();
-				}
-				if (this.#owed && this.#out === 0) {
-					this.#owed = false;
-					this.bell();
-				}
-			});
+		let waiting = true;
+		const over = () => {
+			if (!waiting) return;
+			waiting = false;
+			clearTimeout(limit);
+			this.#landed(taken);
+		};
+		const limit = setTimeout(over, HELD_MOST_MS);
+		void asked.catch(() => undefined).finally(over);
+	}
+
+	/** A read has answered, or is waited for no more: what came meanwhile is read for. */
+	#landed(taken: boolean): void {
+		this.#out -= 1;
+		this.#last = Date.now();
+		if (taken) this.#takenOut -= 1;
+		if (this.#takenOwed && this.#takenOut === 0) {
+			this.#takenOwed = false;
+			this.taken();
+		}
+		if (this.#owed && this.#out === 0) {
+			this.#owed = false;
+			this.bell();
+		}
 	}
 
 	/** Read nothing more for a bell: the screen has gone. */
