@@ -113,6 +113,9 @@ cd frontend && npm run test:unit                                       # the bro
 cd frontend && npm run test:e2e                                        # the browser suite (slowest)
 ```
 
+The browser client's tests run on the Node.js version in `.nvmrc`, as the hosted checks do, and stop
+on any other. `UNIT_ANY_NODE=1` runs them anyway, with a result that can differ from the hosted one.
+
 ## Writing the code
 
 - **A comment says why the code is as it is**, in a short paragraph at most. What the code does is

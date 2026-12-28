@@ -76,6 +76,8 @@ export default defineConfig(({ mode }) => ({
 	test: {
 		environment: 'jsdom',
 		include: ['src/**/*.test.ts'],
+		// Refuses a run on any Node.js but the one `.nvmrc` pins, before a test has run.
+		globalSetup: ['./scripts/unit_on_pinned_node.js'],
 		// The unit environment is a document with no renderer, so it carries none of the browser's
 		// animation machinery, which the framework's own transitions are built on. See the file.
 		setupFiles: ['./src/test-setup.ts'],
