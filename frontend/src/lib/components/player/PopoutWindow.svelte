@@ -43,6 +43,8 @@
 	let around = $state<Around>({ back: false, forward: false, goesOn: false });
 	let player = $state<ReturnType<typeof Player> | null>(null);
 	let playing = $state(false);
+	/** The player says something in place of the picture, and offers there what can be done. */
+	let frameless = $state(false);
 	let playedTo = $state(0);
 	let length = $state(0);
 	let chromeUp = $state(false);
@@ -233,6 +235,7 @@
 				startPaused={held.paused ?? false}
 				onprogress={(seconds) => (playedTo = seconds)}
 				onplaystate={(running) => (playing = running)}
+				onnoframe={(without) => (frameless = without)}
 				ondurationknown={(seconds) => (length = seconds)}
 				seekTo={held.at ? { ms: held.at * 1000 } : null}
 				onplayedthrough={around.goesOn ? () => void walk('on') : undefined}
@@ -242,7 +245,7 @@
 	{/if}
 	<MiniOverlay
 		asset={held}
-		{clip}
+		clip={clip && !frameless}
 		bar={false}
 		showing={chromeUp}
 		plan={null}
@@ -291,7 +294,7 @@
 		place-items: center;
 		block-size: 100%;
 		/* Clear of the arrows at the picture's edges: their inset, their size and a gap. */
-		padding: var(--space-4) calc(var(--space-2) + var(--space-6) + var(--space-2));
+		padding: var(--space-4) calc(var(--space-2) + var(--control-height) + var(--space-2));
 	}
 
 	.key-echoes {

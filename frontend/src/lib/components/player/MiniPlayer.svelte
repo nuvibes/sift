@@ -83,6 +83,7 @@
 		if (mini.wall) return 'Theater';
 		if (concealed) return 'Hidden';
 		if (showsPicture) return 'Showing';
+		if (frameless) return 'Not playing';
 		return playing ? 'Playing' : 'Paused';
 	});
 
@@ -334,6 +335,13 @@
 	   inside reads the same clock. */
 	const showControl = $derived(mini.chromeUp);
 	let playing = $state(false);
+	/** The player says something in place of the picture, and offers there what can be done. */
+	let frameless = $state(false);
+
+	function withoutAFrame(without: boolean): void {
+		frameless = without;
+		if (without) playing = false;
+	}
 
 	/*
 	 * Docked: at a phone's width the corner player is the Audio player's strip across the screen
@@ -591,6 +599,7 @@
 					startPaused={asset.paused ?? false}
 					onprogress={(seconds) => (playedTo = seconds)}
 					onplaystate={(running) => (playing = running)}
+					onnoframe={withoutAFrame}
 					ondurationknown={(seconds) => {
 						length = seconds;
 						/* The clip's header has been read, which is the same moment its width
@@ -608,7 +617,7 @@
 			{/if}
 			<MiniOverlay
 				{asset}
-				clip={asset !== null && !mini.wall && !concealed && !showsPicture}
+				clip={asset !== null && !mini.wall && !concealed && !showsPicture && !frameless}
 				bar={mini.bar || docked}
 				showing={showControl}
 				{plan}
@@ -788,7 +797,7 @@
 		place-items: center;
 		block-size: 100%;
 		/* Clear of the arrows at the picture's edges: their inset, their size and a gap. */
-		padding: var(--space-4) calc(var(--space-2) + var(--space-6) + var(--space-2));
+		padding: var(--space-4) calc(var(--space-2) + var(--control-height) + var(--space-2));
 	}
 
 	/* A wall here has to be told how tall it is: `flex: 1` is ignored in a block, and a feed's size

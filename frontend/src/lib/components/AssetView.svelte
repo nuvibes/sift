@@ -594,7 +594,7 @@
 						{onopen}
 						{onplayedthrough}
 						onstarted={() => (pictured(), onstarted?.())}
-						onnoframe={pictured}
+						onnoframe={(without) => without && pictured()}
 						{seekTo}
 						{place}
 						onplan={(next) => (plan = next)}

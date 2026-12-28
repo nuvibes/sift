@@ -19,14 +19,17 @@
 		/** The ask itself failed, not the file. */
 		unasked: boolean;
 		plan: PlaybackPlan | null;
+		/** The small panel, whose sentences are the short ones. */
+		compact?: boolean;
 		/** Whether somebody chose to try a file that would stall. */
 		overridden: boolean;
 		/** Ask for the plan again. */
 		onretry: () => void;
 		/** Try the file anyway. */
 		onoverride: () => void;
-		/** Said as one of these goes up in place of the picture: no frame comes without a press. */
-		onnoframe?: () => void;
+		/** Said as one of these goes up in place of the picture (no frame comes without a press), and
+		 *  again, `false`, as it goes. */
+		onnoframe?: (without: boolean) => void;
 	}
 
 	let {
@@ -34,6 +37,7 @@
 		scanQueued = false,
 		unasked,
 		plan,
+		compact = false,
 		overridden,
 		onretry,
 		onoverride,
@@ -47,13 +51,14 @@
 			(plan !== null && (plan.route === 'unread' || (!plan.streamable && !overridden)))
 	);
 	$effect(() => {
-		if (noFrame) untrack(() => onnoframe?.());
+		const without = noFrame;
+		untrack(() => onnoframe?.(without));
 	});
 </script>
 
 {#if failed}
 	<!-- The row is here, the bytes are not: the page a picture draws for the same fact. -->
-	<div class="over"><FileUnreachable {scanQueued} /></div>
+	<div class="over"><FileUnreachable {scanQueued} {compact} /></div>
 {:else if unasked}
 	<div class="warning over">
 		<Icon name="warning" size={20} label="" />

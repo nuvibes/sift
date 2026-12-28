@@ -11,15 +11,33 @@
 	interface Props {
 		/** A scan of a library folder it was in is waiting or running, which finds it if it moved. */
 		scanQueued?: boolean;
+		/** In the small panel, where the fact alone fits between the arrows: full size says the rest. */
+		compact?: boolean;
 	}
 
-	let { scanQueued = false }: Props = $props();
+	let { scanQueued = false, compact = false }: Props = $props();
 </script>
 
-<Empty scope="page" icon="unknown_document" title="Sift can't reach this file">
-	The file is still in your library, but it isn't where Sift last saw it. {#if scanQueued}
-		Sift is about to scan its library folder, which finds the file if you moved it.
-	{:else}
-		Connect its drive, or scan its library folder if you moved the file.
-	{/if}
-</Empty>
+{#if compact}
+	<div class="small">
+		<Empty scope="block" icon="unknown_document">Sift can't reach this file.</Empty>
+	</div>
+{:else}
+	<Empty scope="page" icon="unknown_document" title="Sift can't reach this file">
+		The file is still in your library, but it isn't where Sift last saw it. {#if scanQueued}
+			Sift is about to scan its library folder, which finds the file if you moved it.
+		{:else}
+			Connect its drive, or scan its library folder if you moved the file.
+		{/if}
+	</Empty>
+{/if}
+
+<style>
+	.small {
+		display: grid;
+		place-items: center;
+		block-size: 100%;
+		/* Clear of the arrows at the picture's edges: their inset, their size and a gap. */
+		padding: var(--space-4) calc(var(--space-2) + var(--control-height) + var(--space-2));
+	}
+</style>

@@ -74,6 +74,7 @@ const served = vi.hoisted(() => ({
 		url: '/api/assets/asset-1/stream',
 		scale_height: null as number | null,
 		projected_realtime: null,
+		unreadable: null as 'gone' | null,
 		streamable: true,
 		duration_ms: 30_000,
 		resume_ms: null
@@ -152,7 +153,7 @@ beforeEach(() => {
 afterEach(() => {
 	takeDown();
 	mini.close();
-	served.plan = { ...served.plan, route: 'direct', reason: 'plays as it is' };
+	served.plan = { ...served.plan, route: 'direct', reason: 'plays as it is', unreadable: null };
 	served.detail = {};
 });
 
@@ -216,6 +217,22 @@ describe('a clip in the panel', () => {
 
 		expect(button('Why this file is being converted')).not.toBeNull();
 		expect(host.textContent).toContain('converting the file as you watch');
+	});
+
+	it('leaves the picture to the sentence on a file Sift cannot reach', async () => {
+		/* The sentence stands in the middle of the picture, where the play control is drawn. */
+		served.plan = { ...served.plan, unreadable: 'gone' };
+		await show({ id: 'asset-1', mediaType: 'video' });
+
+		expect(host.textContent).toContain("Sift can't reach this file");
+		expect(button('Play')).toBeNull();
+		expect(host.querySelector('.timeline')).toBeNull();
+		expect(host.querySelector('.what')?.textContent).toBe('Not playing');
+
+		served.plan = { ...served.plan, unreadable: null };
+		await show({ id: 'asset-1', mediaType: 'video' });
+		expect(button('Play')).not.toBeNull();
+		expect(host.querySelector('.what')?.textContent).toBe('Paused');
 	});
 
 	it('draws no mark on a file that plays as it is', async () => {
@@ -885,10 +902,13 @@ it('leaves the sentence on a hidden file clear of the arrows', () => {
 		readFileSync(join(dirname(fileURLToPath(import.meta.url)), name), 'utf8');
 	const overlay = read('MiniOverlay.svelte');
 	const inset = overlay.match(/\.edge\.back\) \{\s*inset-inline-start: (var\(--[\w-]+\));/)?.[1];
-	const size = overlay.match(/\.small-tap\) \{\s*inline-size: (var\(--[\w-]+\));/)?.[1];
+	/* The arrows are the shared Button at its own size, which no rule of the overlay's changes. */
+	const button = read('../common/Button.svelte');
+	const size = button.match(/\.btn\.icon-only\.medium \{\s*inline-size: (var\(--[\w-]+\));/)?.[1];
+	expect(overlay).not.toMatch(/tap\) \{[^}]*(inline|block)-size/);
 	expect(inset && size).toBeTruthy();
-	for (const name of ['MiniPlayer.svelte', 'PopoutWindow.svelte']) {
-		const veiled = read(name).match(/\.veiled \{[^}]*\}/)?.[0];
+	for (const name of ['MiniPlayer.svelte', 'PopoutWindow.svelte', 'FileUnreachable.svelte']) {
+		const veiled = read(name).match(/\.(?:veiled|small) \{[^}]*\}/)?.[0];
 		expect(veiled, name).toContain(`calc(${inset} + ${size} + `);
 	}
 });

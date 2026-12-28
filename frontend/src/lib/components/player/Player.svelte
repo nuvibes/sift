@@ -95,8 +95,9 @@
 		onplaystate?: (playing: boolean) => void;
 		/** The file's first frame is playing, once per file. */
 		onstarted?: () => void;
-		/** No frame is coming without a press, where `onstarted` never will. See `PlayerState`. */
-		onnoframe?: () => void;
+		/** Whether a sentence stands where the picture would: no frame is coming without a press, and
+		 *  `onstarted` never will. See `PlayerState`. */
+		onnoframe?: (without: boolean) => void;
 		/** How long the clip is, once the element knows. For a frame drawing its own progress line. */
 		ondurationknown?: (seconds: number) => void;
 		/** Open held: a clip handed between the two players while paused stays paused. */
@@ -809,6 +810,7 @@
 	{scanQueued}
 	{unasked}
 	{plan}
+	{compact}
 	{overridden}
 	{onnoframe}
 	onretry={() => void load()}

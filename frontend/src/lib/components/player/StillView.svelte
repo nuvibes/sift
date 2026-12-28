@@ -489,7 +489,7 @@
 	The bytes are not there: the tile's torn-page glyph and one plain sentence, not a broken frame.
 	-->
 	<div class="gone">
-		<FileUnreachable />
+		<FileUnreachable {compact} />
 	</div>
 {:else}
 	<!-- svelte-ignore a11y_click_events_have_key_events: magnifying is a POINTER affordance and has

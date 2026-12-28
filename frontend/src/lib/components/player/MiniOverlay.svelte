@@ -105,7 +105,7 @@
 				<Tooltip label={ACTS.previous} shortcut={keyOf('previous', 'mini')}>
 					<Button
 						tone="ghost"
-						class="tap small-tap"
+						class="tap"
 						icon="skip_previous"
 						aria-label={ACTS.previous}
 						tabindex={showing ? 0 : -1}
@@ -121,7 +121,7 @@
 				<Tooltip label={ACTS.next} shortcut={keyOf('next', 'mini')}>
 					<Button
 						tone="ghost"
-						class="tap small-tap"
+						class="tap"
 						icon="skip_next"
 						aria-label={ACTS.next}
 						tabindex={showing ? 0 : -1}
@@ -181,8 +181,6 @@
 	   `:global` because the classes are handed to `Button`. */
 	.tapped :global(.tap) {
 		pointer-events: auto;
-		inline-size: var(--space-12);
-		block-size: var(--space-12);
 		border-radius: 50%;
 		background: color-mix(in oklab, var(--sift-bg) 70%, transparent);
 		color: var(--sift-ink);
@@ -191,12 +189,6 @@
 
 	.tapped :global(.tap:hover) {
 		background: color-mix(in oklab, var(--sift-bg) 85%, transparent);
-	}
-
-	/* Half the size of the one in the middle, which is the one a hand goes to. */
-	.tapped :global(.small-tap) {
-		inline-size: var(--space-6);
-		block-size: var(--space-6);
 	}
 
 	.tapped :global(.edge) {

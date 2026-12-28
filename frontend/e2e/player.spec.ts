@@ -841,6 +841,89 @@ test('in the mini player a clip gives way to a photograph, and that to the next 
 	expect(drawn.p2 - drawn.i1, 'the photograph was not held').toBeGreaterThan(1900);
 });
 
+test('at its smallest, a sentence in the mini player stands clear of every control', async ({
+	page
+}) => {
+	const file = (over: object) => ({ ...CLIP, ...over });
+	const files = [
+		CLIP,
+		file({ id: 'p2', original_filename: 'moved.mp4' }),
+		file({ id: 'p3', media_type: '', concealed: true, original_filename: null })
+	];
+	await serveLibrary(page, { ...TRANSCODE, route: 'direct', url: '/api/assets/p1/stream' });
+	await page.route('**/api/assets?*', (route) =>
+		route.fulfill({ json: { items: files, total: files.length, limit: 50, offset: 0 } })
+	);
+	await page.route('**/api/assets/p1/stream', () => undefined);
+	for (const one of files.slice(1)) {
+		await page.route(`**/api/assets/${one.id}`, (route) => route.fulfill({ json: one }));
+		await page.route(`**/api/assets/${one.id}/playback`, (route) =>
+			route.fulfill({ json: { ...TRANSCODE, unreadable: 'gone', scan_queued: false } })
+		);
+	}
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			'sift.mini.place',
+			JSON.stringify({ x: 500, y: 300, width: 240, height: 135 })
+		)
+	);
+
+	await page.goto('/browse');
+	await page.locator('.tile').first().click();
+	await page.locator('.stage').hover({ position: { x: 40, y: 40 } });
+	await openControls(page);
+	await page.getByRole('button', { name: 'Open mini player' }).click();
+	const panel = page.getByRole('region', { name: 'Mini player' });
+	await expect(panel).toBeVisible();
+	await stillFor(panel);
+	expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(240);
+
+	/** The controls drawn over the picture whose box a line of the sentence runs under. */
+	const under = (said: string) =>
+		panel.evaluate((mini, words) => {
+			const walker = document.createTreeWalker(mini, NodeFilter.SHOW_TEXT);
+			const range = document.createRange();
+			const lines: DOMRect[] = [];
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				if (!words.includes((node.textContent ?? '').trim()) || !node.textContent?.trim()) continue;
+				range.selectNodeContents(node);
+				lines.push(...range.getClientRects());
+			}
+			const controls = [...mini.querySelectorAll('.tapped button')];
+			return {
+				lines: lines.length,
+				under: controls
+					.filter((one) => {
+						const box = one.getBoundingClientRect();
+						return lines.some(
+							(line) =>
+								line.left < box.right &&
+								line.right > box.left &&
+								line.top < box.bottom &&
+								line.bottom > box.top
+						);
+					})
+					.map((one) => one.getAttribute('aria-label'))
+			};
+		}, said);
+
+	const onward = panel.getByRole('button', { name: 'Next' });
+	await panel.hover();
+	await onward.click();
+	await expect(panel.getByText("Sift can't reach this file.")).toBeVisible();
+	await expect(panel.getByText('Not playing')).toBeVisible();
+	const moved = await under("Sift can't reach this file.");
+	expect(moved.lines).toBeGreaterThan(0);
+	expect(moved.under).toEqual([]);
+
+	await onward.click();
+	const hidden = 'This file is hidden. Unlock Hidden with your PIN to see the file.';
+	await expect(panel.getByText(hidden)).toBeVisible();
+	const shut = await under(hidden);
+	expect(shut.lines).toBeGreaterThan(1);
+	expect(shut.under).toEqual([]);
+});
+
 test('back to full size opens the file again, rather than closing what was playing', async ({
 	page
 }) => {
