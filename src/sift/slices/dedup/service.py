@@ -440,7 +440,8 @@ class DedupService(CarryingMixin):
     async def _kept_or_grouped(self, dials: Dials, mark: int) -> list[Group]:
         """The grouping kept for these dials while the pairs shown still make it, else grouped
         again and kept."""
-        key = f"{dials.level.value}:{dials.max_duration_gap_ms}:{dials.rule}"
+        # "furthest" is what each group's distance is: one kept without it holds the closest.
+        key = f"{dials.level.value}:{dials.max_duration_gap_ms}:{dials.rule}:furthest"
         # `mark` is taken before the pairs are read: a change landing between is read again.
         held = await self._kept.held(key, Group, partial(self._changes.changed, dials))
         if held is not None:

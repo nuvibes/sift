@@ -17486,7 +17486,7 @@ export interface components {
         GroupView: {
             /**
              * Distance
-             * @description The closest any pair inside this group measured, on that method's scale.
+             * @description The furthest apart any matched pair inside this group measured, on that method's scale. Two files matched only through a third may be further apart.
              */
             distance: number;
             /** Files */

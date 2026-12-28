@@ -5,6 +5,7 @@ kept grouping equal to a fresh one after every kind of write that moves the pair
 from __future__ import annotations
 
 from collections.abc import Iterator
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Literal
@@ -229,6 +230,24 @@ async def test_kept_equals_fresh_after_every_kind_of_write(
         (someone.id,),
     )
     assert await _equal(kept, dedup)
+
+
+async def test_a_grouping_kept_with_its_closest_pairs_is_made_again(
+    temp_db: Database, dedup: DedupService
+) -> None:
+    """A library kept its groups under this key while each carried its closest pair, and an
+    unchanged library would go on answering from them."""
+    closest = [replace(one, distance=1) for one in await _fresh(dedup)]
+    key = f"{_DIALS.level.value}:{_DIALS.max_duration_gap_ms}:{_DIALS.rule}"
+    await KeptGroupings(temp_db).keep(key, closest, await PairChanges(temp_db).mark())
+
+    groups = await (await _service(temp_db)).groups(_DIALS)
+
+    assert {one.ids: one.distance for one in groups} == {
+        ("f0", "f1", "f2"): 2,
+        ("f3", "f4"): 1,
+        ("f5", "f6", "f7"): 3,
+    }
 
 
 async def test_a_restart_keeps_the_grouping(temp_db: Database, dedup: DedupService) -> None:

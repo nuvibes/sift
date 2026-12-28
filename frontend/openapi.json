@@ -11802,7 +11802,7 @@
         "description": "One question: these files, and the one a rule would keep.",
         "properties": {
           "distance": {
-            "description": "The closest any pair inside this group measured, on that method's scale.",
+            "description": "The furthest apart any matched pair inside this group measured, on that method's scale. Two files matched only through a third may be further apart.",
             "title": "Distance",
             "type": "integer"
           },

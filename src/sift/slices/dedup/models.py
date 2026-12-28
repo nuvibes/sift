@@ -46,7 +46,10 @@ class GroupView(Wire):
         )
     )
     distance: int = Field(
-        description="The closest any pair inside this group measured, on that method's scale."
+        description=(
+            "The furthest apart any matched pair inside this group measured, on that method's "
+            "scale. Two files matched only through a third may be further apart."
+        )
     )
     keeper: str | None = Field(
         default=None,

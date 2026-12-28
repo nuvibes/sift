@@ -181,8 +181,8 @@ def test_a_component_exactly_at_the_cap_is_still_a_group() -> None:
     assert found.keeper == "hub"
 
 
-def test_a_group_carries_the_closest_pair_in_it_however_the_rows_arrived() -> None:
-    """A group carries its closest pair whatever order the pairs arrived in."""
+def test_a_group_carries_its_furthest_matched_pair_however_the_rows_arrived() -> None:
+    """A group carries its furthest matched pair whatever order the pairs arrived in."""
     facts = {one: measure(one, size=100) for one in "abcd"}
     rows = [
         pair("c", "d", distance=9),
@@ -193,7 +193,17 @@ def test_a_group_carries_the_closest_pair_in_it_however_the_rows_arrived() -> No
     found = only(group_pairs(rows, facts=facts, rule="larger"))
 
     assert found.ids == ("a", "b", "c", "d")
-    assert found.distance == 2
+    assert found.distance == 9
+
+
+def test_a_pair_at_nought_does_not_speak_for_a_file_matched_further_off() -> None:
+    """The first and last files were matched only through the middle one, so nothing is claimed of
+    those two beyond the pairs that were measured."""
+    facts = {one: measure(one, size=100) for one in "abc"}
+    chain = [pair("a", "b", distance=0), pair("b", "c", distance=3)]
+
+    assert only(group_pairs(chain, facts=facts, rule="larger")).distance == 3
+    assert only(group_pairs(chain[:1], facts=facts, rule="larger")).distance == 0
 
 
 def test_the_closest_groups_come_first_and_the_order_is_total() -> None:
@@ -208,6 +218,15 @@ def test_the_closest_groups_come_first_and_the_order_is_total() -> None:
     found = group_pairs(rows, facts=facts, rule="larger")
 
     assert [one.ids for one in found] == [("a", "b"), ("c", "d"), ("e", "f")]
+
+
+def test_groups_are_ordered_by_their_closest_pair_not_the_one_they_carry() -> None:
+    facts = {one: measure(one, size=100) for one in "abcde"}
+    rows = [pair("a", "b", distance=1), pair("c", "d", distance=0), pair("d", "e", distance=5)]
+
+    found = group_pairs(rows, facts=facts, rule="larger")
+
+    assert [(one.ids, one.distance) for one in found] == [(("c", "d", "e"), 5), (("a", "b"), 1)]
 
 
 def test_a_chain_goes_after_the_groups_it_is_as_close_as() -> None:

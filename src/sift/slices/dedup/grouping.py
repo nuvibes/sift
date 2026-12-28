@@ -61,7 +61,8 @@ class Group:
     ids: tuple[str, ...]
     #: Which method's pairs made this group; never mixed.
     method: str
-    #: The closest any pair in it measured, so a screen can say how alike these are.
+    #: The furthest apart any matched pair in it measured, so a screen never says more alike than
+    #: every match was. Two files joined through a third may have no measurement of their own.
     distance: int
     #: The pending pairs this group was made of, by queue id: dismissing has to mark every one.
     pairs: tuple[str, ...] = ()
@@ -160,13 +161,15 @@ def group_pairs(
     members, held = _components(pairs)
 
     groups: list[Group] = []
+    closest: dict[tuple[str, str], int] = {}
     for root, ids in members.items():
         method = root[0]
         # Sorted, so the smallest id is a stable paging key.
         ordered = tuple(sorted(set(ids)))
         rows = held.get(root, [])
-        # The closest pair anywhere in the group, taken over every pair since the root moves.
-        distance = min((row.distance for row in rows), default=0)
+        # Over every pair in the group, since the root moves.
+        distance = max((row.distance for row in rows), default=0)
+        closest[method, ordered[0]] = min((row.distance for row in rows), default=0)
         settling = tuple(sorted({row.id for row in rows}))
         if len(ordered) > cap:
             groups.append(
@@ -186,9 +189,9 @@ def group_pairs(
             Group(ids=ordered, method=method, distance=distance, pairs=settling, keeper=keeper)
         )
 
-    # Closest first; a chain last among groups equally alike, since nothing can be done with it;
+    # By the closest pair in each; a chain last among groups equally alike, since nothing can be done with it;
     # then the smallest id, so the order is total for paging.
-    groups.sort(key=lambda one: (one.distance, one.too_big, one.ids[0]))
+    groups.sort(key=lambda one: (closest[one.method, one.ids[0]], one.too_big, one.ids[0]))
     return groups
 
 
