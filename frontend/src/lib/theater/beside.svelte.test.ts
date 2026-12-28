@@ -1,7 +1,7 @@
 /* The foot a Theater wall shares with the Audio player standing at one end of its bar. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { beside, endAt, FULL_WIDE, standsBeside, tightAt } from './beside.svelte';
+import { beside, endAt, footOf, FULL_WIDE, standsBeside, tightAt } from './beside.svelte';
 
 class Observer {
 	observe() {}
@@ -18,6 +18,33 @@ describe('how much of the Audio player stands beside the bar', () => {
 	it('is the whole of it only where the wall spares its width and the gap', () => {
 		expect(tightAt(FULL_WIDE + 12)).toBe(false);
 		expect(tightAt(FULL_WIDE + 11)).toBe(true);
+	});
+});
+
+describe("where a wall's foot is", () => {
+	it('is where the page lays the wall out, though it is drawn elsewhere on its way there', () => {
+		const laid = (node: HTMLElement, box: Record<string, unknown>) => {
+			for (const [name, value] of Object.entries(box)) Object.defineProperty(node, name, { value });
+			return node;
+		};
+		const page = laid(document.createElement('div'), {
+			offsetLeft: 208,
+			offsetTop: 8,
+			clientLeft: 1,
+			clientTop: 1,
+			scrollTop: 10
+		});
+		const wall = laid(document.createElement('div'), {
+			offsetParent: page,
+			offsetLeft: 24,
+			offsetTop: 150,
+			offsetWidth: 800,
+			offsetHeight: 500
+		});
+		page.append(wall);
+		wall.getBoundingClientRect = () => new DOMRect(0, 70, 1600, 830);
+
+		expect(footOf(wall)).toEqual({ centre: 633, below: window.innerHeight - 649 });
 	});
 });
 

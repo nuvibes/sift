@@ -154,3 +154,54 @@ test('is back in its own place on the way out of Theater', async ({ page }) => {
 	await expect(player(page)).toBeVisible();
 	await expect(player(page).getByRole('button', { name: 'Open mini player' })).toBeVisible();
 });
+
+/** The clip to the mini player from the library, then to Theater with it still playing. */
+async function theMiniPlayerOnTheater(page: Page) {
+	await page.goto('/browse');
+	await page.locator('.tile').first().click();
+	await page.locator('.stage').hover({ position: { x: 40, y: 40 } });
+	await page.keyboard.press('i');
+	await expect(page.getByRole('region', { name: 'Mini player' })).toBeVisible();
+	await page.locator('.shell > :first-child a[href*="/theater"]').first().click();
+	await expect(page).toHaveURL(/\/theater$/);
+	await expect(theBar(page)).toBeVisible();
+}
+
+for (const size of [
+	{ width: 2286, height: 1200 },
+	{ width: 1100, height: 1200 }
+]) {
+	test(`opened from the mini player it is inside the window and answers a press at ${size.width}`, async ({
+		page
+	}) => {
+		await page.setViewportSize(size);
+		await serve(page);
+		await theMiniPlayerOnTheater(page);
+		/* The wall travels back from the full screen to its place; the player stands by the place. */
+		/* Asked of the box itself, so a browser that refuses says why. */
+		await page.locator('.screen-box').evaluate((box) => box.requestFullscreen());
+		await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+		await page.evaluate(() => document.exitFullscreen());
+		await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
+
+		const panel = page.getByRole('region', { name: 'Mini player' });
+		await panel.hover();
+		await panel.getByRole('button', { name: 'Audio player' }).click();
+		await expect(page.locator('section.mini.bar.beside')).toBeVisible();
+		await wake(page);
+		const { mine, bar } = await boxes(page);
+		expect(mine.x).toBeGreaterThanOrEqual(0);
+		expect(mine.x + mine.width).toBeLessThanOrEqual(bar.x);
+		expect(mine.y).toBeGreaterThanOrEqual(0);
+		expect(mine.y + mine.height, 'drawn off the foot of the window').toBeLessThanOrEqual(
+			size.height
+		);
+		expect(
+			Math.abs(mine.y + mine.height - (bar.y + bar.height)),
+			"not on the bar's line"
+		).toBeLessThan(2);
+
+		await player(page).getByRole('button', { name: 'Close', exact: true }).click();
+		await expect(player(page)).toHaveCount(0);
+	});
+}

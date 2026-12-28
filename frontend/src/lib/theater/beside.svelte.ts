@@ -34,6 +34,27 @@ class Beside {
 
 export const beside = new Beside();
 
+/**
+ * Where a wall's foot is laid out. Read off the layout, never off the box as drawn: a wall on its
+ * way back from the full screen is drawn far from its place, and nothing asks again once it lands.
+ */
+export function footOf(wall: HTMLElement): Pick<WallFoot, 'centre' | 'below'> {
+	let left = 0;
+	let top = 0;
+	for (let at: HTMLElement | null = wall; at; at = at.offsetParent as HTMLElement | null) {
+		left += at.offsetLeft + (at === wall ? 0 : at.clientLeft);
+		top += at.offsetTop + (at === wall ? 0 : at.clientTop);
+	}
+	for (let at = wall.parentElement; at; at = at.parentElement) {
+		left -= at.scrollLeft;
+		top -= at.scrollTop;
+	}
+	return {
+		centre: left + wall.offsetWidth / 2,
+		below: window.innerHeight - (top + wall.offsetHeight)
+	};
+}
+
 /** The end a let-go lands on. */
 export function endAt(x: number, centre: number): BarEnd {
 	return x < centre ? 'left' : 'right';

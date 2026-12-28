@@ -15,7 +15,7 @@
 	import { mini } from '$lib/player/mini.svelte';
 	import { AUDIBLE_MARK_MS, showing, type Wall } from '$lib/theater/wall.svelte';
 	import { wallChrome } from '$lib/theater/chrome.svelte';
-	import { beside } from '$lib/theater/beside.svelte';
+	import { beside, footOf } from '$lib/theater/beside.svelte';
 	import { theaterAudioEnd } from '$lib/shell/interface-state.svelte';
 	import { between, followEachFrame, screenChanges } from '$lib/components/player/motion';
 	import { durationToken, easingToken, motion } from '$lib/shell/motion.svelte';
@@ -253,10 +253,7 @@
 	let footAt = $state<{ centre: number; below: number } | null>(null);
 
 	function measureFoot() {
-		const box = filled() ? undefined : frame?.getBoundingClientRect();
-		footAt = box
-			? { centre: box.left + box.width / 2, below: window.innerHeight - box.bottom }
-			: null;
+		footAt = frame === null || filled() ? null : footOf(frame);
 	}
 
 	$effect(() => {
