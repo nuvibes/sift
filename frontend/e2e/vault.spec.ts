@@ -1,6 +1,7 @@
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { ADMIN, PASSWORD, signInAsAdmin, signInByForm } from './admin';
+import { rewrite } from './routes';
 import { removePhotos, seedPhotos } from './seed';
 
 /* The vault in a browser: only what the API tests cannot see. Hiding itself is checked at the
@@ -140,6 +141,63 @@ test('the right PIN opens the vault and the screen asks the server again', async
 	// What was concealed was never sent, so only a fresh request can show it.
 	await expect.poll(() => grid.get()).toBeGreaterThan(before);
 });
+
+/** The newest line of App History given a report, as a run has minutes after it ends. The report
+ *  leaves Hidden out for as long as the server says this session's is locked. */
+async function giveTheNewestLineAReport(page: Page): Promise<void> {
+	await page.route(
+		(url) => url.pathname === '/api/ledger',
+		(route) =>
+			rewrite<{ items: { report: string | null }[] }>(route, ({ items }) => {
+				if (items[0]) items[0].report = 'made-up-run';
+			})
+	);
+	await page.route('**/api/performance/runs/made-up-run/report', async (route) => {
+		const vault = await page.request.get('/api/vault');
+		const { unlocked } = (await vault.json()) as { unlocked: boolean };
+		await route.fulfill({
+			json: { text: unlocked ? 'Read 2 files' : 'Read 1 file', hidden_left_out: !unlocked }
+		});
+	});
+}
+
+for (const width of [2286, 420]) {
+	test(`a run's report opens Hidden from beside its own sentence at ${width}`, async ({ page }) => {
+		const seeded = await seedPhotos(page, `report-${width}-${Date.now()}`, 1);
+		try {
+			await giveTheNewestLineAReport(page);
+			await page.setViewportSize({ width, height: 1000 });
+			await page.goto('/settings/tasks?show=history#activity.history');
+			const beside = page.locator('.left-out');
+			await page.getByRole('button', { name: 'Show report' }).click();
+			await expect(page.locator('pre.report')).toHaveText('Read 1 file');
+			await expect(beside).toBeVisible();
+			const unlock = beside.getByRole('button', { name: 'Unlock Hidden' });
+			await expect(unlock).toBeInViewport();
+			const [words, press] = [
+				(await beside.locator('p').boundingBox())!,
+				(await unlock.boundingBox())!
+			];
+			// Beside the sentence, or on the line under it, and whole on the screen.
+			expect(press.y).toBeLessThan(words.y + words.height + 24);
+			expect(press.x + press.width).toBeLessThanOrEqual(width);
+
+			await unlock.click();
+			const prompt = page.getByRole('alertdialog');
+			await expect(prompt).toContainText('Enter your PIN');
+			await expect(prompt.getByLabel('PIN')).toBeFocused();
+			await prompt.getByLabel('PIN').fill(PIN);
+			await prompt.getByRole('button', { name: 'Show' }).click();
+			await expect(prompt).toBeHidden();
+
+			// The report is read again, whole, so nothing is said to be left out.
+			await expect(page.locator('pre.report')).toHaveText('Read 2 files');
+			await expect(beside).toHaveCount(0);
+		} finally {
+			await removePhotos(page, seeded);
+		}
+	});
+}
 
 test('an already-open vault still asks for the PIN to open again', async ({ page }) => {
 	// The PIN every time, even when open: tidying this away as a double prompt would be wrong.
