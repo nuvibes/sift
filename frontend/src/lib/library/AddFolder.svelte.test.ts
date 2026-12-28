@@ -34,6 +34,7 @@ function doubles(canAdd: boolean) {
 	const grants = { canAdd, ensure: vi.fn().mockResolvedValue(undefined) };
 	const picker = {
 		open: vi.fn().mockResolvedValue(undefined),
+		openForSheet: vi.fn().mockResolvedValue(undefined),
 		look: vi.fn(),
 		scope: 'granted',
 		selected: null,
@@ -97,7 +98,7 @@ describe('on the desktop', () => {
 
 		await throughExplorer();
 
-		expect(picker.open).toHaveBeenCalled();
+		expect(picker.openForSheet).toHaveBeenCalled();
 		expect(grants.ensure).toHaveBeenCalledWith('D:\\media');
 		expect(library.addRoot).toHaveBeenCalledWith('D:\\media');
 	});
@@ -121,7 +122,7 @@ describe('in a browser', () => {
 		await settle();
 
 		expect(choose).not.toHaveBeenCalled();
-		expect(picker.open).toHaveBeenCalled();
+		expect(picker.openForSheet).toHaveBeenCalled();
 		expect(document.body.textContent).toContain('Folders already in Sift');
 	});
 
@@ -279,7 +280,7 @@ describe('on a phone', () => {
 		await settle();
 		expect(submit().querySelector('.adds')?.textContent).toBe('Add \u201cHoliday\u201d');
 		expect(submit().disabled).toBe(false);
-		expect(picker.open).toHaveBeenCalled();
+		expect(picker.openForSheet).toHaveBeenCalled();
 	});
 
 	it('reads a folder just opened from its first row', async () => {

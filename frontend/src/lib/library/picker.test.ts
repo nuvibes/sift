@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UNREACHABLE } from '$lib/shell/unreachable';
-import { Picker, type Listing } from './picker.svelte';
+import { Picker, READING_AFTER_MS, SLOW_AFTER_MS, type Listing } from './picker.svelte';
 
 /* Walking the picker. */
 
@@ -500,5 +500,79 @@ describe('a listing that comes late', () => {
 		landing['/media/library'](answer('/media/library'));
 		await quick;
 		expect([picker.path, picker.loading]).toEqual(['/media/library', false]);
+	});
+});
+
+describe('a listing that is late', () => {
+	/** A server holding every answer until it is told to give it. */
+	function held(answer = listing()) {
+		let give: () => void = () => {};
+		globalThis.fetch = vi.fn(
+			() =>
+				new Promise<Response>((resolve) => {
+					give = () =>
+						resolve(
+							new Response(JSON.stringify(answer), {
+								status: 200,
+								headers: { 'content-type': 'application/json' }
+							})
+						);
+				})
+		) as unknown as typeof fetch;
+		return () => give();
+	}
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('is said to be reading, then slow, and no longer once it is in', async () => {
+		vi.useFakeTimers();
+		const give = held();
+		const picker = new Picker();
+
+		const opened = picker.open();
+		expect(picker.late).toBe('no');
+		await vi.advanceTimersByTimeAsync(READING_AFTER_MS);
+		expect(picker.late).toBe('reading');
+		await vi.advanceTimersByTimeAsync(SLOW_AFTER_MS);
+		expect(picker.late).toBe('slow');
+
+		give();
+		await opened;
+		expect(picker.late).toBe('no');
+		await vi.advanceTimersByTimeAsync(SLOW_AFTER_MS);
+		expect(picker.late, 'the clocks end with the wait').toBe('no');
+	});
+
+	it('does not keep a sheet from opening, nor show the folder of last time', async () => {
+		vi.useFakeTimers();
+		serve({});
+		const picker = new Picker();
+		await picker.open('/media/library');
+		expect(picker.selected).not.toBeNull();
+
+		const give = held(listing({ path: '', breadcrumb: [] }));
+		let ready = false;
+		const sheet = picker.openForSheet().then(() => (ready = true));
+		await vi.advanceTimersByTimeAsync(READING_AFTER_MS - 1);
+		expect(ready, 'a list that is nearly in is waited for').toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+		await sheet;
+		expect(picker.loading).toBe(true);
+		expect(picker.entries).toEqual([]);
+		expect(picker.selected).toBeNull();
+
+		give();
+		await vi.waitFor(() => expect(picker.loading).toBe(false));
+		expect(picker.entries.map((entry) => entry.name)).toEqual(['library', 'tv']);
+	});
+
+	it('opens the sheet on the list itself where it is quick', async () => {
+		serve({}, listing({ path: '', breadcrumb: [] }));
+		const picker = new Picker();
+		await picker.openForSheet();
+		expect(picker.loading).toBe(false);
+		expect(picker.entries).toHaveLength(2);
 	});
 });

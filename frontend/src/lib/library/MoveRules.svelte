@@ -33,7 +33,7 @@
 		timing = 'finished';
 		checked = true;
 		problem = null;
-		await picker.open();
+		await picker.openForSheet();
 		open = true;
 	}
 

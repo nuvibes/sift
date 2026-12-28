@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import { Button, Checkbox, Pressable, Problem } from '$lib/components/common';
+	import { Button, Checkbox, Pressable, Problem, Spinner } from '$lib/components/common';
 	import { bridge } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { tick } from 'svelte';
-	import { PICK_A_FOLDER, type Picker } from './picker.svelte';
+	import { NO_FOLDERS_YET, PICK_A_FOLDER, type Picker } from './picker.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
 	/* Choosing a folder, or a file in one. One press on a folder goes inside it, and the folder the
@@ -59,6 +59,15 @@
 			: picker.scope === 'machine'
 				? 'Drives on the computer running Sift'
 				: 'Folders already in Sift'
+	);
+
+	/* Said only once the wait is long enough to notice (`Picker.late`). */
+	const waited = $derived(
+		!picker.loading || picker.late === 'no'
+			? null
+			: picker.late === 'reading'
+				? 'Reading the folders\u2026'
+				: 'Still reading the folders. A drive that was asleep can take a while to answer.'
 	);
 
 	/* A phone's trail is one line: it stands at its end, where the open folder is. */
@@ -239,6 +248,14 @@
 		</Scroller>
 	</div>
 
+	{#if waited}
+		<p class="quiet note waited" role="status"><Spinner size={16} />{waited}</p>
+	{/if}
+
+	{#if device && !picker.loading && picker.nothingGranted && picker.scope === 'granted'}
+		<p class="quiet note" role="status">{NO_FOLDERS_YET}</p>
+	{/if}
+
 	<!-- What a grey press beside the list waits for. -->
 	{#if !picker.loading && picker.atTopLevel && picker.names.length === 0 && picker.entries.length > 0}
 		<p class="quiet note" role="status">{PICK_A_FOLDER}</p>
@@ -398,6 +415,13 @@
 	.note {
 		padding: var(--space-3);
 	}
+
+	.waited {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+
 	/* The cap moves onto the box that SCROLLS, and the rule is `:global` because that box is
 	 * rendered by the shared region rather than written here. */
 	.viewport :global(.scroll-root) {

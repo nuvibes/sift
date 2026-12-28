@@ -51,7 +51,7 @@
 		refused = undefined;
 		// Opened fresh each time, so the dialog starts at the top of the media area rather than
 		// wherever it was left after the last folder was added.
-		await picker.open();
+		await picker.openForSheet();
 		addOpen = true;
 	}
 

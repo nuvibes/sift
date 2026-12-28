@@ -7,7 +7,7 @@ import { api } from '$lib/api/client';
 
 import FolderPicker from './FolderPicker.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
-import { PICK_A_FOLDER, Picker } from './picker.svelte';
+import { NO_FOLDERS_YET, PICK_A_FOLDER, Picker } from './picker.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
@@ -31,6 +31,7 @@ function picker(over: Partial<Picker> = {}): Picker {
 		writable: false,
 		readOnlyMount: false,
 		loading: false,
+		late: 'no',
 		failed: null,
 		chosen: [],
 		scope: 'granted',
@@ -206,6 +207,44 @@ describe('gathering several folders together', () => {
 });
 
 describe('when a request failed', () => {
+	it('says it is reading once the wait is long enough to notice, and that a drive may be slow', () => {
+		const top = { entries: [], loading: true };
+		const said = () => host.querySelector('[role="status"]')?.textContent?.trim();
+
+		render(picker(top));
+		expect(said(), 'a quick answer draws no word').toBeUndefined();
+		void unmount(mounted!);
+
+		render(picker({ ...top, late: 'reading' }));
+		expect(said()).toBe('Reading the folders\u2026');
+		void unmount(mounted!);
+
+		render(picker({ ...top, late: 'slow' }));
+		expect(said()).toBe(
+			'Still reading the folders. A drive that was asleep can take a while to answer.'
+		);
+		void unmount(mounted!);
+
+		render(picker({ ...top, loading: false }));
+		expect(said()).toBeUndefined();
+	});
+
+	it('says that Sift has no folders yet, never on the list of drives', () => {
+		const none = { entries: [], nothingGranted: true };
+		const said = () => host.querySelector('[role="status"]')?.textContent?.trim();
+
+		render(picker(none), false, true);
+		expect(said()).toBe(NO_FOLDERS_YET);
+		void unmount(mounted!);
+
+		render(picker({ ...none, loading: true }), false, true);
+		expect(said(), 'not before the list has answered').toBeUndefined();
+		void unmount(mounted!);
+
+		render(picker({ ...none, scope: 'machine' }), false, true);
+		expect(said()).toBeUndefined();
+	});
+
 	it('says so where the person is looking', () => {
 		const where = render(picker({ ...INSIDE, failed: 'That folder is not one Sift was given.' }));
 

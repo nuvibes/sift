@@ -12,6 +12,10 @@ export type Entry = components['schemas']['BrowseEntry'];
 /** What a chooser's grey press waits for, on the list of folders with none open. */
 export const PICK_A_FOLDER = 'Press a folder in the list to open it.';
 
+/** What the list of folders says while Sift has none. */
+export const NO_FOLDERS_YET =
+	'Sift has no folders yet. Press Browse the computer running Sift to find one.';
+
 export type Listing = components['schemas']['BrowseView'];
 
 export interface Chosen {
@@ -21,6 +25,11 @@ export interface Chosen {
 	writable: boolean;
 	checked: boolean;
 }
+
+/** How long a listing is waited for before the picker says it is reading, and how long before it
+ * says the reading is slow. A disk that answers draws no word between two folders. */
+export const READING_AFTER_MS = 400;
+export const SLOW_AFTER_MS = 10_000;
 
 /** Which set of folders is being walked. See the note at the top of this file. */
 export type Scope = 'granted' | 'machine';
@@ -41,6 +50,8 @@ export class Picker {
 	   differently. */
 	readOnlyMount = $state(false);
 	loading = $state(true);
+	/** How far past its usual moment the listing being waited for is. */
+	late = $state<'no' | 'reading' | 'slow'>('no');
 	failed = $state<string | null>(null);
 
 	/** The folders ticked to be added, so folders in different places can be chosen together. */
@@ -70,10 +81,24 @@ export class Picker {
 
 	/* Raised by every listing asked for, so a slow one cannot land over a later one. */
 	#opening = 0;
+	#clocks: ReturnType<typeof setTimeout>[] = [];
+
+	/** Start the wait for one listing, or with false end it. */
+	#wait(waiting: boolean): void {
+		for (const clock of this.#clocks) clearTimeout(clock);
+		this.late = 'no';
+		this.#clocks = waiting
+			? [
+					setTimeout(() => (this.late = 'reading'), READING_AFTER_MS),
+					setTimeout(() => (this.late = 'slow'), SLOW_AFTER_MS)
+				]
+			: [];
+	}
 
 	async open(path?: string): Promise<void> {
 		const mine = ++this.#opening;
 		this.loading = true;
+		this.#wait(true);
 		try {
 			/* The address and what filters it, kept apart. */
 			const query = { scope: this.scope, ...(path ? { path } : {}) };
@@ -98,8 +123,28 @@ export class Picker {
 			// Left where it was rather than emptied.
 			this.failed = error instanceof ApiError ? (error.detail ?? error.message) : UNREACHABLE;
 		} finally {
-			if (mine === this.#opening) this.loading = false;
+			if (mine === this.#opening) {
+				this.loading = false;
+				this.#wait(false);
+			}
 		}
+	}
+
+	/** The top list, for a sheet about to be shown: settles once the list is in, so nothing grows
+	 * under the pointer, or once it is late, so the press shows a sheet that says it is reading. */
+	async openForSheet(): Promise<void> {
+		let clock: ReturnType<typeof setTimeout> | undefined;
+		const late = new Promise<void>((settle) => {
+			clock = setTimeout(settle, READING_AFTER_MS);
+		});
+		await Promise.race([this.open(), late]);
+		clearTimeout(clock);
+		if (!this.loading) return;
+		// Not the folder it stood in last time, which the list on its way replaces.
+		this.entries = [];
+		this.files = [];
+		this.breadcrumb = [];
+		this.path = '';
 	}
 
 	/** Back one level: from the outermost granted folder that means the LIST, asked with no path. */

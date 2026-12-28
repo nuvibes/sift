@@ -24,6 +24,7 @@ async function openIn(folder: { writable: boolean; readOnlyMount: boolean }, ref
 	const library = { busy: false, addRoot: vi.fn(async () => refusal ?? null) };
 	const picker = {
 		open: vi.fn(async () => {}),
+		openForSheet: vi.fn(async () => {}),
 		scope: 'granted',
 		selected: BEACH,
 		atTopLevel: false,
@@ -67,7 +68,7 @@ it('keeps the dialog open on a refusal, with the reason under the picker', async
 	expect(library.addRoot).toHaveBeenCalledWith(BEACH.path);
 	expect(words(document.querySelector('#picker-error'))).toContain(said);
 	expect(document.querySelector('[aria-describedby="picker-help picker-error"]')).not.toBeNull();
-	expect(picker.open, 'the picker stays where it was').toHaveBeenCalledTimes(1);
+	expect(picker.open, 'the picker stays where it was').not.toHaveBeenCalled();
 });
 
 const note = () => words(document.querySelector('.add-body > .quiet'));

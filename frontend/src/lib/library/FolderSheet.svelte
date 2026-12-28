@@ -53,11 +53,11 @@
 	let problem = $state<string | null>(null);
 	let busy = $state(false);
 
-	/** Open the sheet once its first listing is in, so the list does not grow under the pointer. */
+	/** Open the sheet at the top of the list. */
 	export async function show(): Promise<void> {
 		problem = null;
 		picker.scope = scope;
-		await picker.open();
+		await picker.openForSheet();
 		open = true;
 	}
 

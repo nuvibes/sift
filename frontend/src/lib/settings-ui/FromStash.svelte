@@ -199,7 +199,7 @@
 		picker.names = names;
 		picker.scope = 'granted';
 		pressedAtTop = false;
-		await picker.open();
+		await picker.openForSheet();
 		picking = true;
 	}
 
