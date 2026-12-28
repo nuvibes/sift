@@ -31,12 +31,13 @@ _NAMED_PER_WRITE = 500
 class ClearGroupsMixin(MayBeMixin):
     """Naming a group with nobody asked, where its likeness leaves no question."""
 
-    async def name_clear_groups(self) -> int:
+    async def name_clear_groups(self, *, run: str | None = None) -> int:
         """Name every group clearly somebody's without asking, one receipt a person. How many faces.
 
         Only for the group's closest person, one with enough pictures of their own whom nobody
         else looks like. A
-        group with a face whose name an Undo took off is never named here again.
+        group with a face whose name an Undo took off is never named here again. `run` names the
+        pass on each receipt, as `rematch` does.
         """
         await self._require_enabled()
         await self.refresh_near()
@@ -46,7 +47,7 @@ class ClearGroupsMixin(MayBeMixin):
                 person_id, await self._faces_to_name(piles, person_id)
             )
             if landed:
-                await self._record_clear_groups(person_id, landed)
+                await self._record_clear_groups(person_id, landed, run=run)
                 named += len(landed)
         if named:
             log.info("faces.clear_groups_named", faces=named)
@@ -125,7 +126,9 @@ class ClearGroupsMixin(MayBeMixin):
         await self._settle_all(sorted({track.asset_id for track in done}))
         return done
 
-    async def _record_clear_groups(self, person_id: str, named: Sequence[StoredTrack]) -> None:
+    async def _record_clear_groups(
+        self, person_id: str, named: Sequence[StoredTrack], *, run: str | None
+    ) -> None:
         """The receipt for one person's groups named by a pass."""
         name = await self._store.person_name(person_id)
         if self._recorder is None or name is None:
@@ -158,6 +161,7 @@ class ClearGroupsMixin(MayBeMixin):
                         "reference_pictures": len(pictures),
                         # Which pictures: see `take_back_recognitions`.
                         "rested_on": pictures,
+                        **({"run": run} if run else {}),
                         "link": {
                             "kind": "faces",
                             "id": person_id,

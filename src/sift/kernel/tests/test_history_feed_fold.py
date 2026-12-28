@@ -114,6 +114,31 @@ async def test_a_task_s_filings_are_one_press_and_a_finished_task_never_folds(
     assert [one for one, _queue in members] == list(reversed(filed))
 
 
+async def test_each_pass_over_the_faces_is_its_own_line_however_close_the_next_one_ran(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """Each names its pass; matches that name none, as a scan's, still fold by their moment."""
+    matched: dict[str | None, list[str]] = {}
+    for run in ("one", "two", "one", "two", None, None):
+        matched.setdefault(run, []).append(
+            await event(
+                temp_db,
+                actor=Actor.sift("faces"),
+                verb="linked",
+                subject=Subject(kind="asset", id=world.solo),
+                object=Object(kind="person", id=world.person),
+                payload=json.dumps({} if run is None else {"run": run}),
+            )
+        )
+
+    presses, total = await presses_recent(temp_db, actors.admin)
+
+    assert (total, [one.folded for one in presses]) == (3, [2, 2, 2])
+    for run, ids in matched.items():
+        members = await press_of(temp_db, actors.admin, ids[0])
+        assert {one for one, _queue in members} == set(ids), run
+
+
 async def test_a_person_s_acts_on_two_things_are_two_presses(
     temp_db: Database, world: World, actors: Actors
 ) -> None:

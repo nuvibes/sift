@@ -333,7 +333,7 @@ async def test_the_rematch_task_names_clear_groups_and_asks_for_the_grouping(
     await known(store, service, ada)
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.52), 3, settings)
 
-    async def matched_nobody() -> int:
+    async def matched_nobody(*, run: str | None = None) -> int:
         return 0
 
     asked: list[bool] = []
@@ -347,9 +347,14 @@ async def test_the_rematch_task_names_clear_groups_and_asks_for_the_grouping(
     # One face at a time finds nobody here: what is left is the groups.
     monkeypatch.setattr(service, "rematch", matched_nobody)
     monkeypatch.setattr(jobs, "ask_for_grouping", grouping)
-    context: Any = SimpleNamespace(payload={}, queue=None, set_progress=progress)
+    service._recorder = WorkbenchStore(temp_db)
+    context: Any = SimpleNamespace(
+        payload={}, queue=None, set_progress=progress, job=SimpleNamespace(id="this-pass")
+    )
 
     await jobs.rematch(context, service=service)
 
     assert await _people(store, faces) == [ada] * 3
     assert asked == [False]
+    [receipt] = await _receipts(temp_db)
+    assert json.loads(receipt.payload)["run"] == "this-pass"

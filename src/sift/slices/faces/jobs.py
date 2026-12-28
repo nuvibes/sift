@@ -295,7 +295,8 @@ async def rematch(context: JobContext, *, service: FaceService) -> None:
     if not await service.enabled():
         log.info("faces.job.skipped", job=FACE_REMATCH, reason="switched off")
         return
-    attributed = await service.rematch() + await service.name_clear_groups()
+    run = context.job.id
+    attributed = await service.rematch(run=run) + await service.name_clear_groups(run=run)
     # After both: a name either gave again went nowhere.
     await service.say_which_names_went()
     full = context.payload.get("regroup") == "full"

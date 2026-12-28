@@ -69,12 +69,14 @@ def _matched_payload(
     link: dict[str, str] | None,
     asked_here: Mapping[str, float | None] | None,
     learned: Collection[str] | None = None,
+    run: str | None = None,
 ) -> str:
     """A match receipt's payload, or with `learned` (the references filed) a learning one's.
 
     `asked_here` is None on a scan, whose faces were nobody's a moment earlier; on a re-match each
     face's state BEFORE the run goes with it, which faces Undo puts back under Needs your input
-    and at what confidence.
+    and at what confidence. `run` is the pass that made the match, which History keeps on a line
+    of its own (`history_events._FACES_RUN`).
     """
     return json.dumps(
         {
@@ -84,6 +86,7 @@ def _matched_payload(
             "rested_on": rested_on,
             **({} if learned is None else {"act": LEARNED_FROM, "learned": sorted(learned)}),
             **({"link": link} if link else {}),
+            **({"run": run} if run else {}),
             **(
                 {}
                 if asked_here is None
@@ -103,7 +106,7 @@ class LearningMixin(GroupingMixin):
     """Sift's surest names of somebody, filed as references, with an Undo for each run."""
 
     async def learn_from_recognitions(
-        self, given: Mapping[str, int], configured: Configured
+        self, given: Mapping[str, int], configured: Configured, *, run: str | None = None
     ) -> int:
         """Sift files its surest names of somebody well known as references. How many were filed.
 
@@ -157,7 +160,9 @@ class LearningMixin(GroupingMixin):
             if not made:
                 continue
             filed = [one for one in candidates if one[0] in made]
-            await self._record_learned(person_id, filed, given=pictures, made=set(made.values()))
+            await self._record_learned(
+                person_id, filed, given=pictures, made=set(made.values()), run=run
+            )
             learned += len(made)
             log.info("faces.references_learned", person_id=person_id, faces=len(made))
         return learned
@@ -169,6 +174,7 @@ class LearningMixin(GroupingMixin):
         *,
         given: int,
         made: Collection[str],
+        run: str | None = None,
     ) -> None:
         """Write down the faces one run filed as her references (`LEARNED_FROM`), with the rows
         it made: its Undo takes those out and leaves the names, which it did not give. The
@@ -204,6 +210,7 @@ class LearningMixin(GroupingMixin):
                     link=link,
                     asked_here=None,
                     learned=made,
+                    run=run,
                 ),
                 subjects=subjects,
                 verb="linked",

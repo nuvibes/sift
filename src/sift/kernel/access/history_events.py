@@ -680,6 +680,12 @@ _SWAP_SESSION = (
 
 _PRESSED_PASSES = "(CASE WHEN verb = 'pressed' AND json_valid(payload) THEN json_extract(payload, '$.passes') END)"
 
+# One pass over the library's faces, as its receipts name it: two passes a moment apart are two lines.
+_FACES_RUN = (
+    "(CASE WHEN verb = 'linked' AND actor_kind = 'sift' AND json_valid(payload)"
+    " THEN json_extract(payload, '$.run') END)"
+)
+
 _FOLD_KEY = splice(
     """
 CASE
@@ -697,6 +703,7 @@ CASE
             WHEN verb = 'song_named' THEN COALESCE(object_id, '') || '|' || COALESCE({{SONG}}, '')
             WHEN {{SWAP_SESSION}} IS NOT NULL THEN {{SWAP_SESSION}}
             WHEN {{PRESSED_PASSES}} IS NOT NULL THEN {{PRESSED_PASSES}}
+            WHEN {{FACES_RUN}} IS NOT NULL THEN {{FACES_RUN}}
             WHEN actor_kind IS NULL OR actor_kind = 'user' THEN COALESCE(object_id, '')
             ELSE ''
           END
@@ -708,6 +715,7 @@ END""",
     SONG=_SONG,
     SWAP_SESSION=_SWAP_SESSION,
     PRESSED_PASSES=_PRESSED_PASSES,
+    FACES_RUN=_FACES_RUN,
 )
 
 

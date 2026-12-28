@@ -435,14 +435,15 @@ class MatchingMixin(RecheckingMixin):
                 attached.setdefault(match.person_id, []).append((track_id, match.confidence))
         return attached
 
-    async def rematch(self) -> int:
+    async def rematch(self, *, run: str | None = None) -> int:
         """Compare every appearance nobody has been attached to against everybody, again, and
         every question standing, by the same arithmetic. Returns how many faces moved.
 
         Runs when references change and when either line changes. **No file is opened**: every
         face's description is stored, so this is arithmetic over a few megabytes. What it attaches
         on its own is recorded per person (`_record_matches`), and a question it stops asking
-        likewise (`_record_stopped_asking`), each with a way to take it back.
+        likewise (`_record_stopped_asking`), each with a way to take it back. `run` names this pass
+        on what it attached, so two passes are two lines in History.
         """
         await self._require_enabled()
         configured = await self.configuration()
@@ -492,11 +493,13 @@ class MatchingMixin(RecheckingMixin):
         await self._settle_all(sorted(tally.touched))
         # After the attributions are settled, never before: a record of a decision that then
         # failed to take effect is worse than none.
-        await self._record_matches(tally.attached, was_asked=tally.was_asked)
-        await self._record_matches(tally.from_groups, was_asked=tally.was_asked, from_groups=True)
+        await self._record_matches(tally.attached, was_asked=tally.was_asked, run=run)
+        await self._record_matches(
+            tally.from_groups, was_asked=tally.was_asked, from_groups=True, run=run
+        )
         await self._record_stopped_asking(tally.stopped, line=configured.suggest_above)
         # 3. What Sift may learn from its own names, once they have landed and been recorded.
-        learned = await self.learn_from_recognitions(given, configured)
+        learned = await self.learn_from_recognitions(given, configured, run=run)
         # 4. The names Sift gave that their rule no longer comes near, once the pass has learned.
         taken_back, seconds = await self._ask_about_names_again(configured)
         tally.changed += taken_back
@@ -586,6 +589,7 @@ class MatchingMixin(RecheckingMixin):
         during_a_scan: bool = False,
         was_asked: Mapping[str, float | None] | None = None,
         from_groups: bool = False,
+        run: str | None = None,
     ) -> None:
         """Write down what Sift attached on its own, so it can be taken back.
 
@@ -649,6 +653,7 @@ class MatchingMixin(RecheckingMixin):
                         rested_on=rested_on,
                         link=link,
                         asked_here=None if during_a_scan else asked_here,
+                        run=run,
                     ),
                     subjects=subjects,
                     # The ledger's own words: faces linked to one person, the object the person, so

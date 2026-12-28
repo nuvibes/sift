@@ -137,11 +137,11 @@ class Recording:
         self.asked_fingerprints.append(asset_id)
         return False
 
-    async def rematch(self) -> int:
+    async def rematch(self, *, run: str | None = None) -> int:
         self.asked.append(("rematch", None))
         return self.attributed
 
-    async def name_clear_groups(self) -> int:
+    async def name_clear_groups(self, *, run: str | None = None) -> int:
         return 0
 
     async def say_which_names_went(self) -> int:
