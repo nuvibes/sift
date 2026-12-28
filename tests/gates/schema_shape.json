@@ -10,7 +10,7 @@
     "dedup": 9,
     "jobs": 23,
     "download": 41,
-    "faces": 56,
+    "faces": 57,
     "file_moves": 5,
     "file_transfers": 1,
     "user_state": 9,
@@ -1189,8 +1189,8 @@
         "pile_id": "text references face_piles ( id ) on delete set null",
         "attributed_at": "integer",
         "created_at": "integer not null",
-        "asked_by": "text check ( asked_by in ( 'match' , 'group' , 'undone' , 'box' ) )",
-        "named_by": "text check ( named_by in ( 'sift' , 'person' ) )"
+        "asked_by": "text check ( asked_by in ( 'match' , 'group' , 'undone' , 'box' , 'unsure' ) )",
+        "named_by": "text check ( named_by in ( 'sift' , 'person' , 'group' ) )"
       },
       "constraints": [],
       "options": ""
