@@ -105,6 +105,10 @@ class RemovalRefused(DedupError):
     """
 
 
+class KeptNotThere(DedupError):
+    """The file to keep is not on the disk now, so deleting the others could leave none."""
+
+
 class HeldOpen(RemovalRefused):
     """The disk kept the file because another program has it open."""
 
@@ -112,8 +116,11 @@ class HeldOpen(RemovalRefused):
 class Remover(Protocol):
     """The removal seam, as this slice needs it, refusing with this module's exceptions.
 
-    `location_id` takes one copy and keeps the asset; without it every copy goes.
+    `location_id` takes one copy and keeps the asset; without it every copy goes. `is_there` is
+    whether a file is on the disk now, as Sift knew it.
     """
+
+    async def is_there(self, asset_id: str) -> bool: ...
 
     async def remove(
         self,
@@ -522,7 +529,8 @@ class DedupService(CarryingMixin):
 
         It takes a `Group` from `groups`, so a request cannot name files to delete together. A
         deleted file takes its pairs with it; one the disk keeps stays a question. The route checks
-        that this user may see every file.
+        that this user may see every file. The file to keep is looked for on the disk before each
+        delete, and nothing goes while it is not there.
         """
         if keep not in group.ids:
             raise NotFound("That file isn't part of this group.")
@@ -532,6 +540,9 @@ class DedupService(CarryingMixin):
                 "That chain is too long to decide in one go. Open the chain and choose which files to delete."
             )
 
+        if not await self._remover.is_there(keep):
+            raise KeptNotThere("The file to keep isn't on your disk now, so nothing was deleted.")
+
         names = await self._names_of(group.ids)
         removed: list[str] = []
         refused: list[str] = []
@@ -539,6 +550,8 @@ class DedupService(CarryingMixin):
             if one == keep:
                 continue
             try:
+                if (removed or refused) and not await self._remover.is_there(keep):
+                    raise KeptNotThere("The file to keep left the disk.")
                 await self._remover.remove(one, mode="disk", actor=actor)
             except DedupError:
                 # One file the disk keeps does not stop the rest or lose their receipt.

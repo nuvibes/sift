@@ -17,7 +17,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -189,6 +189,21 @@ def _another_near_duplicate(client: TestClient) -> tuple[str, str]:
         ],
     )
     return first, second
+
+
+def put_on_disk(client: TestClient, folder: Path) -> Callable[[], set[str]]:
+    """The seeded files as real ones, each library folder in one of its own, so a request that is
+    refused had something to delete. Answers what is on the disk when asked."""
+    for name, files in (("Videos", ("first", "second")), ("More", ("third", "fourth"))):
+        root = folder / name
+        root.mkdir()
+        for file in files:
+            (root / f"{file}.jpg").write_bytes(b"x" * 1000)
+        write(
+            db_path(client),
+            [("UPDATE library_roots SET abs_path = ? WHERE name = ?", (str(root), name))],
+        )
+    return lambda: {one.stem for one in folder.rglob("*.jpg")}
 
 
 def measure_assets(client: TestClient, sizes: dict[str, tuple[int, int, int]]) -> None:
@@ -442,13 +457,16 @@ def test_a_group_holding_a_file_shown_as_a_locked_placeholder_carries_no_keeper(
     assert hidden["size_bytes"] is None
 
 
-def test_a_group_holding_a_placeholder_cannot_be_settled_either(client: TestClient) -> None:
+def test_a_group_holding_a_placeholder_cannot_be_settled_either(
+    client: TestClient, tmp_path: Path
+) -> None:
     """Withholding the keeper is not enough on its own: a request can name one anyway.
 
     So the write applies the same rule the read does. Without it, the one file somebody may not look
     at is deletable by anybody who knows its id.
     """
     first, second = seed_near_duplicate(client)
+    on_disk = put_on_disk(client, tmp_path)
     sign_in(client, "admin")
     scan(client)
     set_setting(client, "vault.concealment", "placeholder")
@@ -468,6 +486,31 @@ def test_a_group_holding_a_placeholder_cannot_be_settled_either(client: TestClie
         "decision_ids": [],
     }
     assert len(client.get("/api/dedup/groups").json()["groups"]) == 1
+    assert on_disk() == {"first", "second", "third", "fourth"}
+
+
+def test_a_group_with_a_file_in_a_locked_hidden_is_left_alone_and_the_other_group_goes(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Whichever of the two is hidden: the one to keep, or the one that would go."""
+    first, second = seed_near_duplicate(client)
+    third, fourth = _another_near_duplicate(client)
+    on_disk = put_on_disk(client, tmp_path)
+    sign_in(client, "admin")
+    scan(client)
+    hide_for_caller(client, "asset", first)
+
+    def confirm(*groups: tuple[str, str]) -> tuple[int, int]:
+        """Each group as the file to keep and the one to go."""
+        named = [{"ids": [keep, goes], "keep": keep} for keep, goes in groups]
+        done = client.post("/api/dedup/groups/confirm", json={"groups": named}).json()
+        return done["removed"], done["unknown"]
+
+    assert confirm((first, second)) == (0, 1)
+    assert confirm((second, first)) == (0, 1)
+    assert on_disk() == {"first", "second", "third", "fourth"}
+    assert confirm((second, first), (third, fourth)) == (1, 1)
+    assert on_disk() == {"first", "second", "third"}
 
 
 def test_a_vaulted_near_duplicate_is_absent_from_the_queue_while_the_vault_is_shut(
@@ -810,7 +853,7 @@ def test_the_decision_a_dismissal_answers_with_is_the_one_history_undoes(
 
 
 def test_a_set_of_files_that_is_not_one_of_the_servers_own_groups_is_never_acted_on(
-    client: TestClient,
+    client: TestClient, tmp_path: Path
 ) -> None:
     """The whole of the safety in the two presses, and it has to be tested from outside.
 
@@ -823,6 +866,7 @@ def test_a_set_of_files_that_is_not_one_of_the_servers_own_groups_is_never_acted
     """
     first, second = seed_near_duplicate(client)
     elsewhere, _its_twin = _another_near_duplicate(client)
+    on_disk = put_on_disk(client, tmp_path)
     sign_in(client, "admin")
     scan(client)
 
@@ -844,6 +888,7 @@ def test_a_set_of_files_that_is_not_one_of_the_servers_own_groups_is_never_acted
         "decision_ids": [],
     }
     # And both real groups are untouched.
+    assert on_disk() == {"first", "second", "third", "fourth"}
     assert len(client.get("/api/dedup/groups").json()["groups"]) == 2
 
 
@@ -867,7 +912,9 @@ def test_a_keeper_that_is_not_in_the_group_settles_nothing(client: TestClient) -
     assert len(client.get("/api/dedup/groups").json()["groups"]) == 1
 
 
-def test_confirming_a_real_group_settles_it_and_says_what_went(client: TestClient) -> None:
+def test_confirming_a_real_group_settles_it_and_says_what_went(
+    client: TestClient, tmp_path: Path
+) -> None:
     """THE POSITIVE CONTROL for the two tests above.
 
     Both of those assert that a request is REFUSED, and a route that refused everything would
@@ -880,20 +927,19 @@ def test_confirming_a_real_group_settles_it_and_says_what_went(client: TestClien
 
     (group,) = client.get("/api/dedup/groups").json()["groups"]
     ids = [one["id"] for one in group["files"]]
-    response = client.post(
-        "/api/dedup/groups/confirm",
-        json={"groups": [{"ids": ids, "keep": first}]},
-    )
+    body = {"groups": [{"ids": ids, "keep": first}]}
+    # The file to keep isn't on the disk, so the group is left alone and counted.
+    missing = client.post("/api/dedup/groups/confirm", json=body).json()
+    assert (missing["settled"], missing["removed"], missing["unknown"]) == (0, 0, 1)
+
+    on_disk = put_on_disk(client, tmp_path)
+    response = client.post("/api/dedup/groups/confirm", json=body)
 
     assert response.status_code == 200
     body = response.json()
     assert (body["settled"], body["unknown"]) == (1, 0)
-    # The group WAS acted on, which is all the refusals above cannot show. The copy is reported as
-    # refused rather than removed here because this library is not a folder Sift may write in,
-    # and a refusal is COUNTED rather than fatal, which is the other half worth pinning: one file
-    # that cannot be removed must not abandon the rest of the request.
-    assert (body["removed"], body["refused"]) == (0, 1)
-    assert body["refused_files"] == [second], "and by id, so the screen can name it"
+    assert (body["removed"], body["refused"], body["refused_files"]) == (1, 0, [])
+    assert on_disk() == {"first", "third", "fourth"}
     assert second != first
 
 
@@ -1228,6 +1274,9 @@ class _NeverRemoves:
     it, that is the "Sift never auto-deletes" promise breaking, and it should break loudly here
     rather than be quietly tallied.
     """
+
+    async def is_there(self, asset_id: str) -> bool:
+        raise AssertionError("a scan asked about a file to keep")
 
     async def remove(self, asset_id: str, **kwargs: object) -> None:
         raise AssertionError("a scan asked to remove a file; it must never do that")

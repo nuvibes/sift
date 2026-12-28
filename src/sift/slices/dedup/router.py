@@ -47,6 +47,7 @@ from sift.slices.dedup.service import (
     DedupError,
     DedupService,
     Dials,
+    KeptNotThere,
     NotAllowed,
     NotFound,
     read_dials,
@@ -294,6 +295,10 @@ async def confirm_groups(
             continue
         try:
             done = await service.settle_group(group, keep=keep, actor=admin)
+        except KeptNotThere:
+            # Left alone and said so, with the rest of the page still answered.
+            unknown += 1
+            continue
         except DedupError as error:
             raise _refusal(error) from error
         settled += 1

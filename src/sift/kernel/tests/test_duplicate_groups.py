@@ -108,6 +108,9 @@ class _Deleter:
     def __init__(self, database: Database) -> None:
         self._db = database
 
+    async def is_there(self, asset_id: str) -> bool:
+        return True
+
     async def remove(
         self,
         asset_id: str,

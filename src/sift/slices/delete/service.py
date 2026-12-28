@@ -12,12 +12,14 @@ import asyncio
 import contextlib
 import json
 import os
+import stat
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Final, Literal, cast
 
+from sift.kernel import lanes
 from sift.kernel.access import ObjectType, Repository, Viewer
 from sift.kernel.access.job_lines import held_among
 from sift.kernel.audience import EVERY_ADMIN
@@ -42,7 +44,7 @@ from sift.kernel.library_write import (
     require_root,
 )
 from sift.kernel.log import get_logger
-from sift.kernel.paths import confine
+from sift.kernel.paths import PathEscape, confine
 from sift.kernel.reach import (
     OUT_OF_REACH,
     OUT_OF_REACH_MANY,
@@ -281,6 +283,22 @@ class Deleter:
             await self._record_deletions(
                 actor, [(asset_id, name)], was_on, removed_from=mode, archived=archived
             )
+
+    async def is_there(self, asset_id: str) -> bool:
+        """Whether a copy of this file is on the disk now, of the size Sift knew: what a delete of
+        others in its favour asks first. A storage that does not answer is a no."""
+        for one in await self._content.locations(asset_id):
+            if one.status != LocationStatus.PRESENT:
+                continue
+            try:
+                path = await self._content.container_path_of(one)
+                found = await lanes.read(path, partial(os.stat, path))
+            except (PathEscape, LookupError, OSError, lanes.StoppedAnswering):
+                continue
+            whole = one.inside_an_archive or one.size_bytes in (None, found.st_size)
+            if stat.S_ISREG(found.st_mode) and whole:
+                return True
+        return False
 
     async def held_among(self, asset_ids: Sequence[str]) -> dict[str, int]:
         """How many of these files each person's Hidden holds."""

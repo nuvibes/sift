@@ -356,6 +356,9 @@ class _Deletes:
         self._db = database
         self.removed: list[str] = []
 
+    async def is_there(self, asset_id: str) -> bool:
+        return True
+
     async def remove(self, asset_id: str, **kwargs: object) -> None:
         async with self._db.write() as connection:
             await connection.execute("DELETE FROM assets WHERE id = ?", (asset_id,))

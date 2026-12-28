@@ -651,6 +651,9 @@ async def test_a_copy_the_remover_refuses_stays_with_the_reason(
     reason: str,
 ) -> None:
     class Refusing:
+        async def is_there(self, asset_id: str) -> bool:
+            return True
+
         async def remove(self, asset_id: str, **_: Any) -> None:
             raise raised
 

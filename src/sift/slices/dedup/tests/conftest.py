@@ -68,6 +68,9 @@ class Recorder:
 
     asked: list[Asked] = field(default_factory=list)
 
+    async def is_there(self, asset_id: str) -> bool:
+        return True
+
     async def remove(
         self,
         asset_id: str,

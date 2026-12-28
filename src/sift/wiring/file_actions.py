@@ -241,6 +241,9 @@ class _RemovalSeam:
     def __init__(self, deleter: delete.Deleter) -> None:
         self._deleter = deleter
 
+    async def is_there(self, asset_id: str) -> bool:
+        return await self._deleter.is_there(asset_id)
+
     async def remove(
         self,
         asset_id: str,

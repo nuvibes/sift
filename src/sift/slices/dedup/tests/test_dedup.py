@@ -4,6 +4,7 @@ with exact and near duplicates leaves every real file on disk."""
 
 from __future__ import annotations
 
+import errno
 from pathlib import Path
 from typing import Any
 
@@ -24,12 +25,15 @@ from sift.slices.dedup.service import (
     DedupError,
     DedupService,
     Dials,
+    KeptNotThere,
     NotAllowed,
     NotFound,
     duration_gap_from,
     level_from,
 )
 from sift.slices.dedup.tests.conftest import Library, Recorder
+from sift.slices.delete import service as delete_service
+from sift.wiring import file_actions
 
 pytestmark = pytest.mark.integration
 
@@ -423,6 +427,9 @@ class _Refuses:
         self._error = error
         self.asked = 0
 
+    async def is_there(self, asset_id: str) -> bool:
+        return True
+
     async def remove(self, asset_id: str, **kwargs: object) -> None:
         self.asked += 1
         raise self._error
@@ -563,6 +570,99 @@ async def test_confirming_a_group_really_takes_the_other_file_off_the_disk(
     )
     # And the group is gone from the queue because its row went with the file: nothing settled it.
     assert await real_service.groups(dials()) == []
+
+
+async def test_nothing_is_deleted_while_the_file_to_keep_is_not_on_the_disk(
+    temp_db: Database, real_service: DedupService, managed: Library, add_file: Any
+) -> None:
+    """Moved or deleted outside Sift since the last scan, or cut short: the others are then the
+    only copies there are."""
+    keeper = await add_file(managed, "keep.jpg", "accepted.jpg")
+    extra = await add_file(managed, "drop.png", "accepted.png")
+    await set_fingerprint(temp_db, keeper.asset.id, _PHASH)
+    await set_fingerprint(temp_db, extra.asset.id, _NEAR)
+    await real_service.scan()
+    (group,) = await real_service.groups(dials())
+    admin = await _an_admin(temp_db)
+    kept = managed.path / "keep.jpg"
+    whole = kept.read_bytes()
+
+    kept.write_bytes(whole[:10])
+    with pytest.raises(KeptNotThere):
+        await real_service.settle_group(group, keep=keeper.asset.id, actor=admin)
+    kept.unlink()
+    with pytest.raises(KeptNotThere):
+        await real_service.settle_group(group, keep=keeper.asset.id, actor=admin)
+    assert files_under(managed.path) == {Path("drop.png")}
+    assert await real_service.groups(dials()) == [group]
+
+    # Back where it was, the same press goes through.
+    kept.write_bytes(whole)
+    done = await real_service.settle_group(group, keep=keeper.asset.id, actor=admin)
+    assert done.removed == (extra.asset.id,)
+    assert files_under(managed.path) == {Path("keep.jpg")}
+
+
+async def test_a_file_another_program_holds_open_stays_and_the_others_go(
+    temp_db: Database,
+    reads: DuplicateReads,
+    deleter: Any,
+    managed: Library,
+    add_file: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ids = {}
+    for name, source, value in (
+        ("one.jpg", "accepted.jpg", _PHASH),
+        ("two.png", "accepted.png", _NEAR),
+        ("three.webp", "accepted.webp", "0f0f0f0f0f0f0f0d"),
+    ):
+        added = await add_file(managed, name, source)
+        await set_fingerprint(temp_db, added.asset.id, value)
+        ids[name] = added.asset.id
+    service = DedupService(temp_db, reads, file_actions._RemovalSeam(deleter))
+    await service.scan()
+    (group,) = await service.groups(dials())
+    unlink = delete_service._unlink
+
+    def held(path: Path) -> None:
+        if path.name == "two.png":
+            raise OSError(errno.EBUSY, "in use", str(path))
+        unlink(path)
+
+    monkeypatch.setattr(delete_service, "_unlink", held)
+    done = await service.settle_group(group, keep=ids["one.jpg"], actor=await _an_admin(temp_db))
+
+    assert (done.removed, done.refused) == ((ids["three.webp"],), (ids["two.png"],))
+    assert files_under(managed.path) == {Path("one.jpg"), Path("two.png")}
+
+
+async def test_the_rest_stay_once_the_file_to_keep_leaves_the_disk_part_way(
+    temp_db: Database, reads: DuplicateReads, managed: Library, add_file: Any
+) -> None:
+    class Leaves(Recorder):
+        async def is_there(self, asset_id: str) -> bool:
+            return not self.asked
+
+    ids = []
+    for name, source, value in (
+        ("one.jpg", "accepted.jpg", _PHASH),
+        ("two.png", "accepted.png", _NEAR),
+        ("three.webp", "accepted.webp", "0f0f0f0f0f0f0f0d"),
+    ):
+        added = await add_file(managed, name, source)
+        await set_fingerprint(temp_db, added.asset.id, value)
+        ids.append(added.asset.id)
+    remover = Leaves()
+    service = DedupService(temp_db, reads, remover)
+    await service.scan()
+    (group,) = await service.groups(dials())
+    keep, first, second = group.ids
+
+    done = await service.settle_group(group, keep=keep, actor=await _an_admin(temp_db))
+
+    assert [one.asset_id for one in remover.asked] == [first]
+    assert (done.removed, done.refused) == ((first,), (second,))
 
 
 async def test_a_scan_writes_nothing_to_the_assets_it_reads(
