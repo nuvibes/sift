@@ -19,6 +19,7 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import BACKGROUND_PRIORITY
 from sift.kernel.messages import Kind, Stored, Thing
 from sift.kernel.tests.test_main_wiring import (
+    _SWITCHED,
     _capture_settings_reaction,
     _CatchUpContent,
     _ChosenShape,
@@ -304,6 +305,19 @@ async def test_a_run_after_a_scan_removes_extra_copies_only_in_a_mode_that_is_on
 
     refused = await queue.switchboard.refusal(dedup.EXTRA_COPIES)
     assert (refused is None) is on
+
+
+@pytest.mark.parametrize(("job_type", "key"), _SWITCHED)
+async def test_each_whole_library_pass_follows_its_own_setting_and_no_other(
+    job_type: str, key: str
+) -> None:
+    queue = _QueueWithABoard()
+    hub = _Hub(**{one: one != key for _job_type, one in _SWITCHED})
+    imports._declare_switches(queue, hub)  # type: ignore[arg-type]
+
+    assert await queue.switchboard.refusal(job_type) is not None
+    hub.answers = {one: one == key for _job_type, one in _SWITCHED}
+    assert await queue.switchboard.refusal(job_type) is None
 
 
 async def test_an_undo_lets_the_copies_back_and_scans_each_library_folder_for_its_own(

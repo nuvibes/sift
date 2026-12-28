@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 # For its side effect: registering the table the ledger is written to.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
+from sift.kernel.access.history_person import history_of_person
 from sift.kernel.config import Settings, get_settings
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
@@ -182,6 +183,25 @@ async def test_the_line_says_one_face(
     )
 
 
+async def test_a_no_to_a_face_nobody_named_is_one_line_on_the_persons_history(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+    ledger: WorkbenchStore,
+) -> None:
+    person = await make_person(temp_db, SOMEBODY)
+    _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
+
+    done = await service.refuse_face(admin, faces[0], person)
+
+    thread = await history_of_person(temp_db, admin, person)
+    said = [(one.receipt, one.what) for one in thread if one.receipt or one.kind == "rejected"]
+    assert said == [(done.decision_id, f"You said 1 face is not {SOMEBODY}")]
+
+
 async def test_undo_makes_a_confirmed_face_confirmed_again(
     service: FaceService,
     store: Store,
@@ -236,6 +256,7 @@ async def test_undo_puts_back_when_the_face_was_named(
     assert await _named_when(store, faces[0]) == [at]
 
 
+@pytest.mark.parametrize("at", [1_000, None])
 async def test_undo_of_a_run_or_an_agreement_puts_back_when_each_face_was_named(
     service: FaceService,
     store: Store,
@@ -244,27 +265,28 @@ async def test_undo_of_a_run_or_an_agreement_puts_back_when_each_face_was_named(
     settings: Settings,
     admin: Viewer,  # noqa: F811
     ledger: WorkbenchStore,
+    at: int | None,
 ) -> None:
     person = await make_person(temp_db, SOMEBODY)
     _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.8), 2, settings)
     for face in faces:
         await store.attribute(face, person, confidence=0.7, attribution=Attribution.MATCHED)
-    await _named_long_ago(temp_db, *faces)
+    await _named_long_ago(temp_db, *faces, at=at)
 
     refused = await reject_named(service, admin, person)
     assert await _undo(service, ledger, admin, refused.decision_id) is True
-    assert await _named_when(store, *faces) == [1_000, 1_000]
+    assert await _named_when(store, *faces) == [at, at]
 
     _agreed, _pictures, receipt = await service.confirm_matches(admin, person)
-    assert await _named_when(store, *faces) != [1_000, 1_000]
+    assert await _named_when(store, *faces) != [at, at]
     assert await _undo(service, ledger, admin, receipt) is True
-    assert await _named_when(store, *faces) == [1_000, 1_000]
+    assert await _named_when(store, *faces) == [at, at]
 
     # One face at a time gathers its own time.
     await service.confirm(faces[0], person, viewer=admin)
     [line], _total = await ledger.recent(limit=1, offset=0)
     assert await _undo(service, ledger, admin, line.id) is True
-    assert await _named_when(store, *faces) == [1_000, 1_000]
+    assert await _named_when(store, *faces) == [at, at]
 
 
 async def test_undo_of_a_receipt_without_the_time_names_the_face_now(

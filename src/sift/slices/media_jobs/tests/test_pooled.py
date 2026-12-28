@@ -399,6 +399,30 @@ def test_a_pass_whose_files_wait_for_its_carrier_is_priced_at_the_carriers_item(
     # A type with a price of its own keeps it.
     own = {**prices, ("face_scan", ANY_KIND): 4.0}
     assert ("face_scan", "image") not in pooled._carried_prices(own, {Family.IDENTIFY: row}, work)
+    # Not while the carrier has work going, which is what makes the files waiting.
+    going = {**work, "identify_file": KindOfWork(done=0, outstanding=2, failed=0)}
+    found = pooled._carried_prices(own, {Family.IDENTIFY: row}, going)
+    assert found[("face_scan", "image")] == found[("watermark_read", "image")] == 0.75
+
+
+def test_a_run_costs_a_carriers_item_for_each_file_of_the_type_most_files_lack(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A hundred files lack their faces and a quarter of them the watermark read too: the run
+    reads a hundred files, so the two types together cost a hundred of its items."""
+    monkeypatch.setattr(pooled, "registered_product_carriers", lambda: frozenset({"identify_file"}))
+    row = _row("Identify", ["identify_file", "face_scan", "watermark_read"], 125)
+    files = {"face_scan": 100, "watermark_read": 25}
+    work = {
+        "identify_file": KindOfWork(done=0, outstanding=2, failed=0),
+        **{one: KindOfWork(done=0, outstanding=0, failed=0, waiting=n) for one, n in files.items()},
+    }
+    prices = {("identify_file", "image"): 1.5}
+
+    found = pooled._carried_prices(prices, {Family.IDENTIFY: row}, work)
+
+    whole = sum(n * found[(one, "image")] for one, n in files.items())
+    assert whole == pytest.approx(100 * 1.5)
 
 
 async def test_a_type_of_a_few_files_costs_what_its_first_did_else_its_pass_s_dearest(

@@ -19,7 +19,7 @@ from fastapi import FastAPI
 from sift.kernel import attention, media, wiring
 from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Lack
-from sift.kernel.jobs import BACKGROUND_PRIORITY
+from sift.kernel.jobs import BACKGROUND_PRIORITY, JobQueue, register_handler
 from sift.kernel.jobs.switchboard import Readiness
 from sift.kernel.jobs.work_ahead import Split
 from sift.kernel.ledger import Actor
@@ -767,6 +767,31 @@ async def test_the_first_benchmark_reads_the_application_only_when_it_runs(
     wiring.provide(app, wiring.ON_SETTINGS_CHANGED, react)
     await handed["notify"]({"pool.size"})
     assert told == [{"pool.size"}]
+
+
+@pytest.mark.integration
+async def test_work_queued_while_the_benchmark_runs_is_not_started_beside_it(
+    job_queue: JobQueue, clean_handlers: None
+) -> None:
+    """The benchmark measures this device, so work arriving meanwhile would make it look slower."""
+    from sift.wiring import machine
+
+    async def nothing(_context: object) -> None:
+        return None
+
+    app = FastAPI()
+    wiring.provide(app, performance.SELF_TEST_RUNNER, cast(Any, object()))
+    store = cast(Any, SimpleNamespace(library=None))
+    workbench = cast(Any, SimpleNamespace(register_reverser=lambda _reverser: None))
+    machine.build_benchmark(app, store, job_queue, cast(Any, object()), workbench)
+    register_handler("ordinary", nothing, name="Doing something ordinary")
+
+    benchmark = await job_queue.enqueue(performance.BENCHMARK, {})
+    running = await job_queue.claim("worker-one")
+    assert running is not None and running.id == benchmark
+    await job_queue.enqueue("ordinary", {})
+
+    assert await job_queue.claim("worker-two") is None
 
 
 async def test_the_self_test_reads_the_machine_only_when_it_runs(

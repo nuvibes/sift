@@ -127,6 +127,9 @@ def test_an_alias_is_read_from_the_clause_that_names_it(tmp_path: Path) -> None:
         " (SELECT 1 FROM viewer_assets v WHERE v.seen > 1)"
     )
     assert _scanned(path, walked, ("[1]",)) == ["viewer_assets"]
+    # The newest of a table is read from its end with no walk; the walk is the function's.
+    newest = "SELECT v.value, (SELECT MAX(v.user_id) FROM viewer_assets v) FROM json_each(?) AS v"
+    assert _scanned(path, newest, ("[1]",)) == []
     comma = "SELECT g.key, v.value FROM json_each(?) g, json_each(g.value) v"
     assert _scanned(path, comma, ("[[1]]",)) == []
     # One alias for two tables: either may be the one walked.

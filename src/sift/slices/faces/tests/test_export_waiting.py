@@ -197,6 +197,28 @@ def test_the_request_takes_exactly_the_people_and_the_entries_it_names(
     assert set(_rows(_export(client))) == {"Imre Vasquez", "Neve Arbor", "Wren Halloway"}
 
 
+def test_a_picked_person_deleted_since_is_left_out_and_the_rest_still_go(
+    client: TestClient,
+) -> None:
+    turn_on(client)
+    sign_in(client, "admin")
+    write(
+        db_path(client),
+        [
+            *_person("p1", "Imre Vasquez", ("a",)),
+            *_person("p2", "Esme Wrenfield", ("b",)),
+            ("DELETE FROM people WHERE id = ?", ("p2",)),
+        ],
+    )
+
+    assert set(_rows(_export(client, person_ids=["p1", "p2"]))) == {"Imre Vasquez"}
+    alone = client.post(
+        "/api/faces/packs/export", json={"name": "north library", "person_ids": ["p2"]}
+    )
+    assert alone.status_code == 409
+    assert "No person in your library" in alone.json()["detail"]
+
+
 def test_a_person_kept_local_never_leaves_in_a_file_nor_does_their_name(
     client: TestClient,
 ) -> None:

@@ -6,7 +6,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
+from PIL import Image
 
 # A fingerprint write records an event through the ledger door, and the door writes into the
 # workbench's own table, so a database built without that component has nowhere to put it.
@@ -384,6 +386,64 @@ async def test_the_sheet_is_tiled_on_the_grid_the_row_records(
     )
     assert sheet.width == columns * tuning.SPRITE_TILE_WIDTH, "the sheet is not the stored grid"
     assert rows > 1, "the fixture stopped being able to show this"
+
+
+def _cells(sheet: Path, count: int) -> list[Any]:
+    """The sheet's first `count` pictures, as a scrubber cuts them out of it."""
+    columns, rows = ffmpeg.sprite_grid(count)
+    with Image.open(sheet) as drawn:
+        pixels = np.asarray(drawn.convert("RGB"), dtype=np.int16)
+    height, width = pixels.shape[0] // rows, pixels.shape[1] // columns
+    return [
+        pixels[row * height : (row + 1) * height, column * width : (column + 1) * width]
+        for row, column in (divmod(position, columns) for position in range(count))
+    ]
+
+
+async def test_every_moment_after_an_unreadable_one_still_shows_its_own_picture(
+    ingested_video: Ingested,
+    content_store: ContentStore,
+    context_for: Context,
+    settings: Settings,
+    hardware: HardwareReport,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The moment that cannot be read shows the picture nearest it, and no other moment moves."""
+    asset_id = ingested_video.asset.id
+    moments = sampler.sprite_frames(VIDEO_SECONDS * 1000)
+
+    async def strip() -> list[Any]:
+        await jobs.sprite(
+            await context_for("sprite", {"asset_id": asset_id}),
+            settings=settings,
+            hardware=hardware,
+        )
+        [row] = [
+            one
+            for one in await content_store.derivatives(asset_id)
+            if one.kind is DerivativeKind.SPRITE
+        ]
+        return _cells(settings.cache_dir / row.rel_cache_path, len(moments))
+
+    await jobs.probe(
+        await context_for("probe", {"asset_id": asset_id}), settings=settings, hardware=hardware
+    )
+    whole = await strip()
+    real_run = media.run
+
+    async def refuses_the_third(argv: list[str], **kwargs: Any) -> bytes:
+        if argv.count("-i") > 1 or media.seconds(moments[2]) in argv:
+            raise ffmpeg.FFmpegError("ffmpeg failed: there is no frame at that moment")
+        return await real_run(argv, **kwargs)
+
+    monkeypatch.setattr(media, "run", refuses_the_third)
+    gapped = await strip()
+
+    shown = [
+        min(range(len(whole)), key=lambda at: float(np.abs(cell - whole[at]).mean()))
+        for cell in gapped
+    ]
+    assert shown == [0, 1, 1, *range(3, len(moments))]
 
 
 # --- one decode for the strip and the fingerprints ------------------------------------------------

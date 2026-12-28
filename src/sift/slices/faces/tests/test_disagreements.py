@@ -556,13 +556,15 @@ async def test_a_cards_best_reads_on_past_a_first_page_kept_from_this_viewer(
     admin: Viewer,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A card whose surest faces are all on files kept from this viewer reads on to the first it
-    may see, and says nothing where it may see none."""
+    """A card whose surest faces are all on files kept from this viewer reads on to the first match
+    it may see, never a face somebody confirmed, and says nothing where it may see none."""
     monkeypatch.setattr(service_identified, "_SUREST_STEP", 1)
     hidden, track = await _filed(library, service, WREN, None)
     await store.attribute(track, WREN, confidence=0.9, attribution=Attribution.MATCHED)
     _shown, track = await _filed(library, service, WREN, None)
     await store.attribute(track, WREN, confidence=0.7, attribution=Attribution.MATCHED)
+    _agreed, track = await _filed(library, service, WREN, None)
+    await store.attribute(track, WREN, confidence=1.0, attribution=Attribution.CONFIRMED)
     lone, track = await _filed(library, service, RASHA, None)
     await store.attribute(track, RASHA, confidence=0.8, attribution=Attribution.MATCHED)
     for asset in (hidden, lone):

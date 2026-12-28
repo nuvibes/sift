@@ -1885,6 +1885,8 @@ async def test_the_loops_failure_handler_hands_a_closed_listener_to_the_listener
 
     monkeypatch.setattr(listener, "accept_failed", hears)
     loop = asyncio.get_running_loop()
+    reported: list[dict[str, object]] = []
+    monkeypatch.setattr(loop, "default_exception_handler", reported.append)
     before = loop.get_exception_handler()
     try:
         lifespan_module._quieten_a_reset_at_teardown()
@@ -1892,6 +1894,7 @@ async def test_the_loops_failure_handler_hands_a_closed_listener_to_the_listener
             {"message": listener.ACCEPT_FAILED, "exception": OSError(64, "gone")}
         )
         assert heard == [listener.ACCEPT_FAILED]
+        assert reported == [], "a listener already dealt with was reported as a fault"
     finally:
         loop.set_exception_handler(before)
 

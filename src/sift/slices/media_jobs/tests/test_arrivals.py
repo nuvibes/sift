@@ -176,10 +176,13 @@ async def test_a_pass_nobody_runs_and_a_run_of_its_task_price_everything_waiting
     idle = await _identify(book, 2727, 0, **split)
     pressed = await _identify(book, 2727, 24, presses={Family.IDENTIFY: Presses(live=3)}, **split)
     running = await _identify(book, 2727, 24, queue=object(), live=carried, **split)
+    # A run somebody pressed, going beside the library's own work.
+    beside = Presses(live=3, library=21)
+    both = await _identify(book, 2727, 24, presses={Family.IDENTIFY: beside}, **split)
 
-    for row in (idle, pressed, running):
+    for row in (idle, pressed, running, both):
         assert row.for_task is None and row.time_unknown is None
-    assert idle.quick_seconds == int(2727 * 0.2)
+    assert idle.quick_seconds == both.quick_seconds == int(2727 * 0.2)
 
 
 async def test_a_pass_says_how_many_of_its_waiting_files_nothing_will_start(

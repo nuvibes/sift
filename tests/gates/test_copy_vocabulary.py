@@ -382,11 +382,19 @@ def _truncated_message() -> str:
     return "The download was incomplete. Try again; it usually works the second time."
 def _where() -> str:
     return "Open Settings > Folders and add the folder again."
+def _add() -> None:
+    raise HTTPException(409, "The folder is gone; add it again.")
+WHERE = "in Settings > Folders"
 QUERY = "SELECT a FROM b; DELETE FROM c"
 """
-    texts = {one.text for one in server_copy.copy_in(source, "src/sift/x.py")}
+    found = server_copy.copy_in(source, "src/sift/x.py")
+    texts = {one.text for one in found}
     assert "The download was incomplete. Try again; it usually works the second time." in texts
     assert "Open Settings > Folders and add the folder again." in texts
+    # Each under the rule for where it stands, which the checks of refusals and names read by.
+    read_as = {(one.via, one.text) for one in found}
+    assert ("refusal:HTTPException", "The folder is gone; add it again.") in read_as
+    assert ("assign:WHERE", "in Settings > Folders") in read_as
     assert not any(text.startswith("SELECT") for text in texts)
 
 

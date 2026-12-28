@@ -128,6 +128,16 @@ async def decide(recorder, connection, n):
     assert server_copy.history_copy_in(writer.replace("record_on", "other"), "src/x.py") == []
 
 
+def test_a_retired_word_alone_in_lower_case_is_found_in_a_line() -> None:
+    module = """
+def line(by):
+    return said(by, "cancelled")
+"""
+    copy = server_copy.history_copy_in(module, server_copy.HISTORY_MODULES[0])
+    found = [word for one in copy for word, _instead in history_ratchets.history_words_in(one.text)]
+    assert found == ["cancelled"]
+
+
 def test_an_insights_statement_is_read_as_history_whatever_its_shape() -> None:
     """The statement module and the recaps' cards are History modules; a module outside the list is
     not."""

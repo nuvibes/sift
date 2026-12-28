@@ -4,10 +4,13 @@ take the plans that keep them a page's work on a large library."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from sift.kernel.content import backlog
 from sift.kernel.db import Connection, Database
+from sift.kernel.sql_splice import splice
 from sift.slices.faces import schema as faces_schema
 from sift.slices.faces import schema_kept, store_kept, store_showing_others, tuning
 
@@ -17,6 +20,8 @@ _KEPT = (
     "SELECT asset_id, person_id, source, waits FROM face_disagreements ORDER BY asset_id, person_id"
 )
 _MOVED = "SELECT moved FROM face_near_state WHERE id = 1"
+#: What version 47's step creates, by kind and name.
+_CREATED_47 = re.findall(r"CREATE (\w+) IF NOT EXISTS (\w+)", "\n".join(schema_kept.KEPT_47))
 
 
 async def _library(connection: Connection) -> None:
@@ -140,16 +145,23 @@ async def test_the_kept_disagreements_follow_every_write(temp_db: Database) -> N
 async def test_a_library_at_version_46_gets_the_disagreements_worked_out(
     temp_db: Database,
 ) -> None:
-    """The step fills the rows from what is there, and a second boot changes nothing."""
+    """The step creates what is kept and fills it from what is there, and a second boot changes
+    nothing."""
     async with temp_db.write() as connection:
         await _library(connection)
         await _face(connection, "t1", "a1", "him", "matched")
         await connection.execute(
             "INSERT INTO asset_people (asset_id, person_id, source) VALUES ('a1', 'her', 'folder')"
         )
-        await connection.execute("DELETE FROM face_disagreements")
+        for kind in ("TRIGGER", "INDEX", "TABLE"):
+            for name in [name for one, name in _CREATED_47 if one == kind]:
+                await connection.execute(
+                    # nosemgrep: sift-no-string-built-sql (module constants)
+                    splice("DROP {{KIND}} IF EXISTS {{NAME}}", KIND=kind, NAME=name)
+                )
         await faces_schema.initialize(connection, on_disk=46)
         assert len(await _agree(connection)) == 1
+        assert await _moved(connection) > 0
         await faces_schema.initialize(connection, on_disk=47)
         assert len(await _agree(connection)) == 1
 
