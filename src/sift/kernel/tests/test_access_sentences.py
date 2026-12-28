@@ -609,6 +609,16 @@ def test_a_folder_a_scan_finds_elsewhere_is_said_as_found_not_moved_by_sift() ->
         payload=payload,
     )
     assert on_page.what == said_as
+    many = say.feed_folded(
+        "moved",
+        by="Sift",
+        task="folder",
+        acts=901,
+        subjects=(("folder", folder),),
+        subject_counts={"folder": 901},
+        payload=payload,
+    )
+    assert many.what == "Sift found 901 folders moved or renamed outside Sift"
     by_hand = say.feed_line("moved", by="You", subjects=(("folder", folder),), payload=payload)
     assert by_hand.what == "You moved the folder clips/winter"
 

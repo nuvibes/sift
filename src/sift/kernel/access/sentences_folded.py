@@ -8,12 +8,12 @@ from functools import partial
 
 from sift.kernel.access.sentences_edited import _value_said, passes_of, setting_changed
 from sift.kernel.access.sentences_feed import (
-    _TASK_SAID_BY_THE_ACT,
     FEED,
     MACHINE_ACTS,
     NO_TAIL_INTO,
     TASK_TAIL,
     _template,
+    act_says_its_task,
     machine_line,
 )
 from sift.kernel.access.sentences_gone import (
@@ -300,7 +300,7 @@ def _tailed(
     return (
         by == SIFT
         and task is not None
-        and verb not in _TASK_SAID_BY_THE_ACT
+        and not act_says_its_task(verb, object_kind)
         and not recognized
         and (task, object_kind) not in NO_TAIL_INTO
     )

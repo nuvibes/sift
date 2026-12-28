@@ -252,6 +252,12 @@ _SHARED_WITH_THE_SUBJECT: Mapping[str, str] = {
 }
 
 
+def act_says_its_task(verb: str, object_kind: str | None) -> bool:
+    """Whether the act's own words say which task did it, on one line and on a folded one alike. A
+    folder the scan found elsewhere was not moved for its name."""
+    return verb in _TASK_SAID_BY_THE_ACT or (verb == "moved" and object_kind is None)
+
+
 def _with_task(
     line: Line,
     by: str | None,
@@ -263,11 +269,9 @@ def _with_task(
 ) -> Line:
     """A line Sift wrote, with the task that wrote it said at the back where the act does not; a
     stash-box's answer named by its box where the payload carries it (`ANSWER_OF`)."""
-    if by != SIFT or task is None or verb in _TASK_SAID_BY_THE_ACT:
+    if by != SIFT or task is None or act_says_its_task(verb, object_kind):
         return line
     if (task, object_kind) in NO_TAIL_INTO:
-        return line
-    if verb == "moved" and object_kind is None:
         return line
     box = from_answer_of((payload or {}).get(ANSWER_OF)) if task == VIA_STASH else None
     return said(line, box or TASK_TAIL.get(task, ""))
