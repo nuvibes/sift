@@ -89,6 +89,7 @@ describe('every page that hosts the asset grid gives it a column to size against
 
 /* Which screens offer Pin: a ledger, so a change is a line in a diff. */
 const CURATES = [
+	'src/routes/collections/[id]/PhoneFiles.svelte',
 	'src/routes/favorites/+page.svelte',
 	'src/routes/hidden/+page.svelte',
 	'src/routes/loops/+page.svelte',

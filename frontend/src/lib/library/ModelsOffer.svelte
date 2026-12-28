@@ -138,11 +138,11 @@
 		<!-- A line over a phone's wall, which the whole offer would fill; the same offer is its sheet. -->
 		<div class="line">
 			<Button tone="secondary" trailing="chevron_right" full onclick={() => (open = true)}>
-				{running ? 'Downloading the models' : 'Set up Faces and Smart Search'}
+				{running ? 'Show the model download' : 'Turn on Faces and Smart Search'}
 			</Button>
 		</div>
 		<Drawer side="bottom" label="Models" bind:open>
-			<div class="sheet">{@render whole(offer)}</div>
+			<div class="offer">{@render whole(offer)}</div>
 		</Drawer>
 	{:else}
 		<Panel label="Models">{@render whole(offer)}</Panel>
@@ -213,7 +213,7 @@
 		padding: var(--space-3) var(--page-pad) 0;
 	}
 
-	.sheet {
+	.offer {
 		display: grid;
 		gap: var(--space-3);
 		padding: var(--space-2) var(--page-pad) var(--space-4);

@@ -210,7 +210,7 @@
 			const at = await firstOfLetter('/people', narrowedBy, lettered, letter);
 			paging.goTo(at ?? people.total - 1, people.total);
 		} catch (error) {
-			toasts.show("The people couldn't be loaded.", { tone: 'error', failure: error });
+			toasts.show("The people couldn't be loaded", { tone: 'error', failure: error });
 		}
 	}
 

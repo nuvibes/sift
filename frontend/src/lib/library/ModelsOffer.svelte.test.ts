@@ -240,7 +240,7 @@ it('says on that line that the models are downloading, and keeps the whole offer
 	phoneWidth.yes = true;
 	watch.running = true;
 	await draw({ placed: 'browse' });
-	expect(host.querySelector('.line')?.textContent).toContain('Downloading the models');
+	expect(host.querySelector('.line')?.textContent).toContain('Show the model download');
 	unmount(instance!);
 	host.remove();
 	await draw({ placed: 'settings' });

@@ -13,7 +13,7 @@ interface Listed {
 	offset: number;
 }
 
-export type NameOrder = 'name_az' | 'name_za';
+type NameOrder = 'name_az' | 'name_za';
 
 export function isNameOrder(sort: string): sort is NameOrder {
 	return sort === 'name_az' || sort === 'name_za';

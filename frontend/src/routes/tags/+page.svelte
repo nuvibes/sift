@@ -122,7 +122,7 @@
 			const at = await firstOfLetter('/tags', narrowedBy, lettered, letter);
 			paging.goTo(at ?? tags.total - 1, tags.total);
 		} catch (error) {
-			toasts.show("The tags couldn't be loaded.", { tone: 'error', failure: error });
+			toasts.show("The tags couldn't be loaded", { tone: 'error', failure: error });
 		}
 	}
 

@@ -106,7 +106,6 @@
 		inline-size: var(--touch-target);
 		block-size: var(--touch-target);
 		transform: translateY(-50%);
-		border: 1px solid var(--border);
 		border-radius: var(--radius-full);
 		background: var(--sift-surface-3);
 		color: var(--sift-ink);

@@ -108,7 +108,9 @@
 			onpointercancel={leave}
 		>
 			{#if dragging}
-				<span class="bubble">{counted(position)} of {counted(total)}</span>
+				<span class="bubble">
+					<span class="place">{counted(position)} of {counted(total)}</span>
+				</span>
 			{/if}
 			<span class="grip"><Icon name="drag_indicator" size={20} /></span>
 		</div>
@@ -145,8 +147,6 @@
 		justify-content: center;
 		inline-size: var(--space-8);
 		block-size: var(--space-10);
-		border: 1px solid var(--border);
-		border-inline-end: 0;
 		border-start-start-radius: var(--radius-full);
 		border-end-start-radius: var(--radius-full);
 		background: var(--sift-surface-3);
@@ -163,8 +163,6 @@
 	.bubble {
 		position: absolute;
 		inset-inline-end: calc(100% + var(--space-2));
-		padding: var(--space-2) var(--space-3);
-		border: 1px solid var(--border);
 		border-radius: var(--radius-full);
 		background: var(--sift-surface-3);
 		color: var(--sift-ink);
@@ -172,5 +170,10 @@
 		font: var(--text-data);
 		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
+	}
+
+	.place {
+		display: block;
+		padding: var(--space-2) var(--space-3);
 	}
 </style>

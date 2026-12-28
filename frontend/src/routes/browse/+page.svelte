@@ -198,6 +198,8 @@
 		if (asksOfScan) void taskList.ensure();
 	});
 	const scan = $derived(asksOfScan ? scanSays(taskList.row(SCAN_TASK)) : null);
+	/* The press waits for the answer, so a second scan is never offered in the moment before it. */
+	const scanUnread = $derived(asksOfScan && taskList.view === null && !taskList.failed);
 	/* No folders at all, on an account that could add one. See `AddFolder` above. */
 	const folderless = $derived(!filtered && library.canManage && library.roots.length === 0);
 
@@ -374,9 +376,7 @@
 		emptyAction={held
 			? benchmarkWait
 			: unread
-				? scan
-					? scanGoing
-					: scanNow
+				? scanNow
 				: filtered
 					? clearSearch
 					: folderless
@@ -424,48 +424,48 @@
 	<PerformanceHeld />
 {/snippet}
 
-{#snippet scanGoing()}
-	<p class="scan-note">
-		{scan?.follow}
-		<SettingLink section="tasks">Settings > Tasks and Activity</SettingLink>.
-	</p>
-{/snippet}
-
 {#snippet scanNow()}
-	<div class="scan-now">
-		<SplitButton
-			tone="primary"
-			icon="play_arrow"
-			disabled={momentary(scanning)}
-			aria-busy={scanning}
-			onclick={() => void scanEverything('now')}
-			trailingIcon="schedule"
-			trailingLabel="Run during quiet hours"
-			ontrailing={() => void scanEverything('quiet')}
-		>
-			Scan now
-		</SplitButton>
+	{#if scan}
 		<p class="scan-note">
-			Scan your folders so your photos and videos appear in Sift. A large library can take hours and
-			slow this device down. To wait for quiet hours, press Run during quiet hours, and set the
-			hours in
-			<SettingLink section="tasks" setting="tasks.quiet-hours">
-				Settings > Tasks and Activity
-			</SettingLink>.
+			{scan?.follow}
+			<SettingLink section="tasks">Settings > Tasks and Activity</SettingLink>.
 		</p>
-		<!--
-			The switch first, linked where it is turned on: Import tasks, whose Identify page the link
-			opens on the switch, and which the Faces pane only points at.
-		-->
-		{#if facesOn === false}
+	{:else if !scanUnread}
+		<div class="scan-now">
+			<SplitButton
+				tone="primary"
+				icon="play_arrow"
+				disabled={momentary(scanning)}
+				aria-busy={scanning}
+				onclick={() => void scanEverything('now')}
+				trailingIcon="schedule"
+				trailingLabel="Run during quiet hours"
+				ontrailing={() => void scanEverything('quiet')}
+			>
+				Scan now
+			</SplitButton>
 			<p class="scan-note">
-				To find the people in your files, first turn on Recognize faces in your library in
-				<SettingLink section="tasks" setting={FACES_KEY}>
-					Settings > Tasks and Activity > Import tasks
-				</SettingLink>. Sift then shows you where to download the face models.
+				Scan your folders so your photos and videos appear in Sift. A large library can take hours
+				and slow this device down. To wait for quiet hours, press Run during quiet hours, and set
+				the hours in
+				<SettingLink section="tasks" setting="tasks.quiet-hours">
+					Settings > Tasks and Activity
+				</SettingLink>.
 			</p>
-		{/if}
-	</div>
+			<!--
+				The switch first, linked where it is turned on: Import tasks, whose Identify page the link
+				opens on the switch, and which the Faces pane only points at.
+			-->
+			{#if facesOn === false}
+				<p class="scan-note">
+					To find the people in your files, first turn on Recognize faces in your library in
+					<SettingLink section="tasks" setting={FACES_KEY}>
+						Settings > Tasks and Activity > Import tasks
+					</SettingLink>. Sift then shows you where to download the face models.
+				</p>
+			{/if}
+		</div>
+	{/if}
 {/snippet}
 
 <style>

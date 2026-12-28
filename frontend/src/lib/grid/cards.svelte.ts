@@ -246,7 +246,29 @@ export class CardPaging {
 					: this.#topUp({ ...now, total: served.total }, ask, read));
 				if (part !== undefined) return part;
 			}
-			return await this.#readWhole({ question, size, ticket }, ask, read);
+			const answer = await ask(this.query);
+			if (ticket !== this.#ticket) return null;
+			const within = await this.#within(
+				{ page: read(answer), answer },
+				Math.min(size, SERVER_PAGE_CAP),
+				ticket,
+				ask,
+				read
+			);
+			if (within === null) return null;
+			let page = within.page;
+			if (size > SERVER_PAGE_CAP) {
+				page = await this.#whole(page, size, ask, read);
+				if (ticket !== this.#ticket) return null;
+			}
+			this.#serve({
+				question,
+				offset: page.offset,
+				size,
+				count: page.rows.length,
+				total: page.total
+			});
+			return { ...page, answer: within.answer };
 		} catch (error) {
 			if (ticket !== this.#ticket) return null;
 			this.#pending = null;
@@ -286,37 +308,6 @@ export class CardPaging {
 		this.failed = how === 'over' ? 'before' : 'after';
 		[this.#held, this.offset, this.#wentBack] = [served.size, served.offset, true];
 		return { rows: have, total: served.total, offset: served.offset, answer: null };
-	}
-
-	async #readWhole<A, T>(
-		now: { question: string; size: number; ticket: number },
-		ask: (query: PageAsk) => Promise<A>,
-		read: (answer: A) => Page<T>
-	): Promise<Filled<A, T> | null> {
-		const { question, size, ticket } = now;
-		const answer = await ask(this.query);
-		if (ticket !== this.#ticket) return null;
-		const within = await this.#within(
-			{ page: read(answer), answer },
-			Math.min(size, SERVER_PAGE_CAP),
-			ticket,
-			ask,
-			read
-		);
-		if (within === null) return null;
-		let page = within.page;
-		if (size > SERVER_PAGE_CAP) {
-			page = await this.#whole(page, size, ask, read);
-			if (ticket !== this.#ticket) return null;
-		}
-		this.#serve({
-			question,
-			offset: page.offset,
-			size,
-			count: page.rows.length,
-			total: page.total
-		});
-		return { ...page, answer: within.answer };
 	}
 
 	/** The rows before the first one held, over it; undefined where the list has moved meanwhile. */
