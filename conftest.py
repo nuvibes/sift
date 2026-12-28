@@ -20,6 +20,7 @@ import pytest
 pytest_plugins = [
     "sift.testing.sqlite_counter",
     "sift.testing.own_folders",
+    "sift.testing.leaving_the_machine",
     "sift.testing.fixtures",
     "sift.testing.prepared_library",
     "sift.testing.built_library",
