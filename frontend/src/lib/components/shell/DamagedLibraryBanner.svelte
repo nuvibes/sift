@@ -21,7 +21,7 @@
 		press: 'Repair',
 		running: (step: string, left: string | null) =>
 			`Repairing the library: ${step}${left === null ? '' : `, ${left} left`}. Sift saves nothing until the repair is done.`,
-		done: 'The library is repaired. Sift is starting again, and this page comes back by itself.',
+		done: 'The library is repaired. Sift is starting again, and this page comes back by itself. If you signed in after the damage was found, sign in again.',
 		failed:
 			"The repair didn't finish, so nothing was changed. Restore a saved backup from Settings > Backup and restore.",
 		steps: {
@@ -85,7 +85,7 @@
 		{SAID.running(SAID.steps[repair.step ?? ''] ?? SAID.steps.copying, left(repair.seconds_left))}
 	</ShellBanner>
 {:else if repair.state === 'done'}
-	<ShellBanner testId="damaged-library-banner">{SAID.done}</ShellBanner>
+	<ShellBanner testId="damaged-library-banner" wraps>{SAID.done}</ShellBanner>
 {:else if repair.state === 'failed'}
 	<ShellBanner testId="damaged-library-banner">{SAID.failed}</ShellBanner>
 {:else if stopped}
