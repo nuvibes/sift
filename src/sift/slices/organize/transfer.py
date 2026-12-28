@@ -94,7 +94,7 @@ NO_ROOM = (
 def name_taken(name: str) -> str:
     """Why a move stopped at a name something there already has."""
     return (
-        f"A file or folder named '{name}' is already in that folder, so the file stays where it is."
+        f'A file or folder named "{name}" is already in that folder, so the file stays where it is.'
     )
 
 

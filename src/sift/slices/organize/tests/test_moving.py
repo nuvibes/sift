@@ -489,7 +489,7 @@ async def test_a_file_the_target_refuses_stays_and_the_rule_says_why(
     said = await mover.rules.get(rule.id)
     assert said is not None and said.said is not None
     assert said.said == (
-        "1 file stayed where it was: A file or folder named 'a.mp4' is already in that folder, "
+        '1 file stayed where it was: A file or folder named "a.mp4" is already in that folder, '
         "so the file stays where it is."
     )
     assert task.notes == [f"Moved 0 files (0 B). {said.said}"]

@@ -139,7 +139,7 @@ def check_filename(name: str) -> str:
 
 def _choose_another(name: str) -> str:
     """Why a name somebody chose is refused."""
-    return f"A file or folder named '{name}' is already in that folder, so choose a different name."
+    return f'A file or folder named "{name}" is already in that folder, so choose a different name.'
 
 
 def claim_and_move(
@@ -524,7 +524,7 @@ class Organizer:
             )
         if await ask(destination.parent, partial(os.path.lexists, destination)):
             raise OrganizeRefused(
-                f"A file or folder named '{destination.name}' is where the file was, so move or "
+                f'A file or folder named "{destination.name}" is where the file was, so move or '
                 "rename that one first."
             )
 
