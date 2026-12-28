@@ -166,12 +166,35 @@ def test_reading_the_typed_words_counts_their_filters(
     _named(many["problems"])
 
 
-def test_a_saved_filter_past_the_most_is_kept_when_a_thing_it_names_goes(
+def _kept_before_the_limit(client: TestClient, viewer: Viewer, name: str, query: str) -> None:
+    """A saved filter as a release with no limit left it."""
+    service = wiring.part_of_app(cast(FastAPI, client.app), search.SERVICE)
+    client.portal.call(service.save_search, viewer, name, query)  # type: ignore[union-attr]
+
+
+def test_a_filter_past_the_most_is_refused_where_it_is_saved(
     client: TestClient, world: World
 ) -> None:
     sign_in(client, "admin")
-    kept = {"name": "Many", "query": "tags=" + "|".join(["beach", *_some(MAX_TERMS)])}
-    assert client.post("/api/search/saved", json={**kept, "kind": "asset"}).status_code == 204
+
+    def saved(name: str, tags: str) -> tuple[int, str]:
+        kept = {"name": name, "kind": "asset", "query": f"tags={tags}"}
+        answer = client.post("/api/search/saved", json=kept)
+        return answer.status_code, answer.text
+
+    assert saved("Few", "|".join(_some(MAX_TERMS)))[0] == 204
+    code, said = saved("Many", "|".join(_some(MAX_TERMS + 1)))
+    assert (code, f"at most {MAX_TERMS} filters" in said) == (422, True)
+    code, said = saved("Long", "a" * (MAX_VALUE + 1))
+    assert (code, f"at most {MAX_VALUE} characters" in said) == (422, True)
+    assert [one["name"] for one in client.get("/api/search/saved").json()["items"]] == ["Few"]
+
+
+def test_a_saved_filter_past_the_most_is_kept_when_a_thing_it_names_goes(
+    client: TestClient, world: World
+) -> None:
+    admin = Viewer(id=sign_in(client, "admin"), role=Role.ADMIN)
+    _kept_before_the_limit(client, admin, "Many", "tags=" + "|".join(["beach", *_some(MAX_TERMS)]))
     assert client.delete(f"/api/tags/{world.tag_beach}").status_code == 204
     assert [one["name"] for one in client.get("/api/search/saved").json()["items"]] == ["Many"]
 
@@ -198,8 +221,7 @@ def test_a_saved_search_past_the_most_is_named_to_its_user_alone(
         ("Few", "tags=" + "|".join(_some(MAX_TERMS))),
         ("Long", "tags=" + "a" * (MAX_VALUE + 1)),
     ):
-        kept = {"name": name, "kind": "asset", "query": query}
-        assert client.post("/api/search/saved", json=kept).status_code == 204
+        _kept_before_the_limit(client, admin, name, query)
     ids = {one["name"]: one["id"] for one in client.get("/api/search/saved").json()["items"]}
     service = wiring.part_of_app(cast(FastAPI, client.app), search.SERVICE)
 
@@ -211,6 +233,5 @@ def test_a_saved_search_past_the_most_is_named_to_its_user_alone(
     assert asked(admin, ids["Few"]) is None
     # Another user with one past the most of their own is not answered for this one.
     guest = Viewer(id=sign_in(client, "guest"), role=Role.GUEST)
-    theirs = {"name": "Theirs", "kind": "asset", "query": "tags=" + "|".join(_some(MAX_TERMS + 1))}
-    assert client.post("/api/search/saved", json=theirs).status_code == 204
+    _kept_before_the_limit(client, guest, "Theirs", "tags=" + "|".join(_some(MAX_TERMS + 1)))
     assert asked(guest, ids["Many"]) is None

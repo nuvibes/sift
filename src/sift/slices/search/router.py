@@ -7,6 +7,7 @@ import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from starlette.datastructures import QueryParams
 
 from sift.kernel.access import Viewer
 from sift.kernel.client import client_of
@@ -15,6 +16,7 @@ from sift.kernel.use_history import keeps_history
 from sift.kernel.wire import filter_problems
 from sift.kernel.wiring import SETTINGS_HUB, part_of
 from sift.slices.auth import csrf_protect, current_viewer
+from sift.slices.search.filter_parse import past_the_most
 from sift.slices.search.filters import (
     SUGGESTED_FIELDS,
     Field,
@@ -48,6 +50,7 @@ from sift.slices.search.models import (
     Suggestions,
 )
 from sift.slices.search.service import (
+    ASSET_WALL,
     MAX_BAND,
     QUERY_KIND,
     SERVICE,
@@ -352,6 +355,17 @@ async def save_search(
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
             "You can't save a filter on this page.",
+        )
+    # Kept, it would find nothing on any wall it is opened on.
+    past = past_the_most(parse(QueryParams(body.query))) if body.kind == ASSET_WALL else None
+    if past is not None:
+        which, most = past
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"A saved filter holds at most {most} filters, so remove some filters before you save."
+            if which == "filters"
+            else f"A value in a saved filter holds at most {most} characters, so shorten the value "
+            "before you save.",
         )
     try:
         await service.save_search(viewer, body.name, body.query, body.kind)
