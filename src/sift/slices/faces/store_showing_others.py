@@ -89,7 +89,7 @@ class ShowingOthersStore(TracksStore):
         asset_ids: Sequence[str],
         kept: list[FiledOff] | None = None,
         *,
-        receipt: OnPage | None = None,
+        receipt: OnPage,
         now: int | None = None,
     ) -> list[FiledOff]:
         """Make a pass's filing of a person on these files a person's own word, so no pass and no
@@ -116,7 +116,7 @@ class ShowingOthersStore(TracksStore):
         page: Sequence[str],
         now: int,
         *,
-        receipt: OnPage | None,
+        receipt: OnPage,
         before: Sequence[FiledOff],
     ) -> list[FiledOff]:
         """One write of `keep_filed_by_word`, its receipt in it."""
@@ -146,8 +146,7 @@ class ShowingOthersStore(TracksStore):
             if kept:
                 # Who is on a file has not moved; the counts of what a pass filed have.
                 announce(EVERY_ADMIN, About.LIBRARY)
-                if receipt is not None:
-                    await receipt(connection, [*before, *kept], kept)
+                await receipt(connection, [*before, *kept], kept)
         return kept
 
     async def give_filed_back(self, person_id: str, rows: Sequence[FiledOff]) -> list[str]:

@@ -4,12 +4,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 
 import pytest
 
 import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
 from sift.kernel.access import Viewer
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.slices.faces.models import Origin as FaceOrigin
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
@@ -75,16 +76,22 @@ async def test_a_no_over_faces_that_have_gone_since_changes_nothing_and_writes_n
     assert await _receipts(written) == [] and await _refused(temp_db, bryn) == 0
 
 
-async def test_a_page_refused_straight_at_the_store_passes_over_a_face_that_has_gone(
+async def test_a_page_passes_over_a_face_that_has_gone_and_its_receipt_names_the_rest(
     temp_db: Database,
     store: Store,
     bryn: str,  # noqa: F811
 ) -> None:
     here, gone = (await _hers(temp_db, bryn))[:2]
     await temp_db.execute("DELETE FROM face_tracks WHERE id = ?", (gone,))
+    noted: list[list[str]] = []
 
-    assert await store.refuse_page(bryn, [here, gone], {}) == [here]
-    assert await _refused(temp_db, bryn) == 1
+    async def receipt(
+        _connection: Connection, refused: Sequence[str], _went: Sequence[dict[str, object]]
+    ) -> None:
+        noted.append(list(refused))
+
+    assert await store.refuse_page(bryn, [here, gone], {}, receipt=receipt) == [here]
+    assert noted == [[here]] and await _refused(temp_db, bryn) == 1
 
 
 async def test_a_run_says_which_starters_it_stood_down(

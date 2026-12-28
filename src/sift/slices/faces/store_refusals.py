@@ -49,7 +49,7 @@ class RefusalsStore(TracksStore):
         track_ids: Sequence[str],
         digests: Mapping[str, Sequence[str]],
         *,
-        receipt: OnRefused | None = None,
+        receipt: OnRefused,
     ) -> list[str]:
         """Refuse these faces as this person: the name stops being re-applied, the pictures each
         gave them go, the refusal is remembered. The faces refused; one gone since is left out.
@@ -72,8 +72,7 @@ class RefusalsStore(TracksStore):
             if refused:
                 # The questions these answered leave Faces on every admin's other tabs.
                 announce(EVERY_ADMIN, About.LIBRARY)
-                if receipt is not None:
-                    await receipt(connection, refused, went)
+                await receipt(connection, refused, went)
         return refused
 
     async def unrefuse_page(self, person_id: str, faces: Sequence[GoingBack]) -> list[str]:

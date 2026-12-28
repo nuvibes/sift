@@ -57,7 +57,7 @@ async def test_letting_go_of_a_made_person_who_is_already_gone_says_nothing(
     assert await service.let_go_of_made("01HX00000000000000PERSON1") is None
 
 
-async def test_a_face_found_again_that_somebody_confirmed_is_left_as_it_is(
+async def test_a_face_somebody_confirmed_while_the_rescan_ran_is_left_as_it_is(
     store: Store,
     service: FaceService,
     temp_db: Database,
@@ -93,15 +93,14 @@ async def test_a_clear_group_named_over_several_pages_pauses_between_them(
     await known(store, service, wren, on=3)
     await group(temp_db, store, service, clip.asset.id, toward(a3=0.8), 3, settings)
     pauses: list[float] = []
-    rest = asyncio.sleep
 
     async def pause(seconds: float) -> None:
         pauses.append(seconds)
-        await rest(0)
+        await asyncio.sleep(0)
 
     monkeypatch.setattr(service_clear_groups, "_NAMED_FIRST_PAGE", 1)
     monkeypatch.setattr(service_clear_groups, "_NAMED_PER_WRITE", 1)
-    monkeypatch.setattr(asyncio, "sleep", pause)
+    monkeypatch.setattr(service_clear_groups, "sleep", pause)
 
     assert await service.name_clear_groups() == 3
     assert len(pauses) == 2

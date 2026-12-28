@@ -3,8 +3,8 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
+from asyncio import sleep
 from collections.abc import Sequence
 
 from sift.kernel.access.sentences import FACES_MATCHED, counted_faces, faces_of_person
@@ -102,7 +102,7 @@ class ClearGroupsMixin(MayBeMixin):
         start = 0
         while start < len(faces):
             if start:
-                await asyncio.sleep(pacer.pause)
+                await sleep(pacer.pause)
             page = faces[start : start + pacer.size]
             start += len(page)
             with timed_writes() as held:

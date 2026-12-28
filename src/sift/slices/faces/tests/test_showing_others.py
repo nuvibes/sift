@@ -6,6 +6,7 @@ whole."""
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import cast
 
 import pytest
@@ -15,7 +16,7 @@ from structlog.testing import capture_logs
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Root
-from sift.kernel.db import Database
+from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobContext, JobQueue
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
@@ -486,9 +487,17 @@ async def test_a_kept_name_is_answered_as_it_was_and_a_hand_filed_one_is_left(
     by_hand, by_pass = filed.files["other"], filed.files["two_others"]
     await _filed_by_hand(temp_db, filed.bryn, by_hand)
 
-    kept = await store.keep_filed_by_word(filed.bryn, [by_hand, by_pass], now=11)
+    noted: list[list[str]] = []
+
+    async def receipt(
+        _connection: Connection, _so_far: Sequence[FiledOff], page: Sequence[FiledOff]
+    ) -> None:
+        noted.append([row.asset_id for row in page])
+
+    kept = await store.keep_filed_by_word(filed.bryn, [by_hand, by_pass], receipt=receipt, now=11)
 
     assert kept == [FiledOff(asset_id=by_pass, source="folder", decided_at=7, box_id=None)]
+    assert noted == [[by_pass]]
     assert await _source(temp_db, filed.bryn, by_hand) == (None, 9)
     assert await _source(temp_db, filed.bryn, by_pass) == (None, 11)
 
