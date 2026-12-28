@@ -8,6 +8,7 @@ time, so this file holds none of them and no gate has to excuse it.
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -29,10 +30,13 @@ def _git(repo: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, check=False)
 
 
-def _run(repo: Path, *argv: str) -> subprocess.CompletedProcess[str]:
+def _run(
+    repo: Path, *argv: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [posix_bash(), *argv],
         cwd=repo,
+        env=None if env is None else {**os.environ, **env},
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -128,6 +132,37 @@ def test_a_subject_without_a_known_type_is_refused(repo: Path, subject: str) -> 
 def test_every_type_on_the_list_passes_with_or_without_an_area(repo: Path, subject: str) -> None:
     result = _run(repo, "scripts/check_commit_message.sh", _message(repo, subject + "\n"))
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("git", "complaint"),
+    [
+        # What a machine with no room left to start a program does to the check: git gives
+        # nothing back, or the shell itself is ended.
+        ("return 1", "git could not say where this tree is"),
+        ("kill -TERM $$; sleep 5", "the check stopped before it had read the whole message"),
+    ],
+)
+def test_a_check_that_could_not_read_the_message_says_so(
+    repo: Path, git: str, complaint: str
+) -> None:
+    said = _message(repo, "fix(theater): shuffle keeps the current clip\n")
+    _write(repo, "msg/before.sh", f"git() {{ {git}; }}\n")
+    result = _run(repo, "scripts/check_commit_message.sh", said, env={"BASH_ENV": "msg/before.sh"})
+    assert result.returncode != 0
+    assert complaint in result.stderr, result.stderr
+
+
+def test_a_message_that_passes_or_is_empty_says_nothing(repo: Path) -> None:
+    for text in ("fix(theater): shuffle keeps the current clip\n", "# only a comment\n"):
+        result = _run(repo, "scripts/check_commit_message.sh", _message(repo, text))
+        assert (result.returncode, result.stderr) == (0, ""), text
+
+
+def test_a_message_file_that_cannot_be_read_is_refused(repo: Path) -> None:
+    result = _run(repo, "scripts/check_commit_message.sh", "msg/not-there")
+    assert result.returncode != 0
+    assert "cannot be read" in result.stderr, result.stderr
 
 
 def test_the_hook_and_contributing_name_the_same_types() -> None:

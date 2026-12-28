@@ -16,18 +16,37 @@ set -uo pipefail
 
 MSG_FILE="${1:?usage: check_commit_message.sh <message file>}"
 
+FAIL=0
+note() { printf '  \033[31mFAIL\033[0m %s\n' "$*" >&2; FAIL=1; }
+
+# A refusal always has a reason. A shell ended part way, as on a machine with no room left to start
+# a program, refuses too, and says that it was the check that stopped and not the message.
+READ_WHOLE=
+# shellcheck disable=SC2329  # called by the trap
+stopped() {
+  if [ -z "$READ_WHOLE" ] && [ "$FAIL" -eq 0 ]; then
+    note "the check stopped before it had read the whole message; commit again"
+  fi
+}
+trap stopped EXIT
+
+if [ ! -r "$MSG_FILE" ]; then
+  note "the message file $MSG_FILE cannot be read"
+  exit 1
+fi
+
 # What git keeps: lines starting with # are dropped by the default cleanup, and everything below
 # the scissors line that `git commit -v` writes is dropped with them. Read before moving to the
 # top of the tree, because the path may be relative.
 body=$(sed '/^# -\{24\} >8 -\{24\}$/,$d' "$MSG_FILE" | grep -v '^#' || true)
 
-cd "$(git rev-parse --show-toplevel)" || exit 1
+if ! top=$(git rev-parse --show-toplevel) || ! cd "$top"; then
+  note "git could not say where this tree is, so the message was not read; commit again"
+  exit 1
+fi
 
 # grep -P needs a UTF-8 locale, and a non-login shell started by a git hook has none.
 export LC_ALL=C.UTF-8
-
-FAIL=0
-note() { printf '  \033[31mFAIL\033[0m %s\n' "$*" >&2; FAIL=1; }
 
 if ! printf 'a\xc3\xa9b' | grep -qP '[^\x00-\x7F]'; then
   note "grep cannot run -P here, so the checks below would pass ANY message"
@@ -37,6 +56,7 @@ fi
 subject=$(printf '%s\n' "$body" | sed '/^[[:space:]]*$/d' | head -1)
 
 if [ -z "$subject" ]; then
+  READ_WHOLE=1
   exit 0  # an empty message aborts the commit on its own
 fi
 
@@ -93,7 +113,7 @@ else
   fi
 fi
 
-
+READ_WHOLE=1
 if [ "$FAIL" -ne 0 ]; then
   cat >&2 <<'EOF_HELP'
 
