@@ -136,10 +136,17 @@ describe('what the last task did', () => {
 		);
 
 		get.mockClear();
-		get.mockResolvedValue(viewOf({ left: left(4, 7), left_total: 7 }));
+		get.mockResolvedValue(viewOf({ left: left(0, 7), left_total: 7 }));
 		await press(`Show ${7 - first} more`);
-		expect(get).toHaveBeenCalledExactlyOnceWith('/reclaim/automatic', { query: { offset: 4 } });
+		expect(get).toHaveBeenCalledExactlyOnceWith('/reclaim/automatic', {
+			query: { offset: 0, limit: 20 }
+		});
 		expect(rows()).toHaveLength(7);
+
+		libraryChanges.changed();
+		flushSync();
+		await settle();
+		expect(rows(), 'the list shut when the library changed').toHaveLength(7);
 		expect(rows()[6].textContent).toContain('wrenfield_6.mp4');
 	});
 });

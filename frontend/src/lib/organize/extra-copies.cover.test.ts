@@ -77,15 +77,21 @@ describe('what the last pass did', () => {
 });
 
 describe('the list of copies that stayed', () => {
-	it('is read on from where it ends', async () => {
+	it('is read on as far as a press asks, and as far again when the library changes', async () => {
 		const copies = new ExtraCopies();
 		get.mockResolvedValueOnce(view({ mode: 'sift', left: [copy('a'), copy('b')], left_total: 3 }));
 		await copies.load();
-		get.mockResolvedValueOnce(view({ left: [copy('c')] }));
-		await copies.more();
-		expect(get).toHaveBeenLastCalledWith('/reclaim/automatic', { query: { offset: 2 } });
-		expect(copies.left.map((one) => one.asset_id)).toEqual(['a', 'b', 'c']);
-		expect(copies.view?.mode, 'the setting was read off a page of the list').toBe('sift');
+		const many = Array.from({ length: 30 }, (_, at) => copy(`c${at}`));
+		get.mockResolvedValue(view({ mode: 'sift', left: many, left_total: 40 }));
+		await copies.more(30);
+		await copies.load();
+		const asked = { query: { offset: 0, limit: 30 } };
+		expect(get.mock.calls.slice(1)).toEqual([
+			['/reclaim/automatic', asked],
+			['/reclaim/automatic', asked]
+		]);
+		expect(copies.left).toHaveLength(30);
+		expect(copies.view?.mode).toBe('sift');
 	});
 
 	it('keeps what it holds when the next page fails, and says so', async () => {
@@ -93,7 +99,7 @@ describe('the list of copies that stayed', () => {
 		get.mockResolvedValueOnce(view({ left: [copy('a')] }));
 		await copies.load();
 		get.mockRejectedValueOnce(new Error('down'));
-		await copies.more();
+		await copies.more(5);
 		expect(copies.left).toHaveLength(1);
 		expect(copies.problem).toBe("The list of copies that stayed couldn't be loaded.");
 	});

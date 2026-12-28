@@ -70,7 +70,7 @@
 	const total = $derived(copies.view?.left_total ?? 0);
 	const steps = new FirstFew(() => total, {
 		held: () => copies.left.length,
-		fetch: () => copies.more()
+		fetch: (wanted) => copies.more(wanted)
 	});
 
 	const said = $derived(copies.view ? lastPassSaid(copies.view) : '');

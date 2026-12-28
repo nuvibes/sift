@@ -35,6 +35,7 @@ vi.mock('$lib/shell/health', async (importOriginal) => ({
 	serverBootId: async () => 'before'
 }));
 
+import { settingChanges } from '$lib/library/changes.svelte';
 import FromStash from './FromStash.svelte';
 
 const EARLIER = {
@@ -413,14 +414,18 @@ it('draws a first five of what waits, and more by a press, reading the next page
 		tags: []
 	});
 	const pages: number[] = [];
-	calls.get.mockImplementation(async (path: string, options?: { query?: { offset?: number } }) => {
+	type Asked = { query?: { offset?: number; limit?: number } };
+	calls.get.mockImplementation(async (path: string, options?: Asked) => {
 		if (path === '/stash-migration') {
 			return { ...EARLIER, ran: { ended_at: 1_790_000_000, said: 'Imported.' }, waiting: 52 };
 		}
 		if (path === '/stash-migration/waiting') {
 			const offset = options?.query?.offset ?? 0;
 			pages.push(offset);
-			const rows = Array.from({ length: Math.min(50, 52 - offset) }, (_, at) => row(offset + at));
+			const rows = Array.from(
+				{ length: Math.min(options?.query?.limit ?? 50, 52 - offset) },
+				(_, at) => row(offset + at)
+			);
 			return { total: 52, offset, rows };
 		}
 		return null;
@@ -444,8 +449,14 @@ it('draws a first five of what waits, and more by a press, reading the next page
 		flushSync();
 	}
 	expect(list()).toHaveLength(52);
-	expect(pages).toEqual([0, 50]);
+	expect(pages).toEqual([0, 0]);
 	expect(more()).toBeUndefined();
+
+	settingChanges.changed();
+	for (let turn = 0; turn < 8; turn++) await tick();
+	flushSync();
+	expect(pages, 'the list was not read again').toHaveLength(3);
+	expect(list(), 'the list shut when it was read again').toHaveLength(52);
 });
 
 it('draws no list when nothing waits, and never asks for one', async () => {

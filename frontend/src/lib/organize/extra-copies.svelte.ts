@@ -2,6 +2,7 @@
 /* Removing extra copies by themselves, as the exact duplicates panel draws it: the setting, the
  * count a confirm names before it is turned on, and what the last pass did and left. */
 import { api, ApiError } from '$lib/api/client';
+import { readTo } from '$lib/api/read-to';
 import type { components } from '$lib/api/schema';
 import { counted } from '$lib/entity/entity-counts';
 import { formatBytes } from '$lib/settings-ui/maintenance-state.svelte';
@@ -88,34 +89,42 @@ function refusalOf(error: unknown, otherwise: string): string {
 	return error instanceof ApiError && error.detail ? error.detail : otherwise;
 }
 
+/** The fewest copies one read asks for. */
+const LEFT_A_PAGE = 20;
+
 export class ExtraCopies {
 	view = $state<ExtraCopiesView | null>(null);
 	left = $state<LeftCopy[]>([]);
 	busy = $state(false);
 	problem = $state<string | undefined>(undefined);
 
-	async load(): Promise<void> {
-		try {
-			const view = await api.get<ExtraCopiesView>('/reclaim/automatic', {
-				query: { offset: 0 }
-			});
-			this.view = view;
-			this.left = view.left;
-			this.problem = undefined;
-		} catch (error) {
-			this.problem = refusalOf(error, "Removing extra copies couldn't be loaded.");
-		}
+	/** What it does now, and the copies left as far as the list was read before. */
+	load(): Promise<void> {
+		return this.#read(this.left.length, "Removing extra copies couldn't be loaded.");
 	}
 
-	/** The next copies left, after the ones shown. */
-	async more(): Promise<void> {
+	/** The first `wanted` copies left, for a list opened further. */
+	more(wanted: number): Promise<void> {
+		return this.#read(wanted, "The list of copies that stayed couldn't be loaded.");
+	}
+
+	async #read(wanted: number, otherwise: string): Promise<void> {
 		try {
-			const next = await api.get<ExtraCopiesView>('/reclaim/automatic', {
-				query: { offset: this.left.length }
-			});
-			this.left = [...this.left, ...next.left];
+			const { items, view } = await readTo(
+				async (offset, limit) => {
+					const view = await api.get<ExtraCopiesView>('/reclaim/automatic', {
+						query: { offset, limit }
+					});
+					return { items: view.left, total: view.left_total, view };
+				},
+				(one) => one.location_id,
+				Math.max(LEFT_A_PAGE, wanted)
+			);
+			this.view = view;
+			this.left = items;
+			this.problem = undefined;
 		} catch (error) {
-			this.problem = refusalOf(error, "The list of copies that stayed couldn't be loaded.");
+			this.problem = refusalOf(error, otherwise);
 		}
 	}
 

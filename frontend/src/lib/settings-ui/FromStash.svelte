@@ -24,6 +24,7 @@
 	import { clock } from '$lib/edit/edit.svelte';
 	import { ratingScale } from '$lib/library/rating.svelte';
 	import { ApiError, api } from '$lib/api/client';
+	import { readTo } from '$lib/api/read-to';
 	import { counted } from '$lib/entity/entity-counts';
 	import { DownloadWatch, sayWaiting } from '$lib/jobs/watch-download.svelte';
 	import LastRun from '$lib/jobs/LastRun.svelte';
@@ -96,22 +97,28 @@
 	let creating = $state(false);
 	let opening = $state<string | null>(null);
 	/** What waits for its file, as much of it as is read, from the first. */
-	let waiting = $state<WaitingPage | null>(null);
+	let waiting = $state<Pick<WaitingPage, 'rows' | 'total'> | null>(null);
 	let waitingProblem = $state<string | null>(null);
 	/* A first few of what waits, and the next few a press; a page is read when a step needs it. */
 	const waitingSteps = new FirstFew(() => waiting?.total ?? 0, {
 		held: () => waiting?.rows.length ?? 0,
-		fetch: () => readWaiting(waiting?.rows.length ?? 0)
+		fetch: readWaiting
 	});
 
-	/** A page of what waits from `offset`: from the top it replaces what is held, past it adds on. */
-	async function readWaiting(offset: number): Promise<void> {
+	/** The first `wanted` of what waits, at least a page: a list somebody opened stays as far open. */
+	async function readWaiting(wanted: number): Promise<void> {
 		try {
-			const page = await api.get<WaitingPage>('/stash-migration/waiting', {
-				query: { offset, limit: WAITING_PAGE }
-			});
-			const held = offset > 0 && waiting ? waiting.rows : [];
-			waiting = { ...page, rows: [...held, ...page.rows] };
+			const { items, total } = await readTo(
+				async (offset, limit) => {
+					const page = await api.get<WaitingPage>('/stash-migration/waiting', {
+						query: { offset, limit }
+					});
+					return { items: page.rows, total: page.total };
+				},
+				(row) => row.id,
+				Math.max(WAITING_PAGE, wanted)
+			);
+			waiting = { rows: items, total };
 			waitingProblem = null;
 		} catch (error) {
 			waitingProblem = said(error, COPY.cannotListWaiting);
@@ -367,16 +374,16 @@
 		unattached.reduce((sum, kind) => sum + (read?.unattached?.[kind] ?? 0), 0)
 	);
 
-	/* The list is read from its first whenever the read says anything waits; a run under way
-	   replaces what waits, so nothing is drawn while one runs. */
+	/* The list is read again, as far as it is open, whenever the read says anything waits; a run
+	   under way replaces what waits, so nothing is drawn while one runs and it opens shut after. */
 	$effect(() => {
 		const total = read?.waiting ?? 0;
 		if (total === 0 || importing.running) {
 			waiting = null;
+			untrack(() => waitingSteps.fewer());
 			return;
 		}
-		untrack(() => waitingSteps.fewer());
-		void readWaiting(0);
+		void readWaiting(untrack(() => waiting?.rows.length ?? 0));
 	});
 
 	/* What waits on one file, each part a sentence of its own: its stars as this account draws

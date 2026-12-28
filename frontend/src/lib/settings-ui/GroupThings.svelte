@@ -3,6 +3,7 @@
 	/* The things a group of guests was given, or which guest would lose which: the first few by name,
 	 * each a way to it, and the rest read a page at a time. */
 	import { untrack } from 'svelte';
+	import { readTo } from '$lib/api/read-to';
 	import { DataRow, DataRows, Problem, ShowMore } from '$lib/components/common';
 	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import type { GroupThing, GroupThings } from '$lib/library/guest-groups';
@@ -28,17 +29,24 @@
 
 	const steps = new FirstFew(() => total, {
 		held: () => items.length,
-		fetch: () => more(items.length)
+		fetch: readAsFar
 	});
 
 	let turn = 0;
 
-	async function more(offset: number): Promise<void> {
+	/** Reads the first `wanted`, at least a page: a list somebody opened stays as far open. */
+	async function readAsFar(wanted: number): Promise<void> {
 		const mine = (turn += 1);
+		let place = 0;
 		try {
-			const page = await read(PAGE, offset);
+			const page = await readTo(
+				(offset, limit) => read(limit, offset),
+				// By its place: a thing in Hidden comes with no id.
+				() => String(place++),
+				Math.max(PAGE, wanted)
+			);
 			if (mine !== turn) return;
-			items = offset === 0 ? page.items : [...items, ...page.items];
+			items = page.items;
 			total = page.total;
 			loaded = true;
 			failed = false;
@@ -50,7 +58,7 @@
 	/* Read again whenever the caller hands another reader: another group, or a grant that moved. */
 	$effect(() => {
 		void read;
-		untrack(() => void more(0));
+		untrack(() => void readAsFar(items.length));
 	});
 
 	const rows = $derived(steps.of(items).map((thing, at) => ({ thing, at })));

@@ -78,10 +78,31 @@ it('reads the next page after the ones it holds, once those are all shown', asyn
 		expect(document.querySelectorAll('.thing')).toHaveLength(60);
 	});
 
-	expect(read).toHaveBeenLastCalledWith(50, 50);
+	expect(read).toHaveBeenLastCalledWith(60, 0);
 	const names = [...document.querySelectorAll('.thing .name')].map(words);
 	expect(names).toHaveLength(60);
 	expect(names.at(-1)).toBe('thing 59');
+});
+
+it('stays as far open when what the group was given changes', async () => {
+	const answer: Read = async (limit, offset) => ({
+		total: 60,
+		items: Array.from({ length: Math.min(limit, 60 - offset) }, () =>
+			thing('', { id: null, name: null })
+		)
+	});
+	const props = draw(answer);
+	await until(() => {
+		const next = more();
+		if (next && !next.disabled) next.click();
+		expect(document.querySelectorAll('.thing')).toHaveLength(60);
+	});
+
+	const again = vi.fn<Read>(answer);
+	props.read = again;
+
+	await until(() => expect(again).toHaveBeenCalledExactlyOnceWith(60, 0));
+	await until(() => expect(document.querySelectorAll('.thing')).toHaveLength(60));
 });
 
 it('says a list that could not be read, and draws the next one handed to it', async () => {
