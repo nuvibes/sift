@@ -395,3 +395,36 @@ async def test_a_task_whose_asker_is_no_longer_an_admin_deletes_nothing_and_says
     )
     assert (managed.path / "clip0.mp4").exists()
     assert await deleter.gone_of(ids) == []
+
+
+@pytest.mark.parametrize(
+    ("mode", "count"),
+    [
+        ("disk", "Deleted {n} of 40 files from disk."),
+        ("sift", "Removed {n} of 40 files from Sift."),
+    ],
+)
+async def test_the_row_counts_the_files_that_went_while_the_task_runs(
+    mode: str,
+    count: str,
+    context_of: Any,
+    deleter: Deleter,
+    access: Repository,
+    content_store: ContentStore,
+    managed: Library,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    said: list[str] = []
+    real = JobContext.set_note
+
+    async def noted(self: JobContext, note: str) -> None:
+        said.append(note)
+        await real(self, note)
+
+    monkeypatch.setattr(JobContext, "set_note", noted)
+    monkeypatch.setattr(task, "SAY_EVERY_SECONDS", 0.0)
+    context = await context_of(await _many(content_store, managed, 40), mode)
+
+    await _run(context, deleter, access)
+
+    assert said[:-1] == [count.format(n=PAGE_FILES), count.format(n=40)]

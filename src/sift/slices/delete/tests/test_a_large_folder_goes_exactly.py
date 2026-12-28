@@ -37,7 +37,7 @@ from sift.kernel.jobs import (
     Workspaces,
 )
 from sift.kernel.tests.test_history_deletes import _line
-from sift.slices.delete import folder_task, service
+from sift.slices.delete import folder_task, service, task
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.task import MOST_WHILE_WAITING
 from sift.slices.delete.tests import test_a_large_folder_deleted as handed
@@ -805,3 +805,75 @@ async def test_a_folder_that_was_in_hidden_is_not_named_while_hidden_is_locked(
         False: "Delete a folder",
         True: f"Delete harbor and the {FILES} files inside",
     }
+
+
+@pytest.fixture
+def notes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Every note a task writes on its row, in order, each count written as soon as it moves."""
+    said: list[str] = []
+    real = JobContext.set_note
+
+    async def noted(self: JobContext, note: str) -> None:
+        said.append(note)
+        await real(self, note)
+
+    monkeypatch.setattr(JobContext, "set_note", noted)
+    monkeypatch.setattr(task, "SAY_EVERY_SECONDS", 0.0)
+    return said
+
+
+async def test_the_row_counts_the_files_that_went_while_the_folder_is_deleted(
+    press: Any,
+    claimed: Any,
+    run: Any,
+    filed: tuple[FolderRow, list[str]],
+    admin: Viewer,
+    notes: list[str],
+) -> None:
+    await press(filed[0], admin)
+
+    await run(await claimed())
+
+    assert notes == [
+        f"Deleted {PAGE_FILES} of {FILES} files from disk.",
+        f"Deleted {FILES} of {FILES} files from disk.",
+        f"Deleted {FILES} files from disk.",
+    ]
+
+
+async def test_the_count_is_written_at_most_once_in_a_while(
+    press: Any,
+    claimed: Any,
+    run: Any,
+    filed: tuple[FolderRow, list[str]],
+    admin: Viewer,
+    notes: list[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(task, "SAY_EVERY_SECONDS", 3_600.0)
+    await press(filed[0], admin)
+
+    await run(await claimed())
+
+    assert notes == [
+        f"Deleted {PAGE_FILES} of {FILES} files from disk.",
+        f"Deleted {FILES} files from disk.",
+    ]
+
+
+async def test_no_count_is_written_where_a_hidden_holds_a_file_of_the_folder(
+    press: Any,
+    claimed: Any,
+    run: Any,
+    filed: tuple[FolderRow, list[str]],
+    admin: Viewer,
+    temp_db: Database,
+    notes: list[str],
+) -> None:
+    """The line while it runs is one for every reader, and would count what theirs leaves out."""
+    await temp_db.execute(*hidden_row("asset", filed[1][0], admin.id))
+    await press(filed[0], replace(admin, show_hidden=True))
+
+    await run(await claimed())
+
+    assert notes == [f"Deleted {FILES} files from disk."]

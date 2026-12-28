@@ -21,7 +21,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
+import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -31,6 +33,7 @@ from typing import Any, Final
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.constraints import FILES_LEAVING_TASK
 from sift.kernel.access.job_lines import MOST_KEPT, Counted, Run, kept, plain
+from sift.kernel.access.sentences_pieces import files
 from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
     JobContext,
@@ -76,6 +79,9 @@ _SO_FAR: Final = "so_far.json"
 
 #: The row's title for a reader whose Hidden held every file of it.
 _NAME: Final = "Deleting files"
+
+#: How often the count beside the bar is written while files go.
+SAY_EVERY_SECONDS: Final = 2.0
 
 
 async def start(
@@ -244,6 +250,27 @@ def note_of(
             )
         )
     return said
+
+
+@dataclass
+class SoFar:
+    """The count a delete's row says while it runs, beside its bar, until its note says what it
+    did. Not written where a person's Hidden holds a file of it: this line is the same for every
+    reader, and theirs leaves those out (`Counted`)."""
+
+    context: JobContext
+    total: int
+    mode: Mode
+    hidden: bool
+    _said_at: float = field(default=-math.inf, repr=False)
+
+    async def say(self, gone: int) -> None:
+        now = time.monotonic()
+        if self.hidden or now - self._said_at < SAY_EVERY_SECONDS:
+            return
+        self._said_at = now
+        did, where = ("Deleted", "from disk") if self.mode == "disk" else ("Removed", "from Sift")
+        await self.context.set_note(f"{did} {gone:,} of {files(self.total)} {where}.")
 
 
 def failed_of(removal: Removal, held: Held | None = None) -> list[Run] | None:
@@ -457,8 +484,11 @@ async def _stretch(
         going = going_on()
         await write_down(standing[reached : reached + PAGE_FILES] if going else [])
         await context.report_progress(min(1.0, (done_before + reached) / max(total, 1)))
+        await counting.say(tally.removed)
         return going and going_on()
 
+    hidden = any(held.values()) or bool(await deleter.held_among(asset_ids))
+    counting = SoFar(context, total, mode, hidden)
     await write_down(standing[:PAGE_FILES])
     reached = 0
     if not called_off.is_set():

@@ -39,7 +39,7 @@ from sift.kernel.seams import ForgetGoneSeam
 from sift.slices.delete.outcome import FolderCleared, Removal, WhyKept
 from sift.slices.delete.refusals import DeleteRefused, NotFound, why_kept
 from sift.slices.delete.service import Deleter
-from sift.slices.delete.task import failed_of, held_of, note_of
+from sift.slices.delete.task import SoFar, failed_of, held_of, note_of
 from sift.slices.delete.unlinking import held_by_sift, held_open
 
 log = get_logger(__name__)
@@ -255,9 +255,12 @@ async def _stretch(
     async def progress(reached: int, gone: list[str]) -> bool:
         await _counted(count, _copies_of(gone, files), deleter)
         await context.report_progress(min(1.0, (before + reached) / most))
+        await counting.say(count.deleted)
         return context.stopping() is None and not called_off.is_set()
 
     before = count.deleted
+    hidden = bool(count.held or await deleter.held_among(list(files)))
+    counting = SoFar(context, most, "disk", hidden)
     try:
         cleared = await deleter.clear_folder(
             folder_id,
