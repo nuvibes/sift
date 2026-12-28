@@ -11,7 +11,6 @@
 	import ProgressBar from '$lib/components/common/ProgressBar.svelte';
 	import SuggestModels from './SuggestModels.svelte';
 	import { GraphicsCardState } from './graphics-card-state.svelte';
-	import { paneHeld } from './read-only';
 	import { fetchHealth, type ServerHealth } from '$lib/shell/health';
 	import { api } from '$lib/api/client';
 	import { bridge, type LocalMachine } from '$lib/bridge';
@@ -47,9 +46,6 @@
 	/* The graphics card, read once for the block that describes it and the row that deletes it. */
 	const gpu = new GraphicsCardState();
 	gpu.follow();
-	/* Read only on a phone (`read-only.ts`): the rows hold themselves; the one press outside a
-	   row asks the same pane. */
-	const held = paneHeld();
 
 	/* How long the tick stays before the button goes back to offering the copy. */
 	const COPIED_FOR = 2000;
@@ -401,30 +397,27 @@
 					foot={going ? undefined : before}
 					wide
 				>
-					<!-- A pane held read only draws no press, as its other rows draw none. -->
-					{#if !held()}
-						<span class="presses">
+					<span class="presses">
+						<Button
+							tone="secondary"
+							icon="play_arrow"
+							onclick={measure}
+							busy={going}
+							disabled={momentary(applying || going)}
+						>
+							{selfTest.finished || selfTest.measured ? COPY.measure.again : COPY.measure.run}
+						</Button>
+						{#if going && selfTest.job_id}
 							<Button
 								tone="secondary"
-								icon="play_arrow"
-								onclick={measure}
-								busy={going}
-								disabled={momentary(applying || going)}
+								busy={canceling}
+								disabled={canceling}
+								onclick={() => void cancel()}
 							>
-								{selfTest.finished || selfTest.measured ? COPY.measure.again : COPY.measure.run}
+								{COPY.measure.cancel}
 							</Button>
-							{#if going && selfTest.job_id}
-								<Button
-									tone="secondary"
-									busy={canceling}
-									disabled={canceling}
-									onclick={() => void cancel()}
-								>
-									{COPY.measure.cancel}
-								</Button>
-							{/if}
-						</span>
-					{/if}
+						{/if}
+					</span>
 				</LabelledRow>
 
 				<Problem message={testProblem} />
@@ -488,8 +481,7 @@
 						{/if}
 					{/if}
 					{@render suggestions(changes, 'self-test-suggested')}
-					<!-- Not on a pane held read only: applying is a change to how hard the computer works. -->
-					{#if changes.length > 0 && !held()}
+					{#if changes.length > 0}
 						<LabelledRow help={COPY.measure.nothingYet}>
 							<Button
 								onclick={() => applyAll(selfTest?.recommendations ?? [])}
@@ -498,7 +490,7 @@
 								{applying ? COPY.measure.applying : COPY.measure.apply(changes.length)}
 							</Button>
 						</LabelledRow>
-					{:else if changes.length === 0}
+					{:else}
 						<p class="verdict" data-testid="self-test-agrees">
 							{COPY.measure.agrees}
 						</p>

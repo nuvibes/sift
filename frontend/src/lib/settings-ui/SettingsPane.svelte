@@ -32,12 +32,6 @@
 	import { drilldown } from './drilldown.svelte';
 	import { labelFor, sectionFor, settledSection, SETTINGS_SECTIONS } from './sections';
 	import { sectionPlace } from './settings-path';
-	import { explainAbsentRows } from './settings-anchor.svelte';
-	import BackupFacts from './BackupFacts.svelte';
-	import MaintenanceFacts from './MaintenanceFacts.svelte';
-	import PerformanceFacts from './PerformanceFacts.svelte';
-	import { heldHere, holdPane, READ_ONLY_NOTE } from './read-only';
-	import Note from '$lib/components/common/Note.svelte';
 
 	let { section }: { section: string } = $props();
 
@@ -54,12 +48,6 @@
 
 	/* Every settings path on this pane starts with the section's name, the one the list draws. */
 	sectionPlace(() => here?.label ?? labelFor(section));
-
-	/* A pane about the computer Sift runs on is read only on a phone: a few facts stand for its
-	   rows, and a link to one of them says where it is changed. */
-	holdPane(() => showing);
-	const held = $derived(heldHere(showing));
-	$effect(() => (held ? explainAbsentRows(() => ({ because: READ_ONLY_NOTE })) : undefined));
 
 	/* Leaving a section closes whatever was open over it. */
 	$effect(() => {
@@ -87,17 +75,10 @@
 		</Empty>
 	{:else}
 		<SettingsTitle label={here?.label ?? labelFor(section)} icon={here?.icon} />
-		{#if held}<div class="held-note"><Note>{READ_ONLY_NOTE}</Note></div>{/if}
 		<!-- No `schedule`, `jobs`, `importing`, `logs`, `ledger`, `theater` or `about` branch: those addresses are retired, `showing` is
 		     already the section that inherited each (see `MOVED_TO`), and a branch for one could
 		     never run. -->
-		{#if held && showing === 'performance'}
-			<PerformanceFacts />
-		{:else if held && showing === 'backup'}
-			<BackupFacts />
-		{:else if held && showing === 'maintenance'}
-			<MaintenanceFacts />
-		{:else if showing === 'library'}
+		{#if showing === 'library'}
 			<!-- Neither of these is a way of looking at a library, so neither has a rail slot:
 			     one says where the files are kept, the other says what the machine is busy
 			     with. -->
@@ -164,12 +145,6 @@
 	/* Not `.pane`: the shell's scrolling section already is one, and an e2e locator needs one match. */
 	.section-body.away {
 		display: none;
-	}
-
-	/* The read-only note stands between the title and the pane's own first words, a paragraph's
-	   gap from each, so it reads as a fact about the whole pane rather than the lede's first line. */
-	.held-note {
-		margin-block-end: var(--space-4);
 	}
 
 	/* One column of rows at every width, in the middle of the pane; only a `table` takes it whole. */

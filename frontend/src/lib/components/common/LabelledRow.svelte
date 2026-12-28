@@ -19,7 +19,6 @@
 	import type { Snippet } from 'svelte';
 	import MoreAbout from './MoreAbout.svelte';
 	import PathCopy from '$lib/settings-ui/PathCopy.svelte';
-	import { paneHeld } from '$lib/settings-ui/read-only';
 
 	interface Props {
 		/** What the row is about. Plain text; the caller owns whether it is also a `<label for>`.
@@ -70,9 +69,6 @@
 		stacked = false
 	}: Props = $props();
 
-	/* A read-only pane holds the control in a disabled fieldset, whatever it is made of. */
-	const held = paneHeld();
-
 	/* The row's name as drawn (a caller's `name` is its own markup), for its settings path. */
 	let named = $state<HTMLElement | null>(null);
 	const isNamed = $derived(Boolean(label || name));
@@ -101,11 +97,7 @@
 	</div>
 
 	<div class="control">
-		{#if held()}
-			<fieldset class="held" disabled>{@render children()}</fieldset>
-		{:else}
-			{@render children()}
-		{/if}
+		{@render children()}
 	</div>
 
 	<!-- After the control, which stands higher: Tab reaches the row's own control first. -->
@@ -242,18 +234,6 @@
 	/* A field takes what its press leaves, so the press stays on the line. */
 	.row.beside-field .control > :global(.text-input) {
 		flex: 1 1 0;
-	}
-
-	/* A held column on the same line, without the fieldset's frame. */
-	.held {
-		display: flex;
-		align-items: inherit;
-		justify-content: inherit;
-		gap: inherit;
-		min-inline-size: 0;
-		margin: 0;
-		padding: 0;
-		border: 0;
 	}
 
 	.row.loose .control {

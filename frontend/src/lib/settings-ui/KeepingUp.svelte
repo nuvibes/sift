@@ -340,6 +340,14 @@
 		color: var(--sift-warn);
 	}
 
+	/* A kind of work is named in one unbroken word (`jobs.page.housekeeping`), which at a phone's
+	   width is wider than its column has: it breaks where it must, so the figures stay on screen. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.work th[scope='row'] {
+			overflow-wrap: anywhere;
+		}
+	}
+
 	/* The machine notes above. Quieter than a problem and not red: nothing is wrong. */
 	.note {
 		margin: 0;

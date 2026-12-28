@@ -34,13 +34,6 @@ vi.mock('$lib/shell/health', () => ({
 	fetchHealth: () => fetchHealth()
 }));
 
-/* The pane held read only, as Settings holds it at a phone's width. */
-const phone = vi.hoisted(() => ({ held: false }));
-vi.mock('./read-only', async (importOriginal) => ({
-	...(await importOriginal<typeof import('./read-only')>()),
-	paneHeld: () => () => phone.held
-}));
-
 /* The machine probe, which is its own admin-only route rather than part of the settings. */
 const machine = vi.fn<(url?: string) => Promise<unknown>>();
 vi.mock('$lib/api/client', async (importOriginal) => {
@@ -1007,19 +1000,6 @@ describe('testing this machine', () => {
 		expect(panel()?.querySelector('[data-testid="self-test-suggested"]')).not.toBeNull();
 		await withTest({ ...MEASURED, stands_from: 1_790_000_000, running: true } as Said);
 		expect(stands()).toBeUndefined();
-	});
-
-	/* A phone's width reads this pane and changes nothing, so it starts nothing and stops nothing. */
-	it.each([true, false])('draws neither Run nor Cancel on a phone (running: %s)', async (going) => {
-		phone.held = true;
-		try {
-			await withTest({ ...MEASURED, running: going, job_id: going ? 'job-9' : null } as Said);
-			expect(
-				panel()?.querySelectorAll('[id="performance.benchmark"] .control button')
-			).toHaveLength(0);
-		} finally {
-			phone.held = false;
-		}
 	});
 
 	it('gives Run and Cancel a column as wide as the two, so they stand on one row', async () => {

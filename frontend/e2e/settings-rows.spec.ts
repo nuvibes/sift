@@ -44,8 +44,7 @@ for (const [width, pane, least] of [
 	[2286, 'playback', 9],
 	[420, 'playback', 9],
 	[2286, 'maintenance', 3],
-	// A phone draws none of this pane's rows: the first width past one.
-	[768, 'maintenance', 3]
+	[420, 'maintenance', 3]
 ] as const) {
 	test(`a row's fold stands under its words and after its control on ${pane} at ${width}`, async ({
 		page
@@ -90,10 +89,8 @@ for (const [width, pane, least] of [
 }
 
 for (const width of [2286, 420]) {
-	// A phone reads this pane and sets nothing on it: the narrow case is the first width past one.
-	const narrow = Math.max(width, 768);
-	test(`the four numbers of backups kept are one width at ${narrow}`, async ({ page }) => {
-		await page.setViewportSize({ width: narrow, height: 1000 });
+	test(`the four numbers of backups kept are one width at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 1000 });
 		const body = await open(page, 'backup');
 		const boxes = body.locator('.number');
 		await expect(boxes).toHaveCount(4);
@@ -109,8 +106,7 @@ for (const [section, key, said] of [
 	['general', 'general.new_library_folder', 'In the libraries folder']
 ]) {
 	test(`with no folder chosen, the ${section} row says where it is, whole`, async ({ page }) => {
-		// The narrowest window that sets a folder: a phone reads these panes.
-		await page.setViewportSize({ width: 768, height: 1000 });
+		await page.setViewportSize({ width: 420, height: 1000 });
 		const body = await open(page, section);
 		const row = body.locator(`[id="${key}"]`);
 		const words = row.getByText(said, { exact: true });
@@ -193,8 +189,7 @@ for (const width of [1600, 900, 420]) {
 	});
 }
 
-// A phone reads this pane as lines of text, which wrap.
-for (const width of [2286, 768]) {
+for (const width of [2286, 420]) {
 	test(`a long folder chosen is read whole at ${width}`, async ({ page }) => {
 		const chosen =
 			'D:\\Kept on the second drive\\copies-of-everything-sift-knows-made-every-night\\newest';

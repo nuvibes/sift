@@ -5,7 +5,6 @@
 	import { actGlyph } from '$lib/design/button-glyphs';
 	import type { IconName } from '$lib/design/icons';
 	import PathCopy from './PathCopy.svelte';
-	import { paneHeld } from './read-only';
 
 	interface Props {
 		label: string;
@@ -69,11 +68,6 @@
 	}: Props = $props();
 
 	const glyph = $derived(actGlyph(action, icon));
-
-	/* On a pane held read only (a pane about the computer Sift runs on, on a phone) the row
-	   keeps its name, its help and its figure and draws no press: a press that cannot be pressed
-	   says nothing the pane's own note does not. */
-	const held = paneHeld();
 </script>
 
 <div class="row ruled-row" class:folded={Boolean(disclosure)} {id}>
@@ -83,46 +77,44 @@
 		{#if help}<p class="help">{help}</p>{/if}
 		{#if children}<div class="foot">{@render children()}</div>{/if}
 	</div>
-	<!-- Held with no figure, the row has nothing for its control column: none is drawn, so the row
-	     does not keep an empty line where its press was. -->
-	{#if !held() || note || figure}<div class="control">
-			{#if figure}<span class="note">{@render figure()}</span>{:else if note}<span class="note">
-					{note}
-				</span>{/if}
-			<!-- Placed in the second column BY NAME rather than by being the second child. -->
-			{#if !held()}<div class="press">
-					{#if trailingIcon && trailingLabel}
-						<SplitButton
-							tone={destructive ? 'danger-quiet' : 'secondary'}
-							icon={glyph}
-							disabled={disabled || busy}
-							leadDisabled={actDisabled}
-							why={{ heading: action, sentence: why }}
-							{busy}
-							{onclick}
-							{trailingIcon}
-							{trailingLabel}
-							{ontrailing}
-							menu={trailingMenu}
-						>
-							{action}
-						</SplitButton>
-					{:else}
-						<Hint onlyWhy heading={action} sentence={why}>
-							<Button
-								tone={destructive ? 'danger-quiet' : 'secondary'}
-								icon={glyph}
-								disabled={disabled || busy}
-								{busy}
-								aria-label={actionLabel}
-								{onclick}
-							>
-								{action}
-							</Button>
-						</Hint>
-					{/if}
-				</div>{/if}
-		</div>{/if}
+	<div class="control">
+		{#if figure}<span class="note">{@render figure()}</span>{:else if note}<span class="note">
+				{note}
+			</span>{/if}
+		<!-- Placed in the second column BY NAME rather than by being the second child. -->
+		<div class="press">
+			{#if trailingIcon && trailingLabel}
+				<SplitButton
+					tone={destructive ? 'danger-quiet' : 'secondary'}
+					icon={glyph}
+					disabled={disabled || busy}
+					leadDisabled={actDisabled}
+					why={{ heading: action, sentence: why }}
+					{busy}
+					{onclick}
+					{trailingIcon}
+					{trailingLabel}
+					{ontrailing}
+					menu={trailingMenu}
+				>
+					{action}
+				</SplitButton>
+			{:else}
+				<Hint onlyWhy heading={action} sentence={why}>
+					<Button
+						tone={destructive ? 'danger-quiet' : 'secondary'}
+						icon={glyph}
+						disabled={disabled || busy}
+						{busy}
+						aria-label={actionLabel}
+						{onclick}
+					>
+						{action}
+					</Button>
+				</Hint>
+			{/if}
+		</div>
+	</div>
 	<!-- After the press, which stands higher: Tab reaches the row's own press first. -->
 	{#if typeof disclosure === 'string'}
 		<div class="fold"><MoreAbout text={disclosure} row={() => label} /></div>

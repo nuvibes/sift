@@ -121,8 +121,7 @@ for (const section of SECTIONS) {
 /** A file name with no break in it: longer than any name cell at any width. */
 const UNBROKEN = `pz-${'a'.repeat(110)}.sqlite3`;
 
-// The narrowest is the first width past a phone's, where this pane holds facts and no settings.
-for (const width of [2286, 1280, 768]) {
+for (const width of [2286, 1280, 420]) {
 	test(`a file name with no break stays inside its cell at ${width}`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 900 });
 		await page.goto('/settings/backup');
