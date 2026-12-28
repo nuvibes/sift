@@ -8,7 +8,7 @@ import { PAGE } from '$lib/library/ledger';
 import { pressWithMouse } from '../../test-setup';
 import Ledger from './Ledger.svelte';
 import { COPY } from './Ledger.search';
-import { vault } from '$lib/shell/vault.svelte';
+import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 
 const mocks = vi.hoisted(() => ({
 	readLedger: vi.fn(),
@@ -278,7 +278,12 @@ describe("a run's report", () => {
 
 		mocks.get.mockResolvedValue({ text: 'Read some files', hidden_left_out: true });
 		await press(COPY.showReport);
-		expect(host.querySelector('.left-out')?.textContent).toBe(COPY.hiddenLeftOut);
+		expect(host.querySelector('.left-out p')?.textContent).toBe(COPY.hiddenLeftOut);
+		// Settings covers the top bar, so the press that unlocks Hidden stands beside the sentence.
+		vaultPrompt.asking = false;
+		host.querySelector<HTMLButtonElement>('.left-out button')?.click();
+		expect(vaultPrompt.asking).toBe(true);
+		vaultPrompt.asking = false;
 		await press(COPY.copyReport);
 		expect(mocks.copyText).toHaveBeenCalledExactlyOnceWith('Read some files');
 	});

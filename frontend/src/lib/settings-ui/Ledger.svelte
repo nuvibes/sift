@@ -43,6 +43,7 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import SwapReceipt from '$lib/components/swap/SwapReceipt.svelte';
+	import UnlockButton from '$lib/components/vault/UnlockButton.svelte';
 	import { scrollParent } from '$lib/grid/cards.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
@@ -515,7 +516,11 @@
 						<!-- The report as the server wrote it, selectable, under the line it is about. -->
 						<pre class="report">{reports.get(runOf(one) ?? '')?.text}</pre>
 						{#if reports.get(runOf(one) ?? '')?.hidden_left_out}
-							<p class="left-out">{COPY.hiddenLeftOut}</p>
+							<div class="left-out">
+								<p>{COPY.hiddenLeftOut}</p>
+								<!-- Settings covers the top bar and its button, so the press is here. -->
+								<UnlockButton />
+							</div>
 						{/if}
 					{/if}
 					{#if swapOf(one) && openReceipts.has(swapOf(one) ?? '')}
@@ -712,9 +717,17 @@
 
 	/* What the report above it leaves out, in quiet ink, level with its text. */
 	.left-out {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
 		margin: var(--space-2) 0 0;
 		padding-inline-start: calc(var(--space-3) + 2px);
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
+	}
+
+	.left-out p {
+		margin: 0;
 	}
 </style>
