@@ -82,6 +82,12 @@ def refuse_overlaps(paths: Mapping[str, Path], names: Mapping[str, str]) -> None
     ordered = sorted(paths.items(), key=lambda pair: (len(pair[1].parts), str(pair[1])))
     for at, (one_id, one) in enumerate(ordered):
         for other_id, other in ordered[at + 1 :]:
+            if one == other:
+                raise RootOverlap(
+                    f"'{names.get(one_id, one.name)}' and '{names.get(other_id, other.name)}' "
+                    "would be the same folder. Leave one of the two out, or choose another "
+                    "location."
+                )
             if overlaps(one, other):
                 raise RootOverlap(
                     f"'{names.get(one_id, one.name)}' and '{names.get(other_id, other.name)}' "

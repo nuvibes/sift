@@ -256,8 +256,33 @@ async def test_a_root_that_contains_an_existing_root_is_refused(
 async def test_the_same_folder_twice_is_refused(library_store: LibraryStore, library: Path) -> None:
     await library_store.create_root(name="Videos", abs_path=library)
 
-    with pytest.raises(RootOverlap):
+    with pytest.raises(RootOverlap) as refused:
         await library_store.create_root(name="Videos again", abs_path=library)
+    assert str(refused.value) == (
+        "That folder is already in Sift as 'Videos', so there's nothing to add."
+    )
+
+
+async def test_a_library_folder_moved_onto_another_is_told_which_one_is_there(
+    library_store: LibraryStore, tmp_path: Path, library: Path
+) -> None:
+    other = tmp_path / "photos"
+    other.mkdir()
+    await library_store.create_root(name="Videos", abs_path=library)
+    photos = await library_store.create_root(name="Photos", abs_path=other)
+
+    with pytest.raises(RootOverlap) as refused:
+        await library_store.repoint_root(photos.id, library)
+    assert str(refused.value) == "That folder is already in Sift as 'Videos'. Pick another folder."
+
+    with pytest.raises(RootOverlap) as both:
+        await library_store.relocate_roots({photos.id: (library, RootKind.LOCAL)})
+    assert "'Videos'" in str(both.value) and "'Photos'" in str(both.value)
+    assert "would be the same folder" in str(both.value)
+    assert [root.abs_path for root in await library_store.roots()] == [
+        str(library.resolve()),
+        str(other.resolve()),
+    ]
 
 
 async def test_two_roots_beside_each_other_are_fine(

@@ -550,7 +550,13 @@ class LibraryStore:
 
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             for row in await connection.execute_fetchall(_ROOTS):
-                if overlaps(resolved, Path(str(row["abs_path"]))):
+                there = Path(str(row["abs_path"]))
+                if resolved == there:
+                    raise RootOverlap(
+                        f"That folder is already in Sift as '{row['name']}', so there's nothing "
+                        "to add."
+                    )
+                if overlaps(resolved, there):
                     raise RootOverlap(
                         f"Sift is already watching that folder as part of '{row['name']}'. "
                         "Library folders can't sit inside one another, so add a folder that's "
@@ -617,7 +623,12 @@ class LibraryStore:
             for row in await connection.execute_fetchall(_ROOTS):
                 if str(row["id"]) == root_id:
                     continue
-                if overlaps(resolved, Path(str(row["abs_path"]))):
+                there = Path(str(row["abs_path"]))
+                if resolved == there:
+                    raise RootOverlap(
+                        f"That folder is already in Sift as '{row['name']}'. Pick another folder."
+                    )
+                if overlaps(resolved, there):
                     raise RootOverlap(
                         f"Sift is already watching that folder as part of '{row['name']}'. "
                         "Library folders can't sit inside one another, so pick a folder that's "
