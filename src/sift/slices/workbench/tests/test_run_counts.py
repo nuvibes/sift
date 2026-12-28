@@ -215,6 +215,20 @@ async def test_a_run_whose_every_file_was_deleted_says_so_where_its_count_opens(
     )
 
 
+async def test_past_the_list_the_deleted_ones_are_said_to_be_among_the_newest(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The line keeps its newest files alone, so nobody knows how many of the rest are gone."""
+    monkeypatch.setattr(run_failures, "DONE_KEPT", 3)
+    files = await library.files("a.mp4", "b.mp4", "c.mp4", "d.mp4", "e.mp4")
+    await library.scan([(one, True) for one in files])
+    await library.database.execute("DELETE FROM assets WHERE id IN (?, ?)", (files[0], files[4]))
+    assert await library.line() == (
+        "You ran Scan in 42 s: 5 files, 5 new",
+        ["The newest 2 new files", "1 of the newest files since deleted"],
+    )
+
+
 async def test_a_run_over_one_file_since_deleted_says_it_once(library: Library) -> None:
     (beach,) = await library.files("beach.mp4")
     await library.scan([(beach, True)])

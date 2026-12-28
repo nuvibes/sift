@@ -446,7 +446,7 @@ class RunListed(RunFiles):
     files: tuple[Piece, ...] = ()
     more_new: bool = False
     more_files: bool = False
-    #: How many of the files kept were deleted since.
+    #: How many of the files kept were deleted since: of the newest ones, where there were more.
     gone: int = 0
     #: The line's own counts for this reader (`files`, `new`), where they are not the run's.
     counted: Mapping[str, int] | None = None
@@ -470,12 +470,16 @@ def _run_groups(ran: RunFiles) -> tuple[Group, ...]:
     return (
         *_run_group(ran.new, ran.more_new, "new file"),
         *_run_group(ran.files, ran.more_files, "other file" if ran.new else "file"),
-        *(
-            (Group(kind=RAN_FILES, words=f"{files(ran.gone)} since deleted", things=()),)
-            if ran.gone
-            else ()
-        ),
+        *((Group(kind=RAN_FILES, words=_gone_since(ran), things=()),) if ran.gone else ()),
     )
+
+
+def _gone_since(ran: RunListed) -> str:
+    """How many were deleted since. Only the files kept are looked at, so where the run had more
+    the words say which ones were."""
+    if ran.more_new or ran.more_files:
+        return f"{ran.gone:,} of the newest files since deleted"
+    return f"{files(ran.gone)} since deleted"
 
 
 def _ran(by: str, pieces: Sequence[Piece], payload: Mapping[str, object], ran: RunFiles) -> Said:
