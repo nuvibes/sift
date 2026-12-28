@@ -98,6 +98,10 @@ class About(StrEnum):
 
     JOBS = "jobs"
 
+    #: A task ended (done, failed or canceled), said beside `JOBS`: Activity re-reads for it whatever
+    #: its pace.
+    ENDED = "ended"
+
     DOWNLOADS = "downloads"
 
     SETTINGS = "settings"

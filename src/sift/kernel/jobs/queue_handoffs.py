@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable, Sequence
 
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, announce_now
 from sift.kernel.db import Connection, Row
 from sift.kernel.jobs.queue_core import QueueCore
 from sift.kernel.ledger import Actor, record_event
@@ -15,6 +17,17 @@ from sift.kernel.vocabulary import Subject
 log = get_logger("sift.kernel.jobs.queue")
 # A declared task's run, taken back from the row that just settled, for its History line.
 _USER_STILL_THERE = "SELECT 1 FROM users WHERE id = ?"
+
+
+#: Whether anything of the run this job belongs to is still to do or being done: its row on Activity
+#: ends with the last of them.
+_RUN_GOES_ON = """
+SELECT EXISTS (
+       SELECT 1 FROM job_family_tallies
+        WHERE root_id = (SELECT COALESCE(root_id, id) FROM jobs WHERE id = ?)
+          AND state IN ('queued', 'running', 'blocked', 'paused')
+) AS going
+"""
 
 
 class HandOffs(QueueCore):
@@ -80,6 +93,12 @@ class HandOffs(QueueCore):
         next run without any handler queueing one. A listener that raises is logged.
         """
         self._settled_listeners.setdefault(job_type, []).append(listener)
+
+    async def _tell_ended(self, job_id: str) -> None:
+        """Tell every admin's Activity that a run ended, where this job was the last of it."""
+        row = await self._db.fetch_one(_RUN_GOES_ON, (job_id,))
+        if row is not None and not row["going"]:
+            announce_now(EVERY_ADMIN, About.ENDED)
 
     async def _tell_settled(self, rows: Sequence[Row]) -> None:
         for row in rows:

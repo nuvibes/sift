@@ -83,8 +83,8 @@ export class WalkingPace {
 		}, wait);
 	}
 
-	/** Something was taken from this account: read now, whatever the window and any read still out,
-	 * which may have been answered before it; at most once in `TAKEN_EVERY_MS`. While the read for
+	/** Something was taken from this account, or a task ended on the screen that says how it went:
+	 * read now, whatever the window and any read still out, which may have been answered before it; at most once in `TAKEN_EVERY_MS`. While the read for
 	 * an earlier taking is out, it waits for that answer: asked beside it, a read slower than the
 	 * takings come would never land. */
 	taken(): void {
@@ -257,6 +257,10 @@ export const arrivals = new Signal();
 
 /** The work queue moved: something queued, started, finished, failed or got further along. */
 export const jobChanges = new Signal();
+
+/** A task ended: done, failed or canceled. Rung beside `jobChanges`, for a screen that says how a
+ * task went and must not say it a window late. */
+export const jobEnds = new Signal();
 
 /** The download queue moved, including a transfer simply getting further along. */
 export const downloadChanges = new Signal();

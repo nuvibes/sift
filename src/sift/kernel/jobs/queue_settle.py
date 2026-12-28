@@ -371,6 +371,7 @@ class Settling(HandOffs):
                 await record_pressed(connection, pressed, finished_at=int(now))
 
         log.info("job.done", job_id=job_id, worker_id=worker_id)
+        await self._tell_ended(job_id)
         await self._tell_settled(rows)
         return True
 
@@ -419,6 +420,7 @@ class Settling(HandOffs):
             )
             await self._record_runs(connection, rows, str(state))
         log.info("job.recorded", job_id=job_id, job_type=job_type, state=str(state))
+        await self._tell_ended(job_id)
         await self._tell_settled(rows)
         return job_id
 
@@ -458,6 +460,7 @@ class Settling(HandOffs):
                 await self._record_runs(connection, rows, "failed")
 
         if state is JobState.FAILED:
+            await self._tell_ended(job_id)
             await self._tell_settled(rows)
 
         if state is JobState.PAUSED:
@@ -696,6 +699,8 @@ class Settling(HandOffs):
                 _SAY_ON_CANCELED,
                 (json.dumps(body), _for_the_record(note), self._now(), job_id),
             )
+        if rows:
+            await self._tell_ended(job_id)
         return bool(rows)
 
     async def add_to_weight(self, job_id: str, worker_id: str, added: Mapping[str, int]) -> bool:
@@ -782,6 +787,8 @@ class Settling(HandOffs):
             requeued = await _fetch(
                 connection, _RECLAIM_REQUEUE, (now, stale_before, stale_before, left)
             )
+        for row in exhausted:
+            await self._tell_ended(str(row["id"]))
         if requeued:
             self._work_arrived_unknown()
         return [row["id"] for row in requeued], [row["id"] for row in exhausted]

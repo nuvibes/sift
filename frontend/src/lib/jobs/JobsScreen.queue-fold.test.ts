@@ -2,6 +2,7 @@
  * whatever points into it, and never hiding that a task failed. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
+import { asTheFeed, jobChanges, jobEnds } from '$lib/library/changes.svelte';
 import { imports } from '$lib/library/imports.svelte';
 import { drilldown } from '$lib/settings-ui/drilldown.svelte';
 import type { Job, JobsPage } from './family';
@@ -126,6 +127,23 @@ describe('the Task Queue', () => {
 		await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0));
 		await tick();
 		expect(host.querySelector('[data-glance]')).toBeNull();
+	});
+
+	it('reads again at once for a task that ended, and not for progress within the window', async () => {
+		await open();
+		const reads = () => asked.filter((one) => /\/api\/jobs(\?|$)/.test(one)).length;
+		const ring = async (bell: typeof jobChanges) => {
+			asTheFeed(() => bell.changed());
+			flushSync();
+			for (let turn = 0; turn < 20; turn += 1) await tick();
+		};
+		const before = reads();
+		await ring(jobChanges);
+		expect(reads(), 'the first bell after a quiet window').toBe(before + 1);
+		await ring(jobChanges);
+		expect(reads(), 'progress read again inside the window').toBe(before + 1);
+		await ring(jobEnds);
+		expect(reads(), 'the end waited behind the window').toBe(before + 2);
 	});
 
 	it('opens as this browser last left it', async () => {

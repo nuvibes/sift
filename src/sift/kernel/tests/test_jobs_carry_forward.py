@@ -5,13 +5,16 @@ attempt given back, its next run starting where the last one stopped."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
 import pytest
 
+from sift.kernel import changes
+from sift.kernel.changes import About, ChangeBus
 from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
+    Job,
     JobContext,
     JobQueue,
     JobState,
@@ -181,3 +184,77 @@ async def test_a_job_run_again_drops_what_the_run_before_it_said(
     assert again is not None
     assert (again.id, again.note) == (job_id, None)
     assert again.payload == {"left": ["b"], "said": {"title": said["title"]}}
+
+
+@pytest.fixture
+def told() -> Iterator[Callable[[], bool]]:
+    """Whether Activity was told since the last ask that a task ended."""
+    bus = ChangeBus()
+    changes.listens(bus)
+    watching = bus.subscribe("admin")
+    try:
+        yield lambda: About.ENDED in watching.take(as_admin=True).about
+    finally:
+        changes.listens(None)
+
+
+async def test_a_tasks_end_is_told_apart_from_its_progress(
+    job_queue: JobQueue, told: Callable[[], bool]
+) -> None:
+    noop_handler("probe")
+
+    async def claimed(**options: Any) -> Job:
+        await job_queue.enqueue("probe", {"left": ["a"]}, **options)
+        job = await job_queue.claim("worker")
+        assert job is not None
+        return job
+
+    done = await claimed()
+    await job_queue.set_progress(done.id, "worker", 0.5)
+    await job_queue.set_note(done.id, "worker", "Reading file 1 of 2.")
+    assert not told(), "progress is no end"
+    assert await job_queue.complete(done.id, "worker") and told()
+
+    failed = await claimed(max_attempts=2)
+    await job_queue.fail(failed.id, "worker", "No.")
+    assert not told(), "it is tried again"
+    again = await job_queue.claim("worker")
+    assert again is not None and again.id == failed.id
+    await job_queue.fail(failed.id, "worker", "No.")
+    assert told()
+
+    lost = await claimed(max_attempts=1)
+    await job_queue.reclaim(stale_after=None, error="The worker stopped.")
+    assert told()
+    assert await job_queue.retry(lost.id) and not told()
+
+    canceled = await job_queue.claim("worker")
+    assert canceled is not None
+    await job_queue.cancel(canceled.id)
+    assert told()
+    context = JobContext(job=canceled, worker_id="worker", queue=job_queue)
+    await context.say_canceled({}, "Did 1 of 2.")
+    assert told(), "what it had done is part of its end"
+    await job_queue.record_settled("probe", {}, units=1, started_at=job_queue.now())
+    assert told()
+
+
+async def test_a_run_of_many_jobs_ends_once_with_its_last(
+    job_queue: JobQueue, told: Callable[[], bool]
+) -> None:
+    """An import's thousands of files are not thousands of ends."""
+    noop_handler("probe")
+    noop_handler("step")
+    top = await job_queue.enqueue("probe", {})
+    walked = await job_queue.claim("worker")
+    assert walked is not None
+    steps = [await job_queue.enqueue("step", {"n": n}, parent_id=top) for n in range(2)]
+    ends = []
+    for job_id in (top, *steps):
+        if job_id != top:
+            step = await job_queue.claim("worker")
+            assert step is not None and step.id == job_id
+        assert await job_queue.complete(job_id, "worker")
+        ends.append(told())
+
+    assert ends == [False, False, True]

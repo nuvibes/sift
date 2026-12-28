@@ -18,7 +18,7 @@
 	import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
 	import Tabs from '$lib/components/common/Tabs.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
-	import { jobChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
+	import { jobChanges, jobEnds, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -128,8 +128,10 @@
 	let confirmOpen = $state(false);
 
 	/* Read when its tab opens, and again when the connection says the queue moved while it shows,
-	   at a walking pace. */
-	whenChanged(jobChanges, new WalkingPace(() => (tab === 'tasks' ? queue.refresh() : undefined)));
+	   at a walking pace; a task's end is past that pace, as its row then says what it did. */
+	const pace = new WalkingPace(() => (tab === 'tasks' ? queue.refresh() : undefined));
+	whenChanged(jobEnds, () => pace.taken());
+	whenChanged(jobChanges, pace);
 
 	/* A slow beat while anything is outstanding: the counts are the library's and the estimate
 	   the ledger's, and neither moves the queue, so the socket alone would leave them stale. */

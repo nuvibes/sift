@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 from collections.abc import Callable, Collection, Sequence
 
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, announce_now
 from sift.kernel.db import Row, in_clause
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_handoffs import HandOffs
@@ -294,6 +296,8 @@ class Controls(HandOffs):
                 await self._tell_settled(rows)
             self._stop_asked([str(row["id"]) for row in rows])
             canceled.extend(rows)
+        if canceled:
+            announce_now(EVERY_ADMIN, About.ENDED)
         return canceled
 
     async def _stop(
