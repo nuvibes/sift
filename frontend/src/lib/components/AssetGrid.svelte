@@ -83,6 +83,7 @@
 	import { WallCatchUp } from './wall-catch-up.svelte';
 	import { JoinedWall } from './wall-joined.svelte';
 	import NextFilesFailed from './NextFilesFailed.svelte';
+	import WallScrubber from './WallScrubber.svelte';
 
 	interface Props {
 		/** What to ask the server for. Everything the screen means, and nothing about how it looks. */
@@ -551,11 +552,6 @@
 		};
 	}
 
-	/* What is on screen, in order, for the file about to be opened over it. */
-	function neighbours() {
-		return grid.items.map(asNeighbour);
-	}
-
 	/* How a run reads past the end of the page it was opened from, through the same query and
 	   source, and never through `grid.loadAt`, which would page the wall behind the panel. Shuffle
 	   reads the same list under the run's seed, less the pin. Made of values only (`wallRun`): the
@@ -576,7 +572,7 @@
 		const { at, until } = stretchOf(item);
 		/* Which Loop, on the wall of them, so the sitting can say it was opened from it. */
 		const loop = source.path === LOOP_SOURCE.path && item.asset_id ? item.id : null;
-		openAsset(fileOf(item), neighbours(), at, until, runReader(), loop);
+		openAsset(fileOf(item), grid.items.map(asNeighbour), at, until, runReader(), loop);
 	}
 
 	/* What a right-click acts on: the selection when the tile is in it, the tile alone otherwise. */
@@ -901,6 +897,7 @@
 			     the screen and clear of the body's arrival transform. The same declared verbs as the menu. -->
 			{#snippet floating()}
 				<HiddenDialog bind:open={hiddenOpen} target={hiddenAbout} />
+				<WallScrubber {...joined.said} onjump={joined.jumpTo} />
 
 				<!-- Worked out once here: `barShape` splits the named presses from the door. -->
 				{@const rows = selection.ordered(grid.items.map((each) => each.id))}
@@ -942,7 +939,7 @@
 		onprevious={() => (start = walk.previous(grid, source.anchored))}
 		onnext={() => (start = walk.next(grid))}
 		onlast={() => turnTo({ last: true })}
-		onjump={(position) => turnTo({ at: Math.max(0, position - 1) })}
+		onjump={joined.jumpTo}
 		noun={source.noun}
 	/>
 {/snippet}

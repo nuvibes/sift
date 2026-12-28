@@ -362,7 +362,7 @@ describe('a place in the wall', () => {
 });
 
 describe('a phone on its side', () => {
-	const said = () => host.querySelector('.pager .where')?.textContent?.replace(/\s+/g, ' ').trim();
+	const said = position;
 
 	it('names the first row where the header alone fills the screen, never no files', async () => {
 		TALL = 98;

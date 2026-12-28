@@ -144,6 +144,9 @@ export class JoinedWall {
 		this.wall.remember(id, top);
 	}
 
+	/** Go to the nth file, counting from one as the pager and the scrubber do. */
+	jumpTo = (position: number): void => this.wall.turn({ at: Math.max(0, position - 1) });
+
 	/** Ask again for the page that could not be read. */
 	again(): void {
 		this.failed = null;
