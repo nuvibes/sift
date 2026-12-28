@@ -80,6 +80,7 @@ def test_the_model_process_is_behind_once_it_has_answered(
         model.unload()
 
 
+@pytest.mark.usefixtures("step_workers_as_shipped")
 def test_a_pool_worker_is_behind_while_a_request_is_answered(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -92,6 +92,9 @@ WAIT_FOR_A_WORKER_SECONDS = STEP_TIMEOUT_SECONDS
 #: How often the pool looks whether a request is being answered (`StepPool._pace`).
 PACE_SECONDS = 0.02
 
+#: The priority a worker is started at, and held to while a request is being answered.
+WORKER_PRIORITY = Priority.BACKGROUND
+
 #: The worker program and the flag that starts it without a model.
 WORKER_MODULE = "sift.kernel.ml.worker"
 STEPS_FLAG = "--steps"
@@ -383,12 +386,13 @@ class _Worker:
 
 
 def start_worker(warm: Step | None = None) -> _Worker:
-    """A fresh worker, below normal priority, told how to log.
+    """A fresh worker, at `WORKER_PRIORITY`, told how to log.
 
     It imports the step it is started for before it is put behind everything else on the disk:
     a feature's modules are hundreds of small reads, and at the lowest disk priority on a busy
     machine they take tens of seconds rather than one or two."""
-    argv = [*launch_prefix(Priority.BACKGROUND), *worker_command(STEPS_FLAG)]
+    priority = WORKER_PRIORITY
+    argv = [*launch_prefix(priority), *worker_command(STEPS_FLAG)]
 
     def start(paused: int) -> subprocess.Popen[bytes]:
         return subprocess.Popen(  # noqa: S603 (a list, never a shell; our own interpreter)
@@ -397,7 +401,7 @@ def start_worker(warm: Step | None = None) -> _Worker:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=worker_environment(),
-            creationflags=creation_flags(Priority.BACKGROUND) | paused,
+            creationflags=creation_flags(priority) | paused,
         )
 
     try:
@@ -424,9 +428,10 @@ def start_worker(warm: Step | None = None) -> _Worker:
     if said is None or "error" in said:
         worker.end(patience=0)
         raise DeviceUnavailable("A preparation process couldn't start.")
-    step_aside(process)
     worker.priority = PriorityHandle(int(said.get("pid") or process.pid))
-    worker.priority.step_aside()
+    if priority is Priority.BACKGROUND:
+        step_aside(process)
+        worker.priority.step_aside()
     log.info("ml.steps.worker_started", pid=process.pid)
     return worker
 
@@ -463,7 +468,7 @@ class StepPool:
                 self._set_priority_of_all()
 
     def _set_priority_of_all(self) -> None:
-        wanted = Priority.BACKGROUND if self._behind else Priority.NORMAL
+        wanted = WORKER_PRIORITY if self._behind else Priority.NORMAL
         with self._ready:
             for worker in [*self._idle, *self._busy]:
                 worker.priority.set(wanted)
@@ -542,7 +547,7 @@ class StepPool:
         with self._ready:
             self._starting -= 1
             self._busy.add(worker)
-            worker.priority.set(Priority.BACKGROUND if self._behind else Priority.NORMAL)
+            worker.priority.set(WORKER_PRIORITY if self._behind else Priority.NORMAL)
             if self._pacer is None and not self._stopped:
                 self._pacer = threading.Thread(target=self._pace, name="ml-steps-pace", daemon=True)
                 self._pacer.start()

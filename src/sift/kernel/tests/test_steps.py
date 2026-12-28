@@ -467,6 +467,7 @@ async def test_the_model_worker_runs_a_step_with_its_own_models(
 
 @pytest.mark.integration
 @pytest.mark.skipif(os.name != "nt", reason="a lowered priority is raised again only on Windows")
+@pytest.mark.usefixtures("step_workers_as_shipped")
 def test_the_pool_is_at_normal_priority_only_while_no_request_is_answered(
     pool: StepPool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
