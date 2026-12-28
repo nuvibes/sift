@@ -46,6 +46,40 @@ is published.
   went from 6.0 seconds to 0.8 (86% less).
 - `1667cfad6` **A deleted file's waiting tasks are removed with the file.** They used to fail one by
   one after it.
+- `a5d7a0086` **Sift asks whether two people who look alike are the same person.** The question is
+  in `Organize > Faces`, under Needs your input, for two people at least 55% alike. Yes makes them
+  one person and No is remembered, so Sift doesn't ask about the pair again.
+- `0b7f56d32` **A question about faces says whom else the faces look like.** A card for one person
+  reads Also looks like and the other person's name.
+- `6e76f97ac` **On a phone, Back closes the sheet in front of you and every menu, question and
+  panel is a sheet from the foot of the screen.** A sheet has a handle to drag, a title and a
+  Close, and a row with an arrow opens inside the same sheet. Pulling down at the top of a list no
+  longer reloads Sift.
+- `413fdbb3f` **Words are larger and every press is big enough for a finger on a phone.** The
+  whole row of a setting turns its switch, and "More about this" is a press at the row's end that
+  opens a sheet. A wide window is unchanged by any of the phone work in this release.
+- `aa9774613` **Each screen on a phone has its own top bar.** Browse shows a Search field with
+  Filter and Add, typing in Search offers filters you can press, and Library and More start at the
+  top with no bar. Messages is the first row of More with its count on the More tab, and you open
+  or lock Hidden from its row in Library.
+- `a65ecade7` **A wall on a phone scrolls on without turning pages, and the filters you chose are
+  written above it.** Filter and sort is a sheet with one row for each filter that says what is
+  chosen, and you can pin a filter to the top. Press the position line to go to a position, or
+  drag the handle on the right edge.
+- `6285c1865` **A file on a phone follows your finger.** Drag up or down for the next or previous
+  file, swipe right to close it and swipe left for Info. Pinch or double tap to zoom a picture,
+  and tap once to hide everything but the picture.
+- `2efbfdfab` **A picture fills the screen on a phone and keeps its controls in one row under
+  it.** The presses under a file are named (Favorite, Rate, Share, Add to, Info, More), the file's
+  place in its wall is beside its name, and pressing the name copies it. A video's controls sit
+  over the video and fade, and a double tap on its left or right third skips ten seconds.
+- `11d250979` **People and Tags are rows with whole names on a phone, and Library leads with what
+  you viewed last.** People and Tags have letters down the edge to jump by, Tags are grouped by
+  category, and a person's files start near the top of the page. Library's rows show how many of
+  each there are, in the order you gave the rail.
+- `6cc437161` **A phone held sideways keeps the phone's layout.** The bars are shorter, a wall
+  shows two rows of pictures, and a file takes the whole screen. Swap mode folds to one bar while
+  you pick, and Sharing is one row for each guest and group.
 
 **Speed**
 
@@ -57,6 +91,15 @@ is published.
 - `7052bb71f` **Folders to review sends 98% less for a page.** On a library with 305 folders to
   review, a page went from 4.6 MB to 88 KB, and a folder's files that don't match open 5, then 10,
   20 and 40 at a time.
+- `c59c8cd2d` **Not and a person's name over every face in a tab answers immediately and runs
+  as a task.** For a person with 6,104 named faces the press went from 147 seconds to 0.6, and
+  the task finished in 34. Its line in History is written as it goes, so a run that stops half
+  way can still be undone, and No to all of a person's suggested faces works the same way.
+- `346292bbf` **Undo of a No over a person's faces went from 72 seconds to 6 (91% less).** On
+  the same 6,104 faces, every name came back.
+- `ac0a4c7ec` **Yes or No over many files in Filed, but showing other people runs as a task.**
+  For a person on 2,743 such files the press went from 9.4 seconds to 0.2, and the task
+  finished in 10.
 
 **Tasks**
 
