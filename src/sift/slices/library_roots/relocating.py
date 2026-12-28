@@ -17,7 +17,13 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePath
 
-from sift.kernel.content.library import LibraryError, LibraryStore, Root, RootKind
+from sift.kernel.content.library import (
+    FolderNotAnswering,
+    LibraryError,
+    LibraryStore,
+    Root,
+    RootKind,
+)
 from sift.kernel.content.mounts import is_remote
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
@@ -289,6 +295,8 @@ class Relocations:
                 # Owed rows no change claims: dropped, a page per write.
                 for root_id in moves:
                     await owed.settle_held(self._db, self._library, root_id)
+                if isinstance(refusal, FolderNotAnswering):
+                    raise
                 raise RelocationRefused(str(refusal)) from refusal
 
     async def last(self) -> LastChange | None:

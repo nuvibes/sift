@@ -7,7 +7,6 @@ every file as it was and reads none, and no write holds the library's one writer
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,10 +20,9 @@ from sift.kernel.content.library import (
     RootKind,
     RootOverlap,
     check_name,
-    check_not_reserved,
     overlaps,
-    resolve_directory,
     root_from_row,
+    usable_directory,
 )
 from sift.kernel.db import Connection, Database, Row
 from sift.kernel.log import get_logger
@@ -107,9 +105,7 @@ async def relocate(
     trade places; then the paths and the caller's own rows (`inside`) in ONE transaction."""
     resolved: dict[str, tuple[Path, RootKind]] = {}
     for root_id, (path, kind) in moves.items():
-        found = await asyncio.to_thread(resolve_directory, path)
-        await asyncio.to_thread(check_not_reserved, found, settings)
-        resolved[root_id] = (found, kind)
+        resolved[root_id] = (await usable_directory(path, settings), kind)
 
     async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
         rows = {str(row["id"]): row for row in await connection.execute_fetchall(_ROOTS)}

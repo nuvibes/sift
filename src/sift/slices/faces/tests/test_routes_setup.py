@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
 from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, PRESSED_PRIORITY
 from sift.kernel.jobs.worker_pool import WorkerPool, registered_alone
+from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.tests.silent_disk import SilentDisk
 from sift.slices.faces import folder_import
 from sift.slices.faces import jobs as faces_jobs
 from sift.slices.faces.folder_import import FACE_FOLDER_IMPORT
@@ -1049,6 +1052,26 @@ def test_a_path_that_is_not_a_folder_is_refused_in_words(
 
     assert answer.status_code == 400
     assert "can't find the folder" in answer.json()["detail"]
+
+
+def test_a_folder_that_never_answers_is_refused_in_bounded_time(
+    client: TestClient, scene: Scene, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    gallery = granted_gallery(client, tmp_path)
+    turn_on(client)
+    sign_in(client, "admin")
+    disks = SilentDisk(monkeypatch, share=gallery.parent)
+    disks.hangs(Path, "is_dir", about=gallery)
+    try:
+        began = time.monotonic()
+        answer = client.post("/api/faces/references/folder/path", json={"path": str(gallery)})
+        took = time.monotonic() - began
+    finally:
+        disks.release()
+
+    assert (answer.status_code, answer.json()["detail"]) == (409, NOT_ANSWERING)
+    assert took < 4.0, "waited for the folder instead of giving up"
+    assert queued_import(client) is None
 
 
 def test_the_path_door_is_an_admins_and_needs_recognition_on(

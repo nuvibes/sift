@@ -8,6 +8,7 @@ import shutil
 import tempfile
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import Annotated
 
@@ -24,6 +25,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.content import LibraryError, LibraryStore, resolve_directory
+from sift.kernel.content.library import FolderNotAnswering, ask_folder
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.wire import Wire
@@ -184,7 +186,9 @@ async def import_reference_folder_by_path(
     if not await service.enabled():
         raise _off()
     try:
-        folder = await asyncio.to_thread(resolve_directory, Path(body.path))
+        folder = await ask_folder(Path(body.path), partial(resolve_directory, Path(body.path)))
+    except FolderNotAnswering as silent:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(silent)) from silent
     except LibraryError as refusal:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
     covering = [

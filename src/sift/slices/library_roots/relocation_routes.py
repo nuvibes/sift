@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Annotated
 
@@ -16,6 +17,7 @@ from sift.kernel.access.sentences_ledger import Group
 from sift.kernel.access.sentences_pieces import Line, Piece, text_of, thing
 from sift.kernel.access.sentences_things import files_listed
 from sift.kernel.content import LibraryError, LibraryStore, Root
+from sift.kernel.content.library import FolderNotAnswering, ask_folder
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import get_logger
 from sift.kernel.paths import is_writable
@@ -36,7 +38,7 @@ from sift.slices.library_roots.models import (
     LocationPlanView,
     PlannedFolderView,
 )
-from sift.slices.library_roots.router import _rewatch, _root_view, _service
+from sift.slices.library_roots.router import _refused, _rewatch, _root_view, _service
 from sift.slices.library_roots.service import LibraryService
 
 if TYPE_CHECKING:
@@ -265,7 +267,7 @@ async def change_location(
             body.check_id, body.root_ids, go_on=body.go_on, moved_by=viewer.id
         )
     except LibraryError as refusal:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(refusal)) from refusal
+        raise _refused(refusal) from refusal
     await _rewatch(request)
     await _grants_follow(library, moved)
     notes = [
@@ -311,6 +313,14 @@ async def _scan_new_places(
     return measuring
 
 
+async def _refuses_writes(folder: Path) -> bool:
+    """Whether the folder said Sift can't write in it; one that does not answer has not said so."""
+    try:
+        return not await ask_folder(folder, partial(is_writable, folder))
+    except FolderNotAnswering:
+        return False
+
+
 async def _still_to_do(
     moved: list[Root], old_start: str, preferences: SettingsSeam, profile: PurePath | None
 ) -> list[str]:
@@ -322,7 +332,7 @@ async def _still_to_do(
         f"Sift can't write at the new location of {root.name}, so downloads, Organize and "
         "deleting can't change files there."
         for root in moved
-        if not await asyncio.to_thread(is_writable, Path(root.abs_path))
+        if await _refuses_writes(Path(root.abs_path))
     ]
     backups = str(await preferences.get_app(BACKUP_FOLDER_KEY) or "").strip()
     if backups and old_start and relocating.under(Path(old_start), Path(backups)) is not None:
