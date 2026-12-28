@@ -116,6 +116,7 @@ describe('the bar a phone navigates with', () => {
 		const browse = tab('/browse');
 		expect(browse.classList.contains('active')).toBe(true);
 		expect(browse.getAttribute('aria-current')).toBe('page');
+		expect(browse.querySelector('.lit .icon')).not.toBeNull();
 		expect(tab('/library').getAttribute('aria-current')).toBeNull();
 	});
 

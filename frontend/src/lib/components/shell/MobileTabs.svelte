@@ -19,7 +19,7 @@
 		{@const active = isTabActive(item, pathname)}
 		<!-- Plain links: More is a screen at its own address, so Back lands on it again. -->
 		<a href={item.href} class="tab" class:active aria-current={active ? 'page' : undefined}>
-			<Icon name={item.icon} filled={active} size={20} />
+			<span class="lit"><Icon name={item.icon} filled={active} size={20} /></span>
 			<span>{item.label}</span>
 		</a>
 	{/each}
@@ -66,7 +66,22 @@
 		}
 	}
 
+	/* The lit tab's pill stands behind its glyph: a word's own width is too near the tab's. */
+	.lit {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		inline-size: var(--space-12);
+		block-size: calc(var(--space-6) + var(--space-1));
+		border-radius: var(--radius-full);
+		transition: background-color var(--dur-instant) var(--ease);
+	}
+
 	.tab.active {
 		color: var(--sift-accent-text);
+	}
+
+	.tab.active .lit {
+		background: var(--sift-accent-bg);
 	}
 </style>
