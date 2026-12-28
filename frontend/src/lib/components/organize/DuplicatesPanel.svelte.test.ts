@@ -40,6 +40,7 @@ const shared = vi.hoisted(() => {
 		removed: 0,
 		refused: 0,
 		refusedFiles: [],
+		keptMissing: [],
 		unknown: 0,
 		decision: null
 	};

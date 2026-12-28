@@ -284,6 +284,31 @@ describe('confirming the page', () => {
 		expect(mocks.changed).toHaveBeenCalled();
 	});
 
+	it.each([
+		[
+			['a'],
+			0,
+			"The file to keep, a.mp4, isn't on your disk, so nothing in its group was deleted. If the file was moved, scan its new folder in Browse, or choose Keep all to take the group off this list."
+		],
+		[
+			['a', 'b'],
+			0,
+			"2 files to keep aren't on your disk, so nothing in their groups was deleted. If the files were moved, scan their new folders in Browse, or choose Keep all to take each group off this list."
+		],
+		[
+			['b'],
+			1,
+			"The file to keep, b.mp4, isn't on your disk, so nothing in its group was deleted. If the file was moved, scan its new folder in Browse, or choose Keep all to take the group off this list. 1 group had already changed and was left alone."
+		]
+	])('says a file to keep is not on the disk: %j, %i changed', async (missing, unknown, said) => {
+		answer = { settled: 0, removed: 0, refused: 0, unknown, kept_missing: missing };
+		await draw();
+		await press('Delete other copies on this page');
+		await press('Delete other copies', dialog());
+		expect(words(host.querySelector('.problem'))).toBe(said);
+		expect(toasts.items).toEqual([]);
+	});
+
 	it('says which files the disk kept and which groups had moved', async () => {
 		answer = {
 			settled: 1,

@@ -175,6 +175,8 @@ class GroupSettleResult(Wire):
     refused: int = Field(description="Files the disk would not let go of. Still in the queue.")
     #: Those files by id, each once: only files of the groups the press sent.
     refused_files: list[str] = Field(default_factory=list)
+    #: The files to keep that are not on the disk, each once: nothing of their groups was deleted.
+    kept_missing: list[str] = Field(default_factory=list)
     #: Not one of the server's groups any more, or holding a hidden file.
     unknown: int = 0
     #: The decision written for each group kept whole, which an undo names. Empty for a delete.

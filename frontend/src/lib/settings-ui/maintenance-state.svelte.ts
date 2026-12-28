@@ -104,6 +104,8 @@ export interface Outcome {
 	refused: number;
 	/** The files the disk kept, by id, each once. */
 	refusedFiles: string[];
+	/** The files to keep that are not on the disk, by id: nothing of their groups was deleted. */
+	keptMissing: string[];
 	/** Groups the server would not act on: a dial moved, or another window settled them first. */
 	unknown: number;
 	/** The decision a "Keep all" wrote, which its Undo names; null for a delete. */
@@ -116,6 +118,7 @@ const NOTHING_DONE: Outcome = {
 	removed: 0,
 	refused: 0,
 	refusedFiles: [],
+	keptMissing: [],
 	unknown: 0,
 	decision: null
 };
@@ -399,6 +402,7 @@ export class Maintenance {
 				removed: answer.removed ?? 0,
 				refused: answer.refused ?? 0,
 				refusedFiles: answer.refused_files ?? [],
+				keptMissing: answer.kept_missing ?? [],
 				unknown: answer.unknown ?? 0,
 				decision: answer.decision_ids?.[0] ?? null
 			};

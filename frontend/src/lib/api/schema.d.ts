@@ -17378,6 +17378,8 @@ export interface components {
         GroupSettleResult: {
             /** Decision Ids */
             decision_ids: string[];
+            /** Kept Missing */
+            kept_missing: string[];
             /**
              * Refused
              * @description Files the disk would not let go of. Still in the queue.

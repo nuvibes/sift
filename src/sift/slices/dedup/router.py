@@ -288,6 +288,7 @@ async def confirm_groups(
 
     settled = removed = refused = 0
     stayed: dict[str, None] = {}
+    absent: dict[str, None] = {}
     for group, keep in acting:
         if keep is None or keep not in group.ids:
             # No keeper in the group: acting would delete every file.
@@ -296,8 +297,8 @@ async def confirm_groups(
         try:
             done = await service.settle_group(group, keep=keep, actor=admin)
         except KeptNotThere:
-            # Left alone and said so, with the rest of the page still answered.
-            unknown += 1
+            # Left alone and named, with the rest of the page still answered.
+            absent[keep] = None
             continue
         except DedupError as error:
             raise _refusal(error) from error
@@ -311,6 +312,7 @@ async def confirm_groups(
         removed=removed,
         refused=refused,
         refused_files=list(stayed),
+        kept_missing=list(absent),
         unknown=unknown,
     )
 

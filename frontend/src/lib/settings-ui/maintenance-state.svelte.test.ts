@@ -306,7 +306,14 @@ describe('marking a keeper, and pressing a page', () => {
 		answers(
 			{
 				ok: true,
-				body: { settled: 1, removed: 1, refused: 1, refused_files: ['asset-b'], unknown: 0 }
+				body: {
+					settled: 1,
+					removed: 1,
+					refused: 1,
+					refused_files: ['asset-b'],
+					kept_missing: ['asset-c'],
+					unknown: 0
+				}
 			},
 			{
 				ok: true,
@@ -323,6 +330,7 @@ describe('marking a keeper, and pressing a page', () => {
 			removed: 1,
 			refused: 1,
 			refusedFiles: ['asset-b'],
+			keptMissing: ['asset-c'],
 			unknown: 0,
 			decision: null
 		});
@@ -378,6 +386,7 @@ describe('marking a keeper, and pressing a page', () => {
 			removed: 0,
 			refused: 0,
 			refusedFiles: [],
+			keptMissing: [],
 			unknown: 0,
 			decision: null
 		});

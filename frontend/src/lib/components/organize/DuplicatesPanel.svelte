@@ -266,7 +266,9 @@
 			marked.flatMap(({ group, keep }) => group.files.filter((one) => one.id === keep))
 		);
 		const outcome = await view.confirmMarked(marked);
-		problem = outcome.problem ?? movedMessage(outcome.unknown);
+		const missing = kept.filter((one) => outcome.keptMissing.includes(one.id));
+		const leftAlone = [missingMessage(missing), movedMessage(outcome.unknown)].filter(Boolean);
+		problem = outcome.problem ?? (leftAlone.join(' ') || undefined);
 		const refused = new Set(outcome.refusedFiles);
 		stayed.keep(
 			going
@@ -320,6 +322,15 @@
 			],
 			{ tone: 'success' }
 		);
+	}
+
+	/** What to say when a file to keep is not on the disk. A scan finds one that was moved; Keep
+	 * all answers for one that is gone, which a scan alone leaves on the list. */
+	function missingMessage(missing: GroupFile[]): string | undefined {
+		if (missing.length === 0) return undefined;
+		return missing.length === 1
+			? `The file to keep, ${nameOf(missing[0])}, isn't on your disk, so nothing in its group was deleted. If the file was moved, scan its new folder in Browse, or choose Keep all to take the group off this list.`
+			: `${counted(missing.length)} files to keep aren't on your disk, so nothing in their groups was deleted. If the files were moved, scan their new folders in Browse, or choose Keep all to take each group off this list.`;
 	}
 
 	/** What to say when a group had moved: not silence. */

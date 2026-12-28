@@ -482,6 +482,7 @@ def test_a_group_holding_a_placeholder_cannot_be_settled_either(
         "removed": 0,
         "refused": 0,
         "refused_files": [],
+        "kept_missing": [],
         "unknown": 1,
         "decision_ids": [],
     }
@@ -823,6 +824,7 @@ def test_dismissing_a_group_takes_it_out_of_the_queue_for_good(client: TestClien
         "removed": 0,
         "refused": 0,
         "refused_files": [],
+        "kept_missing": [],
         "unknown": 0,
         "decision_ids": [decision_id],
     }
@@ -884,6 +886,7 @@ def test_a_set_of_files_that_is_not_one_of_the_servers_own_groups_is_never_acted
         "removed": 0,
         "refused": 0,
         "refused_files": [],
+        "kept_missing": [],
         "unknown": 1,
         "decision_ids": [],
     }
@@ -912,6 +915,23 @@ def test_a_keeper_that_is_not_in_the_group_settles_nothing(client: TestClient) -
     assert len(client.get("/api/dedup/groups").json()["groups"]) == 1
 
 
+def test_keep_all_takes_a_group_off_the_list_when_its_file_to_keep_is_gone(
+    client: TestClient,
+) -> None:
+    """What the page offers once a delete finds the file to keep gone."""
+    first, second = seed_near_duplicate(client)
+    sign_in(client, "admin")
+    scan(client)
+    body = {"groups": [{"ids": [first, second], "keep": first}]}
+    asked = client.post("/api/dedup/groups/confirm", json=body).json()
+    assert asked["kept_missing"] == [first]
+
+    kept = client.post("/api/dedup/groups/dismiss", json=body).json()
+
+    assert (kept["settled"], kept["kept_missing"]) == (1, [])
+    assert client.get("/api/dedup/groups").json()["groups"] == []
+
+
 def test_confirming_a_real_group_settles_it_and_says_what_went(
     client: TestClient, tmp_path: Path
 ) -> None:
@@ -928,9 +948,10 @@ def test_confirming_a_real_group_settles_it_and_says_what_went(
     (group,) = client.get("/api/dedup/groups").json()["groups"]
     ids = [one["id"] for one in group["files"]]
     body = {"groups": [{"ids": ids, "keep": first}]}
-    # The file to keep isn't on the disk, so the group is left alone and counted.
+    # The file to keep isn't on the disk: named, and not counted with the groups that changed.
     missing = client.post("/api/dedup/groups/confirm", json=body).json()
-    assert (missing["settled"], missing["removed"], missing["unknown"]) == (0, 0, 1)
+    assert (missing["settled"], missing["removed"], missing["unknown"]) == (0, 0, 0)
+    assert missing["kept_missing"] == [first]
 
     on_disk = put_on_disk(client, tmp_path)
     response = client.post("/api/dedup/groups/confirm", json=body)

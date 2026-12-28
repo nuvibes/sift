@@ -11617,6 +11617,13 @@
             "title": "Decision Ids",
             "type": "array"
           },
+          "kept_missing": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept Missing",
+            "type": "array"
+          },
           "refused": {
             "description": "Files the disk would not let go of. Still in the queue.",
             "title": "Refused",
@@ -11650,6 +11657,7 @@
           "removed",
           "refused",
           "refused_files",
+          "kept_missing",
           "unknown",
           "decision_ids"
         ],
