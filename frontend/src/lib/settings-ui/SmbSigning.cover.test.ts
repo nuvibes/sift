@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { api } from '$lib/api/client';
@@ -78,4 +78,70 @@ it('says nothing was changed when the app fails to turn signing on, and may be p
 	expect(document.querySelector('[data-testid="smb-signing-state"]')?.textContent).toBe(
 		COPY.state.not_required
 	);
+});
+
+describe('in a window that cannot change signing', () => {
+	/** What the server says of the app on its computer, and of the library's folders. */
+	function serverSays(hasApp: boolean, kind: 'nas' | 'local'): void {
+		delete window.sift;
+		vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+			path === '/desktop'
+				? { has_app: hasApp, machine: 'harbor-pc', starts_with_windows: true, sharing: null }
+				: { roots: [{ path: 'Z:\\harbor', kind }] }) as never);
+	}
+	const line = () => document.querySelector('[data-testid="smb-signing-elsewhere"]');
+
+	it('says signing is set in the Sift app on the computer running Sift', async () => {
+		serverSays(true, 'nas');
+		draw();
+		const said = (await until(line)).textContent;
+
+		expect(said).toContain(COPY.heading);
+		expect(said).toContain(
+			'Set this in the Sift app on the computer running Sift, where Windows shows its own ' +
+				"prompt. You can't change signing from here."
+		);
+		expect(said).toContain(COPY.what);
+		expect(row()).toBeNull();
+		expect(line()?.textContent).not.toContain(COPY.turnOff);
+	});
+
+	it.each([
+		['no Sift app runs there', false, 'nas'],
+		['no library folder is on a network share', true, 'local']
+	] as const)('says nothing where %s', async (_why, hasApp, kind) => {
+		serverSays(hasApp, kind);
+		draw();
+		await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/desktop'));
+		await new Promise((done) => setTimeout(done));
+		flushSync();
+
+		expect(line()).toBeNull();
+	});
+
+	it('says nothing when the folders cannot be read', async () => {
+		serverSays(true, 'nas');
+		const answers = vi.mocked(api.get).getMockImplementation()!;
+		vi.mocked(api.get).mockImplementation(async (path, ...rest) => {
+			if (path === '/library/roots') throw new Error('no answer');
+			return answers(path, ...rest);
+		});
+		draw();
+		await vi.waitFor(() => expect(api.get).toHaveBeenCalledWith('/library/roots'));
+		await new Promise((done) => setTimeout(done));
+		flushSync();
+
+		expect(line()).toBeNull();
+	});
+
+	it('says nothing to a guest, and asks nothing', async () => {
+		serverSays(true, 'nas');
+		vi.spyOn(session, 'isAdmin', 'get').mockReturnValue(false);
+		draw();
+		await new Promise((done) => setTimeout(done));
+		flushSync();
+
+		expect(line()).toBeNull();
+		expect(api.get).not.toHaveBeenCalled();
+	});
 });

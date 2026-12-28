@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* Windows' signing requirement for network shares, as the desktop app reads and changes it
  * (`desktop/src/signing.ts`): the words, what an answer says, and when the reminder is owed.
- * Drawn only in the Sift app's window on the PC running Sift, for an admin. */
+ * Changed only in the Sift app's window on the PC running Sift, by an admin. */
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { readServerDesktop, reachesServer } from '$lib/desktop/server-shell';
 
 type SigningState = 'required' | 'not_required' | 'unknown';
 
@@ -47,10 +48,20 @@ export function signingBridge(): SigningBridge | null {
 	};
 }
 
+async function libraryRoots(): Promise<components['schemas']['RootView'][]> {
+	return (await api.get<components['schemas']['RootsView']>('/library/roots')).roots;
+}
+
 /** The library folders' paths, as the server lists them. */
 export async function libraryFolders(): Promise<string[]> {
-	const listed = await api.get<components['schemas']['RootsView']>('/library/roots');
-	return listed.roots.map((root) => root.path);
+	return (await libraryRoots()).map((root) => root.path);
+}
+
+/** Whether the app on the computer running Sift offers signing while this window cannot: the app
+ *  runs there (it is a Windows app), and the server knows a library folder is on a share. */
+export async function setInTheAppThere(): Promise<boolean> {
+	if (!reachesServer(await readServerDesktop())) return false;
+	return (await libraryRoots()).some((root) => root.kind === 'nas');
 }
 
 /** Once a day while the window stays open, besides each start of it. */
@@ -67,6 +78,9 @@ export function reminderOwed(report: SigningReport | null): boolean {
 export const COPY = {
 	heading: 'Signing on network shares',
 	help: 'Turn signing off if large files on a network share open slowly, and only on a network you trust.',
+	/* In a window that cannot change it, in the row's place. */
+	inTheApp:
+		"Set this in the Sift app on the computer running Sift, where Windows shows its own prompt. You can't change signing from here.",
 	what: 'Windows asks every NAS or PC it opens files from to sign what it sends. Signing proves that nobody on the network changed your files on their way.',
 	whole:
 		'Turning signing off applies to this whole PC and every NAS or PC it opens files from, not only Sift. Turn signing off only on a network you trust.',
