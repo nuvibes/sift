@@ -222,14 +222,14 @@ class SetsByHand:
     async def _zip_chosen(self, viewer: Viewer, folder_id: str, name: str) -> _Chosen | Left:
         """The ZIP file of this name directly in the folder, named after it as an import names
         one, with its photos on disk that this viewer may change. A file gone from the disk has
-        its photos marked missing, so it reads as gone."""
+        its photos marked missing, so it reads as gone, and so does one `zips_in` leaves out."""
         folder = None if "/" in name else await self._access.get_folder(viewer, folder_id)
         if folder is None:
             return Left(folder_id, name, "not_found", zip=name)
         archive = (folder.root_id, f"{folder.rel_path}/{name}" if folder.rel_path else name)
         members = await self._content.archive_members(*archive)
         present = [one.asset_id for one in members if one.status == "present"]
-        if not present:
+        if not await self._access.standing_of(viewer, present):
             return Left(folder_id, name, "not_found", zip=name)
         stills = await self._content.stills_among(present)
         allowed = list((await self._access.actionable_of(viewer, stills)).allowed)

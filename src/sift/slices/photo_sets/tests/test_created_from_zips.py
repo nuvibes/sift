@@ -220,12 +220,11 @@ def test_several_zips_in_one_press_are_said_as_zips(client: TestClient, shoot: S
     assert _said(client, pressed["receipt"]) == "You created 2 Photo Sets from ZIP files"
 
 
-def test_a_zip_with_no_photo_this_admin_may_change_is_left_and_said(
-    client: TestClient, shoot: Shoot
-) -> None:
-    me = sign_in(client, "admin")
-    pictures = _zip(client, shoot, "beach.zip", 2)
-    _hidden(client, me, "asset", pictures)
+def test_a_zip_with_no_photo_in_it_is_left_and_said(client: TestClient, shoot: Shoot) -> None:
+    sign_in(client, "admin")
+    videos = _zip(client, shoot, "beach.zip", 2)
+    video = "UPDATE assets SET media_type = 'video' WHERE id = ?"
+    write(db_path(client), [(video, (one,)) for one in videos])
 
     body = client.post(
         ROUTE, json={"zips": [{"folder_id": shoot.folder, "name": "beach.zip"}]}
@@ -234,6 +233,25 @@ def test_a_zip_with_no_photo_this_admin_may_change_is_left_and_said(
     assert (body["created"], body["receipt"]) == ([], None)
     assert [(one["name"], one["why"]) for one in body["left"]] == [("beach.zip", "no_photos")]
     assert read(db_path(client), "SELECT id FROM photo_sets") == []
+
+
+def test_a_zip_whose_every_picture_is_in_a_shut_hidden_is_answered_as_one_that_is_not_there(
+    client: TestClient, shoot: Shoot
+) -> None:
+    """The list leaves it out, so naming it says no more than naming one that was never there."""
+    me = sign_in(client, "admin")
+    _hidden(client, me, "asset", _zip(client, shoot, "beach.zip", 2))
+    assert client.get(ZIPS, params={"folder": shoot.folder}).json() == {"zips": []}
+
+    left = client.post(
+        ROUTE,
+        json={"zips": [{"folder_id": shoot.folder, "name": n} for n in ("beach.zip", "never.zip")]},
+    ).json()["left"]
+
+    assert [(one["name"], one["why"]) for one in left] == [
+        ("beach.zip", "not_found"),
+        ("never.zip", "not_found"),
+    ]
 
 
 def test_a_folder_that_is_not_there_lists_no_zip(client: TestClient, shoot: Shoot) -> None:
