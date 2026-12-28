@@ -399,13 +399,14 @@
 		{/if}
 	{/if}
 	{#if doors.length > 0}
-		<!-- One door, worded, exactly as a file's own screen wears it. It stays put while the form
+		<!-- One door, worded, exactly as a file's own screen wears it; three dots on a phone, called
+			     by the same word. It stays put while the form
 			     is up rather than vanishing, for the reason above, but Delete is not in it then, so
 			     Save and Delete are still never side by side. -->
 		<RowMenu
 			verbs={doors}
 			ids={optionIds}
-			label="Options for {name}"
+			label={phoneWidth.yes ? 'Options' : `Options for ${name}`}
 			words={phoneWidth.yes ? undefined : 'Options'}
 		/>
 	{/if}

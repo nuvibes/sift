@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import EntityCard from './EntityCard.svelte';
 import cardSource from './EntityCard.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { creatorArt } from '$lib/entity/creator-art.svelte';
 import Icon from '$lib/components/Icon.svelte';
 import { cardCells } from './entity-counts';
@@ -531,6 +532,21 @@ describe("a card's name on a phone", () => {
 	it('takes two lines before it is cut, on the words and not the padded link', () => {
 		const phone = cardSource.slice(cardSource.lastIndexOf('@media (max-width: 767px)'));
 		expect(phone).toMatch(/\.whole \{[^}]*-webkit-line-clamp: 2;/);
+	});
+
+	it('wraps the words on a phone only: at a desk a box in the link is wider than the link', () => {
+		draw({});
+		const link = host.querySelector('.body a.name') as HTMLElement;
+		expect(link.textContent).toBe('Quillhouse');
+		expect(link.children).toHaveLength(0);
+		try {
+			phoneWidth.yes = true;
+			flushSync();
+			expect(link.querySelector('.whole')?.textContent).toBe('Quillhouse');
+			expect(link.textContent).toBe('Quillhouse');
+		} finally {
+			phoneWidth.yes = false;
+		}
 	});
 });
 

@@ -848,9 +848,7 @@ describe('on a phone', () => {
 	});
 
 	const door = () =>
-		host.querySelector<HTMLButtonElement>(
-			'[aria-label="Options for Somebody"]'
-		) as HTMLButtonElement;
+		host.querySelector<HTMLButtonElement>('button[aria-label="Options"]') as HTMLButtonElement;
 
 	function openDoor(): HTMLElement[] {
 		door().dispatchEvent(

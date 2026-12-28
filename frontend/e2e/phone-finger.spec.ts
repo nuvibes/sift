@@ -318,7 +318,7 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 		);
 		try {
 			await page.goto(`/people/${id}`);
-			await page.getByRole('button', { name: /^Options/ }).click();
+			await page.getByRole('button', { name: 'Options', exact: true }).click();
 			await page.getByRole('menuitem', { name: 'Edit sharing' }).click();
 			const panel = page.locator('.share-sheet');
 			const link = panel.getByRole('link', { name: 'User Management' }).first();

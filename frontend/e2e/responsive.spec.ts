@@ -1,5 +1,6 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { removePeople, seedPeople } from './seed';
 
 /*
  * Nothing is cut off when the window gets smaller. A content-sized grid column widens and never
@@ -64,6 +65,16 @@ test('no screen spills past the window after it is made smaller', async ({ page 
 		})
 	);
 
+	/* Enough people to fill a row, each name longer than its card, and the wall narrowed to them:
+	 * what earlier tests left on it decides nothing. */
+	const stem = `e2e-${'verylongname'.repeat(4)}-${Date.now()}`;
+	const people = await seedPeople(page, stem, 12);
+	await page.route('**/api/people?*', (route) => {
+		const asked = new URL(route.request().url());
+		asked.searchParams.set('prefix', stem);
+		return route.continue({ url: asked.href });
+	});
+
 	/** Everything sticking out to the right, named well enough to fix. */
 	const spilling = () =>
 		page.evaluate(() => {
@@ -83,23 +94,30 @@ test('no screen spills past the window after it is made smaller', async ({ page 
 			return out;
 		});
 
-	for (const path of PAGES) {
-		await page.setViewportSize(WIDE);
-		await page.goto(path);
-		// Opened wide first: shrinking is the whole test.
-		await expect(page.locator('main')).toBeVisible();
-		/* Rows laid out at the WIDE size first. */
-		await page.waitForTimeout(800);
+	try {
+		for (const path of PAGES) {
+			await page.setViewportSize(WIDE);
+			await page.goto(path);
+			// Opened wide first: shrinking is the whole test.
+			await expect(page.locator('main')).toBeVisible();
+			if (path === '/people')
+				await expect(page.locator('.card', { hasText: stem })).toHaveCount(people.length);
+			/* Rows laid out at the WIDE size first. */
+			await page.waitForTimeout(800);
 
-		for (const size of NARROWER) {
-			await page.setViewportSize(size);
-			/* After the ResizeObserver and the wall's re-layout have drawn. */
-			await page.waitForTimeout(400);
-			// Asked until it holds: a busy machine lays the wall out later than that.
-			await expect
-				.poll(spilling, `${path} at ${size.width}px has elements past the right edge`)
-				.toEqual([]);
+			for (const size of NARROWER) {
+				await page.setViewportSize(size);
+				/* After the ResizeObserver and the wall's re-layout have drawn. */
+				await page.waitForTimeout(400);
+				// Asked until it holds: a busy machine lays the wall out later than that.
+				await expect
+					.poll(spilling, `${path} at ${size.width}px has elements past the right edge`)
+					.toEqual([]);
+			}
 		}
+	} finally {
+		await page.unrouteAll({ behavior: 'ignoreErrors' });
+		await removePeople(page, people);
 	}
 });
 

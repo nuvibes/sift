@@ -12,6 +12,7 @@ import { ANSWERS } from './insights-fit-answers';
  * truncating element (an ellipsis or a line clamp) cuts across is drawn as cut on purpose; any
  * other edge it reaches is a cut. A letter drawn in place of a missing picture is a picture. A
  * sentence that is all its tile says is cut only where the tile has no room for one more line.
+ * On a phone such a tile is that sentence and no card: a line, whole, inside its tile.
  */
 
 /* The widths read: a phone, each column count, and 904 and 1480, where eight and twelve columns
@@ -24,6 +25,8 @@ const WIDTHS = SWEEP
 			(_, at) => SWEEP[0] + at * SWEEP[2]
 		)
 	: [375, 480, 700, 904, 1024, 1210, 1280, 1480, 1600, 2286];
+/* The widest window drawn as a phone: the shell's own rule. */
+const PHONE = 767;
 const PIXEL =
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
@@ -136,6 +139,17 @@ function faultsOnTheBoard(): { faults: Fault[]; board: number } {
 			}
 		}
 		for (const name of cut) fault(`cut ${name}`);
+		const says = tile.querySelector('.says');
+		if (says) {
+			if (says.scrollWidth > says.clientWidth + 1 || says.scrollHeight > says.clientHeight + 1)
+				fault('its line cut');
+			const out = ({ box }: { box: Box }) =>
+				box.l < rect.left - 1 ||
+				box.t < rect.top - 1 ||
+				box.r > rect.right + 1 ||
+				box.b > rect.bottom + 1;
+			if (lines.some(out)) fault('its line past the edge of its tile');
+		}
 		const over = new Set<string>();
 		for (let i = 0; i < lines.length; i += 1)
 			for (let j = i + 1; j < lines.length; j += 1) {
@@ -218,24 +232,29 @@ for (const { name, answer } of ANSWERS) {
 		);
 		await page.setViewportSize({ width: WIDTHS[0], height: 1400 });
 		await page.goto(`/insights?period=${answer.period}`);
-		await expect(page.locator('li.tile article').first()).toBeVisible();
-		// Every card's second beat landed and every figure counted to its end.
-		await expect
-			.poll(() =>
-				page.evaluate(
-					() =>
-						[...document.querySelectorAll('li.tile article')].every(
-							(one) => one.getAttribute('data-built') === 'true'
-						) &&
-						[...document.querySelectorAll('li.tile .value')].every(
-							(one) => one.querySelector('.count')?.textContent === one.getAttribute('data-final')
-						)
-				)
-			)
-			.toBe(true);
 		const found: string[] = [];
 		for (const width of WIDTHS) {
 			await page.setViewportSize({ width, height: 1400 });
+			await expect(page.locator('li.tile').first()).toBeVisible();
+			/* Every tile is its card, or its line on a phone; every card's second beat landed and every
+			   figure counted to its end. Asked at each width: a line becomes a card on the way up. */
+			await expect
+				.poll(() =>
+					page.evaluate(
+						(phone) =>
+							[...document.querySelectorAll('li.tile')].every((one) =>
+								one.querySelector(phone ? 'article, .says' : 'article')
+							) &&
+							[...document.querySelectorAll('li.tile article')].every(
+								(one) => one.getAttribute('data-built') === 'true'
+							) &&
+							[...document.querySelectorAll('li.tile .value')].every(
+								(one) => one.querySelector('.count')?.textContent === one.getAttribute('data-final')
+							),
+						width <= PHONE
+					)
+				)
+				.toBe(true);
 			await page.evaluate(async () => {
 				await document.fonts.ready;
 				for (let frame = 0; frame < 3; frame += 1)

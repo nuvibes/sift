@@ -3,6 +3,7 @@
 	 * there is one hover, one focus ring and one heart. */
 	import Pressable from '$lib/components/common/Pressable.svelte';
 	import { pressOnCard } from '$lib/components/common/card-press';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import type { Snippet } from 'svelte';
 	import { coverUrl } from '$lib/entity/art';
 	import type { Frame } from '$lib/entity/cover-frame';
@@ -381,7 +382,9 @@
 			<div class="body">
 				<!-- The full name in the app's tooltip, never a `title`. -->
 				<Tooltip label={name} placement="top" stretch>
-					<a {href} class="name"><span class="whole">{name}</span></a>
+					<a {href} class="name">
+						{#if phoneWidth.yes}<span class="whole">{name}</span>{:else}{name}{/if}
+					</a>
 				</Tooltip>
 				{@render byline?.()}
 				<span class="under">
