@@ -460,6 +460,8 @@ access_part() {  # access_part <k>
     src/sift/slices/organize/tests/test_batch.py \
     src/sift/slices/faces/tests/test_service_matching.py \
     src/sift/slices/workbench/tests/test_ledger_route.py \
+    src/sift/slices/people/tests/test_usernames.py \
+    src/sift/slices/faces/tests/test_named_new_person.py \
     --cov=sift.kernel.access
 }
 _cov_access_1() { access_part 1; }
@@ -490,7 +492,8 @@ _cov_covers() {
   _cov src/sift/kernel/tests/test_covers.py src/sift/kernel/tests/test_cover_frame.py \
     src/sift/kernel/tests/test_covers_history.py src/sift/slices/people/tests/test_cover_one_read.py \
     src/sift/kernel/tests/test_covers_sweep.py \
-    src/sift/slices/workbench/tests/test_ledger_lines.py --cov=sift.kernel.covers
+    src/sift/slices/workbench/tests/test_ledger_lines.py \
+    src/sift/slices/people/tests/test_history_runs.py --cov=sift.kernel.covers
 }
 # The site logos that ship with Sift, and finding one by host or by name. A branch here that lets a
 # slug off the wire become part of a path is a directory to walk out of; one that matches the wrong
@@ -803,7 +806,12 @@ _cov_filenames() { _cov src/sift/kernel/tests/test_filenames.py --cov=sift.kerne
 # rather than drawn empty, and a decision is claimed for reversal before it is reversed, so two
 # presses on a slow request cannot both put the same rows back. Undo is the whole reason this slice
 # exists, and every branch of it either restores something or deliberately declines to.
-_cov_workbench() { _cov src/sift/slices/workbench/tests --cov=sift.slices.workbench; }
+# A person's History is where a run's matches are read and undone, so its test is the one
+# that reaches them.
+_cov_workbench() {
+  _cov src/sift/slices/workbench/tests src/sift/slices/people/tests/test_history_runs.py \
+    --cov=sift.slices.workbench
+}
 # The database itself: the one module every slice in the application reads through, and the one
 # whose faults do not look like faults. An unmarked whole-library read queues every screen behind a
 # background pass; a read pool sized from the wrong number leaves the browser with no connection at

@@ -14,7 +14,7 @@ import sift.slices.faces.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role
 from sift.kernel.access.catalog import held_among, holds_nothing_on, remove_shells_on, tables_here
-from sift.kernel.access.catalog.holding import POINTING_AT, SHELL_TABLES
+from sift.kernel.access.catalog.holding import POINTING_AT, SHELL_TABLES, first_holding
 from sift.kernel.db import Database
 from sift.testing.fixtures import World, create_user
 
@@ -134,3 +134,26 @@ async def test_a_page_of_sites_goes_with_its_nameless_rows(temp_db: Database, wo
         assert await remove_shells_on(connection, "site", []) == 0
     left = await temp_db.fetch_all("SELECT id FROM usernames WHERE id LIKE 'u-%' ORDER BY id", ())
     assert [row["id"] for row in left] == ["u-2"]
+
+
+async def test_what_holds_first_is_asked_only_of_the_tables_this_library_has(
+    temp_db: Database, world: World
+) -> None:
+    """A library from before a table was added lacks it; the first that is here and holds is named."""
+    _ = world
+    await _run(temp_db, "DROP TABLE downloads")
+    await _people(temp_db, "p-shared")
+    guest = await create_user(temp_db, Role.GUEST)
+    await _run(
+        temp_db,
+        "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
+        " VALUES ('g-p', 'person', 'p-shared', ?, 'share', 1)",
+        (guest.id,),
+    )
+    async with temp_db.write() as connection:
+        assert "downloads" not in await tables_here(connection)
+        first = ("downloads", "acl_grants")
+        assert await first_holding(connection, "person", "p-shared", first=first) == (
+            "acl_grants",
+            1,
+        )

@@ -913,6 +913,54 @@ def test_undoing_it_leaves_a_person_somebody_rated(client: TestClient) -> None:
     assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1
 
 
+def test_undoing_it_leaves_a_person_a_file_was_filed_for(
+    client: TestClient, library: Library
+) -> None:
+    sign_in(client)
+    username = make_username(client, "SomeSite", "newcomer")
+    person = _new_from(client, username)
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)",
+                (library.shared, person),
+            )
+        ],
+    )
+
+    undone = client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
+
+    assert undone.json()["said"] == "Newcomer stays, because 1 file is filed for Newcomer"
+    assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1
+
+
+def test_undoing_it_leaves_a_person_somebody_wrote_a_note_on(client: TestClient) -> None:
+    """A note is no row of its own: what holds the person is the act of writing it."""
+    sign_in(client)
+    username = make_username(client, "SomeSite", "newcomer")
+    person = _new_from(client, username)
+    noted = client.put(f"/api/people/{person}", json={"name": "Newcomer", "notes": "met in May"})
+    assert noted.status_code == 200, noted.text
+
+    undone = client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
+
+    assert undone.json()["said"] == "Newcomer stays, because Newcomer was changed by hand"
+    assert len(read(db_path(client), "SELECT id FROM people WHERE id = ?", (person,))) == 1
+
+
+def test_undoing_it_twice_says_nothing_of_a_person_already_gone(client: TestClient) -> None:
+    sign_in(client)
+    username = make_username(client, "SomeSite", "newcomer")
+    person = _new_from(client, username)
+    write(db_path(client), [("DELETE FROM people WHERE id = ?", (person,))])
+
+    undone = client.post(f"/api/workbench/decisions/{_decision(client)}/undo")
+
+    assert undone.status_code == 200, undone.text
+    assert undone.json()["said"] is None
+
+
 def test_undoing_it_removes_a_person_the_join_had_given_another_name(client: TestClient) -> None:
     """The username was written on them as another name, and the Undo takes that off again: its
     own acts never hold the person."""
