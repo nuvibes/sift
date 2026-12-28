@@ -27,7 +27,9 @@ from typing import Protocol
 from sift.kernel import lanes, media, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
+from sift.kernel.jobs.failure_words import VERDICT_WORDS
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.media_refusals import refused_for_good, refused_format
 
 log = get_logger(__name__)
 
@@ -77,7 +79,10 @@ def held(
 
 
 def damaged(detail: str) -> str:
-    """The decoder's own lines that say the bytes are broken, without a path or an address."""
+    """The decoder's own lines that say the bytes are broken, without a path or an address; or
+    that Sift does not process the format."""
+    if refused_format(detail) is not None:
+        return VERDICT_WORDS["format_not_processed"]
     lines = []
     for line in detail.splitlines():
         lowered = line.lower()
@@ -216,7 +221,7 @@ class OnePicture:
                         source, requests, workspace=Path(workspace), settings=self._settings
                     )
             except media.FFmpegError as error:
-                if not media.is_broken_data(str(error)):
+                if not refused_for_good(str(error)):
                     # Each pass reads on its own, as it would have without this.
                     log.warning("ml.pictures.decode_refused", asset_id=asset_id, detail=str(error))
                     yield

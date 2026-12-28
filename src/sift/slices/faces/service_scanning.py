@@ -14,6 +14,7 @@ from typing import Any
 from sift.kernel import media
 from sift.kernel.log import get_logger
 from sift.kernel.media import NoReadableCopy, Source, resolve_decodable
+from sift.kernel.media_refusals import refused_for_good, verdict_code
 from sift.kernel.ml.pictures import damaged
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import recognize, tuning, weights
@@ -184,11 +185,12 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             outcome, recognizer = await self._read_faces(asset_id, configured, source, resume_from)
         except media.FFmpegError as error:
             # Damaged bytes do not mend: one verdict, in the decoder's words, and no retry.
-            if not media.is_broken_data(str(error)):
+            if not refused_for_good(str(error)):
                 raise
+            code = "no_frame" if asset.media_type != "video" else "no_frame_decoded"
             await self._give_up(
                 asset_id,
-                code="no_frame" if asset.media_type != "video" else "no_frame_decoded",
+                code=verdict_code(str(error), code),
                 reason=damaged(str(error)),
                 transient=False,
             )

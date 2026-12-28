@@ -14,9 +14,11 @@ from sift.kernel.content import Asset, DerivativeKind, VerdictProduct, hashing
 from sift.kernel.content.identity import made_for
 from sift.kernel.ingress import TRANSIENT_REASONS, Reason
 from sift.kernel.jobs import JobContext, JobFailedPermanently, JobLacksWhatItNeeds
+from sift.kernel.jobs.failure_words import VERDICT_WORDS
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger
 from sift.kernel.media import FFmpegError
+from sift.kernel.media_refusals import refused_for_good, refused_format
 from sift.kernel.sizes import size_said
 from sift.slices.media_jobs import ffmpeg
 from sift.slices.media_jobs.job_types import _GIF, _IMAGE
@@ -66,7 +68,7 @@ def recording_verdicts(
     """The handler, with a file it cannot use refused once and written down as a verdict.
 
     A refusal that means the BYTES are broken becomes an `Unusable` rather than a retry; anything
-    `media.is_broken_data` does not recognise keeps its retries, the mistake that is recoverable.
+    `refused_for_good` does not recognise keeps its retries, the mistake that is recoverable.
     A read cut short is refused in the words a damaged file is, so it takes two refusals.
     """
 
@@ -123,13 +125,16 @@ async def _refusing_broken_bytes(
 
 def broken_bytes(error: FFmpegError) -> Unusable | None:
     """The same refusal as an `Unusable`, or None where what the tool said is not about the bytes."""
-    if not media.is_broken_data(str(error)):
+    if not refused_for_good(str(error)):
         return None
     return undecodable(error)
 
 
 def undecodable(error: FFmpegError) -> Unusable:
-    """The refusal of a file whose bytes the decoder refused, in the decoder's own words."""
+    """The refusal of a file the decoder refused, in its own words, or of a denied format."""
+    if refused_format(str(error)) is not None:
+        said = VERDICT_WORDS[Reason.FORMAT_NOT_PROCESSED]
+        return Unusable(said, reason=Reason.FORMAT_NOT_PROCESSED)
     return Unusable(f"this file couldn't be decoded ({error})", reason=Reason.NOT_DECODABLE)
 
 

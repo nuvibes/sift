@@ -17,6 +17,7 @@ from structlog.testing import capture_logs
 # OTHER module collected in the same run happens to have imported it, and fails on its own;
 # the content suite carries the same line for the same reason.
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel import media
 from sift.kernel.config import Settings
 from sift.kernel.content import (
     ContentStore,
@@ -244,6 +245,39 @@ async def test_a_file_that_will_not_decode_is_failed_once_and_written_on_the_fil
     assert verdict.code == "not_decodable" and verdict.transient is False
     assert "wouldn't open" in verdict.reason
     assert await content_store.unread_count() == 0, "read and refused is not unread"
+
+
+async def test_a_file_in_a_denied_format_is_refused_for_its_format_and_looked_at_once(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    context_for: Context,
+    settings: Settings,
+    video: Path,
+    tmp_path: Path,
+) -> None:
+    """The read and the fingerprints both say the format, never that the file is broken."""
+    from sift.slices.media_jobs.tests.conftest import take_in
+
+    taken = await take_in(content_store, library_root, video, settings)
+    made = tmp_path / "clip.mov"
+    pattern = ["-f", "lavfi", "-i", "testsrc=size=160x120:rate=4:duration=1"]
+    encoder = ["-c:v", "cfhd", "-pix_fmt", "yuv422p10le", str(made)]
+    await media.run([settings.ffmpeg_path, *pattern, *encoder], time_limit=60)
+    video.write_bytes(made.read_bytes())
+
+    with capture_logs() as said:
+        for job, product in (
+            (jobs.PROBE, VerdictProduct.PROBE),
+            (jobs.FINGERPRINT_FILE, VerdictProduct.FINGERPRINTS),
+        ):
+            with pytest.raises(jobs.Unusable, match="doesn't process the file's format"):
+                await registered_handlers()[job](
+                    await context_for(job, {"asset_id": taken.asset.id})
+                )
+            verdict = await content_store.verdict_of(taken.asset.id, product)
+            assert verdict is not None
+            assert verdict.code == "format_not_processed" and verdict.transient is False
+    assert "file.looked_at_again" not in [one["event"] for one in said]
 
 
 async def test_probe_never_moves_a_file_it_refuses(

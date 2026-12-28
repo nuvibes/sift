@@ -17,6 +17,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from sift.kernel.subprocess_policy import DENIED
+
 
 @dataclass(frozen=True, slots=True)
 class FailureKind:
@@ -171,6 +173,12 @@ KINDS: tuple[FailureKind, ...] = (
         "The download came in damaged, so it was removed. Run it again to download it afresh.",
     ),
     _kind(
+        "format-not-processed",
+        rf"(?:codec \((?:{'|'.join(DENIED)})\)|\] format) not on whitelist"
+        r"|doesn't process the file's format",
+        "This version of Sift doesn't process the file's format.",
+    ),
+    _kind(
         "unreadable",
         r"could(?: not|n't) be decoded|image data not found|invalid data found when processing input"
         r"|invalid nal unit|moov atom not found|error while decoding|invalid sbit",
@@ -244,6 +252,7 @@ VERDICT_WORDS: dict[str, str] = {
     "extension_contradicts_signature": "The name and the contents disagree.",
     "does_not_end_where_it_should": "The file ends early, so it may be only partly downloaded.",
     "not_decodable": "The file wouldn't open.",
+    "format_not_processed": "This version of Sift doesn't process the file's format.",
     "animated_webp_unreadable": "Sift couldn't read the GIF.",
     "no_video_stream": "The file has no video in it.",
     "pixels_exceeded": "The picture is too large to open safely.",

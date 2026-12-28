@@ -41,7 +41,14 @@ from sift.kernel.subprocess_jobs import (
     _over_memory,
     _set_rate,
 )
-from sift.kernel.subprocess_policy import FFMPEG, FFPROBE, LIBWEBP, Plan, program
+from sift.kernel.subprocess_policy import (
+    FFMPEG,
+    FFPROBE,
+    LIBWEBP,
+    Plan,
+    program,
+    without_the_list,
+)
 from sift.kernel.subprocess_priority import (
     IO_PRIORITY_VERY_LOW as IO_PRIORITY_VERY_LOW,
 )
@@ -161,7 +168,7 @@ def _prepared(
 def said_tail(stderr: bytes | None) -> str:
     """At most `SAID_TAIL_CHARS` of what a tool wrote to its errors, as text: its first line, a
     cause a tool of many outputs follows with a line per output, and the rest from the end."""
-    said = (stderr or b"").decode("utf-8", "replace").strip()
+    said = without_the_list(stderr or b"").decode("utf-8", "replace").strip()
     if len(said) <= SAID_TAIL_CHARS:
         return said
     first = said.splitlines()[0][: SAID_TAIL_CHARS // 4]
@@ -245,7 +252,9 @@ async def run(
                 f"{command[0]!r} answered with more than {size_said(_MAX_OUTPUT_BYTES)},"
                 " which is over the limit"
             )
-        return SubprocessResult(returncode=process.returncode or 0, stdout=stdout, stderr=stderr)
+        return SubprocessResult(
+            returncode=process.returncode or 0, stdout=stdout, stderr=without_the_list(stderr)
+        )
 
     result = await once(argv)
     if result.returncode == 0:

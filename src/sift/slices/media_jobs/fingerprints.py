@@ -23,6 +23,7 @@ from sift.kernel.content import (
     perceptual,
 )
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.ingress import Reason
 from sift.kernel.jobs import (
     JobContext,
 )
@@ -592,7 +593,7 @@ async def _measured(
     read to its end, and the second look decodes afresh. A read that failed raises.
     """
     first = await _looked_at(store, source, settings=settings)
-    if not isinstance(first, Unusable):
+    if not isinstance(first, Unusable) or first.reason is Reason.FORMAT_NOT_PROCESSED:
         return first
     if source.asset.media_type in (_IMAGE, _GIF):
         size = (await lanes.read(source.path, source.path.stat)).st_size

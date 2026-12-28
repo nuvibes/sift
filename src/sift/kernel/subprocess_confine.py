@@ -32,7 +32,16 @@ from pathlib import Path
 from typing import Any
 
 from sift.kernel.subprocess_jobs import _held_to
-from sift.kernel.subprocess_policy import FFMPEG, Plan, decoder, plan, tool_environment
+from sift.kernel.subprocess_policy import (
+    FFMPEG,
+    Plan,
+    allowed,
+    decoder,
+    plan,
+    reads_a_file,
+    tool_environment,
+    whitelisted,
+)
 from sift.kernel.subprocess_priority import _process_api
 
 #: Whether a process started here, now, on this thread or task, is to be confined.
@@ -95,6 +104,8 @@ class _State:
     token: int | None = None
     refused: bool = False
     proven: dict[str, Proof] = field(default_factory=dict)
+    #: The decoders each ffmpeg and ffprobe may open, asked of the program once.
+    decoders: dict[str, str] = field(default_factory=dict)
     installed: bool = False
     logged: set[str] = field(default_factory=set)
     #: Runs that were to start confined and started ordinary, by why: since this start.
@@ -775,6 +786,32 @@ class _Launch:
 _LAUNCHES: weakref.WeakKeyDictionary[subprocess.Popen[bytes], _Launch] = weakref.WeakKeyDictionary()
 
 
+def decoders_of(program: str) -> str:
+    """The decoders `program` may open, as its option names them: every one it lists but the
+    denied; empty where it will not say, which leaves it the usual ones."""
+    key = os.path.normcase(program)
+    known = _STATE.decoders.get(key)
+    if known is not None:
+        return known
+    try:
+        answer = subprocess.run(  # noqa: S603 (a list, never a shell; it opens no file)
+            [program, "-hide_banner", "-decoders"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=PROOF_SECONDS,
+            env=tool_environment(),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    found = allowed(answer.stdout.decode("ascii", "replace").replace("\r", ""))
+    if not found:
+        log_once("subprocess.decoders_unlisted", program=Path(program).name)
+    # Two starts together may each ask: the answers are the same.
+    return _STATE.decoders.setdefault(key, found)
+
+
 def prepare(
     argv: Sequence[str],
     extra_env: Mapping[str, str] | None = None,
@@ -784,9 +821,13 @@ def prepare(
     """The plan for `argv`, whether it starts confined, and the outputs opened to it. On a thread:
     the first confined start of a program proves it can start so; `StartsAnother` where it cannot."""
     chosen = plan(argv, extra_env=extra_env, confined=confined, writes=writes)
+    confinable = chosen.confined and available(chosen.proof, chosen.processes)
+    if reads_a_file(argv):
+        # After the proof, so a launcher is refused before it is asked anything.
+        chosen = replace(chosen, argv=whitelisted(argv, decoders_of(argv[0])))
     if not chosen.confined:
         return chosen, False, None
-    if not available(chosen.proof, chosen.processes):
+    if not confinable:
         _lost(chosen)
         return chosen, False, None
     if any(is_remote(one) for one in chosen.writes):

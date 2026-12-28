@@ -24,6 +24,7 @@ from sift.kernel.jobs import JobHeld
 from sift.kernel.jobs.work_ahead import Split
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
+from sift.kernel.media_refusals import refused_for_good, verdict_code
 from sift.kernel.memo import PacedAnswer
 from sift.kernel.ml import pictures
 from sift.kernel.ml.child import devices_here
@@ -633,11 +634,12 @@ class SemanticService:
             )
         except media.FFmpegError as error:
             # Damaged bytes do not mend: one verdict, in the decoder's words, and no retry.
-            if not media.is_broken_data(str(error)):
+            if not refused_for_good(str(error)):
                 raise
+            code = "no_frame" if source.asset.media_type != "video" else "no_frame_decoded"
             await self._give_up(
                 asset_id,
-                code="no_frame" if source.asset.media_type != "video" else "no_frame_decoded",
+                code=verdict_code(str(error), code),
                 reason=pictures.damaged(str(error)),
                 transient=False,
             )

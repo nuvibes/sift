@@ -96,11 +96,15 @@ async def test_a_matrix_that_changes_part_way_is_read_to_the_end(
     )
     joined = tmp_path / "joined.ts"
     joined.write_bytes(tagged.read_bytes() + reserved.read_bytes())
+    held = tmp_path / "joined.mkv"
+    # By the bare tool: Sift takes no .ts file, so its own starts are not given the reader.
+    copied = [settings.ffmpeg_path, "-v", "error", "-i", str(joined), "-c", "copy", str(held)]
+    system.run(copied, check=True, timeout=60)
     argv = [
         settings.ffmpeg_path,
         *media.BASE_FLAGS,
         "-i",
-        str(joined),
+        str(held),
         "-vf",
         "fps=2,scale=32:18",
         "-pix_fmt",
@@ -109,6 +113,7 @@ async def test_a_matrix_that_changes_part_way_is_read_to_the_end(
         "rawvideo",
         "pipe:1",
     ]
+    assert system.run(argv, check=False, capture_output=True, timeout=60).returncode != 0
     result = await tools.run(argv, time_limit=60)
     assert result.returncode == 0
     assert len(result.stdout) >= 3 * 32 * 18 * 3

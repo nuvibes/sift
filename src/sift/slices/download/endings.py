@@ -97,6 +97,13 @@ def _animated_webp_message() -> str:
     )
 
 
+def _format_message() -> str:
+    return (
+        "This version of Sift doesn't process the file's format, so the file was quarantined. "
+        "Nothing was added to the library."
+    )
+
+
 def _quarantined_message() -> str:
     return (
         "The file the Site served wasn't valid media and was quarantined. Nothing was added to the "

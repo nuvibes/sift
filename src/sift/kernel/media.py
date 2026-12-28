@@ -64,6 +64,7 @@ from sift.kernel.media_refusals import BROKEN_DATA_PHRASES as BROKEN_DATA_PHRASE
 from sift.kernel.media_refusals import is_broken_data as is_broken_data
 from sift.kernel.media_refusals import read_failed as read_failed
 from sift.kernel.media_refusals import refuses_the_bytes as refuses_the_bytes
+from sift.kernel.media_refusals import unless_the_format
 from sift.kernel.media_shape import Shape as Shape
 from sift.kernel.media_shape import shape_in as shape_in
 from sift.kernel.media_share import _PREPARED as _PREPARED
@@ -83,6 +84,7 @@ from sift.kernel.media_sources import NoReadableCopy as NoReadableCopy
 from sift.kernel.media_sources import Source as Source
 from sift.kernel.media_sources import resolve as resolve
 from sift.kernel.media_sources import resolve_decodable as resolve_decodable
+from sift.kernel.subprocess_policy import GUARD_CHARS
 
 log = get_logger(__name__)
 
@@ -229,7 +231,7 @@ _FIRST_FRAME = "trim=end_frame=1,setpts=PTS-STARTPTS"
 def chunk_size(source: Path, moments: Sequence[Moment]) -> int:
     """How many moments one command may name for this file, from what each costs on the line."""
     longest = max((sum(len(one) + 1 for one in moment.seek) for moment in moments), default=0)
-    per_moment = len(str(source)) + longest + _PER_MOMENT_OVERHEAD
+    per_moment = len(str(source)) + longest + _PER_MOMENT_OVERHEAD + GUARD_CHARS
     return max(1, (COMMAND_LINE_BUDGET - _FIXED_OVERHEAD) // per_moment)
 
 
@@ -604,6 +606,7 @@ async def _raw_chunk(
                 seek=" ".join(moment.seek),
                 detail=str(error),
             )
+            unless_the_format(error)
             # A picture asked whole has no end to be past: only its bytes refused is nothing.
             whole = len(chunk) == 1 and not moment.seek
             if raise_unread and (
@@ -680,6 +683,7 @@ async def moments_to_files(
                     seek=" ".join(moment.seek),
                     detail=str(error),
                 )
+                unless_the_format(error)
                 if raise_unread and read_failed(error):
                     raise
     present = await asyncio.to_thread(lambda: [one.exists() for one in destinations])
@@ -782,6 +786,7 @@ async def moments_to_stills(
                 )
             except FFmpegError as error:
                 log.info("media.stills.moment_refused", source=str(source), detail=str(error))
+                unless_the_format(error)
     return await asyncio.to_thread(_collected, stills, levels, level_bytes)
 
 

@@ -13,6 +13,7 @@ from pathlib import Path
 from sift.kernel import budget, hardware, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.media_frames import PreparedFrames
+from sift.kernel.subprocess_policy import DECODERS, DENIED, FFPROBE, USUAL, decoder, kept_from
 
 #: The most memory ffmpeg may allocate for one buffer, against a malformed file's huge ask.
 MAX_ALLOC_BYTES = str(1 << 30)
@@ -196,7 +197,23 @@ async def mend_colour(argv: list[str], said: str) -> list[str] | None:
     return mended if any(looks.values()) else None
 
 
+async def mend_decoders(argv: list[str], said: str) -> list[str] | None:
+    """An ffmpeg command given only the usual decoders (`subprocess_policy.USUAL`), with the ones
+    it was refused added; None where one is denied, or nothing was refused."""
+    named = kept_from(said)
+    if not named or not DENIED.keys().isdisjoint(named) or DECODERS in argv:
+        return None
+    listed = ",".join([USUAL, *sorted(named)])
+    if decoder(argv) == FFPROBE:
+        return [argv[0], DECODERS, listed, *argv[1:]]
+    mended: list[str] = []
+    for word in argv:
+        mended += [DECODERS, listed, word] if word == "-i" else [word]
+    return mended
+
+
 subprocess.mends_refusals(mend_colour)
+subprocess.mends_refusals(mend_decoders)
 
 
 #: The frames prepared for the task on this stack, unknown to the consumers three features deep.

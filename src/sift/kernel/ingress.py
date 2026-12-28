@@ -29,6 +29,7 @@ from sift.kernel.numbers import as_int
 from sift.kernel.paths import O_NONBLOCK
 from sift.kernel.subprocess import Priority, SubprocessError
 from sift.kernel.subprocess import run as run_tool
+from sift.kernel.subprocess_policy import refused_format
 from sift.kernel.threads import waits_on_storage
 
 log = get_logger(__name__)
@@ -138,6 +139,8 @@ class Reason(StrEnum):
     DOES_NOT_END_WHERE_IT_SHOULD = "does_not_end_where_it_should"
 
     NOT_DECODABLE = "not_decodable"
+    #: A format Sift keeps its tools from (`subprocess_policy`): said of the format alone.
+    FORMAT_NOT_PROCESSED = "format_not_processed"
     #: The decoder did not answer in time: a stalled share, never a standing verdict.
     TIMED_OUT = "timed_out"
 
@@ -546,8 +549,8 @@ async def verify_decodable(result: IngressResult, *, settings: Settings) -> None
         raise await _reject_decoded(Reason.TIMED_OUT, result, settings, handle, "timeout") from None
 
     if probe.returncode != 0:
-        detail = probe.stderr.decode("utf-8", "replace").strip()
-        raise await _reject_decoded(Reason.NOT_DECODABLE, result, settings, handle, detail)
+        reason, detail = _refusal(probe.stderr)
+        raise await _reject_decoded(reason, result, settings, handle, detail)
 
     if b"video" not in probe.stdout:
         raise await _reject_decoded(Reason.NO_VIDEO_STREAM, result, settings, handle, None)
@@ -556,6 +559,13 @@ async def verify_decodable(result: IngressResult, *, settings: Settings) -> None
         raise await _reject_decoded(Reason.PIXELS_EXCEEDED, result, settings, handle, None)
 
     log.debug("ingress.decodable", handle=handle, file_type=result.media.name)
+
+
+def _refusal(stderr: bytes) -> tuple[Reason, str]:
+    """Why ffprobe refused a file, and what it said, or the name of a format it was kept from."""
+    detail = stderr.decode("utf-8", "replace").strip()
+    kept = refused_format(detail)
+    return (Reason.NOT_DECODABLE, detail) if kept is None else (Reason.FORMAT_NOT_PROCESSED, kept)
 
 
 async def verify_probed(
@@ -571,8 +581,8 @@ async def verify_probed(
         raise await _reject_decoded(Reason.TIMED_OUT, result, settings, handle, "timeout") from None
 
     if probe.returncode != 0:
-        detail = probe.stderr.decode("utf-8", "replace").strip()
-        raise await _reject_decoded(Reason.NOT_DECODABLE, result, settings, handle, detail)
+        reason, detail = _refusal(probe.stderr)
+        raise await _reject_decoded(reason, result, settings, handle, detail)
 
     try:
         answer = json.loads(probe.stdout)

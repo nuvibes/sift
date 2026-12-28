@@ -974,6 +974,9 @@ def test_the_decoders_words_keep_the_lines_about_broken_bytes_without_an_address
     assert pictures.damaged("nothing known") == (
         "The decoder refused the picture: the bytes are damaged"
     )
+    assert pictures.damaged("[cfhd @ 01] Codec (cfhd) not on whitelist") == (
+        "This version of Sift doesn't process the file's format."
+    )
 
 
 def test_a_still_nothing_prepared_is_read_as_usual_and_one_refused_is_refused() -> None:

@@ -374,6 +374,35 @@ async def test_an_animated_webp_that_could_not_be_read_says_what_to_do_about_it(
     assert "GIF" in view.error, "the message does not say what does work"
 
 
+async def test_a_download_in_a_denied_format_says_the_format_and_is_not_tried_again(
+    download_service: DownloadService,
+    temp_db: Database,
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    make_context: MakeContext,
+) -> None:
+    async def kept_from(
+        *, path: Path, origin: Origin, dest_folder_id: str | None, ctx: JobContext
+    ) -> FakeOutcome:
+        raise IngressRejected(Reason.FORMAT_NOT_PROCESSED)
+
+    await _seed_download(temp_db, "d1")
+    context = await make_context(
+        {"download_id": "d1"},
+        capabilities=_caps(content_store, library_store, key=None),
+        max_attempts=3,
+    )
+    await download(
+        context,
+        service=download_service,
+        downloader=FakeFetcher(png_bytes()),
+        import_file=kept_from,
+    )
+    view = await _view(download_service, "d1")
+    assert view.status == "quarantined"
+    assert view.error is not None and "doesn't process the file's format" in view.error
+
+
 def test_how_much_room_is_left_is_read_off_the_disk(tmp_path: Path) -> None:
     """The one line the disk guard rests on, and the only one nothing else can stand in for.
 

@@ -20,6 +20,7 @@ from sift.slices.download import naming
 from sift.slices.download.attempt import ROOM_WAIT_SECONDS, Reach, _free_bytes, on_route
 from sift.slices.download.endings import (
     _animated_webp_message,
+    _format_message,
     _give_up,
     _quarantined_message,
     _retry_or_give_up,
@@ -241,10 +242,9 @@ async def _let_in(
             raise
         # Quarantined, not failed: the file arrived in full and the gate refused what was inside,
         # so a retry would fetch the same bytes and quarantine them again.
-        message = (
-            _animated_webp_message()
-            if exc.reason is Reason.ANIMATED_WEBP_UNREADABLE
-            else _quarantined_message()
-        )
-        await service.mark_quarantined(download_id, error=message)
+        said = {
+            Reason.ANIMATED_WEBP_UNREADABLE: _animated_webp_message,
+            Reason.FORMAT_NOT_PROCESSED: _format_message,
+        }.get(exc.reason, _quarantined_message)
+        await service.mark_quarantined(download_id, error=said())
         return None

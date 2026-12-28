@@ -40,18 +40,24 @@ with_vendored = pytest.mark.skipif(not VENDORED, reason="needs the shipped ffmpe
 # --- the arguments -------------------------------------------------------------------------------
 
 
-def test_every_ffmpeg_input_is_told_its_protocols() -> None:
+#: What stands before every input, for a tool not asked which decoders it has.
+GUARDS = [
+    *("-protocol_whitelist", "file,pipe"),
+    *("-format_whitelist", policy.CONTAINERS),
+    *("-codec_whitelist", policy.USUAL),
+]
+
+
+def test_every_ffmpeg_input_is_told_what_it_may_be_opened_with() -> None:
     argv = ["C:/x/FFmpeg.EXE", "-ss", "1", "-i", "a.mp4", "-i", "pipe:0", "out.jpg"]
     assert policy.whitelisted(argv) == [
         "C:/x/FFmpeg.EXE",
         "-ss",
         "1",
-        "-protocol_whitelist",
-        "file,pipe",
+        *GUARDS,
         "-i",
         "a.mp4",
-        "-protocol_whitelist",
-        "file,pipe",
+        *GUARDS,
         "-i",
         "pipe:0",
         "out.jpg",
@@ -71,7 +77,7 @@ def test_no_source_hands_ffmpeg_its_input_as_a_dash() -> None:
 
 def test_ffprobe_is_told_once_and_a_second_pass_changes_nothing() -> None:
     once = policy.whitelisted(["/usr/bin/ffprobe", "-v", "error", "x.mp4"])
-    assert once == ["/usr/bin/ffprobe", "-protocol_whitelist", "file,pipe", "-v", "error", "x.mp4"]
+    assert once == ["/usr/bin/ffprobe", *GUARDS, "-v", "error", "x.mp4"]
     assert policy.whitelisted(once) == once
     ffmpeg = policy.whitelisted(["ffmpeg", "-i", "a", "b"])
     assert policy.whitelisted(ffmpeg) == ffmpeg
@@ -188,6 +194,8 @@ async def test_a_playlist_inside_a_file_cannot_reach_the_network(
         f"#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\nhttp://127.0.0.1:{port}/a.ts\n"
         "#EXT-X-ENDLIST\n"
     )
+    address = f"http://127.0.0.1:{port}/a.ts"
+    named = await sp.run([FFPROBE, "-v", "error", address], time_limit=60)
     probed = await sp.run([FFPROBE, "-v", "error", str(playlist)], time_limit=60)
     with pytest.raises(sp.ToolFailed) as refused:
         await sp.capture(
@@ -199,8 +207,9 @@ async def test_a_playlist_inside_a_file_cannot_reach_the_network(
         async for piece in sp.stream(command, frame_bytes=1, time_limit=60):
             streamed.append(piece)
     assert probed.returncode != 0
-    assert b"not on whitelist 'file,pipe'" in probed.stderr
-    assert "not on whitelist 'file,pipe'" in refused.value.said
+    assert b"not on whitelist 'file,pipe'" in named.stderr
+    assert b"Format not on whitelist" in probed.stderr
+    assert "Format not on whitelist" in refused.value.said
     assert streamed == [] and heard == []
 
 

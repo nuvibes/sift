@@ -59,12 +59,12 @@ def is_disk_full(error: BaseException) -> bool:
 
 def cannot_change(error: BaseException) -> bool:
     """Whether no retry can change this failure: a decoder said the bytes themselves are broken,
-    or the tool itself cannot be run."""
+    Sift does not process the format, or the tool itself cannot be run."""
     # Here, not at the top: the media module is heavy and the queue never needs it otherwise.
-    from sift.kernel.media import is_broken_data
+    from sift.kernel.media_refusals import refused_for_good
     from sift.kernel.subprocess import says_launcher
 
-    return is_broken_data(str(error)) or says_launcher(error)
+    return refused_for_good(str(error)) or says_launcher(error)
 
 
 def written_for_a_person(error: BaseException) -> bool:
