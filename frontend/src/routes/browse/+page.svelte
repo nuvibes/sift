@@ -18,7 +18,8 @@
 	import { Button, SettingLink, SplitButton } from '$lib/components/common';
 	import { fetchSettings } from '$lib/settings-ui/settings';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { pressTask, type At } from '$lib/jobs/tasks.svelte';
+	import { pressTask, taskList, type At } from '$lib/jobs/tasks.svelte';
+	import { scanSays } from './scan-says';
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import EntityBand from '$lib/components/EntityBand.svelte';
@@ -189,6 +190,14 @@
 	   settled: nothing of it is read yet, so the wall says the server's sentence for that wait
 	   (`toasts-benchmark.svelte.ts`) and offers no Scan now under it. */
 	const held = $derived(unread ? benchmarkRun.held : null);
+	/* On a phone, where the scan stands while its folders have given no file: one waiting or going is
+	   said, and offers no second. */
+	let nothingFound = $state(false);
+	const asksOfScan = $derived(phoneWidth.yes && session.isAdmin && unread && nothingFound);
+	$effect(() => {
+		if (asksOfScan) void taskList.ensure();
+	});
+	const scan = $derived(asksOfScan ? scanSays(taskList.row(SCAN_TASK)) : null);
 	/* No folders at all, on an account that could add one. See `AddFolder` above. */
 	const folderless = $derived(!filtered && library.canManage && library.roots.length === 0);
 
@@ -349,13 +358,14 @@
 
 	<AssetGrid
 		{query}
+		oncount={(total) => (nothingFound = total === 0)}
 		icon="browse"
 		title="Browse"
 		above={filtered && bare && phoneWidth.sideways ? named : undefined}
 		empty={held
 			? held
 			: unread
-				? "Sift hasn't scanned your folders yet. Scan them to see your files here."
+				? (scan?.says ?? "Sift hasn't scanned your folders yet. Scan them to see your files here.")
 				: filtered
 					? emptyWallSays('files', typedWords, filters, 'Nothing here matches.')
 					: folderless
@@ -364,7 +374,9 @@
 		emptyAction={held
 			? benchmarkWait
 			: unread
-				? scanNow
+				? scan
+					? scanGoing
+					: scanNow
 				: filtered
 					? clearSearch
 					: folderless
@@ -410,6 +422,13 @@
 {#snippet benchmarkWait()}
 	<!-- The held folder's wait: the benchmark's progress, and Skip. -->
 	<PerformanceHeld />
+{/snippet}
+
+{#snippet scanGoing()}
+	<p class="scan-note">
+		{scan?.follow}
+		<SettingLink section="tasks">Settings > Tasks and Activity</SettingLink>.
+	</p>
 {/snippet}
 
 {#snippet scanNow()}

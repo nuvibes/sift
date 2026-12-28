@@ -40,6 +40,7 @@ const watch = vi.hoisted(() => ({
 vi.mock('$lib/jobs/models-all.svelte', () => ({ modelsWatch: watch }));
 
 import ModelsOffer from './ModelsOffer.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 function offer(changes: Partial<ModelsOfferView> = {}): ModelsOfferView {
 	return {
@@ -98,6 +99,7 @@ afterEach(() => {
 	if (instance) unmount(instance);
 	instance = null;
 	host?.remove();
+	phoneWidth.yes = false;
 });
 
 it('names every piece with its size and purpose, the total, and the licence', async () => {
@@ -214,4 +216,34 @@ it('is settled where the read fails, so nothing waits on it', async () => {
 	const props = $state({ placed: 'browse' as const, settled: false });
 	await draw(props);
 	await vi.waitFor(() => expect(props.settled).toBe(true));
+});
+
+it("is one line on a phone's Browse, whose press opens the same offer as a sheet", async () => {
+	phoneWidth.yes = true;
+	await draw({ placed: 'browse' });
+	const sheet = host.querySelector('aside.drawer')!;
+	expect(host.querySelector('[aria-label="Models"]')).toBe(sheet);
+	expect(sheet.getAttribute('aria-hidden')).toBe('true');
+	host.querySelector<HTMLButtonElement>('.line button')!.click();
+	flushSync();
+	expect(sheet.getAttribute('aria-hidden')).toBe('false');
+	expect(words(sheet as HTMLElement)).toContain('Faces, 416 MB still to download');
+
+	[...sheet.querySelectorAll('button')]
+		.find((one) => one.textContent?.includes('Not now'))!
+		.click();
+	await vi.waitFor(() => expect(host.querySelector('.line')).toBeNull());
+	expect(saveSettings).toHaveBeenCalledWith({ 'performance.suggest_models': false });
+});
+
+it('says on that line that the models are downloading, and keeps the whole offer in Settings', async () => {
+	phoneWidth.yes = true;
+	watch.running = true;
+	await draw({ placed: 'browse' });
+	expect(host.querySelector('.line')?.textContent).toContain('Downloading the models');
+	unmount(instance!);
+	host.remove();
+	await draw({ placed: 'settings' });
+	expect(host.querySelector('.line')).toBeNull();
+	expect(words(host)).toContain("Download every model Sift's features need together");
 });

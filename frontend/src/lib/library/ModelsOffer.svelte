@@ -4,7 +4,8 @@
 	   Settings > Performance under Models. Nothing downloads until the press. */
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api/client';
-	import { Button, Panel, Problem, ProgressBar } from '$lib/components/common';
+	import { Button, Drawer, Panel, Problem, ProgressBar } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { saveSettings } from '$lib/settings-ui/settings';
 	import { session } from '$lib/shell/session.svelte';
 	import { size } from '$lib/library/facts';
@@ -32,6 +33,8 @@
 	let asked = $state(false);
 	let busy = $state(false);
 	let problem = $state<string | null>(null);
+	/* On a phone, the sheet the line opens. */
+	let open = $state(false);
 
 	async function read(): Promise<void> {
 		if (!session.isAdmin) {
@@ -131,67 +134,91 @@
 </script>
 
 {#if shown && offer}
-	<Panel label="Models">
-		<p class="said">
-			{#if placed === 'browse'}
-				Faces, Smart Search and Watermarks each need a model, a file that recognizes what's in your
-				pictures, which Sift doesn't come with. Download every model together, {total} still to download:
-			{:else}
-				Download every model Sift's features need together, {total} still to download:
-			{/if}
-		</p>
-		<ul class="pieces">
-			{#each missing as piece (piece.key)}
-				<li>
-					<strong>{piece.feature}</strong>, {size(piece.download_bytes)} still to download: {piece.purpose}
-				</li>
-			{/each}
-			{#if gpu}
-				<li>
-					<strong>GPU support</strong> for {gpu.card}, {size(gpu.download_bytes)} still to download: runs
-					the models on the GPU instead of the CPU.
-				</li>
-			{/if}
-		</ul>
-		{#each missing.filter((one) => one.note) as piece (piece.key)}
-			<p class="note">{piece.note}</p>
-		{/each}
-		{#if offer.gpu && !offer.gpu.available}
-			<p class="note">
-				GPU support for {offer.gpu.card} isn't available in this version of Sift, so the models run on
-				the CPU.
-			</p>
-		{/if}
-
-		{#if running}
-			<ProgressBar value={modelsWatch.fraction * 100} label="Downloading the models" />
-			<p class="note">
-				{modelsWatch.note ?? modelsWatch.status}. You can leave this screen. The download continues,
-				and each feature turns on once its model is downloaded.
-			</p>
-		{/if}
-
-		<Problem message={problem ?? failed} />
-
-		{#if !running}
-			<div class="answers">
-				<Button
-					tone="primary"
-					icon="download"
-					disabled={momentary(busy)}
-					onclick={() => void press()}
-				>
-					{failed ? 'Try again' : 'Download the models'}
-				</Button>
-				{#if placed === 'browse'}
-					<Button disabled={momentary(busy)} onclick={() => void later()}>Not now</Button>
-				{/if}
-			</div>
-		{/if}
-	</Panel>
+	{#if placed === 'browse' && phoneWidth.yes}
+		<!-- A line over a phone's wall, which the whole offer would fill; the same offer is its sheet. -->
+		<div class="line">
+			<Button tone="secondary" trailing="chevron_right" full onclick={() => (open = true)}>
+				{running ? 'Downloading the models' : 'Set up Faces and Smart Search'}
+			</Button>
+		</div>
+		<Drawer side="bottom" label="Models" bind:open>
+			<div class="sheet">{@render whole(offer)}</div>
+		</Drawer>
+	{:else}
+		<Panel label="Models">{@render whole(offer)}</Panel>
+	{/if}
 {/if}
 
+{#snippet whole(offer: Offer)}
+	<p class="said">
+		{#if placed === 'browse'}
+			Faces, Smart Search and Watermarks each need a model, a file that recognizes what's in your
+			pictures, which Sift doesn't come with. Download every model together, {total} still to download:
+		{:else}
+			Download every model Sift's features need together, {total} still to download:
+		{/if}
+	</p>
+	<ul class="pieces">
+		{#each missing as piece (piece.key)}
+			<li>
+				<strong>{piece.feature}</strong>, {size(piece.download_bytes)} still to download: {piece.purpose}
+			</li>
+		{/each}
+		{#if gpu}
+			<li>
+				<strong>GPU support</strong> for {gpu.card}, {size(gpu.download_bytes)} still to download: runs
+				the models on the GPU instead of the CPU.
+			</li>
+		{/if}
+	</ul>
+	{#each missing.filter((one) => one.note) as piece (piece.key)}
+		<p class="note">{piece.note}</p>
+	{/each}
+	{#if offer.gpu && !offer.gpu.available}
+		<p class="note">
+			GPU support for {offer.gpu.card} isn't available in this version of Sift, so the models run on the
+			CPU.
+		</p>
+	{/if}
+
+	{#if running}
+		<ProgressBar value={modelsWatch.fraction * 100} label="Downloading the models" />
+		<p class="note">
+			{modelsWatch.note ?? modelsWatch.status}. You can leave this screen. The download continues,
+			and each feature turns on once its model is downloaded.
+		</p>
+	{/if}
+
+	<Problem message={problem ?? failed} />
+
+	{#if !running}
+		<div class="answers">
+			<Button
+				tone="primary"
+				icon="download"
+				disabled={momentary(busy)}
+				onclick={() => void press()}
+			>
+				{failed ? 'Try again' : 'Download the models'}
+			</Button>
+			{#if placed === 'browse'}
+				<Button disabled={momentary(busy)} onclick={() => void later()}>Not now</Button>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
 <style>
+	.line {
+		padding: var(--space-3) var(--page-pad) 0;
+	}
+
+	.sheet {
+		display: grid;
+		gap: var(--space-3);
+		padding: var(--space-2) var(--page-pad) var(--space-4);
+	}
+
 	.said,
 	.note {
 		margin: 0;
