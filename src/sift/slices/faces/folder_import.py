@@ -43,11 +43,12 @@ READING = "Reading the folder\u2026"
 #: How many folders the closing sentence names before it counts the rest.
 NAMED_FOLDERS = 5
 
-#: Each reason a photo was left out, worded to follow its count ("347 facing away").
+#: Each reason a photo was left out, worded to follow its count ("347 facing away"), or a count of
+#: photos ("347 photos facing away").
 #: `BESIDE_WORDS` has the reasons that aren't a photo's.
 LEFT_OUT_WORDS: dict[Finding, str] = {
     Finding.NO_FACE: "with no face",
-    Finding.UNREADABLE: "not a readable picture",
+    Finding.UNREADABLE: "that can't be read",
     Finding.SEVERAL_FACES: "with more than one face",
     Finding.TOO_SMALL: "too small",
     Finding.TOO_BLURRED: "too blurred",
@@ -78,6 +79,20 @@ def worded(reason: Finding, count: int = 1) -> str:
         one, several = BESIDE_WORDS[reason]
         return one if count == 1 else several
     return LEFT_OUT_WORDS.get(reason, reason.value.replace("_", " "))
+
+
+def headed(reason: Finding, count: int) -> str:
+    """A reason's words after its count where it stands alone, over its files: of what as well."""
+    if reason in BESIDE_WORDS:
+        return worded(reason, count)
+    return f"{'photo' if count == 1 else 'photos'} {worded(reason)}"
+
+
+def _named(names: list[str]) -> str:
+    """The first few of these folders by name, and how many more."""
+    named = names[:NAMED_FOLDERS]
+    more = len(names) - len(named)
+    return and_then([*named, f"{more:,} more"] if more else named)
 
 
 def folder_to_check(report: PersonReport) -> Finding | None:
@@ -169,11 +184,11 @@ class Tally:
     #: The folders to go back to, by why.
     to_check: dict[Finding, list[str]] = field(default_factory=dict)
     #: Folders an earlier import read whole, passed over without a picture read.
-    already: int = 0
+    already: list[str] = field(default_factory=list)
 
     def add(self, report: PersonReport) -> None:
         if report.already:
-            self.already += 1
+            self.already.append(report.name)
             return
         self.read += 1
         self.people += report.added > 0
@@ -210,8 +225,9 @@ class Tally:
                 f"{photos} turned away from the camera, kept but not used to recognize anyone."
             )
         if self.already:
-            folders = "1 folder" if self.already == 1 else f"{self.already:,} folders"
-            parts.append(f"{folders} skipped, already imported before.")
+            count = len(self.already)
+            folders = "1 folder" if count == 1 else f"{count:,} folders"
+            parts.append(f"{folders} skipped, already imported before: {_named(self.already)}.")
         parts.extend(self._folders_said())
         return " ".join(parts)
 
@@ -221,10 +237,7 @@ class Tally:
         for reason in BESIDE_WORDS:
             names = self.to_check.get(reason, [])
             if names:
-                named = names[:NAMED_FOLDERS]
-                more = len(names) - len(named)
-                listed = and_then([*named, f"{more:,} more"] if more else named)
-                said.append(f"{len(names):,} {worded(reason, len(names))}: {listed}.")
+                said.append(f"{len(names):,} {worded(reason, len(names))}: {_named(names)}.")
         if said:
             one = sum(map(len, self.to_check.values())) == 1
             whom = "that person, alone" if one else "those people, each alone"

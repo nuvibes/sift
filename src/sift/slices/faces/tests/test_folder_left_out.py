@@ -100,8 +100,14 @@ async def test_each_fold_lists_as_many_files_as_the_report_counts(
     reasons = [one.reason for one in answer.left_out]
     assert reasons[0] == "no_face"
     assert reasons[-3:] == ["not_a_photo", "none_usable", "below_minimum"]
-    for one in answer.left_out:
-        assert f"{len(one.files)} {one.words}" in said
+    headings = [f"{len(one.files)} {one.words}" for one in answer.left_out]
+    assert headings[0] == "3 photos with no face"
+    assert "1 photo that can't be read" in headings
+    for heading in headings:
+        # The report has said that these are photos; a heading over their files stands alone.
+        assert heading.replace(" photos", "").replace(" photo", "") in said.replace(
+            " photos", ""
+        ).replace(" photo", "")
     assert "1 almost the same as another" in said
 
 

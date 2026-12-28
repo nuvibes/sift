@@ -323,7 +323,7 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
         tally.add(empty)
 
     assert tally.said() == (
-        "Kept 1 face from 1 person. 10 photos left out: 6 not a readable picture, "
+        "Kept 1 face from 1 person. 10 photos left out: 6 that can't be read, "
         "2 with no face, 1 too blurred, 1 almost the same as another. "
         "6 folders with no usable photos: Folder 0, Folder 1, Folder 2, Folder 3, Folder 4 and "
         "1 more. 1 folder with fewer than 5 usable photos: Ada Lumen. Sift recognizes a person "

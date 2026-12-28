@@ -31,7 +31,7 @@ from sift.kernel.jobs import JobQueue
 from sift.kernel.wire import Wire
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.faces import folder_import
-from sift.slices.faces.folder_import import BESIDE_WORDS, FACE_FOLDER_IMPORT, worded
+from sift.slices.faces.folder_import import BESIDE_WORDS, FACE_FOLDER_IMPORT, headed
 from sift.slices.faces.models import Finding
 from sift.slices.faces.models_http import FolderByPath, FolderImportStarted
 from sift.slices.faces.router_common import (
@@ -285,7 +285,7 @@ class LeftOutFiles(Wire):
     folders to check."""
 
     reason: str
-    #: The words its report counts them in ("facing away").
+    #: What they are, to follow their count ("photos facing away").
     words: str
     files: list[str]
 
@@ -315,7 +315,7 @@ async def folder_left_out(
     )
     return FolderLeftOut(
         left_out=[
-            LeftOutFiles(reason=reason, words=worded(Finding(reason), len(files)), files=files)
+            LeftOutFiles(reason=reason, words=headed(Finding(reason), len(files)), files=files)
             for reason, files in ordered
         ]
     )

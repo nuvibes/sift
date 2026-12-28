@@ -224,14 +224,21 @@
 		color: var(--sift-ink);
 	}
 
-	/* The files or folders under one count of the report, one to a line, a first few at a time. */
+	/* The files or folders under one count of the report, one to a line, a first few at a time:
+	   each list a gap from the one before and set in under its own heading. */
+	.files {
+		margin-block-start: var(--space-3);
+	}
+
 	.summary {
-		margin: 0;
+		margin: 0 0 var(--space-1);
+		color: var(--sift-ink-2);
 	}
 
 	.files ul {
 		margin: 0;
 		padding: 0;
+		padding-inline-start: var(--space-3);
 		list-style: none;
 		display: flex;
 		flex-direction: column;

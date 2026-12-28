@@ -196,7 +196,9 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
         report.added = await self._hold_folder_faces(
             report.name, usable, recognizer.revision, source=source
         )
-        await self._store.keep_folder_read(pack_id, configured.recognizer, folder.name, digests)
+        # One that gave no photo is read again next time, so its report says so again and why.
+        if usable:
+            await self._store.keep_folder_read(pack_id, configured.recognizer, folder.name, digests)
         return report
 
     async def _hold_folder_faces(

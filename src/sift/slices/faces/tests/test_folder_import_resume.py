@@ -16,8 +16,9 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.db import Database
 from sift.slices.faces import schema as faces_schema
-from sift.slices.faces.folder_import import Tally, beside_photos
-from sift.slices.faces.references import PersonReport
+from sift.slices.faces.folder_import import Tally, beside_photos, folder_to_check
+from sift.slices.faces.models import Finding
+from sift.slices.faces.references import Auditor, Candidate, PersonReport
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import (
@@ -114,6 +115,23 @@ async def test_a_folder_with_no_pictures_is_never_said_to_be_imported_before(
     assert again.already is False
 
 
+async def test_a_folder_that_gave_no_photo_is_read_again_and_says_so_again(
+    service: FaceService, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    async def no_face(_auditor: Auditor, folder: Path) -> PersonReport:
+        blank = Candidate(path=folder / "0.jpg", findings=(Finding.NO_FACE,))
+        return PersonReport(name=folder.name, candidates=[blank])
+
+    monkeypatch.setattr(Auditor, "person", no_face)
+    folder = _folder(tmp_path, 1)
+
+    first = await service.import_person_folder(folder, source=None)
+    again = await service.import_person_folder(folder, source=None)
+
+    assert (first.already, again.already) == (False, False)
+    assert folder_to_check(again) is Finding.NONE_USABLE
+
+
 def test_the_report_says_the_folders_passed_over() -> None:
     tally = Tally()
     tally.add(PersonReport(name="Bryn Calloway", already=True))
@@ -121,7 +139,9 @@ def test_the_report_says_the_folders_passed_over() -> None:
 
     assert tally.people == 0
     assert tally.to_check == {}
-    assert "2 folders skipped, already imported before." in tally.said()
+    assert (
+        "2 folders skipped, already imported before: Bryn Calloway and Cassia Lynn." in tally.said()
+    )
 
 
 def test_a_folder_passed_over_is_not_listed_as_one_to_check(tmp_path: Path) -> None:
