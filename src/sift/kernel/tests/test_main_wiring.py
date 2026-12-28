@@ -986,6 +986,16 @@ class _Deleter:
         if self.raising is not None:
             raise self.raising
 
+    async def is_there(self, asset_id: str) -> bool:
+        return asset_id == "kept"
+
+
+async def test_whether_the_kept_file_is_there_is_the_deleters_answer() -> None:
+    seam = file_actions._RemovalSeam(_Deleter())  # type: ignore[arg-type]
+
+    assert await seam.is_there("kept") is True
+    assert await seam.is_there("gone") is False
+
 
 async def test_a_removal_asked_for_by_the_duplicate_finder_reaches_the_deleter() -> None:
     deleter = _Deleter()

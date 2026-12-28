@@ -324,7 +324,7 @@ async def test_sift_stopping_part_way_through_a_page_hands_on_the_rest(
     assert await count_of(temp_db, RECORDED) == FILES
 
 
-@pytest.mark.parametrize("write", [1, 3, 20])
+@pytest.mark.parametrize("write", [1, 3, 19])
 async def test_a_delete_cut_short_before_a_write_is_finished_and_counted_whole(
     write: int,
     pool_of: Any,
@@ -348,6 +348,8 @@ async def test_a_delete_cut_short_before_a_write_is_finished_and_counted_whole(
     monkeypatch.setattr(service, "_unlink", unlink)
     monkeypatch.setattr(service, "PAGE_MOST", 2)
     monkeypatch.setattr(service, "PAGE_FIRST", 2)
+    # A slow write would halve the page and change how many writes there are.
+    monkeypatch.setattr(service, "WRITE_TARGET_MS", 3_600_000.0)
     monkeypatch.setattr("sift.kernel.jobs.worker_pool.backoff", lambda *_args: 0.0)
     real, writes = content_store.forget_locations, [0]
 
