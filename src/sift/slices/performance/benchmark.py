@@ -34,6 +34,7 @@ from sift.kernel.settings_registry import get_registered
 from sift.kernel.vocabulary import VIA_BENCHMARK
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import DOER, Preview, Recorded, Worded
+from sift.slices.performance.clip import others_busy
 from sift.slices.performance.runner import SelfTestRunner
 from sift.slices.performance.selftest import StorageToMeasure
 from sift.slices.performance.selftest_advice import Recommendation
@@ -135,6 +136,12 @@ UNSURE: Final = (
 #: Finished on a device measured before it was claimed, by a pressed run.
 ALREADY: Final = "The computer running Sift was benchmarked already, so there was nothing to run."
 
+#: Said as a run starts while other programs are busy: most of its readings may be thrown away.
+MAY_NOT_COUNT: Final = (
+    "Other programs are using the computer running Sift, so the benchmark may not get enough "
+    "usable readings."
+)
+
 #: Why a run found nothing to go on: no level finished in time.
 TOO_BUSY: Final = "the computer running Sift was too busy to measure"
 
@@ -166,6 +173,11 @@ def running_said(*, last: float | None) -> str:
     if last is None:
         return RUNNING
     return f"{WHOLE} The last benchmark here took {length_said(last)}."
+
+
+def _begun_said(said: str) -> str:
+    """What a run says as it starts, with a warning where other programs are busy already."""
+    return f"{said} {MAY_NOT_COUNT}" if others_busy() else said
 
 
 def storage_said(*, last: float | None) -> str:
@@ -728,13 +740,13 @@ async def _begin(
     else:
         said = running_said(last=await runner.lasted(WHOLE_RUN))
     first.now(AutomaticRun(job_id=context.job.id, state="running", said=said, holds=not quiet))
-    note = said if quiet else f"{said} {HELD}"
+    note = _begun_said(said if quiet else f"{said} {HELD}")
     await context.set_note(note)
     return note
 
 
 async def _suggest_only(context: JobContext, runner: SelfTestRunner) -> None:
-    said = running_said(last=await runner.lasted(WHOLE_RUN))
+    said = _begun_said(running_said(last=await runner.lasted(WHOLE_RUN)))
     await context.set_note(said)
     drained = await _measure(context, runner, said)
     measurement = runner.state.measurement

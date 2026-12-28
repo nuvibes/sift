@@ -17,6 +17,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sift.kernel import device_load
 from sift.kernel.access import Role
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
@@ -1357,6 +1358,23 @@ async def test_a_first_folder_s_run_is_the_whole_one_and_nothing_is_left_for_lat
     assert first.run is not None and first.run.said == ended, "no run is said to come later"
     job = await job_queue.get(first.run.job_id)
     assert job is not None and job.note == first.run.said
+
+
+@pytest.mark.parametrize("payload", [{benchmark.PRESSED: True}, {benchmark.QUIET: True}])
+async def test_a_run_begun_while_other_programs_are_busy_says_it_may_not_count(
+    temp_db: Database,
+    job_queue: JobQueue,
+    monkeypatch: pytest.MonkeyPatch,
+    payload: dict[str, object],
+) -> None:
+    monkeypatch.setattr(device_load.READER, "busy", True)
+    runner = Watches(a_measurement(), job_queue)
+    runner.is_measured = runner.to_come = True
+    _first, _hub, _told, go = await a_run(temp_db, job_queue, None, runner=runner, payload=payload)
+
+    await go()
+
+    assert runner.seen == [f"{benchmark.RUNNING} {benchmark.MAY_NOT_COUNT}"]
 
 
 async def test_the_full_run_moves_only_what_the_first_part_left_and_holds_no_folder(
