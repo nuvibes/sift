@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { DESK_WIDTH } from '$lib/components/common/phone-width.svelte';
 import {
 	DEFAULT_RAIL_ORDER,
-	LIBRARY_ROWS,
+	libraryRows,
 	MOBILE_TABS,
 	navItem,
 	RAIL_DIVIDER,
@@ -139,7 +139,7 @@ describe('a way in on a phone', () => {
 	});
 
 	it('is a row of Library for every destination that says so, and nothing else', () => {
-		expect(LIBRARY_ROWS.map((item) => item.id).sort()).toEqual(
+		expect(['recent', ...libraryRows(DEFAULT_RAIL_ORDER).map((item) => item.id)].sort()).toEqual(
 			RAIL_NAV.filter((item) => item.phone === 'library')
 				.map((item) => item.id)
 				.sort()
@@ -159,9 +159,10 @@ describe('a way in on a phone', () => {
 		expect(THEATER_MIN_WIDTH).toBe(DESK_WIDTH);
 	});
 
-	it('puts Recently viewed first on Library, then the rest in the order the rail ships', () => {
-		expect(LIBRARY_ROWS.map((item) => item.id)).toEqual([
-			'recent',
+	it("draws Library in the rail's order, less Recently viewed, which is a strip over it", () => {
+		const moved = ['insights', ...DEFAULT_RAIL_ORDER.filter((id) => id !== 'insights')];
+		expect(libraryRows(moved)[0].id).toBe('insights');
+		expect(libraryRows(DEFAULT_RAIL_ORDER).map((item) => item.id)).toEqual([
 			'people',
 			'sites',
 			'collections',
@@ -184,7 +185,8 @@ describe('a way in on a phone', () => {
 	});
 
 	it('leads every Library row to a screen that exists', () => {
-		for (const item of LIBRARY_ROWS) expect(hasScreen(item.href), item.href).toBe(true);
+		for (const item of libraryRows(DEFAULT_RAIL_ORDER))
+			expect(hasScreen(item.href), item.href).toBe(true);
 	});
 
 	it('names Browse and Library as two different screens', () => {

@@ -172,13 +172,13 @@ function declared(id: string): RailItem {
 	return item;
 }
 
-/** Rows of the Library screen: Recently viewed first, then the shipped order. */
-export const LIBRARY_ROWS: RailItem[] = [
-	declared('recent'),
-	...DEFAULT_RAIL_ORDER.filter((id) => id !== RAIL_DIVIDER && id !== 'recent')
+/** Rows of the Library screen in a rail's order; Recently viewed is the strip over them. */
+export function libraryRows(order: readonly string[]): RailItem[] {
+	return order
+		.filter((id) => id !== RAIL_DIVIDER && id !== 'recent')
 		.map(declared)
-		.filter((item) => item.phone === 'library')
-];
+		.filter((item) => item.phone === 'library');
+}
 
 // The phone bar is fixed, never the rail's stored order, so a desktop change never reshapes it.
 
@@ -211,7 +211,7 @@ export const MOBILE_TABS: MobileTab[] = [
 		href: '/library',
 		label: 'Library',
 		icon: 'newsstand',
-		covers: LIBRARY_ROWS.map((item) => item.href)
+		covers: RAIL_NAV.filter((item) => item.phone === 'library').map((item) => item.href)
 	},
 	thirdTab(THEATER_ON_A_PHONE),
 	declared('downloads'),

@@ -9,6 +9,8 @@
 		icon: IconName;
 		/** How many things are there, at the end of the row. */
 		count?: number;
+		/** What the count counts, where the name does not say it ("39 waiting"). */
+		unit?: string;
 		/**
 		 * Takes a plain press instead of following the link, for a place that opens over the screen
 		 * (a Settings section). The row stays a real link either way.
@@ -54,7 +56,7 @@
 					<Icon name={item.icon} size={20} />
 					<span class="name">{item.label}</span>
 					{#if item.count !== undefined}
-						<span class="count">{counted(item.count)}</span>
+						<span class="count">{counted(item.count)}{item.unit ? ` ${item.unit}` : ''}</span>
 					{/if}
 					<span class="onward"><Icon name="chevron_right" size={20} /></span>
 				</a>

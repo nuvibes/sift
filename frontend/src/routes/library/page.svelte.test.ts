@@ -12,7 +12,18 @@ vi.mock('$lib/shell/session.svelte', () => ({
 	}
 }));
 
-const server = vi.hoisted(() => ({ totals: {} as Record<string, number>, asked: [] as unknown[] }));
+const server = vi.hoisted(() => ({
+	totals: {} as Record<string, number>,
+	asked: [] as unknown[],
+	viewed: null as unknown[] | null,
+	queues: null as unknown[] | null
+}));
+
+const opened = vi.hoisted(() => vi.fn());
+vi.mock('$lib/player/asset-view', async (real) => ({
+	...(await real<typeof import('$lib/player/asset-view')>()),
+	openAsset: opened
+}));
 
 vi.mock('$lib/api/client', async (real) => {
 	const actual = await real<typeof import('$lib/api/client')>();
@@ -20,8 +31,16 @@ vi.mock('$lib/api/client', async (real) => {
 		...actual,
 		api: {
 			...actual.api,
-			get: async (path: string, options?: unknown) => {
+			get: async (path: string, options?: { query?: Record<string, unknown> }) => {
 				server.asked.push([path, options]);
+				if (options?.query?.viewed) {
+					if (!server.viewed) throw new Error('not answering');
+					return { items: server.viewed, total: null };
+				}
+				if (path === '/workbench') {
+					if (!server.queues) throw new Error('not answering');
+					return { queues: server.queues };
+				}
 				if (!(path in server.totals)) throw new Error('not answering');
 				return { items: [], total: server.totals[path] };
 			}
@@ -29,7 +48,9 @@ vi.mock('$lib/api/client', async (real) => {
 	};
 });
 
-const { libraryChanges } = await import('$lib/library/changes.svelte');
+const { assetState, filesGone, libraryChanges } = await import('$lib/library/changes.svelte');
+const { rail } = await import('$lib/components/shell/rail-state.svelte');
+const { heldBoard } = await import('$lib/organize/organize.svelte');
 const Page = (await import('./+page.svelte')).default;
 
 let host: HTMLElement | undefined;
@@ -41,6 +62,11 @@ afterEach(() => {
 	host?.remove();
 	server.totals = {};
 	server.asked = [];
+	server.viewed = null;
+	server.queues = null;
+	heldBoard.found = null;
+	rail.reset();
+	opened.mockClear();
 });
 
 function open(admin: boolean): HTMLAnchorElement[] {
@@ -53,7 +79,7 @@ function open(admin: boolean): HTMLAnchorElement[] {
 }
 
 describe('the Library list', () => {
-	it('leads with Recently viewed, then every kind of thing, each a link to its screen', () => {
+	it('leads with Recently viewed, then draws every kind of thing, each a link to its screen', () => {
 		const rows = open(true);
 
 		expect(
@@ -98,6 +124,89 @@ describe('the Library list', () => {
 		server.totals = { '/people': 1471, '/assets': 12 };
 		libraryChanges.changed();
 		await vi.waitFor(() => expect(count('/people')).toBe('1,471'), { timeout: 4000 });
+	});
+
+	it('follows the order this account gave its rail', () => {
+		rail.placeBy('insights', 'people', 'before');
+		const hrefs = open(true).map((row) => row.getAttribute('href'));
+
+		expect(hrefs.slice(0, 3)).toEqual(['/recent', '/insights', '/people']);
+	});
+
+	const pile = (name: string, band: string, count: number | null) => ({
+		name,
+		band,
+		count,
+		pending: true,
+		group: null,
+		settled: true
+	});
+
+	it('says how many are waiting on Organize, once all of them are counted', async () => {
+		server.queues = [pile('faces', 'decision', null), pile('names', 'decision', 5)];
+		open(true);
+		const said = () => host!.querySelector('a[href="/organize"] .count')?.textContent ?? null;
+		await vi.waitFor(() => expect(heldBoard.found).not.toBeNull());
+		flushSync();
+		expect(said()).toBeNull();
+
+		server.queues = [
+			pile('faces', 'decision', 34),
+			pile('names', 'decision', 5),
+			pile('copies', 'cleanup', 8)
+		];
+		libraryChanges.changed();
+		await vi.waitFor(() => expect(said()).toBe('39 waiting'), { timeout: 4000 });
+	});
+
+	it("asks for no board on a guest's list", () => {
+		open(false);
+
+		expect(server.asked.map((one) => (one as unknown[])[0])).not.toContain('/workbench');
+	});
+
+	const file = (id: string, more: object = {}) => ({
+		id,
+		media_type: 'video',
+		original_filename: `${id}.mp4`,
+		width: 1920,
+		height: 1080,
+		thumb: true,
+		views: 1,
+		...more
+	});
+	const tiles = () => [...host!.querySelectorAll('.strip .tile-frame')];
+
+	it('draws the last files opened under its head, and opens one among them', async () => {
+		server.viewed = [file('a'), file('b', { width: null, height: null, thumb: false })];
+		open(true);
+		await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+
+		tiles()[0].querySelector<HTMLElement>('.tile')!.click();
+		expect(opened).toHaveBeenCalledWith('a', [
+			{ id: 'a', runs: true },
+			{ id: 'b', runs: true }
+		]);
+	});
+
+	it('follows a file opened over it, and drops one that has gone', async () => {
+		server.viewed = [file('a')];
+		open(true);
+		await vi.waitFor(() => expect(tiles()).toHaveLength(1));
+
+		server.viewed = [file('b'), file('a'), file('c', { concealed: true })];
+		assetState.changed({
+			asset_id: 'b',
+			favorite: false,
+			o_count: 0,
+			pinned: false,
+			rating: null,
+			views: 1
+		});
+		await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+
+		filesGone.left(['a']);
+		await vi.waitFor(() => expect(tiles()).toHaveLength(2));
 	});
 
 	it('is titled with its tab', () => {

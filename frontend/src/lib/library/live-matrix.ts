@@ -148,7 +148,10 @@ export const LIVE_MATRIX: MatrixRow[] = [
 	{
 		screen: 'routes/library/+page.svelte',
 		file: 'routes/library/+page.svelte',
+		via: ['lib/library/RecentStrip.svelte'],
 		shows: [
+			'files',
+			'opinions',
 			'people',
 			'sites',
 			'collections',
