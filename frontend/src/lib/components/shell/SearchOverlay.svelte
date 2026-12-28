@@ -10,11 +10,13 @@
 	import SearchBox from '$lib/components/shell/SearchBox.svelte';
 	import { arrive } from '$lib/shell/motion.svelte';
 	import Veil from '$lib/components/common/Veil.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { keystrokeIsUnanswered } from '$lib/shell/layers';
 	import { searchBox } from '$lib/search/search.svelte';
 	import { matches } from '$lib/shell/shortcuts';
 
 	let open = $state(false);
+	closesOnBack({ open: () => open, close: () => (open = false) });
 
 	// The top bar's box drops its keyboard hint while this is up.
 	$effect(() => {

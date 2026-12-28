@@ -27,6 +27,8 @@ interface MenuSays {
 	where: () => Element | null | undefined;
 	/** Run `then` once, when this whole menu next closes, flyouts and all. */
 	whenClosed?: (then: () => void) => void;
+	/** Close this whole menu, for the Close on a row's own rows. */
+	close: () => void;
 }
 
 /** Said by a menu, once, for every row in it. */
@@ -42,7 +44,8 @@ export function ownsTheMenu(says: MenuSays): void {
 export function theMenu(): MenuSays {
 	return (
 		getContext<MenuSays | undefined>(WHAT_THE_MENU_SAYS) ?? {
-			where: () => null
+			where: () => null,
+			close: () => {}
 		}
 	);
 }

@@ -12,7 +12,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import { words } from '$lib/design/testing.svelte';
 import contextMenuSource from './ContextMenu.svelte?raw';
+import sheetHeadSource from './SheetHead.svelte?raw';
 import menuButtonSource from './MenuButton.svelte?raw';
 import TallProbe from './ContextMenuTallProbe.test.svelte';
 import ItemProbe from './ContextMenuItemProbe.test.svelte';
@@ -253,7 +255,7 @@ describe('at a phone width every menu is a sheet', () => {
 			expect(sheet, 'no sheet opened').toBeTruthy();
 		});
 		expect(sheet!.closest('[data-bits-floating-content-wrapper]'), 'it was floated').toBeNull();
-		expect(sheet!.querySelector('.menu-sheet-head')?.textContent?.trim()).toBe('Actions');
+		expect(words(sheet!.querySelector('.menu-sheet-head'))).toBe('Actions');
 		expect(sheet!.getAttribute('role')).toBe('menu');
 
 		/* Placed by the stylesheet alone. jsdom resolves no logical inset, so the placement is read
@@ -278,9 +280,9 @@ describe('at a phone width every menu is a sheet', () => {
 		flushSync();
 
 		await vi.waitFor(() => expect(document.querySelector('.ui-menu.menu-sheet')).toBeTruthy());
-		expect(
-			document.querySelector('.ui-menu.menu-sheet .menu-sheet-head')?.textContent?.trim()
-		).toBe('More for this file');
+		expect(words(document.querySelector('.ui-menu.menu-sheet .menu-sheet-head'))).toBe(
+			'More for this file'
+		);
 	});
 
 	it('does not let the tap that opened the sheet choose the row that lands under it', async () => {
@@ -412,9 +414,7 @@ describe('at a phone width every menu is a sheet', () => {
 	});
 
 	it("leaves the stroke to script on the sheet's head, a finger high", () => {
-		const rule = contextMenuSource.slice(
-			contextMenuSource.indexOf(':global(.ui-menu.menu-sheet > .menu-sheet-head) {')
-		);
+		const rule = sheetHeadSource.slice(sheetHeadSource.indexOf('.menu-sheet-head {'));
 		expect(rule).toMatch(/^[^}]*min-block-size: var\(--touch-target\);/);
 		expect(rule).toMatch(/^[^}]*touch-action: none;/);
 	});

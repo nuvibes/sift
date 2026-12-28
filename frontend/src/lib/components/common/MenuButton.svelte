@@ -14,7 +14,6 @@
 	/* DRESSED BY: .ui-menu (ContextMenu styles the surface every menu in the app is drawn on: this
 	door opens the same one, so there is one rule for both rather than a second copy here) */
 	/* DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width) */
-	/* DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet) */
 	/* WHY NOT BITS-UI: this IS bits-ui's DropdownMenu. What it adds is the one thing a library
 	cannot supply: the button's own dressing, written once. */
 
@@ -39,7 +38,8 @@
 	} from '$lib/components/common/menu-whole';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { sheetPresses } from '$lib/components/common/menu-touch';
-	import { strokes } from '$lib/components/player/swipe';
+	import SheetHead from '$lib/components/common/SheetHead.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 
 	interface Props {
@@ -94,7 +94,7 @@
 	 * A row's flyout goes and dresses as this door does, inside the filled box when there is one.
 	 */
 	const closings = menuClosings();
-	ownsTheMenu({ where: () => portalTo, whenClosed: closings.whenClosed });
+	ownsTheMenu({ where: () => portalTo, whenClosed: closings.whenClosed, close: putAway });
 
 	/* Escape while the menu leaves belongs to it (menu-closing.svelte.ts). */
 	const closingMenu = escapeWhileClosing();
@@ -141,6 +141,12 @@
 		onOpenChange?.(next);
 		if (!next) closings.closed();
 	}
+
+	function putAway(): void {
+		changed(false);
+	}
+
+	closesOnBack({ open: () => open, close: putAway });
 </script>
 
 <DropdownMenu.Root bind:open onOpenChange={changed} onOpenChangeComplete={closingMenu.complete}>
@@ -185,13 +191,7 @@
 				onpointerupcapture={sheet.up}
 				onclickcapture={sheet.click}
 			>
-				<p
-					class="menu-sheet-head"
-					aria-hidden="true"
-					{@attach strokes(() => ({ live: open, on: { down: () => changed(false) } }))}
-				>
-					{label}
-				</p>
+				<SheetHead title={label} live={open} onclose={putAway} />
 				{#if scrolls}
 					<Scroller arrows>
 						{@render children()}

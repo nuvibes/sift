@@ -21,10 +21,12 @@ import { reactiveProps, words as readable } from '$lib/design/testing.svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import { WHOLE_MENU } from './menu-whole';
 
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import Button from './Button.svelte';
 import buttonSource from './Button.svelte?raw';
 import contextMenuSource from './ContextMenu.svelte?raw';
 import MenuButton from './MenuButton.svelte';
+import { phoneWidth } from './phone-width.svelte';
 import source from './MenuButton.svelte?raw';
 
 let host: HTMLElement;
@@ -324,5 +326,28 @@ describe('which side a chooser opens on', () => {
 
 	it('keeps the side a caller asks for', async () => {
 		expect(await sideAt(785, { side: 'bottom' })).toBe('bottom');
+	});
+});
+
+describe('at a phone width', () => {
+	const close = () => document.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!;
+
+	it.each([
+		['its Close', () => close().click()],
+		['Back', () => void pressBack()]
+	])('is put away by %s, and tells its caller', (_name, goes) => {
+		phoneWidth.yes = true;
+		hasCloseWatcher();
+		try {
+			const onOpenChange = vi.fn();
+			const props = draw({ open: true, onOpenChange });
+			goes();
+			flushSync();
+			expect(props.open).toBe(false);
+			expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+		} finally {
+			phoneWidth.yes = false;
+			vi.unstubAllGlobals();
+		}
 	});
 });

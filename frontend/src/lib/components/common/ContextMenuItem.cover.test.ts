@@ -11,6 +11,7 @@ import {
 } from 'svelte';
 
 import { words } from '$lib/design/testing.svelte';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import ContextMenu from './ContextMenu.svelte';
 import ContextMenuItem from './ContextMenuItem.svelte';
 import { RESTING_MS } from './menu-resting.svelte';
@@ -33,6 +34,7 @@ afterEach(async () => {
 	drawn = undefined;
 	window.removeEventListener('click', stay);
 	phoneWidth.yes = false;
+	vi.unstubAllGlobals();
 	document.body.innerHTML = '';
 });
 
@@ -116,7 +118,38 @@ describe('a row that holds rows', () => {
 		onselect.mockReset();
 	});
 
-	it('is a sheet over the sheet on a phone, put back by pulling its head down', async () => {
+	const press = (name: string) =>
+		menus().at(-1)!.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+
+	async function pushed(): Promise<void> {
+		phoneWidth.yes = true;
+		hasCloseWatcher();
+		await open(holder);
+		find('Add to').click();
+		await until(() => expect(menus()).toHaveLength(2));
+	}
+
+	it('goes back to the rows it came from by the arrow, and by Back', async () => {
+		await pushed();
+		expect(menus()[1].classList.contains('pushed')).toBe(true);
+		press('Back').click();
+		await until(() => expect(menus()).toHaveLength(1));
+		find('Add to').click();
+		await until(() => expect(menus()).toHaveLength(2));
+		expect(pressBack()).toBe(true);
+		await until(() => expect(menus()).toHaveLength(1));
+		expect(pressBack()).toBe(true);
+		await until(() => expect(menus()).toHaveLength(0));
+		expect(pressBack(), 'Back is still taken with nothing open').toBe(false);
+	});
+
+	it('closes the whole menu by its Close', async () => {
+		await pushed();
+		press('Close').click();
+		await until(() => expect(menus()).toHaveLength(0));
+	});
+
+	it('takes the place of the sheet under it on a phone, and a stroke closes both', async () => {
 		phoneWidth.yes = true;
 		await open(holder);
 		find('Add to').click();
@@ -124,14 +157,13 @@ describe('a row that holds rows', () => {
 		const sheet = menus()[1];
 		expect(sheet.classList.contains('menu-sheet')).toBe(true);
 		const head = sheet.querySelector('.menu-sheet-head')!;
-		expect(head.textContent?.trim()).toBe('Add to');
+		expect(words(head)).toBe('Add to');
 		expect(sheet.contains(find('marram'))).toBe(true);
 
 		const finger = { bubbles: true, pointerType: 'touch', isPrimary: true, pointerId: 1 };
 		head.dispatchEvent(new PointerEvent('pointerdown', { ...finger, clientY: 300 }));
 		head.dispatchEvent(new PointerEvent('pointerup', { ...finger, clientY: 500 }));
-		await until(() => expect(menus()).toHaveLength(1));
-		expect(find('Add to'), 'the whole menu went').toBeTruthy();
+		await until(() => expect(menus()).toHaveLength(0));
 		expect(onselect).not.toHaveBeenCalled();
 	});
 

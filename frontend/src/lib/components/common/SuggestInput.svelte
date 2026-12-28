@@ -17,6 +17,7 @@
 	 * Enter with nothing highlighted submits what was typed. */
 	import { onMount } from 'svelte';
 	import { Combobox } from 'bits-ui';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { suggestionsFor } from '$lib/search/search.svelte';
 	import Scroller from './Scroller.svelte';
 
@@ -55,6 +56,7 @@
 
 	let offered = $state<string[]>([]);
 	let open = $state(false);
+	closesOnBack({ open: () => open, close: () => (open = false) });
 	let box = $state<HTMLInputElement | null>(null);
 	/* Whether the arrows were used since opening, so Enter never takes an unreached first row. */
 	let navigated = $state(false);

@@ -7,8 +7,13 @@
 			bar, and makes the browser report how much of each edge they take (the safe-area insets,
 			which are zero without it). The shell reads them as tokens (`--safe-*` in app.css), so every
 			bar that stands at an edge keeps its presses clear of what the phone draws over it.
+			`interactive-widget=resizes-content` makes the window give way to the on-screen keyboard, so
+			a sheet from the foot stands on the keyboard rather than under it.
 		-->
-		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+		/>
 		<meta name="text-scale" content="scale" />
 		<!--
 			The browser's own bar in the default base's canvas colour. The boot script below and the

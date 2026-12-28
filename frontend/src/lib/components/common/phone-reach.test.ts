@@ -181,9 +181,8 @@ describe('a menu, a chooser and a panel at a phone width', () => {
 		const branch = source.indexOf('{#if phoneWidth.yes}');
 		expect(branch).toBeGreaterThan(-1);
 		const sheet = source.slice(branch, source.indexOf('{:else}', branch));
-		/* The class itself, not `menu-sheet-head`, which the sheet's head wears. */
 		expect(sheet).toMatch(/class="(?:[^"]*\s)?menu-sheet(?:\s[^"]*)?"/);
-		expect(sheet).toContain('class="menu-sheet-head"');
+		expect(sheet).toContain('<SheetHead ');
 	});
 });
 

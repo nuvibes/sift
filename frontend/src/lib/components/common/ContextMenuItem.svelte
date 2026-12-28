@@ -25,7 +25,8 @@
 	import { theMenu } from './menu-portal';
 	import { givesWayToARestingPointer } from './menu-resting.svelte';
 	import { phoneWidth } from './phone-width.svelte';
-	import { strokes } from '$lib/components/player/swipe';
+	import SheetHead from './SheetHead.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 
@@ -87,7 +88,7 @@
 	/* Where the flyout is drawn and dressed (menu-portal.ts). */
 	const menu = theMenu();
 
-	/* Whether its rows show, so a stroke down a sheet can put them away. */
+	/* Whether its rows show. */
 	let subOpen = $state(false);
 
 	/* The row that opens it, for menu-resting.svelte.ts. */
@@ -97,6 +98,12 @@
 		close: () => (subOpen = false),
 		trigger: () => subTrigger
 	});
+
+	function stepBack(): void {
+		subOpen = false;
+	}
+
+	closesOnBack({ open: () => subOpen, close: stepBack });
 </script>
 
 {#if why !== undefined}
@@ -120,17 +127,10 @@
 
 			<ContextMenu.Portal to={menu.where() ?? undefined}>
 				{#if phoneWidth.yes}
-					<!-- At a phone's width its rows are a sheet over the sheet, put back by a stroke down its head.
-				DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width)
-				DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet) -->
-					<ContextMenu.SubContentStatic class="ui-menu menu-sheet">
-						<p
-							class="menu-sheet-head"
-							aria-hidden="true"
-							{@attach strokes(() => ({ live: subOpen, on: { down: () => (subOpen = false) } }))}
-						>
-							{label}
-						</p>
+					<!-- At a phone's width its rows take the sheet's place, with the way back in the head.
+				DRESSED BY: .menu-sheet, .pushed (ContextMenu styles the sheet every menu is at a phone width) -->
+					<ContextMenu.SubContentStatic class="ui-menu menu-sheet pushed">
+						<SheetHead title={label} live={subOpen} onclose={menu.close} onback={stepBack} />
 						<Scroller arrows>
 							{@render children()}
 						</Scroller>

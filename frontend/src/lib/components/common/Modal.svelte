@@ -15,9 +15,12 @@
 	   outside, since no dialog's dismissing half is destructive. forceMount, to be seen leaving. */
 	import type { Snippet } from 'svelte';
 	import { AlertDialog, Dialog } from 'bits-ui';
-	import { arrive, veil } from '$lib/shell/motion.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
+	import { arrive, fromEdge, veil } from '$lib/shell/motion.svelte';
 	import { dialogs } from '$lib/tips/dialogs.svelte';
 	import Scroller from './Scroller.svelte';
+	import SheetHead from './SheetHead.svelte';
+	import { phoneWidth } from './phone-width.svelte';
 	import { givePressSize } from './press-size';
 	import { enterPresses } from './enter-presses';
 
@@ -93,6 +96,35 @@
 		if (!held) onback?.();
 	}
 
+	/* At a phone's width a dialog is a sheet from the foot; a picture still fills the screen. */
+	const fromFoot = $derived(phoneWidth.yes && !bleed);
+
+	function comes(node: Element) {
+		return fromFoot ? fromEdge(node) : arrive(node, { pace: 'base', scale: 0.96 });
+	}
+
+	function shut(): void {
+		open = false;
+		onOpenChange?.(false);
+	}
+
+	/* A phone's Back does as Escape does: nothing while held, a step back where there is one. */
+	closesOnBack({
+		open: () => open,
+		close: () => {
+			if (!held) (onback ?? shut)();
+		}
+	});
+
+	/* A phone's keyboard would cover the list a search box narrows, so there the box waits. */
+	function arrived(event: Event): void {
+		onOpenAutoFocus?.(event);
+		if (event.defaultPrevented || !fromFoot || !sheet?.querySelector('input[type="search"]'))
+			return;
+		event.preventDefault();
+		sheet.focus();
+	}
+
 	/** Whether the sentence was written as markup rather than passed as a string. */
 	const written = $derived(typeof description === 'function');
 
@@ -121,7 +153,7 @@
 			forceMount
 			interactOutsideBehavior={held ? 'ignore' : 'close'}
 			onEscapeKeydown={escaped}
-			{onOpenAutoFocus}
+			onOpenAutoFocus={arrived}
 		>
 			{#snippet child({ props, open: showing })}
 				{#if showing}
@@ -130,9 +162,15 @@
 						bind:this={sheet}
 						class="sheet {sheetClass ?? ''}"
 						class:bleed
-						transition:arrive={{ pace: 'base', scale: 0.96 }}
+						class:from-foot={fromFoot}
+						{...fromFoot ? { tabindex: -1 } : {}}
+						transition:comes
 					>
-						<Parts.Title class="title">{title}</Parts.Title>
+						{#if fromFoot}
+							<SheetHead {title} live={open} {held} onclose={shut} {heading} />
+						{:else}
+							{@render heading()}
+						{/if}
 						{#if description !== undefined}
 							<Parts.Description class="consequence {descriptionClass ?? ''}">
 								{#if written}
@@ -168,10 +206,35 @@
 	</Parts.Portal>
 </Parts.Root>
 
+{#snippet heading()}
+	<Parts.Title class="title">{title}</Parts.Title>
+{/snippet}
+
 <style>
 	/* A long unbroken name wraps anywhere, uncut, in every sheet's heading and sentence. */
 	.sheet > :global(.title),
 	.sheet > :global(.consequence) {
 		overflow-wrap: anywhere;
+	}
+
+	/* From the foot, the window's width, clear of the top bar and of a phone's home bar. */
+	.sheet.from-foot {
+		inset: auto 0 0;
+		translate: none;
+		inline-size: 100%;
+		--sheet-clear: calc(var(--topbar-height) + var(--safe-top));
+		padding: var(--space-2) var(--space-4) calc(var(--space-4) + var(--safe-bottom));
+		border-end-start-radius: 0;
+		border-end-end-radius: 0;
+	}
+
+	/* The sheet takes the focus itself where its box waits; the ring is for what is in it. */
+	.sheet.from-foot:focus-visible {
+		box-shadow: var(--elev-3);
+	}
+
+	/* The title lines up with the sheet's own words. */
+	.sheet.from-foot :global(.menu-sheet-head > .whose) {
+		padding-inline-start: 0;
 	}
 </style>

@@ -4,7 +4,8 @@ import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
-import { reactiveProps } from '$lib/design/testing.svelte';
+import { reactiveProps, words } from '$lib/design/testing.svelte';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import { phoneWidth } from './phone-width.svelte';
 import Popover from './Popover.svelte';
 import { LEAVE_MS } from './popover-leave.svelte';
@@ -54,6 +55,7 @@ afterEach(() => {
 	if (drawn) unmount(drawn, { outro: false });
 	drawn = null;
 	phoneWidth.yes = false;
+	vi.unstubAllGlobals();
 	vi.useRealTimers();
 	document.body.innerHTML = '';
 });
@@ -99,7 +101,7 @@ describe('on a phone', () => {
 		await pass(0);
 		expect(panel()?.classList.contains('menu-sheet')).toBe(true);
 		expect(panel()?.getAttribute('aria-label')).toBe('Add media');
-		expect(panel()?.querySelector('.menu-sheet-head')?.textContent?.trim()).toBe('Add media');
+		expect(words(panel()?.querySelector('.menu-sheet-head'))).toBe('Add media');
 		expect(panel()?.querySelector('.sheet-body .choice')).not.toBeNull();
 	});
 
@@ -123,6 +125,21 @@ describe('on a phone', () => {
 		choice().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 		landing();
 		expect(inside).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		[
+			'its Close',
+			() => panel()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+		],
+		['Back', () => void pressBack()]
+	])('is put away by %s, and tells its caller', (_name, goes) => {
+		hasCloseWatcher();
+		show({ open: true });
+		goes();
+		flushSync();
+		expect(props.open).toBe(false);
+		expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 	});
 
 	it('is put away by pulling its head down', () => {

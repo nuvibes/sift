@@ -7,6 +7,7 @@ import { flushSync, mount, unmount, type ComponentProps } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
 import { ladderFor } from '$lib/shell/units';
 import { pressWithMouse } from '../../../test-setup';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import NumberInput from './NumberInput.svelte';
 import { phoneWidth } from './phone-width.svelte';
 
@@ -60,6 +61,7 @@ afterEach(async () => {
 	if (drawn) await unmount(drawn, { outro: false });
 	drawn = undefined;
 	phoneWidth.yes = false;
+	vi.unstubAllGlobals();
 	document.body.innerHTML = '';
 	onchange.mockReset();
 });
@@ -116,6 +118,7 @@ describe('the unit a number is read in', () => {
 	describe('on a phone', () => {
 		beforeEach(() => {
 			phoneWidth.yes = true;
+			hasCloseWatcher();
 			draw(stored);
 			open();
 		});
@@ -129,6 +132,21 @@ describe('the unit a number is read in', () => {
 				expect(unit()).toBe('hours');
 			});
 			expect(onchange).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			[
+				'its Close',
+				() => menu()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+			],
+			['Back', () => void pressBack()]
+		])('is left alone by %s, which shuts the sheet', async (_name, goes) => {
+			goes();
+			await vi.waitFor(() => {
+				flushSync();
+				expect(menu()).toBeNull();
+			});
+			expect(unit()).toBe('sec');
 		});
 
 		it('is not chosen by the end of the tap that opened the sheet', () => {

@@ -22,7 +22,8 @@
 	import PageShield from './PageShield.svelte';
 	import { phoneWidth } from './phone-width.svelte';
 	import { sheetPresses } from './menu-touch';
-	import { strokes } from '$lib/components/player/swipe';
+	import SheetHead from './SheetHead.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { Select } from 'bits-ui';
 	import Icon from '$lib/components/Icon.svelte';
 	import { counted } from '$lib/entity/entity-counts';
@@ -180,6 +181,28 @@
 		};
 	});
 
+	function changed(next: boolean): void {
+		/* Closing by pointer leaves the focus ring on the trigger (a programmatic focus satisfies
+		 * `:focus-visible` in Chromium), so it is taken off for the pointer case only. */
+		if (!next && pointerDriven) {
+			pointerDriven = false;
+			trigger?.blur();
+		}
+		if (!next) {
+			typed = '';
+			unfolded = FIRST_FEW;
+		}
+		onOpenChange?.(next);
+	}
+
+	/* A close the library did not make: it reports only its own. */
+	function shut(): void {
+		open = false;
+		changed(false);
+	}
+
+	closesOnBack({ open: () => open, close: shut });
+
 	/* The library reads "" as nothing chosen, so an empty-string option is swapped for a stand-in,
 	 * only where the list holds one. */
 	const NOTHING = 'no answer was chosen';
@@ -286,19 +309,7 @@
 	bind:value={() => shown ?? '', chose}
 	items={inward}
 	{disabled}
-	onOpenChange={(open) => {
-		/* Closing by pointer leaves the focus ring on the trigger (a programmatic focus satisfies
-		 * `:focus-visible` in Chromium), so it is taken off for the pointer case only. */
-		if (!open && pointerDriven) {
-			pointerDriven = false;
-			trigger?.blur();
-		}
-		if (!open) {
-			typed = '';
-			unfolded = FIRST_FEW;
-		}
-		onOpenChange?.(open);
-	}}
+	onOpenChange={changed}
 >
 	<!-- The label's words for the trigger's name; never drawn. -->
 	{#if label !== undefined}<span id={nameId} hidden>{label}</span>{/if}
@@ -360,8 +371,7 @@
 		{#if phoneWidth.yes}
 			<!-- At a phone's width, a sheet from the foot headed with whose list it is.
 			DRESSED BY: .ui-menu (ContextMenu styles the one menu surface)
-			DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width)
-			DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet) -->
+			DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width) -->
 			<Select.ContentStatic
 				onkeydowncapture={pinKey}
 				class="ui-select-content ui-menu menu-sheet"
@@ -369,13 +379,7 @@
 				onpointerupcapture={sheet.up}
 				onclickcapture={sheet.click}
 			>
-				<p
-					class="menu-sheet-head"
-					aria-hidden="true"
-					{@attach strokes(() => ({ live: open, on: { down: () => (open = false) } }))}
-				>
-					{heading}
-				</p>
+				<SheetHead title={heading} live={open} onclose={shut} />
 				{@render list()}
 			</Select.ContentStatic>
 		{:else if fromTheBar}
@@ -463,7 +467,7 @@
 			<NarrowBox
 				bind:value={typed}
 				label="Filter the list"
-				autofocus
+				autofocus={!phoneWidth.yes}
 				onkeydown={(event) => {
 					if (event.key !== 'Escape') event.stopPropagation();
 				}}

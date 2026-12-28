@@ -6,14 +6,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
+import { words } from '$lib/design/testing.svelte';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import source from './Drawer.svelte?raw';
 import Probe from './DrawerProbe.test.svelte';
+import { phoneWidth } from './phone-width.svelte';
 
 let instance: ReturnType<typeof mount> | null = null;
 
 afterEach(() => {
 	if (instance) unmount(instance);
 	instance = null;
+	phoneWidth.yes = false;
+	vi.unstubAllGlobals();
 	removeStyles();
 	document.body.innerHTML = '';
 });
@@ -171,5 +176,43 @@ describe('a sheet from the bottom, put away by a finger drawn down its head', ()
 		const rule = source.slice(source.indexOf(".drawer[data-side='bottom'] .head"));
 		expect(rule).toMatch(/^[^}]*touch-action: none;/);
 		expect(rule).toMatch(/^[^}]*min-block-size: var\(--touch-target\);/);
+	});
+});
+
+describe('at a phone width', () => {
+	const close = () => document.querySelector<HTMLButtonElement>('button[aria-label="Close"]');
+
+	it('wears the head every sheet wears, whose Close and Back put it away', () => {
+		phoneWidth.yes = true;
+		hasCloseWatcher();
+		const onclose = vi.fn();
+		const sheet = draw({ open: true, side: 'bottom', onclose });
+		expect(words(sheet.querySelector('.menu-sheet-head h2'))).toBe('Swap');
+		close()!.click();
+		flushSync();
+		expect(onclose).toHaveBeenCalledTimes(1);
+		expect(sheet.getAttribute('aria-hidden')).toBe('true');
+		unmount(instance!);
+		document.body.innerHTML = '';
+
+		draw({ open: true, side: 'bottom', onclose });
+		expect(pressBack()).toBe(true);
+		flushSync();
+		expect(onclose).toHaveBeenCalledTimes(2);
+	});
+
+	it('closes once for a stroke down its title', () => {
+		phoneWidth.yes = true;
+		const onclose = vi.fn();
+		stroke(draw({ open: true, side: 'bottom', onclose }).querySelector('.head')!, 140);
+		expect(onclose).toHaveBeenCalledTimes(1);
+	});
+
+	it("is part of the page beside it: no Close of its own, and Back is the page's", () => {
+		phoneWidth.yes = true;
+		hasCloseWatcher();
+		draw({ open: true, beside: true });
+		expect(close()).toBeNull();
+		expect(pressBack()).toBe(false);
 	});
 });

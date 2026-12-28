@@ -2269,7 +2269,7 @@ select:disabled {
 	display: flex;
 	flex-direction: column;
 	inline-size: min(var(--sheet-inline, 420px), calc(100vw - var(--space-8)));
-	max-block-size: calc(100dvh - var(--window-chrome) - var(--space-8));
+	max-block-size: calc(100dvh - var(--window-chrome) - var(--sheet-clear, var(--space-8)));
 	padding: var(--space-6);
 	border-radius: var(--radius-xl);
 	background: var(--sift-surface-2);
@@ -3164,6 +3164,14 @@ button:is(.btn, .heart).mark-press:hover:not(:disabled) {
 @keyframes sheet-out {
 	to {
 		translate: 0 100%;
+	}
+}
+
+/* The rows a row opens onto, in the same sheet: a short step in from the trailing side. */
+@keyframes sheet-push {
+	from {
+		translate: var(--space-6) 0;
+		opacity: 0;
 	}
 }
 

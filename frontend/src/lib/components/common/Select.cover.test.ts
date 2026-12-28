@@ -3,9 +3,10 @@ import { pressWithMouse } from '../../../test-setup';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import Select, { type SelectOption } from './Select.svelte';
 import { phoneWidth } from './phone-width.svelte';
-import { reactiveProps } from '$lib/design/testing.svelte';
+import { reactiveProps, words } from '$lib/design/testing.svelte';
 
 const OPTIONS: SelectOption[] = [
 	{ value: 'name', label: 'Name' },
@@ -22,6 +23,7 @@ interface Given {
 	fromTheBar?: boolean;
 	onValueChange?: (value: string) => void;
 	onListPointer?: (inside: boolean) => void;
+	onOpenChange?: (open: boolean) => void;
 }
 
 let drawn: Record<string, unknown> | null = null;
@@ -44,6 +46,7 @@ afterEach(() => {
 	if (drawn) unmount(drawn, { outro: false });
 	drawn = null;
 	phoneWidth.yes = false;
+	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	document.body.innerHTML = '';
 });
@@ -79,7 +82,7 @@ describe('on a phone', () => {
 		show({ label: 'Order' });
 		press();
 		expect(list()?.classList.contains('menu-sheet')).toBe(true);
-		expect(head()?.textContent?.trim()).toBe('Order');
+		expect(words(head())).toBe('Order');
 	});
 
 	it('is headed with the words of the field it sits in when it has no name', () => {
@@ -89,13 +92,27 @@ describe('on a phone', () => {
 		document.body.append(label);
 		show({ id: 'chooser' });
 		press();
-		expect(head()?.textContent?.trim()).toBe('Sort by');
+		expect(words(head())).toBe('Sort by');
 	});
 
 	it('is headed with nothing when nobody names it', () => {
 		show();
 		press();
-		expect(head()?.textContent?.trim()).toBe('');
+		expect(words(head())).toBe('');
+	});
+
+	it('leaves the keyboard down over a long list, and takes the caret on a wide window', () => {
+		const many = Array.from({ length: 12 }, (_, at) => ({ value: `v${at}`, label: `Row ${at}` }));
+		const box = () => list()!.querySelector('input');
+		show({ label: 'Order', options: many, open: true });
+		expect(box()).not.toBeNull();
+		expect(document.activeElement).not.toBe(box());
+
+		unmount(drawn!, { outro: false });
+		document.body.innerHTML = '';
+		phoneWidth.yes = false;
+		show({ label: 'Order', options: many, open: true });
+		expect(document.activeElement).toBe(box());
 	});
 
 	it('chooses the row pressed and closes', () => {
@@ -123,6 +140,22 @@ describe('on a phone', () => {
 
 		expect(onValueChange).not.toHaveBeenCalled();
 		expect(props.open).toBe(true);
+	});
+
+	it.each([
+		[
+			'its Close',
+			() => head()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click()
+		],
+		['Back', () => void pressBack()]
+	])('is put away by %s, and tells its caller', (_name, goes) => {
+		hasCloseWatcher();
+		const onOpenChange = vi.fn();
+		show({ label: 'Order', open: true, onOpenChange });
+		goes();
+		flushSync();
+		expect(props.open).toBe(false);
+		expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 	});
 
 	it('is put away by pulling its head down', () => {

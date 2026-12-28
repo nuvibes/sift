@@ -39,6 +39,8 @@ vi.mock('$lib/shell/motion.svelte', () => ({
 }));
 
 import { searchBox } from '$lib/search/search.svelte';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import SearchOverlay from './SearchOverlay.svelte';
 
 let host: HTMLElement;
@@ -115,5 +117,25 @@ describe('changing how to search', () => {
 
 		searchesFrom('/browse?q=dog', '/browse?q=cat');
 		await vi.waitFor(() => expect(sheet()).toBeNull());
+	});
+});
+
+describe('a phone', () => {
+	it('closes the search on Back', async () => {
+		phoneWidth.yes = true;
+		hasCloseWatcher();
+		try {
+			searchBox.sheetWanted += 1;
+			await settle();
+			expect(sheet()).not.toBeNull();
+			expect(pressBack()).toBe(true);
+			await vi.waitFor(() => {
+				flushSync();
+				expect(sheet()).toBeNull();
+			});
+		} finally {
+			phoneWidth.yes = false;
+			vi.unstubAllGlobals();
+		}
 	});
 });

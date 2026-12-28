@@ -22,7 +22,8 @@
 	import PressSize from '$lib/components/common/PressSize.svelte';
 	import { phoneWidth } from './phone-width.svelte';
 	import { sheetPresses } from './menu-touch';
-	import { strokes } from '$lib/components/player/swipe';
+	import SheetHead from './SheetHead.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { LEAVE_MS, closesWhenThePointerLeaves } from './popover-leave.svelte';
 
 	interface Props {
@@ -95,11 +96,15 @@
 		asked: () => asked,
 		panel: () => panelBox,
 		trigger: () => (triggerId ? document.getElementById(triggerId) : null),
-		close: () => {
-			open = false;
-			onOpenChange?.(false);
-		}
+		close: shut
 	});
+
+	function shut(): void {
+		open = false;
+		onOpenChange?.(false);
+	}
+
+	closesOnBack({ open: () => open, close: shut });
 
 	/* The library's own trigger wiring, with the press noted after it has been answered. */
 	function noted(props: Record<string, unknown>): Record<string, unknown> {
@@ -129,7 +134,6 @@
 			<!-- At a phone's width a sheet from the foot, headed with its name, put away by a stroke down it.
 			DRESSED BY: .ui-menu (ContextMenu styles the one menu surface)
 			DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width)
-			DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet)
 			It sinks back through `fromEdge`, as it leaves the page immediately. -->
 			<Popover.ContentStatic forceMount>
 				{#snippet child({ props, open: showing })}
@@ -144,13 +148,7 @@
 							onclickcapture={sheet.click}
 							out:fromEdge
 						>
-							<p
-								class="menu-sheet-head"
-								aria-hidden="true"
-								{@attach strokes(() => ({ live: open, on: { down: () => (open = false) } }))}
-							>
-								{label}
-							</p>
+							<SheetHead title={label} live={open} onclose={shut} />
 							<Scroller>
 								<div class="sheet-body" class:rows={shape === 'menu'}>
 									<!-- A surface of its own: whatever held the trigger, its presses start again. -->

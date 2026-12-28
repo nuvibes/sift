@@ -24,6 +24,8 @@
 	import Scroller from './Scroller.svelte';
 	import { phoneWidth } from './phone-width.svelte';
 	import { strokes } from '$lib/components/player/swipe';
+	import SheetHead from './SheetHead.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { answerEscape } from '$lib/shell/layers';
 
 	interface Props {
@@ -56,10 +58,15 @@
 	/* A beside drawer comes from the bottom on a phone, or the page reflows to one word wide. */
 	const edge = $derived(beside && side === 'right' && phoneWidth.yes ? 'bottom' : side);
 
+	/* A sheet over the page. Beside it, the drawer is part of the page and its owner closes it. */
+	const sheeted = $derived(phoneWidth.yes && edge === 'bottom' && !beside);
+
 	function close(): void {
 		open = false;
 		onclose?.();
 	}
+
+	closesOnBack({ open: () => open && !beside, close });
 
 	/*
 	 * A beside drawer's width goes on the root as `--drawer-beside`, so the page reflows beside it.
@@ -110,20 +117,28 @@
 	aria-hidden={!open}
 	inert={!open}
 >
-	<h2
-		class="head"
-		{@attach strokes(() => ({
-			live: open && edge === 'bottom' && !beside,
-			on: { down: close }
-		}))}
-	>
-		{label}
-	</h2>
+	{#if sheeted}
+		<SheetHead title={label} live={open} onclose={close} {heading} />
+	{:else}
+		{@render heading()}
+	{/if}
 	<div class="body"><Scroller fill>{@render children()}</Scroller></div>
 	{#if footer}
 		<div class="foot">{@render footer()}</div>
 	{/if}
 </aside>
+
+{#snippet heading()}
+	<h2
+		class="head"
+		{@attach strokes(() => ({
+			live: open && edge === 'bottom' && !beside && !sheeted,
+			on: { down: close }
+		}))}
+	>
+		{label}
+	</h2>
+{/snippet}
 
 <style>
 	/* Only a name for the shield, which places itself. */

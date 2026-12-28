@@ -21,6 +21,8 @@ vi.mock('$lib/search/search.svelte', async (importOriginal) => ({
 	suggestionsFor: mocks.suggestionsFor
 }));
 
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
+import { phoneWidth } from './phone-width.svelte';
 import SuggestInput from './SuggestInput.svelte';
 
 let host: HTMLElement;
@@ -386,4 +388,24 @@ it('keeps the list up when the box merely loses focus, and takes a row that is p
 	box.dispatchEvent(new FocusEvent('blur'));
 	flushSync();
 	expect(options()).toHaveLength(1);
+});
+
+it("puts the list away on a phone's Back and keeps what was typed", async () => {
+	phoneWidth.yes = true;
+	hasCloseWatcher();
+	try {
+		mocks.suggestionsFor.mockResolvedValue([{ value: 'Northlight' }]);
+		const box = draw();
+		await type(box, 'Nor');
+		expect(options()).toHaveLength(1);
+
+		expect(pressBack()).toBe(true);
+		flushSync();
+		await vi.advanceTimersByTimeAsync(200);
+		expect(options()).toHaveLength(0);
+		expect(box.value).toBe('Nor');
+	} finally {
+		phoneWidth.yes = false;
+		vi.unstubAllGlobals();
+	}
 });

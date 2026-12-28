@@ -6,6 +6,7 @@ import { ApiError } from '$lib/api/client';
 import type { Choice } from './PickDialog.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import PickDialog from './PickDialog.svelte';
+import { phoneWidth } from './phone-width.svelte';
 
 /*
  * The memory of what this account reaches for, stood in for.
@@ -1021,5 +1022,25 @@ describe('a choice at the head that changes what a tick means', () => {
 		// Started over: the box is empty and the press made under the other way is forgotten.
 		expect(box().value).toBe('');
 		expect(confirm().disabled).toBe(true);
+	});
+});
+
+describe('where the focus lands', () => {
+	const settled = () => new Promise((done) => setTimeout(done, 20));
+
+	it('is the search box, and on a phone the sheet, whose list a keyboard would cover', async () => {
+		open();
+		await settled();
+		expect(document.activeElement).toBe(document.querySelector('.pick-box input'));
+		document.body.innerHTML = '';
+
+		phoneWidth.yes = true;
+		try {
+			open();
+			await settled();
+			expect(document.activeElement).toBe(document.querySelector('.pick-sheet'));
+		} finally {
+			phoneWidth.yes = false;
+		}
 	});
 });

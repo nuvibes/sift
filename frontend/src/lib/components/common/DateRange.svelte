@@ -21,6 +21,7 @@
 	/* Two dates picked off a calendar, for the query language's date ranges: bits-ui's segments and
 	 * grid, handed back as `YYYY-MM-DD` strings so no `toISOString()` shifts the day. */
 	import { DateRangePicker, Portal } from 'bits-ui';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { CalendarDate, type DateValue } from '@internationalized/date';
 
 	import Icon from '$lib/components/Icon.svelte';
@@ -49,6 +50,7 @@
 
 	/* Held here, so pressing the date opens the calendar too. */
 	let open = $state(false);
+	closesOnBack({ open: () => open, close: () => (open = false) });
 
 	function openFromField(event: MouseEvent) {
 		// Not the trigger, which toggles.

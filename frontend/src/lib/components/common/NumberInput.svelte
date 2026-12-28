@@ -24,7 +24,8 @@
 	import { DropdownMenu } from 'bits-ui';
 	import { phoneWidth } from './phone-width.svelte';
 	import { sheetPresses } from './menu-touch';
-	import { strokes } from '$lib/components/player/swipe';
+	import SheetHead from './SheetHead.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import ContextMenuItem from './ContextMenuItem.svelte';
 	import Scroller from './Scroller.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -67,6 +68,12 @@
 	$effect(() => {
 		if (!unitOpen) unitSheet.reset();
 	});
+
+	function closeUnits(): void {
+		unitOpen = false;
+	}
+
+	closesOnBack({ open: () => unitOpen, close: closeUnits });
 
 	let {
 		value,
@@ -254,8 +261,7 @@
 				<PageShield up={unitOpen} />
 				{#if phoneWidth.yes}
 					<!-- A sheet from the foot at a phone's width, as every menu is there.
-					     DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width)
-					     DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet) -->
+					     DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width) -->
 					<DropdownMenu.ContentStatic
 						class="ui-menu menu-sheet"
 						aria-label="Unit for this number"
@@ -263,13 +269,7 @@
 						onpointerupcapture={unitSheet.up}
 						onclickcapture={unitSheet.click}
 					>
-						<p
-							class="menu-sheet-head"
-							aria-hidden="true"
-							{@attach strokes(() => ({ live: unitOpen, on: { down: () => (unitOpen = false) } }))}
-						>
-							Unit
-						</p>
+						<SheetHead title="Unit" live={unitOpen} onclose={closeUnits} />
 						{@render unitRows()}
 					</DropdownMenu.ContentStatic>
 				{:else}

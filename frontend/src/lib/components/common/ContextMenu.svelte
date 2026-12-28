@@ -13,7 +13,7 @@
 <script lang="ts">
 	/* Right-click a thing, get what can be done to it, on the library's menu. A hold never opens
 	 * it (a hold selects; see menu-touch.ts), except on a thing nothing selects (`holdOpens`). At a
-	 * phone's width it is a sheet from the foot, put away by a stroke down its head. */
+	 * phone's width it is a sheet from the foot, under a `SheetHead`. */
 	import type { Snippet } from 'svelte';
 	import { ContextMenu } from 'bits-ui';
 	import Scroller from './Scroller.svelte';
@@ -24,7 +24,8 @@
 	import { WHOLE_MENU } from '$lib/components/common/menu-whole';
 	import { phoneWidth } from './phone-width.svelte';
 	import { handOn, libraryMaySee, refusesTheHold, sheetPresses, touchPress } from './menu-touch';
-	import { strokes } from '$lib/components/player/swipe';
+	import SheetHead from './SheetHead.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 
 	interface Props {
 		/** What can be right-clicked. */
@@ -57,7 +58,7 @@
 	 * Every layer this menu owns, flyouts included, goes and dresses as it does (menu-portal.ts).
 	 */
 	const closings = menuClosings();
-	ownsTheMenu({ where: () => portalTo, whenClosed: closings.whenClosed });
+	ownsTheMenu({ where: () => portalTo, whenClosed: closings.whenClosed, close: putAway });
 
 	/* Escape while the menu leaves belongs to it (menu-closing.svelte.ts). */
 	const closingMenu = escapeWhileClosing();
@@ -79,6 +80,12 @@
 		onOpenChange?.(next);
 		if (!next) closings.closed();
 	}
+
+	function putAway(): void {
+		changed(false);
+	}
+
+	closesOnBack({ open: () => open, close: putAway });
 </script>
 
 <ContextMenu.Root bind:open onOpenChange={changed} onOpenChangeComplete={closingMenu.complete}>
@@ -112,13 +119,7 @@
 				onpointerupcapture={sheet.up}
 				onclickcapture={sheet.click}
 			>
-				<p
-					class="menu-sheet-head"
-					aria-hidden="true"
-					{@attach strokes(() => ({ live: open, on: { down: () => changed(false) } }))}
-				>
-					{label}
-				</p>
+				<SheetHead title={label} live={open} onclose={putAway} />
 				<Scroller arrows>
 					{@render items()}
 				</Scroller>
@@ -204,18 +205,25 @@
 		animation-name: leave;
 	}
 
-	/* The head takes the stroke that puts it away: a finger's height, and script's alone. */
-	:global(.ui-menu.menu-sheet > .menu-sheet-head) {
-		margin: 0;
-		min-block-size: var(--touch-target);
-		align-content: end;
-		touch-action: none;
-		padding: var(--space-2) var(--space-2) var(--space-1);
-		font: var(--text-label);
-		color: var(--sift-ink-3);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	/* A row's own rows come up inside the sheet that holds the row: the sheet under them steps out
+	   of sight, kept laid out so its scroll and its focus are there on the way back. */
+	:global(.ui-menu.menu-sheet:has(.item[aria-haspopup='menu'][data-state='open'])) {
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	:global(.ui-menu.menu-sheet.pushed),
+	:global(.ui-menu.menu-sheet.pushed[data-state='closed']) {
+		animation: none;
+		overflow: clip;
+	}
+
+	:global(.ui-menu.menu-sheet.pushed > *) {
+		animation: sheet-push var(--dur-base) var(--ease);
+	}
+
+	:global(:root[data-motion='reduce'] .ui-menu.menu-sheet.pushed > *) {
+		animation-name: appear;
 	}
 
 	/* A finger's height for every menu row at a phone's width. */

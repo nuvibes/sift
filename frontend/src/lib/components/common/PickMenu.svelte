@@ -44,7 +44,8 @@
 	import { theMenu } from './menu-portal';
 	import { givesWayToARestingPointer } from './menu-resting.svelte';
 	import { phoneWidth } from './phone-width.svelte';
-	import { strokes } from '$lib/components/player/swipe';
+	import SheetHead from './SheetHead.svelte';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import {
 		noteUse,
 		recallPicks,
@@ -133,6 +134,12 @@
 		close: () => (flyoutOpen = false),
 		trigger: () => flyoutTrigger
 	});
+
+	function stepBack(): void {
+		flyoutOpen = false;
+	}
+
+	closesOnBack({ open: () => flyoutOpen, close: stepBack });
 
 	/* One request per pause, a generation counter dropping stale answers. */
 	let generation = 0;
@@ -564,20 +571,10 @@
 
 		<ContextMenu.Portal to={menu.where() ?? undefined}>
 			{#if phoneWidth.yes}
-				<!-- At a phone's width its rows are a sheet over the sheet, put back by a stroke down its head.
-				DRESSED BY: .menu-sheet (ContextMenu styles the sheet every menu is at a phone width)
-				DRESSED BY: .menu-sheet-head (ContextMenu styles the sheet's head beside the sheet) -->
-				<ContextMenu.SubContentStatic class="ui-menu menu-sheet">
-					<p
-						class="menu-sheet-head"
-						aria-hidden="true"
-						{@attach strokes(() => ({
-							live: flyoutOpen,
-							on: { down: () => (flyoutOpen = false) }
-						}))}
-					>
-						{label}
-					</p>
+				<!-- At a phone's width its rows take the sheet's place, with the way back in the head.
+				DRESSED BY: .menu-sheet, .pushed (ContextMenu styles the sheet every menu is at a phone width) -->
+				<ContextMenu.SubContentStatic class="ui-menu menu-sheet pushed">
+					<SheetHead title={label} live={flyoutOpen} onclose={menu.close} onback={stepBack} />
 					{@render list()}
 				</ContextMenu.SubContentStatic>
 			{:else}

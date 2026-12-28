@@ -22,6 +22,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Modal from './Modal.svelte';
 	import NarrowBox from './NarrowBox.svelte';
+	import { phoneWidth } from './phone-width.svelte';
 	import Scroller from './Scroller.svelte';
 	import Avatar from './Avatar.svelte';
 	import Checkbox from './Checkbox.svelte';
@@ -336,7 +337,7 @@
 		{placeholder}
 		label={placeholder}
 		maxlength={maxlength ?? (kind === 'tag' ? 64 : 120)}
-		autofocus
+		autofocus={!phoneWidth.yes}
 		onkeydown={onKeydown}
 	/>
 
@@ -527,6 +528,13 @@
 	@media (max-width: 767px) {
 		.rows button {
 			min-block-size: var(--touch-target);
+		}
+
+		/* The room between the box and the buttons, whatever a keyboard has left of the window. */
+		.rows-box {
+			flex: 0 1 auto;
+			min-block-size: 0;
+			max-block-size: none;
 		}
 	}
 

@@ -24,6 +24,7 @@ vi.mock('$lib/api/client', () => ({
 
 import { words } from '$lib/design/testing.svelte';
 import { forgetUse, remembered } from '$lib/search/frequent.svelte';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import { phoneWidth } from './phone-width.svelte';
 import RowMenu from './RowMenu.svelte';
 import type { PickChoice, Verb, VerbPick } from './verbs';
@@ -311,5 +312,24 @@ describe('on a phone', () => {
 		stroke('pointerup', 300);
 		await aMoment();
 		expect(list()).toBeNull();
+	});
+
+	it('goes back to the rows it came from by its arrow and by Back', async () => {
+		phoneWidth.yes = true;
+		hasCloseWatcher();
+		await openTheList();
+		list()!
+			.closest('.menu-sheet')!
+			.querySelector<HTMLButtonElement>('button[aria-label="Back"]')!
+			.click();
+		await aMoment();
+		expect(list()).toBeNull();
+		expect(document.querySelector('.menu-sheet'), 'the whole menu went').not.toBeNull();
+		expect(pressBack()).toBe(true);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('.menu-sheet')).toBeNull();
+		});
+		vi.unstubAllGlobals();
 	});
 });

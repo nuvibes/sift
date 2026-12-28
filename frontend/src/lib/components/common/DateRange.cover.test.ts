@@ -4,7 +4,9 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { pressWithMouse } from '../../../test-setup';
 import { words } from '$lib/design/testing.svelte';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import DateRange, { type DaySpan } from './DateRange.svelte';
+import { phoneWidth } from './phone-width.svelte';
 
 let drawn: Record<string, unknown> | undefined;
 
@@ -130,4 +132,23 @@ it('hands back a day changed in the box, padded as the address writes it', () =>
 	first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
 	flushSync();
 	expect(onchange).toHaveBeenLastCalledWith({ from: '2026-03-05', to: '2026-03-09' });
+});
+
+it("is closed by a phone's Back, the span as it was", async () => {
+	phoneWidth.yes = true;
+	hasCloseWatcher();
+	try {
+		const onchange = draw({ from: '2026-03-04', to: '2026-03-09' });
+		pressWithMouse(field());
+		await opened();
+		expect(pressBack()).toBe(true);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(calendar()).toBeNull();
+		});
+		expect(onchange).not.toHaveBeenCalled();
+	} finally {
+		phoneWidth.yes = false;
+		vi.unstubAllGlobals();
+	}
 });

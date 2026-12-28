@@ -44,3 +44,23 @@ it('is not taken for a keyboard when the phone is turned, and one is still seen 
 	size(800, 200);
 	expect(keyboard.up).toBe(true);
 });
+
+it('is seen where the window itself gives way to it, and the visual viewport with it', () => {
+	stop();
+	const view = Object.assign(new EventTarget(), { height: 800 });
+	Object.defineProperty(window, 'visualViewport', { configurable: true, value: view });
+	try {
+		stop = keyboard.watch();
+		const give = (height: number) => {
+			view.height = height;
+			size(390, height);
+			view.dispatchEvent(new Event('resize'));
+		};
+		give(500);
+		expect(keyboard.up).toBe(true);
+		give(800);
+		expect(keyboard.up).toBe(false);
+	} finally {
+		Object.defineProperty(window, 'visualViewport', { configurable: true, value: undefined });
+	}
+});
