@@ -1002,7 +1002,7 @@ def test_confirming_a_real_group_settles_it_and_says_what_went(
     assert second != first
 
 
-def titles(path: Path) -> list[str]:
+def titles(path: Path, said: str = "title") -> list[str]:
     """What each decision recorded in Sift is called."""
 
     async def run() -> list[str]:
@@ -1010,11 +1010,11 @@ def titles(path: Path) -> list[str]:
         await database.connect()
         try:
             rows = await database.fetch_all(
-                "SELECT title FROM workbench_decisions WHERE title LIKE 'Kept %'"
+                "SELECT title, detail FROM workbench_decisions WHERE title LIKE 'Kept %'"
             )
         finally:
             await database.close()
-        return [str(row["title"]) for row in rows]
+        return [str(row[said]) for row in rows]
 
     return asyncio.run(run())
 
@@ -1070,6 +1070,8 @@ def test_a_file_stored_twice_goes_with_both_copies_and_they_are_counted(
     done = client.post("/api/dedup/groups/confirm", json=body).json()
 
     assert (done["removed"], done["copies"]) == (1, 2)
+    [told] = titles(db_path(client), "detail")
+    assert "one was kept and 2 copies of 1 file were deleted from your disk" in told
     assert on_disk() == {"first", "third", "fourth"}
 
 

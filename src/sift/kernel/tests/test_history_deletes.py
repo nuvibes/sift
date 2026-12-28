@@ -194,3 +194,80 @@ async def test_a_press_says_no_clause_of_the_same_thing_deleted_in_another(
     assert _said(older).what == (
         "You deleted the tag poolside and the Site Mossfield, which had 2 files"
     )
+
+
+async def _off_the_disk(
+    database: Database, actors: Actors, *files: tuple[str, dict[str, object]]
+) -> None:
+    for name, payload in files:
+        await _deleted(database, actors, (("asset", name), {"from": "disk", **payload}))
+
+
+async def test_a_file_deleted_with_all_its_copies_says_so(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    await _off_the_disk(temp_db, actors, ("beach.mp4", {"copies": 2}))
+
+    assert (await _line(temp_db, actors)).what == (
+        "You deleted both copies of the file beach.mp4 from the disk"
+    )
+    await _off_the_disk(temp_db, actors, ("dunes.mp4", {}), ("reef.mp4", {"copies": 3}))
+    assert (await _line(temp_db, actors)).what == "You deleted 6 copies of 3 files from the disk"
+
+
+async def test_the_copies_of_a_file_held_by_hidden_are_no_number_of_the_line(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    await temp_db.execute(
+        "UPDATE viewer_assets SET concealed = 1 WHERE user_id = ? AND asset_id = ?",
+        (actors.admin.id, world.twin),
+    )
+    await _off_the_disk(
+        temp_db, actors, ("a.mp4", {"copies": 2}), ("b.mp4", {}), ("c.mp4", {"copies": 5})
+    )
+    await temp_db.execute(
+        "UPDATE workbench_decision_subjects SET subject_id = ? WHERE subject_id = 'gone-c.mp4'",
+        (world.twin,),
+    )
+
+    assert (await _line(temp_db, actors)).what == "You deleted 3 copies of 2 files from the disk"
+    assert (await _line(temp_db, actors, reveal=True)).what == (
+        "You deleted 8 copies of 3 files from the disk"
+    )
+
+
+@pytest.mark.parametrize(
+    ("files", "said"),
+    [
+        (
+            [("a.mp4", {"elsewhere": True})],
+            "a copy of the file a.mp4 from the disk, and the file stays in Sift because another folder"
+            " has a copy",
+        ),
+        (
+            [("a.mp4", {"elsewhere": True, "copies": 2})],
+            "2 copies of the file a.mp4 from the disk, and the file stays in Sift because another folder"
+            " has a copy",
+        ),
+        (
+            [("a.mp4", {}), ("b.mp4", {"elsewhere": True})],
+            "2 files from the disk, and 1 of the files stays in Sift because another folder"
+            " has a copy",
+        ),
+        (
+            [("a.mp4", {"elsewhere": True}), ("b.mp4", {}), ("c.mp4", {"elsewhere": True})],
+            "3 files from the disk, and 2 of the files stay in Sift because another folder"
+            " has a copy of each",
+        ),
+    ],
+)
+async def test_files_that_stay_for_a_copy_elsewhere_are_counted_with_the_reason(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    files: list[tuple[str, dict[str, object]]],
+    said: str,
+) -> None:
+    await _off_the_disk(temp_db, actors, *files)
+
+    assert (await _line(temp_db, actors)).what == f"You deleted {said}"

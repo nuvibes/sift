@@ -25,7 +25,7 @@ from sift.kernel.access.sentences_feed import (
 )
 from sift.kernel.access.sentences_file import names_before, recognized_face
 from sift.kernel.access.sentences_folded import subject_line_of
-from sift.kernel.access.sentences_gone import deleted_on, deleted_where
+from sift.kernel.access.sentences_gone import copies_deleted, deleted_on, deleted_where
 from sift.kernel.access.sentences_ledger import (
     A_GONE,
     A_THING,
@@ -601,8 +601,9 @@ def _feed_built_lines(
             counted_line(count, "files") if count is not None else things_named(kept, always=True)
         )
         where = deleted_where(payload, several=count is None and len(kept) > 1)
+        copies = copies_deleted(payload, 1)
         return Said(
-            _with_task(said(by, " deleted ", about or NOT_NAMED, where), by, verb, task),
+            _with_task(said(by, " deleted ", copies, about or NOT_NAMED, where), by, verb, task),
             groups=files_were_on(payload),
         )
     if verb in ("downloaded", "download_failed"):

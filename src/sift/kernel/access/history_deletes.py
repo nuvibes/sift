@@ -10,10 +10,19 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
+from sift.kernel.access.history_events import NOTHING_HIDDEN, verdict_of
 from sift.kernel.access.history_names import names_now
-from sift.kernel.access.sentences_gone import EACH_DELETED, FILES_KEPT, FILES_NAMED, WAS_ON
+from sift.kernel.access.sentences_gone import (
+    COPIES,
+    EACH_DELETED,
+    ELSEWHERE,
+    FILES_KEPT,
+    FILES_NAMED,
+    WAS_ON,
+)
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database
+from sift.kernel.sql_splice import splice
 
 if TYPE_CHECKING:  # pragma: no cover
     from sift.kernel.access.history_feed import Press
@@ -38,6 +47,24 @@ SELECT a.id AS id,
                   AND (:reveal = 1 OR v.concealed = 0)) AS told
   FROM json_each(:files) j CROSS JOIN assets a ON a.id = j.value
 """
+
+# Over each press of files deleted from the disk (`:presses`, each by its newest act): the copies
+# that went beyond the first of each file, and the files that stay in Sift. Only the acts that say
+# either are read past their own row, and those this viewer is told of are summed.
+_COPIES_OF = splice(
+    """
+SELECT j.value AS top, SUM(MAX(COALESCE(json_extract(d.payload, '$.copies'), 1) - 1, 0)) AS extra,
+       SUM(COALESCE(json_extract(d.payload, '$.elsewhere'), 0)) AS elsewhere
+  FROM json_each(:presses) j
+  CROSS JOIN workbench_decisions t ON t.id = j.value
+  CROSS JOIN workbench_decisions d ON d.press_id = t.press_id
+ WHERE d.verb = 'deleted'
+   AND (instr(d.payload, '"copies"') > 0 OR instr(d.payload, '"elsewhere"') > 0)
+   {{NOTHING_HIDDEN}}
+ GROUP BY j.value
+""",
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
 
 type _Payload = Mapping[str, object]
 
@@ -87,6 +114,41 @@ def _with_files(
     }
 
 
+def _off_the_disk(press: Press) -> bool:
+    """Whether this line is of several files deleted from the disk."""
+    return (
+        press.event.verb == "deleted"
+        and press.folded > 1
+        and press.subject_counts.get("asset", 0) > 0
+        and say.payload_of(press.event.payload).get("from") == "disk"
+    )
+
+
+async def _copies_told(
+    database: Database, viewer: Viewer, presses: Sequence[Press]
+) -> dict[str, _Payload]:
+    """What each line of several files deleted from the disk says of their copies: how many went,
+    and how many of the files stay in Sift, as this viewer is told of them."""
+    asked = {press.event.id: press for press in presses if _off_the_disk(press)}
+    if not asked:
+        return {}
+    summed = {
+        str(row["top"]): row
+        for row in await database.fetch_all(
+            _COPIES_OF, {**verdict_of(viewer), "presses": json.dumps(list(asked))}
+        )
+    }
+    told: dict[str, _Payload] = {}
+    for key, press in asked.items():
+        row = summed.get(key)
+        extra, stay = (0, 0) if row is None else (int(row["extra"]), int(row["elsewhere"]))
+        newest = say.payload_of(press.event.payload)
+        files = press.subject_counts["asset"]
+        # The newest act's own numbers are of its one file.
+        told[key] = {**newest, COPIES: files + extra, ELSEWHERE: stay}
+    return told
+
+
 async def deletes_told(database: Database, viewer: Viewer, presses: Sequence[Press]) -> list[Press]:
     """A page's deletes, each carrying what its line says of the things it ended."""
     each = await _each_payload(database, presses)
@@ -106,10 +168,11 @@ async def deletes_told(database: Database, viewer: Viewer, presses: Sequence[Pre
         )
         told = {str(row["id"]): bool(row["told"]) for row in rows}
         names = await names_now(database, {"asset": [one for one, may in told.items() if may]})
+    copies = await _copies_told(database, viewer, presses)
     drawn: list[Press] = []
     for press in presses:
         key = press.event.id
-        payload: _Payload | None = None
+        payload: _Payload | None = copies.get(key)
         if kinds := each.get(key):
             payload = {
                 EACH_DELETED: {kind: _with_files(one, told, names) for kind, one in kinds.items()}

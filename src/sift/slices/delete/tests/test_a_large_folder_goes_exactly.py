@@ -115,6 +115,7 @@ async def test_only_the_files_in_the_folder_go(
     managed: Library,
     admin: Viewer,
     deleter: Deleter,
+    temp_db: Database,
 ) -> None:
     folder, ids = filed
     root = managed.root.id
@@ -146,6 +147,11 @@ async def test_only_the_files_in_the_folder_go(
     assert _names(managed.path / "other") == {"copy.mp4"}
     [left] = await content_store.locations(ids[7])
     assert (left.rel_path, left.id != here.id) == ("other/copy.mp4", True)
+    actors: Any = SimpleNamespace(admin=admin)
+    assert (await _line(temp_db, actors)).what == (
+        f"You deleted {FILES + 1} files from the disk, and 1 of the files stays in Sift because"
+        " another folder has a copy"
+    )
 
 
 def handed_over(path: Path) -> Any:
@@ -394,6 +400,10 @@ async def test_the_row_counts_the_copies_of_a_file_the_folder_held_more_than_onc
     await run(await claimed())
 
     assert _names(managed.path / "harbor") == {"a.gif", "b.gif", "c.gif"}
+    actors: Any = SimpleNamespace(admin=replace(admin, show_hidden=True))
+    assert (await _line(temp_db, actors, reveal=True)).what == (
+        f"You deleted {FILES + 2} copies of {FILES + 1} files from the disk"
+    )
     row = await _row(job_queue, said.job_id)
     assert row.note == (
         f"Deleted {FILES + 2} copies of {FILES + 1} files from disk."

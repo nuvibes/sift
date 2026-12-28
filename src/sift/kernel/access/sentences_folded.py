@@ -18,6 +18,7 @@ from sift.kernel.access.sentences_feed import (
 )
 from sift.kernel.access.sentences_gone import (
     EACH_DELETED,
+    copies_deleted,
     deleted_where,
     with_clauses,
 )
@@ -329,7 +330,11 @@ def _files_of_each(payload: Mapping[str, object]) -> tuple[Group, ...]:
 
 
 def _folded_delete(
-    by: str, acts: int, things: Mapping[str, Line], payload: Mapping[str, object]
+    by: str,
+    acts: int,
+    things: Mapping[str, Line],
+    payload: Mapping[str, object],
+    files_deleted: int,
 ) -> Line:
     """Many deletes: `things` is what each kind of them is said as."""
     if len(things) > 1:
@@ -337,7 +342,8 @@ def _folded_delete(
     what = listed(list(things.values())) or counted_line(acts, "files")
     floor = payload.get("under_floor")
     if not isinstance(floor, int) or isinstance(floor, bool):
-        return said(by, " deleted ", what, deleted_where(payload, several=acts > 1))
+        copies = copies_deleted(payload, files_deleted)
+        return said(by, " deleted ", copies, what, deleted_where(payload, several=acts > 1))
     # The floor deletes the SET, never a photo: said on the line, because "deleted 700 Photo Sets"
     # read alone is 700 losses to whoever reads it.
     why = f" with fewer than {many(floor)} photos and left every photo in place"
@@ -418,7 +424,7 @@ def _folded_from_template(
     recognized = verb == "linked" and object_kind == "person" and by == SIFT and task == "faces"
     if verb == "deleted":
         named = {k: things_said(k, by_kind[k], counts.get(k, 0), always=True) for k in kinds}
-        line = _folded_delete(by, acts, named, payload)
+        line = _folded_delete(by, acts, named, payload, counts.get("asset", 0))
     elif recognized:
         line = said(by, " recognized ", objects_said(False), " in ", subjects_said(kinds, False))
     elif verb == "enriched" and not many_objects and objects and objects[0].text == by:

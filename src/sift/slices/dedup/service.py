@@ -578,6 +578,7 @@ class DedupService(CarryingMixin):
                     removed=settled.removed,
                     refused=settled.refused,
                     pairs=(),
+                    copies=settled.copies,
                     actor=actor,
                     names=names,
                 )
@@ -653,6 +654,7 @@ class DedupService(CarryingMixin):
         pairs: tuple[str, ...],
         actor: Viewer,
         names: Mapping[str, str] | None = None,
+        copies: int = 0,
     ) -> str | None:
         """Write down what was decided about a group, in words somebody can read a week later.
 
@@ -678,7 +680,7 @@ class DedupService(CarryingMixin):
                 f"Kept {_named((kept,) if kept else (), called) or 'one file'},"
                 f" deleted {_named(removed, called)}"
             )
-            detail = f"{deleted_from_group(len(ids), len(removed))}{left}"
+            detail = f"{deleted_from_group(len(ids), len(removed), copies)}{left}"
         return await self._recorder.record_on(
             connection,
             queue=WORKBENCH_QUEUE,
@@ -690,6 +692,7 @@ class DedupService(CarryingMixin):
                     "group": list(ids),
                     "kept": kept,
                     "removed": list(removed),
+                    **({"copies": copies} if copies > len(removed) else {}),
                     "candidates": list(pairs),
                 }
             ),
@@ -807,11 +810,16 @@ def _candidate_from_row(row: Row) -> Candidate:
 SERVICE: Part[DedupService] = Part("dedup")
 
 
-def deleted_from_group(files: int, gone: int) -> str:
-    """What deleting `gone` of a group's files left true, said under the line that names them."""
+def deleted_from_group(files: int, gone: int, copies: int = 0) -> str:
+    """What deleting `gone` of a group's files left true, said under the line that names them.
+    `copies` is how many the disk lost, where a file had more than one."""
+    said = str(gone)
+    if copies > gone:
+        said = f"{copies:,} copies of {gone} {'file' if gone == 1 else 'files'}"
     return (
-        f"Of {files} files that look alike, one was kept and {gone} "
-        f"{'was' if gone == 1 else 'were'} deleted from your disk. Deleting can't be undone."
+        f"Of {files} files that look alike, one was kept and {said} "
+        f"{'was' if copies <= gone == 1 else 'were'} deleted from your disk. "
+        "Deleting can't be undone."
     )
 
 

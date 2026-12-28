@@ -60,6 +60,11 @@ NAMED_GONE: Mapping[str, str] = {
 #: What a person's delete keeps: how many files they were on, and the first of those files by id.
 WAS_ON = "was_on"
 FILES_KEPT = "files"
+#: How many copies of a file a delete took off the disk, where there was more than one; and that the
+#: file stays in Sift, since a copy of it is in another folder. A line over several files is given
+#: the sum of the one and how many files the other is said of.
+COPIES = "copies"
+ELSEWHERE = "elsewhere"
 #: The payload keys a page's reader adds (`history_deletes`) and nothing stores: those files as
 #: `[id, name]`, and, for a press of several kinds, the payload of each thing by its kind.
 FILES_NAMED = "files_named"
@@ -89,6 +94,31 @@ def with_clauses(things: Sequence[tuple[Line, Part]]) -> list[Line]:
     ]
 
 
+def copies_deleted(payload: Mapping[str, object], files_deleted: int) -> str | None:
+    """How a delete's line leads into the files it names, or None where each went with its one copy:
+    "both copies of ", "325 copies of "."""
+    copies = _counted(payload, COPIES)
+    if payload.get(ELSEWHERE) is True:
+        return f"{many(copies)} copies of " if copies > 1 else "a copy of "
+    if copies <= files_deleted:
+        return None
+    if files_deleted > 1:
+        return f"{many(copies)} copies of "
+    return "both copies of " if copies == 2 else f"all {many(copies)} copies of "
+
+
+def _stays_in_sift(payload: Mapping[str, object]) -> str:
+    """What is true of the files a delete left in Sift: one it names, or some it counts."""
+    if payload.get(ELSEWHERE) is True:
+        return ", and the file stays in Sift because another folder has a copy"
+    stay = _counted(payload, ELSEWHERE)
+    if stay == 0:
+        return ""
+    if stay == 1:
+        return ", and 1 of the files stays in Sift because another folder has a copy"
+    return f", and {many(stay)} of the files stay in Sift because another folder has a copy of each"
+
+
 def deleted_where(payload: Mapping[str, object], *, several: bool = False) -> Part:
     """ " from the disk", " from Sift only", or nothing; a floor task's Photo Set, a person or
     Site deleted for a reason, and a saved filter, say why instead. A person says the files they
@@ -111,7 +141,7 @@ def deleted_where(payload: Mapping[str, object], *, several: bool = False) -> Pa
     where = non_empty_str(payload.get("from")) or ""
     if where == "sift" and payload.get("archive") is True:
         return DELETED_FROM_ARCHIVE
-    return DELETED_FROM.get(where, "")
+    return DELETED_FROM.get(where, "") + _stays_in_sift(payload)
 
 
 def deleted_on(by: str, on: Piece, file: Piece | None, payload: Mapping[str, object]) -> Line:
@@ -120,4 +150,12 @@ def deleted_on(by: str, on: Piece, file: Piece | None, payload: Mapping[str, obj
     where = deleted_where(payload)
     what: Part = file if file is not None else A_FILE
     clause = _fill(DELETED_ON.get(on.kind or "", ""), {"on": said(on)})
-    return said(by, " deleted ", what, clause, "," if clause and where else "", where)
+    return said(
+        by,
+        " deleted ",
+        copies_deleted(payload, 1),
+        what,
+        clause,
+        "," if clause and where else "",
+        where,
+    )

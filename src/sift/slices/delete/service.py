@@ -118,12 +118,17 @@ def _inside_archives(
     ]
 
 
-def _extra_copies(places: Mapping[str, Sequence[Location]]) -> dict[str, int]:
-    """How many copies there are of each of these files beyond the first, where there is one."""
-    there = {
+def _copies_there(places: Mapping[str, Sequence[Location]]) -> dict[str, int]:
+    """How many copies of each of these files are on the disk, as Sift knows them."""
+    return {
         asset_id: sum(one.status == LocationStatus.PRESENT for one in copies)
         for asset_id, copies in places.items()
     }
+
+
+def _extra_copies(places: Mapping[str, Sequence[Location]]) -> dict[str, int]:
+    """How many copies there are of each of these files beyond the first, where there is one."""
+    there = _copies_there(places)
     return {asset_id: copies - 1 for asset_id, copies in there.items() if copies > 1}
 
 
@@ -237,7 +242,12 @@ class Deleter:
         if ended:
             archived = _inside_archives([asset_id], {asset_id: locations})
             await self._record_deletions(
-                actor, [(asset_id, name)], was_on, removed_from=mode, archived=archived
+                actor,
+                [(asset_id, name)],
+                was_on,
+                removed_from=mode,
+                archived=archived,
+                copies=_copies_there({asset_id: locations}) if mode == "disk" else {},
             )
 
     async def is_there(self, asset_id: str) -> bool:
@@ -520,6 +530,7 @@ class Deleter:
             removed_from=removed_from,
             within=within,
             archived=_inside_archives(ended, places),
+            copies=_copies_there(places) if removed_from == "disk" else {},
         )
         # History reads again on this, as it does for `_record_deletions`.
         announce(EVERY_ADMIN, About.LIBRARY)
@@ -699,7 +710,29 @@ class Deleter:
             within=within,
         )
         ended = await self._forget_paced(going, pictures, recorded=recorded, pacer=pacer)
+        gone = {one: here for one, here in places.items() if one not in kept}
+        if ended < len(gone):
+            await self._record_elsewhere(gone, within=within, actor=actor)
         return ended, kept
+
+    async def _record_elsewhere(
+        self, gone: Mapping[str, list[Location]], *, within: Object, actor: Viewer
+    ) -> None:
+        """The lines of the files whose copies in a folder went and that stay in Sift, since a copy
+        of each is in another folder."""
+        there = await self._content.existing_ids(list(gone))
+        stays = {one: here for one, here in gone.items() if one in there}
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            await self._write_deletions(
+                connection,
+                actor,
+                [(one, _first_filename(here)) for one, here in stays.items()],
+                WasOn({}, {}),
+                removed_from="disk",
+                within=within,
+                copies=_copies_there(stays),
+                elsewhere=True,
+            )
 
     async def _root_answers(self, location: Location) -> bool:
         """Whether the library folder this copy is in is there now."""
@@ -918,6 +951,7 @@ class Deleter:
         *,
         removed_from: Mode,
         archived: Sequence[str] = (),
+        copies: Mapping[str, int] | None = None,
     ) -> None:
         """Write one event per file that ended, by its name, naming what it was on and which tier.
 
@@ -932,6 +966,7 @@ class Deleter:
                 was_on,
                 removed_from=removed_from,
                 archived=archived,
+                copies=copies,
             )
 
     @staticmethod
@@ -944,14 +979,21 @@ class Deleter:
         removed_from: Mode,
         within: Object | None = None,
         archived: Sequence[str] = (),
+        copies: Mapping[str, int] | None = None,
+        elsewhere: bool = False,
     ) -> None:
-        """`_record_deletions`' events, on a write the caller holds."""
+        """`_record_deletions`' events, on a write the caller holds. `copies` is how many of each
+        file the disk lost; `elsewhere` is said of files that stay, with a copy in another folder."""
         for asset_id, name in gone:
             on = was_on.on.get(asset_id, [])
             named = on[:MOST_ENTITIES]
             said: dict[str, object] = {"from": removed_from}
             if asset_id in archived:
                 said["archive"] = True
+            if copies is not None and copies.get(asset_id, 0) > 1:
+                said["copies"] = copies[asset_id]
+            if elsewhere:
+                said["elsewhere"] = True
             said.update(was_on.facts.get(asset_id, {}))
             await record_event(
                 connection,

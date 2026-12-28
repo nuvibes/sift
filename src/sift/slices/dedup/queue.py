@@ -174,7 +174,11 @@ class DedupQueue:
         refused = tuple(one for one in group if one != kept and one not in removed)
         if refused:
             said += [", and couldn't delete ", *_files_said(refused, names, most=len(refused))]
-        return Worded(said=tuple(said), more=(deleted_from_group(len(group), len(removed)),))
+        copies = held.get("copies")
+        told = deleted_from_group(
+            len(group), len(removed), copies if isinstance(copies, int) else len(removed)
+        )
+        return Worded(said=tuple(said), more=(told,))
 
     async def _pictures(
         self,

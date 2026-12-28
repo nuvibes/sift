@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import DOER, Named, Recorded, Worded
 from sift.slices.dedup.queue import DedupQueue, ReclaimQueue
@@ -77,6 +79,23 @@ def test_a_file_the_disk_kept_is_named_on_the_line_with_the_way_to_it() -> None:
         "Of 3 files that look alike, one was kept and 1 was deleted from your disk. "
         "Deleting can't be undone.",
     )
+
+
+@pytest.mark.parametrize(
+    ("removed", "copies", "said"),
+    [
+        (["01B", "01C"], 4, "4 copies of 2 files were deleted"),
+        (["01B"], 2, "2 copies of 1 file were deleted"),
+        (["01B", "01C"], None, "2 were deleted"),
+    ],
+)
+def test_the_line_counts_every_copy_the_disk_lost(
+    removed: list[str], copies: int | None, said: str
+) -> None:
+    payload = {"group": ["01A", "01B", "01C"], "kept": "01A", "removed": removed}
+    told = _group({**payload, **({"copies": copies} if copies else {})}, {})
+    assert told is not None
+    assert f"one was kept and {said} from your disk. " in str(told.more[0])
 
 
 def test_every_file_the_disk_kept_is_named_however_many() -> None:

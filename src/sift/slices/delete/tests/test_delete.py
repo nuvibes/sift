@@ -17,7 +17,9 @@ import pytest
 # The event tables belong to the workbench slice, registered here.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
+from sift.kernel.access.history import history_of_asset
 from sift.kernel.access.job_lines import MOST_KEPT
+from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.content import ContentStore, DerivativeKind, Location
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -1106,8 +1108,9 @@ async def test_a_delete_over_a_selection_names_each_file_s_own_things(
     )
 
 
-async def test_a_folder_whose_file_has_a_copy_elsewhere_says_the_folder_went_and_no_file(
+async def test_a_folder_whose_file_has_a_copy_elsewhere_says_the_file_stays_and_the_folder_went(
     deleter: Deleter,
+    access: Repository,
     content_store: ContentStore,
     temp_db: Database,
     managed: Library,
@@ -1115,9 +1118,8 @@ async def test_a_folder_whose_file_has_a_copy_elsewhere_says_the_folder_went_and
     admin: Viewer,
 ) -> None:
     """The folder's copy goes from the disk; the file does not leave the library, because another
-    copy of it is outside the folder. So no "deleted" line is written for it: a line saying a file
-    was deleted while it is still on every wall would describe what did not happen. The folder
-    itself went, and its own line says so."""
+    copy of it is outside the folder. So its line says a copy was deleted and that the file stays,
+    here and on the file's own page. The folder itself went, and its own line says so."""
     folder = await deleter._library.upsert_folder(managed.root.id, "clips")
     inside = await add_file(managed, "clips/one.mp4", folder_id=folder.id)
     await add_file(managed, "two.mp4")
@@ -1128,7 +1130,13 @@ async def test_a_folder_whose_file_has_a_copy_elsewhere_says_the_folder_went_and
     assert not (managed.path / "clips" / "one.mp4").exists()
     assert (managed.path / "two.mp4").exists()
     assert await content_store.get(inside.asset.id) is not None
-    assert await subjects_of_events(temp_db) == [("folder", "clips")]
+    assert sorted(await subjects_of_events(temp_db)) == [("asset", "one.mp4"), ("folder", "clips")]
+    on_its_page = await history_of_asset(temp_db, access, admin, inside.asset.id)
+    [said] = [text_of(one.pieces) for one in on_its_page if one.kind == "deleted"]
+    assert said.endswith(
+        " from the disk, and the file stays in Sift because another folder has a copy"
+    )
+    assert "deleted a copy of " in said
 
 
 @pytest.mark.parametrize("together", [True, False])
