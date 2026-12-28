@@ -4,7 +4,11 @@
 	import { HeldNewcomers, reloadOnLibraryChange } from '$lib/library/changes.svelte';
 	import { Button } from '$lib/components/common';
 	/* The tag screen: every tag, what it holds, and the editing of it. */
-	import { Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
+	import { SectionHeading, Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import LetterIndex from '$lib/components/entity/LetterIndex.svelte';
+	import { firstOfLetter, isNameOrder } from '$lib/entity/first-of-letter';
+	import { BETWEEN_CARDS } from '$lib/grid/joined-cards.svelte';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
 	import EntityWallFlows from '$lib/components/entity/EntityWallFlows.svelte';
 	import { WallVerbs } from '$lib/components/entity/wall-verbs.svelte';
@@ -65,6 +69,8 @@
 	let askedNarrowing = '';
 	/** ...and under which search, so a letter typed re-asks from the first page. */
 	let askedPrefix = '';
+	/** ...and whether it was grouped, which is another order. */
+	let askedGrouped = false;
 
 	/* What the bar has filtered this wall to, out of the address: only this noun's facets, never
 	   the order or the page position. */
@@ -72,7 +78,9 @@
 	const narrowedKey = $derived(JSON.stringify(narrowedBy));
 
 	/* Whole rows of the window, the same way every other wall pages (see `CardPaging`). */
-	const paging = new CardPaging(TAGS_PER_PAGE, 'wall.tags');
+	const paging = new CardPaging(TAGS_PER_PAGE, 'wall.tags', true);
+	paging.rested = (position) =>
+		rememberAnchor(address.url, path, shown[position - paging.offset]?.id, position);
 
 	/* The route this wall belongs to, captured once, so a page landing under a row somebody has
 	   just opened can be told from one landing on the wall itself. */
@@ -87,7 +95,7 @@
 	let fromBell = false;
 	$effect(() => {
 		const items = tags.items;
-		untrack(() => held.take(items, fromBell));
+		untrack(() => held.take(items, fromBell, paging.joins));
 	});
 	const shown = $derived(held.shown);
 	/* One function for the life of the screen: a new one each render would re-attach the wall. */
@@ -102,6 +110,21 @@
 
 	/* Rows or cards, on a phone. */
 	const look = new WallLook('tags', 'rows');
+
+	/* In name order the letters down the edge find a tag; in any other a phone's rows are grouped by
+	   category, unless they are filtered to one. */
+	const lettered = $derived(phoneWidth.yes && prefix === '' && isNameOrder(order) ? order : null);
+	const grouped = $derived(look.rows && !isNameOrder(order) && !narrowedBy.category);
+
+	async function jumpTo(letter: string) {
+		if (lettered === null) return;
+		try {
+			const at = await firstOfLetter('/tags', narrowedBy, lettered, letter);
+			paging.goTo(at ?? tags.total - 1, tags.total);
+		} catch (error) {
+			toasts.show("The tags couldn't be loaded.", { tone: 'error', failure: error });
+		}
+	}
 
 	/* What this wall offers the bar above it. */
 	const mine = Symbol('tags-wall');
@@ -161,6 +184,7 @@
 		// The search is read here rather than inside the untracked block, for the same reason the
 		// page and the order are: a letter typed is a different list and has to wake this.
 		const wantedPrefix = prefix;
+		const wantedGrouped = grouped;
 		const stale = !tags.loaded;
 		// UNTRACKED, and that is load-bearing. Reading the address inside an effect makes the effect
 		// depend on it, and this effect's own answer WRITES the address, so it would re-run itself.
@@ -176,7 +200,8 @@
 				!narrowed &&
 				askedFor === wanted &&
 				askedSize === size &&
-				askedOrder === wantedOrder
+				askedOrder === wantedOrder &&
+				askedGrouped === wantedGrouped
 			) {
 				return;
 			}
@@ -195,11 +220,15 @@
 			askedOrder = wantedOrder;
 			askedNarrowing = narrowing;
 			askedPrefix = wantedPrefix;
+			askedGrouped = wantedGrouped;
 			void tags
-				.fill(paging, wantedOrder, narrowedBy, wantedPrefix)
+				.fill(paging, wantedOrder, narrowedBy, wantedPrefix, wantedGrouped)
 				// Written after the page lands, because turning to an anchor knows the offset it is
 				// going to only once the answer arrives.
-				.then(() => rememberAnchor(address.url, path, tags.items[0]?.id, paging.offset));
+				.then(() => {
+					if (paging.joins) return;
+					rememberAnchor(address.url, path, tags.items[0]?.id, paging.offset);
+				});
 		});
 	});
 
@@ -245,7 +274,7 @@
 	/* Read the wall again, at the page, the order and the search it is showing. */
 	function reread() {
 		fromBell = true;
-		void tags.fill(paging, order, undefined, prefix).finally(() => (fromBell = false));
+		void tags.fill(paging, order, undefined, prefix, grouped).finally(() => (fromBell = false));
 	}
 
 	const verbs = new WallVerbs({
@@ -296,6 +325,9 @@
 	failed={tags.failed ? "The tags couldn't be loaded." : null}
 	failure={tags.failure}
 	measure={measureWall}
+	joined={paging}
+	noun="tags"
+	indexed={lettered !== null}
 	page={paging.showing}
 	empty={emptyWallSays(
 		'tags',
@@ -308,8 +340,7 @@
 >
 	{#snippet pager()}
 		<Pager
-			offset={paging.place}
-			shown={shown.length}
+			{...paging.said(shown.length)}
 			total={tags.total}
 			loading={!tags.loaded}
 			noun="tags"
@@ -344,7 +375,12 @@
 		     the tag's colour through `tags.rename` and stops at a tag's 64 characters. -->
 	{/snippet}
 
-	{#each shown as tag (tag.id)}
+	{#each shown as tag, index (tag.id)}
+		{#if tag.category_group && tag.category_group !== shown[index - 1]?.category_group}
+			<div class="category" {...{ [BETWEEN_CARDS]: '' }}>
+				<SectionHeading band level={2}>{tag.category_group}</SectionHeading>
+			</div>
+		{/if}
 		{@const target = dropTarget({
 			kind: 'asset',
 			targetId: tag.id,
@@ -427,6 +463,9 @@
 	     corner player, rather than over both. Mounted after the wall, it would be outside the
 	     frame, read no footer, and cover the pager whenever anything was picked. -->
 	{#snippet floating()}
+		{#if lettered !== null && tags.total > 0}
+			<LetterIndex backwards={lettered === 'name_za'} onjump={(letter) => void jumpTo(letter)} />
+		{/if}
 		<EntitySelectionBar
 			{selection}
 			order={() => shown.map((one) => one.id)}
@@ -445,3 +484,10 @@
 
 <!-- Every sheet a verb opens, drawn once for the wall by the registry. See the People wall. -->
 <EntityWallFlows {verbs} />
+
+<style>
+	/* A heading over each category of a phone's rows, a little apart from the rows before it. */
+	.category {
+		padding-block: var(--space-4) var(--space-1);
+	}
+</style>

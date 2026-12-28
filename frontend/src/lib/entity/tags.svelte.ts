@@ -10,6 +10,7 @@ import type { components } from '$lib/api/schema';
 import { ENTITY_OPINION_SORTS, UNIVERSAL_SORTS } from '$lib/grid/sort-state.svelte';
 import { asked } from '$lib/grid/anchor';
 import { fillHeld, type CardPaging } from '$lib/grid/cards.svelte';
+import { pageByCategory, type ListedTag } from './tags-by-category';
 
 /** A tag, taken from the server's own definition rather than described again here. */
 export type Tag = components['schemas']['TagView'];
@@ -53,7 +54,7 @@ export function underParents<
 }
 
 export class Tags {
-	items = $state<Tag[]>([]);
+	items = $state<ListedTag[]>([]);
 	loading = $state(false);
 	failed = $state(false);
 	/** What was caught, for the problem line. */
@@ -92,7 +93,9 @@ export class Tags {
 		paging: CardPaging,
 		sort: string = this.sort,
 		narrowing: Record<string, string[]> = this.narrowing,
-		prefix = ''
+		prefix = '',
+		/* Every category's tags together, the order within each. See `pageByCategory`. */
+		grouped = false
 	): Promise<void> {
 		const generation = ++this.#generation;
 		this.sort = sort;
@@ -100,13 +103,16 @@ export class Tags {
 		await fillHeld(
 			this,
 			paging,
-			JSON.stringify([sort, narrowing, prefix]),
-			(ask) =>
+			JSON.stringify([sort, narrowing, prefix, grouped]),
+			(ask): Promise<{ items: ListedTag[]; total: number; offset: number }> => {
 				// The filtering first; the paging parameters are this store's and cannot be displaced.
-				api.get<components['schemas']['TagList']>('/tags', {
-					// The box's words match anywhere in a name, as the People wall's do.
-					query: { ...narrowing, prefix, anywhere: 'true', sort, ...asked(ask) }
-				}),
+				// The box's words match anywhere in a name, as the People wall's do.
+				const question = { ...narrowing, prefix, anywhere: 'true', sort };
+				if (grouped) return pageByCategory(question, ask);
+				return api.get<components['schemas']['TagList']>('/tags', {
+					query: { ...question, ...asked(ask) }
+				});
+			},
 			(answer) => ({ rows: answer.items, total: answer.total, offset: answer.offset }),
 			() => generation === this.#generation
 		);

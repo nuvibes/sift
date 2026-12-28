@@ -16,6 +16,9 @@
 		TileGesture,
 		VerbMenuItems
 	} from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import LetterIndex from '$lib/components/entity/LetterIndex.svelte';
+	import { firstOfLetter, isNameOrder } from '$lib/entity/first-of-letter';
 	import { dropTarget } from '$lib/components/common/drag-assign.svelte';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
 	import EntityWallFlows from '$lib/components/entity/EntityWallFlows.svelte';
@@ -110,7 +113,9 @@
 	});
 
 	/* Which page of the wall is shown; not while a search is, whose answer is shown whole. */
-	const paging = new CardPaging(PEOPLE_PER_PAGE, 'wall.people');
+	const paging = new CardPaging(PEOPLE_PER_PAGE, 'wall.people', true);
+	paging.rested = (position) =>
+		rememberAnchor(address.url, path, people.items[position - paging.offset]?.id, position);
 
 	/* Load the page being asked for, and ONLY when the page being asked for changes. */
 	/** What was last asked (the place, the size and the filtering), so a settled screen does not
@@ -170,9 +175,10 @@
 			void wanted;
 			/* Through the paging, so a first visit trims or asks for the remainder instead of
 			   asking twice, and an anchored arrival lands its offset without asking again. */
-			void people
-				.fill(paging, people.sort, narrowedBy)
-				.then(() => rememberAnchor(address.url, path, people.items[0]?.id, paging.offset));
+			void people.fill(paging, people.sort, narrowedBy).then(() => {
+				if (paging.joins) return;
+				rememberAnchor(address.url, path, people.items[0]?.id, paging.offset);
+			});
 		});
 	});
 
@@ -192,6 +198,21 @@
 
 	/* Rows or cards, on a phone. */
 	const look = new WallLook('people', 'rows');
+
+	/* The letters down a phone's edge, over everybody in name order. */
+	const lettered = $derived(
+		phoneWidth.yes && matches === null && isNameOrder(people.sort) ? people.sort : null
+	);
+
+	async function jumpTo(letter: string) {
+		if (lettered === null) return;
+		try {
+			const at = await firstOfLetter('/people', narrowedBy, lettered, letter);
+			paging.goTo(at ?? people.total - 1, people.total);
+		} catch (error) {
+			toasts.show("The people couldn't be loaded.", { tone: 'error', failure: error });
+		}
+	}
 
 	/* What this wall offers the bar above it. */
 	const mine = Symbol('people-wall');
@@ -357,7 +378,10 @@
 		: session.isAdmin
 			? "Add the people in your files to see every file each of them is on. Use Add person, then drag files onto that person's card."
 			: 'Nobody has shared a person with you yet.'}
-	measure={paging.cards}
+	measure={matches !== null && phoneWidth.yes ? undefined : paging.cards}
+	joined={paging}
+	noun="people"
+	indexed={lettered !== null}
 	page={paging.showing}
 >
 	{#snippet pager()}
@@ -367,8 +391,7 @@
 		-->
 		{#if matches === null}
 			<Pager
-				offset={paging.place}
-				shown={shown.length}
+				{...paging.said(shown.length)}
 				total={people.total}
 				loading={!people.loaded}
 				noun="people"
@@ -486,6 +509,9 @@
 	     corner player, rather than over both. Mounted after the wall, it would be outside the
 	     frame, read no footer, and cover the pager whenever anything was picked. -->
 	{#snippet floating()}
+		{#if lettered !== null && people.total > 0}
+			<LetterIndex backwards={lettered === 'name_za'} onjump={(letter) => void jumpTo(letter)} />
+		{/if}
 		<EntitySelectionBar
 			{selection}
 			order={() => shown.map((person) => person.id)}

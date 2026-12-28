@@ -442,10 +442,11 @@ export class HeldNewcomers<T extends { id: string }> {
 	#latest: T[] = [];
 	#wall: HTMLElement | null = null;
 
-	/** The answer to the question on screen. A new question (a page, an order) is drawn as it is. */
-	take(items: T[], fromBell: boolean): void {
+	/** The answer to the question on screen. A new question (a page, an order) is drawn as it is;
+	 * `joins` is a wall that holds its own scroll as rows join it, whose rows must not slide. */
+	take(items: T[], fromBell: boolean, joins = false): void {
 		this.#latest = items;
-		if (!fromBell || this.shown.length === 0) return this.letIn();
+		if (!fromBell || this.shown.length === 0) return this.letIn(!joins);
 		const drawn = new Set(this.shown.map((row) => row.id));
 		const fresh = items.filter((row) => !drawn.has(row.id)).length;
 		if (fresh === 0 || this.#atTop()) return this.letIn();
@@ -460,8 +461,8 @@ export class HeldNewcomers<T extends { id: string }> {
 		this.waiting = fresh;
 	}
 
-	letIn(): void {
-		const were = this.#wall ? measure(this.#wall.children) : null;
+	letIn(slides = true): void {
+		const were = this.#wall && slides ? measure(this.#wall.children) : null;
 		this.shown = this.#latest;
 		this.waiting = 0;
 		if (were) void tick().then(() => slideFrom(were));
