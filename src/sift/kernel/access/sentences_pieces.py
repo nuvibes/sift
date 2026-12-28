@@ -66,6 +66,11 @@ Line = tuple[Piece, ...]
 Part = str | Piece | Sequence[Piece] | None
 
 
+def _plain(one: Piece) -> bool:
+    """Words and nothing else: a run that leads somewhere, or opens a fold, stands by itself."""
+    return one.kind is None and one.href is None and not one.rest
+
+
 def said(*parts: Part) -> Line:
     """A line made of these parts in order, plain words run together and `None` or "" skipped."""
     out: list[Piece] = []
@@ -84,9 +89,8 @@ def said(*parts: Part) -> Line:
         for one in pieces:
             if not one.text and not one.rest:
                 continue
-            last = out[-1] if out else None
-            if one.kind is None and not one.rest and last and last.kind is None and not last.rest:
-                out[-1] = Piece(last.text + one.text)
+            if out and _plain(one) and _plain(out[-1]):
+                out[-1] = Piece(out[-1].text + one.text)
             else:
                 out.append(one)
     return tuple(out)

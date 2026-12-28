@@ -53,6 +53,21 @@ def test_each_kinds_sentence() -> None:
     assert _said(Kind.SHARED, None, None) == "You were given access to something"
 
 
+def test_a_phrase_that_leads_somewhere_keeps_its_way_there() -> None:
+    def ways(kind: Kind, about: Thing | None, name: str | None) -> list[tuple[str, str]]:
+        one = Stored(id="m", kind=kind.value, about=about, at=0, read_at=None)
+        return [(piece.text, piece.href) for piece in sentence_of(one, name) if piece.href]
+
+    assert ways(Kind.OUTSIDE_SIGN_IN, None, None) == [
+        ("You signed in", "/settings/profile"),
+        ("change your password", "/settings/profile#profile.password"),
+    ]
+    assert ways(Kind.INVITE_USED, Thing("login", "u"), "oren") == [("oren", "/settings/users")]
+    assert ways(Kind.SHARED, Thing("library", WHOLE_LIBRARY), None) == [
+        ("the whole library", "/browse")
+    ]
+
+
 def test_a_kind_this_build_does_not_know_is_said_plainly() -> None:
     one = Stored(id="m", kind="from_a_later_build", about=None, at=0, read_at=None)
     assert (
