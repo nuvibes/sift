@@ -134,16 +134,18 @@ it('sends the check as chosen, on unless turned off', async () => {
 	).toEqual([true, false]);
 });
 
-/* The listing the picker walks: two library folders at the top, one folder inside the first. */
+/* The listing the picker walks: two library folders at the top, one folder inside each. */
 function listing(path?: string) {
 	const top = [
 		{ name: 'Fast', path: 'C:\\Fast' },
 		{ name: 'Stash', path: '\\\\nas\\Stash' }
 	];
-	const inside = path === undefined ? [] : [{ name: 'Incoming', path: `${path}\\Incoming` }];
+	const inTop = top.filter((one) => path?.startsWith(one.path));
+	const incoming = inTop.map((one) => ({ name: 'Incoming', path: `${one.path}\\Incoming` }));
+	const deep = incoming.some((one) => one.path === path);
 	return {
-		entries: path === undefined ? top : inside,
-		breadcrumb: path === undefined ? [] : [{ name: path.split('\\').at(-1), path }],
+		entries: path === undefined ? top : deep ? [] : incoming,
+		breadcrumb: deep ? [...inTop, ...incoming] : inTop,
 		path: path ?? '',
 		file_count: 0,
 		nothing_granted: false,
@@ -159,7 +161,7 @@ function button(words: string): HTMLButtonElement {
 	)!;
 }
 
-it('takes a folder highlighted in the list without stepping into it, and says why Save waits', async () => {
+it('takes the folder one press opened, and says why Next waits before it', async () => {
 	const browse = vi.fn(async (_path: string, init?: { query?: { path?: string } }) =>
 		listing(init?.query?.path)
 	);
@@ -186,11 +188,15 @@ it('takes a folder highlighted in the list without stepping into it, and says wh
 	)!;
 	fast.click();
 	flushSync();
-	expect(button('Next').disabled).toBe(false);
+	expect(button('Next').disabled, 'the folder is still opening').toBe(true);
+	await vi.waitFor(() => {
+		flushSync();
+		expect(button('Next').disabled).toBe(false);
+	});
 	expect(sheet().textContent).not.toContain(PICK_A_FOLDER);
 
 	button('Next').click();
-	// The second step opens where the first stood: the list of folders Sift has.
+	// The second step opens on what holds the first one's folder: the list of folders Sift has.
 	await vi.waitFor(() => {
 		flushSync();
 		expect(sheet().querySelector('#move-rule-picker')!.textContent).toContain(MOVE_COPY.to);
@@ -202,7 +208,10 @@ it('takes a folder highlighted in the list without stepping into it, and says wh
 		one.textContent?.includes('Stash')
 	)!;
 	stash.click();
-	flushSync();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(button('Save').disabled).toBe(false);
+	});
 	button('Save').click();
 	await vi.waitFor(() => expect(put).toHaveBeenCalled());
 	const body = (put.mock.calls[0][1] as { body: Record<string, unknown> }).body;
@@ -210,7 +219,7 @@ it('takes a folder highlighted in the list without stepping into it, and says wh
 	expect(JSON.stringify(body)).toContain('\\\\\\\\nas\\\\Stash');
 });
 
-it('opens the second step where the first stood', async () => {
+it('opens the second step beside the folder the first one chose', async () => {
 	const browse = vi.fn(async (init?: { query?: { path?: string } }) => listing(init?.query?.path));
 	vi.spyOn(api, 'get').mockImplementation(async (path: string, init?: unknown) =>
 		path === '/organize/rules'
@@ -226,18 +235,24 @@ it('opens the second step where the first stood', async () => {
 		flushSync();
 		expect(sheet()?.querySelector('.entry') ?? null).not.toBeNull();
 	});
-	const fast = [...sheet().querySelectorAll<HTMLButtonElement>('.entry')].find((one) =>
-		one.textContent?.includes('Fast')
-	)!;
-	fast.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-	await vi.waitFor(() => {
-		flushSync();
-		expect(sheet().querySelector('.crumbs')?.textContent).toContain('Fast');
-	});
+	for (const name of ['Fast', 'Incoming']) {
+		[...sheet().querySelectorAll<HTMLButtonElement>('.entry')]
+			.find((one) => one.textContent?.includes(name))!
+			.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(sheet().querySelector('.crumbs [aria-current]')?.textContent).toContain(name);
+			expect(button('Next').disabled).toBe(false);
+		});
+	}
 	button('Next').click();
 	await vi.waitFor(() => {
 		flushSync();
 		expect(sheet().querySelector('#move-rule-picker')!.textContent).toContain(MOVE_COPY.to);
+	});
+	await vi.waitFor(() => {
+		flushSync();
+		expect(sheet().querySelector('.crumbs [aria-current]')?.textContent).toContain('Fast');
 	});
 	expect(browse.mock.calls.at(-1)?.[0]?.query?.path).toBe('C:\\Fast');
 });

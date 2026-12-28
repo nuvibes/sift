@@ -394,10 +394,16 @@ it('makes a new library in the folder chosen for it, and says where', async () =
 		expect(document.querySelector('.entry')).not.toBeNull();
 	});
 	document.querySelector<HTMLButtonElement>('.entry')!.click();
-	flushSync();
-	[...document.querySelectorAll<HTMLButtonElement>('button')]
-		.find((one) => one.textContent?.includes('Use this folder'))!
-		.click();
+	const use = () =>
+		[...document.querySelectorAll<HTMLButtonElement>('button')].find((one) =>
+			one.textContent?.includes('Use this folder')
+		)!;
+	// One press goes into the folder, and the folder is taken once it has opened.
+	await vi.waitFor(() => {
+		flushSync();
+		expect(use().disabled).toBe(false);
+	});
+	use().click();
 	await settle();
 	expect(said()).toContain('Created in E:');
 

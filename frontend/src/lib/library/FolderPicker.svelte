@@ -1,15 +1,17 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
-	import { Button, Checkbox, Pressable, Problem, Tooltip } from '$lib/components/common';
+	import { Button, Checkbox, Pressable, Problem } from '$lib/components/common';
 	import { bridge } from '$lib/bridge';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { PICK_A_FOLDER, chosenSays, type Entry, type Picker } from './picker.svelte';
+	import { tick } from 'svelte';
+	import { PICK_A_FOLDER, type Picker } from './picker.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
-	/* Choosing a folder, or a file in one, by clicking it. A breadcrumb over a list, rather than a
-	 * tree that opens in place. Every chooser of a place on the server is this one. */
+	/* Choosing a folder, or a file in one. One press on a folder goes inside it, and the folder the
+	 * list stands in is the one taken. A breadcrumb over a list, rather than a tree that opens in
+	 * place. Every chooser of a place on the server is this one. */
 
 	interface Props {
 		picker: Picker;
@@ -66,15 +68,30 @@
 		if (trail) trail.scrollLeft = trail.scrollWidth;
 	});
 
-	function enter(entry: Entry) {
-		picker.open(entry.path);
+	let list = $state<HTMLElement | null>(null);
+
+	/* A double click is one press on the folder it began on: its second click lands on whatever the
+	   new list has put under the pointer. */
+	let wentIn = false;
+	function secondClick(event: MouseEvent): boolean {
+		if (event.detail <= 1) wentIn = false;
+		return wentIn;
 	}
 
-	/* A click points at a folder, as in a file dialog; a double click or its arrow goes inside. In a
-	   chooser of a file a folder is only ever a way through, so a click goes inside. */
-	function press(entry: Entry) {
-		if (picker.names.length > 0) enter(entry);
-		else picker.highlight(entry);
+	/* Moves to another folder and keeps the keyboard in the list. The list itself holds the focus
+	   while the folder opens: the row pressed leaves with the folder it was in, and a sheet whose
+	   focused row goes sends the focus to its first press. */
+	async function go(event: MouseEvent, move: () => Promise<void>, inside = false) {
+		if (secondClick(event)) return;
+		wentIn = inside;
+		const pressed = event.currentTarget as HTMLElement;
+		list?.focus({ preventScroll: true });
+		await move();
+		await tick();
+		// Moved on by the person while the folder was opening.
+		if (document.activeElement !== list) return;
+		const row = pressed.isConnected ? pressed : list?.querySelector<HTMLElement>('.entry');
+		row?.focus();
 	}
 
 	async function explore() {
@@ -120,7 +137,7 @@
 			class="crumb"
 			aria-current={index === picker.breadcrumb.length - 1 ? 'true' : undefined}
 			disabled={momentary(picker.loading)}
-			onclick={() => picker.open(crumb.path)}
+			onclick={(event) => void go(event, () => picker.open(crumb.path))}
 		>
 			{crumb.name}
 		</Button>
@@ -148,6 +165,8 @@
 		<Scroller>
 			<ul
 				class="entries"
+				bind:this={list}
+				tabindex="-1"
 				aria-labelledby={labelledBy}
 				aria-describedby={describedBy}
 				aria-busy={picker.loading}
@@ -159,7 +178,7 @@
 							feedback="wash"
 							radius="sm"
 							disabled={momentary(picker.loading)}
-							onclick={() => picker.up()}
+							onclick={(event) => void go(event, () => picker.up())}
 						>
 							<Icon name="arrow_back" />
 							<span>Back</span>
@@ -169,7 +188,7 @@
 
 				{#each picker.entries as entry (entry.path)}
 					<li class="row">
-						<!-- Tick to add the folder; click the name to go inside it. -->
+						<!-- Tick to add the folder; press the name to go inside it. -->
 						{#if selectable}
 							<span class="tick">
 								<Checkbox
@@ -184,23 +203,13 @@
 							class="entry"
 							feedback="wash"
 							radius="sm"
-							picked={picker.highlighted?.path === entry.path}
 							disabled={momentary(picker.loading)}
-							onclick={() => press(entry)}
-							ondblclick={() => enter(entry)}
+							onclick={(event) => void go(event, () => picker.open(entry.path), true)}
 						>
 							<Icon name="folder" filled />
 							<span class="name">{entry.name}</span>
+							<span class="glyph"><Icon name="chevron_right" /></span>
 						</Pressable>
-						<Tooltip label="Open {entry.name}">
-							<Button
-								tone="ghost"
-								icon="chevron_right"
-								aria-label="Open {entry.name}"
-								disabled={momentary(picker.loading)}
-								onclick={() => enter(entry)}
-							/>
-						</Tooltip>
 					</li>
 				{/each}
 
@@ -213,7 +222,9 @@
 							radius="sm"
 							picked={picker.file?.path === entry.path}
 							disabled={momentary(picker.loading)}
-							onclick={() => picker.pick(entry)}
+							onclick={(event) => {
+								if (!secondClick(event)) picker.pick(entry);
+							}}
 						>
 							<!-- Wrapped, so the folder's yellow stays the folders'. -->
 							<span class="glyph"><Icon name="article" /></span>
@@ -230,9 +241,7 @@
 
 	<!-- What a grey press beside the list waits for. -->
 	{#if !picker.loading && picker.atTopLevel && picker.names.length === 0 && picker.entries.length > 0}
-		<p class="quiet note one-line" role="status">
-			{picker.target ? chosenSays(picker.target.name) : PICK_A_FOLDER}
-		</p>
+		<p class="quiet note" role="status">{PICK_A_FOLDER}</p>
 	{/if}
 
 	<!-- What is in here that the list above does not show. -->
@@ -312,6 +321,8 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
+		/* Focused only between two folders, never a stop of its own. */
+		outline: none;
 	}
 
 	/* An empty folder still has to hold the space open, or the one case with nothing in it puts
@@ -386,12 +397,6 @@
 	   are the `.quiet` utility's), so the sentence lines up with the folder rows above it. */
 	.note {
 		padding: var(--space-3);
-	}
-	/* One line whatever the name's length: the line never changes the sheet's height. */
-	.one-line {
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
 	}
 	/* The cap moves onto the box that SCROLLS, and the rule is `:global` because that box is
 	 * rendered by the shared region rather than written here. */

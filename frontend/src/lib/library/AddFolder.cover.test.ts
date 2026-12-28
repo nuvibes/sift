@@ -26,8 +26,6 @@ async function openIn(folder: { writable: boolean; readOnlyMount: boolean }, ref
 		open: vi.fn(async () => {}),
 		scope: 'granted',
 		selected: BEACH,
-		target: BEACH,
-		highlighted: null,
 		atTopLevel: false,
 		entries: [],
 		trail: [],

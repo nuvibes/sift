@@ -45,7 +45,7 @@
 		blobsHelp:
 			'Choose the folder where Stash keeps some of its pictures as files, so Sift can import those pictures too.',
 		blobsPickerTitle: "Choose Stash's blobs folder",
-		blobsPickerHelp: 'Open the folder where Stash keeps its pictures, then choose it.',
+		blobsPickerHelp: 'Open the folder where Stash keeps its pictures, then press Use this folder.',
 		groups: (count: number) =>
 			count === 1
 				? '1 group, which becomes a Collection of its files'
@@ -233,8 +233,10 @@
 	/* The database is a FILE, never a folder: several can sit in one folder. */
 	async function useChoice(event: SubmitEvent) {
 		event.preventDefault();
+		// The folder pressed last is the one taken, once it has opened.
+		if (picker.loading) return;
 		const database = pickingFor === 'database';
-		const chosen = database ? picker.file : picker.target;
+		const chosen = database ? picker.file : picker.selected;
 		if (!chosen) {
 			pressedAtTop = true;
 			return;
@@ -445,14 +447,14 @@
 			<p class="note" id="stash-folders-help">
 				{pickingFor === 'blobs' ? MORE.blobsPickerHelp : COPY.pickerHelp}
 			</p>
-			{#if pressedAtTop && (pickingFor === 'blobs' ? picker.target === null : picker.file === null)}
+			{#if pressedAtTop && (pickingFor === 'blobs' ? picker.selected === null : picker.file === null)}
 				<p class="note" role="alert">
 					{pickingFor === 'blobs' ? COPY.pickerAtTop : COPY.pickerNoFile}
 				</p>
 			{/if}
 			<div class="picker-actions">
 				<Button onclick={() => (picking = false)}>{COPY.cancel}</Button>
-				<Button type="submit" tone="primary" icon="check">
+				<Button type="submit" tone="primary" icon="check" disabled={momentary(picker.loading)}>
 					{pickingFor === 'blobs' ? COPY.useFolder : COPY.useFile}
 				</Button>
 			</div>

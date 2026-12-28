@@ -97,11 +97,10 @@ test.beforeEach(async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 1000 });
 });
 
-/** Point at a folder in the sheet's picker without going inside it, as a file dialog does. */
-async function point(sheet: Locator, folder: string): Promise<void> {
-	const row = sheet.locator('ul.entries').getByRole('button', { name: folder, exact: true });
-	await row.click();
-	await expect(row).toHaveAttribute('aria-pressed', 'true');
+/** Go inside a folder in the sheet's picker, which takes the folder it stands in. */
+async function goInto(sheet: Locator, folder: string): Promise<void> {
+	await sheet.locator('ul.entries').getByRole('button', { name: folder, exact: true }).click();
+	await expect(standingIn(sheet)).toHaveText(folder);
 }
 
 /** The folder the sheet's picker stands in. */
@@ -126,18 +125,14 @@ test('a rule is added through its sheet, says when copies go unchecked, and is r
 	const next = sheet.getByRole('button', { name: 'Next' });
 	// On the list of folders nothing is chosen yet, and the sheet says what Next waits for.
 	await expect(next).toBeDisabled();
-	await expect(sheet.getByText('Press a folder in the list to choose it.')).toBeVisible();
-	await sheet
-		.locator('ul.entries')
-		.getByRole('button', { name: MEDIA_NAME, exact: true })
-		.dblclick();
-	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
-	await point(sheet, SOURCE);
+	await expect(sheet.getByText('Press a folder in the list to open it.')).toBeVisible();
+	await goInto(sheet, MEDIA_NAME);
+	await goInto(sheet, SOURCE);
 	await next.click();
 	await expect(sheet.getByText('Move files to')).toBeVisible();
-	// The second step opens where the first stood.
+	// The second step opens on the folder that holds the first one's.
 	await expect(standingIn(sheet)).toHaveText(MEDIA_NAME);
-	await point(sheet, TARGET);
+	await goInto(sheet, TARGET);
 
 	// The check is on unless turned off; off is said on the rule's own row.
 	const check = sheet.getByRole('switch', {
@@ -257,8 +252,8 @@ test('a folder inside a library folder refuses a new place inside a library fold
 	await sheet.getByRole('button', { name: 'New location' }).click();
 	const chooser = page.getByRole('dialog', { name: 'New location' });
 	await chooser.getByRole('button', { name: 'Back to the folders in Sift' }).click();
-	await chooser.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
-	await point(chooser, SOURCE);
+	await goInto(chooser, MEDIA_NAME);
+	await goInto(chooser, SOURCE);
 	await chooser.getByRole('button', { name: 'Use this folder' }).click();
 	await expect(chooser).toBeHidden();
 	await sheet.getByRole('button', { name: 'Move folder' }).click();

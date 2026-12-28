@@ -67,7 +67,7 @@ function answering(answers: Record<string, unknown> = {}) {
 				return {
 					path: at ?? '',
 					entries: at ? [INSIDE] : [ROOT],
-					breadcrumb: at ? [ROOT] : [],
+					breadcrumb: at === INSIDE.path ? [ROOT, INSIDE] : at ? [ROOT] : [],
 					file_count: 0,
 					nothing_granted: false,
 					writable: true,
@@ -317,17 +317,17 @@ describe("the folder of Stash's pictures", () => {
 		expect(alerts()).toEqual([COPY.pickerAtTop]);
 		expect(blobs()).toBe(READ.blobs);
 
-		await press(`Open ${ROOT.name}`);
+		await press(ROOT.name);
 		await press(COPY.useFolder);
 		expect(blobs()).toBe(ROOT.path);
 		// One Sift already has needs no giving.
 		expect(calls.post).not.toHaveBeenCalled();
 	});
 
-	it('is the folder clicked in the list, not the one that list is of', async () => {
+	it('is the folder pressed last, not the one it is in', async () => {
 		await draw();
 		await chooseBlobs();
-		await press(`Open ${ROOT.name}`);
+		await press(ROOT.name);
 
 		await press(INSIDE.name);
 		await press(COPY.useFolder);
@@ -336,7 +336,7 @@ describe("the folder of Stash's pictures", () => {
 		expect(document.querySelector('.stash-folder')).toBeNull();
 	});
 
-	it('is a folder clicked at the top of the list, with nothing refused', async () => {
+	it('is a folder pressed at the top of the list, with nothing refused', async () => {
 		await draw();
 		await chooseBlobs();
 
@@ -352,7 +352,7 @@ describe("the folder of Stash's pictures", () => {
 		await draw();
 		await chooseBlobs();
 		await press('Browse the computer running Sift');
-		await press(`Open ${ROOT.name}`);
+		await press(ROOT.name);
 		await press(COPY.useFolder);
 
 		expect(calls.post).toHaveBeenCalledExactlyOnceWith('/library/grants', {

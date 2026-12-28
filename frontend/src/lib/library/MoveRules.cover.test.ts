@@ -26,6 +26,23 @@ const rule = (id: string) => ({
 	said: null,
 	waiting: false
 });
+/* The two library folders, or the inside of one of them. */
+function listing(path = '') {
+	const top = [
+		{ name: 'Fast', path: FROM },
+		{ name: 'Shelf', path: TO }
+	];
+	return {
+		entries: path ? [] : top,
+		breadcrumb: top.filter((one) => one.path === path),
+		path,
+		file_count: 0,
+		nothing_granted: false,
+		writable: true,
+		read_only_mount: false,
+		files: []
+	};
+}
 const OUTSIDE = new ApiError(409, 'refused', "That folder isn't in your library.", 'target_path');
 
 const get = vi.spyOn(api, 'get');
@@ -64,6 +81,14 @@ async function pick(name: string): Promise<void> {
 	flushSync();
 }
 
+/** The sheet's own Back, not the list's, which goes up a folder. */
+function backAStep(): void {
+	[...sheet()!.querySelectorAll<HTMLButtonElement>('.buttons button')]
+		.find((one) => words(one) === MOVE_COPY.back)!
+		.click();
+	flushSync();
+}
+
 /** To the second step, with the folder to move to picked. */
 async function chooseBoth(): Promise<void> {
 	await press(MOVE_COPY.add);
@@ -86,23 +111,11 @@ beforeEach(() => {
 		}
 	}
 	rules = [rule('incoming')];
-	get.mockReset().mockImplementation(async (path: string) =>
-		path === '/organize/rules'
-			? { rules }
-			: {
-					entries: [
-						{ name: 'Fast', path: FROM },
-						{ name: 'Shelf', path: TO }
-					],
-					breadcrumb: [],
-					path: '',
-					file_count: 0,
-					nothing_granted: false,
-					writable: true,
-					read_only_mount: false,
-					files: []
-				}
-	);
+	get
+		.mockReset()
+		.mockImplementation(async (path: string, init?: { query?: { path?: string } }) =>
+			path === '/organize/rules' ? { rules } : listing(init?.query?.path)
+		);
 	post.mockReset().mockResolvedValue({ queued: 1 });
 	put.mockReset().mockResolvedValue(rules[0]);
 	show.mockReset().mockReturnValue(0);
@@ -165,7 +178,7 @@ describe('setting a rule', () => {
 	it('goes back to the folder its files come from', async () => {
 		await draw();
 		await chooseBoth();
-		await press(MOVE_COPY.back);
+		backAStep();
 		expect(step()).toBe(MOVE_COPY.from);
 		expect(put).not.toHaveBeenCalled();
 	});
@@ -233,8 +246,9 @@ describe('a folder to move to that is not in the library', () => {
 		await chooseBoth();
 		await press(MOVE_COPY.save);
 		await until(() => expect(button(MOVE_COPY.addTarget)).toBeDefined());
-		await press(MOVE_COPY.back);
+		backAStep();
 		await until(() => expect(step()).toBe(MOVE_COPY.from));
+		sheet()!.querySelector<HTMLElement>('.entry.up')!.click();
 		await pick('Fast');
 		await press(MOVE_COPY.next);
 		await until(() => expect(step()).toBe(MOVE_COPY.to));
@@ -248,10 +262,7 @@ describe('a folder to move to that is not in the library', () => {
 		await chooseBoth();
 		await press(MOVE_COPY.save);
 		await until(() => expect(button(MOVE_COPY.addTarget)).toBeDefined());
-		const shelf = [...sheet()!.querySelectorAll('.entry')].find((one) =>
-			words(one).includes('Shelf')
-		);
-		shelf!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		sheet()!.querySelector<HTMLElement>('.entry.up')!.click();
 		await until(() => expect(button(MOVE_COPY.addTarget)?.disabled).toBe(true));
 		button(MOVE_COPY.addTarget)!.parentElement!.dispatchEvent(
 			new PointerEvent('pointermove', { bubbles: true })

@@ -65,7 +65,7 @@ function button(words: string): HTMLButtonElement {
 	return found;
 }
 
-/** Choose the new place in the folder sheet: point at the copy on the list, then use it. */
+/** Choose the new place in the folder sheet: go into the copy on the list, then use it. */
 async function chooseNewPlace(): Promise<void> {
 	button(COPY.choose).click();
 	await vi.waitFor(() => {
@@ -73,7 +73,10 @@ async function chooseNewPlace(): Promise<void> {
 		expect(document.querySelector('.entry') ?? null).not.toBeNull();
 	});
 	document.querySelector<HTMLButtonElement>('.entry')!.click();
-	flushSync();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(button(COPY.useNew).disabled).toBe(false);
+	});
 	button(COPY.useNew).click();
 	await vi.waitFor(() => {
 		flushSync();

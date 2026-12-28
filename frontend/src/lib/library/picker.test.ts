@@ -96,7 +96,15 @@ describe('what is selected', () => {
 		expect(new Picker().selected).toBeNull();
 	});
 
-	it('is the folder being looked at, so entering and choosing are one click', async () => {
+	it('is nothing on the list of folders, whatever the list holds', async () => {
+		serve({}, listing({ breadcrumb: [], path: '' }));
+		const picker = new Picker();
+		await picker.open();
+		expect(picker.entries).toHaveLength(2);
+		expect(picker.selected).toBeNull();
+	});
+
+	it('is the folder being looked at, so entering and choosing are one press', async () => {
 		serve({
 			'/media/library': listing({
 				breadcrumb: [
@@ -463,32 +471,6 @@ describe('a chooser of a file', () => {
 		const asked = new URL(String(fetched.mock.calls[0][0]), 'http://sift.test');
 		expect(asked.searchParams.has('files')).toBe(false);
 		expect(picker.files).toEqual([]);
-	});
-});
-
-describe('pointing at a folder', () => {
-	it('takes the folder pointed at, else the one stood in, and none on the list', async () => {
-		serve({ '': listing({ breadcrumb: [], path: '' }) });
-		const picker = new Picker();
-		await picker.open();
-		expect(picker.target).toBeNull();
-
-		picker.highlight(picker.entries[1]);
-		expect(picker.target?.path).toBe('/media/tv');
-
-		await picker.open('/media');
-		expect(picker.highlighted).toBeNull();
-		expect(picker.target?.path).toBe('/media');
-	});
-
-	it('lets go of the folder pointed at the moment another listing is asked for', () => {
-		serve({});
-		const picker = new Picker();
-		picker.highlight({ name: 'tv', path: '/media/tv' });
-
-		void picker.open('/media');
-
-		expect(picker.target).toBeNull();
 	});
 });
 

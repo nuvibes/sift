@@ -20,8 +20,7 @@ export const COPY = {
 		'Where the copy of your library folders is. Every library folder keeps its own location inside this folder.',
 	choose: 'Choose\u2026',
 	notChosen: 'Not chosen yet',
-	pickNew:
-		'Press the folder that holds the copy of your files, or open a folder to choose one inside it.',
+	pickNew: "Press folders until you're in the one that holds the copy of your files.",
 	useNew: 'Use this folder',
 	find: 'Show library folders',
 	none: "There's no library folder in the old location.",

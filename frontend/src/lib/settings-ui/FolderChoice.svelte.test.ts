@@ -68,7 +68,7 @@ it('keeps a folder reading left to right in a row that cuts its start', () => {
 	expect(chosen.querySelector('bdi')?.textContent).toBe('D:\\Pictures\\Backups');
 });
 
-it('chooses a folder pointed at in the sheet, without going inside it', async () => {
+it('chooses the folder one press in the sheet opened', async () => {
 	const onchange = vi.fn();
 	const host = draw('', onchange);
 
@@ -80,8 +80,10 @@ it('chooses a folder pointed at in the sheet, without going inside it', async ()
 	const use = press(document.body, 'Use this folder')!;
 	expect(use.disabled).toBe(true);
 	document.querySelector<HTMLButtonElement>('.entry')!.click();
-	flushSync();
-	expect(use.disabled).toBe(false);
+	await vi.waitFor(() => {
+		flushSync();
+		expect(use.disabled).toBe(false);
+	});
 	use.click();
 
 	await vi.waitFor(() => expect(onchange).toHaveBeenCalledWith('D:\\Backups'));
@@ -97,7 +99,10 @@ it('closes the sheet on a choice whose handler gives the folder back', async () 
 		expect(document.querySelector('.entry')).not.toBeNull();
 	});
 	document.querySelector<HTMLButtonElement>('.entry')!.click();
-	flushSync();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(press(document.body, 'Use this folder')!.disabled).toBe(false);
+	});
 	press(document.body, 'Use this folder')!.click();
 
 	await vi.waitFor(() => {

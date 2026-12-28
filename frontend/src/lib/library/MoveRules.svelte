@@ -37,17 +37,20 @@
 		open = true;
 	}
 
-	/* The second step opens where the first stood, so a target beside the source is one click away. */
-	async function next(chosen = picker.target?.path) {
+	/* The second step opens on the folder the first one's is in, so a target beside the source is
+	   one press away and the source is not offered as its own target. */
+	async function next(chosen = picker.selected?.path) {
 		if (!chosen) return;
+		const stoodIn = chosen === picker.selected?.path;
 		from = chosen;
 		problem = null;
 		rules.targetOutside = false;
 		step = 'to';
-		await picker.open(picker.path || undefined);
+		if (stoodIn) await picker.up();
+		else await picker.open(picker.path || undefined);
 	}
 
-	async function save(chosen = picker.target?.path) {
+	async function save(chosen = picker.selected?.path) {
 		if (!chosen) return;
 		problem = await rules.put(from, chosen, timing, checked);
 		if (problem === null) open = false;
@@ -55,7 +58,7 @@
 
 	/* The folder to move to isn't a library folder yet: added the way Folders adds one, then saved. */
 	async function addTarget() {
-		const chosen = picker.target?.path;
+		const chosen = picker.selected?.path;
 		if (!chosen) return;
 		problem = await rules.addTargetAndPut(from, chosen, timing, checked);
 		if (problem === null) open = false;
@@ -155,21 +158,25 @@
 					<Hint
 						onlyWhy
 						heading={MOVE_COPY.addTarget}
-						sentence={picker.target ? '' : GREYED.noFolder}
+						sentence={picker.selected || picker.loading ? '' : GREYED.noFolder}
 					>
 						<Button
 							tone="secondary"
 							icon="create_new_folder"
-							disabled={rules.busy || !picker.target}
+							disabled={rules.busy || picker.loading || !picker.selected}
 							onclick={() => void addTarget()}
 						>
 							{MOVE_COPY.addTarget}
 						</Button>
 					</Hint>
 				{/if}
-				<Hint onlyWhy heading={MOVE_COPY.save} sentence={picker.target ? '' : GREYED.noFolder}>
+				<Hint
+					onlyWhy
+					heading={MOVE_COPY.save}
+					sentence={picker.selected || picker.loading ? '' : GREYED.noFolder}
+				>
 					<Button
-						disabled={rules.busy || !picker.target}
+						disabled={rules.busy || picker.loading || !picker.selected}
 						busy={rules.busy}
 						onclick={() => void save()}
 					>
@@ -178,8 +185,12 @@
 				</Hint>
 			{:else}
 				<Cancel class="cancel">Cancel</Cancel>
-				<Hint onlyWhy heading={MOVE_COPY.next} sentence={picker.target ? '' : GREYED.noFolder}>
-					<Button disabled={!picker.target} onclick={() => void next()}>
+				<Hint
+					onlyWhy
+					heading={MOVE_COPY.next}
+					sentence={picker.selected || picker.loading ? '' : GREYED.noFolder}
+				>
+					<Button disabled={picker.loading || !picker.selected} onclick={() => void next()}>
 						{MOVE_COPY.next}
 					</Button>
 				</Hint>

@@ -1,11 +1,13 @@
 /* The picker's own drawing, whose top level is not a folder. */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
+
+import { api } from '$lib/api/client';
 
 import FolderPicker from './FolderPicker.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
-import { PICK_A_FOLDER, chosenSays, type Picker } from './picker.svelte';
+import { PICK_A_FOLDER, Picker } from './picker.svelte';
 
 let host: HTMLElement;
 let mounted: Record<string, unknown> | null = null;
@@ -45,9 +47,6 @@ function picker(over: Partial<Picker> = {}): Picker {
 		unchoose: vi.fn(),
 		pick: vi.fn(),
 		look: vi.fn(),
-		highlighted: null,
-		target: null,
-		highlight: vi.fn(),
 		...over
 	} as unknown as Picker;
 }
@@ -237,7 +236,7 @@ describe('one chooser for every place', () => {
 		expect(look).toHaveBeenCalledWith('machine');
 	});
 
-	it('lists the files a chooser of a file offers, and picks one by a click', () => {
+	it('lists the files a chooser of a file offers, and picks one by a press', () => {
 		const pick = vi.fn();
 		const database = { name: 'stash-go.sqlite', path: 'D:\\stash\\stash-go.sqlite' };
 		const drawn = render(
@@ -270,65 +269,106 @@ describe('one chooser for every place', () => {
 	});
 });
 
-/* As a file dialog: a click points at a folder, a double click or its arrow goes inside. */
-describe('pointing at a folder', () => {
+/* One press goes inside, and the folder the list stands in is the one taken. */
+describe('going into a folder', () => {
 	const rows = () => [...host.querySelectorAll<HTMLButtonElement>('.entry:not(.up)')];
+	const click = (on: Element, detail: number) =>
+		on.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
 
-	it('points at a folder on a click, without going inside it', () => {
+	it('takes one press on the folder, the only press its row has', () => {
 		const one = picker(TOP);
 		render(one);
 
-		rows()[0].click();
+		expect(host.querySelectorAll('.row button')).toHaveLength(TOP.entries.length);
+		click(rows()[1], 1);
 
-		expect(one.highlight).toHaveBeenCalledWith(TOP.entries[0]);
-		expect(one.open).not.toHaveBeenCalled();
+		expect(vi.mocked(one.open).mock.calls).toEqual([['\\\\nas\\media']]);
 	});
 
-	it('goes inside on a double click, and on the arrow named for the folder', () => {
-		const one = picker(TOP);
-		render(one);
-
-		rows()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-		host.querySelector<HTMLButtonElement>('[aria-label="Open nas"]')!.click();
-
-		expect(vi.mocked(one.open).mock.calls).toEqual([['D:\\media'], ['\\\\nas\\media']]);
-	});
-
-	it('draws the folder pointed at as picked', () => {
-		render(picker({ ...TOP, highlighted: TOP.entries[1], target: TOP.entries[1] }));
-
-		expect(rows().map((row) => row.getAttribute('aria-pressed'))).toEqual([null, 'true']);
-	});
-
-	it('goes inside on a click in a chooser of a file, where a folder is only a way through', () => {
+	it('takes one press in a chooser of a file too', () => {
 		const one = picker({ ...TOP, names: ['*.sqlite'] });
 		render(one);
 
-		rows()[0].click();
+		click(rows()[0], 1);
 
 		expect(one.open).toHaveBeenCalledWith('D:\\media');
-		expect(one.highlight).not.toHaveBeenCalled();
 	});
 
-	it('says what a grey press waits for on the list, and not once a folder is pointed at', () => {
+	it('takes a double click as one press, whatever its second click lands on', () => {
+		const pick = vi.fn();
+		const file = { name: 'notes.txt', path: 'D:\\media\\notes.txt' };
+		const one = picker({ ...INSIDE, names: ['*.txt'], files: [file], pick });
+		render(one);
+
+		click(rows()[0], 1);
+		click(rows()[0], 2);
+		click(host.querySelector('.up')!, 2);
+		click(host.querySelector('.file')!, 2);
+		expect(one.open).toHaveBeenCalledTimes(1);
+		expect(one.up).not.toHaveBeenCalled();
+		expect(pick).not.toHaveBeenCalled();
+
+		click(host.querySelector('.file')!, 1);
+		expect(pick).toHaveBeenCalledWith(file);
+	});
+
+	it('goes up twice for two quick presses on Back', () => {
+		const one = picker(INSIDE);
+		render(one);
+
+		click(host.querySelector('.up')!, 1);
+		click(host.querySelector('.up')!, 2);
+
+		expect(one.up).toHaveBeenCalledTimes(2);
+	});
+
+	it('says on the list of folders what a grey press waits for, and not inside one', () => {
 		expect(render(picker(TOP)).textContent).toContain(PICK_A_FOLDER);
 		void unmount(mounted!);
 		host.remove();
-		expect(render(picker({ ...TOP, target: TOP.entries[0] })).textContent).not.toContain(
-			PICK_A_FOLDER
-		);
+		expect(render(picker(INSIDE)).textContent).not.toContain(PICK_A_FOLDER);
 	});
 
-	it('keeps that line once a folder is pointed at, naming it, so the rows stay under the pointer', () => {
-		/* The sheet is centred: a line that went away at the first click of a double click moved the
-		   rows, and the second click missed. */
-		const line = () => host.querySelector('p.note[role="status"]');
-		render(picker(TOP));
-		expect(line()).not.toBeNull();
-		void unmount(mounted!);
-		host.remove();
-		render(picker({ ...TOP, highlighted: TOP.entries[0], target: TOP.entries[0] }));
-		expect(line()?.textContent).toBe(chosenSays(TOP.entries[0].name));
+	it('keeps the keyboard in the list, on its first row, once the folder has opened', async () => {
+		const get = vi.spyOn(api, 'get').mockImplementation(async (_path, init) => {
+			const at = (init as { query: { path?: string } }).query.path;
+			return { ...(at ? INSIDE : TOP), file_count: 0, files: [], nothing_granted: false };
+		});
+		const real = new Picker();
+		await real.open();
+		render(real);
+		rows()[0].focus();
+
+		rows()[0].click();
+
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.activeElement).toBe(host.querySelector('.up'));
+		});
+		(document.activeElement as HTMLElement).click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.activeElement).toBe(rows()[0]);
+			expect(rows()).toHaveLength(2);
+		});
+		get.mockRestore();
+	});
+
+	it('leaves the keyboard where it was moved to while the folder was opening', async () => {
+		let opened = () => {};
+		const open = vi.fn(() => new Promise<void>((done) => (opened = done)));
+		render(picker({ ...TOP, open }));
+		const elsewhere = host.appendChild(document.createElement('button'));
+
+		rows()[0].focus();
+		rows()[0].click();
+		expect(document.activeElement, 'on a row about to leave').toBe(host.querySelector('.entries'));
+		elsewhere.focus();
+		opened();
+		await tick();
+		await tick();
+
+		expect(document.activeElement).toBe(elsewhere);
 	});
 });
 

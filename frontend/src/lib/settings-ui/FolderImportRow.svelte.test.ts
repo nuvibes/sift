@@ -329,11 +329,14 @@ async function openTheSheet(host: HTMLElement): Promise<HTMLFormElement> {
 }
 
 it('keeps Import this folder grey on the list of folders Sift has, and says what it waits for', async () => {
-	calls.get.mockImplementation(async (path: string) => {
+	calls.get.mockImplementation(async (path: string, init?: { query?: { path?: string } }) => {
 		if (path === '/jobs') return { jobs: rows, total: rows.length };
 		if (path === '/library/browse') {
 			const gallery = { name: 'Gallery', path: 'D:\\Gallery' };
-			return { path: '', entries: [gallery], breadcrumb: [], file_count: 0 };
+			const at = init?.query?.path;
+			return at
+				? { path: at, entries: [], breadcrumb: [gallery], file_count: 3 }
+				: { path: '', entries: [gallery], breadcrumb: [], file_count: 0 };
 		}
 		return { grants: [] };
 	});

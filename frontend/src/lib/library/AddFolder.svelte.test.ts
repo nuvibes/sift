@@ -37,9 +37,6 @@ function doubles(canAdd: boolean) {
 		look: vi.fn(),
 		scope: 'granted',
 		selected: null,
-		target: null,
-		highlighted: null,
-		highlight: vi.fn(),
 		atTopLevel: true,
 		writable: true,
 		readOnlyMount: false,
@@ -154,24 +151,10 @@ describe('in a browser', () => {
 		expect(library.addRoot).not.toHaveBeenCalled();
 	});
 
-	it('adds a folder pointed at in the list without going inside it', async () => {
-		const { library, picker } = render(false);
-		const media = { name: 'media', path: 'D:\\media' };
-		Object.assign(picker, { entries: [media], highlighted: media, target: media });
-		press('Add a folder');
-		await settle();
-
-		const add = [...document.querySelectorAll<HTMLButtonElement>('button[type="submit"]')][0];
-		expect(add.disabled).toBe(false);
-		add.form!.dispatchEvent(new SubmitEvent('submit', { cancelable: true, bubbles: true }));
-		await settle();
-		expect(library.addRoot).toHaveBeenCalledWith('D:\\media');
-	});
-
 	/* The picker stands where its last listing put it until the next one answers, so an Add
 	   pressed while a folder is opening would add the folder above it. */
 	const HOLIDAY = { name: 'Holiday', path: 'D:\\media\\Holiday' };
-	const INSIDE = { atTopLevel: false, selected: HOLIDAY, target: HOLIDAY };
+	const INSIDE = { atTopLevel: false, selected: HOLIDAY };
 
 	async function submitWith(picker: Record<string, unknown>, state: Record<string, unknown>) {
 		Object.assign(picker, INSIDE, state);
@@ -236,7 +219,6 @@ describe('a refusal under the picker', () => {
 	it('stays while the picker stands in that folder and goes when it stands in another', async () => {
 		const made = doubles(false);
 		const stand = $state({ at: BEACH });
-		Object.defineProperty(made.picker, 'target', { get: () => stand.at });
 		Object.defineProperty(made.picker, 'selected', { get: () => stand.at });
 		made.picker.atTopLevel = false;
 		made.library.addRoot.mockResolvedValue('That folder is already in your library.');
@@ -292,7 +274,7 @@ describe('on a phone', () => {
 		mounted = null;
 
 		const open = render(false);
-		Object.assign(open.picker, { atTopLevel: false, selected: HOLIDAY, target: HOLIDAY });
+		Object.assign(open.picker, { atTopLevel: false, selected: HOLIDAY });
 		press('Add a folder');
 		await settle();
 		expect(submit().querySelector('.adds')?.textContent).toBe('Add \u201cHoliday\u201d');

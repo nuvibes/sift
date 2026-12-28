@@ -7,7 +7,7 @@
 		help: "Choose an empty folder that isn't inside any of your library folders.",
 		choose: 'Choose\u2026',
 		notChosen: 'Not chosen yet',
-		pick: 'Press an empty folder, or open a folder to choose one inside it.',
+		pick: "Press folders until you're in the empty folder you want.",
 		use: 'Use this folder',
 		go: 'Move folder',
 		cancel: 'Cancel',

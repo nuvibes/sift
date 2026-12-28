@@ -75,7 +75,7 @@
 
 	function submit(event: SubmitEvent): void {
 		event.preventDefault();
-		const chosen = picker.target;
+		const chosen = picker.selected;
 		if (chosen === null || picker.loading) return;
 		void take({ path: chosen.path, outside: picker.scope === 'machine' });
 	}
@@ -100,14 +100,14 @@
 			<Hint
 				onlyWhy
 				heading={use}
-				sentence={picker.target !== null || picker.loading ? '' : GREYED.noFolder}
+				sentence={picker.selected !== null || picker.loading ? '' : GREYED.noFolder}
 			>
 				<Button
 					type="submit"
 					tone="primary"
 					{icon}
 					{busy}
-					disabled={busy || picker.loading || picker.target === null}
+					disabled={busy || picker.loading || picker.selected === null}
 				>
 					{use}
 				</Button>

@@ -99,7 +99,7 @@ async function askToAdd(page: Page, path: string): Promise<Response> {
 
 	const picker = page.getByRole('dialog', { name: 'Add a folder' });
 	try {
-		await picker.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
+		await picker.getByRole('button', { name: MEDIA_NAME, exact: true }).click();
 	} catch (failure) {
 		// Which dialog was up, and what was in it: the page's picture cannot say.
 		await test.info().attach('dialogs', { body: await dialogsOn(page), contentType: 'text/plain' });
@@ -107,7 +107,7 @@ async function askToAdd(page: Page, path: string): Promise<Response> {
 	}
 	const segments = relative(MEDIA, path).split(sep).filter(Boolean);
 	for (const segment of segments) {
-		await picker.getByRole('button', { name: `Open ${segment}`, exact: true }).click();
+		await picker.getByRole('button', { name: segment, exact: true }).click();
 	}
 	const answered = page.waitForResponse(
 		(response) =>
@@ -222,11 +222,13 @@ test('a folder is added by clicking, and there is nothing left to type a path in
 	await expect(form.getByRole('textbox')).toHaveCount(0);
 	await expect(page.getByPlaceholder('/media/videos')).toHaveCount(0);
 
-	// A click points at a folder without going inside it, as a file dialog does.
-	await page.getByRole('button', { name: MEDIA_NAME, exact: true }).dblclick();
-	const pointed = page.getByRole('button', { name: folder, exact: true });
-	await pointed.click();
-	await expect(pointed).toHaveAttribute('aria-pressed', 'true');
+	// One press goes inside a folder, and the folder the picker stands in is the one added.
+	await form.getByRole('button', { name: MEDIA_NAME, exact: true }).click();
+	// The keyboard stays in the list, on its first row, and never lands on the sheet around it.
+	await expect(form.getByRole('button', { name: 'Back', exact: true })).toBeFocused();
+	await form.locator('ul.entries').getByRole('button', { name: folder, exact: true }).click();
+	const trail = form.getByRole('navigation', { name: 'Folder location' });
+	await expect(trail.locator('[aria-current="true"]')).toHaveText(folder);
 	await page.getByRole('button', { name: 'Add folder' }).click();
 
 	await reachRoot(page, folder);

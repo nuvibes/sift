@@ -32,12 +32,12 @@
 	/* A refusal is about one folder: it goes when the picker stands somewhere else. */
 	let refused = $state<{ at: string | undefined; said: string } | undefined>(undefined);
 	const addError = $derived(
-		refused && picker.target?.path === refused.at ? refused.said : undefined
+		refused && picker.selected?.path === refused.at ? refused.said : undefined
 	);
 
 	/* What the press would add, by its name: on a phone the open folder's name is not beside it. */
 	const adds = $derived(
-		phoneWidth.yes && picker.target ? `Add \u201c${picker.target.name}\u201d` : 'Add folder'
+		phoneWidth.yes && picker.selected ? `Add \u201c${picker.selected.name}\u201d` : 'Add folder'
 	);
 
 	/* A folder just opened is read from its first row. */
@@ -58,7 +58,7 @@
 	function add(event: SubmitEvent) {
 		event.preventDefault();
 		// The picker stands in a pressed folder only once it has opened: until then, the one above.
-		const chosen = picker.target;
+		const chosen = picker.selected;
 		if (picker.loading || !chosen) return;
 		void addPath(chosen.path, picker.scope === 'machine');
 	}
@@ -74,7 +74,7 @@
 		const refusal = await library.addRoot(path);
 		if (refusal) {
 			// Under the picker, not in a toast that slides away.
-			refused = { at: picker.target?.path, said: refusal };
+			refused = { at: picker.selected?.path, said: refusal };
 			return;
 		}
 		addOpen = false;
@@ -119,8 +119,8 @@
 						describedBy={addError ? 'picker-help picker-error' : 'picker-help'}
 					/>
 					<p class="help" id="picker-help">
-						Press the folder whose photos and videos you want in Sift, or open a folder to choose
-						one inside it. Sift imports the files and leaves them where they are.
+						Press folders until you're in the one whose photos and videos you want in Sift. Sift
+						imports the files and leaves them where they are.
 					</p>
 					{#if addError}
 						<Problem id="picker-error" message={addError} />
@@ -131,7 +131,7 @@
 					Only where the folder cannot be written, and only as a fact: there is no switch to
 					turn on.
 				-->
-				{#if picker.selected && !picker.highlighted && !picker.writable}
+				{#if picker.selected && !picker.writable}
 					<p class="quiet">
 						{picker.readOnlyMount
 							? "This folder is read-only for Sift. Sift can show everything in the folder, but can't delete, rename or move anything there."
@@ -146,13 +146,13 @@
 			<Hint
 				onlyWhy
 				heading={adds}
-				sentence={picker.target || picker.loading ? '' : GREYED.noFolder}
+				sentence={picker.selected || picker.loading ? '' : GREYED.noFolder}
 			>
 				<Button
 					type="submit"
 					tone="primary"
 					icon="add"
-					disabled={library.busy || picker.loading || !picker.target}
+					disabled={library.busy || picker.loading || !picker.selected}
 				>
 					<span class="adds">{adds}</span>
 				</Button>
