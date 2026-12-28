@@ -258,3 +258,26 @@ async def test_a_run_of_many_jobs_ends_once_with_its_last(
         ends.append(told())
 
     assert ends == [False, False, True]
+
+
+async def test_a_count_and_its_bar_are_written_together_and_no_more_often_than_a_bar(
+    job_queue: JobQueue,
+) -> None:
+    """The words beside a bar say the bar's own number, so a step too soon for one writes neither."""
+    noop_handler("probe")
+    await job_queue.enqueue("probe", {})
+    job = await job_queue.claim("worker")
+    assert job is not None
+    context = JobContext(job=job, worker_id="worker", queue=job_queue)
+
+    async def row() -> tuple[float, str | None]:
+        held = await job_queue.get(job.id)
+        assert held is not None
+        return held.progress, held.note
+
+    await context.report_progress(0.25, "Read 1 of 4 files.")
+    await context.report_progress(0.5, "Read 2 of 4 files.")
+    assert await row() == (0.25, "Read 1 of 4 files.") and context.noted == "Read 1 of 4 files."
+
+    await context.report_progress(1.0)
+    assert await row() == (1.0, "Read 1 of 4 files."), "a bar alone leaves the words"

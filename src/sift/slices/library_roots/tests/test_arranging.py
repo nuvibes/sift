@@ -775,6 +775,20 @@ async def test_a_folder_still_held_after_the_wait_is_refused_with_what_to_do(
     assert len(tries) > 1
 
 
+async def test_a_wait_called_off_between_two_tries_makes_no_more() -> None:
+    """Whoever waits is asked again after each pause, so a cancel is not kept waiting for a try."""
+    tries: list[int] = []
+    asked = iter([True, False])
+
+    async def still_held() -> bool:
+        tries.append(1)
+        return False
+
+    done = await library_write.until_free(still_held, seconds=60.0, going_on=lambda: next(asked))
+
+    assert (done, len(tries)) == (False, 1)
+
+
 async def test_a_move_refused_for_another_reason_is_not_tried_again(
     managed_root: Root, monkeypatch: pytest.MonkeyPatch
 ) -> None:
