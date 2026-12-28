@@ -24,6 +24,7 @@ from sift.kernel.jobs import (
     WorkerPool,
 )
 from sift.kernel.jobs.failure_words import in_plain_words
+from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 from sift.slices.library_roots import jobs, walking
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import VIDEO_SECONDS, RecordingReindexer, draw
@@ -181,6 +182,33 @@ async def test_a_press_while_the_scan_only_waits_asks_for_none(
     press = await context_for(jobs.LIBRARY_SCAN, {})
     waiting = await job_queue.enqueue(jobs.SCAN, {"root_id": root.id})
 
+    await jobs.scan_everything(press)
+
+    assert [one.id for one in await _scans(job_queue, JobState.QUEUED)] == [waiting]
+    assert await _note(job_queue, press) == "Started scanning 0 of 1 folders."
+
+
+async def test_a_press_starts_a_scan_that_was_held_to_quiet_hours(
+    root: Root, job_queue: JobQueue, capabilities: SystemCapabilities, handlers: None
+) -> None:
+    waiting = await job_queue.enqueue(jobs.SCAN, {"root_id": root.id}, at=AT_QUIET, priority=90)
+    asked = await job_queue.enqueue(jobs.LIBRARY_SCAN, {}, requested_by="someone")
+    pressed = await job_queue.claim("a worker")
+    assert pressed is not None and pressed.id == asked
+    press = JobContext(
+        job=pressed, worker_id="a worker", queue=job_queue, capabilities=capabilities
+    )
+
+    await jobs.scan_everything(press)
+
+    (scan_of_it,) = await _scans(job_queue, JobState.QUEUED)
+    assert (scan_of_it.id, scan_of_it.timing) == (waiting, AT_NOW)
+    assert scan_of_it.priority < 90
+    (count,) = (await job_queue.list(job_type=jobs.SCAN_COUNT)).jobs
+    assert (count.payload, count.timing) == ({"scan_id": waiting}, AT_NOW)
+    assert await _note(job_queue, press) == "Started scanning 1 of 1 folders."
+
+    # Starting already, a press after that leaves it as it is.
     await jobs.scan_everything(press)
 
     assert [one.id for one in await _scans(job_queue, JobState.QUEUED)] == [waiting]

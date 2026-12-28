@@ -402,7 +402,8 @@ async def scan_everything(context: JobContext) -> None:
     The roots are read here, now, so a folder added since the screen loaded is not missed. The parts
     are separate jobs so a dozen folders walk side by side and one cancel stops them all. A folder
     whose scan waits is skipped (`is_live`, not `dedupe` alone, which would claim another pass's
-    row): that scan will list every file. One being walked is scanned once more after it, as files
+    row): that scan will list every file, and a press for now has it start now, where it was held to
+    quiet hours. One being walked is scanned once more after it, as files
     added since it was listed are in no scan; the note says how many of each.
     """
     roots = await context.library.roots()
@@ -417,6 +418,11 @@ async def scan_everything(context: JobContext) -> None:
         if walker is not None:
             again.append(root.id)
         if await context.queue.is_live(SCAN, shape, besides=walker):
+            if context.job.timing == AT_NOW:
+                held = await context.queue.bring_forward(SCAN, shape, priority=context.hands_out_at)
+                if held is not None and walker is None:
+                    await count_ahead(context.queue, held, shape, at=AT_NOW)
+                    handed += 1
             continue
         # The parts are as urgent as what this pass hands out, so a press is not first in name only.
         # Deduped as well, for two passes that both found nothing waiting.

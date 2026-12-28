@@ -744,6 +744,24 @@ class Enqueuing(QueueCore):
             log.info("job.retimed", job_id=job_id, run_after=run_after)
         return bool(rows)
 
+    async def bring_forward(
+        self, job_type: str, payload: Mapping[str, Any], *, priority: int
+    ) -> str | None:
+        """Run a waiting job now, at this urgency or its own if that is more urgent, as a press that
+        collapses onto it does. Its id; None where none waits, or it was to run now already."""
+        serialized = json.dumps(dict(payload))
+        async with self._writing() as connection:
+            waiting = list(await connection.execute_fetchall(_PENDING_LIKE, (job_type, serialized)))
+            if not waiting or (waiting[0]["timing"] == AT_NOW and waiting[0]["run_after"] is None):
+                return None
+            job_id, now = str(waiting[0]["id"]), self._now()
+            if int(waiting[0]["priority"]) > priority:
+                await connection.execute(_RAISE_PRIORITY, (priority, now, job_id))
+            await connection.execute(_RUN_NOW, (now, job_id))
+        log.info("job.brought_forward", job_type=job_type, job_id=job_id)
+        self._work_arrived([arrival_of(job_type, job_id, AT_NOW, None, serialized)])
+        return job_id
+
     async def end_wait(self, job_id: str) -> bool:
         """What a held job waited for has ended: it may be claimed again. False if it is not
         waiting for a moment."""
