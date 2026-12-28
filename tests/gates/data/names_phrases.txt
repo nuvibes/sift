@@ -99,6 +99,7 @@ Delete Box One
 Delete Friends
 Delete Holiday
 Deleted Holidays
+Deleting Holidays
 Deleting Photo Sets
 Descriptions Smart Search
 Direction Inbound

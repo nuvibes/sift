@@ -20,7 +20,8 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore, Root
 from sift.kernel.db import Database, Row
 from sift.kernel.jobs import JobContext
-from sift.slices.delete.service import Deleter, InsideAnArchive
+from sift.slices.delete.refusals import InsideAnArchive
+from sift.slices.delete.service import Deleter
 from sift.slices.library_roots import jobs
 from sift.slices.library_roots.service import REMOVED_FROM_SIFT, LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer

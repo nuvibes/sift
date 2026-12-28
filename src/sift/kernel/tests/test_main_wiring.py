@@ -54,7 +54,7 @@ from sift.slices import (
     vault,
     watermarks,
 )
-from sift.slices.delete.service import IN_USE, NOT_DELETED
+from sift.slices.delete.refusals import IN_USE, NOT_DELETED
 from sift.slices.importing.jobs import ARRIVED
 from sift.slices.player import service as player_service
 from sift.wiring import (

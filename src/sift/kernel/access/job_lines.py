@@ -11,7 +11,7 @@ Hidden held it. A count of files a delete was about keeps how many of them each 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
@@ -52,14 +52,28 @@ _THING_NAMED_WHEN_DELETED = {
 }
 
 
+#: The folder each of these files was deleted with, off the same line.
+_FOLDER_NAMED_WHEN_DELETED = (
+    "SELECT s.subject_id AS file, d.object_id AS id, d.object_name AS name"
+    " FROM workbench_decision_subjects s"
+    " JOIN workbench_decisions d ON d.id = s.decision_id AND d.verb = 'deleted'"
+    " WHERE s.kind = 'asset' AND d.object_kind = 'folder' AND d.object_name IS NOT NULL"
+    " AND s.subject_id IN (?*)"
+)
+#: Where a kept folder's `files` sit in its run.
+_FILES_AT: Final = 3
+
+
 @dataclass(frozen=True, slots=True)
 class Kept:
     """A file, a folder, a Photo Set, a person, a Site or a tag in a task's line; `otherwise` is
-    said where it may not be named."""
+    said where it may not be named. `files` are some of a folder's, for a task that deletes it: the
+    History line of each names the folder it went with."""
 
     kind: str
     id: str
     otherwise: str
+    files: Sequence[str] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,7 +122,7 @@ def _stored(one: Run) -> str | list[Any]:
     if isinstance(one, str):
         return one
     if isinstance(one, Kept):
-        return [one.kind, one.id, one.otherwise]
+        return [one.kind, one.id, one.otherwise, *([list(one.files)] if one.files else [])]
     return [_COUNTED, one.count, one.one, one.many, dict(one.held), list(one.ids)]
 
 
@@ -164,6 +178,7 @@ async def lines_for(
         return {}
     things = [one for each in held.values() for one in _things(each)]
     named, held_now = await _named(database, access, viewer, things)
+    named = {**await _folders_when_deleted(database, viewer, held.values()), **named}
     shut = None if viewer.show_hidden else viewer.id
     return {key: _row(each, named, held_now, shut) for key, each in held.items()}
 
@@ -305,6 +320,32 @@ async def _things_when_deleted(
             told = await gone_things_told(database, viewer, kind, gone)
             named |= await _when_deleted(database, kind, statement, told)
     return named
+
+
+async def _folders_when_deleted(
+    database: Database, viewer: Viewer, rows: Iterable[Mapping[str, Any]]
+) -> dict[tuple[str, str], Piece]:
+    """What each folder a task deleted was called, for an admin. While Hidden is locked, not one
+    whose files were all in it: a folder in Hidden holds no other."""
+    asked: dict[str, str] = {}
+    for each in rows if viewer.is_admin else ():
+        runs = [one for one in _listed(each.get("title")) if isinstance(one, list)]
+        counted = [one for one in runs if one[0] == _COUNTED]
+        if not viewer.show_hidden and any(
+            int(one[4].get(viewer.id, 0)) >= int(one[1]) for one in counted
+        ):
+            continue
+        for one in runs:
+            if one[0] == "folder" and len(one) > _FILES_AT:
+                asked |= {str(file): str(one[1]) for file in one[_FILES_AT]}
+    if not asked:
+        return {}
+    statement, values = in_clause(_FOLDER_NAMED_WHEN_DELETED, sorted(asked))
+    return {
+        ("folder", str(row["id"])): Piece(str(row["name"]).rpartition("/")[2])
+        for row in await database.fetch_all(statement, values)
+        if asked[str(row["file"])] == str(row["id"])
+    }
 
 
 async def _when_deleted(

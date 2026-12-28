@@ -21,10 +21,14 @@ class FolderCleared:
     #: Directories removed from the disk, the folder itself included.
     directories: int
     left_behind: bool
-    #: The files the disk let go, by id.
-    went: tuple[str, ...] = ()
-    #: Those not reached, where the caller stopped the delete between pages.
+    #: The files not reached, where the caller stopped the delete between pages, by id.
     left: tuple[str, ...] = ()
+    #: What kept each file the disk did not let go, by the file's id.
+    kept: Mapping[str, OSError] = field(default_factory=dict)
+    #: The files put in the folder after its delete was asked for, which stay.
+    added: tuple[str, ...] = ()
+    #: The files that are not on the disk as Sift recorded them, which stay.
+    changed: tuple[str, ...] = ()
 
 
 #: Why a file stayed, as a screen groups them.

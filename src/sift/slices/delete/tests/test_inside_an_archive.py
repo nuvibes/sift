@@ -21,12 +21,8 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested
 from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
-from sift.slices.delete.service import (
-    INSIDE_AN_ARCHIVE,
-    INSIDE_AN_ARCHIVE_MANY,
-    Deleter,
-    InsideAnArchive,
-)
+from sift.slices.delete.refusals import INSIDE_AN_ARCHIVE, INSIDE_AN_ARCHIVE_MANY, InsideAnArchive
+from sift.slices.delete.service import Deleter
 from sift.slices.library_roots.service import REMOVED_FROM_SIFT, LibraryService
 
 from .conftest import CORPUS, Library

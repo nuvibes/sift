@@ -14,7 +14,7 @@ from structlog.testing import capture_logs
 from sift.kernel import file_holders
 from sift.kernel.access import Viewer
 from sift.kernel.file_holders import Holder
-from sift.slices.delete import service, unlinking
+from sift.slices.delete import refusals, service, unlinking
 from sift.slices.delete.service import Deleter
 
 from .conftest import Library
@@ -104,9 +104,9 @@ _PLAYER = Holder(77, "player.exe", ours=False)
 @pytest.mark.parametrize(
     ("holders", "one", "many"),
     [
-        (_FFMPEG, service.IN_USE_BY_SIFT, service.IN_USE_BY_SIFT_MANY),
-        ([*_FFMPEG, _PLAYER], service.IN_USE, service.IN_USE_MANY),
-        ([], service.IN_USE, service.IN_USE_MANY),
+        (_FFMPEG, refusals.IN_USE_BY_SIFT, refusals.IN_USE_BY_SIFT_MANY),
+        ([*_FFMPEG, _PLAYER], refusals.IN_USE, refusals.IN_USE_MANY),
+        ([], refusals.IN_USE, refusals.IN_USE_MANY),
     ],
 )
 async def test_the_refusal_blames_another_program_only_where_sift_is_not_what_holds_it(
@@ -127,7 +127,7 @@ async def test_the_refusal_blames_another_program_only_where_sift_is_not_what_ho
     done = await deleter.remove_many([held.asset.id], mode="disk", actor=admin)
 
     assert (done.reason, done.reason_many, done.in_use) == (one, many, 1)
-    assert done.in_use_by_sift is (one == service.IN_USE_BY_SIFT)
+    assert done.in_use_by_sift is (one == refusals.IN_USE_BY_SIFT)
 
 
 async def test_one_file_of_several_that_another_program_holds_keeps_the_count_on_it() -> None:
@@ -147,9 +147,9 @@ async def test_files_of_a_folder_held_by_sift_and_by_another_program_blame_the_o
     ours, theirs, unknown = _held(), _held(), _held()
     ours.__dict__["held_by_sift"], theirs.__dict__["held_by_sift"] = True, False
 
-    assert service.why_kept([ours, unknown])[1] == service.IN_USE_BY_SIFT_MANY
-    assert service.why_kept([ours, theirs])[1] == service.IN_USE_MANY
-    assert service.why_kept([ours, OSError(errno.EIO, "")])[1] == service.NOT_DELETED_MANY
+    assert refusals.why_kept([ours, unknown])[1] == refusals.IN_USE_BY_SIFT_MANY
+    assert refusals.why_kept([ours, theirs])[1] == refusals.IN_USE_MANY
+    assert refusals.why_kept([ours, OSError(errno.EIO, "")])[1] == refusals.NOT_DELETED_MANY
 
 
 async def test_a_refusal_that_is_not_a_held_file_asks_nobody(

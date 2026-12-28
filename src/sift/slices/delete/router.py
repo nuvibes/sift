@@ -31,20 +31,16 @@ from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.delete.folder_task import start as start_folder_task
-from sift.slices.delete.service import (
-    DELETER,
+from sift.slices.delete.refusals import (
     INSIDE_AN_ARCHIVE,
     INSIDE_AN_ARCHIVE_MANY,
-    Deleter,
     DeleteRefused,
-    Mode,
     Moved,
     NotAllowed,
     NotFound,
-    Removal,
-    WhyKept,
     why_kept,
 )
+from sift.slices.delete.service import DELETER, Deleter, Mode, Removal, WhyKept
 from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING, held_of, record
 from sift.slices.delete.task import start as start_task
 from sift.slices.delete.unlinking import held_by_sift, held_open

@@ -24,19 +24,18 @@ from sift.kernel.ids import new_id
 from sift.kernel.ledger import MOST_SUBJECTS
 from sift.kernel.reach import VAULT_LOCKED
 from sift.slices.delete import service, unwritable
-from sift.slices.delete.service import (
+from sift.slices.delete.refusals import (
     IN_USE,
     IN_USE_MANY,
     MOVED_MANY,
     NOT_DELETED,
-    Deleter,
     DeleteRefused,
     Moved,
     NotAllowed,
     NotFound,
     VaultLocked,
-    remove_directory,
 )
+from sift.slices.delete.service import Deleter, remove_directory
 from sift.testing.fixtures import grants_of, hide
 from sift.testing.writes import some_files
 

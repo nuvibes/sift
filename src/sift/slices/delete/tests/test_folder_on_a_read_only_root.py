@@ -9,7 +9,8 @@ import pytest
 
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
-from sift.slices.delete.service import Deleter, DeleteRefused
+from sift.slices.delete.refusals import DeleteRefused
+from sift.slices.delete.service import Deleter
 from sift.slices.delete.tests.conftest import Library
 from sift.testing.fixtures import create_user
 

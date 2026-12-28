@@ -23,7 +23,8 @@ from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
 from sift.slices.delete import service
-from sift.slices.delete.service import Deleter, DeleteRefused
+from sift.slices.delete.refusals import DeleteRefused
+from sift.slices.delete.service import Deleter
 from sift.slices.delete.tests.conftest import Library
 from sift.testing.fixtures import create_user, hide
 

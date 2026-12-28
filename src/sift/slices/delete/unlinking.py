@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import errno
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Final, Literal
 
@@ -73,8 +73,7 @@ HOLDERS_ASKED: Final = 4
 
 
 async def say_kept(asset_id: str, path: Path, error: OSError, *, ask: bool = True) -> None:
-    """Log a file the disk kept; for one held open, which programs hold it, kept on the error for
-    `held_by_sift`."""
+    """Log a file the disk kept, with a held one's holders, kept on the error for `held_by_sift`."""
     if not held_open(error):
         log.warning("delete.kept_on_disk", asset_id=asset_id, errno=error.errno)
         return
@@ -114,4 +113,29 @@ def held_open(error: OSError) -> bool:
     return getattr(error, "winerror", None) in _HELD_OPEN or error.errno in (
         errno.EBUSY,
         errno.ETXTBSY,
+    )
+
+
+#: A location keeps its age in whole seconds; the scan compares nanoseconds.
+NANOSECONDS: Final = 1_000_000_000
+
+
+def not_as_recorded(page: Mapping[str, Sequence[tuple[Location, Path]]]) -> list[str]:
+    """The files of these with a copy whose size or age is not what Sift recorded: another file
+    is at that place now, or the file has been written to since."""
+    return [
+        asset_id for asset_id, pairs in page.items() if any(_changed(one, at) for one, at in pairs)
+    ]
+
+
+def _changed(location: Location, path: Path) -> bool:
+    try:
+        now = path.stat()
+    except OSError:
+        # Not there, or not to be asked: the delete itself says which.
+        return False
+    return (location.size_bytes is not None and now.st_size != location.size_bytes) or (
+        location.mtime is not None
+        # Kept in whole seconds, cut from either number by who wrote it.
+        and location.mtime not in (now.st_mtime_ns // NANOSECONDS, int(now.st_mtime))
     )

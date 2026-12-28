@@ -26,7 +26,8 @@ from sift.kernel.jobs import JobCanceled, JobContext, JobQueue, SystemCapabiliti
 from sift.kernel.paths import PathEscape
 from sift.kernel.tidy import CLEAR_GONE, GoneFiles, LeftoverPlace, Resources, job_of
 from sift.slices.delete import gone
-from sift.slices.delete.service import Deleter, NotAllowed
+from sift.slices.delete.refusals import NotAllowed
+from sift.slices.delete.service import Deleter
 from sift.slices.delete.tests.conftest import Library
 from sift.testing.fixtures import create_user
 

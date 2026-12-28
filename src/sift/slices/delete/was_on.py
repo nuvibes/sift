@@ -1,10 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What a file was on, read before a delete takes its links."""
 
-from typing import Final
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Final, cast
 
 from sift.kernel.access.merging import staying
+from sift.kernel.content import ContentStore
+from sift.kernel.db import Database
 from sift.kernel.sql_splice import splice
+from sift.kernel.vocabulary import Subject, SubjectKind
 
 #: Everything a file was on, read before the link rows cascade away with it. `UNION` names a Site
 #: once; the rank column keeps the file's own order and decides which seven are kept. Each arm
@@ -48,3 +56,52 @@ SELECT link.asset_id AS asset_id, s.id AS id, s.name AS name
  CROSS JOIN song_files link ON link.asset_id = gone.id
   JOIN songs s ON s.id = link.song_id
 """
+
+
+#: Which list of a delete's payload each kind of thing a file was on goes in.
+_LISTED: Final = {"person": "people", "tag": "tags", "site": "sites", "collection": "collections"}
+
+
+@dataclass(frozen=True, slots=True)
+class WasOn:
+    """Everything a file was, read before it goes: what it was on and the facts Insights adds up."""
+
+    on: dict[str, list[Subject]]
+    facts: dict[str, dict[str, object]]
+
+
+async def read_was_on(database: Database, content: ContentStore, asset_ids: Sequence[str]) -> WasOn:
+    """What each file is on and what it was (`WasOn`), read before anything is removed, since every
+    link row cascades away. One statement for the whole selection.
+    """
+    wanted = json.dumps(list(asset_ids))
+    found: dict[str, list[Subject]] = {}
+    for row in await database.fetch_all(WAS_ON, (wanted,)):
+        found.setdefault(str(row["asset_id"]), []).append(
+            Subject(
+                kind=cast("SubjectKind", str(row["kind"])),
+                id=str(row["id"]),
+                name=str(row["name"]),
+            )
+        )
+    songs = {
+        str(row["asset_id"]): {"id": str(row["id"]), "name": str(row["name"])}
+        for row in await database.fetch_all(SONG_OF, (wanted,))
+    }
+    facts: dict[str, dict[str, object]] = {}
+    for asset_id in asset_ids:
+        asset = await content.get(asset_id)
+        if asset is None:  # pragma: no cover (just read by each caller; a concurrent delete)
+            continue
+        lists: dict[str, list[dict[str, str | None]]] = {}
+        for one in found.get(asset_id, []):
+            lists.setdefault(_LISTED[one.kind], []).append({"id": one.id, "name": one.name})
+        facts[asset_id] = {
+            "size": asset.size_bytes,
+            "kind": asset.media_type,
+            "arrived": asset.added_at,
+            "length_ms": asset.duration_ms,
+            "song": songs.get(asset_id),
+            **lists,
+        }
+    return WasOn(found, facts)

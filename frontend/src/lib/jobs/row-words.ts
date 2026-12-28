@@ -28,6 +28,13 @@ export function whyOf(job: Job): string | null {
 	return job.reason ?? job.error ?? null;
 }
 
+/** Whether a row says its note. A canceled one only where the task wrote it as it ended, how far it
+ * had got: any other note on it is of the moment it was canceled in. */
+function saysItsNote(job: Job): boolean {
+	if (job.state === 'canceled') return Boolean(job.names?.note.length);
+	return job.state === 'running' || job.state === 'done';
+}
+
 /** The second line: what is being done, a running or done job's note, and on a folded row what is
  * under it, a middle dot between. A row that is Done no longer says what it was doing. */
 export function doingOf(job: Job, steps: string | null): string | null {
@@ -36,14 +43,14 @@ export function doingOf(job: Job, steps: string | null): string | null {
 			? null
 			: job.name
 		: (job.steps?.subject ?? null);
-	const note = job.state === 'running' || job.state === 'done' ? job.note : null;
+	const note = saysItsNote(job) ? job.note : null;
 	const said = [doing, note, steps].filter((one): one is string => Boolean(one));
 	return said.length > 0 ? said.join(' \u00b7 ') : null;
 }
 
 /** The second line with its note as pieces, where the note names a file or a folder to link. */
 export function doingPieces(job: Job, steps: string | null): readonly HistoryPiece[] {
-	const note = job.state === 'running' || job.state === 'done' ? (job.names?.note ?? []) : [];
+	const note = saysItsNote(job) ? (job.names?.note ?? []) : [];
 	if (note.length === 0) return [];
 	const before = doingOf({ ...job, note: null }, null);
 	return [

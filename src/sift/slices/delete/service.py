@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import errno
 import json
 import os
 import stat
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
-from typing import Final, Literal, cast
+from typing import Final, Literal
 
 from sift.kernel import lanes
 from sift.kernel.access import ObjectType, Repository, Viewer
@@ -50,11 +50,10 @@ from sift.kernel.reach import (
     OUT_OF_REACH_MANY,
     VAULT_LOCKED,
     VAULT_LOCKED_MANY,
-    ConcealedByVault,
     conceals,
 )
 from sift.kernel.seams import PlaybackCacheSeam, RemovedMembersSeam
-from sift.kernel.vocabulary import Subject, SubjectKind
+from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 from sift.slices.delete.outcome import (
     FolderCleared as FolderCleared,
@@ -68,20 +67,34 @@ from sift.slices.delete.outcome import (
 from sift.slices.delete.outcome import (
     _Tally as _Tally,
 )
+from sift.slices.delete.refusals import (
+    INSIDE_AN_ARCHIVE,
+    MOVED,
+    MOVED_MANY,
+    DeleteRefused,
+    InsideAnArchive,
+    Moved,
+    NotAllowed,
+    NotFound,
+    VaultLocked,
+    said_of_many,
+    why_kept,
+)
 from sift.slices.delete.unlinking import (
+    NANOSECONDS,
     PAGE_FILES,
     PAGE_FIRST,
     PAGE_MOST,
     WRITE_TARGET_MS,
     Unlinked,
     deletes_at_once,
-    held_by_sift,
     held_open,
+    not_as_recorded,
     say_kept,
     unlink_together,
 )
 from sift.slices.delete.unwritable import refused_for_the_folder
-from sift.slices.delete.was_on import SONG_OF, WAS_ON
+from sift.slices.delete.was_on import WasOn, read_was_on
 
 log = get_logger(__name__)
 
@@ -91,32 +104,6 @@ Mode = Literal["sift", "disk"]
 
 #: How many things a file was on one delete event names: the door's ceiling, less the file.
 MOST_ENTITIES: Final = MOST_SUBJECTS - 1
-
-#: A location keeps its age in whole seconds; the scan compares nanoseconds.
-_NANOSECONDS: Final = 1_000_000_000
-
-#: Which list of a delete's payload each kind of thing a file was on goes in.
-_LISTED: Final = {"person": "people", "tag": "tags", "site": "sites", "collection": "collections"}
-
-
-@dataclass(frozen=True, slots=True)
-class WasOn:
-    """Everything a file was, read before it goes: what it was on and the facts Insights adds up."""
-
-    on: dict[str, list[Subject]]
-    facts: dict[str, dict[str, object]]
-
-
-#: A picture inside an archive is not deleted from disk: Sift does not rewrite an archive, and
-#: the next scan would bring the picture back.
-INSIDE_AN_ARCHIVE: Final = (
-    "That picture is inside a ZIP file, which Sift never changes. Remove the picture from "
-    "Sift instead."
-)
-INSIDE_AN_ARCHIVE_MANY: Final = (
-    "Those pictures are inside a ZIP file, which Sift never changes. Remove the pictures "
-    "from Sift instead."
-)
 
 
 def _inside_archives(
@@ -130,89 +117,9 @@ def _inside_archives(
     ]
 
 
-def _said_of_many(refusal: DeleteRefused) -> str:
-    """A refusal said of a selection; most name no count, an archive's carries its own plural."""
-    return refusal.many if isinstance(refusal, (InsideAnArchive, Moved)) else str(refusal)
-
-
-class DeleteRefused(Exception):
-    """A delete will not be carried out, and the message says why, for the person who pressed it."""
-
-
-class NotFound(DeleteRefused):
-    """There is nothing here to delete: no such asset and an unseen asset answer alike on purpose."""
-
-
-class NotAllowed(DeleteRefused):
-    """The user may see the file but may not do this to it."""
-
-
-class InsideAnArchive(DeleteRefused):
-    """A disk delete of a picture that lives inside an archive: refused, with what works instead."""
-
-    #: The same refusal said of a selection, which only the bulk route has.
-    many = INSIDE_AN_ARCHIVE_MANY
-
-
-class VaultLocked(NotFound, ConcealedByVault):
-    """The one refusal a person is owed the truth about: their own vault is concealing it."""
-
-
-#: A file that is not where Sift last saw it. It is never looked for and deleted somewhere else:
-#: its entry stays, and the next scan finds where it went or that it is gone.
-MOVED: Final = (
-    "That file is no longer where Sift last saw it. If the file was moved, the next scan finds "
-    "its new location."
-)
-MOVED_MANY: Final = (
-    "Those files are no longer where Sift last saw them. If the files were moved, the next scan "
-    "finds their new locations."
-)
-
-
-class Moved(DeleteRefused):
-    """A disk delete of a file that is not at its place, or whose folder is not: the entry stays."""
-
-    many = MOVED_MANY
-
-
 def _unlink(target: Path) -> None:
     """Remove a file; one that is not there raises, as it has moved and is not looked for."""
     os.unlink(target)
-
-
-#: A file another program has open stays, and the selection says so.
-IN_USE: Final = (
-    "Another program has the file open, so Sift couldn't delete the file. Close the file in that "
-    "program, then try again."
-)
-IN_USE_MANY: Final = (
-    "Another program has the files open, so Sift couldn't delete the files. Close the files in "
-    "that program, then try again."
-)
-
-#: The same where the program is Sift: closing another program would change nothing.
-IN_USE_BY_SIFT: Final = (
-    "Sift has the file open, for a task or a player, so Sift couldn't delete the file. Try again "
-    "in a moment."
-)
-IN_USE_BY_SIFT_MANY: Final = (
-    "Sift has the files open, for a task or a player, so Sift couldn't delete the files. "
-    "Try again in a moment."
-)
-
-#: Any other refusal from the disk itself.
-NOT_DELETED: Final = "Sift couldn't delete the file from the disk."
-NOT_DELETED_MANY: Final = "Sift couldn't delete the files from the disk."
-
-
-def why_kept(errors: Sequence[OSError]) -> tuple[str, str]:
-    """What kept these files on the disk, worded for one file and for more than one."""
-    if not all(held_open(error) for error in errors):
-        return NOT_DELETED, NOT_DELETED_MANY
-    if held_by_sift(errors):
-        return IN_USE_BY_SIFT, IN_USE_BY_SIFT_MANY
-    return IN_USE, IN_USE_MANY
 
 
 def _lost_before(copies: Sequence[Location]) -> frozenset[str]:
@@ -221,6 +128,21 @@ def _lost_before(copies: Sequence[Location]) -> frozenset[str]:
     if all(one.status != LocationStatus.PRESENT for one in copies):
         return frozenset()
     return frozenset(one.id for one in copies if one.status == LocationStatus.MISSING)
+
+
+def _asked_for(
+    found: Sequence[tuple[Location, Path]], only: Mapping[str, Sequence[str]] | None
+) -> tuple[dict[str, list[tuple[Location, Path]]], set[str]]:
+    """The copies a folder's delete takes, by file, and the files with one it was not asked for
+    (`only`), which came later and stay."""
+    copies: dict[str, list[tuple[Location, Path]]] = {}
+    added: set[str] = set()
+    for location, path in found:
+        if only is not None and location.id not in only.get(location.asset_id, ()):
+            added.add(location.asset_id)
+            continue
+        copies.setdefault(location.asset_id, []).append((location, path))
+    return copies, added
 
 
 def remove_directory(target: Path) -> bool:
@@ -236,6 +158,10 @@ def remove_directory(target: Path) -> bool:
 
 #: Told how many of the selection are done, and answers whether to go on.
 Progress = Callable[[int], Awaitable[bool]]
+
+#: Told how many of a folder's files were reached and which of the last page went, and answers
+#: whether to go on.
+FolderProgress = Callable[[int, list[str]], Awaitable[bool]]
 
 #: Told the copies about to be unlinked before the first goes, and an empty list once the write
 #: that forgets them has landed, so a stop between the two can be finished later.
@@ -292,7 +218,7 @@ class Deleter:
         # Read while the rows are still there: a name looked up afterwards is nothing at all.
         name = locations[0].filename if locations else None
         # What it was ON, read now for the same reason; every link row goes with the file.
-        was_on = await self._was_on([asset_id])
+        was_on = await read_was_on(self._db, self._content, [asset_id])
 
         if mode == "sift":
             ended = await self._forget(asset_id, locations)
@@ -433,7 +359,7 @@ class Deleter:
         """One page of `carry_out`."""
         places = await self._content.locations_of(page)
         pictures = await self._content.derivatives_of(page)
-        was_on = await self._was_on(page)
+        was_on = await read_was_on(self._db, self._content, page)
         forgetting: list[Location] = []
         on_disk: dict[str, list[tuple[Location, Path]]] = {}
         lost: set[str] = set()
@@ -486,7 +412,7 @@ class Deleter:
             tally.refused(MOVED, MOVED_MANY, found[0].asset_id, "moved")
         except DeleteRefused as no:
             # Such a refusal names no count, so it is true of thirty files.
-            tally.refused(str(no), _said_of_many(no), found[0].asset_id)
+            tally.refused(str(no), said_of_many(no), found[0].asset_id)
         else:
             return there, absent, before
         return None
@@ -586,12 +512,28 @@ class Deleter:
         # History reads again on this, as it does for `_record_deletions`.
         announce(EVERY_ADMIN, About.LIBRARY)
 
-    async def files_in_folder(self, folder_id: str, *, actor: Viewer) -> list[str]:
-        """The files a delete of this folder would take, or the refusal `remove_folder` would
-        give for the folder, for one inside it, or for a file this admin may not see."""
+    async def files_in_folder(self, folder_id: str, *, actor: Viewer) -> dict[str, list[str]]:
+        """The files a delete of this folder would take, each with its copies there, or the refusal
+        `remove_folder` would give for the folder, for one inside it, or for a file this admin may
+        not see."""
         directories = await self._directories_of(await self._folder_to_delete(folder_id, actor))
-        found = await self._locations_under(directories, actor=actor)
-        return list(dict.fromkeys(one.asset_id for one in found))
+        copies: dict[str, list[str]] = {}
+        for one in await self._locations_under(directories, actor=actor):
+            copies.setdefault(one.asset_id, []).append(one.id)
+        return copies
+
+    async def folder_is_gone(self, folder_id: str) -> bool:
+        """Whether Sift has no such folder any more, where `NotFound` may be one not shown."""
+        return await self._library.get_folder(folder_id) is None
+
+    async def gone_from(self, files: Mapping[str, Sequence[str]]) -> list[str]:
+        """The files of these with none of the copies given any more."""
+        places = await self._content.locations_of(list(files))
+        return [
+            asset_id
+            for asset_id, copies in files.items()
+            if not {one.id for one in places.get(asset_id, [])}.intersection(copies)
+        ]
 
     async def _folder_to_delete(self, folder_id: str, actor: Viewer) -> FolderRow:
         # Seen before allowed, as in `remove`.
@@ -611,57 +553,90 @@ class Deleter:
             )
         return folder
 
-    async def remove_folder(
-        self, folder_id: str, *, actor: Viewer, progress: Progress | None = None
-    ) -> FolderCleared:
+    async def remove_folder(self, folder_id: str, *, actor: Viewer) -> FolderCleared:
         """Delete a folder from the disk: every file Sift indexed under it, then the directories.
 
         Refused for a library folder, for a file under it the user cannot see, and for a folder Sift
         may not change, before anything goes. Files Sift does not index stay, and `left_behind` says
-        so. `progress` is told how many files were reached, and may stop it between pages: the
-        folder then stays with the files not reached, and the same call later finishes it.
+        so.
         """
+        cleared = await self.clear_folder(folder_id, actor=actor)
+        if cleared.kept:
+            # Every file the disk let go has gone and is recorded; the folder stays for the rest.
+            one, many = why_kept(list(cleared.kept.values()))
+            raise DeleteRefused(one if len(cleared.kept) == 1 else many)
+        return cleared
+
+    async def clear_folder(
+        self,
+        folder_id: str,
+        *,
+        actor: Viewer,
+        only: Mapping[str, Sequence[str]] | None = None,
+        resumed: bool = False,
+        starting: Callable[[list[str]], Awaitable[None]] | None = None,
+        progress: FolderProgress | None = None,
+    ) -> FolderCleared:
+        """`remove_folder`, with the files the disk kept told rather than raised.
+
+        `only` is what was in the folder when its delete was asked for, each file with its copies: a
+        copy it does not name came later and stays, and so does one whose file on the disk is not
+        the one Sift recorded. `starting` is told each page before its first file goes; `progress`
+        how many files were reached and which of the page went, and it may stop the delete between
+        pages: the folder then stays with the files not reached, and the same call later finishes
+        it, `resumed` where files went before."""
         folder = await self._folder_to_delete(folder_id, actor)
         directories = await self._directories_of(folder)
-        wanted = await self._files_under(directories, actor=actor)
-
-        copies: dict[str, list[tuple[Location, Path]]] = {}
-        for location, path in wanted:
-            copies.setdefault(location.asset_id, []).append((location, path))
+        copies, added = _asked_for(await self._files_under(directories, actor=actor), only)
         within = Object(kind="folder", id=folder.id, name=folder.rel_path or folder.name)
         pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=WRITE_TARGET_MS)
         files = sorted(copies)
         ended = 0
-        kept: list[OSError] = []
+        kept: dict[str, OSError] = {}
+        changed: list[str] = []
         went: list[str] = []
         for start in range(0, len(files), PAGE_FILES):
             page = {asset_id: copies[asset_id] for asset_id in files[start : start + PAGE_FILES]}
-            count, stayed = await self._folder_page(page, within=within, actor=actor, pacer=pacer)
-            ended += count
-            kept.extend(stayed.values())
-            went.extend(one for one in page if one not in stayed)
             reached = start + len(page)
-            if progress is not None and not await progress(reached) and reached < len(files):
+            if only is not None:
+                others = await asyncio.to_thread(not_as_recorded, page)
+                changed.extend(others)
+                page = {one: pairs for one, pairs in page.items() if one not in others}
+            gone: list[str] = []
+            if page:
+                if starting is not None:
+                    await starting(list(page))
+                count, stayed = await self._folder_page(
+                    page, within=within, actor=actor, pacer=pacer
+                )
+                ended += count
+                kept.update(stayed)
+                gone = [one for one in page if one not in stayed]
+                went.extend(gone)
+            if progress is not None and not await progress(reached, gone) and reached < len(files):
                 log.info("delete.folder_stopped", folder_id=folder_id, reached=reached)
                 return FolderCleared(
                     files=sum(len(copies[one]) for one in went),
                     directories=0,
                     left_behind=True,
-                    went=tuple(went),
                     left=tuple(files[reached:]),
+                    kept=kept,
+                    added=tuple(sorted(added)),
+                    changed=tuple(changed),
                 )
 
-        removed = await self._remove_directories(directories)
-        await self._record_folder_deleted(actor, folder, ended)
-        if kept:
-            # Every file the disk let go has gone and is recorded; the folder stays for the rest.
-            one, many = why_kept(kept)
-            raise DeleteRefused(one if len(kept) == 1 else many)
+        # A drive that has gone away answers as an empty one would: its folders are not removed.
+        there = await asyncio.to_thread(directories[-1][1].parent.is_dir)
+        removed = await self._remove_directories(directories) if there else 0
+        if not resumed:
+            await self._record_folder_deleted(actor, folder, ended)
         cleared = FolderCleared(
-            files=len(wanted),
+            files=sum(len(copies[one]) for one in went),
             directories=removed,
             left_behind=removed < len(directories),
-            went=tuple(went),
+            kept=kept,
+            added=tuple(sorted(added)),
+            changed=tuple(changed),
         )
         log.info(
             "delete.folder",
@@ -682,15 +657,19 @@ class Deleter:
     ) -> tuple[int, dict[str, OSError]]:
         """One page of a folder's files, off the disk and then forgotten and recorded as `_page`
         does, `within` the folder: how many files ended, and what kept each file the disk kept. A
-        file that is not there went."""
+        file that is not there went, unless its library folder is not there either."""
         places = {asset_id: [one for one, _ in pairs] for asset_id, pairs in page.items()}
         # Read while the rows are still there.
         pictures = await self._content.derivatives_of(list(page))
-        was_on = await self._was_on(list(page))
+        was_on = await read_was_on(self._db, self._content, list(page))
         lost = {one: await self._content.lost_beside(one, here) for one, here in places.items()}
         resolved = [pair for pairs in page.values() for pair in pairs]
         said = await unlink_together(resolved, self._at_once_for(resolved), _unlink)
         kept = {one.asset_id: error for one, _, error in said if error is not None}
+        missing = [one for one, what, _ in said if what == "missing"]
+        if missing and not await self._root_answers(missing[0]):
+            away = FileNotFoundError(errno.ENOENT, "the library folder is not there")
+            kept.update(dict.fromkeys((one.asset_id for one in missing), away))
         going = [
             one
             for asset_id, here in places.items()
@@ -707,6 +686,11 @@ class Deleter:
         )
         ended = await self._forget_paced(going, pictures, recorded=recorded, pacer=pacer)
         return ended, kept
+
+    async def _root_answers(self, location: Location) -> bool:
+        """Whether the library folder this copy is in is there now."""
+        root = await self._library.get_root(location.root_id)
+        return root is not None and await asyncio.to_thread(Path(root.abs_path).is_dir)
 
     async def _record_folder_deleted(self, actor: Viewer, folder: FolderRow, ended: int) -> None:
         """The line of a folder no ended file's line names: it was empty, or its files are kept
@@ -838,7 +822,7 @@ class Deleter:
                     # A member carries its archive's age, so only its own size keys it.
                     mtime_ns=0
                     if location.inside_an_archive
-                    else (location.mtime or 0) * _NANOSECONDS,
+                    else (location.mtime or 0) * NANOSECONDS,
                     identity=identities[location.asset_id],
                     asset_id=location.asset_id,
                 )
@@ -903,42 +887,6 @@ class Deleter:
             asset_removed=removed_asset,
         )
         return removed_asset
-
-    async def _was_on(self, asset_ids: Sequence[str]) -> WasOn:
-        """What each file is on and what it was (`WasOn`), read before anything is removed, since every
-        link row cascades away. One statement for the whole selection.
-        """
-        wanted = json.dumps(list(asset_ids))
-        found: dict[str, list[Subject]] = {}
-        for row in await self._db.fetch_all(WAS_ON, (wanted,)):
-            found.setdefault(str(row["asset_id"]), []).append(
-                Subject(
-                    kind=cast("SubjectKind", str(row["kind"])),
-                    id=str(row["id"]),
-                    name=str(row["name"]),
-                )
-            )
-        songs = {
-            str(row["asset_id"]): {"id": str(row["id"]), "name": str(row["name"])}
-            for row in await self._db.fetch_all(SONG_OF, (wanted,))
-        }
-        facts: dict[str, dict[str, object]] = {}
-        for asset_id in asset_ids:
-            asset = await self._content.get(asset_id)
-            if asset is None:  # pragma: no cover (just read by each caller; a concurrent delete)
-                continue
-            lists: dict[str, list[dict[str, str | None]]] = {}
-            for one in found.get(asset_id, []):
-                lists.setdefault(_LISTED[one.kind], []).append({"id": one.id, "name": one.name})
-            facts[asset_id] = {
-                "size": asset.size_bytes,
-                "kind": asset.media_type,
-                "arrived": asset.added_at,
-                "length_ms": asset.duration_ms,
-                "song": songs.get(asset_id),
-                **lists,
-            }
-        return WasOn(found, facts)
 
     async def _record_deletions(
         self,

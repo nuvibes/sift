@@ -31,7 +31,7 @@ from sift.slices import (
     settings_hub,
     workbench,
 )
-from sift.slices.delete.service import IN_USE, NOT_DELETED
+from sift.slices.delete.refusals import IN_USE, NOT_DELETED
 from sift.slices.delete.unlinking import held_open
 from sift.slices.library_roots.jobs import MOST_NAMED_PATHS, naming
 from sift.wiring.built import Storage

@@ -26,8 +26,9 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.workspaces import Workspaces
 from sift.slices.delete import folder_task, service
+from sift.slices.delete.refusals import DeleteRefused
 from sift.slices.delete.router import FolderDeleted, delete_folder
-from sift.slices.delete.service import Deleter, DeleteRefused
+from sift.slices.delete.service import Deleter
 from sift.slices.delete.tests.conftest import Library
 from sift.slices.delete.tests.test_a_delete_in_pages import _filed
 from sift.slices.delete.unlinking import PAGE_FILES
@@ -128,7 +129,7 @@ async def test_the_press_is_answered_with_a_task_that_deletes_the_folder(
     assert await deleter.gone_of(ids) == [], "nothing went while the press waited"
     context = await claimed()
     before = (await lines_for(temp_db, access, admin, {"row": context.job.payload}))["row"]
-    assert text_of(before.title) == f"Delete harbor and the {len(ids)} files in it"
+    assert text_of(before.title) == f"Delete harbor and the {len(ids)} files inside"
 
     await _run(context, deleter, access, forgets)
 

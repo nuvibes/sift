@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from sift.slices.delete import service
+from sift.slices.delete import refusals, service
 from sift.slices.delete.tests import test_api as api
 from sift.slices.delete.tests.test_api import (
     AN_ASSET,
@@ -216,7 +216,7 @@ def test_one_file_another_program_holds_is_refused_in_words_and_its_run_failed(
 
     refused = client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
 
-    assert (refused.status_code, refused.json()["detail"]) == (409, service.IN_USE)
+    assert (refused.status_code, refused.json()["detail"]) == (409, refusals.IN_USE)
     [row] = _rows(client)
     assert (row["state"], row["error"]) == (
         "failed",
