@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { filesSaid } from '$lib/entity/entity-counts';
 	/*
 	 * The grid, which for most people most of the time is Sift: a wall that stays fluid while
 	 * somebody scrolls past thousands of files. Rows are justified (`justify.ts`), the question and
@@ -293,7 +294,6 @@
 		gesture.pressEnd();
 		swapGesture.pressEnd();
 	};
-	const tileClicked = (id: string, event: MouseEvent) => gesture.clicked(id, event);
 
 	/* In swap mode a press picks the tile's file for the swap rather than opening it. The swap's
 	   gesture sees the click first; a Hidden tile is not picked, as the server would leave it out. */
@@ -734,9 +734,10 @@
 								onpointerleave={pressEnd}
 								onpointercancel={pressEnd}
 								onclickcapture={(event) =>
-									swapping ? swapClicked(item, event) : tileClicked(item.id, event)}
+									swapping ? swapClicked(item, event) : gesture.clicked(item.id, event)}
 							>
-								<ContextMenu>
+								<!-- Selects nothing in swap mode, where whatever is selected is offered in the swap. -->
+								<ContextMenu onOpenChange={(open) => open && !swapping && gesture.menuOn(item.id)}>
 									<!-- Every address and every action here names the FILE the tile is a
 										     picture of, which is the row itself on an ordinary wall and the video
 										     a moment was cut from on a wall of moments. See `fileOf`. -->
@@ -775,6 +776,7 @@
 										<VerbMenuItems
 											ids={on}
 											subjectId={fileOf(item)}
+											heading={filesSaid(on.length)}
 											verbs={[
 												...offered(verbs.menu(on, on.length > 1 ? undefined : fileOf(item)), rows),
 												...wallVerbs(rows)

@@ -150,6 +150,15 @@ describe('a Collection on a phone', () => {
 		expect(server.wrote.map(([path]) => path)).toContain('/collections/c1/cover');
 	});
 
+	it('opens the menu on the file as the selection, and says how many it acts on', async () => {
+		await open();
+		await menuOf(1);
+		await settle();
+		expect(document.querySelector('[role="menu"] .menu-heading')?.textContent).toBe('1 file');
+		expect(host.querySelector('[data-tile-id="a1"] .picked')).not.toBeNull();
+		expect(host.querySelector('[data-tile-id="a0"] .picked')).toBeNull();
+	});
+
 	it('takes a file out once the question is answered', async () => {
 		await open();
 		press(await menuOf(2), 'Remove from this Collection');

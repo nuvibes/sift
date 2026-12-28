@@ -209,7 +209,36 @@ async function choose(id: string, label: string) {
 
 const markup = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
+const picks = () =>
+	[...host.querySelectorAll('[data-tile-id]')]
+		.filter((one) => one.querySelector('[data-picked], .picked, [aria-pressed="true"]'))
+		.map((one) => one.getAttribute('data-tile-id'));
+const headed = () => words(document.querySelector('[role="menu"] .menu-heading'));
+
 describe("a tile's menu", () => {
+	it('selects the file it opens on, and says how many it acts on', async () => {
+		await wall();
+		await menuOn(tile('a1').querySelector('.tile')!, 'Hide');
+		expect(picks()).toEqual(['a1']);
+		expect(headed()).toBe('1 file');
+	});
+
+	it('acts on the selection when the file is part of one', async () => {
+		await wall();
+		pick('a0', 'a2');
+		await menuOn(tile('a2').querySelector('.tile')!, 'Hide');
+		expect(picks()).toEqual(['a0', 'a2']);
+		expect(headed()).toBe('2 files');
+	});
+
+	it('leaves a selection the file is no part of for the file alone', async () => {
+		await wall();
+		pick('a0', 'a2');
+		await menuOn(tile('a1').querySelector('.tile')!, 'Hide');
+		expect(picks()).toEqual(['a1']);
+		expect(headed()).toBe('1 file');
+	});
+
 	it('takes the file off the wall when it is hidden, leaving the rest', async () => {
 		await wall();
 		await choose('a1', 'Hide');

@@ -123,3 +123,26 @@ test('tagging is one of the places a file goes, not a row in front of them', asy
 	expect(words.some((word) => word.includes('Add to'))).toBe(true);
 	expect(words.some((word) => word === 'Tag')).toBe(false);
 });
+
+test('a right-click selects the file, and the menu says how many it acts on', async ({ page }) => {
+	await openGrid(page);
+	const picked = page.locator('.tile[aria-pressed="true"]');
+
+	await page.locator('.tile').first().click({ button: 'right' });
+	await expect(menu(page).locator('.menu-heading')).toHaveText('1 file');
+	await expect(picked).toHaveCount(1);
+
+	// The menu goes and the file stays selected, as after any other pick.
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('menu')).toHaveCount(0);
+	await expect(picked).toHaveCount(1);
+
+	await page
+		.locator('.tile')
+		.nth(1)
+		.click({ modifiers: ['ControlOrMeta'] });
+	await expect(picked).toHaveCount(2);
+	await page.locator('.tile').first().click({ button: 'right' });
+	await expect(menu(page).locator('.menu-heading')).toHaveText('2 files');
+	await expect(picked).toHaveCount(2);
+});

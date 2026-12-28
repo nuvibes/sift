@@ -859,13 +859,17 @@
 																<VerbMenuItems
 																	ids={targetIds(item.id)}
 																	subjectId={item.id}
+																	heading={filesSaid(targetIds(item.id).length)}
 																	verbs={[
 																		...ownVerbs(item),
 																		...verbs.menu(targetIds(item.id), item.id)
 																	]}
 																/>
 															{/snippet}
-															<ContextMenu items={tileMenu}>
+															<ContextMenu
+																items={tileMenu}
+																onOpenChange={(open) => open && gesture.menuOn(item.id)}
+															>
 																<Tile
 																	{item}
 																	picked={selection.has(item.id)}

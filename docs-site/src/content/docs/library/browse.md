@@ -105,7 +105,7 @@ A folder you added in [Settings > Folders](/settings/library) has no Move to, Re
 
 ## A file's menu
 
-Right-click a tile, or click the three dots on the file page, to open a file's menu. Some rows appear only on one file, and some only for an admin. The ones that need more than their name:
+Right-click a tile, or click the three dots on the file page, to open a file's menu. A right-click selects the tile, or keeps your selection when the tile is part of it, and the top of the menu says how many files it acts on. Some rows appear only on one file, and some only for an admin. The ones that need more than their name:
 
 - **Show similar**: shows the files that look most like this one, closest first.
 - **Pin**: keeps the file at the top of the wall it's pinned on.

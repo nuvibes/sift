@@ -239,6 +239,22 @@ describe('a wall of files in swap mode', () => {
 		expect(host.querySelector('[aria-pressed="true"]')).toBeNull();
 	});
 
+	it('offers nothing in the swap from a right-click in the mode', async () => {
+		session.viewer = { role: 'admin' } as typeof session.viewer;
+		await grid();
+		swapMode.enter();
+		flushSync();
+		host
+			.querySelector('[data-tile-id] [data-context-menu-trigger]')!
+			.dispatchEvent(
+				new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })
+			);
+		await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+		flushSync();
+		expect(swapMode.picks).toEqual([]);
+		expect(host.querySelector('[aria-pressed="true"]')).toBeNull();
+	});
+
 	it('draws no swap mark and picks nothing while the mode is off', async () => {
 		session.viewer = { role: 'admin' } as typeof session.viewer;
 		await grid();
