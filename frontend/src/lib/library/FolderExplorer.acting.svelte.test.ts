@@ -301,6 +301,23 @@ describe('deleting a folder', () => {
 		);
 	});
 
+	it('says a large folder is being deleted, and where the task is', async () => {
+		serving({
+			'DELETE /folders/inner-1': () =>
+				json({ files: 6000, directories: 0, left_behind: false, job_id: 'task-1' })
+		});
+		await open();
+
+		await pressInMenuOf('Holidays', 'Delete');
+		dialogButton('Delete').click();
+		await settle();
+
+		expect(said()).toContain(
+			'Deleting Holidays and the 6,000 files in it. Activity shows the task.'
+		);
+		expect(said()).not.toContain('Deleted Holidays');
+	});
+
 	it("says the server's refusal", async () => {
 		serving({
 			'DELETE /folders/inner-1': () => json({ detail: 'Sift cannot write to that folder.' }, 403)

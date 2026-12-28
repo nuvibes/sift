@@ -586,13 +586,14 @@ class Deleter:
         # History reads again on this, as it does for `_record_deletions`.
         announce(EVERY_ADMIN, About.LIBRARY)
 
-    async def remove_folder(self, folder_id: str, *, actor: Viewer) -> FolderCleared:
-        """Delete a folder from the disk: every file Sift indexed under it, then the directories.
+    async def files_in_folder(self, folder_id: str, *, actor: Viewer) -> list[str]:
+        """The files a delete of this folder would take, or the refusal `remove_folder` would
+        give for the folder, for one inside it, or for a file this admin may not see."""
+        directories = await self._directories_of(await self._folder_to_delete(folder_id, actor))
+        found = await self._locations_under(directories, actor=actor)
+        return list(dict.fromkeys(one.asset_id for one in found))
 
-        Refused for a library folder, for a file under it the user cannot see, and for a folder Sift
-        may not change, before anything goes. Files Sift does not index stay, and `left_behind` says
-        so.
-        """
+    async def _folder_to_delete(self, folder_id: str, actor: Viewer) -> FolderRow:
         # Seen before allowed, as in `remove`.
         if await self._access.get_folder(actor, folder_id) is None:
             raise NotFound("Sift can't find that folder.")
@@ -608,7 +609,19 @@ class Deleter:
                 "out of your library and keep every file, remove the folder in Settings > "
                 "Folders."
             )
+        return folder
 
+    async def remove_folder(
+        self, folder_id: str, *, actor: Viewer, progress: Progress | None = None
+    ) -> FolderCleared:
+        """Delete a folder from the disk: every file Sift indexed under it, then the directories.
+
+        Refused for a library folder, for a file under it the user cannot see, and for a folder Sift
+        may not change, before anything goes. Files Sift does not index stay, and `left_behind` says
+        so. `progress` is told how many files were reached, and may stop it between pages: the
+        folder then stays with the files not reached, and the same call later finishes it.
+        """
+        folder = await self._folder_to_delete(folder_id, actor)
         directories = await self._directories_of(folder)
         wanted = await self._files_under(directories, actor=actor)
 
@@ -620,11 +633,23 @@ class Deleter:
         files = sorted(copies)
         ended = 0
         kept: list[OSError] = []
+        went: list[str] = []
         for start in range(0, len(files), PAGE_FILES):
             page = {asset_id: copies[asset_id] for asset_id in files[start : start + PAGE_FILES]}
-            went, stayed = await self._folder_page(page, within=within, actor=actor, pacer=pacer)
-            ended += went
-            kept.extend(stayed)
+            count, stayed = await self._folder_page(page, within=within, actor=actor, pacer=pacer)
+            ended += count
+            kept.extend(stayed.values())
+            went.extend(one for one in page if one not in stayed)
+            reached = start + len(page)
+            if progress is not None and not await progress(reached) and reached < len(files):
+                log.info("delete.folder_stopped", folder_id=folder_id, reached=reached)
+                return FolderCleared(
+                    files=sum(len(copies[one]) for one in went),
+                    directories=0,
+                    left_behind=True,
+                    went=tuple(went),
+                    left=tuple(files[reached:]),
+                )
 
         removed = await self._remove_directories(directories)
         await self._record_folder_deleted(actor, folder, ended)
@@ -636,6 +661,7 @@ class Deleter:
             files=len(wanted),
             directories=removed,
             left_behind=removed < len(directories),
+            went=tuple(went),
         )
         log.info(
             "delete.folder",
@@ -653,7 +679,7 @@ class Deleter:
         within: Object,
         actor: Viewer,
         pacer: PagePacer,
-    ) -> tuple[int, list[OSError]]:
+    ) -> tuple[int, dict[str, OSError]]:
         """One page of a folder's files, off the disk and then forgotten and recorded as `_page`
         does, `within` the folder: how many files ended, and what kept each file the disk kept. A
         file that is not there went."""
@@ -680,7 +706,7 @@ class Deleter:
             within=within,
         )
         ended = await self._forget_paced(going, pictures, recorded=recorded, pacer=pacer)
-        return ended, list(kept.values())
+        return ended, kept
 
     async def _record_folder_deleted(self, actor: Viewer, folder: FolderRow, ended: int) -> None:
         """The line of a folder no ended file's line names: it was empty, or its files are kept
@@ -739,20 +765,30 @@ class Deleter:
         self, directories: Sequence[tuple[FolderRow, Path]], *, actor: Viewer
     ) -> list[tuple[Location, Path]]:
         """Every file a folder delete removes, resolved and checked before the first one goes."""
-        wanted: list[tuple[Location, Path]] = []
         checked: set[Path] = set()
-        for row, _ in directories:
-            for location in await self._library.locations_in_folder(row.id):
-                if location.inside_an_archive:
-                    # Left with its archive, which Sift does not change; `left_behind` says so.
-                    continue
-                if await self._access.open_asset(actor, location.asset_id) is None:
-                    raise DeleteRefused(
-                        "Something in that folder is in Hidden. Unlock Hidden and try "
-                        "again, so nothing is deleted that you weren't shown."
-                    )
-                wanted.append((location, await self._writable_path(location, checked)))
-        return wanted
+        return [
+            (location, await self._writable_path(location, checked))
+            for location in await self._locations_under(directories, actor=actor)
+        ]
+
+    async def _locations_under(
+        self, directories: Sequence[tuple[FolderRow, Path]], *, actor: Viewer
+    ) -> list[Location]:
+        """The copies under these folders, refused where this admin may not see one. Those inside
+        an archive are left out: Sift does not change the archive, and `left_behind` says so."""
+        found = [
+            location
+            for row, _ in directories
+            for location in await self._library.locations_in_folder(row.id)
+            if not location.inside_an_archive
+        ]
+        standing = await self._access.actionable_of(actor, [one.asset_id for one in found])
+        if standing.refused or standing.concealed:
+            raise DeleteRefused(
+                "Something in that folder is in Hidden. Unlock Hidden and try "
+                "again, so nothing is deleted that you weren't shown."
+            )
+        return found
 
     async def _unreachable(self, actor: Viewer, asset_id: str) -> DeleteRefused:
         """Why this file could not be reached, asked only once the answer is no. Unseen and absent wear

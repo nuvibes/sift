@@ -107,6 +107,12 @@ def build_file_actions(
     delete.register_handlers(
         deleter=deleter, content=store.content, library=store.library, access=store.access
     )
+    delete.register_folder_task(
+        deleter=deleter,
+        access=store.access,
+        # Asked for as a delete ends: the saved filters are built after this.
+        forgets=lambda: wiring.part_of_app(app, wiring.FORGET_GONE),
+    )
 
     # The one thing in Sift that renames or moves a file somebody else put there.
     # A moved archive takes what the scanner remembers of it along.

@@ -708,7 +708,7 @@ async def test_a_folder_holding_something_the_actor_cannot_see_deletes_nothing(
     managed: Library,
     add_file: Any,
     admin: Viewer,
-    monkeypatch: pytest.MonkeyPatch,
+    temp_db: Any,
 ) -> None:
     """Refused before the first file goes, and refused as a whole.
 
@@ -718,11 +718,8 @@ async def test_a_folder_holding_something_the_actor_cannot_see_deletes_nothing(
     """
     folder = await deleter._library.upsert_folder(managed.root.id, "clips")
     added = await add_file(managed, "clips/one.mp4", folder_id=folder.id)
-
-    async def cannot_see(*args: object, **kwargs: object) -> None:
-        return None
-
-    monkeypatch.setattr(deleter._access, "open_asset", cannot_see)
+    await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
+    await hide(temp_db, "asset", added.asset.id, admin.id)
     assert await deleter._library.locations_in_folder(folder.id), (
         "the file has to be recorded IN that folder, or there is nothing for the vault to hide"
     )
@@ -731,7 +728,6 @@ async def test_a_folder_holding_something_the_actor_cannot_see_deletes_nothing(
         await deleter.remove_folder(folder.id, actor=admin)
 
     assert (managed.path / "clips" / "one.mp4").exists(), "nothing may go while something is hidden"
-    assert added.asset.id
 
 
 # --- the vault, which is the one refusal that does not wear the undifferentiated face -----------

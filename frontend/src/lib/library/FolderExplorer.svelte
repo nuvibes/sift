@@ -519,6 +519,14 @@
 			return;
 		}
 		if (said === null) return;
+		if (said.job_id) {
+			// Nothing has gone yet: the tree and the walls follow as the task goes.
+			toasts.show(
+				`Deleting ${folder.name} and the ${said.files.toLocaleString()} files in it. Activity shows the task.`,
+				{ tone: 'info' }
+			);
+			return;
+		}
 		if (said.left_behind) {
 			// A partial run said out loud: the directory stays for what Sift does not index.
 			toasts.show(

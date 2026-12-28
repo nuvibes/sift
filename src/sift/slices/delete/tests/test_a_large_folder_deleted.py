@@ -1,0 +1,324 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A large folder's delete is handed to a task: the press waits for none of its files."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi import HTTPException
+
+import sift.main  # noqa: F401 (every store a file's end clears registers itself)
+from sift.kernel.access import Repository, Role, Viewer
+from sift.kernel.access.job_lines import lines_for
+from sift.kernel.access.sentences_pieces import text_of
+from sift.kernel.content import ContentStore, FolderRow, LibraryStore
+from sift.kernel.db import Database
+from sift.kernel.jobs import (
+    STOP_TO_HAND_BACK,
+    JobCanceled,
+    JobContext,
+    JobFailedPermanently,
+    JobQueue,
+    SystemCapabilities,
+)
+from sift.kernel.jobs.workspaces import Workspaces
+from sift.slices.delete import folder_task, service
+from sift.slices.delete.router import FolderDeleted, delete_folder
+from sift.slices.delete.service import Deleter, DeleteRefused
+from sift.slices.delete.tests.conftest import Library
+from sift.slices.delete.tests.test_a_delete_in_pages import _filed
+from sift.slices.delete.unlinking import PAGE_FILES
+from sift.testing.fixtures import create_user, hide
+
+
+class Forgets:
+    """The saved filters' side: what it was told is gone."""
+
+    def __init__(self) -> None:
+        self.told: list[tuple[str, str, list[str]]] = []
+
+    async def forget_gone(
+        self, kind: Any, thing_id: str, *, name: Any, by: Any, also: Sequence[str] = ()
+    ) -> int:
+        self.told.append((kind, thing_id, list(also)))
+        return 0
+
+
+@pytest.fixture
+async def admin(temp_db: Database) -> Viewer:
+    return await create_user(temp_db, role=Role.ADMIN)
+
+
+@pytest.fixture
+def forgets() -> Forgets:
+    return Forgets()
+
+
+@pytest.fixture
+def claimed(
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    deleter: Deleter,
+    access: Repository,
+    job_queue: JobQueue,
+    forgets: Forgets,
+    tmp_path: Path,
+    clean_handlers: None,
+) -> Callable[[], Any]:
+    """The task waiting in the queue, claimed as a worker claims it."""
+    folder_task.register(deleter=deleter, access=access, forgets=lambda: forgets)
+    capabilities = SystemCapabilities(
+        content=content_store, library=library_store, workspaces=Workspaces(tmp_path / "work")
+    )
+
+    async def claim() -> JobContext:
+        job = await job_queue.claim("worker")
+        assert job is not None and job.type == folder_task.DELETE_FOLDER
+        return JobContext(job=job, worker_id="worker", queue=job_queue, capabilities=capabilities)
+
+    return claim
+
+
+@pytest.fixture
+def press(
+    deleter: Deleter, library_store: LibraryStore, job_queue: JobQueue, forgets: Forgets
+) -> Callable[..., Any]:
+    async def pressed(folder: FolderRow, viewer: Viewer) -> FolderDeleted:
+        return await delete_folder(folder.id, deleter, forgets, library_store, job_queue, viewer)
+
+    return pressed
+
+
+@pytest.fixture
+async def filed(
+    content_store: ContentStore, library_store: LibraryStore, managed: Library
+) -> tuple[FolderRow, list[str]]:
+    """A folder of more files than one page, and than a press waits for."""
+    return await _filed(content_store, library_store, managed, PAGE_FILES + 5)
+
+
+async def _run(context: JobContext, deleter: Deleter, access: Repository, forgets: Forgets) -> None:
+    await folder_task.delete_folder(
+        context, deleter=deleter, access=access, forgets=lambda: forgets
+    )
+
+
+async def test_the_press_is_answered_with_a_task_that_deletes_the_folder(
+    press: Any,
+    claimed: Any,
+    filed: tuple[FolderRow, list[str]],
+    deleter: Deleter,
+    access: Repository,
+    forgets: Forgets,
+    job_queue: JobQueue,
+    managed: Library,
+    admin: Viewer,
+    temp_db: Database,
+) -> None:
+    folder, ids = filed
+
+    said = await press(folder, admin)
+    again = await press(folder, admin)
+
+    assert said.job_id is not None and said.files == len(ids)
+    assert again.job_id == said.job_id, "a second press on the same folder is the same task"
+    assert await deleter.gone_of(ids) == [], "nothing went while the press waited"
+    context = await claimed()
+    before = (await lines_for(temp_db, access, admin, {"row": context.job.payload}))["row"]
+    assert text_of(before.title) == f"Delete harbor and the {len(ids)} files in it"
+
+    await _run(context, deleter, access, forgets)
+
+    assert set(await deleter.gone_of(ids)) == set(ids)
+    assert not (managed.path / "harbor").exists()
+    assert forgets.told == [("folder", folder.id, [])]
+    job = await job_queue.get(said.job_id)
+    assert job is not None
+    assert (job.note, job.progress) == (f"Deleted {len(ids)} files from disk.", 1.0)
+
+
+async def test_a_small_folder_is_deleted_while_the_press_waits(
+    press: Any,
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    managed: Library,
+    admin: Viewer,
+    claimed: Any,
+    job_queue: JobQueue,
+) -> None:
+    folder, _ = await _filed(content_store, library_store, managed, 2)
+
+    said = await press(folder, admin)
+
+    assert (said.job_id, said.files, said.directories) == (None, 2, 1)
+    assert await job_queue.claim("worker") is None
+
+
+@pytest.mark.parametrize("handed_back", [True, False])
+async def test_a_stop_keeps_what_went_and_the_next_run_does_the_rest(
+    handed_back: bool,
+    press: Any,
+    claimed: Any,
+    filed: tuple[FolderRow, list[str]],
+    deleter: Deleter,
+    access: Repository,
+    forgets: Forgets,
+    job_queue: JobQueue,
+    managed: Library,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    folder, ids = filed
+    said = await press(folder, admin)
+    context = await claimed()
+    why = STOP_TO_HAND_BACK if handed_back else "canceled"
+    monkeypatch.setattr(JobContext, "stopping", lambda _self: why)
+
+    if handed_back:
+        with pytest.raises(JobCanceled):
+            await _run(context, deleter, access, forgets)
+    else:
+        await _run(context, deleter, access, forgets)
+
+    assert len(await deleter.gone_of(ids)) == PAGE_FILES
+    assert (managed.path / "harbor").exists()
+    assert forgets.told == [], "a filter that names the folder stays while the folder does"
+    job = await job_queue.get(said.job_id)
+    assert job is not None
+    if not handed_back:
+        assert (
+            job.note == f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files still to do."
+        )
+        return
+    monkeypatch.setattr(JobContext, "stopping", lambda _self: None)
+    rest = JobContext(
+        job=job, worker_id="worker", queue=job_queue, capabilities=context.capabilities
+    )
+
+    await _run(rest, deleter, access, forgets)
+
+    ended = await job_queue.get(said.job_id)
+    assert ended is not None and ended.note == f"Deleted {len(ids)} files from disk."
+    assert not (managed.path / "harbor").exists()
+
+
+async def test_a_file_in_a_locked_hidden_refuses_the_press_and_the_task(
+    press: Any,
+    claimed: Any,
+    filed: tuple[FolderRow, list[str]],
+    deleter: Deleter,
+    access: Repository,
+    forgets: Forgets,
+    admin: Viewer,
+    temp_db: Database,
+) -> None:
+    folder, ids = filed
+    await temp_db.execute("UPDATE users SET pin_hash = 'x' WHERE id = ?", (admin.id,))
+    await press(folder, admin)
+    await hide(temp_db, "asset", ids[0], admin.id)
+
+    with pytest.raises(HTTPException) as refused:
+        await press(folder, admin)
+    with pytest.raises(JobFailedPermanently, match="is in Hidden"):
+        await _run(await claimed(), deleter, access, forgets)
+
+    assert "is in Hidden" in str(refused.value.detail)
+    assert await deleter.gone_of(ids) == []
+
+
+async def test_a_file_held_open_fails_the_row_and_the_folder_stays(
+    press: Any,
+    claimed: Any,
+    filed: tuple[FolderRow, list[str]],
+    deleter: Deleter,
+    access: Repository,
+    forgets: Forgets,
+    managed: Library,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    folder, ids = filed
+    await press(folder, admin)
+    real = service._unlink
+
+    def held(path: Path) -> None:
+        if path.name == "clip03.mp4":
+            raise PermissionError(13, "in use", str(path))
+        real(path)
+
+    monkeypatch.setattr(service, "_unlink", held)
+
+    with pytest.raises(JobFailedPermanently):
+        await _run(await claimed(), deleter, access, forgets)
+
+    assert len(await deleter.gone_of(ids)) == len(ids) - 1
+    assert [one.name for one in (managed.path / "harbor").iterdir()] == ["clip03.mp4"]
+
+
+async def test_a_folder_with_something_else_in_it_stays_and_the_row_says_so(
+    press: Any,
+    claimed: Any,
+    filed: tuple[FolderRow, list[str]],
+    deleter: Deleter,
+    access: Repository,
+    forgets: Forgets,
+    job_queue: JobQueue,
+    managed: Library,
+    admin: Viewer,
+) -> None:
+    folder, _ = filed
+    (managed.path / "harbor" / "notes.txt").write_text("kept", encoding="utf-8")
+    said = await press(folder, admin)
+
+    await _run(await claimed(), deleter, access, forgets)
+
+    job = await job_queue.get(said.job_id)
+    assert job is not None and job.note is not None
+    assert job.note.endswith("because it holds something Sift doesn't index.")
+
+
+@pytest.mark.parametrize("gone", ["folder", "admin"])
+async def test_a_folder_or_an_admin_no_longer_there_ends_the_task_with_a_note(
+    gone: str,
+    press: Any,
+    claimed: Any,
+    filed: tuple[FolderRow, list[str]],
+    deleter: Deleter,
+    access: Repository,
+    forgets: Forgets,
+    job_queue: JobQueue,
+    admin: Viewer,
+    temp_db: Database,
+) -> None:
+    folder, ids = filed
+    said = await press(folder, admin)
+    if gone == "folder":
+        await deleter.remove_folder(folder.id, actor=admin)
+    else:
+        await temp_db.execute("UPDATE users SET role = 'guest' WHERE id = ?", (admin.id,))
+
+    await _run(await claimed(), deleter, access, forgets)
+
+    job = await job_queue.get(said.job_id)
+    assert job is not None and job.note is not None
+    if gone == "folder":
+        assert job.note == "The folder is no longer in Sift."
+    else:
+        assert "no longer an admin" in job.note
+        assert await deleter.gone_of(ids) == []
+
+
+async def test_a_library_folder_is_refused_before_any_task(
+    deleter: Deleter, managed: Library, library_store: LibraryStore, admin: Viewer
+) -> None:
+    [top] = [
+        one
+        for one in await library_store.folders_in_subtree(managed.root.id, "")
+        if one.parent_id is None
+    ]
+
+    with pytest.raises(DeleteRefused, match="library folders"):
+        await deleter.files_in_folder(top.id, actor=admin)

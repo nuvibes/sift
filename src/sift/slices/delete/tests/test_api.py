@@ -349,7 +349,7 @@ def test_a_folder_takes_its_subfolders_and_all_their_files_with_it(
 
     assert response.status_code == 200, response.text
     said = response.json()
-    assert said == {"files": 2, "directories": 2, "left_behind": False}
+    assert said == {"files": 2, "directories": 2, "left_behind": False, "job_id": None}
     assert not (library / "sets").exists(), "the folder itself came off the disk"
     assert (library / "clip.mp4").exists(), "and nothing outside it was touched"
     # And the rows went with the bytes, so the folder list does not offer a folder that is gone.
@@ -698,7 +698,12 @@ def test_an_empty_folder_comes_off_the_disk_with_no_file_counted(
     response = client.delete(f"{FOLDERS}/{A_SUBFOLDER}")
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"files": 0, "directories": 1, "left_behind": False}
+    assert response.json() == {
+        "files": 0,
+        "directories": 1,
+        "left_behind": False,
+        "job_id": None,
+    }
     assert not (library / "empty").exists()
     assert (library / "clip.mp4").exists()
 

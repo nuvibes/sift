@@ -4553,7 +4553,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Folder
-         * @description Delete a folder from the disk: every file Sift indexed under it, then the directories.
+         * @description Delete a folder from the disk: every file Sift indexed under it, then the directories. A
+         *     large one is handed to a task.
          */
         delete: operations["delete_folder_api_folders__folder_id__delete"];
         options?: never;
@@ -16610,13 +16611,16 @@ export interface components {
         };
         /**
          * FolderDeleted
-         * @description What deleting a folder did; `left_behind` when files Sift never indexed keep it on disk.
+         * @description What deleting a folder did, or the task it was handed to; `left_behind` when files Sift never
+         *     indexed keep it on disk.
          */
         FolderDeleted: {
             /** Directories */
             directories: number;
             /** Files */
             files: number;
+            /** Job Id */
+            job_id: string | null;
             /** Left Behind */
             left_behind: boolean;
         };

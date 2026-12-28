@@ -30,6 +30,7 @@ from sift.kernel.seams import ForgetGoneSeam
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
+from sift.slices.delete.folder_task import start as start_folder_task
 from sift.slices.delete.service import (
     DELETER,
     INSIDE_AN_ARCHIVE,
@@ -284,12 +285,16 @@ async def check_delete(
 
 
 class FolderDeleted(Wire):
-    """What deleting a folder did; `left_behind` when files Sift never indexed keep it on disk."""
+    """What deleting a folder did, or the task it was handed to; `left_behind` when files Sift never
+    indexed keep it on disk."""
 
     #: Copies, not files: a file also in another folder stays known.
     files: int
     directories: int
     left_behind: bool
+    #: The task deleting a large folder, with nothing done yet and `files` still to go; None when
+    #: done here.
+    job_id: str | None = None
 
 
 @router.delete("/folders/{folder_id}", dependencies=[Depends(csrf_protect)])
@@ -298,11 +303,20 @@ async def delete_folder(
     deleter: Annotated[Deleter, Depends(_deleter)],
     forgets: Annotated[ForgetGoneSeam, Depends(wiring.forget_gone)],
     library: Annotated[LibraryStore, Depends(wiring.library)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> FolderDeleted:
-    """Delete a folder from the disk: every file Sift indexed under it, then the directories."""
+    """Delete a folder from the disk: every file Sift indexed under it, then the directories. A
+    large one is handed to a task."""
     under = await _subfolders(library, folder_id)
     try:
+        files = await deleter.files_in_folder(folder_id, actor=viewer)
+        if len(files) > MOST_WHILE_WAITING:
+            job_id = await start_folder_task(
+                queue, folder_id, files=files, inside=under, deleter=deleter, actor=viewer
+            )
+            log.info("delete.folder_handed_to_task", files=len(files))
+            return FolderDeleted(files=len(files), directories=0, left_behind=False, job_id=job_id)
         cleared = await deleter.remove_folder(folder_id, actor=viewer)
     except DeleteRefused as refused:
         raise _refusal(refused) from refused

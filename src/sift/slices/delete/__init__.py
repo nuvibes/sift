@@ -22,6 +22,7 @@ rule in the build refuses any code outside this package that unlinks, renames, o
 
 from __future__ import annotations
 
+from sift.slices.delete.folder_task import register as register_folder_task
 from sift.slices.delete.gone import register_handlers
 from sift.slices.delete.router import router
 from sift.slices.delete.service import (
@@ -40,6 +41,7 @@ __all__ = [
     "Mode",
     "NotAllowed",
     "NotFound",
+    "register_folder_task",
     "register_handlers",
     "router",
 ]
