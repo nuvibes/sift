@@ -6,6 +6,8 @@
  * collapsing to one line with no way onwards. Why it is hidden is the server's decision; this draws
  * what it was given.
  */
+import { readFileSync } from 'node:fs';
+
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
@@ -733,6 +735,39 @@ describe('on a phone', () => {
 		).toEqual(['Favorite', 'Rate', '0', 'Share', 'Add to', 'Info', 'More']);
 		expect(host.textContent).not.toContain('Expand');
 		expect(host.querySelector('.fold')).toBeNull();
+	});
+
+	/* jsdom lays nothing out, so the rule is read off the stylesheet and asked what it picks. */
+	it('gives up its words on the narrowest screens, keeping each as a name and the figure', async () => {
+		served.detail = detail();
+		await show({});
+		const acts = await bar();
+		const css = readFileSync('src/lib/components/AssetView.svelte', 'utf8');
+		const [, selector, body] =
+			/@media \(max-width: 350px\) \{\s*(\.acts\.fills [^{]+) \{([^}]+)\}/.exec(css) ?? [];
+		const picked = selector.replace(/^\.acts\.fills :global\((.*)\)$/, '$1');
+
+		expect([...acts.querySelectorAll(picked)].map((one) => one.textContent?.trim())).toEqual([
+			'Favorite',
+			'Rate',
+			'Share',
+			'Add to',
+			'Info',
+			'More'
+		]);
+		/* Clipped and out of the row, never `display: none`, which would take the name with it. */
+		expect(body).toMatch(/position: absolute/);
+		expect(body).toMatch(/clip-path: inset\(50%\)/);
+		expect(body).not.toMatch(/display|visibility/);
+		for (const press of acts.querySelectorAll('button')) {
+			expect(
+				press.getAttribute('aria-label') ?? press.querySelector('.label')?.textContent
+			).toBeTruthy();
+			expect(
+				press.querySelector('.icon, svg, [class*="icon"]'),
+				'a glyph to stand alone'
+			).not.toBeNull();
+		}
 	});
 
 	it('opens the sections in a sheet from Info, and Escape shuts only the sheet', async () => {

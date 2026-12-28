@@ -976,6 +976,15 @@
 		font: var(--text-label);
 	}
 
+	/* Seven columns too narrow for their words: the glyphs alone. The words stay as the presses'
+	   names, and the counter keeps its figure. */
+	@media (max-width: 350px) {
+		.acts.fills :global(:is(.words, .btn:not(.mark-press) > .label)) {
+			position: absolute;
+			clip-path: inset(50%);
+		}
+	}
+
 	/* Everything the Expand control opens, as ONE block the disclosure moves. */
 	.fold {
 		display: flex;
