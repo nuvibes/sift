@@ -770,6 +770,14 @@ def _popen_of(process: asyncio.subprocess.Process) -> subprocess.Popen[bytes] | 
     return found if isinstance(found, subprocess.Popen) else None
 
 
+def _close_transport(process: asyncio.subprocess.Process) -> None:
+    """Let go of a loop-launched tool's pipes. The loop closes one only at its end, which it never
+    reads once a reader fell behind and the tool was killed."""
+    transport = getattr(process, "_transport", None)
+    if isinstance(transport, asyncio.SubprocessTransport):
+        transport.close()
+
+
 async def _launch_streaming(
     argv: list[str], priority: Priority, *, stdin: bytes | None
 ) -> tuple[asyncio.subprocess.Process, subprocess.Popen[bytes] | None]:
@@ -796,10 +804,12 @@ async def _launch_streaming(
             await asyncio.to_thread(_hold_then_start, held, priority, paused)
         except BaseException:
             await _kill(process)
+            _close_transport(process)
             _release(held)
             raise
     elif paused and not _let_go_by_id(process.pid):
         await _kill(process)
+        _close_transport(process)
         raise SubprocessError(f"couldn't run {argv[0]!r}")
     return process, held
 
@@ -847,6 +857,7 @@ async def stream(
         # Never reaped twice: the loop would report a made-up status.
         if process.returncode is None:
             await _kill(process)
+        _close_transport(process)
         _ran(held, started)
         if held is not None:
             _release(held)

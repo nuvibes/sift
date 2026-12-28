@@ -24,7 +24,7 @@ import pytest
 from sift.kernel import subprocess as sp
 from sift.kernel import subprocess_jobs
 from sift.kernel import subprocess_priority as tool_priority
-from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 from sift.testing.tools import ON_WINDOWS, REAL_PYTHON
 
 
@@ -635,6 +635,38 @@ async def test_a_caller_that_stops_reading_kills_the_tool() -> None:
 
 
 @pytest.mark.integration
+async def test_a_stream_closed_with_output_unread_lets_go_of_its_pipe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Past what a reader holds, the loop stops reading and never meets the pipe's end, so the
+    end of the tool does not close it."""
+    started: list[asyncio.subprocess.Process] = []
+    real = asyncio.create_subprocess_exec
+
+    async def kept(*argv: Any, **options: Any) -> asyncio.subprocess.Process:
+        process = await real(*argv, **options)
+        started.append(process)
+        return process
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", kept)
+    reader = sp.stream(
+        [sys.executable, "-c", "import sys\nwhile True: sys.stdout.write('x' * 65536)"],
+        frame_bytes=8,
+        time_limit=60,
+    )
+    assert await anext(reader) == b"x" * 8
+    (process,) = started
+    output = process.stdout
+    assert output is not None
+    pipe: Any = output._transport  # type: ignore[attr-defined]
+    await until(lambda: output._paused, "the loop to stop reading")  # type: ignore[attr-defined]
+
+    await reader.aclose()
+
+    assert process.returncode is not None
+    assert pipe.is_closing(), "the tool is gone and its pipe is still open"
+
+
 async def test_a_tool_that_will_not_start_is_reported() -> None:
     with pytest.raises(sp.SubprocessError, match="couldn't run"):
         [piece async for piece in sp.stream(["/nonexistent/tool"], frame_bytes=8, time_limit=30)]
