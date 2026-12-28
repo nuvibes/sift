@@ -2,12 +2,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { SETTINGS_SECTIONS } from '$lib/settings-ui/sections';
 
 const mocks = vi.hoisted(() => ({
 	admin: true,
 	openSettingsInstead: vi.fn((event: MouseEvent) => event.preventDefault()),
-	signOut: vi.fn(async () => undefined)
+	signOut: vi.fn(async () => undefined),
+	offered: false,
+	ask: vi.fn(async () => undefined)
 }));
 
 vi.mock('$lib/shell/session.svelte', () => ({
@@ -23,6 +26,14 @@ vi.mock('$lib/shell/session.svelte', () => ({
 vi.mock('$lib/settings-ui/settings-view', () => ({
 	openSettingsInstead: mocks.openSettingsInstead
 }));
+vi.mock('$lib/shell/install.svelte', () => ({
+	install: {
+		get offered() {
+			return mocks.offered;
+		},
+		ask: mocks.ask
+	}
+}));
 vi.mock('$lib/shell/sign-out', () => ({ signOut: mocks.signOut }));
 
 const Page = (await import('./+page.svelte')).default;
@@ -34,6 +45,8 @@ afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
 	host?.remove();
+	phoneWidth.yes = false;
+	mocks.offered = false;
 	vi.clearAllMocks();
 });
 
@@ -108,5 +121,34 @@ describe('the More list', () => {
 		for (const heading of ['Settings', 'Library', 'Recognition', 'Personal', 'System']) {
 			expect(text).toContain(heading);
 		}
+	});
+});
+
+describe('the Install Sift row', () => {
+	const install = (page: HTMLElement) =>
+		[...page.querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Install');
+
+	it('stands above every section on a phone, and makes the offer the browser gave', () => {
+		phoneWidth.yes = true;
+		mocks.offered = true;
+		const page = open(false);
+
+		expect(page.textContent).toContain('Install Sift');
+		const after = install(page)!.compareDocumentPosition(page.querySelector('a.go')!);
+		expect(after & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		install(page)!.click();
+
+		expect(mocks.ask).toHaveBeenCalledOnce();
+	});
+
+	it('is not drawn without an offer, nor on a wide window', () => {
+		phoneWidth.yes = true;
+		expect(install(open(true))).toBeUndefined();
+		unmount(drawn!);
+		host?.remove();
+
+		phoneWidth.yes = false;
+		mocks.offered = true;
+		expect(install(open(true))).toBeUndefined();
 	});
 });

@@ -1,11 +1,13 @@
 <script lang="ts">
 	/* More: who is signed in, every section of Settings, and Sign out at the foot, as a list at
 	 * its own address. */
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
 	import DestinationList, { type Destination } from '$lib/components/shell/DestinationList.svelte';
 	import TurboModeRow from '$lib/components/shell/TurboModeRow.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
+	import { install } from '$lib/shell/install.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { SETTINGS_GROUPS } from '$lib/settings-ui/sections';
 	import ActionRow from '$lib/settings-ui/ActionRow.svelte';
@@ -54,6 +56,14 @@
 	{/snippet}
 
 	<div class="section-stack">
+		{#if phoneWidth.yes && install.offered}
+			<ActionRow
+				label="Install Sift"
+				help="Put Sift on your home screen, and open it like any other app."
+				action="Install"
+				onclick={() => void install.ask()}
+			/>
+		{/if}
 		<!-- The rail's leaf or bolt, on the device that has no rail; nothing while it has nothing to say. -->
 		<TurboModeRow />
 		<SectionHeading>Settings</SectionHeading>

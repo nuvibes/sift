@@ -13,6 +13,7 @@
 	import SettingsModal from '$lib/components/SettingsModal.svelte';
 	import DropOverlay from '$lib/components/shell/DropOverlay.svelte';
 	import { loadMotionPreference } from '$lib/shell/motion.svelte';
+	import { install } from '$lib/shell/install.svelte';
 	import { keyboard } from '$lib/shell/keyboard.svelte';
 	import { refuseHoldsOnPictures } from '$lib/components/common/menu-touch';
 	import MobileTabs from '$lib/components/shell/MobileTabs.svelte';
@@ -204,6 +205,8 @@
 
 	/* The on-screen keyboard: the tab bar stands down under it (`keyboard.svelte.ts`). */
 	onMount(() => keyboard.watch());
+	/* The browser's offer to install Sift comes once, on whichever screen is up; More makes it. */
+	onMount(() => install.watch());
 
 	/* Ask who this is again whenever the window comes back to the front: an account blocked or
 	 * expired meanwhile is told so. On focus, not a timer, which would poll every hidden tab. */
