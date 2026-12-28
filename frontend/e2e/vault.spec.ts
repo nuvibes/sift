@@ -142,14 +142,15 @@ test('the right PIN opens the vault and the screen asks the server again', async
 	await expect.poll(() => grid.get()).toBeGreaterThan(before);
 });
 
-/** The newest line of App History given a report, as a run has minutes after it ends. The report
+/** App History's line about one file given a report, as a run has minutes after it ends. The report
  *  leaves Hidden out for as long as the server says this session's is locked. */
-async function giveTheNewestLineAReport(page: Page): Promise<void> {
+async function giveItsLineAReport(page: Page, assetId: string): Promise<void> {
 	await page.route(
 		(url) => url.pathname === '/api/ledger',
 		(route) =>
 			rewrite<{ items: { report: string | null }[] }>(route, ({ items }) => {
-				if (items[0]) items[0].report = 'made-up-run';
+				const its = items.find((line) => JSON.stringify(line).includes(assetId));
+				if (its) its.report = 'made-up-run';
 			})
 	);
 	await page.route('**/api/performance/runs/made-up-run/report', async (route) => {
@@ -165,11 +166,16 @@ for (const width of [2286, 420]) {
 	test(`a run's report opens Hidden from beside its own sentence at ${width}`, async ({ page }) => {
 		const seeded = await seedPhotos(page, `report-${width}-${Date.now()}`, 1);
 		try {
-			await giveTheNewestLineAReport(page);
+			const [assetId] = seeded.assetIds;
+			await giveItsLineAReport(page, assetId);
 			await page.setViewportSize({ width, height: 1000 });
 			await page.goto('/settings/tasks?show=history#activity.history');
 			const beside = page.locator('.left-out');
-			await page.getByRole('button', { name: 'Show report' }).click();
+			// The runs of the tests before this one have reports of their own in the same list.
+			const line = page
+				.getByRole('listitem')
+				.filter({ has: page.locator(`a[href="/asset/${assetId}"]`) });
+			await line.getByRole('button', { name: 'Show report' }).click();
 			await expect(page.locator('pre.report')).toHaveText('Read 1 file');
 			await expect(beside).toBeVisible();
 			const unlock = beside.getByRole('button', { name: 'Unlock Hidden' });
