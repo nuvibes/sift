@@ -4,8 +4,12 @@ Search has left exactly as a walk of the library counts it."""
 
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
 import pytest
 
+from sift.kernel.access import Role
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.content.backlog import Term, Totals
@@ -13,9 +17,13 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.slices.semantic import schema
 from sift.slices.semantic.records import Records
-from sift.testing.fixtures import LibraryRoot
+from sift.slices.semantic.tests import test_switch_over as switching
+from sift.slices.semantic.tests.test_switch_over import Wired, files
+from sift.testing.fixtures import LibraryRoot, create_user
 
 pytestmark = pytest.mark.unit
+
+wired = switching.wired
 
 
 class _Walks:
@@ -85,3 +93,34 @@ async def test_a_library_at_semantic_version_3_gets_the_marks(temp_db: Database)
         " AND name LIKE 'backlog_%'"
     )
     assert len(names) == 3
+
+
+async def test_an_admin_following_a_switch_of_model_walks_no_library(
+    wired: Wired,
+    temp_db: Database,
+    content_store: ContentStore,
+    settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Smart Search asks how far the switch has got again and again: nothing is said while the
+    count is built, then the kept count."""
+    service = wired.service
+    ids = await files(content_store, settings, tmp_path, 3)
+    for asset_id in ids:
+        await service.describe_asset(asset_id)
+    admin = await create_user(temp_db, Role.ADMIN)
+    await service.begin_switch()
+    await service.describe_beside(ids[0])
+
+    async def walked(self: ContentStore, *_args: Any) -> Any:
+        raise AssertionError("the library was walked for an admin's count")
+
+    monkeypatch.setattr(ContentStore, "count_lacking_visible", walked)
+    building = await service.switch_state(admin)
+    assert building is not None and building.waiting is None
+    await content_store._kept.settled()
+
+    going = await service.switch_state(admin)
+    assert going is not None and going.under_way
+    assert (going.described, going.waiting) == (1, 2)

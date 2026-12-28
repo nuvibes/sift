@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from sift.kernel.access import Role
+from sift.kernel.access.history_events import events_recent
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.slices.download.schema import initialize_download
@@ -20,6 +22,7 @@ from sift.slices.download.service import DownloadService
 from sift.slices.download.sources import url_hash
 from sift.slices.download.sources.registry import classify, site_key
 from sift.slices.download.tests.schema_support import DOWNLOADS_AT_30
+from sift.testing.fixtures import create_user
 
 _URL = "https://www.tiktok.com/@riverbend/video/1"
 
@@ -114,6 +117,41 @@ async def test_a_finished_download_keeps_its_site_and_person_by_id(
         row["site_id"],
     )
     assert listed.person_id == row["person_id"]
+
+
+async def test_history_narrowed_to_sites_holds_a_file_downloaded_from_one(
+    download_service: DownloadService, temp_db: Database
+) -> None:
+    """Its Type filter reads what an event is about, so a download is about its Site as well."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    download_id = new_id()
+    await temp_db.execute(
+        "INSERT INTO downloads (id, url, url_hash, state, created_at) VALUES (?, ?, ?, 'running', 0)",
+        (download_id, _URL, url_hash(_URL)),
+    )
+    asset_id = await _asset(temp_db)
+    await temp_db.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r1', 'Clips', '/c', 0)"
+    )
+    await temp_db.execute(
+        "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename, first_seen_at,"
+        " last_seen_at) VALUES ('l1', ?, 'r1', 'a.mp4', 'a.mp4', 0, 0)",
+        (asset_id,),
+    )
+    await download_service.attribute(
+        asset_id=asset_id, site="TikTok", username="riverbend", address=_URL
+    )
+    await download_service.mark_done(
+        download_id, asset_id=asset_id, site="TikTok", username="riverbend", filename="a.mp4"
+    )
+    site = await temp_db.fetch_one("SELECT id FROM sites WHERE name = 'TikTok'")
+    assert site is not None
+
+    told = await events_recent(temp_db, admin, kind="site", verb="downloaded")
+
+    assert [{(one.kind, one.id) for one in event.subjects} for event in told] == [
+        {("asset", asset_id), ("site", site["id"])}
+    ]
 
 
 async def test_the_step_fills_the_ids_and_the_sites_from_the_names(tmp_path: Path) -> None:

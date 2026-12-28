@@ -25,6 +25,7 @@ from sift.slices.performance.budget import (
     Budget,
     Deadline,
 )
+from sift.slices.performance.choosing import OUT_OF_TIME
 from sift.slices.performance.rates import MachineRates
 from sift.slices.performance.runner import cut_said
 from sift.slices.performance.selftest import Measurement
@@ -154,6 +155,41 @@ async def test_a_ladder_past_its_deadline_keeps_what_it_has_and_says_why(
         tmp_path, test_measure_models.a_pass(), deadline=_past(MODELS)
     )
     assert model.levels == () and model.failed is None
+
+
+async def test_an_encode_that_never_ends_is_ended_and_the_careful_number_stays(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ended = asyncio.Event()
+
+    async def clip(*_args: object) -> Path:
+        return tmp_path / "clip.mkv"
+
+    async def stuck(*_args: object) -> bool:
+        try:
+            await asyncio.Event().wait()
+        finally:
+            ended.set()
+        return True
+
+    monkeypatch.setattr(selftest, "build_clip", clip)
+    budget = Budget(GRACE_SECONDS + 0.3, {ENCODING: 1.0})
+    measured = await asyncio.wait_for(
+        selftest.measure(
+            workspace=tmp_path,
+            settings=settings,
+            cores=8,
+            worst_lag=lambda: 0.0,
+            worst_wait=lambda: 0.0,
+            encode=stuck,
+            budget=budget,
+        ),
+        EVENTUALLY_SECONDS,
+    )
+
+    assert ended.is_set() and budget.cut()[0] == ENCODING
+    assert (measured.why, measured.sure) == (OUT_OF_TIME, False)
+    assert measured.chosen == selftest.CAREFUL_ENCODES
 
 
 async def test_a_storage_with_no_time_left_keeps_its_last_number(

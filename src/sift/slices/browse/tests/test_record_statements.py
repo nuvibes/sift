@@ -15,9 +15,18 @@ from fastapi.testclient import TestClient
 from sift.kernel import db as db_module
 from sift.kernel import foreground
 from sift.kernel.access import Role, Viewer
+from sift.kernel.content import DerivativeKind
 from sift.kernel.db_readers import PointRead
+from sift.kernel.mp4 import NEEDS_REPAIR_BYTES
 from sift.slices.browse.service import BrowseService
-from sift.slices.browse.tests.conftest import Library, sign_in
+from sift.slices.browse.tests.conftest import (
+    Library,
+    db_path,
+    give_derivative,
+    share,
+    sign_in,
+    write,
+)
 
 #: The most statements one read of a file's record may run, the session's own included.
 MOST_STATEMENTS = 17
@@ -56,6 +65,39 @@ def test_a_files_record_is_read_in_a_handful_of_statements(
     # The History tab counts its own lines when it is asked; the record never walks them.
     assert not [name for name in statements if name.startswith("history.")]
     assert not [name for name in statements if "sqlite_master" in name]
+
+
+def test_a_file_with_a_scrub_strip_has_its_row_read_once(
+    client: TestClient, library: Library, statements: Counter[str]
+) -> None:
+    """The strip goes by the check the record passed, which was that row. A guest asks, as an
+    admin's record reads the row once more for what a stash-box says of it."""
+    layout = {"columns": 5, "rows": 6, "tile_width": 320}
+    give_derivative(client, library.shared, DerivativeKind.SPRITE, params=layout)
+    share(client, library.shared, sign_in(client, "guest"))
+    client.get(f"/api/assets/{library.shared}")
+    statements.clear()
+
+    record = client.get(f"/api/assets/{library.shared}").json()
+
+    assert record["sprite"]["columns"] == 5
+    assert statements["access.one_asset"] == 1, sorted(statements.items())
+
+
+def test_the_repair_setting_is_read_only_for_a_file_that_needs_repairing(
+    client: TestClient, library: Library, statements: Counter[str]
+) -> None:
+    sign_in(client, "admin")
+    gap = "UPDATE assets SET interleave_gap = ? WHERE id = ?"
+    read = []
+    for wide in (NEEDS_REPAIR_BYTES - 1, NEEDS_REPAIR_BYTES):
+        write(db_path(client), [(gap, (wide, library.shared))])
+        client.get(f"/api/assets/{library.shared}")
+        statements.clear()
+        said = client.get(f"/api/assets/{library.shared}").json()["playback_repair"]
+        read.append((said, statements["settings.app_value"]))
+
+    assert read == [(None, 0), ("pending", 1)]
 
 
 async def test_a_locked_tiles_record_has_no_scrub_strip() -> None:

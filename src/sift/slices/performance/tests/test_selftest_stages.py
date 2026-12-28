@@ -189,3 +189,26 @@ def test_one_archive_among_many_loose_photos_still_gives_the_sample_one_photo(
     assert share == pytest.approx(0.01)
     assert len(taken) == 10
     assert sum(isinstance(one, selftest_reads.InArchive) for one in taken) == 1
+
+
+@pytest.mark.parametrize(("remote", "past_the_cache"), [(False, True), (True, False)])
+async def test_a_disk_is_read_past_the_cache_where_a_share_cannot_be(
+    monkeypatch: pytest.MonkeyPatch, remote: bool, past_the_cache: bool
+) -> None:
+    """Off Windows. Read from memory, a disk would be measured as fast as the memory is."""
+    asked: list[bool] = []
+
+    async def read_level(
+        _files: Sequence[Path], *, at_once: int, uncached: bool, **_rest: object
+    ) -> StorageLevel:
+        asked.append(uncached)
+        return _level(at_once, 10.0)
+
+    monkeypatch.setattr(selftest, "UNCACHED_ON_SHARES", False)
+    monkeypatch.setattr(selftest.uncached, "AVAILABLE", True)
+    monkeypatch.setattr(selftest, "_read_level", read_level)
+    one = selftest.StorageToMeasure(storage="s", label="Clips", remote=remote, roots=())
+
+    await selftest.measure_storage(one, levels=(1,), files=[Path(f"f{i}") for i in range(4)])
+
+    assert set(asked) == {past_the_cache}

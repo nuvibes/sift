@@ -306,6 +306,30 @@ def test_a_tool_that_did_not_answer_is_asked_again_at_the_next_start(
     assert (len(launches), listed["yt-dlp"]["version"]) == (3, "2026.08.19")
 
 
+def test_a_tool_that_does_not_answer_is_waited_for_once_however_often_the_page_opens(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An answer with a tool missing is kept nowhere but in this process."""
+    asked: list[str] = []
+
+    async def one_missing(argv: list[str], *, time_limit: float) -> SubprocessResult:
+        del time_limit
+        asked.append(argv[0])
+        if "gallery-dl" in argv[0]:
+            raise SubprocessError(f"couldn't run {argv[0]!r}")
+        return SubprocessResult(returncode=0, stdout=b"2026.08.19\n", stderr=_HEADER.encode())
+
+    monkeypatch.setattr(tools, "run", one_missing)
+    tools.MEASURED.forget()
+
+    opened = [client.get("/api/download-tools").json() for _ in range(3)]
+
+    listed = {one["key"]: one["version"] for one in opened[0]["tools"]}
+    assert (listed["yt-dlp"], listed["gallery-dl"]) == ("2026.08.19", None)
+    assert opened[1] == opened[2] == opened[0]
+    assert len(asked) == 3, "each of the three was started once"
+
+
 def test_the_check_reports_a_newer_release_and_changes_nothing(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

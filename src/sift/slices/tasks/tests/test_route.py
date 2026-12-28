@@ -260,6 +260,17 @@ def test_the_two_daily_prunes_are_upkeep_activity_does_not_list(client: TestClie
         assert declared.job_type in unlisted_job_types(), task_id
 
 
+@pytest.mark.parametrize("task_id", ["quarantine-prune", "search-records-prune"])
+def test_a_press_on_upkeep_sends_nobody_to_activity(client: TestClient, task_id: str) -> None:
+    """Activity never lists the run, so a press that named it would send somebody to nothing."""
+    sign_in(client, "admin")
+
+    pressed = client.post(f"{TASKS}/{task_id}/run", json={"at": "now"})
+
+    assert pressed.status_code == 200, pressed.text
+    assert pressed.json()["job_ids"] and pressed.json()["on_activity"] is False
+
+
 def test_a_press_that_cannot_run_here_says_why_as_a_conflict(client: TestClient) -> None:
     """The starter's sentence reaches the person as it was written: a 409, because the task
     exists and the press was understood: it is this install's state that stands in the way."""

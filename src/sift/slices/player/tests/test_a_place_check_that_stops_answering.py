@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import io
 import os
 import time
 
@@ -32,3 +33,22 @@ def test_a_stream_whose_place_check_goes_unanswered_ends(
         assert lanes.stuck() == {"library": 1}
     finally:
         disks.release()
+
+
+def test_a_folder_that_stops_answering_once_the_file_is_open_reads_as_the_file_not_found(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The check opens the file again for itself, and only that open hangs here."""
+    asset_id, path = _the_file(library)
+    _placed(path, _placed_mp4())
+    _as_guest(client, asset_id)
+    disks = SilentDisk(monkeypatch, library=library.media)
+    disks.hangs(io, "FileIO", about=path)
+    try:
+        refused = client.get(f"/api/assets/{asset_id}/stream")
+        assert lanes.stuck() == {"library": 1}, "the check was not reached"
+    finally:
+        disks.release()
+
+    assert refused.status_code == 404
+    assert refused.json()["detail"] == "Sift couldn't find this file."

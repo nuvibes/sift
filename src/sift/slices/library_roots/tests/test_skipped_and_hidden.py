@@ -10,12 +10,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.config import get_settings
+from sift.slices.library_roots.tests import test_api as asking
 from sift.slices.library_roots.tests import test_bring_back as bringing
 from sift.slices.library_roots.tests.test_api import QUARANTINE, add_root, sign_in
 from sift.testing.auth import TEST_PIN, give_pin, hide_for_caller
 from sift.testing.library import seed_asset, seed_folder, write_rows
 
 idle_client, library = bringing.idle_client, bringing.library
+statements = asking.statements
 
 pytestmark = pytest.mark.integration
 
@@ -189,6 +191,30 @@ def test_a_skipped_file_whose_own_entry_is_in_hidden_is_not_listed(
     assert "own.heic" in _listed(idle_client)
     hide_for_caller(idle_client, "asset", CLIP)
     assert "own.heic" not in _listed(idle_client)
+
+
+def test_an_open_hidden_reads_every_folder_in_the_same_number_of_statements(
+    idle_client: TestClient, tmp_path: Path, root: str, statements: list[str]
+) -> None:
+    """Three more library folders, each with a skipped file, and not one statement more."""
+    _open(idle_client)
+    assert _listed(idle_client) == EVERY
+
+    def reads(folders: int) -> int:
+        statements.clear()
+        found = idle_client.get(QUARANTINE).json()["left_alone"]
+        read = len(statements)
+        assert [one["rejections_total"] for one in found].count(1) == folders
+        return read
+
+    one_folder = reads(0)
+    for at in range(3):
+        more = tmp_path / f"more-{at}"
+        more.mkdir()
+        made = str(add_root(idle_client, more)["id"])
+        bringing._skipped(idle_client, made, "one.heic", "unreadable", 10 + at)
+
+    assert reads(3) == one_folder
 
 
 def test_with_no_library_folder_an_open_hidden_lists_nothing(idle_client: TestClient) -> None:
