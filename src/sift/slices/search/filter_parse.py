@@ -25,6 +25,7 @@ from sift.slices.search.filter_fields import (
     Node,
     Op,
     Presence,
+    Problem,
     Query,
     Term,
     _leaves,
@@ -472,6 +473,15 @@ def _folder_depth(raw: Mapping[str, str]) -> FolderDepth | None:
     return FolderDepth.DIRECT if FolderDepth.DIRECT in asked else FolderDepth.SUBTREE
 
 
+def _unread_depth(raw: Mapping[str, str]) -> tuple[Problem, ...]:
+    ways = {one.value for one in FolderDepth}
+    return tuple(
+        Problem(field=DEPTH, value=value, reason=f"use {' or '.join(sorted(ways))}")
+        for value in dict.fromkeys(_given(raw, DEPTH))
+        if value.strip().lower() not in ways
+    )
+
+
 #: The named parameter a SCREEN sends for the kinds of file it plays. It is not a filter a person
 #: chose, so it takes none of the `MAX_TERMS`, and it is one condition whatever it names.
 SCREEN_MEDIA = "screen_media"
@@ -513,13 +523,13 @@ def _parameters(raw: Mapping[str, str]) -> Query:
         # the term cap is. Falling back to the default would answer a request that asked for LESS
         # with the whole subtree: more than was asked for, silently, on the one screen that
         # cannot tell the difference by looking.
-        return Query(text=None, where=IMPOSSIBLE)
+        return Query(text=None, where=IMPOSSIBLE, unread=_unread_depth(raw))
     filings = _filings(raw)
     if filings is None:
         # The same rule for a filing: one that could not be read filters to nothing. Dropping it
         # would open the whole Site from a line that counted four files, which is the fault the
         # parameter exists to end.
-        return Query(where=IMPOSSIBLE)
+        return Query(where=IMPOSSIBLE, unread=_unread_filings(raw))
     kinds = _screen_media(raw)
     if kinds is None:
         return Query(where=IMPOSSIBLE)
@@ -551,6 +561,20 @@ def _filings(raw: Mapping[str, str]) -> tuple[Filing, ...] | None:
     return tuple(sorted(found, key=lambda one: (one.parameter, one.value)))
 
 
+def _unread_filings(raw: Mapping[str, str]) -> tuple[Problem, ...]:
+    return tuple(
+        Problem(
+            field=parameter,
+            value=value,
+            reason="the address of this History line is cut or changed, so open the files from "
+            "History again",
+        )
+        for parameter in FILING_PARAMETERS
+        for value in dict.fromkeys(_given(raw, parameter))
+        if value.strip() and Filing.read(parameter, value.strip()) is None
+    )
+
+
 def parse(raw: Mapping[str, str]) -> Query:
     """Both front-ends, combined, which is what a real request carries."""
     typed = parse_tokens(raw.get("q") or "")
@@ -565,6 +589,7 @@ def parse(raw: Mapping[str, str]) -> Query:
         # Clicked only, like the depth: nothing typed can produce one.
         filings=clicked.filings,
         screen_media=clicked.screen_media,
+        unread=clicked.unread,
         cut_off=typed.cut_off or clicked.cut_off,
     )
 

@@ -496,7 +496,7 @@ def problems_in(query: Query, *, now: int) -> list[Problem]:
                 kind="too_many",
             )
         ]
-    found: list[Problem] = []
+    found: list[Problem] = [*query.unread]
     for leaf in query.leaves():
         if isinstance(leaf, Term) and len(leaf.value) > MAX_VALUE:
             why = f"the value is longer than {MAX_VALUE} characters"

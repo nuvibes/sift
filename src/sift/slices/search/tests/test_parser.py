@@ -1199,7 +1199,11 @@ def test_there_is_no_word_for_the_depth_in_the_query_language() -> None:
 
 def test_a_depth_nobody_could_read_matches_nothing_rather_than_widening() -> None:
     """An unreadable depth matches nothing; a default could answer with more."""
-    assert parse({"in": "abc", "depth": "deeper"}).where == IMPOSSIBLE
+    asked = parse({"in": "abc", "depth": "deeper"})
+    assert asked.where == IMPOSSIBLE
+    # An empty wall says which part of the address did it.
+    [said] = problems_in(asked, now=NOW)
+    assert (said.field, said.value, said.reason) == ("depth", "deeper", "use direct or subtree")
 
 
 def test_two_depths_in_one_address_take_the_narrower() -> None:
@@ -1256,7 +1260,11 @@ def test_a_stash_box_filing_says_which_box_and_the_rest_of_the_value_is_the_name
 )
 def test_a_filing_nobody_could_read_matches_nothing_rather_than_widening(value: str) -> None:
     """An unreadable filing matches nothing rather than opening the whole Site."""
-    assert parse({"filed": value}).where == IMPOSSIBLE
+    asked = parse({"filed": value})
+    assert asked.where == IMPOSSIBLE
+    [said] = problems_in(asked, now=NOW)
+    assert (said.field, said.value) == ("filed", value)
+    assert "open the files from History again" in said.reason
 
 
 def test_an_emptied_filing_is_a_cleared_control_and_asks_nothing() -> None:

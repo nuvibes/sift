@@ -248,7 +248,10 @@ def test_a_filing_nobody_could_read_narrows_to_nothing(
     sign_in(client, "admin")
     site_id = _site_filed(client, [(library.shared, "download", DAY_ONE)])
 
-    assert _ids(client, filed=value.format(site=site_id)) == []
+    asked = value.format(site=site_id)
+    assert _ids(client, filed=asked) == []
+    [said] = client.get("/api/assets", params={"filed": asked}).json()["problems"]
+    assert (said["field"], said["value"]) == ("filed", asked)
 
 
 def test_a_filing_holds_the_locked_vault(client: TestClient, library: Library) -> None:

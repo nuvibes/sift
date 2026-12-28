@@ -340,11 +340,13 @@ class Query:
     #: How far below a named folder `in:` reaches.
     folder_depth: FolderDepth = FolderDepth.SUBTREE
 
-    #: The History lines this request is filtered to:
     filings: tuple[Filing, ...] = ()
 
     #: The kinds of file the SCREEN holds itself to, beside what a person chose: not counted.
     screen_media: tuple[str, ...] = ()
+
+    #: What the address asked for beside its filters and nobody could read, which matches nothing.
+    unread: tuple[Problem, ...] = ()
 
     #: The reading stopped at `MAX_TERMS`, so `where` is not what was asked for.
     cut_off: bool = False
