@@ -152,3 +152,13 @@ for (const path of ['/api/vault/lock', '/api/auth/me']) {
 		void unmount(shell);
 	});
 }
+
+it('says its scripts have started, whether or not the server answers', async () => {
+	serve({ '/api/auth/me': never });
+	const heard = vi.fn();
+	document.addEventListener('sift:started', heard, { once: true });
+	const shell = draw();
+	await pass(0);
+	expect(heard).toHaveBeenCalledOnce();
+	void unmount(shell);
+});

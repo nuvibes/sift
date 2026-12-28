@@ -511,6 +511,11 @@
 			requestAnimationFrame(then);
 		});
 	}
+	/* Sift's scripts are here and running, which ends the boot script's watch for a start that never
+	 * came (`static/theme-boot.js`). */
+	onMount(() => {
+		document.dispatchEvent(new Event('sift:started'));
+	});
 	onMount(() => {
 		const firstPicture = (event: Event) => {
 			if (!framed || !(event.target instanceof HTMLImageElement)) return;

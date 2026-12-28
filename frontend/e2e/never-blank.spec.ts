@@ -2,8 +2,8 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
-/* A page whose first questions are lost or never answered: it asks again, or says so. The page's
- * clock is Playwright's, so the wait is passed rather than sat through. */
+/* A page whose first questions, or whose own scripts, are lost or never answered: it asks again, or
+ * says so. The page's clock is Playwright's, so the wait is passed rather than sat through. */
 
 const sentence = (page: Page) => page.getByRole('heading', { name: "Sift isn't answering" });
 const again = (page: Page) => page.getByRole('button', { name: 'Try again' });
@@ -96,4 +96,47 @@ test('the sign-in form is drawn though its first question is never answered', as
 		await page.clock.fastForward(PAST_THE_WAIT);
 		await expect(page.getByLabel('Username')).toBeVisible({ timeout: 500 });
 	}).toPass();
+});
+
+const notLoaded = (page: Page) => page.getByRole('heading', { name: "Sift didn't load" });
+
+/* The page's own files by what they are for; the hash in each name is the build's. The root
+ * layout is node 0. */
+for (const [what, files] of [
+	['the file it starts from', /\/_app\/immutable\/entry\/start\./],
+	['the app itself', /\/_app\/immutable\/entry\/app\./],
+	['the root layout', /\/_app\/immutable\/nodes\/0\.[^/]*\.js/],
+	['every script and stylesheet', /\/_app\/immutable\//]
+] as const) {
+	test(`${what} lost is said, and Try again draws the page`, async ({ page }) => {
+		await signInAsAdmin(page);
+		await page.route(files, (route) => route.abort('connectionreset'));
+		await page.goto('/downloads');
+		await expect(notLoaded(page)).toBeVisible();
+		await expect(page.getByRole('heading')).toHaveCount(1);
+
+		await page.unroute(files);
+		await again(page).click();
+		await expect(box(page)).toBeVisible();
+		await expect(notLoaded(page)).toBeHidden();
+	});
+}
+
+test('a script that comes late takes the message away and draws the page', async ({ page }) => {
+	await signInAsAdmin(page);
+	await page.clock.install();
+	let send = (): void => {};
+	const late = new Promise<void>((done) => (send = done));
+	await page.route(/\/_app\/immutable\/entry\/app\./, async (route) => {
+		await late;
+		await route.continue();
+	});
+	await page.goto('/downloads', { waitUntil: 'commit' });
+	await expect(page.locator('.app-root')).toBeAttached();
+	await page.clock.fastForward(PAST_THE_WAIT);
+	await expect(notLoaded(page)).toBeVisible();
+
+	send();
+	await expect(box(page)).toBeVisible();
+	await expect(notLoaded(page)).toBeHidden();
 });
