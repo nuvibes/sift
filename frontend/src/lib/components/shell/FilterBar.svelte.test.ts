@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import codepoints from '$lib/generated/icon-codepoints.json';
 
 /*
@@ -633,6 +634,27 @@ describe("the phone's sheet", () => {
 		{ value: 'newest', label: 'Newest first' },
 		{ value: 'oldest', label: 'Oldest first' }
 	];
+
+	it('steps back to the rows on Back, then closes', async () => {
+		hasCloseWatcher();
+		const sheet = await openSheet({ filterable: true, sorts: ORDERS, sort: 'newest' });
+		sheet.querySelector<HTMLElement>('[data-facet="media"]')!.click();
+		flushSync();
+		await tick();
+		expect(sheet.querySelector('.facet-row')).toBeNull();
+
+		pressBack();
+		await tick();
+		flushSync();
+		expect(sheet.querySelector('[data-facet="media"]'), 'Back left the rows').not.toBeNull();
+		expect(sheet.classList.contains('open')).toBe(true);
+
+		await tick();
+		pressBack();
+		flushSync();
+		expect(sheet.classList.contains('open')).toBe(false);
+		vi.unstubAllGlobals();
+	});
 
 	it('holds the orders and the facets, and a tick in it filters the screen', async () => {
 		const sheet = await openSheet({ filterable: true, sorts: ORDERS, sort: 'newest' });

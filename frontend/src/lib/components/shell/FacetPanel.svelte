@@ -592,7 +592,15 @@
 {/snippet}
 
 {#if phoneWidth.yes}
-	<FacetRows rows={lines} {greyed} bind:opened saved={kept.count} editing={kept.editing} {foot}>
+	<FacetRows
+		rows={lines}
+		{pins}
+		{greyed}
+		bind:opened
+		saved={kept.count}
+		editing={kept.editing}
+		{foot}
+	>
 		{#snippet values(facet)}
 			<section class="column whole">
 				{@render asked(facet)}

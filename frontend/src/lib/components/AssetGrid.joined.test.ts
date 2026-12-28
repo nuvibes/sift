@@ -199,7 +199,8 @@ async function scrollBy(by: number) {
 	return moved;
 }
 
-const position = () => host.querySelector('.where')?.textContent?.replace(/\s+/g, ' ').trim();
+const position = () =>
+	[...host.querySelectorAll('.where .range, .where .of')].map((one) => one.textContent).join(' ');
 
 vi.setConfig({ testTimeout: 60_000 });
 

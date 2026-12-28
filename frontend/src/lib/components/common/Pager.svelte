@@ -75,6 +75,7 @@
 	import NumberInput from '$lib/components/common/NumberInput.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
@@ -221,6 +222,7 @@
 			<button
 				type="button"
 				class="where"
+				class:joined
 				onclick={() => (jumping = true)}
 				aria-label={perPage ? 'Choose a page' : 'Go to a position'}
 			>
@@ -231,6 +233,7 @@
 				{:else}
 					<span class="range">{count(first)}{joined ? ' to ' : '-'}{count(last)}</span>
 					<span class="of">of {count(total)} {said}</span>
+					{#if joined}<Icon name="expand_more" size={16} />{/if}
 				{/if}
 			</button>
 		</Tooltip>
@@ -344,6 +347,22 @@
 			inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
 			inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
 		}
+	}
+
+	/* The one press of a joined wall's foot, so it is drawn as one: an outline a little inside the
+	   finger's height it takes. */
+	.where.joined {
+		position: relative;
+		min-block-size: var(--touch-target);
+	}
+
+	.where.joined::before {
+		content: '';
+		position: absolute;
+		inset-block: var(--space-1);
+		inset-inline: 0;
+		border: 1px solid var(--sift-line);
+		border-radius: inherit;
 	}
 
 	.where:hover {

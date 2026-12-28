@@ -14,6 +14,7 @@ import { words } from '$lib/design/testing.svelte';
 import { noServerAt, pressWithMouse } from '../../../test-setup';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { facetCounts } from './facet-counts.svelte';
+import { pinnedFilterTypes, rememberPinnedFilterTypes } from '$lib/shell/interface-state.svelte';
 import FacetPanel from './FacetPanel.svelte';
 
 /* A pin is kept on the account, which is not what these are about. */
@@ -154,6 +155,25 @@ describe('the filters on a phone', () => {
 		expect(localStorage.getItem('sift.filters.columns.asset')).toBe(
 			'size,rating,media,tags,people'
 		);
+	});
+
+	it('pins a filter to the top of the rows, in the record the chooser reads', async () => {
+		rememberPinnedFilterTypes([]);
+		draw({});
+		await settle();
+		const first = () => host.querySelector<HTMLElement>('.facet-row')!.dataset.facet;
+		const press = (name: RegExp) =>
+			[...host.querySelectorAll<HTMLElement>('.pin button')]
+				.find((one) => name.test(one.getAttribute('aria-label') ?? ''))!
+				.click();
+		expect(first()).not.toBe('tags');
+		press(/^Pin Tags /);
+		await settle();
+		expect([first(), pinnedFilterTypes()]).toEqual(['tags', ['tags']]);
+		press(/^Unpin Tags$/);
+		await settle();
+		expect(pinnedFilterTypes()).toEqual([]);
+		expect(first()).not.toBe('tags');
 	});
 
 	it('says under the rows that nothing matches', () => {

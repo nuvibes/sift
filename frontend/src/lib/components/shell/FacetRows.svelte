@@ -12,6 +12,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import { counted } from '$lib/entity/entity-counts';
+	import { closesOnBack } from '$lib/shell/close-on-back.svelte';
 	import { answerEscape } from '$lib/shell/layers';
 
 	/** One filter's row: its name, its mark, and each value chosen in it. */
@@ -24,6 +25,8 @@
 
 	interface Props {
 		rows: readonly FacetLine[];
+		/** Which filters stand first, and the press that says so. */
+		pins: { pinned: (key: string) => boolean; toggle: (key: string) => void };
 		/** Filters this wall does not offer, each with why. */
 		greyed: readonly { type: string; label: string; icon: IconName; why: string }[];
 		/** The filter whose values are drawn, `SAVED` for the saved filters, or null for the rows. */
@@ -36,7 +39,7 @@
 		foot?: Snippet;
 	}
 
-	let { rows, greyed, opened = $bindable(), saved, editing, values, foot }: Props = $props();
+	let { rows, pins, greyed, opened = $bindable(), saved, editing, values, foot }: Props = $props();
 
 	const SAVED = 'saved';
 
@@ -66,6 +69,18 @@
 		rows.find((one) => one.dataset.facet === left.key)?.focus({ preventScroll: true });
 	}
 
+	/* Over the sheet's own, so Back leaves one filter first and the sheet next. */
+	closesOnBack({ open: () => opened !== null, close: () => void back() });
+
+	/** Pinned or not, its row moves; the focus goes with it. */
+	async function pin(key: string): Promise<void> {
+		pins.toggle(key);
+		await tick();
+		const presses = [...(box?.querySelectorAll<HTMLElement>('.pin button') ?? [])];
+		const at = rows.findIndex((one) => one.key === key);
+		presses[at]?.focus({ preventScroll: true });
+	}
+
 	$effect(() => {
 		if (opened === null) return;
 		return answerEscape(() => void back());
@@ -78,7 +93,7 @@
 </script>
 
 {#snippet row(key: string, label: string, icon: IconName | undefined, says: Snippet)}
-	<li>
+	<li class="line">
 		<Pressable
 			class="facet-row"
 			feedback="wash"
@@ -91,6 +106,21 @@
 			<span class="says">{@render says()}</span>
 			<span class="onward"><Icon name="chevron_right" size={20} /></span>
 		</Pressable>
+		{#if key !== SAVED}
+			{@const pinned = pins.pinned(key)}
+			{@const does = pinned ? `Unpin ${label}` : `Pin ${label} to the top`}
+			<span class="pin">
+				<Tooltip label={does}>
+					<Button
+						tone="ghost"
+						icon={pinned ? 'keep' : 'keep_off'}
+						aria-label={does}
+						pressed={pinned}
+						onclick={() => void pin(key)}
+					/>
+				</Tooltip>
+			</span>
+		{/if}
 	</li>
 {/snippet}
 
@@ -157,6 +187,21 @@
 
 	.facet-rows > ul > li + li {
 		border-block-start: 1px solid var(--sift-line);
+	}
+
+	/* Two presses to a row: the filter, and its pin at the end. */
+	.line {
+		display: flex;
+		align-items: center;
+	}
+
+	.line > :global(.facet-row) {
+		flex: 1;
+		min-inline-size: 0;
+	}
+
+	.pin {
+		flex: none;
 	}
 
 	/* A finger's height and a little more: the rows are the whole of the sheet. */

@@ -148,6 +148,8 @@ describe('a joined wall', () => {
 		expect(document.querySelector('.steps')).toBeNull();
 		const where = document.querySelector<HTMLButtonElement>('.where')!;
 		expect(where.textContent?.replace(/\s+/g, ' ')).toContain('25 to 48');
+		expect([where.tagName, where.classList.contains('joined')]).toEqual(['BUTTON', true]);
+		expect(where.querySelector('svg, .icon'), 'nothing says it opens').not.toBeNull();
 		const input = openBox(where.getAttribute('aria-label') ?? '');
 		input.value = '120';
 		input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -156,5 +158,14 @@ describe('a joined wall', () => {
 		flushSync();
 		expect(onjump).toHaveBeenCalledWith(120);
 		expect(box.scrollTop).toBe(640);
+	});
+
+	it('is drawn as a press only there', () => {
+		draw();
+		const where = document.querySelector('.where')!;
+		expect([where.classList.contains('joined'), where.querySelector('svg, .icon')]).toEqual([
+			false,
+			null
+		]);
 	});
 });

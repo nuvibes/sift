@@ -1,7 +1,9 @@
 /* The filters on a phone: a row each, and one filter's values in place of the rows. */
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount, type ComponentProps } from 'svelte';
 
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import { hasCloseWatcher, pressBack } from '$lib/shell/close-watcher.fixtures';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
 import FacetRows from './FacetRows.svelte';
 
@@ -10,6 +12,7 @@ type Given = ComponentProps<typeof FacetRows>;
 let box: HTMLElement;
 let drawn: Record<string, unknown>;
 let props: Given;
+const toggle = vi.fn();
 
 const values = createRawSnippet((key: () => string) => ({
 	render: () => `<p class="values">${key()}</p>`
@@ -29,6 +32,7 @@ function draw(more: Partial<Given> = {}): void {
 				]
 			}
 		],
+		pins: { pinned: (key: string) => key === 'tags', toggle },
 		greyed: [{ type: 'song', label: 'Music', icon: 'music_note_2', why: 'not on this page yet' }],
 		opened: null,
 		saved: 0,
@@ -60,6 +64,7 @@ beforeEach(() => {
 afterEach(() => {
 	unmount(drawn);
 	document.body.replaceChildren();
+	toggle.mockReset();
 });
 
 it('says what is chosen in each filter, a refused value struck and read as refused', () => {
@@ -103,6 +108,22 @@ it('answers Escape by going back, and leaves it alone on the rows', async () => 
 	expect(press()).toBe(false);
 });
 
+it("takes a phone's Back while one filter is open, and leaves it to the sheet on the rows", async () => {
+	phoneWidth.yes = true;
+	hasCloseWatcher();
+	draw();
+	expect(pressBack()).toBe(false);
+	row('media').click();
+	await settle();
+	expect(pressBack()).toBe(true);
+	await settle();
+	expect(row('media')).not.toBeNull();
+	expect(document.activeElement).toBe(row('media'));
+	expect(pressBack()).toBe(false);
+	phoneWidth.yes = false;
+	vi.unstubAllGlobals();
+});
+
 it('counts the saved filters, and draws them under the rows while one is edited', async () => {
 	draw({ saved: 3 });
 	expect(said('saved')).toBe('3');
@@ -116,6 +137,20 @@ it('counts the saved filters, and draws them under the rows while one is edited'
 	expect(row('tags')).not.toBeNull();
 	expect(row('saved')).toBeNull();
 	expect(box.querySelector('.kept')).not.toBeNull();
+});
+
+it('pins a filter from its row without opening it, and keeps the focus on the pin that moved', async () => {
+	draw();
+	const pin = (name: string) => box.querySelector<HTMLElement>(`button[aria-label="${name}"]`);
+	expect(pin('Unpin Tags')?.getAttribute('aria-pressed')).toBe('true');
+	expect(row('saved').parentElement?.querySelector('.pin')).toBeNull();
+
+	toggle.mockImplementation(() => (props.rows = [...props.rows].reverse()));
+	pin('Pin Media type to the top')!.click();
+	await settle();
+	expect(toggle).toHaveBeenCalledExactlyOnceWith('media');
+	expect(box.querySelector('.values')).toBeNull();
+	expect(document.activeElement).toBe(pin('Pin Media type to the top'));
 });
 
 it('has no row for saved filters where the wall keeps none', () => {
