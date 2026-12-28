@@ -169,14 +169,23 @@ def _tables_text(source: str) -> set[str]:
 
 
 def borrowed_in(source: str, kept: dict[str, set[str]]) -> list[str]:
-    """What a module imports of the keepers' own SQL."""
-    return [
-        f"{node.module}.{one.name}"
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.ImportFrom)
-        for one in node.names
-        if one.name in kept.get(node.module or "", ())
-    ]
+    """What a module takes of the keepers' own SQL: imported by name, or read off the keeper."""
+    tree = ast.parse(source)
+    borrowed, modules = [], {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for one in node.names:
+                if one.name in kept.get(node.module or "", ()):
+                    borrowed.append(f"{node.module}.{one.name}")
+                modules[one.asname or one.name] = f"{node.module}.{one.name}"
+        elif isinstance(node, ast.Import):
+            modules.update((one.asname or one.name, one.name) for one in node.names)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            keeper = modules.get(ast.unparse(node.value), "")
+            if node.attr in kept.get(keeper, ()):
+                borrowed.append(f"{keeper}.{node.attr}")
+    return borrowed
 
 
 def test_no_other_module_borrows_a_keepers_sql() -> None:
@@ -187,7 +196,12 @@ def test_no_other_module_borrows_a_keepers_sql() -> None:
         for name in KEEPERS
     }
     tables = "sift.kernel.access.visibility_tables"
-    assert borrowed_in(f"from {tables} import _FILL_STATS", kept) == [f"{tables}._FILL_STATS"]
+    for source in (
+        f"from {tables} import _FILL_STATS",
+        "from sift.kernel.access import visibility_tables as vt\nA = vt._FILL_STATS",
+        f"import {tables}\nA = {tables}._FILL_STATS",
+    ):
+        assert borrowed_in(source, kept) == [f"{tables}._FILL_STATS"], source
     guilty = {
         name: borrowed
         for path in sorted(SOURCE.rglob("*.py"))
