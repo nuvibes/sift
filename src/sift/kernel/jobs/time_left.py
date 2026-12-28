@@ -548,21 +548,26 @@ def _fit(
         if groups[i] in held:
             row = len(free) + held.index(groups[i])
             a[r][row] = a[row][r] = recent[i]
+    # Prices lie many orders of magnitude apart, and so do the squares above: each unknown is
+    # solved in its own size, so no pivot is small because of the unit it is in.
+    sizes = [1 / math.sqrt(a[r][r]) for r in range(len(free))]
+    for row in range(len(free), size):
+        sizes.append(1 / math.hypot(*(a[row][c] * sizes[c] for c in range(len(free)))))
+    for r in range(size):
+        a[r] = [x * sizes[r] * s for x, s in zip(a[r], [*sizes, 1.0], strict=True)]
     solved = _solve(a)
     found = list(prior)
-    if solved is not None:
-        for r, i in enumerate(free):
-            found[i] = prior[i] + solved[r]
+    for r, i in enumerate(free):
+        found[i] = prior[i] + solved[r] * sizes[r]
     return found
 
 
-def _solve(a: list[list[float]]) -> list[float] | None:
-    """The solution of the augmented square system `a`, by elimination; None where it is singular."""
+def _solve(a: list[list[float]]) -> list[float]:
+    """The solution of the augmented square system `a`, by elimination. It always has one: the
+    pull gives every price a square of its own, and no two groups hold the same price."""
     size = len(a)
     for col in range(size):
         pivot = max(range(col, size), key=lambda r: abs(a[r][col]))
-        if abs(a[pivot][col]) < 1e-12:
-            return None
         a[col], a[pivot] = a[pivot], a[col]
         for r in range(size):
             if r != col and a[r][col]:

@@ -576,9 +576,12 @@ def test_a_type_the_newest_minutes_had_none_of_is_priced_by_the_ones_that_did() 
     assert found.elapsed[PREVIEW] == pytest.approx(0.1, rel=0.05), "a fifth of its live price"
 
 
-def test_minutes_that_cannot_be_solved_keep_the_live_prices() -> None:
-    """One item of a type that took next to nothing leaves the fit nothing to divide by."""
-    prices = {VIDEO: 14.0, PICTURE: 0.9, PREVIEW: 0.001}
+@pytest.mark.parametrize("nearly_nothing", [0.001, 1e-9])
+def test_an_item_that_took_next_to_nothing_leaves_the_other_prices_fitted(
+    nearly_nothing: float,
+) -> None:
+    """One such item in the newest minutes, beside a video that costs thousands of times more."""
+    prices = {VIDEO: 14.0, PICTURE: 0.9, PREVIEW: nearly_nothing}
     mix = ((30, 80), (25, 180), (10, 400), (2, 600), (20, 300))
     minutes = [({VIDEO: v, PICTURE: p, PREVIEW: 0}, v * 1.75 + p * 0.09) for v, p in mix * 36]
     fitted = time_left.fitted_elapsed(minutes, prices)
@@ -586,4 +589,4 @@ def test_minutes_that_cannot_be_solved_keep_the_live_prices() -> None:
     minutes[-2][0][PREVIEW] = 1
     found = time_left.fitted_elapsed(minutes, prices)
     assert found is not None
-    assert found.prices == pytest.approx(prices)
+    assert found.prices == pytest.approx(fitted.prices, rel=0.001)
