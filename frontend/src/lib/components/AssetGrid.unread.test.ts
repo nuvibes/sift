@@ -235,6 +235,17 @@ describe('a tile whose file Sift cannot reach', () => {
 		expect(host.textContent).toContain("Can't reach this file");
 	});
 
+	it('keeps the marks it carries', async () => {
+		imports.busy = 3;
+		page.items = [{ ...gone('g'), views: 3, hidden: true }];
+
+		await wall();
+
+		expect(host.querySelector('.centre-mark .mark.gone')).not.toBeNull();
+		expect(host.querySelector('.marks .seen .tally')?.textContent).toBe('3');
+		expect(host.querySelector('.marks button.vaulted'), 'the Hidden mark').not.toBeNull();
+	});
+
 	it('leaves a reachable file with no picture exactly as it was', async () => {
 		// The known negative: the change is about the missing copy, not about every blank tile.
 		imports.busy = 3;

@@ -750,6 +750,7 @@ WHOLE_RUN_ONLY: dict[str, str] = {
     "test_history_names_what_it_knows.py": "opens a database",
     "test_insights_says_what_it_can_prove.py": "boots the application over a library",
     "test_licenses.py": "starts the license checker as a process",
+    "test_a_card_wall_is_laid_out_once.py": "starts node",
     "test_native_chrome.py": "starts node",
     "test_no_dead_css.py": "starts node",
     "test_no_dead_job_types.py": "boots the application",

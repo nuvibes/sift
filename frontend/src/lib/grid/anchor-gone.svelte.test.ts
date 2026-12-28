@@ -79,6 +79,16 @@ describe('a file the address names that is gone', () => {
 		expect(asks.length).toBeGreaterThan(1);
 	});
 
+	it('opens the last page of a list too long for one, not the first', async () => {
+		library(500);
+		const grid = measured();
+
+		await grid.loadAt({}, { from: 'gone', near: 500 });
+
+		expect(grid.items.at(-1)?.id).toBe('a499');
+		expect(grid.offset).toBeGreaterThan(0);
+	});
+
 	it('does the same where the count past the end is a window over no rows', async () => {
 		library(30, true);
 		const grid = measured();

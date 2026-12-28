@@ -20,7 +20,10 @@ import { api } from '$lib/api/client';
 import { jobChanges } from '$lib/library/changes.svelte';
 import { pictureUp } from '$lib/design/testing-picture';
 
-const served = vi.hoisted(() => ({ detail: {} as Record<string, unknown> }));
+const served = vi.hoisted(() => ({
+	detail: {} as Record<string, unknown>,
+	similar: { tier: 'looks', items: [] as Record<string, unknown>[] }
+}));
 const attached = vi.hoisted(() => ({ attaches: 0, detaches: 0 }));
 
 vi.mock('$lib/shell/session.svelte', () => ({ session: { isAdmin: true, canSave: false } }));
@@ -38,6 +41,7 @@ vi.mock('$lib/api/client', () => ({
 				return { items: [] };
 			if (path === '/records/fields') return { subjects: {} };
 			if (path.endsWith('/faces')) return { faces: [], looked: true };
+			if (path.endsWith('/similar')) return served.similar;
 			if (/^\/assets\/[^/]+$/.test(path)) return structuredClone(served.detail);
 			return [];
 		}),
@@ -153,6 +157,15 @@ function recordReads(): number {
 describe('a clip playing in the popout while its record changes', () => {
 	it('keeps the stage, the element and its source, and asks nothing under the picture again', async () => {
 		served.detail = clip();
+		served.similar.items = ['v-2', 'v-3'].map((id) => ({
+			id,
+			media_type: 'image',
+			width: 720,
+			height: 1280,
+			duration_ms: null,
+			art: null,
+			unreachable: false
+		}));
 		instance = mount(AssetView, { target: host, props: { id: 'v-1' } });
 		await vi.waitFor(() => {
 			flushSync();
@@ -161,8 +174,12 @@ describe('a clip playing in the popout while its record changes', () => {
 		pictureUp(host);
 		// Every first read has landed before the count is taken.
 		await vi.waitFor(() => {
+			flushSync();
 			if (!underReads().similar || !underReads().faces) throw new Error('not asked yet');
+			if (!host.querySelector('section.similar')) throw new Error('no lookalikes yet');
 		});
+		const lookalikes = host.querySelector('section.similar');
+		expect(lookalikes?.querySelectorAll('img')).toHaveLength(2);
 		const stage = host.querySelector('.stage') as HTMLElement;
 		const video = stage.querySelector('video') as HTMLVideoElement;
 		const source = video.getAttribute('src');
@@ -194,6 +211,10 @@ describe('a clip playing in the popout while its record changes', () => {
 		watcher.disconnect();
 
 		expect(underReads(), 'a strip under the picture emptied and asked again').toEqual(before);
+		// A strip drawn again from the answer already held asks nothing, and still goes and comes back.
+		expect(host.querySelector('section.similar'), 'the lookalikes were drawn again').toBe(
+			lookalikes
+		);
 		expect(host.querySelector('.stage'), 'the stage was rebuilt').toBe(stage);
 		expect(stage.querySelector('video'), 'the element was replaced').toBe(video);
 		expect(video.getAttribute('src')).toBe(source);

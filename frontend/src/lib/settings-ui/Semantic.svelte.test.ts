@@ -332,6 +332,19 @@ it('draws nothing but the switch and where it stands until somebody turns it on'
 	expect(host.textContent).toContain('Turned off.');
 });
 
+it.each([
+	['files to describe again', { described_by_another_model: 5 }, {}, 'the previous model'],
+	['files being described', {}, { running: true, done: 40, left: 60, fraction: 0.4 }, '40 of 100'],
+	['a run that stopped', {}, { stopped: true, left: 60 }, "60 files weren't described"]
+])('says nothing of %s while it is off', async (_what, stands, run, words) => {
+	Object.assign(runs.describingState, { status: {}, ...run });
+	await render(status(stands));
+
+	expect(host.textContent).toContain('Turned off.');
+	expect(host.textContent).not.toContain(words);
+	expect(host.querySelector('[role="progressbar"]')).toBeNull();
+});
+
 it('says the models are not here yet rather than reading as broken', async () => {
 	await render(
 		status({

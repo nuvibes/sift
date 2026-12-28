@@ -468,6 +468,8 @@ describe('a slower answer for a tab somebody has left', () => {
 
 		// And now the wall somebody has left finally answers.
 		release!(answered([row({ id: 't1', name: 'a stale tag' })]));
+		// A timer, so every step the answer takes to the wall has been taken.
+		await new Promise((done) => setTimeout(done, 0));
 		await settle();
 
 		expect(host.textContent).not.toContain('a stale tag');
@@ -520,6 +522,30 @@ describe('a tab somebody moves to', () => {
 		expect(links().some((one) => one.getAttribute('href')?.startsWith('/people/p7'))).toBe(true);
 		const wall = host.querySelector<HTMLElement>('.wall.held');
 		expect(wall?.inert || wall?.hasAttribute('inert')).toBe(true);
+	});
+
+	it('never draws the Loops it left as cards of the new tab', async () => {
+		const oncount = vi.fn();
+		load.mockResolvedValue(answered([row({ id: 'm1', name: 'a loop' })], 3));
+		const props = await draw('loops', { oncount });
+		await vi.waitFor(() => expect(oncount).toHaveBeenCalledWith(3, false));
+		let release: ((page: { items: RelatedRow[]; total: number }) => void) | null = null;
+		load.mockImplementation(
+			() => new Promise((resolve) => (release = resolve)) as ReturnType<typeof loadRelated>
+		);
+
+		props.showing = 'tags';
+		props.title = 'Tags';
+		flushSync();
+		await settle();
+		expect(host.querySelectorAll('.wall:not(.waiting) .card')).toHaveLength(0);
+		expect(host.textContent).not.toContain('a loop');
+
+		release!(answered([row({ id: 't7', name: 'beach' })]));
+		await vi.waitFor(() => {
+			flushSync();
+			expect(links().map((link) => link.getAttribute('href'))).toContain('/tags/t7');
+		});
 	});
 
 	it('keeps the last answer on screen until the next lands, never an empty or waiting wall', async () => {
@@ -928,5 +954,27 @@ describe('the box and the order on a tab', () => {
 
 		const labels = ordersOffered(screenBar.tools.sorts).map((one) => one.label);
 		expect(labels).toContain('Recently created');
+	});
+
+	it("leaves the whole bar to the media grid when the tab's own answer lands last", async () => {
+		let release: ((page: { items: RelatedRow[]; total: number }) => void) | null = null;
+		load.mockImplementation(
+			() => new Promise((resolve) => (release = resolve)) as ReturnType<typeof loadRelated>
+		);
+		const oncount = vi.fn();
+		await draw('loops', { oncount });
+		await vi.waitFor(() => {
+			flushSync();
+			expect(screenBar.tools.count).toBe(1);
+		});
+
+		release!(answered([row({ id: 'm1' })], 7));
+		await vi.waitFor(() => expect(oncount).toHaveBeenCalledWith(7, false));
+		await settle();
+
+		const labels = ordersOffered(screenBar.tools.sorts).map((one) => one.label);
+		expect(labels).toContain('Recently created');
+		expect(ableTo(screenBar.tools.playable), 'the Loops lost their previews').toBe(true);
+		expect(screenBar.tools.count).toBe(1);
 	});
 });

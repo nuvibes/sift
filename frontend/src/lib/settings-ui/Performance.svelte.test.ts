@@ -1281,6 +1281,20 @@ describe('testing this machine', () => {
 			expect(applyButton()?.textContent).toContain('Apply these 2 numbers');
 		});
 
+		it('leaves out a number that already matched and that it never touched', async () => {
+			const matched = { ...PREVIEWS, current: 6, changes_anything: false };
+			await after('set', TASKS_SET, [TASKS, matched]);
+
+			expect(said()?.textContent).toContain('set one number from the results');
+		});
+
+		it('claims nothing for a number somebody has since chosen, though it matches', async () => {
+			await after('set', TASKS_SET, [{ ...TASKS, current: 9, suggested: 9 }]);
+
+			expect(said()).toBeNull();
+			expect(panel()?.querySelector('[data-testid="self-test-agrees"]')).not.toBeNull();
+		});
+
 		it('claims nothing when there was nothing to change', async () => {
 			await after('agreed', [], [TASKS]);
 

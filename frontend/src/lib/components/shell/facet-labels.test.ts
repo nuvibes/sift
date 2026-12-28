@@ -179,6 +179,10 @@ describe('what a value reads as', () => {
 		   it always did, so its chip says the stretch it holds in that stretch's own words, never the
 		   name of a new band that means something else. A range nothing names is drawn as stored. */
 		expect(facetValueLabel('duration', '0s..<30s')).toBe('Under 30 seconds');
+		expect(facetValueLabel('duration', '30s..<60s')).toBe('30 seconds to 1 minute');
+		expect(facetValueLabel('duration', '60s..<3m')).toBe('1 to 3 minutes');
+		expect(facetValueLabel('duration', '5m..<10m')).toBe('5 to 10 minutes');
+		expect(facetValueLabel('duration', '10m..<20m')).toBe('10 to 20 minutes');
 		expect(facetValueLabel('duration', '20m+')).toBe('Over 20 minutes');
 		expect(facetValueLabel('size', '1gb+')).toBe('Over 1 GB');
 		expect(facetValueLabel('duration', '0s..<60s')).toBe('0s..<60s');

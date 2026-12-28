@@ -127,7 +127,8 @@ describe('the shapes that cross the process boundary', () => {
 		}
 	});
 
-	it.each([...shell.keys()].filter((name) => page.has(name)).sort())(
+	// A shape written twice inside the shell alone drifts the same way, so it is held here too.
+	it.each([...shell.keys()].filter((name) => copiesOf(name).length > 1).sort())(
 		'%s says the same fields in every copy of it',
 		(name) => {
 			const copies = copiesOf(name).filter((one) => one.extends === '');

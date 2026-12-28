@@ -281,6 +281,22 @@ describe('a row drawn again for another press', () => {
 		expect(host.textContent).not.toContain('late.jpg');
 	});
 
+	it('nor a page that lands before its own are asked for', async () => {
+		let land: (page: HistoryLink[]) => void = () => {};
+		const props = open(press('e1', () => new Promise((done: typeof land) => (land = done))));
+		await showMore();
+		Object.assign(
+			props,
+			press('e2', async () => rest('own'))
+		);
+		await settle();
+		land(rest('late'));
+		await settle();
+		await showMore();
+		expect(host.textContent).toContain('own.jpg');
+		expect(host.textContent).not.toContain('late.jpg');
+	});
+
 	it('nor a page that lands since, which does not hold up its own', async () => {
 		let land: (page: HistoryLink[]) => void = () => {};
 		const props = open(press('e1', () => new Promise((done: typeof land) => (land = done))));

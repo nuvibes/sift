@@ -129,6 +129,18 @@ describe('a period arriving', () => {
 		expect(frames, 'a re-read started a count').toHaveLength(0);
 	});
 
+	it('leaves a count under way for the figure that replaced it', () => {
+		const props = draw([sessions(1240)]);
+		frameAt(1000);
+		frameAt(1300);
+		expect(counted()).not.toBe('1,240');
+
+		props.figures = [sessions(310)];
+		flushSync();
+		expect(counted(), 'it went on counting to the old figure').toBe('310');
+		expect(frames, 'the old count is still running').toHaveLength(0);
+	});
+
 	it('draws a time of day immediately, because it is not a quantity', () => {
 		draw([figure('Usual start', 430, 'minute_of_day')]);
 

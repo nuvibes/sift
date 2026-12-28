@@ -387,6 +387,17 @@ it('says YOU to the account that made it, with no mark beside the words', () => 
 	const line = host.querySelector('.made-by');
 	expect(line?.textContent).toContain('Created by you');
 	expect(line?.querySelector('.mark')).toBeNull();
+	// Nor an empty group, which a screen reader would announce before the words.
+	expect(line?.querySelector('.marks')).toBeNull();
+});
+
+it('says a stash-box since removed in words alone', () => {
+	draw({
+		madeBy: { kind: 'stash_box', via: 'stash', box_id: null, box_name: null, box_slug: null }
+	});
+	const line = host.querySelector('.made-by');
+	expect(line?.textContent).toContain('Created by a stash-box');
+	expect(line?.querySelector('.marks')).toBeNull();
 });
 
 it('never names another account, only that one made it', () => {
@@ -454,6 +465,21 @@ it('stands the screen on the same picture the header draws beside the name', () 
 	flushSync();
 	expect(host2.querySelector('.frame-backdrop')).toBeNull();
 	host2.remove();
+});
+
+it.each([
+	['a chosen file', { coverAssetId: 'a-1' }],
+	['an upload', { coverUploadId: 'u-1' }]
+])("stands an entity's page on its own cover, not on the file's still: %s", (_what, cover) => {
+	drawn = mount(BandHarness, {
+		target: host,
+		props: { coverHref: '/people/p-1', ...cover }
+	}) as Record<string, unknown>;
+	flushSync();
+
+	const beside = host.querySelector('img.picture')?.getAttribute('src');
+	expect(beside).toContain('/api/people/p-1/cover');
+	expect(host.querySelector('.frame-backdrop img')?.getAttribute('src')).toBe(beside);
 });
 
 it('draws no ground at all for a thing with no picture', () => {

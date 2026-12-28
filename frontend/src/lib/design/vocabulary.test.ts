@@ -492,6 +492,12 @@ const other = { mode: 'Tonight', late: 'tonight' };`;
 		expect(caught(`function f(hint = 'Performer') { return hint; }`, 'lib/x.ts')).toEqual([
 			'Performer'
 		]);
+		// One small word, which only the name it is held under says is on screen.
+		expect(caught(`let { noun = 'performer' } = $props();`, 'lib/x.ts')).toEqual(['performer']);
+		expect(caught(`function f(hint = 'performer') { return hint; }`, 'lib/x.ts')).toEqual([
+			'performer'
+		]);
+		expect(caught(`let { icon = 'Performer' } = $props();`, 'lib/x.ts')).toEqual([]);
 		// A handler in the markup.
 		expect(caught(`<Button onclick={() => toasts.show('Performer added')}>Go</Button>`)).toEqual([
 			'Performer'

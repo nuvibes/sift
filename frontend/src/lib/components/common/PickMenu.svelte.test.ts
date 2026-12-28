@@ -849,6 +849,9 @@ describe('the box at the top', () => {
 		rightPress('amber');
 
 		expect(PICKED_INLINE).toHaveBeenCalledWith({ id: 't-amber', name: 'amber' });
+		// The pick is remembered once its write has landed, a turn after the press.
+		await settle();
+		expect(remembered('tag').map((one) => one.id)).toEqual(['t-amber']);
 		expect(box().value).toBe('am');
 		expect(rows()).toEqual(['amber', 'Create am']);
 	});

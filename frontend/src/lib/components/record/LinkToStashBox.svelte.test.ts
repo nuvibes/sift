@@ -241,6 +241,16 @@ it('a list Sift already holds starts unticked, and ticking it sends the key to b
 	expect(takenKeys()).toEqual(['aliases']);
 });
 
+it('draws the list as it would stand once taken: what Sift holds, then what is new, each once', async () => {
+	mocks.all = [field({ key: 'aliases', label: 'Aliases', kind: 'names' })];
+	mocks.search.mockResolvedValue([answer({ aliases: ['jane doe', 'Janie'] })]);
+	draw({ aliases: ['Jane Doe', 'JD'] });
+	await pick();
+
+	const taken = [...document.querySelectorAll('.rows .theirs .value li')];
+	expect(taken.map((one) => one.textContent?.trim())).toEqual(['Jane Doe', 'JD', 'Janie']);
+});
+
 it('writes NOTHING to the subject when the link cannot be kept', async () => {
 	/* The link goes first, and it is awaited.
 	 *

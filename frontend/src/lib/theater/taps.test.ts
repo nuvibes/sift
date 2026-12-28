@@ -239,6 +239,19 @@ describe('the awkward cases', () => {
 		expect(tapped.said).toEqual([]);
 	});
 
+	it('takes a key still held when the keyboard comes back for no new press', () => {
+		const { said, watcher } = watching();
+		const keys = tapHold(watcher);
+		keys.down('4');
+		vi.advanceTimersByTime(HOLD_MS);
+		keys.cancel();
+
+		keys.down('4', true);
+		vi.advanceTimersByTime(HOLD_MS);
+
+		expect(said).toEqual(['hold 4 1', 'release 4 1']);
+	});
+
 	it('starts clean after a run it reported, so the next press is a first press', () => {
 		/* A recogniser still holding half a run while the watcher does its work would answer the
 		   next press as a continuation of one that is already over. */

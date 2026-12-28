@@ -198,6 +198,24 @@ it('offers the whole library and counts as soon as one is pressed, with no secon
 	expect(mocks.mergeInto).not.toHaveBeenCalled();
 });
 
+it('counts for the one pressed before the person themselves had been read', async () => {
+	const answered = mocks.get.getMockImplementation()!;
+	let land: (row: unknown) => void = () => {};
+	mocks.get.mockImplementation((path: string) =>
+		path === '/people/p-1' ? new Promise((done) => (land = done)) : answered(path)
+	);
+	drawOne();
+	await settle();
+	press('Jane Doe');
+	expect(mocks.weighMerge).not.toHaveBeenCalled();
+
+	land({ id: 'p-1', name: 'Jane', asset_count: 12 });
+	await settle();
+
+	expect(mocks.weighMerge).toHaveBeenCalledWith('person', ['p-1'], 'p-2');
+	expect(act().disabled).toBe(false);
+});
+
 it('never offers to merge somebody into themselves', async () => {
 	chooser = {
 		items: [

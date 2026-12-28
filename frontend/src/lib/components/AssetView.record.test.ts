@@ -634,6 +634,19 @@ describe('where a stash-box disagrees with the file', () => {
 });
 
 describe('the file moving under an open pane', () => {
+	it("asks for the new file's history without waiting for its picture", async () => {
+		await show({ picture: false });
+		press('History');
+		await vi.advanceTimersByTimeAsync(1);
+		expect(served.historyAsks).toBe(1);
+
+		// The clock stands from here, and the new picture never comes up.
+		showing.id = 'a-2';
+		flushSync();
+
+		expect(vi.mocked(api.get)).toHaveBeenCalledWith('/assets/a-2/history', expect.anything());
+	});
+
 	it("reads the new file's history rather than leaving the old events up", async () => {
 		/*
 		 * Stepping to the next file, or randomizing, with History open must reload the pane:
