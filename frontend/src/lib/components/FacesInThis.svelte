@@ -446,7 +446,7 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 			<span class="naming">
 				<span class="called">{name}</span>
 				{#if face.person_name && face.attribution === 'suggested'}
-					<FaceMark kind="asking" size="small" />
+					<FaceMark size="small" />
 				{/if}
 				{@render turnedMark(face)}
 			</span>
