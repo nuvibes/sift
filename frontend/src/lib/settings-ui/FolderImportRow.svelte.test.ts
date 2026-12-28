@@ -16,7 +16,7 @@ vi.mock('$lib/api/client', async (actual) => ({
 import FolderImportRow from './FolderImportRow.svelte';
 import { ApiError } from '$lib/api/client';
 import { endedWith, folderImport } from '$lib/people/folder-import.svelte';
-import { PICK_A_FOLDER } from '$lib/library/picker.svelte';
+import { NO_FOLDERS_YET, PICK_A_FOLDER } from '$lib/library/picker.svelte';
 
 let drawn: Record<string, unknown> | null = null;
 let rows: Record<string, unknown>[] = [];
@@ -83,6 +83,13 @@ async function chooseInTheApp(host: HTMLElement): Promise<void> {
 	if (!explorer) throw new Error('no Explorer press in the sheet');
 	explorer.click();
 	await settle();
+}
+
+/** Every status line in the open sheet, from the top. */
+function sheetSays(): (string | undefined)[] {
+	return [...document.body.querySelectorAll('form.folder-sheet [role="status"]')].map((one) =>
+		one.textContent?.trim()
+	);
 }
 
 async function settle(): Promise<void> {
@@ -391,15 +398,16 @@ it("says it is reading the folder once the device's dialog gives focus back, and
 	window.dispatchEvent(new Event('focus'));
 	await settle();
 	expect(host.querySelector('p.status')?.textContent).toBe('Reading the folder\u2026');
-	expect(document.body.querySelector('form.folder-sheet [role="status"]')?.textContent).toBe(
-		'Reading the folder\u2026'
-	);
+	// The list's own line, that Sift has no folders, stays with the list; the reading is said by
+	// the press that began it.
+	expect(sheetSays()).toEqual([NO_FOLDERS_YET, 'Reading the folder\u2026']);
 
 	// A dialog closed with Cancel says so with a cancel event: nothing is being read any more.
 	input.click();
 	window.dispatchEvent(new Event('cancel'));
 	await settle();
 	expect(host.querySelector('p.status')).toBeNull();
+	expect(sheetSays()).toEqual([NO_FOLDERS_YET]);
 });
 
 it('says a refused cancel in words that point to Activity', async () => {
