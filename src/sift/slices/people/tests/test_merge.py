@@ -16,6 +16,8 @@ would otherwise delete them.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -1043,7 +1045,6 @@ def test_the_record_follows_the_person_going_with_the_name_they_had(
 def test_the_merge_event_says_what_came_over(client: TestClient, library: Library) -> None:
     """The confirm sheet counted what would move and was gone once the button was pressed; nothing
     else wrote those numbers down. So the `merged` event carries them, per person going."""
-    import json
 
     sign_in(client)
     jane = make_person(client, "Jane")
@@ -1064,6 +1065,30 @@ def test_the_merge_event_says_what_came_over(client: TestClient, library: Librar
     brought = json.loads(str(event["payload"]))
     assert brought["files"] == 1
     assert brought["filled"] == ["birth_date"]
+
+
+def test_a_merge_counts_only_the_files_the_one_kept_gained(
+    client: TestClient, library: Library
+) -> None:
+    """A file they were both on, or that came with the one folded in before, is not brought again."""
+    sign_in(client)
+    kept, first, second = (make_person(client, name) for name in ("Jane Doe", "Jane", "J. Doe"))
+    assign(client, [library.shared], [kept, first, second])
+    assign(client, [library.private], [first, second])
+
+    merged = client.post("/api/people/merge", json={"people": [first, second], "into": kept})
+    assert merged.status_code == 200, merged.text
+
+    said = {
+        str(row["name"]): json.loads(str(row["payload"]))["files"]
+        for row in read(
+            db_path(client),
+            "SELECT s.name AS name, d.payload AS payload FROM workbench_decisions d"
+            " JOIN workbench_decision_subjects s ON s.decision_id = d.id AND s.kind = 'person'"
+            " WHERE d.verb = 'merged'",
+        )
+    }
+    assert said == {"Jane": 1, "J. Doe": 0}
 
 
 def test_the_survivors_page_says_what_came_over_and_whose_acts_they_were(
@@ -1259,8 +1284,6 @@ def test_a_cover_nobody_chose_is_not_carried_and_the_survivor_gets_its_own(
     it would arrive as a chosen cover the rule may never replace, and the merge would say "cover
     picture filled in" about a choice nobody made. The survivor is given its own by the rule, from
     the files it holds afterwards, and it is still the rule's."""
-    import json
-
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")
@@ -1295,8 +1318,6 @@ def test_a_cover_nobody_chose_is_not_carried_and_the_survivor_gets_its_own(
 def test_a_cover_somebody_chose_is_carried_and_said(client: TestClient, library: Library) -> None:
     """The other half: a picture the person going was GIVEN by somebody comes over as theirs, and
     the merge says so."""
-    import json
-
     sign_in(client)
     jane = make_person(client, "Jane")
     doe = make_person(client, "Jane Doe")

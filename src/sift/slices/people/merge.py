@@ -292,6 +292,14 @@ SELECT COALESCE(s.name, l.label, l.url) AS name, l.url AS url
  LIMIT ?
 """
 
+#: The files that come over: the ones neither the survivor nor anyone folded in before is on.
+_FILES_BROUGHT = """
+SELECT COUNT(*) AS n FROM asset_people ap
+ WHERE ap.person_id = ?
+   AND NOT EXISTS (SELECT 1 FROM asset_people had
+                    WHERE had.asset_id = ap.asset_id
+                      AND had.person_id IN (SELECT value FROM json_each(?)))
+"""
 #: The tags that come over: the ones only the person going carries.
 _TAGS_BROUGHT = """
 SELECT COUNT(*) AS n FROM person_tags
@@ -669,6 +677,8 @@ async def _what_each_brings(
             return None
         filled = [one_fill.key for one_fill in upto if one_fill.key not in filled_before]
         filled_before.update(filled)
+        had = json.dumps([keeping, *going[:at]])
+        (gained,) = await database.fetch_all(_FILES_BROUGHT, (one, had))
         (tagged,) = await database.fetch_all(_TAGS_BROUGHT, (one, keeping))
         aliases = await database.fetch_all(_ALIASES_SAID, (one, MERGE_NAMES_KEPT))
         tags = await database.fetch_all(_TAGS_BROUGHT_NAMED, (one, keeping, MERGE_NAMES_KEPT))
@@ -678,7 +688,7 @@ async def _what_each_brings(
 
         brought[one] = json.dumps(
             {
-                "files": each.files,
+                "files": int(gained["n"]),
                 "usernames": each.usernames,
                 "aliases": each.aliases,
                 "links": each.links,

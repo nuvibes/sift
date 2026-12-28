@@ -17,6 +17,7 @@ also-known-as, and both halves are resolved through the scoped read first.
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 
 import pytest
@@ -310,6 +311,34 @@ def test_one_login_moves_to_the_survivor(client: TestClient) -> None:
 
 
 # --- the shape a person merge already settled ----------------------------------------------------
+
+
+def test_a_merge_counts_only_the_files_the_site_kept_gained(
+    client: TestClient, library: Library
+) -> None:
+    """A file under both, or that came with the Site folded in before, is not brought again."""
+    sign_in(client)
+    kept, first, second = (_make_site(client, name) for name in ("Keeper", "Goner", "Another"))
+    for site, name in ((kept, "jane"), (first, "jane"), (second, "wren")):
+        username = _username(client, site, name)
+        _attribute(client, library.shared, username)
+        if site != kept:
+            _attribute(client, library.private, username)
+
+    merged = client.post("/api/sites/merge", json={"sites": [first, second], "into": kept})
+    assert merged.status_code == 200, merged.text
+
+    said = {
+        str(row["name"]): json.loads(str(row["payload"]))["files"]
+        for row in read(
+            db_path(client),
+            "SELECT s.name AS name, d.payload AS payload FROM workbench_decisions d"
+            " JOIN workbench_decision_subjects s ON s.decision_id = d.id AND s.kind = 'site'"
+            " WHERE d.verb = 'merged'",
+            (),
+        )
+    }
+    assert said == {"Goner": 1, "Another": 0}
 
 
 def test_weighing_counts_what_would_move_and_writes_nothing(
@@ -783,8 +812,6 @@ def test_a_site_merge_takes_its_record_with_it(client: TestClient) -> None:
     an id nothing answers to: none of those stores has a key to cascade or to move. They follow
     (through the SAME list the person merge runs), and the merge's own event keeps naming who went,
     with what came over in its payload."""
-    import json
-
     sign_in(client)
     keep = _make_site(client, "Keeper")
     gone = _make_site(client, "Goner")

@@ -146,6 +146,18 @@ SELECT COUNT(DISTINCT au.asset_id) AS n
  WHERE u.site_id = ?
 """
 
+#: The files that come over: the ones neither the survivor nor any Site folded in before holds.
+_FILES_BROUGHT = """
+SELECT COUNT(DISTINCT au.asset_id) AS n
+  FROM asset_usernames au
+  JOIN usernames u ON u.id = au.username_id
+ WHERE u.site_id = ?
+   AND NOT EXISTS (SELECT 1 FROM asset_usernames held
+                     JOIN usernames o ON o.id = held.username_id
+                    WHERE held.asset_id = au.asset_id
+                      AND o.site_id IN (SELECT value FROM json_each(?)))
+"""
+
 # --- the site's own row -------------------------------------------------------------------------
 
 #: What the site going knew that the survivor lacks; `parent_id` sets the order (`_one_into`).
@@ -291,9 +303,9 @@ class Weighed:
     filled: tuple[Filled, ...] = ()
 
 
-async def _count(database: Database, statement: str, site_id: str) -> int:
+async def _count(database: Database, statement: str, *bound: str) -> int:
     # Unpacked: every one is a bare COUNT.
-    (row,) = await database.fetch_all(statement, (site_id,))
+    (row,) = await database.fetch_all(statement, bound)
     return int(row["n"])
 
 
@@ -605,9 +617,10 @@ async def _what_each_brings(
             return None
         filled = [one_fill.key for one_fill in upto if one_fill.key not in filled_before]
         filled_before.update(filled)
+        had = json.dumps([keeping, *going[:at]])
         brought[one] = json.dumps(
             {
-                "files": each.files,
+                "files": await _count(database, _FILES_BROUGHT, one, had),
                 "usernames": each.usernames,
                 "aliases": each.aliases,
                 "links": each.links,
