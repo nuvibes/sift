@@ -296,6 +296,22 @@ test("a recap's cards are one size and Later never moves", async ({ page: browse
 	expect(boxes[0].h).toBeGreaterThan(boxes[0].w);
 });
 
+test("a recap's story stands in the middle of the page", async ({ page: browser }) => {
+	for (const width of [2286, 420]) {
+		await browser.setViewportSize({ width, height: 1200 });
+		await browser.goto('/insights/recaps/r-one');
+		const story = browser.locator('section.story');
+		await expect(story).toBeVisible();
+		const middles = () =>
+			story.evaluate((one) => {
+				const middle = (box: DOMRect) => box.left + box.width / 2;
+				const page = one.closest('.frame-body-inner')!;
+				return Math.abs(middle(one.getBoundingClientRect()) - middle(page.getBoundingClientRect()));
+			});
+		await expect.poll(middles, { message: `off the middle at ${width}` }).toBeLessThan(1);
+	}
+});
+
 test('a figure says what it counts on a hover, and Alongside under its floor says so', async ({
 	page: browser
 }) => {

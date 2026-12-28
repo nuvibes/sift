@@ -466,7 +466,7 @@
 <svelte:head><title>Recap</title></svelte:head>
 <svelte:window onresize={fit} />
 
-<PageFrame {crumbs}>
+<PageFrame {crumbs} measure>
 	{#snippet header()}
 		<PageHeader title={recap?.heading ?? 'Recap'}>
 			{#snippet lede()}{recap?.span ?? ''}{/snippet}
@@ -766,7 +766,6 @@
 		flex-direction: column;
 		align-items: center;
 		gap: var(--space-4);
-		max-inline-size: var(--page-measure);
 	}
 
 	/* The story: its progress, the one card in view, and the controls under it, all one width,
