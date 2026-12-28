@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import pytest
 
-# Imported for their side effect: the tables the faces and the ledger keep, which hold people.
+# Imported for their side effect: the tables the faces, the ledger and the downloads keep, which
+# hold people and Sites.
+import sift.slices.download.schema
 import sift.slices.faces.schema
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role

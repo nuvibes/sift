@@ -5,6 +5,9 @@ Building one of 24,000 files takes longer than most tests that use it, and a bui
 the same size and seed. The first ask builds it under the run's temporary folder, where every
 worker looks; every ask copies it. Nobody waits for anybody: two workers that both find none both
 build, each to a name of its own, and a file is at its kept name only once whole.
+
+What builds one is imported by the first ask: it brings the whole application with it, and every
+test run loads this module.
 """
 
 from __future__ import annotations
@@ -17,12 +20,12 @@ import os
 import shutil
 import uuid
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import pytest
 
-from sift.testing import fixture_library as made
-from sift.testing.fixture_library import FixtureLibrary
+if TYPE_CHECKING:
+    from sift.testing.fixture_library import FixtureLibrary
 
 KEPT = "built-libraries"
 
@@ -35,6 +38,8 @@ class Built(Protocol):
 
 def kept_as(files: int, seed: int, viewer_rows: float = 1.0) -> str:
     """The name a build is kept under: what it was asked for, and the text of what builds it."""
+    from sift.testing import fixture_library as made
+
     by = hashlib.sha256(Path(made.__file__).read_bytes()).hexdigest()[:12]
     return f"{files}-{seed}-{viewer_rows}-{by}"
 
@@ -55,6 +60,8 @@ def _said(lib: FixtureLibrary) -> str:
 
 
 def _read(said: str, path: Path) -> FixtureLibrary:
+    from sift.testing.fixture_library import FixtureLibrary
+
     held: dict[str, Any] = {
         name: tuple(value) if isinstance(value, list) else value
         for name, value in json.loads(said).items()
@@ -90,6 +97,8 @@ async def copy_of_built(
     """A library of `files` files at `into`, the caller's own to write to: a copy of the one kept
     in `kept`, built now if none is. Built by the code as imported: a test that changes what a
     build makes calls `fixture_library` itself."""
+    from sift.testing import fixture_library as made
+
     name = await asyncio.to_thread(kept_as, files, seed, viewer_rows)
     file, facts = kept / f"{name}.sqlite3", kept / f"{name}.json"
     if not await asyncio.to_thread(file.exists):
