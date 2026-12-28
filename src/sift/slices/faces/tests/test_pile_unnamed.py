@@ -30,6 +30,7 @@ async def _library(connection: Connection) -> None:
         " source TEXT, PRIMARY KEY (asset_id, person_id))"
     )
     await connection.execute("CREATE TABLE folders (id TEXT PRIMARY KEY)")
+    await connection.execute("CREATE TABLE users (id TEXT PRIMARY KEY)")
     await faces_schema.initialize(connection, on_disk=0)
     await connection.execute("INSERT INTO assets (id) VALUES ('a1'), ('a2')")
     await connection.execute("INSERT INTO people (id) VALUES ('p1')")

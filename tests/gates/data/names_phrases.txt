@@ -645,3 +645,12 @@ tall
 Press Check
 Site Mossfield
 Site Northlight
+People None
+Sites None
+Tags None
+Collections None
+Photo Sets None
+People Wren Hale
+Save Title
+Unpin Tags
+Pin Media
