@@ -104,6 +104,24 @@ async def test_work_that_asks_nothing_is_never_given_up(
     assert lanes.stuck() == {}
 
 
+async def test_a_slow_copy_whose_every_read_is_answered_is_never_given_up(
+    released: threading.Event, files: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each read answers inside the limit and all of them together take longer than it."""
+    allowed = 1.0
+    monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", allowed)
+    monkeypatch.setattr(lanes, "NO_PROGRESS_SECONDS", allowed)
+
+    def copies(source: Waited, _target: Waited) -> str:
+        for _ in range(5):
+            with source:
+                time.sleep(allowed * 0.3)
+        return "copied"
+
+    assert await between(*files, copies) == "copied"
+    assert lanes.stuck() == {}
+
+
 async def test_a_question_after_the_give_up_is_not_asked(
     released: threading.Event, files: tuple[Path, Path]
 ) -> None:

@@ -220,9 +220,14 @@ def test_a_document_the_renderer_fails_on_is_refused_and_an_interrupt_is_not_swa
     import resvg
 
     mark = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5"/></svg>'
-    monkeypatch.setattr(resvg, "usvg", _Renderer(ValueError("unreadable")))
-    with pytest.raises(SvgRefused, match="couldn't read it"):
-        rasterise(mark)
+
+    class PanicException(BaseException):
+        """Named as the binding names its own, which no `except Exception` stops."""
+
+    for failure in (ValueError("unreadable"), PanicException("unreadable")):
+        monkeypatch.setattr(resvg, "usvg", _Renderer(failure))
+        with pytest.raises(SvgRefused, match="couldn't read it"):
+            rasterise(mark)
 
     monkeypatch.setattr(resvg, "usvg", _Renderer(KeyboardInterrupt()))
     with pytest.raises(KeyboardInterrupt):

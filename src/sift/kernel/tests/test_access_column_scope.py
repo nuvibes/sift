@@ -25,7 +25,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.access_helpers import _EPOCH
-from sift.testing.fixtures import Actors
+from sift.testing.fixtures import Actors, hide
 from sift.testing.steps import Counted
 
 _SHOWN, _KEPT = 30, 60
@@ -265,6 +265,24 @@ async def test_a_site_only_kept_files_are_under_costs_a_guests_columns_nothing(
     await _carry(temp_db, library["new"], "zqxv", actors.admin.id)
 
     assert _moved(before, await _read(temp_db, actors.guest, _FILTERS[asked])) == {}
+
+
+async def test_a_guest_who_hides_a_site_pays_nothing_for_the_sites_they_are_not_shown(
+    actors: Actors, library: dict[str, Any], temp_db: Database
+) -> None:
+    """Behind placeholders, a hidden name is asked up from each Site a file is under, never over
+    every Site."""
+    bare = await temp_db.fetch_all(_BARE, (actors.guest.id,))
+    hidden = await _carry(temp_db, [str(bare[0][0])], "veil", actors.admin.id)
+    await hide(temp_db, "site", hidden, actors.guest.id)
+    locked = replace(actors.guest, concealment=Concealment.PLACEHOLDER)
+    # Asked of their own marks, so the columns are grouped from the files, not read off counts.
+    marked = _FILTERS["a mark of theirs"]
+    before = await _read(temp_db, locked, marked)
+
+    await _carry(temp_db, library["new"], "zqxv", actors.admin.id)
+
+    assert _moved(before, await _read(temp_db, locked, marked)) == {}
 
 
 async def test_a_guests_columns_count_their_own_files_as_an_admins_count_them(

@@ -243,6 +243,10 @@ async def test_a_name_with_no_song_behind_it_is_read_off_the_act_that_wrote_it(
         assert await music_provenance(database, "b", "Blue - Marla Quist") == MusicProvenance(
             source=MUSIC_FROM_SITE, act_id="act-b"
         )
+        # Another name typed over either since is the person's.
+        for asset_id in ("a", "b"):
+            provenance = await music_provenance(database, asset_id, "Typed - Robin Vale")
+            assert provenance == MusicProvenance(source=MUSIC_TYPED)
     finally:
         await database.close()
 

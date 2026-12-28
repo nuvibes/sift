@@ -34,6 +34,7 @@ from sift.kernel.access.catalog import (
 from sift.kernel.access.history import Actor
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.serving import art_version
 from sift.kernel.sorting import sort_key
 from sift.kernel.vocabulary import VIA_METADATA
 from sift.testing.fixtures import Actors, World
@@ -82,6 +83,15 @@ async def test_an_address_is_on_the_site_whose_own_address_holds_its_host(
     assert await catalog.site_for(temp_db, "https://nowhere.example/v/1") is None
     async with temp_db.read() as connection:
         assert await catalog.site_on_host(connection, "") is None
+
+
+async def test_an_address_is_never_on_a_site_that_is_only_a_word_for_a_kind_of_link(
+    temp_db: Database, access: object
+) -> None:
+    await a_site(
+        temp_db, "01HX0000000000000000000530", "Modeling Agency", "https://agency.example.test"
+    )
+    assert await catalog.site_for(temp_db, "https://agency.example.test/talent/x") is None
 
 
 # --- the picture-reading pass ---------------------------------------------------------------------
@@ -327,6 +337,44 @@ async def test_a_username_whose_files_have_gone_missing_still_lists_them(
     )
 
 
+async def test_a_filed_file_is_listed_by_its_first_name_and_its_pictures_token(
+    temp_db: Database, world: World
+) -> None:
+    """One row for a file in two places, under the same name on every visit, and with the token
+    that lets the browser keep its picture; no token before there is a picture."""
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "UPDATE asset_locations SET filename = 'zinnia.mp4' WHERE asset_id = ?", (world.solo,)
+        )
+        await connection.execute(
+            "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+            " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, 'top/aster.mp4', 'aster.mp4', ?, ?)",
+            (new_id(), world.solo, world.root, world.top, AT, AT),
+        )
+        await connection.execute("DELETE FROM asset_usernames")
+        for asset_id in (world.solo, world.loose):
+            await connection.execute(
+                "INSERT INTO asset_usernames (asset_id, username_id, source)"
+                " VALUES (?, ?, 'filename')",
+                (asset_id, world.username),
+            )
+        await connection.execute(
+            "INSERT INTO derivatives (id, asset_id, kind, params, rel_cache_path, content_hash,"
+            " created_at) VALUES (?, ?, 'thumb', '{}', 'thumb/solo', 'abc123', ?)",
+            (new_id(), world.solo, AT),
+        )
+
+    filed = await catalog.files_filed_under(
+        temp_db, username_id=world.username, sources=SOURCES, limit=10, stamp=7
+    )
+    assert sorted(filed) == sorted(
+        [
+            (world.solo, "aster.mp4", art_version("thumb:abc123", 7)),
+            (world.loose, "loose.mp4", None),
+        ]
+    )
+
+
 async def test_an_undo_is_offered_on_the_newest_filing_of_each_file(
     temp_db: Database, world: World
 ) -> None:
@@ -353,6 +401,29 @@ async def test_an_undo_is_offered_on_the_newest_filing_of_each_file(
 
     await temp_db.execute("DROP TABLE workbench_decision_subjects")
     assert await catalog.decisions_for_files(temp_db, [world.solo], queue="filing") == {}
+
+
+async def test_a_decision_already_put_back_offers_no_undo(temp_db: Database, world: World) -> None:
+    """Taking a whole username back and undoing that leaves the first filing as the one to undo."""
+    for decision_id, at, reversed_at in (
+        ("01HX0000000000000000000534", AT, None),
+        ("01HX0000000000000000000535", AT + 1, AT + 2),
+    ):
+        await temp_db.execute(
+            "INSERT INTO workbench_decisions"
+            " (id, queue, title, detail, payload, decided_at, reversed_at)"
+            " VALUES (?, 'filing', 't', '', '{}', ?, ?)",
+            (decision_id, at, reversed_at),
+        )
+        await temp_db.execute(
+            "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)"
+            " VALUES (?, 'asset', ?)",
+            (decision_id, world.solo),
+        )
+
+    assert await catalog.decisions_for_files(temp_db, [world.solo], queue="filing") == {
+        world.solo: "01HX0000000000000000000534"
+    }
 
 
 # --- carrying an attribution onto a file's copies -------------------------------------------------

@@ -828,6 +828,43 @@ async def test_only_the_judgements_the_page_can_draw_are_read(
     assert read == [2]
 
 
+async def test_a_guest_told_only_of_older_judgements_has_no_more_read_than_are_drawn(
+    temp_db: Database, access: Repository, actors: Actors, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The newest two name no file, which is an admin's to know; of the four before them the page
+    draws two, and the files of those two are all that is read."""
+    await make_person(temp_db)
+    shown = "01HX0000000000000000000726"
+    await make_file(temp_db, shown)
+    await access.grant(ObjectType.ITEM, shown, actors.guest.id, Effect.SHARE)
+    for index in range(6):
+        decision_id = f"{DECISION[:-1]}{index}"
+        await decide_about(temp_db, by=None, decision_id=decision_id)
+        await temp_db.execute(
+            "UPDATE workbench_decisions SET decided_at = ? WHERE id = ?",
+            (DECIDED_AT + index, decision_id),
+        )
+        if index < 4:
+            await temp_db.execute(
+                "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)"
+                " VALUES (?, 'asset', ?)",
+                (decision_id, shown),
+            )
+    read: list[int] = []
+    real = history_person.files_of_decisions  # type: ignore[attr-defined]
+
+    async def counted(database: Database, decided: list[object]) -> object:
+        read.append(len(decided))
+        return await real(database, decided)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(history_person, "files_of_decisions", counted)
+
+    drawn = await history_of_person(temp_db, actors.guest, PERSON, limit=2)
+
+    assert [one.at for one in drawn if one.kind == "decided"] == [DECIDED_AT + 2, DECIDED_AT + 3]
+    assert read == [2]
+
+
 async def test_an_admin_is_offered_the_way_to_take_the_whole_run_back(
     temp_db: Database, access: Repository, actors: Actors
 ) -> None:

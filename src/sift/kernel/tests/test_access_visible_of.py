@@ -139,3 +139,23 @@ async def test_its_cost_is_the_list_not_the_library(
     await temp_db.execute("ANALYZE")
     large = await asyncio.to_thread(_steps, path, actors.admin, asked)
     assert large <= small * 1.1, f"{small} steps among 223 files, {large} among 823"
+
+
+async def test_asking_which_files_are_seen_costs_less_than_reading_their_rows(
+    access: Repository, actors: Actors, world: World, temp_db: Database, tmp_path: Path
+) -> None:
+    asked = [await _file(temp_db, world, world.mid, present=True) for _ in range(20)]
+    path = tmp_path / "test.sqlite3"
+
+    def rows() -> int:
+        stepped = Counted(path)
+        try:
+            reads = ListedFileReads(cast(Any, stepped), cast(Any, None))
+            assert set(asyncio.run(reads.assets_of(actors.admin, asked))) == set(asked)
+            return stepped.steps
+        finally:
+            stepped.connection.close()
+
+    seen = await asyncio.to_thread(_steps, path, actors.admin, asked)
+    drawn = await asyncio.to_thread(rows)
+    assert 2 * seen < drawn, f"{seen} steps to say which are seen, {drawn} to read their rows"

@@ -550,6 +550,13 @@ async def test_the_answer_is_re_read_on_every_write(temp_db: Database) -> None:
     await book.start()
 
     book.finished("thumbnail", duration_ms=10, ok=True)
+    run = book.open_run(Family.GENERATE)
+    assert run is not None
+    run.last_flushed = 0.0
+    await book.settle({"thumbnail": 1}, settings={})
+    (under_way,) = await book.recent(limit=1)
+    assert under_way.accelerator == "on"
+
     said[0] = "latched_off"
     await book.settle({}, settings={})
 

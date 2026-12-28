@@ -391,7 +391,13 @@ async def test_every_column_of_an_address_reads_the_list_matched_once(
     reads give with no list."""
     tag = await _tagged(temp_db, [library["shared"][0], library["kept"][0]])
     words, tagged = Where("text_match"), Where("tags", (tag,))
-    for where, text in (((words,), "zqxw"), ((tagged,), None), ((words, tagged), "zqxw")):
+    # The last as a wall opened from a Username asks it: the filter's own ALL inside the wall's.
+    for where, text in (
+        ((words,), "zqxw"),
+        ((tagged,), None),
+        ((words, tagged), "zqxw"),
+        ((AllOf((words,)), tagged), "zqxw"),
+    ):
         asked = AssetFilter(where=AllOf(where), text=text)
         answer, walked = await _address(temp_db, actors.guest, asked)
         assert walked == [], (where, len(walked))

@@ -242,7 +242,15 @@ def test_a_package_that_needs_a_real_installer_is_refused(tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize(
-    "name", ["../../escaped.dll", "C:/escaped.dll", "C:escaped.dll", "a\\..\\..\\escaped.dll"]
+    "name",
+    [
+        "../../escaped.dll",
+        "C:/escaped.dll",
+        "C:escaped.dll",
+        "a\\..\\..\\escaped.dll",
+        "a/../renamed.dll",
+        "shown.dll:hidden",
+    ],
 )
 def test_a_package_naming_a_file_outside_the_folder_is_refused(tmp_path: Path, name: str) -> None:
     """The set is pinned by digest, so a member like this means the file is not what was pinned,

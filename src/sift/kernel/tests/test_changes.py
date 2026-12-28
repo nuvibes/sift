@@ -785,7 +785,8 @@ def test_a_users_mark_counts_nothing() -> None:
         marks.append(bus.mark_for("guest", admin=False).split(":", 1)[1])
 
     assert len(set(marks)) == 3
-    assert not {"1", "2", "3"} & set(marks)
+    first, second, third = (int(mark, 16) for mark in marks)
+    assert second - first != third - second, "marks one step apart are a count"
 
 
 async def test_with_no_permission_layer_a_write_names_nobody(

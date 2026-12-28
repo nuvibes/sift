@@ -221,10 +221,13 @@ async def test_what_a_scan_of_a_change_asks_for_waits_as_sifts_own(
     assert {job.type: job.priority for job in waiting} == {"later": handed, "read": handed}
 
 
+@pytest.mark.parametrize("urgency", [None, WAITED_ON_PRIORITY])
 async def test_a_walk_nobody_pressed_waits_its_turn_behind_pressed_files(
-    job_queue: JobQueue,
+    job_queue: JobQueue, urgency: int | None
 ) -> None:
-    pressed = await job_queue.enqueue("later", {"asset_id": "a"}, requested_by=PRESSER)
+    pressed = await job_queue.enqueue(
+        "later", {"asset_id": "a"}, priority=urgency, requested_by=PRESSER
+    )
     walk = await _walk(job_queue, "harbor", pressed=False, priority=WAITED_ON_PRIORITY + 60)
     assert [await _claimed(job_queue), await _claimed(job_queue)] == [pressed, walk]
 

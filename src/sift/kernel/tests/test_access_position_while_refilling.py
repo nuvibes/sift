@@ -20,12 +20,14 @@ from sift.testing.fixtures import Actors, World
 pytestmark = pytest.mark.anyio
 
 
+@pytest.mark.parametrize("counted", ["none of them", "all but one"])
 async def test_a_place_counted_while_the_counts_refill_is_the_ranked_place(
     access: Repository,
     actors: Actors,
     world: World,
     temp_db: Database,
     monkeypatch: pytest.MonkeyPatch,
+    counted: str,
 ) -> None:
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
     files = await library(temp_db, access, world, actors)
@@ -40,11 +42,16 @@ async def test_a_place_counted_while_the_counts_refill_is_the_ranked_place(
             patched.setattr(read_file_positions, "_KEYED_IN_MEMORY", frozenset())
             return await access.position_of(**asked)
 
-    # A guest just signed in for the first time: their counts are owed and read as none.
+    # A guest whose counts are owed: read as none at first, then as those the refill has reached.
     await temp_db.execute(
         "INSERT INTO visibility_refill (user_id, after) VALUES (?, '')", (guest.id,)
     )
-    await temp_db.execute("DELETE FROM viewer_stats WHERE user_id = ?", (guest.id,))
+    if counted == "none of them":
+        await temp_db.execute("DELETE FROM viewer_stats WHERE user_id = ?", (guest.id,))
+    else:
+        await temp_db.execute(
+            "UPDATE viewer_stats SET permitted = permitted - 1 WHERE user_id = ?", (guest.id,)
+        )
     for sort in sorted(SEEKABLE_SORTS | set(KEYED_FIRST)):
         for asset_id in every:
             asked: dict[str, Any] = {"viewer": guest, "asset_id": asset_id, "sort": sort, "seed": 5}

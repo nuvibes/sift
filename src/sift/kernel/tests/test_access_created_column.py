@@ -14,7 +14,7 @@ import pytest
 import sift.slices.download.schema
 import sift.slices.media_edit.schema
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access.constraints import NO_FILTER
+from sift.kernel.access.constraints import NO_FILTER, AssetFilter, Where
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -105,3 +105,29 @@ async def test_who_made_a_file_costs_the_swaps_not_every_decision(
     larger, grown = await asyncio.to_thread(_steps, path, actors)
     assert {one.value: one.count for one in grown["created"]}["library"] == len(files) + 399
     assert larger == many, f"flat: {many} steps with {len(files)} files, {larger} with 400 more"
+
+
+async def test_the_wall_filtered_by_who_made_a_file_costs_the_swaps_not_every_decision(
+    actors: Actors, temp_db: Database, tmp_path: Path
+) -> None:
+    ids = await _library(temp_db, actors, plain=200)
+    files = [value for key, value in ids.items() if key.startswith("file")]
+    await _decide(temp_db, files, 1, swapped=files[0])
+    await _skewed(temp_db)
+    asked = AssetFilter(where=Where("created", ("library",)))
+
+    def wall() -> tuple[int, int]:
+        stepped = Counted(tmp_path / "test.sqlite3")
+        try:
+            reads = FileReads(cast(Any, stepped), cast(Any, None))
+            page = asyncio.run(reads.visible_assets(actors.admin, limit=50, asset_filter=asked))
+            return stepped.steps, page.total
+        finally:
+            stepped.connection.close()
+
+    few, total = await asyncio.to_thread(wall)
+    assert total == len(files) - 1
+    await _decide(temp_db, files, 3)
+    many, again = await asyncio.to_thread(wall)
+    assert again == total
+    assert many < 1.01 * few, f"{few} steps with one decision a file, {many} with four"

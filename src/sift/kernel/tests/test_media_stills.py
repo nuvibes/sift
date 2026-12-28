@@ -528,6 +528,8 @@ async def test_sift_stopping_ends_every_decoder_kept(
     tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(media_share, "_jobs_at_once", 3)
+    # None ends for having been idle while this waits.
+    monkeypatch.setattr(media_stills, "IDLE_SECONDS", 3600)
     started = _started(monkeypatch)
     photo = _jpeg(tmp_path / "a.jpg", 96, 64)
     asks = [SQUARE, _ask("scale=16:16", 16, 16), _ask("scale=8:8", 8, 8)]

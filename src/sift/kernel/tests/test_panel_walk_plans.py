@@ -65,11 +65,16 @@ async def _site_library(
 
 
 async def _walked(
-    temp_db: Database, access: Repository, viewer: Any, world: World, monkeypatch: Any
+    temp_db: Database,
+    access: Repository,
+    viewer: Any,
+    world: World,
+    monkeypatch: Any,
+    asked: Where | None = None,
 ) -> list[tuple[str | HeldRead, Any]]:
-    """The statements one panel under the Site and a second Site sends that group files, with
-    their binds. Under one Site alone the columns are read off the counts kept under it; under
-    two, no kept count holds the answer and the files are walked."""
+    """The statements one panel sends that group files, with their binds: under `asked`, else
+    under the Site and a second Site. Under one Site alone the columns are read off the counts
+    kept under it; under two, no kept count holds the answer and the files are walked."""
     sent: list[tuple[str | HeldRead, Any]] = []
     fetch_all, fetch_held = temp_db.fetch_all, temp_db.fetch_held
 
@@ -87,7 +92,7 @@ async def _walked(
         await access.facet_columns(
             viewer,
             list(_PANEL),
-            asset_filter=AssetFilter(where=Where("sites", (world.site, new_id()))),
+            asset_filter=AssetFilter(where=asked or Where("sites", (world.site, new_id()))),
         )
     return [(one, params) for one, params in sent if "facet_value" in str(getattr(one, "sql", one))]
 
@@ -106,6 +111,26 @@ async def test_a_panel_under_a_site_is_one_walk_of_its_files(
         grouped = await _walked(temp_db, access, viewer, world, monkeypatch)
         assert len(grouped) == 1, grouped
         assert isinstance(grouped[0][0], HeldRead)
+
+
+async def test_a_panel_under_a_tag_is_one_walk_of_its_files(
+    access: Repository,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fewer files are in a Collection than carry the tag, so that column could be read from its
+    own links; beside columns that walk the tag's files it joins their walk."""
+    for asset_id in await library(temp_db, access, world, actors):
+        await temp_db.execute(
+            "INSERT OR IGNORE INTO asset_tags (asset_id, tag_id) VALUES (?, ?)",
+            (asset_id, world.tag),
+        )
+    asked = Where("tags", (world.tag,))
+    for viewer in _ways(actors)[:3]:
+        grouped = await _walked(temp_db, access, viewer, world, monkeypatch, asked)
+        assert len(grouped) == 1, grouped
 
 
 async def test_each_arm_walks_its_links_from_the_kept_files_under_real_statistics(

@@ -316,6 +316,16 @@ async def test_the_rows_check_reads_rows_and_never_a_count(
     assert {what for what, *_ in whole} > rows, "the whole check still says the count"
 
 
+async def test_the_whole_check_says_a_pair_counted_wrong(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    async with temp_db.write() as connection:
+        assert await visibility.differences(connection) == []
+        wrong = "UPDATE viewer_pair_counts SET permitted = permitted + 1"
+        assert (await connection.execute(wrong)).rowcount > 0
+        assert await visibility.differences(connection), "a wrong 'seen with' count goes unsaid"
+
+
 async def test_a_pair_counts_the_files_two_things_share_and_the_vault_takes_its_part(
     temp_db: Database, world: World, actors: Actors
 ) -> None:

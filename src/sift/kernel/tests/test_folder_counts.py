@@ -21,6 +21,7 @@ from sift.kernel.access import (
     Where,
     visibility,
 )
+from sift.kernel.access.repository.asset_facets import folders_named
 from sift.kernel.access.repository.read_folders import FolderReads
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -148,6 +149,27 @@ async def test_a_name_of_several_folders_counts_what_choosing_them_counts(
     assert [one.count for one in searched] == [2, 2, 2]
     assert await access.folder_names_counted(actors.admin, names, limit=1) == searched[:1]
     assert await access.folder_names_counted(actors.admin, {}) == []
+
+
+@pytest.mark.parametrize("whole", [True, False], ids=["kept by name", "kept by folder"])
+async def test_a_name_spelled_two_ways_one_inside_the_other_counts_the_outer_folder(
+    temp_db: Database, world: World, actors: Actors, access: Repository, whole: bool
+) -> None:
+    """The files lie under the outer folder alone, and choosing the name shows them all."""
+    inner = new_id()
+    await temp_db.execute(
+        "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
+        (inner, world.root, world.top, "top/Top", "Top"),
+    )
+    if not whole:
+        await temp_db.execute("UPDATE visibility_by_column SET done = 0")
+    names = folders_named(await access.visible_folders(actors.admin), "top", actors.admin)
+    assert [sorted(folders) for folders in names.values()] == [sorted([world.top, inner])]
+    searched = await access.folder_names_counted(actors.admin, names, limit=10)
+    assert [one.count for one in searched] == [
+        await _wall(access, actors.admin, [world.top, inner])
+    ]
+    assert searched[0].count == 2
 
 
 async def test_the_version_29_step_counts_every_folder_again(

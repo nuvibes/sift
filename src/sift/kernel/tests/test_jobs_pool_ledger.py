@@ -265,6 +265,48 @@ async def test_the_run_records_the_products_its_jobs_were_for(
 
 
 @pytest.mark.integration
+async def test_a_run_knows_what_its_jobs_and_its_press_are_for_while_they_run(
+    job_queue: JobQueue,
+    temp_db: Database,
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A run serving several tasks is named in History by the one pressed, so the pool says what a
+    job is for as it starts, with who pressed it, and not only once it has ended."""
+    monkeypatch.setattr(registry, "_FAMILIES", {})
+    told: list[tuple[set[str], set[str]]] = []
+
+    async def looks(context: JobContext) -> None:
+        run = ledger.open_run(Family.GENERATE)
+        assert run is not None
+        told.append((set(run.made_for), set(run.pressed_for)))
+
+    register_handler(
+        "generate_file", looks, name="Test job", family=Family.GENERATE, carries_products=True
+    )
+    await job_queue.enqueue(
+        "generate_file", {"asset_id": "a1", "products": ["music"]}, requested_by="acct-1"
+    )
+    await job_queue.enqueue("generate_file", {"asset_id": "a2", "products": ["previews"]})
+    ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
+    pool = WorkerPool(
+        job_queue,
+        concurrency=1,
+        poll_interval=0.01,
+        capabilities=SystemCapabilities(content=content_store, library=library_store),
+        ledger=ledger,
+    )
+    await pool.start()
+    try:
+        await drain(job_queue)
+    finally:
+        await pool.stop()
+
+    assert told == [({"music"}, {"music"}), ({"music", "previews"}, {"music"})]
+
+
+@pytest.mark.integration
 async def test_work_handed_to_another_job_of_the_same_family_is_not_work_done(
     job_queue: JobQueue,
     temp_db: Database,

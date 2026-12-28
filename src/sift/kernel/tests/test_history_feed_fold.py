@@ -439,7 +439,7 @@ async def test_a_shelf_says_every_file_put_in_it_once(
     after = [
         one.what for one in await history_of_collection(temp_db, actors.admin, world.collection)
     ]
-    assert sum(" to collection" in one and "added" in one for one in after) == 1
+    assert len([one for one in after if " added " in one]) == 1, after
     assert any(one.startswith("You added") for one in after)
 
 
