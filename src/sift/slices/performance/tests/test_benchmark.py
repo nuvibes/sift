@@ -366,6 +366,7 @@ class Measures:
         self.left: dict[str, int] = {}
         self.parts: list[bool] = []
         self.unmeasured: dict[str, str] = {}
+        self.told: set[str] = set()
 
     async def measured(self) -> bool:
         return self.is_measured
@@ -395,6 +396,12 @@ class Measures:
     async def storages(self) -> list[StorageToMeasure]:
         found = self.measurement.storages if self.measurement is not None else ()
         return [StorageToMeasure(one.storage, one.label, one.remote, ()) for one in found]
+
+    async def reasons_told(self, _storage: str) -> frozenset[str]:
+        return frozenset(self.told)
+
+    async def keep_told(self, _storage: str, reason: str) -> None:
+        self.told.add(reason)
 
     async def measure_storage(self, storage: str) -> StorageCurve | None:
         self.state.measurement = self.measurement

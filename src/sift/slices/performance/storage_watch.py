@@ -8,7 +8,10 @@ folder added on a new storage is held for a run of it alone (`benchmark.FirstFol
 could not measure, this tries again, each try waiting longer than the one before
 (`RETRY_SECONDS`), never beside a whole run. After the last, the benchmark a person runs is the
 way. One whose files cannot be measured at all (`StorageCurve.lasting`) is not tried again until a
-folder is added there. Settings > Performance says which, and why (`runner.unmeasured`)."""
+folder is added there. Settings > Performance says which, and why (`runner.unmeasured`).
+
+The tries after the one that said why are silent: the toasts hear of a storage again only for another
+reason, a folder added there, or the try that measured it (`runner.reasons_told`)."""
 
 from __future__ import annotations
 
@@ -77,15 +80,19 @@ def lasting_said(failed: str) -> str:
     return f"{failed}. {NOT_AGAIN}"
 
 
+def reason_of(curve: selftest.StorageCurve) -> str:
+    """Why a run of one storage could not measure it, without what comes next."""
+    told = curve.why
+    return curve.failed or (
+        READ_BY_OTHERS if told is None or told == choosing.BUSY else CANT_TELL.get(told, told)
+    )
+
+
 def why_said(curve: selftest.StorageCurve, *, again: bool) -> str:
     """Why a run of one storage could not measure it, and what comes next."""
     if curve.lasting and curve.failed:
         return lasting_said(curve.failed)
-    told = curve.why
-    why = curve.failed or (
-        READ_BY_OTHERS if told is None or told == choosing.BUSY else CANT_TELL.get(told, told)
-    )
-    return f"{why}. {TRIES_AGAIN if again else RUN_IT}"
+    return f"{reason_of(curve)}. {TRIES_AGAIN if again else RUN_IT}"
 
 
 class _SavesAsSift(Protocol):
@@ -111,6 +118,8 @@ class OneStorage:
         self._first = first
         self._missed = missed
         self._holds = bool(context.payload.get("root_id"))
+        #: The reasons somebody was told already; a run for a folder just added answers its add.
+        self._told: frozenset[str] = frozenset()
 
     def _now(self, state: State, said: str, **more: Any) -> None:
         job_id = self._context.job.id
@@ -126,7 +135,10 @@ class OneStorage:
     ) -> None:
         context, runner = self._context, self._runner
         said = storage_said(last=await runner.lasted(STORAGE))
-        self._now("running", said, holds=self._holds)
+        if not self._holds:
+            self._told = await runner.reasons_told(storage)
+        if not self._told:
+            self._now("running", said, holds=self._holds)
         note = f"{said} {HELD}" if self._holds else said
         await context.set_note(note)
         began = time.monotonic()
@@ -143,7 +155,8 @@ class OneStorage:
         runner.notes.extend(drained.said())
         await context.raise_if_canceled()
         if curve is None:
-            self._now("already", GONE, holds=False)
+            if not self._told:
+                self._now("already", GONE, holds=False)
             await context.set_note(GONE)
             return
         if curve.best is None:
@@ -160,7 +173,11 @@ class OneStorage:
         said = f"{NOT_MEASURED} {self._missed(storage, curve)}."
         if self._holds and not curve.lasting:
             said = f"{said} {READ_NOW}"
-        self._now("gave_way", said, holds=False)
+        reason = reason_of(curve)
+        if curve.lasting or reason not in self._told:
+            self._now("gave_way", said, holds=False)
+            if not curve.lasting:
+                await self._runner.keep_told(storage, reason)
         await self._context.set_note(" ".join([said, *drained.said()]))
         log.info("performance.benchmark.storage_not_measured", storage=storage, why=curve.why)
 
@@ -248,7 +265,8 @@ class StorageWatch:
             requested_by=None,
         )
         said = storage_said(last=await self._runner.lasted(STORAGE))
-        self._first.now(AutomaticRun(job_id=job_id, state="waiting", said=said, holds=False))
+        if not await self._runner.reasons_told(one.storage):
+            self._first.now(AutomaticRun(job_id=job_id, state="waiting", said=said, holds=False))
         log.info("performance.storage_watch.asked", job_id=job_id, storage=one.storage)
 
     async def _due(self) -> StorageToMeasure | None:

@@ -36,16 +36,19 @@ class Folder:
 
 
 class Said(FirstBenchmark):
-    """Every end the toasts would be handed, in order."""
+    """Every start and every end the toasts would be handed, in order."""
 
     def __init__(self) -> None:
         super().__init__()
+        self.starts: list[str] = []
         self.ends: list[str] = []
 
     def now(self, run: AutomaticRun) -> None:
         super().now(run)
         if run.state in ENDED:
             self.ends.append(run.said)
+        elif run.state == "waiting":
+            self.starts.append(run.job_id)
 
 
 class Library:

@@ -52,6 +52,7 @@ from sift.slices.performance.rates import (
     Pending,
     RatesStore,
     StorageRate,
+    Told,
     now,
 )
 from sift.slices.performance.selftest import (
@@ -336,6 +337,26 @@ class SelfTestRunner:
         lasting = curve.failed if curve.lasting else None
         run = None if lasting is None else FailedRun(lasting, _folders_of((one,)), now())
         await self._rates.remember_failed(self._hardware.profile, run, one.storage)
+
+    async def reasons_told(self, storage: str) -> frozenset[str]:
+        """The reasons already said for `storage` having no number; none once a folder is added."""
+        kept = await self._rates.load(self._hardware.profile)
+        told = None if kept is None else kept.told.get(storage)
+        if told is None or not set(await self._folders_on(storage)) <= set(told.folders):
+            return frozenset()
+        return frozenset(told.reasons)
+
+    async def keep_told(self, storage: str, reason: str) -> None:
+        """Remember that `reason` was said for `storage`, across a restart too."""
+        before = await self.reasons_told(storage)
+        kept = await self._rates.load(self._hardware.profile)
+        if kept is None or reason in before:
+            return
+        told = Told(tuple(sorted({*before, reason})), await self._folders_on(storage))
+        await self._rates.save(replace(kept, told={**kept.told, storage: told}))
+
+    async def _folders_on(self, storage: str) -> tuple[str, ...]:
+        return _folders_of([one for one in await self._storages() if one.storage == storage])
 
     async def whole_to_come(self) -> bool:
         """Whether the kept result is short of a full run (`again`)."""
@@ -802,6 +823,7 @@ class SelfTestRunner:
                             ),
                         },
                         measurement=merged,
+                        told={key: one for key, one in kept.told.items() if key != storage},
                     )
                 )
                 log.info("performance.selftest.storage_kept", storage=storage, at_once=best.at_once)

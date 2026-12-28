@@ -112,6 +112,7 @@ def measurement_to_json(
     first_part: bool = False,
     whole_stopped: bool = False,
     pending: Pending | None = None,
+    told: Mapping[str, Told] | None = None,
 ) -> str:
     """A finished run's curves, the combined run's included, as `machine_rates.measurement`."""
     kept = asdict(measurement)
@@ -122,6 +123,7 @@ def measurement_to_json(
     kept["lengths"] = dict(lengths or {})
     kept["first_part"] = first_part
     kept["whole_stopped"] = whole_stopped
+    kept["told"] = {storage: asdict(one) for storage, one in (told or {}).items()}
     return json.dumps(kept)
 
 
@@ -137,6 +139,20 @@ def lengths_from_json(text: str) -> dict[str, float]:
         raw = json.loads(text).get("lengths") or {}
         return {str(kind): float(seconds) for kind, seconds in raw.items()}
     except (ValueError, TypeError, AttributeError):
+        return {}
+
+
+def told_from_json(text: str) -> dict[str, Told]:
+    try:
+        raw = json.loads(text).get("told") or {}
+        return {
+            str(storage): Told(
+                reasons=tuple(str(why) for why in one["reasons"]),
+                folders=tuple(str(folder) for folder in one["folders"]),
+            )
+            for storage, one in raw.items()
+        }
+    except (ValueError, KeyError, TypeError, AttributeError):
         return {}
 
 
@@ -210,6 +226,15 @@ def more_from_json(text: str) -> tuple[CardCurve | None, tuple[ModelCurve, ...]]
     except (ValueError, KeyError, TypeError) as exc:
         log.warning("performance.selftest.kept_unreadable", error=str(exc))
         return None, ()
+
+
+@dataclass(frozen=True)
+class Told:
+    """Why a storage has no number yet, as somebody was told, and the folders it was told for: Sift
+    goes on trying, and says it again only for another reason or a folder added there."""
+
+    reasons: tuple[str, ...]
+    folders: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -335,6 +360,8 @@ class MachineRates:
     whole_stopped: bool = False
     pending: Pending | None = None
     """The parts of a whole run stopped part way, which the next one carries on from."""
+    told: Mapping[str, Told] = field(default_factory=dict)
+    """What was said of each storage no try has measured yet; its first number forgets it."""
 
     def for_reading(self, storage: str | None) -> ReadRates | None:
         """The kernel's read rule's rates for `storage` (None: a local disk); None if never decoded."""
@@ -445,6 +472,7 @@ class RatesStore:
         first_part = text is not None and flag_from_json(text, "first_part")
         whole_stopped = text is not None and flag_from_json(text, "whole_stopped")
         pending = None if text is None else pending_from_json(text)
+        told = {} if text is None else told_from_json(text)
         if measurement is not None:
             # Judged again by today's rule, so the lanes and the screen read one number.
             storages.update(storage_rates(measurement))
@@ -462,6 +490,7 @@ class RatesStore:
             first_part=first_part,
             whole_stopped=whole_stopped,
             pending=pending,
+            told=told,
         )
 
     async def save(self, rates: MachineRates) -> None:
@@ -493,6 +522,7 @@ class RatesStore:
                     first_part=rates.first_part,
                     whole_stopped=rates.whole_stopped,
                     pending=rates.pending,
+                    told=rates.told,
                 ),
             ),
         )

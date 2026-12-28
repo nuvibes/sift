@@ -19,12 +19,19 @@ from sift.slices.performance import choosing, rates, selftest, selftest_reads
 from sift.slices.performance import runner as running
 from sift.slices.performance.budget import STORAGE, Budget
 from sift.slices.performance.rates import FailedRun, RatesStore
-from sift.slices.performance.selftest import OUT_OF_TIME, TOO_FEW_LARGE, StorageCurve
+from sift.slices.performance.selftest import (
+    OUT_OF_TIME,
+    TOO_FEW_FOUND,
+    TOO_FEW_LARGE,
+    StorageCurve,
+)
 from sift.slices.performance.storage_watch import (
     NOT_AGAIN,
     NOT_MEASURED,
+    READ_BY_OTHERS,
     READ_NOW,
     RETRY_SECONDS,
+    STORAGE_KEPT,
     TRIES_AGAIN,
     WAITING,
 )
@@ -35,6 +42,8 @@ pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("first_folder_ben
 
 #: The whole sentence a storage of small files is told about with.
 SAID = f"{NOT_MEASURED} {TOO_FEW_LARGE}. {NOT_AGAIN}."
+#: And one whose files Sift did not find this time.
+PASSING = f"{NOT_MEASURED} {TOO_FEW_FOUND}. {TRIES_AGAIN}."
 
 
 @pytest.fixture
@@ -149,8 +158,76 @@ async def test_a_storage_that_did_not_answer_is_tried_again(library: Library) ->
     await library.hours_pass()
 
     assert len(library.measured) == 1 + len(RETRY_SECONDS) + 1
-    assert library.first.ends[1] == f"{NOT_MEASURED} {selftest.TOO_FEW_FOUND}. {TRIES_AGAIN}."
+    assert library.first.ends[1:] == [PASSING], "the folder's own benchmark measured the rest"
     away.rename(clips)
+
+
+async def test_a_storage_tried_again_is_said_once_and_not_after_a_restart(
+    library: Library,
+) -> None:
+    clips = library.folder("clips")
+    away = clips.rename(library.tmp_path / "away")
+    await library.add(clips)
+    await library.hours_pass()
+    tries = len(library.measured)
+    starts, ends = len(library.first.starts), list(library.first.ends)
+
+    await library.started()
+    await library.hours_pass()
+
+    assert len(library.measured) > tries, "Sift goes on trying"
+    assert (len(library.first.starts), library.first.ends) == (starts, ends), "without a word"
+    assert TOO_FEW_FOUND in next(iter(library.runner.unmeasured.values())), "Settings says why"
+    away.rename(clips)
+
+
+async def test_another_reason_and_another_folder_are_each_said(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clips = library.folder("clips")
+    clips.rename(library.tmp_path / "away")
+    await library.add(clips)
+    await library.hours_pass(1)
+    assert library.first.ends[1:] == [PASSING]
+
+    async def busy(one: selftest.StorageToMeasure, **_how: object) -> StorageCurve:
+        return StorageCurve(one.storage, one.label, one.remote, why=choosing.BUSY, sure=False)
+
+    reads = selftest.measure_storage
+    monkeypatch.setattr(selftest, "measure_storage", busy)
+    await library.hours_pass()
+    assert [READ_BY_OTHERS in said for said in library.first.ends[1:]] == [False, True]
+
+    monkeypatch.setattr(selftest, "measure_storage", reads)
+    more = library.folder("more")
+    more.rename(library.tmp_path / "gone")
+    await library.add(more)
+    assert TOO_FEW_FOUND in library.first.ends[-1], "a new folder is told of by its own add"
+    said = len(library.first.ends)
+    assert said == 4
+    await library.hours_pass()
+    assert len(library.first.ends) == said
+
+
+async def test_a_try_that_measures_is_said_and_a_later_failure_is_news_again(
+    library: Library,
+) -> None:
+    clips = library.folder("clips")
+    away = clips.rename(library.tmp_path / "away")
+    await library.add(clips)
+    await library.hours_pass(1)
+    assert library.first.ends[1:] == [PASSING]
+    (one,) = await library.runner.storages()
+    assert await library.runner.reasons_told(one.storage) == {TOO_FEW_FOUND}
+
+    away.rename(clips)
+    for index in range(2):
+        with open(clips / f"{index}.mp4", "wb") as video:
+            video.truncate(selftest.SAMPLE_FLOOR_BYTES)
+    await library.hours_pass()
+
+    assert library.first.ends[2:] == [STORAGE_KEPT]
+    assert await library.runner.reasons_told(one.storage) == frozenset()
 
 
 async def test_a_storage_with_no_time_left_fails_in_passing() -> None:
