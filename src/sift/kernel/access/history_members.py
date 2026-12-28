@@ -4,7 +4,7 @@ one at a time, so their histories name the files added on a day."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
@@ -19,7 +19,7 @@ from sift.kernel.access.history_entity import (
     _made_event,
     _ordered,
 )
-from sift.kernel.access.history_receipts import FILE_CALLED
+from sift.kernel.access.history_receipts import files_called
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences import SIFT, Line, Piece, files
@@ -55,7 +55,6 @@ _SONG = (
 _SHELF_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
-       {{CALLED}} AS name,
        link.added_at AS at
   FROM collection_items link
   JOIN assets a ON a.id = link.asset_id
@@ -68,12 +67,10 @@ SELECT link.asset_id AS id,
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
-    CALLED=splice(FILE_CALLED, FILE="a"),
 )
 _SET_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
-       {{CALLED}} AS name,
        link.added_at AS at
   FROM photo_set_items link
   JOIN assets a ON a.id = link.asset_id
@@ -86,7 +83,6 @@ SELECT link.asset_id AS id,
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
-    CALLED=splice(FILE_CALLED, FILE="a"),
 )
 
 # Files a song was named on that the ledger did not record against the song, read off `song_files`.
@@ -94,16 +90,13 @@ SELECT link.asset_id AS id,
 _SONG_ADDITIONS = splice(
     """
 SELECT link.asset_id AS id,
-       {{CALLED}} AS name,
        link.added_at AS at, link.source AS source,
        CASE WHEN EXISTS (SELECT 1 FROM viewer_assets so
                           WHERE so.asset_id = link.from_asset_id AND so.user_id = :viewer
                             AND (:reveal = 1 OR so.concealed = 0))
-            THEN link.from_asset_id END AS origin,
-       {{ORIGIN_CALLED}} AS origin_name
+            THEN link.from_asset_id END AS origin
   FROM song_files link
   JOIN assets a ON a.id = link.asset_id
-  LEFT JOIN assets o ON o.id = link.from_asset_id
  WHERE link.song_id = :subject AND {{SEEN}}
    AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects s
                      JOIN workbench_decisions d ON d.id = s.decision_id
@@ -113,8 +106,6 @@ SELECT link.asset_id AS id,
  ORDER BY link.added_at, link.asset_id
 """,
     SEEN=FILE_SEEN_BY_VIEWER,
-    CALLED=splice(FILE_CALLED, FILE="a"),
-    ORIGIN_CALLED=splice(FILE_CALLED, FILE="o"),
 )
 
 #: The most files one day's addition names before it counts them.
@@ -154,7 +145,29 @@ async def _from_the_folder(access: Repository, viewer: Viewer, found: Row) -> Li
 _FILLED_BY_THE_TASK = 60
 
 
-def _addition_events(
+def _names_wanted(day_rows: Sequence[Row]) -> list[str]:
+    """The files of a day whose names its line or its "Show each" says: a thing of many thousand
+    files says a few hundred, and only those are looked up."""
+    shown = day_rows if len(day_rows) <= _ADDITIONS_NAMED else day_rows[-_ADDITIONS_LISTED:]
+    return [str(row["id"]) for row in shown]
+
+
+def _day_said(
+    day_rows: Sequence[Row], called: Mapping[str, str]
+) -> tuple[Line, tuple[Detail, ...]]:
+    """A day's files as its line says them: each by name, or counted, a counted day opening to its
+    newest files under the line."""
+    count = len(day_rows)
+    names = [(one, say.name_of("asset", called.get(one))) for one in _names_wanted(day_rows)]
+    if count <= _ADDITIONS_NAMED:
+        return say.listed([(say.thing("asset", one, name),) for one, name in names]), ()
+    links = tuple(Link(kind="asset", id=one, name=name) for one, name in reversed(names))
+    words = heading("asset", len(links), count)
+    return say.said(files(count)), (Detail(kind="asset", words=words, links=links),)
+
+
+async def _addition_events(
+    database: Database,
     own: Piece,
     rows: Sequence[Row],
     *,
@@ -169,26 +182,15 @@ def _addition_events(
         at = None if row["at"] is None else int(row["at"])
         theirs = until is not None and at is not None and at <= until
         days.setdefault((theirs, None if at is None else day_number(at)), []).append(row)
+    called = await files_called(
+        database, [one for day_rows in days.values() for one in _names_wanted(day_rows)]
+    )
     events: list[Event] = []
     for (theirs, _day), day_rows in days.items():
         who = actor if theirs else Actor.SOMEBODY
         count = len(day_rows)
-        what: Line = (
-            say.listed(
-                [
-                    (say.thing("asset", str(row["id"]), say.name_of("asset", row["name"])),)
-                    for row in day_rows
-                ]
-            )
-            if count <= _ADDITIONS_NAMED
-            else say.said(files(count))
-        )
+        what, detail = _day_said(day_rows, called)
         moments = [int(row["at"]) for row in day_rows if row["at"] is not None]
-        # A counted day opens to its newest files under the line.
-        listed = tuple(
-            Link(kind="asset", id=str(row["id"]), name=say.name_of("asset", row["name"]))
-            for row in reversed(day_rows[-_ADDITIONS_LISTED:])
-        )
         events.append(
             Event(
                 at=max(moments) if moments else None,
@@ -196,15 +198,7 @@ def _addition_events(
                 actor_name=SIFT if who is Actor.SIFT else None,
                 kind="added",
                 pieces=say.members_added(by_of(who, None), own, what, count, how if theirs else ""),
-                detail=(
-                    (
-                        Detail(
-                            kind="asset", words=heading("asset", len(listed), count), links=listed
-                        ),
-                    )
-                    if count > _ADDITIONS_NAMED
-                    else ()
-                ),
+                detail=detail,
             )
         )
     return events
@@ -235,7 +229,8 @@ async def history_of_collection(
     ]
     if "workbench_decisions" in here:
         events.extend(
-            _addition_events(
+            await _addition_events(
+                database,
                 own,
                 await database.fetch_all(
                     _SHELF_ADDITIONS, {**seen_by(viewer), "subject": collection_id}
@@ -287,7 +282,8 @@ async def history_of_photo_set(
     events = [_made_event(own, int(found["created_at"]), actor, how, actor_name, created=True)]
     if "workbench_decisions" in here:
         events.extend(
-            _addition_events(
+            await _addition_events(
+                database,
                 own,
                 await database.fetch_all(
                     _SET_ADDITIONS, {**seen_by(viewer), "subject": photo_set_id}
@@ -308,7 +304,7 @@ async def history_of_photo_set(
     return await _ordered(database, viewer, events, kept, access, own)
 
 
-def _song_events(own: Piece, rows: Sequence[Row]) -> list[Event]:
+async def _song_events(database: Database, own: Piece, rows: Sequence[Row]) -> list[Event]:
     """One line per day, source and source file of the files a song was named on."""
     groups: dict[tuple[str | None, str | None, int | None], list[Row]] = {}
     for row in rows:
@@ -316,30 +312,20 @@ def _song_events(own: Piece, rows: Sequence[Row]) -> list[Event]:
         source = None if row["source"] is None else str(row["source"])
         origin = None if row["origin"] is None else str(row["origin"])
         groups.setdefault((source, origin, None if at is None else day_number(at)), []).append(row)
+    wanted = [one for day_rows in groups.values() for one in _names_wanted(day_rows)]
+    wanted += [origin for _source, origin, _day in groups if origin is not None]
+    called = await files_called(database, wanted)
     events: list[Event] = []
     for (source, origin, _day), day_rows in groups.items():
         count = len(day_rows)
-        what: Line = (
-            say.listed(
-                [
-                    (say.thing("asset", str(row["id"]), say.name_of("asset", row["name"])),)
-                    for row in day_rows
-                ]
-            )
-            if count <= _ADDITIONS_NAMED
-            else say.said(files(count))
-        )
+        what, detail = _day_said(day_rows, called)
         came_from = (
             None
             if origin is None
-            else say.thing("asset", origin, say.name_of("asset", day_rows[0]["origin_name"]))
+            else say.thing("asset", origin, say.name_of("asset", called.get(origin)))
         )
         sift = source is not None
         moments = [int(row["at"]) for row in day_rows if row["at"] is not None]
-        listed = tuple(
-            Link(kind="asset", id=str(row["id"]), name=say.name_of("asset", row["name"]))
-            for row in reversed(day_rows[-_ADDITIONS_LISTED:])
-        )
         events.append(
             Event(
                 at=max(moments) if moments else None,
@@ -349,15 +335,7 @@ def _song_events(own: Piece, rows: Sequence[Row]) -> list[Event]:
                 pieces=say.song_named_here(
                     SIFT if sift else None, own, what, count, source, came_from
                 ),
-                detail=(
-                    (
-                        Detail(
-                            kind="asset", words=heading("asset", len(listed), count), links=listed
-                        ),
-                    )
-                    if count > _ADDITIONS_NAMED
-                    else ()
-                ),
+                detail=detail,
             )
         )
     return events
@@ -406,7 +384,8 @@ async def history_of_song(
     ]
     if "workbench_decisions" in here:
         events.extend(
-            _song_events(
+            await _song_events(
+                database,
                 own,
                 await database.fetch_all(_SONG_ADDITIONS, {**seen_by(viewer), "subject": song_id}),
             )

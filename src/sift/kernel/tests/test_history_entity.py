@@ -27,7 +27,7 @@ import sift.slices.stash_boxes.schema
 # `workbench_decisions`, and a kernel database has the table only once the slice
 # that owns it has registered.
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Repository, Viewer
+from sift.kernel.access import Repository, Viewer, history_members
 from sift.kernel.access.history import Actor, Event
 from sift.kernel.access.history_entity import history_of_site, history_of_tag
 from sift.kernel.access.history_events import events_of_entity
@@ -37,6 +37,7 @@ from sift.kernel.access.history_members import (
     history_of_song,
 )
 from sift.kernel.access.history_person import history_of_person
+from sift.kernel.access.history_receipts import files_called
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor as ActorOf
 from sift.kernel.ledger import Object, record_event
@@ -1316,10 +1317,17 @@ async def test_a_file_named_only_on_the_disk_is_named_in_its_song_s_line(
 
 
 async def test_a_day_of_many_files_on_a_song_counts_them_and_opens_to_the_newest(
-    temp_db: Database, access: Repository, actors: Actors
+    temp_db: Database, access: Repository, actors: Actors, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Past fifty files a day's line counts them; its Show each lists them newest first, and past a
-    hundred says it is the newest hundred."""
+    hundred says it is the newest hundred. Only the files listed are looked up by name."""
+    looked_up: list[str] = []
+
+    async def noted(database: Database, asset_ids: Sequence[str]) -> dict[str, str]:
+        looked_up.extend(asset_ids)
+        return await files_called(database, asset_ids)
+
+    monkeypatch.setattr(history_members, "files_called", noted)
     await make_song(temp_db, kind="sift", via=VIA_MUSIC_LOOKUP, user=None)
     for index in range(101):
         await name_song_on(
@@ -1339,6 +1347,7 @@ async def test_a_day_of_many_files_on_a_song_counts_them_and_opens_to_the_newest
     assert fewer.what == "Sift named the song Tidewater on 51 files from the download pages"
     [all_of_them] = fewer.detail
     assert (all_of_them.words, len(all_of_them.links)) == ("51 files", 51)
+    assert len(looked_up) == 100 + 51
     assert fewer.at == PUT_AT + A_DAY + 50
 
 

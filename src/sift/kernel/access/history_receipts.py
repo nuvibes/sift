@@ -206,29 +206,28 @@ _FILE_NAMES = splice(
 )
 
 
-async def files_called(database: Database, asset_ids: Sequence[str]) -> dict[str, str]:
-    """What each of these files is called in a line about it, for those still there."""
-    if not asset_ids:
-        return {}
-    statement, bound = in_clause(_FILE_NAMES, sorted(set(asset_ids)))
-    return {
-        str(row["id"]): str(row["name"])
-        for row in await database.fetch_all(statement, bound)
-        if row["name"]
-    }
-
-
 #: How many files one read of their names binds, well under SQLite's variable limit.
 _NAMES_PER_READ = 500
+
+
+async def files_called(database: Database, asset_ids: Sequence[str]) -> dict[str, str]:
+    """What each of these files is called in a line about it, for those still there."""
+    wanted = sorted(set(asset_ids))
+    called: dict[str, str] = {}
+    for start in range(0, len(wanted), _NAMES_PER_READ):
+        statement, bound = in_clause(_FILE_NAMES, wanted[start : start + _NAMES_PER_READ])
+        called |= {
+            str(row["id"]): str(row["name"])
+            for row in await database.fetch_all(statement, bound)
+            if row["name"]
+        }
+    return called
 
 
 async def the_one_files(database: Database, rows: Sequence[Mapping[str, Any]]) -> dict[str, str]:
     """What the one file of each counted group of one is called, read once for a page's groups."""
     wanted = [str(one["one_file"]) for one in rows if int(one["files"]) == 1 and one["one_file"]]
-    called: dict[str, str] = {}
-    for start in range(0, len(wanted), _NAMES_PER_READ):
-        called |= await files_called(database, wanted[start : start + _NAMES_PER_READ])
-    return called
+    return await files_called(database, wanted)
 
 
 def files_counted(row: Mapping[str, Any], called: Mapping[str, str], wall: Piece) -> Piece:
