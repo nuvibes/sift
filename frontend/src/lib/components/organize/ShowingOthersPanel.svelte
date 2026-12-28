@@ -317,7 +317,7 @@
 	}
 
 	/* On a phone a path and its note are read whole, so they wrap. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.where {
 			white-space: normal;
 		}
