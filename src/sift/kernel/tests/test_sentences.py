@@ -802,6 +802,15 @@ REWRITTEN: tuple[tuple[str, say.Line, str], ...] = (
         "You ran Identify for 1 h 5 min, which ended early: 300 files",
     ),
     (
+        "a task Sift was closed on",
+        _feed(
+            "ran",
+            subjects=[("run", say.Piece("Identify"))],
+            payload={"seconds": 3900, "files": 300, "stopped": False, "interrupted": True},
+        ),
+        "You ran Identify for 1 h 5 min, until Sift was closed: 300 files",
+    ),
+    (
         "a dry run, with what it said",
         _feed(
             "ran",

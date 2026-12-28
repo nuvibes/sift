@@ -643,10 +643,13 @@ class Ledger(RunReads, RowsSaid, Estimates):
         how = BY_HAND if run.stopped else 0 if over else INTERRUPTED
         async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
             await connection.execute(_CLOSE_LEFT_OPEN, (how, run.id))
-            if over and family in LONG_PASSES:
+            # Interrupted, it still says what it got through: the run that goes on with the rest
+            # counts only the rest.
+            if family in LONG_PASSES and (over or run.jobs_done or run.jobs_failed):
                 ended = replace(run, finished_at=run.updated_at)
                 name = self._name(family, run.made_for or (), ())
-                await self._say_it_ran(connection, ended, name, {})
+                kept = {} if over else {"interrupted": True}
+                await self._say_it_ran(connection, ended, name, kept)
         log.info("ledger.run_left_open", family=run.family, run_id=run.id, over=over)
 
     async def close(self, unfinished: Mapping[str, int]) -> None:

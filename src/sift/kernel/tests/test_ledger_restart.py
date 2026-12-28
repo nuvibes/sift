@@ -94,8 +94,19 @@ async def test_a_run_with_work_left_when_sift_stopped_was_not_canceled_and_is_no
     assert await again.last_run(Family.GENERATE) is None
     assert await again.last_run_for(["pictures"], Family.GENERATE) is None
     assert await again.last_runs_for([(["pictures"], Family.GENERATE)]) == [None]
-    assert await _ran(database) == []
+    (line,) = await _ran(database)
+    assert line["interrupted"] is True and line["stopped"] is False
+    assert line["jobs_done"] == 1
     assert "(Sift stopped before it was done)" in report_text(row)
+
+
+async def test_a_run_cut_short_before_it_did_anything_leaves_no_line(database: Database) -> None:
+    book = _book(database)
+    await book._write(book.started("thumbnail"), ENDED_AT)
+
+    await _book(database).start({"thumbnail": 3})
+
+    assert await _ran(database) == []
 
 
 async def test_a_run_somebody_canceled_before_sift_was_ended_still_says_so(

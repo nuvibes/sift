@@ -255,7 +255,8 @@ def _ran_line(
     """A long task that finished, with what the run recorded (`jobs.ledger._finish`): how long it
     took, how many files it went through, how many of them were new (a scan) and what `failed`. "Sift ran Scan in 42 s: 1,203 files, 12 new, 3 failed". "Sift ran Scan" alone says nothing a reader could use.
     A run over one file names it (`only`): "You ran Scan in 20 s: beach.mp4, new".
-    A run somebody stopped says it ended early rather than guessing why. A dry run says what it
+    A run somebody stopped says it ended early rather than guessing why, and one that Sift's own
+    stop cut short says that. A dry run says what it
     found, which is the only thing it did: "You did a dry run in 3 s: Look up new files on
     stash-boxes would ask StashDB about 40 files. Nothing was changed."
     """
@@ -283,6 +284,9 @@ def _ran_line(
     if payload.get("stopped") is True or outcome == "canceled":
         took = f" for {_took(seconds)}" if seconds is not None else ""
         return said(by, " ran ", run, took, ", which ended early", listed_now)
+    if payload.get("interrupted") is True:
+        took = f" for {_took(seconds)}" if seconds is not None else ""
+        return said(by, " ran ", run, took, ", until Sift was closed", listed_now)
     if outcome == "failed":
         # Why is the task's own row's to say: an error's text is not a line of history.
         took = f" for {_took(seconds)}" if seconds is not None else ""
