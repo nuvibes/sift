@@ -228,6 +228,7 @@ from sift.kernel.db_writer import (
     WRITE_HELD_SAY_SECONDS,
     WRITER_HELD_SECONDS,
     _HeldSaid,
+    _HoldsMinute,
     _log_bytes,
     _WaitsSaid,
     _writer_still_held,
@@ -391,6 +392,7 @@ class Database(InlinePointReads, SchemaAtStart):
         self._readers = readers
         self._writer: aiosqlite.Connection | None = None
         self._holds_said = _HeldSaid()
+        self._holds_minute = _HoldsMinute()
         self._waits_said = _WaitsSaid()
         self._write_lock = asyncio.Lock()
         self._read_pool: asyncio.Queue[aiosqlite.Connection] = asyncio.Queue()
@@ -693,6 +695,7 @@ class Database(InlinePointReads, SchemaAtStart):
         await asyncio.gather(*stopping, return_exceptions=True)
         self._after_boot.clear()
         self._held_until_close.clear()
+        self._holds_minute.say()
         self._check.stop()
         if self._checking is not None:
             self._checking.cancel()
@@ -794,6 +797,7 @@ class Database(InlinePointReads, SchemaAtStart):
                 if held_ms >= WRITE_HELD_BUDGET_MS:
                     waited_ms = (got - asked) * 1000
                     self._holds_said.held(held_ms, counting, waited_ms, WRITE_HELD_SAY_SECONDS)
+                    self._holds_minute.held(held_ms, counting)
                 # The wait behind other writers, which no statement's record can see.
                 cost = job_cost()
                 if cost is not None:

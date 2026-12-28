@@ -387,6 +387,41 @@ async def test_under_load_the_held_line_comes_once_a_while_and_counts_the_rest(
     assert [one["blocks"] for one in said] == [1], "the first is said; the next three are counted"
 
 
+async def test_every_block_held_over_the_budget_is_counted_with_the_longest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lines: list[tuple[str, dict[str, Any]]]
+) -> None:
+    monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 0)
+    database = Database(tmp_path / "counted.sqlite3")
+    monkeypatch.setattr(database, "_holds_minute", db_writer._HoldsMinute(every=0.05))
+
+    def said() -> list[dict[str, Any]]:
+        return [fields for event, fields in lines if event == "db.write_holds"]
+
+    await database.connect()
+    try:
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE counted (n INTEGER)")
+        await until(said, "the line, with no further write to bring it")
+        first = len(said())
+        await asyncio.sleep(0.15)
+        assert len(said()) == first, "no hold, no line"
+        monkeypatch.setattr(database, "_holds_minute", db_writer._HoldsMinute())
+        async with database.write() as connection:
+            await connection.execute_fetchall(_SLOW)
+        async with database.write() as connection:
+            await connection.execute("INSERT INTO counted VALUES (1)")
+        monkeypatch.setattr(db_module, "WRITE_HELD_BUDGET_MS", 60_000)
+        assert len(said()) == first
+    finally:
+        await database.close()
+
+    # Counted and not yet said: the close says it.
+    (one,) = said()[first:]
+    assert one["blocks"] == 2
+    assert one["statement"].startswith("with:")
+    assert one["total_ms"] >= one["longest_ms"] > 0
+
+
 async def test_a_write_block_files_its_wait_for_the_writer_to_the_job_it_ran_for(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

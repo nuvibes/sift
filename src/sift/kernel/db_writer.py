@@ -8,7 +8,7 @@ import asyncio
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
-from contextvars import ContextVar
+from contextvars import Context, ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -51,6 +51,8 @@ WRITE_HELD_BUDGET_MS = 250
 WRITER_HELD_SECONDS = 5.0
 #: Under load many writes run over budget; one line this often carries the count of the rest.
 WRITE_HELD_SAY_SECONDS = 5.0
+#: How often the blocks held over budget are said together, each one counted.
+HOLDS_MINUTE_SECONDS = 60.0
 
 
 class _WaitsSaid:
@@ -111,6 +113,46 @@ class _HeldSaid:
             blocks=self._quietly,
         )
         self._said, self._quietly = now, 0
+
+
+class _HoldsMinute:
+    """Every write block held over the budget, counted: one line a minute while there are any,
+    with how many there were and how long, which `db.write_held` says of one block in several."""
+
+    def __init__(self, *, every: float = HOLDS_MINUTE_SECONDS) -> None:
+        self._every = every
+        self._blocks = 0
+        self._total_ms = 0.0
+        self._longest: tuple[float, str | None] = (0.0, None)
+        self._next: asyncio.TimerHandle | None = None
+
+    def held(self, held_ms: float, block: _JudgedWriter) -> None:
+        self._blocks += 1
+        self._total_ms += held_ms
+        if held_ms > self._longest[0]:
+            self._longest = (held_ms, block.costliest()[0])
+        if self._next is None:
+            # In a context of its own: the line is about many blocks, not the first one's request.
+            self._next = asyncio.get_running_loop().call_later(
+                self._every, self.say, context=Context()
+            )
+
+    def say(self) -> None:
+        """What has been counted since the last line, if anything; called at a close as well."""
+        if self._next is not None:
+            self._next.cancel()
+            self._next = None
+        if self._blocks == 0:
+            return
+        longest_ms, statement = self._longest
+        log.debug(
+            "db.write_holds",
+            blocks=self._blocks,
+            longest_ms=round(longest_ms),
+            total_ms=round(self._total_ms),
+            statement=statement,
+        )
+        self._blocks, self._total_ms, self._longest = 0, 0.0, (0.0, None)
 
 
 #: What one page of background work aims to hold the writer for: a press queued behind it waits
