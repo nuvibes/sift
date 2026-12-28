@@ -228,6 +228,27 @@ test('a hold still raises the menu of a field, where pasting is', async ({ page 
 	expect(await refused(field, 'touch')).toBe(false);
 });
 
+test('Save stays over the keyboard while a PIN is typed', async ({ page }) => {
+	await page.goto('/more');
+	await page.getByRole('button', { name: 'Set a PIN to use Hidden' }).click();
+	const sheet = page.locator('.sheet');
+	await settled(sheet);
+	// The window gives way to the keyboard, which leaves about half of it.
+	const left = 480;
+	await page.setViewportSize({ width: PHONES[1].width, height: left });
+	await agreed(page, () => sheet.boundingBox());
+	const save = sheet.locator('button[type="submit"]');
+	for (const at of ['first', 'last'] as const) {
+		const box = sheet.locator('input')[at]();
+		await box.focus();
+		await agreed(page, () => save.boundingBox());
+		const button = (await save.boundingBox())!;
+		expect(button.y + button.height, 'Save is under the keyboard').toBeLessThanOrEqual(left);
+		const typed = (await box.boundingBox())!;
+		expect(typed.y + typed.height, 'the box is under Save').toBeLessThanOrEqual(button.y);
+	}
+});
+
 test('a pull past the top of a list stays in the app', async ({ page }) => {
 	// The browser's own pull to refresh is a phone's; what turns it off is read here.
 	await serve(page, PHOTO);

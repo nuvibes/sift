@@ -2633,6 +2633,20 @@ input[type='search']::-webkit-search-cancel-button {
 	margin-block-start: var(--space-6);
 }
 
+/* On a phone the keyboard takes half the window, so a form that scrolls keeps its buttons at the
+   foot of what is left, and a box brought into view stops above them. */
+.sheet.from-foot .sheet-scroll form .buttons {
+	position: sticky;
+	z-index: 1;
+	inset-block-end: 0;
+	padding-block-start: var(--space-2);
+	background: var(--sift-surface-2);
+}
+
+.sheet.from-foot .sheet-scroll form :is(input, textarea) {
+	scroll-margin-block-end: calc(var(--touch-target) + var(--space-8));
+}
+
 /* A button that cannot be pressed has to look like one: a disabled Apply drawn in full accent
    is identical to the one beside it that works. Somebody presses it, nothing happens, and there is nothing on the screen to say why.
    It shows up most on a sheet that disables its button as an ordinary state rather than an error:
