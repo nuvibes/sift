@@ -27,7 +27,7 @@ export function scanSays(
 		};
 	if (task.held >= task.waiting)
 		return {
-			says: 'The scan of your folders is queued: it runs during quiet hours.',
+			says: 'The scan of your folders waits for quiet hours.',
 			follow: 'To run it now, open the task in'
 		};
 	return {

@@ -15,7 +15,7 @@
 	/* The head every sheet from the foot wears. It drags the sheet, and a stroke down it closes it,
 	   as Close does. The presses are out of the Tab order, so a sheet still opens with the focus on what it holds. */
 	import type { Snippet } from 'svelte';
-		import Button from './Button.svelte';
+	import Button from './Button.svelte';
 	import PressSize from './PressSize.svelte';
 	import { sheetDrag } from './sheet-drag';
 	import Tooltip from './Tooltip.svelte';
@@ -36,7 +36,15 @@
 		heading?: Snippet;
 	}
 
-	let { title, onclose, onback, live = true, held = false, half = false, heading }: Props = $props();
+	let {
+		title,
+		onclose,
+		onback,
+		live = true,
+		held = false,
+		half = false,
+		heading
+	}: Props = $props();
 </script>
 
 <div
