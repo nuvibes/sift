@@ -156,3 +156,28 @@ async def test_a_cancel_drops_the_note_of_the_moment_and_keeps_what_the_job_says
     await context.say_canceled({}, "Did 1 of 2.")
     said = await job_queue.get(job_id)
     assert said is not None and said.note == "Did 1 of 2."
+
+
+@pytest.mark.parametrize("everything", [False, True])
+async def test_a_job_run_again_drops_what_the_run_before_it_said(
+    everything: bool, job_queue: JobQueue
+) -> None:
+    """The row draws the lines kept with its work, so they go with the note; its title stays."""
+    noop_handler("probe")
+    job_id = await job_queue.enqueue("probe", {"left": ["a", "b"]})
+    claimed = await job_queue.claim("worker")
+    assert claimed is not None
+    context = JobContext(job=claimed, worker_id="worker", queue=job_queue)
+    await job_queue.cancel(job_id)
+    said = {"title": [["#", 2, "", "", {}, []]], "note": ["Did 1."], "error": ["No."], "which": {}}
+    await context.say_canceled({"left": ["b"], "said": said}, "Did 1 of 2.")
+
+    if everything:
+        await job_queue.retry_canceled()
+    else:
+        await job_queue.retry(job_id)
+
+    again = await job_queue.claim("worker")
+    assert again is not None
+    assert (again.id, again.note) == (job_id, None)
+    assert again.payload == {"left": ["b"], "said": {"title": said["title"]}}

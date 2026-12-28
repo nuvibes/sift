@@ -200,7 +200,8 @@ async def delete_folder(
     )
     try:
         ended = await asyncio.shield(stretch)
-        added = _with_title(context, ended.added())
+        # Handed back, the next run goes on from the count, and says what it did itself.
+        added = ended.keeps if ended.handed_back else _with_title(context, ended.added())
         await context.keep(added)
         await context.set_note(plain(ended.note))
     except asyncio.CancelledError:

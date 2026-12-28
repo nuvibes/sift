@@ -194,6 +194,7 @@ async def test_a_stop_keeps_what_went_and_the_next_run_does_the_rest(
             job.note == f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files still to do."
         )
         return
+    assert "note" not in job.payload["said"], "the next run would show it as it goes on"
     monkeypatch.setattr(JobContext, "stopping", lambda _self: None)
     rest = JobContext(
         job=job, worker_id="worker", queue=job_queue, capabilities=context.capabilities

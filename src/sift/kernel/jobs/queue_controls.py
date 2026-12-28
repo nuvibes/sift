@@ -16,6 +16,7 @@ from sift.kernel.jobs.tuning import (
     SETTLED_RETENTION_SECONDS,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 
 log = get_logger("sift.kernel.jobs.queue")
 #: How many rows one write of a bulk control takes. A stop of a whole import is hundreds of thousands
@@ -96,18 +97,29 @@ DELETE FROM jobs WHERE id IN (
 )
 """
 
-_RETRY = """
+# The work of a job run again, without the lines its last run ended with (`access.job_lines` keeps
+# them under `said`): the row would say them as this run's while it goes. The title stays.
+_WITHOUT_WHAT_IT_SAID = """CASE WHEN json_type(payload, '$.said') = 'object'
+            THEN json_remove(payload, '$.said.note', '$.said.error', '$.said.which')
+            ELSE payload END"""
+
+_RETRY = splice(
+    """
 UPDATE jobs
    SET state = 'queued',
        attempts = 0,
        progress = 0,
        error = NULL,
+       note = NULL,
+       payload = {{AS_NEW}},
        claimed_by = NULL,
        heartbeat_at = NULL,
        updated_at = ?
  WHERE id = ? AND state IN ('failed', 'canceled') AND max_attempts > 0
 RETURNING id, parent_id
-"""
+""",
+    AS_NEW=_WITHOUT_WHAT_IT_SAID,
+)
 
 # A row allowed no attempt (`record_settled`) ran inside a request and is never put back.
 # What a retry of every failure takes. `failed` only, deliberately: a cancelled job was stopped by
@@ -120,19 +132,24 @@ _RETRY_ALL_FAILED = "SELECT id FROM jobs WHERE state = 'failed' AND max_attempts
 _RETRY_ALL_CANCELED = "SELECT id FROM jobs WHERE state = 'canceled'"
 
 # Either retry's rows by id, one chunk, only while still in the state the retry was asked for.
-_RETRY_ROWS = """
+_RETRY_ROWS = splice(
+    """
 UPDATE jobs
    SET state = 'queued',
        attempts = 0,
        progress = 0,
        error = NULL,
+       note = NULL,
+       payload = {{AS_NEW}},
        claimed_by = NULL,
        heartbeat_at = NULL,
        updated_at = ?
  WHERE id IN (?*)
    AND state = ?
 RETURNING id
-"""
+""",
+    AS_NEW=_WITHOUT_WHAT_IT_SAID,
+)
 
 # Throwing away failures that will never succeed. Childless rows only, for `_PRUNE_SETTLED`'s
 # reason: the cascade can then never take a running row. Nothing but `failed`. Read once, so a
