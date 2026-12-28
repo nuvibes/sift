@@ -1,9 +1,20 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
-import { signInAsAdmin } from './admin';
+import { signIn, signInAsAdmin, tipsSeen } from './admin';
 import { rewrite } from './routes';
 import { agreed, settled } from './settled';
-import { removePhotos, seedPhotos } from './seed';
+import {
+	csrfOf,
+	MEDIA,
+	removePhotos,
+	seedPhotos,
+	watchFolder,
+	writeInterfaceState,
+	type SeededFolder
+} from './seed';
 
 /* A guest from creation to being shown something: the screens wired to each other.
  * Serial, one guest: each account costs a deliberately slow, capped password hash. */
@@ -14,6 +25,12 @@ const GUEST_PASSWORD = 'A-Guest-Passphrase-9';
 
 // Per run, not fixed: a fixed name would carry state from an earlier run.
 const GUEST = `e2e-guest-${Date.now()}`;
+
+const PHOTO = readFileSync(
+	fileURLToPath(
+		new URL('../../src/sift/kernel/tests/fixtures/ingress/accepted.jpg', import.meta.url)
+	)
+);
 
 let made = false;
 
@@ -522,3 +539,83 @@ test('and both shortcuts mean the same two sizes of thing to a guest', async ({
 		await guest.close();
 	}
 });
+
+for (const width of [2286, 420]) {
+	test(`folders shared together reach a guest as one message that opens to each at ${width}`, async ({
+		page,
+		browser
+	}) => {
+		const stamp = Date.now();
+		const directory = join(MEDIA, `together-${width}-${stamp}`);
+		const names = ['Dunes', 'Harbor', 'Orchard'];
+		for (const name of names) {
+			mkdirSync(join(directory, name), { recursive: true });
+			writeFileSync(
+				join(directory, name, 'photo.jpg'),
+				Buffer.concat([PHOTO, Buffer.from(`${name}-${width}-${stamp}`)])
+			);
+		}
+		const headers = { 'x-csrf-token': await csrfOf(page) };
+		const username = `e2e-together-${width}-${stamp}`;
+		const password = 'A-Guest-Passphrase-9';
+		const guests = await browser.newContext({ viewport: { width, height: 1000 } });
+		let seeded: SeededFolder | undefined;
+		let guestId: string | undefined;
+		try {
+			seeded = await watchFolder(page, directory, 0);
+			let folders: { id: string; name: string }[] = [];
+			await expect
+				.poll(
+					async () => {
+						const tree = await page.request.get(`/api/library/folders?root=${seeded!.rootId}`);
+						folders = ((await tree.json()).folders as typeof folders).filter((one) =>
+							names.includes(one.name)
+						);
+						return folders.length;
+					},
+					{ timeout: 60_000 }
+				)
+				.toBe(3);
+			const made = await page.request.post('/api/auth/users', {
+				data: { username, password },
+				headers
+			});
+			expect(made.ok(), await made.text()).toBeTruthy();
+			guestId = String((await made.json()).id);
+			for (const folder of folders) {
+				const shared = await page.request.put('/api/sharing', {
+					data: {
+						object_type: 'folder',
+						object_id: folder.id,
+						subject_user_id: guestId,
+						effect: 'share'
+					},
+					headers
+				});
+				expect(shared.ok(), await shared.text()).toBeTruthy();
+			}
+
+			const guest = await guests.newPage();
+			expect((await signIn(guest.request, username, password)).ok()).toBeTruthy();
+			await writeInterfaceState(guest, await tipsSeen(page));
+			await guest.goto(width < 768 ? '/more' : '/browse');
+			// One unread message, whatever the number of folders.
+			await guest.getByRole('button', { name: 'Messages, 1 unread' }).click();
+			const message = guest.locator('li.message');
+			await expect(message).toHaveCount(1);
+			await expect(message.locator('.sentence')).toHaveText('You were given access to 3 folders');
+			await message.getByText('Show each', { exact: true }).click();
+			const each = message.locator('.each li');
+			await expect(each).toHaveCount(3);
+			expect((await each.allTextContents()).map((one) => one.trim()).sort()).toEqual(names);
+			await expect(guest.getByRole('button', { name: 'Messages, 1 unread' })).toHaveCount(0);
+			await each.getByRole('link', { name: 'Harbor' }).click();
+			await expect(guest).toHaveURL(/\/browse\?in=/);
+		} finally {
+			await guests.close();
+			if (guestId !== undefined)
+				await page.request.delete(`/api/auth/users/${guestId}`, { headers });
+			if (seeded) await removePhotos(page, seeded);
+		}
+	});
+}

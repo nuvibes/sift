@@ -120,6 +120,27 @@ def test_a_page_is_a_few_at_a_time_newest_first(client: TestClient) -> None:
     assert (len(first["messages"]), first["total"]) == (2, 5)
 
 
+def test_things_that_came_together_are_one_message_that_lists_each(client: TestClient) -> None:
+    """About guests, which an admin is shown with no file of theirs in the library."""
+    guests = [sign_in(client, "guest", name) for name in ("oren", "ines")]
+    admin = sign_in(client, "admin", "mira")
+    for guest in guests:
+        post(client, admin, Kind.SHARED, Thing("login", guest))
+    post(client, admin, Kind.OUTSIDE_SIGN_IN)
+
+    found = page(client)
+    assert (found["total"], found["unread"]) == (2, 2)
+    alone, together = found["messages"]
+    assert alone["things"] == []
+    assert together["what"] == "You were given access to 2 guests"
+    assert [(one["text"], one["id"]) for one in together["things"]] == [
+        ("ines", guests[1]),
+        ("oren", guests[0]),
+    ]
+    assert client.delete(f"/api/messages/{together['id']}").status_code == 204
+    assert page(client)["total"] == 1
+
+
 def _answers(client: TestClient, message_id: str) -> list[tuple[int, str]]:
     """Every route that names one message, as status and body."""
     return [
@@ -190,6 +211,7 @@ def test_the_steps_for_a_forged_id_are_the_steps_for_a_missing_one(client: TestC
                     "only": message_id,
                     "open": 0,
                     "is_admin": 1,
+                    "within": messages.TOGETHER_SECONDS,
                     "limit": 1,
                     "offset": 0,
                 },

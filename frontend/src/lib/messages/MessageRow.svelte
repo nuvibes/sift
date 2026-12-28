@@ -5,10 +5,14 @@
 	 * One message: its kind's glyph, the sentence, how long ago, and a dot while it is unread. The
 	 * whole row is ONE way to its thing, so the names in the sentence are drawn in weight, not as
 	 * links of their own inside it; Remove and a kind's answers sit beside it, never inside it.
+	 *
+	 * Things shared together are one message that counts them, and "Show each" under it opens to a way
+	 * to each, a first few at a time; opening it reads the message.
 	 */
 	import Icon from '$lib/components/Icon.svelte';
-	import { Button, Tooltip } from '$lib/components/common';
+	import { Button, ShowMore, Tooltip } from '$lib/components/common';
 	import { hrefOfPiece } from '$lib/components/common/history';
+	import { FirstFew } from '$lib/components/common/show-more.svelte';
 	import { exactly, sayAgo } from '$lib/shell/when';
 	import { requestHref } from '$lib/swap/swaps-page';
 	import { requestOf, type Message } from './inbox.svelte';
@@ -19,11 +23,13 @@
 		/** Unix seconds the times are said against. */
 		now: number;
 		onpress: (message: Message) => void;
+		/** What the message counts was opened under it, which leaves nothing. */
+		onshow: (message: Message) => void;
 		onremove: (message: Message) => void;
 		onanswer: (message: Message, action: string) => void;
 	}
 
-	let { message, now, onpress, onremove, onanswer }: Props = $props();
+	let { message, now, onpress, onshow, onremove, onanswer }: Props = $props();
 
 	/* The request a message is about, else the first thing the sentence names that has a page. */
 	const request = $derived(requestOf(message));
@@ -37,6 +43,8 @@
 	const pieces = $derived(
 		message.pieces.length > 0 ? message.pieces : [{ text: message.what, kind: null, href: null }]
 	);
+
+	const steps = new FirstFew(() => message.things.length);
 
 	/** A name in the sentence: drawn in weight, as the row itself is the way to it. */
 	const isNamed = (piece: { kind: string | null; href: string | null }) =>
@@ -68,6 +76,24 @@
 	{:else}
 		<!-- A kind with nothing to open: read by Mark all as read, or removed. -->
 		<div class="open">{@render body()}</div>
+	{/if}
+	{#if message.things.length > 0}
+		<details
+			class="each"
+			ontoggle={(event) => {
+				if (event.currentTarget.open) onshow(message);
+			}}
+		>
+			<summary>{MESSAGES.showEach}</summary>
+			<ul aria-label={message.what}>
+				{#each steps.of(message.things) as thing, at (at)}
+					<li>
+						<a href={hrefOfPiece(thing)} onclick={() => onpress(message)}>{thing.text}</a>
+					</li>
+				{/each}
+			</ul>
+			<ShowMore of={steps} />
+		</details>
 	{/if}
 	{#if message.actions.length > 0}
 		<span class="answers">
@@ -187,12 +213,67 @@
 	}
 
 	/* From the sentence's own edge: past the row's padding, the glyph and the gap after it. */
-	.answers {
+	.answers,
+	.each {
 		grid-area: 2 / 1 / auto / -1;
+		padding: 0 var(--space-2) var(--space-2)
+			calc(var(--space-2) + var(--control-height) + var(--space-3));
+	}
+
+	.answers {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-		padding: 0 var(--space-2) var(--space-2)
-			calc(var(--space-2) + var(--control-height) + var(--space-3));
+	}
+
+	.each {
+		font: var(--text-label);
+	}
+
+	/* The face "Show each" wears under a History line. */
+	.each summary {
+		cursor: pointer;
+		border-radius: var(--radius-sm);
+		color: var(--sift-ink-2);
+	}
+
+	.each summary:hover {
+		color: var(--hover-ink);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+
+	.each ul {
+		display: grid;
+		gap: var(--space-1);
+		margin: var(--space-2) 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.each li {
+		min-inline-size: 0;
+		overflow-wrap: anywhere;
+	}
+
+	.each a {
+		color: var(--sift-accent-text);
+		text-decoration: none;
+		text-underline-offset: 2px;
+		border-radius: var(--radius-sm);
+	}
+
+	.each a:hover,
+	.each a:focus-visible {
+		text-decoration: underline;
+	}
+
+	@media (pointer: coarse) {
+		.each summary,
+		.each a {
+			display: block;
+			min-block-size: var(--touch-target);
+			align-content: center;
+		}
 	}
 </style>

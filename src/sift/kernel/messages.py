@@ -5,6 +5,9 @@ A row holds who it is for, its kind, the thing it is about and when, never a sen
 the words are built when the list is read, from the thing as the reader may see it then. Every
 read goes through one statement (`_SHOWN`), which leaves out a message whose thing the reader may
 not be shown now, so its page, its total and the unread count all follow one rule.
+
+Each shared thing keeps a row of its own, so taking one back removes that one. Shares of one kind of
+thing that came together are read as one message about all of them (`TOGETHER_SECONDS`).
 """
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Final
 
@@ -76,6 +79,9 @@ WHOLE_LIBRARY: Final = "all"
 
 #: The most unread messages one User keeps; past it the oldest unread go first.
 MOST_UNREAD: Final = 500
+#: Shares of one kind of thing no further apart than this are one message: a press on many things
+#: shares them one after another.
+TOGETHER_SECONDS: Final = 60
 #: Days a read message is kept, and days any message is kept.
 KEEP_READ_DAYS: Final = 30
 KEEP_ANY_DAYS: Final = 180
@@ -196,14 +202,19 @@ async def take_back_from_all_on(connection: Connection, about: Thing) -> None:
 # --- the one read --------------------------------------------------------------------------------
 
 #: A User's own messages whose thing they may be shown now, newest first, with the total and the
-#: unread count over the same rows. `:open` is the reader's Hidden opened in this session.
+#: unread count over the same messages. `:open` is the reader's Hidden opened in this session.
+#: Shares that came together are one message, dated and named by the newest of them; a read one and
+#: an unread one are never together. A library folder is a folder here, as it is in the words.
 _SHOWN = splice(
     """
+WITH seen AS MATERIALIZED (
 SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
-       COUNT(*) OVER () AS total, SUM(m.read_at IS NULL) OVER () AS unread
+       CASE WHEN m.kind = 'shared' THEN
+         CASE WHEN m.about_kind = 'library' AND m.about_id <> 'all' THEN 'folder'
+              ELSE m.about_kind END
+       ELSE m.id END AS family
   FROM messages m
  WHERE m.user_id = :viewer
-   AND (:only IS NULL OR m.id = :only)
    AND (m.about_kind IS NULL OR CASE m.about_kind
      WHEN 'asset' THEN EXISTS (SELECT 1 FROM viewer_assets va
        WHERE va.user_id = :viewer AND va.asset_id = m.about_id
@@ -222,7 +233,25 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
          AND ve.permitted - CASE WHEN :open = 1 THEN 0 ELSE ve.concealed END > 0)
        AND {{STAYS}}
    END)
- ORDER BY m.at DESC, m.id DESC
+), marked AS (
+SELECT s.*, CASE WHEN s.at - LAG(s.at) OVER together <= :within THEN 0 ELSE 1 END AS starts
+  FROM seen s
+WINDOW together AS (PARTITION BY s.family, s.read_at IS NULL ORDER BY s.at, s.id)
+), pressed AS (
+SELECT k.*, SUM(k.starts) OVER (
+         PARTITION BY k.family, k.read_at IS NULL ORDER BY k.at, k.id ROWS UNBOUNDED PRECEDING
+       ) AS press
+  FROM marked k
+), folded AS (
+SELECT MAX(p.at) AS at, MAX(p.id) AS newest, p.read_at IS NULL AS unread, MAX(p.id = :only) AS asked,
+       json_group_array(json_array(p.id, p.kind, p.about_kind, p.about_id, p.at, p.read_at)) AS held
+  FROM pressed p
+ GROUP BY p.family, p.read_at IS NULL, p.press
+)
+SELECT f.held, COUNT(*) OVER () AS total, SUM(f.unread) OVER () AS unread
+  FROM folded f
+ WHERE :only IS NULL OR f.asked
+ ORDER BY f.at DESC, f.newest DESC
  LIMIT :limit OFFSET :offset
 """,
     KEPT=kept_counts(
@@ -260,6 +289,13 @@ class Stored:
     about: Thing | None
     at: int
     read_at: int | None
+    #: The shares that came together with this one, newest first.
+    others: tuple[Stored, ...] = ()
+
+    @property
+    def ids(self) -> str:
+        """Every row this message stands for, as the statements over them read it."""
+        return json.dumps([self.id, *(one.id for one in self.others)])
 
 
 @dataclass(frozen=True, slots=True)
@@ -319,6 +355,7 @@ async def shown(
             "only": only,
             "open": int(reader.hidden_open),
             "is_admin": int(reader.is_admin),
+            "within": TOGETHER_SECONDS,
             "limit": max(1, limit),
             "offset": max(0, offset),
         },
@@ -337,24 +374,26 @@ async def shown(
 
 
 def _stored(row: Row) -> Stored:
-    mapping = dict(row)
-    about = (
-        None
-        if mapping["about_kind"] is None
-        else Thing(str(mapping["about_kind"]), str(mapping["about_id"]))
-    )
-    return Stored(
-        id=str(mapping["id"]),
-        kind=str(mapping["kind"]),
-        about=about,
-        at=int(mapping["at"]),
-        read_at=None if mapping["read_at"] is None else int(mapping["read_at"]),
-    )
+    kept = [
+        Stored(
+            id=key,
+            kind=kind,
+            about=None if about_kind is None else Thing(about_kind, about_id),
+            at=at,
+            read_at=read_at,
+        )
+        for key, kind, about_kind, about_id, at, read_at in json.loads(row["held"])
+    ]
+    newest, *others = sorted(kept, key=lambda one: (one.at, one.id), reverse=True)
+    return replace(newest, others=tuple(others))
 
 
-_READ_ONE = "UPDATE messages SET read_at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL"
+_READ_ONE = (
+    "UPDATE messages SET read_at = ? WHERE id IN (SELECT value FROM json_each(?))"
+    " AND user_id = ? AND read_at IS NULL"
+)
 _READ_ALL = "UPDATE messages SET read_at = ? WHERE user_id = ? AND read_at IS NULL"
-_REMOVE_ONE = "DELETE FROM messages WHERE id = ? AND user_id = ?"
+_REMOVE_ONE = "DELETE FROM messages WHERE id IN (SELECT value FROM json_each(?)) AND user_id = ?"
 
 
 async def _one(database: Database, reader: Reader, message_id: str) -> Stored | None:
@@ -369,7 +408,7 @@ async def mark_read(database: Database, reader: Reader, message_id: str) -> Stor
     if one is None:
         return None
     async with database.write() as connection:
-        cursor = await connection.execute(_READ_ONE, (int(time.time()), one.id, reader.user_id))
+        cursor = await connection.execute(_READ_ONE, (int(time.time()), one.ids, reader.user_id))
         if cursor.rowcount and cursor.rowcount > 0:
             announce(Audience.of_user(reader.user_id), About.MESSAGES)
     return one
@@ -391,7 +430,7 @@ async def remove(database: Database, reader: Reader, message_id: str) -> bool:
     if one is None:
         return False
     async with database.write() as connection:
-        await connection.execute(_REMOVE_ONE, (one.id, reader.user_id))
+        await connection.execute(_REMOVE_ONE, (one.ids, reader.user_id))
         announce(Audience.of_user(reader.user_id), About.MESSAGES)
     return True
 

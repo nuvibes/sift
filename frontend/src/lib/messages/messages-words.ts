@@ -10,6 +10,7 @@ export const MESSAGES = {
 	readAll: 'Mark all as read',
 	remove: 'Remove message',
 	unread: 'Unread',
+	showEach: 'Show each',
 	none: 'You have no messages.',
 	failed: "Sift couldn't read your messages.",
 	again: 'Try again',

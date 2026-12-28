@@ -20,7 +20,14 @@ from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.wire import HistoryPiece, Wire, pieces_of
 from sift.kernel.wiring import DATABASE, part_of
 from sift.slices.auth import csrf_protect, current_viewer
-from sift.slices.messages.sentences import ACTIONS, held_by, names_of, placed, sentence_of
+from sift.slices.messages.sentences import (
+    ACTIONS,
+    held_by,
+    names_of,
+    placed,
+    sentence_of,
+    things_of,
+)
 
 router = APIRouter(prefix="/messages", tags=["messages"])
 
@@ -51,6 +58,8 @@ class MessageOut(Wire):
     pieces: list[HistoryPiece]
     #: The sentence as plain words, for a reader that draws no pieces.
     what: str
+    #: Each thing the sentence counts, where it stands for several that came together.
+    things: list[HistoryPiece]
     actions: list[MessageAction]
 
 
@@ -107,6 +116,7 @@ async def list_messages(
                 read=one.read_at is not None,
                 pieces=pieces_of(line),
                 what="".join(piece.text for piece in line),
+                things=pieces_of(things_of(one, names)),
                 actions=[
                     MessageAction(id=act.id, label=act.label) for act in ACTIONS.get(one.kind, ())
                 ],

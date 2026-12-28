@@ -17416,6 +17416,13 @@
             "title": "Read",
             "type": "boolean"
           },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPiece"
+            },
+            "title": "Things",
+            "type": "array"
+          },
           "what": {
             "title": "What",
             "type": "string"
@@ -17428,6 +17435,7 @@
           "read",
           "pieces",
           "what",
+          "things",
           "actions"
         ],
         "title": "MessageOut",

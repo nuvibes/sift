@@ -19952,6 +19952,8 @@ export interface components {
             pieces: components["schemas"]["HistoryPiece"][];
             /** Read */
             read: boolean;
+            /** Things */
+            things: components["schemas"]["HistoryPiece"][];
             /** What */
             what: string;
         };

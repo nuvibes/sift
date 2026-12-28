@@ -15,6 +15,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.access.history_events import names_now
 from sift.kernel.access.sentences import A_THING, Line, Piece, said
 from sift.kernel.access.sentences_pieces import NOT_NAMED
+from sift.kernel.access.sentences_things import counted
 from sift.kernel.db import Database
 from sift.kernel.messages import (
     SIGN_IN,
@@ -71,6 +72,11 @@ def _thing(message: Stored, name: str | None) -> Piece:
 
 
 def _shared(message: Stored, name: str | None, _held: Line) -> Line:
+    """The one thing by its name, or how many came together, each under the message."""
+    if message.others and message.about is not None:
+        return said(
+            "You were given access to ", counted(message.about.kind, 1 + len(message.others))
+        )
     return said("You were given access to ", _thing(message, name))
 
 
@@ -143,18 +149,22 @@ async def placed(
     database: Database, reader: Reader, messages: tuple[Stored, ...]
 ) -> tuple[Stored, ...]:
     """The messages with a library folder said as the folder it is, where the reader may see it."""
-    roots = [one.about.id for one in messages if one.about and one.about.kind == "library"]
+    every = [each for one in messages for each in (one, *one.others)]
+    roots = [one.about.id for one in every if one.about and one.about.kind == "library"]
     folders = await library_folders(database, reader, roots)
-    return tuple(
-        replace(one, about=Thing("folder", folders[one.about.id]))
-        if one.about and one.about.kind == "library" and one.about.id in folders
-        else one
-        for one in messages
-    )
+
+    def at_its_folder(one: Stored) -> Stored:
+        if one.about and one.about.kind == "library" and one.about.id in folders:
+            one = replace(one, about=Thing("folder", folders[one.about.id]))
+        return replace(one, others=tuple(at_its_folder(each) for each in one.others))
+
+    return tuple(at_its_folder(one) for one in messages)
 
 
 async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[str, str]:
-    """The name of each message's thing now, by message id, read once per kind."""
+    """The name of each message's thing now, by message id, read once per kind; the ones that came
+    together with it are named too."""
+    messages = tuple(each for one in messages for each in (one, *one.others))
     wanted: dict[str, list[str]] = {}
     for one in messages:
         if one.about is not None and one.about.kind != "library":
@@ -190,6 +200,13 @@ async def held_by(viewer: Viewer, messages: tuple[Stored, ...]) -> Mapping[str, 
         for one in messages
         if one.about is not None and (one.about.kind, one.about.id) in held
     }
+
+
+def things_of(message: Stored, names: Mapping[str, str]) -> Line:
+    """Each thing a message of several stands for, as a way to it; nothing for a message of one."""
+    if not message.others:
+        return ()
+    return tuple(_thing(one, names.get(one.id)) for one in (message, *message.others))
 
 
 def sentence_of(message: Stored, name: str | None, held: Line = ()) -> Line:

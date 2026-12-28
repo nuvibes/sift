@@ -78,6 +78,7 @@
 						void inbox.press(one);
 						onleave?.();
 					}}
+					onshow={(one) => void inbox.press(one)}
 					onremove={(one) => void inbox.remove(one)}
 					onanswer={(one, action) => void inbox.answer(one, action)}
 				/>

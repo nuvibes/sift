@@ -42,6 +42,7 @@ function message(n: number, read = false): Message {
 			},
 			{ text: `tag ${n}`, kind: 'tag', id: `t${n}`, href: null, gone: false, lead: '', rest: [] }
 		],
+		things: [],
 		actions: []
 	};
 }
@@ -147,6 +148,39 @@ it('shows a first few, then the next few on Show N more', () => {
 	more?.click();
 	expect(inbox.more).toHaveBeenCalled();
 	expect(panel.textContent).not.toContain('Show fewer');
+});
+
+it('lists each thing of a message about several, a first few at a time, and reads it as it opens', () => {
+	const several = {
+		...message(1),
+		what: 'You were given access to 7 tags',
+		pieces: [{ ...message(1).pieces[0], text: 'You were given access to 7 tags' }],
+		things: [1, 2, 3, 4, 5, 6, 7].map((n) => message(n).pieces[1])
+	};
+	const inbox = standIn([several, message(2)]);
+	const left = vi.fn();
+	const panel = draw(MessagesPanel, { inbox, now: NOW, onleave: left });
+	const [many, one] = [...panel.querySelectorAll('li.message')];
+	expect(one.querySelector('details')).toBeNull();
+	// The row itself leads nowhere: there is no one thing it is about.
+	expect(many.querySelector('a.open')).toBeNull();
+
+	const each = many.querySelector('details') as HTMLDetailsElement;
+	expect(texts(each, 'summary')).toEqual(['Show each']);
+	expect(texts(each, 'li')).toEqual(['tag 1', 'tag 2', 'tag 3', 'tag 4', 'tag 5']);
+	each.open = true;
+	each.dispatchEvent(new Event('toggle'));
+	expect(inbox.press).toHaveBeenCalledWith(several);
+	expect(left).not.toHaveBeenCalled();
+
+	[...each.querySelectorAll('button')].find((b) => b.textContent?.includes('more'))?.click();
+	flushSync();
+	expect(texts(each, 'li')).toHaveLength(7);
+	const link = each.querySelector('a') as HTMLAnchorElement;
+	expect(link.getAttribute('href')).toBe(pageOf('tag', 't1'));
+	link.addEventListener('click', (event) => event.preventDefault());
+	link.click();
+	expect(left).toHaveBeenCalled();
 });
 
 it('leads from a message about a request to that request', () => {

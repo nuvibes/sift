@@ -209,6 +209,84 @@ async def test_sharing_twice_is_one_message(
     assert await words(temp_db, actors.guest) == ["You were given access to tag"]
 
 
+# --- things shared together are one message ------------------------------------------------------
+
+
+async def _folders_shared(sharing: SharingService, actors: Actors, *folders: str) -> None:
+    for folder in folders:
+        await sharing.share(actors.admin, ObjectType.FOLDER, folder, actors.guest.id, Effect.SHARE)
+    await settled(sharing)
+
+
+async def test_many_folders_shared_together_are_one_message(
+    temp_db: Database, sharing: SharingService, actors: Actors, world: World
+) -> None:
+    await _folders_shared(sharing, actors, world.top, world.mid, world.leaf)
+    await sharing.share(actors.admin, ObjectType.TAG, world.tag, actors.guest.id, Effect.SHARE)
+
+    assert sorted(await words(temp_db, actors.guest)) == [
+        "You were given access to 3 folders",
+        "You were given access to tag",
+    ]
+    page = await messages.shown(temp_db, reader(actors.guest), limit=1, offset=1)
+    assert (page.total, page.unread) == (2, 2)
+
+    # Taking one back leaves the rest, and the last one left is said by its name again.
+    for folder, left in ((world.mid, "2 folders"), (world.leaf, "top")):
+        await sharing.revoke(actors.admin, ObjectType.FOLDER, folder, actors.guest.id, Effect.SHARE)
+        assert f"You were given access to {left}" in await words(temp_db, actors.guest)
+
+
+async def test_a_folder_in_hidden_is_not_counted_among_the_ones_shared(
+    temp_db: Database, sharing: SharingService, actors: Actors, world: World
+) -> None:
+    await _folders_shared(sharing, actors, world.top, world.leaf, world.other)
+    await hide(temp_db, "folder", world.other, actors.guest.id)
+
+    assert await words(temp_db, actors.guest) == ["You were given access to 2 folders"]
+    assert await words(temp_db, actors.guest, hidden_open=True) == [
+        "You were given access to 3 folders"
+    ]
+
+
+async def test_a_message_of_many_is_read_and_removed_whole_by_any_of_its_ids(
+    temp_db: Database, sharing: SharingService, actors: Actors, world: World
+) -> None:
+    await _folders_shared(sharing, actors, world.top, world.mid, world.leaf)
+    guest = reader(actors.guest)
+    (one,) = (await messages.shown(temp_db, guest, limit=5)).messages
+    assert [each.about for each in (one, *one.others)] == [
+        Thing("folder", world.leaf),
+        Thing("folder", world.mid),
+        Thing("folder", world.top),
+    ]
+
+    assert await messages.mark_read(temp_db, guest, one.others[-1].id) is not None
+    assert await unread(temp_db, actors.guest) == 0
+    # A share after it was read is a message of its own, unread.
+    await _folders_shared(sharing, actors, world.other)
+    assert await unread(temp_db, actors.guest) == 1
+    assert len(await words(temp_db, actors.guest)) == 2
+
+    assert await messages.remove(temp_db, guest, one.others[0].id) is True
+    kept = await temp_db.fetch_all("SELECT about_id FROM messages")
+    assert [row["about_id"] for row in kept] == [world.other]
+
+
+async def test_shares_further_apart_are_messages_of_their_own(
+    temp_db: Database, sharing: SharingService, actors: Actors, world: World
+) -> None:
+    await _folders_shared(sharing, actors, world.top, world.mid, world.leaf)
+    apart = messages.TOGETHER_SECONDS
+    for at, folder in ((0, world.top), (apart, world.mid), (2 * apart + 1, world.leaf)):
+        await temp_db.execute("UPDATE messages SET at = ? WHERE about_id = ?", (at, folder))
+
+    assert await words(temp_db, actors.guest) == [
+        "You were given access to leaf",
+        "You were given access to 2 folders",
+    ]
+
+
 # --- one User's list is theirs alone -------------------------------------------------------------
 
 
@@ -269,6 +347,7 @@ async def test_a_guests_read_costs_the_same_however_much_was_taken_back(
         "only": None,
         "open": 0,
         "is_admin": 0,
+        "within": messages.TOGETHER_SECONDS,
         "limit": 10,
         "offset": 0,
     }
