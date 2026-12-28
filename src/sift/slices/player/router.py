@@ -573,20 +573,21 @@ async def stream(
     asked = time.perf_counter()
     asset = await _open(access, viewer, asset_id)
     opened = time.perf_counter()
-    # A file whose audio sits far from its video is served from its repaired copy.
+    # A file whose audio sits far from its video is served from its repaired copy, and as it is
+    # where that copy does not open: the fault is then in what Sift keeps, never the library's.
     repaired = await access.locate_derivative(viewer, asset.id, DerivativeKind.REMUX)
     derived = time.perf_counter()
     listed: list[float] = []
-    if repaired is None:
+    held = None if repaired is None else await _kept_opened(repaired)
+    from_copy = held is not None
+    if held is None:
         held = await access.open_to_watch(viewer, asset.id, listed=listed)
-    else:
-        held = await _kept_opened(repaired)
     if held is None:
         doubt([one.root_id for one in await _present(part_of(request, wiring.CONTENT), asset.id)])
         raise _missing()
     marks = OpenMarks(asked, opened, derived, (listed or [derived])[0], time.perf_counter())
     try:
-        return await _streamed(request, access, viewer, asset, held, marks, repaired is not None)
+        return await _streamed(request, access, viewer, asset, held, marks, from_copy)
     except BaseException:
         held.let_go()
         raise

@@ -112,7 +112,7 @@ def test_a_stream_that_fails_once_its_file_is_open_closes_it(
     books.settled()
 
 
-def test_a_repaired_copy_removed_as_it_is_asked_for_is_not_found_and_then_the_original_plays(
+def test_a_repaired_copy_removed_as_it_is_asked_for_leaves_the_original_playing(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sign_in(client)
@@ -131,25 +131,34 @@ def test_a_repaired_copy_removed_as_it_is_asked_for_is_not_found_and_then_the_or
 
     monkeypatch.setattr(Repository, "locate_derivative", removed_once_found)
 
-    refused = client.get(url)
-    assert refused.status_code == 404
-    assert refused.json()["detail"] == "Sift couldn't find this file."
-    again = client.get(url)
-    assert (again.status_code, again.content) == (200, original)
+    served = client.get(url)
+    assert (served.status_code, served.content) == (200, original)
+    assert library.root not in service._DOUBTED, (
+        "the library's folder answered for a copy Sift keeps"
+    )
 
 
-def test_a_repaired_copy_whose_drive_stops_answering_is_not_found(
+def test_a_repaired_copy_whose_drive_stops_answering_leaves_the_original_playing(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sign_in(client)
     asset_id = library.id_of("h264")
+    original = next(library.media.glob("clips/h264-*.mp4"))
     _install_repair(client, asset_id, b"the repaired copy")
 
     async def never_answers(path: Path, _opening: object) -> None:
         raise lanes.StoppedAnswering(path, "a share")
 
     monkeypatch.setattr(_ROUTES, "open_to_watch", never_answers)
-    assert client.get(f"/api/assets/{asset_id}/stream").status_code == 404
+    url = f"/api/assets/{asset_id}/stream"
+    served = client.get(url)
+    assert (served.status_code, served.content) == (200, original.read_bytes())
+
+    original.unlink()
+    refused = client.get(url)
+    assert refused.status_code == 404
+    assert refused.json()["detail"] == "Sift couldn't find this file."
+    assert library.root in service._DOUBTED, "the original is not there either"
 
 
 @pytest.mark.parametrize("leaves", ["before a byte", "between two chunks"])
