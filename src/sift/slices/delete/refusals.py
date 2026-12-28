@@ -87,6 +87,10 @@ IN_USE_BY_SIFT_MANY: Final = (
     "Try again in a moment."
 )
 
+#: A file written to between one try at it and the next.
+CHANGED: Final = "The file changed on the disk since Sift last looked, so it stayed."
+CHANGED_MANY: Final = "The files changed on the disk since Sift last looked, so they stayed."
+
 #: Any other refusal from the disk itself.
 NOT_DELETED: Final = "Sift couldn't delete the file from the disk."
 NOT_DELETED_MANY: Final = "Sift couldn't delete the files from the disk."

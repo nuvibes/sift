@@ -16,6 +16,7 @@ import os
 import stat
 from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Final, Literal
@@ -43,6 +44,7 @@ from sift.kernel.library_write import (
     check_may_change,
     forget_folder,
     require_root,
+    until_free,
 )
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine
@@ -69,6 +71,8 @@ from sift.slices.delete.outcome import (
     _Tally as _Tally,
 )
 from sift.slices.delete.refusals import (
+    CHANGED,
+    CHANGED_MANY,
     INSIDE_AN_ARCHIVE,
     MOVED,
     MOVED_MANY,
@@ -87,8 +91,10 @@ from sift.slices.delete.unlinking import (
     PAGE_FIRST,
     PAGE_MOST,
     WRITE_TARGET_MS,
+    HeldWait,
     Unlinked,
     deletes_at_once,
+    held_by_sift,
     held_open,
     not_as_recorded,
     say_kept,
@@ -116,6 +122,18 @@ def _inside_archives(
         for asset_id in asset_ids
         if any(one.inside_an_archive for one in places.get(asset_id, []))
     ]
+
+
+@dataclass(frozen=True, slots=True)
+class _Waited:
+    """What a folder's wait came to: how many files ended, and those left where it was stopped."""
+
+    ended: int
+    files: tuple[str, ...] = ()
+
+
+def _is_held(error: OSError | None) -> bool:
+    return error is not None and held_open(error)
 
 
 def _copies_there(places: Mapping[str, Sequence[Location]]) -> dict[str, int]:
@@ -364,6 +382,50 @@ class Deleter:
         )
         return reached
 
+    async def wait_for_held(
+        self,
+        *,
+        actor: Viewer,
+        tally: _Tally,
+        wait: HeldWait,
+        journal: Journal | None = None,
+        ours: frozenset[str] = frozenset(),
+    ) -> None:
+        """Try the files a program had open again until each has gone or the wait is over; those
+        still held stay in the tally's `waiting`."""
+        pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=WRITE_TARGET_MS)
+
+        async def tried() -> bool:
+            files = list(tally.waiting)
+            for start in range(0, len(files), PAGE_FILES):
+                if start and not wait.going_on():
+                    return False
+                page = files[start : start + PAGE_FILES]
+                before = {one: tally.waiting.pop(one) for one in page}
+                await self._page(
+                    page,
+                    mode="disk",
+                    actor=actor,
+                    tally=tally,
+                    gone=False,
+                    journal=journal,
+                    ours=ours,
+                    pacer=pacer,
+                    again=True,
+                )
+                # The first refusal is the one whose holder was asked after.
+                tally.waiting.update({one: before[one] for one in page if one in tally.waiting})
+            if len(tally.waiting) < len(files):
+                await self._say_waiting(wait, tally.waiting)
+            return not tally.waiting
+
+        await self._say_waiting(wait, tally.waiting)
+        await until_free(tried, seconds=wait.seconds, going_on=wait.going_on)
+
+    async def _say_waiting(self, wait: HeldWait, held: Mapping[str, OSError]) -> None:
+        if held:
+            await wait.waiting(list(held), held_by_sift(list(held.values())))
+
     async def _page(
         self,
         page: list[str],
@@ -375,8 +437,10 @@ class Deleter:
         journal: Journal | None,
         ours: frozenset[str],
         pacer: PagePacer,
+        again: bool = False,
     ) -> None:
-        """One page of `carry_out`."""
+        """One page of `carry_out`; `again` for files a program had open, of which one that has
+        changed since Sift recorded it stays."""
         places = await self._content.locations_of(page)
         pictures = await self._content.derivatives_of(page)
         was_on = await read_was_on(self._db, self._content, page)
@@ -402,11 +466,17 @@ class Deleter:
                 on_disk[asset_id], absent, before = taken
                 folder_gone.extend((one, "missing", None) for one in absent)
                 lost |= before
+        if again:
+            for asset_id in await asyncio.to_thread(not_as_recorded, on_disk):
+                del on_disk[asset_id]
+                tally.refused(CHANGED, CHANGED_MANY, asset_id)
         if on_disk:
             resolved = [pair for pairs in on_disk.values() for pair in pairs]
             if journal is not None:
                 await journal([location.id for location, _ in resolved])
-            said = await unlink_together(resolved, self._at_once_for(resolved), _unlink)
+            said = await unlink_together(
+                resolved, self._at_once_for(resolved), _unlink, again=again
+            )
             forgetting.extend(self._settled([*said, *folder_gone], tally, ours, lost))
         if mode == "sift" and not gone and forgetting:
             # Remembered before the rows go, or the next scan undoes the removal.
@@ -495,15 +565,10 @@ class Deleter:
                 tally.moved += 1
                 tally.refused(MOVED, MOVED_MANY, asset_id, "moved")
                 continue
-            held = held_open(errors[0])
-            if held:
-                tally.in_use_heard(errors[0])
-                tally.held.append(asset_id)
-            tally.refused(
-                *why_kept(errors[:1]),
-                asset_id,
-                "in_use" if held else "other",
-            )
+            if held_open(errors[0]):
+                tally.held_by(asset_id, errors[0], gone=len(deleted))
+            else:
+                tally.refused(*why_kept(errors[:1]), asset_id)
         return went
 
     def _at_once_for(self, resolved: Sequence[tuple[Location, Path]]) -> int:
@@ -599,6 +664,7 @@ class Deleter:
         resumed: bool = False,
         starting: Callable[[list[str]], Awaitable[None]] | None = None,
         progress: FolderProgress | None = None,
+        wait: HeldWait | None = None,
     ) -> FolderCleared:
         """`remove_folder`, with the files the disk kept told rather than raised.
 
@@ -607,7 +673,8 @@ class Deleter:
         the one Sift recorded. `starting` is told each page before its first file goes; `progress`
         how many files were reached and which of the page went, and it may stop the delete between
         pages: the folder then stays with the files not reached, and the same call later finishes
-        it, `resumed` where files went before."""
+        it, `resumed` where files went before. With `wait`, the files a program had open are tried
+        again before the folders go."""
         folder = await self._folder_to_delete(folder_id, actor)
         directories = await self._directories_of(folder)
         copies, added = _asked_for(await self._files_under(directories, actor=actor), only)
@@ -649,6 +716,33 @@ class Deleter:
                     changed=changed,
                 )
 
+        if wait is not None and (held := [one for one in files if _is_held(kept.get(one))]):
+            left = await self._wait_in_folder(
+                {one: copies[one] for one in held},
+                within=within,
+                actor=actor,
+                pacer=pacer,
+                kept=kept,
+                changed=changed,
+                went=went,
+                starting=starting,
+                progress=progress,
+                wait=wait,
+                recorded=only is not None,
+            )
+            ended += left.ended
+            if left.files:
+                return FolderCleared(
+                    files=sum(len(copies[one]) for one in went),
+                    assets=len(went),
+                    directories=0,
+                    left_behind=True,
+                    left=left.files,
+                    kept=kept,
+                    added=added,
+                    changed=changed,
+                )
+
         # A drive that has gone away answers as an empty one would: its folders are not removed.
         there = await asyncio.to_thread(directories[-1][1].parent.is_dir)
         removed = await self._remove_directories(directories) if there else 0
@@ -672,6 +766,73 @@ class Deleter:
         )
         return cleared
 
+    async def _wait_in_folder(
+        self,
+        held: dict[str, list[tuple[Location, Path]]],
+        *,
+        within: Object,
+        actor: Viewer,
+        pacer: PagePacer,
+        kept: dict[str, OSError],
+        changed: dict[str, int],
+        went: list[str],
+        starting: Callable[[list[str]], Awaitable[None]] | None,
+        progress: FolderProgress | None,
+        wait: HeldWait,
+        recorded: bool,
+    ) -> _Waited:
+        """Try a folder's held files again until each has gone or the wait is over. One that has
+        changed since Sift recorded it, or is refused for another reason, is kept for that. The
+        files still held are given back as not reached where the delete was stopped, and stay in
+        `kept` where the time was up."""
+        ended = 0
+
+        async def tried() -> bool:
+            nonlocal ended
+            files = list(held)
+            gone: list[str] = []
+            for start in range(0, len(files), PAGE_FILES):
+                if start and not wait.going_on():
+                    break
+                page = {one: held[one] for one in files[start : start + PAGE_FILES]}
+                if recorded:
+                    for one in await asyncio.to_thread(not_as_recorded, page):
+                        changed[one] = len(page.pop(one))
+                        del held[one], kept[one]
+                if not page:
+                    continue
+                count, stayed = await self._folder_page(
+                    page, within=within, actor=actor, pacer=pacer, again=True
+                )
+                ended += count
+                for one in page:
+                    if one not in stayed:
+                        gone.append(one)
+                        del held[one], kept[one]
+                    elif not held_open(stayed[one]):
+                        kept[one] = stayed[one]
+                        del held[one]
+            if gone:
+                went.extend(gone)
+                if progress is not None:
+                    await progress(len(went), gone)
+            if held and len(held) < len(files):
+                await begun()
+            return not held
+
+        async def begun() -> None:
+            if starting is not None:
+                await starting(list(held))
+            await self._say_waiting(wait, {one: kept[one] for one in held})
+
+        await begun()
+        await until_free(tried, seconds=wait.seconds, going_on=wait.going_on)
+        if not held or wait.going_on():
+            return _Waited(ended)
+        for one in held:
+            del kept[one]
+        return _Waited(ended, tuple(held))
+
     async def _folder_page(
         self,
         page: Mapping[str, list[tuple[Location, Path]]],
@@ -679,28 +840,27 @@ class Deleter:
         within: Object,
         actor: Viewer,
         pacer: PagePacer,
+        again: bool = False,
     ) -> tuple[int, dict[str, OSError]]:
         """One page of a folder's files, off the disk and then forgotten and recorded as `_page`
         does, `within` the folder: how many files ended, and what kept each file the disk kept. A
         file that is not there went, unless its library folder is not there either."""
         places = {asset_id: [one for one, _ in pairs] for asset_id, pairs in page.items()}
-        # Read while the rows are still there.
-        pictures = await self._content.derivatives_of(list(page))
-        was_on = await read_was_on(self._db, self._content, list(page))
-        lost = {one: await self._content.lost_beside(one, here) for one, here in places.items()}
         resolved = [pair for pairs in page.values() for pair in pairs]
-        said = await unlink_together(resolved, self._at_once_for(resolved), _unlink)
+        said = await unlink_together(resolved, self._at_once_for(resolved), _unlink, again=again)
         kept = {one.asset_id: error for one, _, error in said if error is not None}
         missing = [one for one, what, _ in said if what == "missing"]
         if missing and not await self._root_answers(missing[0]):
             away = FileNotFoundError(errno.ENOENT, "the library folder is not there")
             kept.update(dict.fromkeys((one.asset_id for one in missing), away))
-        going = [
-            one
-            for asset_id, here in places.items()
-            if asset_id not in kept
-            for one in (*here, *lost[asset_id])
-        ]
+        gone = {one: here for one, here in places.items() if one not in kept}
+        if not gone:
+            return 0, kept
+        # Read while the rows are still there.
+        pictures = await self._content.derivatives_of(list(gone))
+        was_on = await read_was_on(self._db, self._content, list(gone))
+        lost = {one: await self._content.lost_beside(one, here) for one, here in gone.items()}
+        going = [one for asset_id, here in gone.items() for one in (*here, *lost[asset_id])]
         recorded = partial(
             self._recorded,
             actor=actor,
@@ -710,7 +870,6 @@ class Deleter:
             within=within,
         )
         ended = await self._forget_paced(going, pictures, recorded=recorded, pacer=pacer)
-        gone = {one: here for one, here in places.items() if one not in kept}
         if ended < len(gone):
             await self._record_elsewhere(gone, within=within, actor=actor)
         return ended, kept

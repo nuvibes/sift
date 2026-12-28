@@ -42,7 +42,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import get_logger
 from sift.slices.delete.service import Deleter, Mode, Removal, WhyKept, _Tally
-from sift.slices.delete.unlinking import PAGE_FILES
+from sift.slices.delete.unlinking import PAGE_FILES, HeldWait
 
 log = get_logger(__name__)
 
@@ -315,6 +315,15 @@ class SoFar:
         said = None if self.hidden else f"{did} {gone:,} of {files(self.total)} {where}."
         await self.context.report_progress(min(1.0, gone / max(self.total, 1)), said)
 
+    async def waiting(self, count: int, by_sift: bool) -> None:
+        """That the delete waits for files that are open, and whose they are."""
+        which = f"{files(count)} that {'is' if count == 1 else 'are'} open in another program"
+        if self.hidden:
+            which = "files that are open in another program"
+        if by_sift:
+            which = f"{'files' if self.hidden else files(count)} Sift is still reading"
+        await self.context.set_note(f"Waiting for {which}.")
+
 
 def failed_of(removal: Removal, held: Held | None = None) -> list[Run] | None:
     """Why a delete ended Failed: how many files stayed and why, or None when every file went."""
@@ -388,6 +397,7 @@ def _carried(
     return {
         "removed": removal.removed,
         "extra": removal.extra,
+        "partly": dict(removal.partly),
         "skipped": removal.skipped,
         "in_use": removal.in_use,
         "by_sift": by_sift,
@@ -416,6 +426,7 @@ def _tally_of(carried: Mapping[str, Any]) -> _Tally:
         stayed=_ids(carried.get("stayed")),
         kept=dict(carried.get("stayed_why") or {}),
         extra=_count(carried.get("extra")),
+        partly=dict(carried.get("partly") or {}),
     )
 
 
@@ -491,17 +502,14 @@ async def _stretch(
     carried: Mapping[str, Any] = context.payload if cut_short is None else cut_short
     tally = _tally_of(carried)
     held = _held_with(carried.get("held"), {})
+    tally.waits = mode == "disk"
     counted_kept = set(tally.kept)
     counted_ended = 0
     if cut_short is not None:
         # Cut short in this page: what Sift no longer has of it went. A file that stayed is counted.
         beside = cut_short.get("page_extra") or {}
         for one in await deleter.gone_of(_ids(cut_short.get("page"))):
-            tally.ended.append(one)
-            tally.removed += 1
-            if one in beside:
-                tally.extra += beside[one]
-                tally.extra_of[one] = beside[one]
+            tally.took(one, extra=beside.get(one, 0), named=False)
         asset_ids = [one for one in asset_ids if one not in counted_kept]
     # Checked again now, as when it was pressed: a file hidden since is counted out, and one no
     # longer there at all was finished by an earlier stretch.
@@ -553,6 +561,26 @@ async def _stretch(
             ours=ours,
         )
     left = standing[reached:]
+    if tally.waiting and not left and going_on():
+
+        async def waiting(open_now: Sequence[str], by_sift: bool) -> None:
+            await write_down(open_now)
+            await counting.say(tally.removed)
+            await counting.waiting(len(open_now), by_sift)
+
+        await deleter.wait_for_held(
+            actor=actor,
+            tally=tally,
+            wait=HeldWait(going_on, waiting),
+            journal=journal,
+            ours=ours,
+        )
+    if not going_on():
+        # Stopped: these are still to do, as those not reached are.
+        left = [*tally.waiting, *left]
+        tally.waiting.clear()
+    tally.waited()
+    await write_down([])
     if not left:
         await asyncio.to_thread(_write_journal, journal_at, [])
     return await _ended(context, deleter, tally, held, mode=mode, total=total, left=left)
@@ -582,7 +610,14 @@ async def _ended(
             **_carried(removal, held, by_sift=tally.by_sift),
         }
     went_only = Removal(
-        removal.removed, 0, None, None, False, went=removal.went, extra=removal.extra
+        removal.removed,
+        0,
+        None,
+        None,
+        False,
+        went=removal.went,
+        extra=removal.extra,
+        partly=removal.partly,
     )
     went_held = {part: held[part] for part in ("went", EXTRA) if part in held}
     run_again = {

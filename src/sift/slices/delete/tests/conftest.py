@@ -15,6 +15,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root
 from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
+from sift.slices.delete import unlinking
 from sift.slices.delete.service import Deleter
 from sift.slices.library_roots.service import LibraryService
 
@@ -137,3 +138,9 @@ async def admin(temp_db: Database) -> Viewer:
 @pytest.fixture
 async def guest(temp_db: Database) -> Viewer:
     return await create_user(temp_db, Role.GUEST)
+
+
+@pytest.fixture(autouse=True)
+def no_wait_for_open_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A file held open is tried again once and not for half a minute, but where a test says so."""
+    monkeypatch.setattr(unlinking, "HELD_WAIT_SECONDS", 0.0)

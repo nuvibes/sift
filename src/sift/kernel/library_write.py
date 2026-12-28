@@ -6,7 +6,9 @@ A second copy of the check is refused by `tests/gates/test_one_write_door.py`.""
 from __future__ import annotations
 
 import asyncio
+import errno
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -122,28 +124,60 @@ async def create_directory(directory: Path, name: str) -> Path:
     return made
 
 
-#: Windows' access, sharing and lock refusals: it renames no folder while a file in it is open.
-_HELD = frozenset({5, 32, 33})
-#: How long a move waits for the files in the folder to be closed, and how often it tries again.
-#: Sift's own tasks open every file they read, so a folder just imported is held file by file.
+#: Windows' sharing and lock violations: a program has the file open.
+_HELD_OPEN = frozenset({32, 33})
+#: And its access refusal, which is also what it says of a folder with an open file in it.
+_ACCESS_DENIED = 5
+#: How long a move waits for the files in the folder to be closed, and how often whatever waits for
+#: one tries again. Sift's own tasks open every file they read, so a folder just imported is held
+#: file by file.
 HELD_WAIT_SECONDS = 5.0
 HELD_TRY_SECONDS = 0.1
 
 
+def held_open(error: OSError) -> bool:
+    """Whether the disk refused because a program has the file open."""
+    return getattr(error, "winerror", None) in _HELD_OPEN or error.errno in (
+        errno.EBUSY,
+        errno.ETXTBSY,
+    )
+
+
+async def until_free(
+    attempt: Callable[[], Awaitable[bool]],
+    *,
+    seconds: float,
+    going_on: Callable[[], bool] = lambda: True,
+) -> bool:
+    """Try something a program's open file stands in the way of until `attempt` says it is done, for
+    `seconds` over all its tries and while `going_on`. Whether it was done."""
+    until = time.monotonic() + seconds
+    while not await attempt():
+        if time.monotonic() >= until or not going_on():
+            return False
+        await asyncio.sleep(HELD_TRY_SECONDS)
+        if not going_on():
+            return False
+    return True
+
+
 async def _rename_once_free(source: Path, destination: Path) -> None:
     """Rename a folder, trying again for a moment while something in it is open."""
-    until = time.monotonic() + HELD_WAIT_SECONDS
-    while True:
+    refused: list[OSError] = []
+
+    async def renamed() -> bool:
         try:
             # Not `os.replace`: on Windows it replaces a file with a directory without complaint.
             await asyncio.to_thread(source.rename, destination)
         except OSError as failure:
-            held = getattr(failure, "winerror", None) in _HELD
-            if not held or time.monotonic() >= until:
+            if not held_open(failure) and getattr(failure, "winerror", None) != _ACCESS_DENIED:
                 raise
-        else:
-            return
-        await asyncio.sleep(HELD_TRY_SECONDS)
+            refused.append(failure)
+            return False
+        return True
+
+    if not await until_free(renamed, seconds=HELD_WAIT_SECONDS):
+        raise refused[-1]
 
 
 async def move_directory(source: Path, destination: Path) -> None:

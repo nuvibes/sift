@@ -9,6 +9,7 @@ from typing import Literal
 
 from sift.kernel.access.job_lines import MOST_KEPT
 from sift.kernel.content import Location
+from sift.slices.delete.refusals import why_kept
 from sift.slices.delete.unlinking import heard_by_sift
 
 
@@ -71,6 +72,8 @@ class Removal:
     #: delete, and of which of `ended`, by id.
     extra: int = 0
     extra_of: Mapping[str, int] = field(default_factory=dict)
+    #: The copies gone of files that have one still open, by id, counted once the file goes.
+    partly: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -99,6 +102,11 @@ class _Tally:
     kept: dict[str, WhyKept] = field(default_factory=dict)
     extra: int = 0
     extra_of: dict[str, int] = field(default_factory=dict)
+    partly: dict[str, int] = field(default_factory=dict)
+    #: The files held open, by id, each with what the disk said, where the delete waits for them
+    #: (`waits`) before they are counted as kept.
+    waits: bool = False
+    waiting: dict[str, OSError] = field(default_factory=dict)
 
     def in_use_heard(self, error: OSError) -> None:
         """One more file held open, and what is known of who holds it."""
@@ -107,14 +115,34 @@ class _Tally:
         if heard is not None:
             self.by_sift = heard and self.by_sift is not False
 
-    def took(self, asset_id: str, *, extra: int = 0) -> None:
-        """One more file gone, with `extra` copies beside the first."""
+    def held_by(self, asset_id: str, error: OSError, *, gone: int = 0) -> None:
+        """One more file held open, `gone` of its copies not: waited for where the delete waits, else
+        kept."""
+        if gone:
+            self.partly[asset_id] = self.partly.get(asset_id, 0) + gone
+        if self.waits:
+            self.waiting[asset_id] = error
+            return
+        self.in_use_heard(error)
+        self.held.append(asset_id)
+        self.refused(*why_kept([error]), asset_id, "in_use")
+
+    def waited(self) -> None:
+        """The wait is over: the files still held are kept."""
+        self.waits = False
+        waiting, self.waiting = self.waiting, {}
+        for asset_id, error in waiting.items():
+            self.held_by(asset_id, error)
+
+    def took(self, asset_id: str, *, extra: int = 0, named: bool = True) -> None:
+        """One more file gone, with `extra` copies beside the first; `named` where the row may."""
         self.removed += 1
+        extra += self.partly.pop(asset_id, 0)
         if extra > 0:
             self.extra += extra
             self.extra_of[asset_id] = extra
         self.ended.append(asset_id)
-        if len(self.went) < MOST_KEPT and asset_id not in self.hidden:
+        if named and len(self.went) < MOST_KEPT and asset_id not in self.hidden:
             self.went.append(asset_id)
 
     def refused(self, reason: str, many: str, asset_id: str, why: WhyKept = "other") -> None:
@@ -149,4 +177,5 @@ class _Tally:
             kept=dict(self.kept),
             extra=self.extra,
             extra_of=dict(self.extra_of),
+            partly=dict(self.partly),
         )

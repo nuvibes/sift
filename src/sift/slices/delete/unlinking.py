@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 import asyncio
-import errno
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final, Literal
 
 from sift.kernel.content import Location
 from sift.kernel.lanes import storage_for
+from sift.kernel.library_write import held_open as held_open
 from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
@@ -23,6 +24,10 @@ DELETES_ON_A_LOCAL_DISK: Final = 4
 
 #: How many files a delete reads, unlinks and settles together: four rounds of a share's unlinks.
 PAGE_FILES: Final = 32
+
+#: How long a delete handed to a task waits for the files a program has open, over all of them: a
+#: folder just imported is read file by file, each for a moment.
+HELD_WAIT_SECONDS: Final = 30.0
 
 #: Its writes are sized by what the last one held the writer for, from this many files and up to
 #: this many: each file's rows and what is kept about them cost milliseconds to remove.
@@ -44,9 +49,14 @@ Unlinked = tuple[Location, Literal["went", "missing", "kept"], OSError | None]
 
 
 async def unlink_together(
-    resolved: Sequence[tuple[Location, Path]], at_once: int, unlink: Callable[[Path], None]
+    resolved: Sequence[tuple[Location, Path]],
+    at_once: int,
+    unlink: Callable[[Path], None],
+    *,
+    again: bool = False,
 ) -> list[Unlinked]:
-    """Unlink these copies through `unlink`, `at_once` at a time; what the disk did with each."""
+    """Unlink these copies through `unlink`, `at_once` at a time; what the disk did with each. One
+    tried `again` and still held open is not logged, nor asked after, a second time."""
     room = asyncio.Semaphore(max(1, at_once))
 
     async def one(location: Location, path: Path) -> Unlinked:
@@ -62,7 +72,7 @@ async def unlink_together(
     said = list(await asyncio.gather(*(one(location, path) for location, path in resolved)))
     asked = 0
     for (location, what, error), (_, path) in zip(said, resolved, strict=True):
-        if what == "kept" and error is not None:
+        if what == "kept" and error is not None and not (again and held_open(error)):
             asked += held_open(error)
             await say_kept(location.asset_id, path, error, ask=asked <= HOLDERS_ASKED)
     return said
@@ -87,10 +97,6 @@ async def say_kept(asset_id: str, path: Path, error: OSError, *, ask: bool = Tru
     log.warning("delete.kept_on_disk", asset_id=asset_id, errno=error.errno, holders=holders)
 
 
-#: Windows' sharing and lock violations: another process has the file open.
-_HELD_OPEN: Final = frozenset({32, 33})
-
-
 #: What `say_kept` heard of a held file's holders, on its error: whether each was Sift's own.
 _BY_SIFT: Final = "held_by_sift"
 
@@ -108,12 +114,14 @@ def heard_by_sift(error: OSError) -> bool | None:
     return None if heard is None else bool(heard)
 
 
-def held_open(error: OSError) -> bool:
-    """Whether the disk refused because a program has the file open."""
-    return getattr(error, "winerror", None) in _HELD_OPEN or error.errno in (
-        errno.EBUSY,
-        errno.ETXTBSY,
-    )
+@dataclass(frozen=True, slots=True)
+class HeldWait:
+    """The one wait of a delete for the files a program has open: how long, whether it is to go on,
+    and who is told how many it waits for, with whether Sift holds them, as that changes."""
+
+    going_on: Callable[[], bool]
+    waiting: Callable[[Sequence[str], bool], Awaitable[None]]
+    seconds: float = field(default_factory=lambda: HELD_WAIT_SECONDS)
 
 
 #: A location keeps its age in whole seconds; the scan compares nanoseconds.

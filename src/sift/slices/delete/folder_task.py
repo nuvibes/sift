@@ -40,7 +40,7 @@ from sift.slices.delete.outcome import FolderCleared, Removal, WhyKept
 from sift.slices.delete.refusals import DeleteRefused, NotFound, why_kept
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.task import SoFar, failed_of, held_copies, held_of, note_of, said_of
-from sift.slices.delete.unlinking import held_by_sift, held_open
+from sift.slices.delete.unlinking import HeldWait, held_by_sift, held_open
 
 log = get_logger(__name__)
 
@@ -258,7 +258,13 @@ async def _stretch(
     async def progress(_reached: int, gone: list[str]) -> bool:
         await _counted(count, _copies_of(gone, files), deleter)
         await counting.say(count.deleted)
+        return going_on()
+
+    def going_on() -> bool:
         return context.stopping() is None and not called_off.is_set()
+
+    async def waiting(held: Sequence[str], by_sift: bool) -> None:
+        await counting.waiting(len(held), by_sift)
 
     before = count.deleted
     hidden = bool(count.held or await deleter.held_among(list(files)))
@@ -271,6 +277,7 @@ async def _stretch(
             resumed=before > 0,
             starting=starting,
             progress=progress,
+            wait=HeldWait(going_on, waiting),
         )
     except DeleteRefused as refused:
         if not (isinstance(refused, NotFound) and await deleter.folder_is_gone(folder_id)):
