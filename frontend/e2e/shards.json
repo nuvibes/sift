@@ -13,6 +13,7 @@
 		"empty-centred.spec.ts",
 		"entities.spec.ts",
 		"facet-exclude.spec.ts",
+		"folder-delete.spec.ts",
 		"folders.spec.ts",
 		"grid-sort-page.spec.ts",
 		"insights.spec.ts",
