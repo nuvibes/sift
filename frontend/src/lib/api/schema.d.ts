@@ -22867,6 +22867,8 @@ export interface components {
             processor_others: number | null;
             /** Processor Sift */
             processor_sift: number | null;
+            /** Processor System */
+            processor_system: number | null;
             /** Read Wait Ms */
             read_wait_ms: number | null;
             /**

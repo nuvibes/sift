@@ -281,11 +281,9 @@ def _memory_free(one: dict[str, Any]) -> float:
 
 
 def _others_busy(one: dict[str, Any]) -> bool:
-    return (
-        (one.get("processor_others") or 0.0) >= BUSY_PROCESSOR
-        or (one.get("engine_others") or 0.0) >= BUSY_ENGINE
-        or _memory_free(one) < LOW_MEMORY
-    )
+    return (one.get("processor_others") or 0.0) >= BUSY_PROCESSOR or (
+        one.get("engine_others") or 0.0
+    ) >= BUSY_ENGINE
 
 
 def others_busy(facts: Facts) -> Finding | None:
@@ -308,6 +306,33 @@ def others_busy(facts: Facts) -> Finding | None:
         context=(
             "To slow Sift's tasks at those times, turn on Use less system resources while other "
             "programs are busy."
+        ),
+        link={"section": PERFORMANCE, "setting": "performance.step_back_while_busy"},
+        at_the_same_time=True,
+    )
+
+
+def _memory_low(one: dict[str, Any]) -> bool:
+    return not _others_busy(one) and _memory_free(one) < LOW_MEMORY
+
+
+def memory_low(facts: Facts) -> Finding | None:
+    """Memory nearly full with no other program over its bar. Whose memory it is, no reading says,
+    and it can be Sift's own, so the sentence blames nobody."""
+    spans = _sample_spans(facts, _memory_low)
+    if not spans:
+        return None
+    readings = [one for one in facts.server.get("samples", []) if _memory_low(one)]
+    claimed, _ = _claim_over(facts, spans)
+    free = min(_memory_free(one) for one in readings)
+    return Finding(
+        name="memory_low",
+        claimed_ms=claimed,
+        headline="The computer running Sift was almost out of memory at the same time.",
+        figure=f"As little as {round(free)}% of memory was free.",
+        context=(
+            "Sift's tasks and other programs share that memory. Run fewer of Sift's tasks at the "
+            "same time, or close programs you don't need."
         ),
         link={"section": PERFORMANCE, "setting": "performance.step_back_while_busy"},
         at_the_same_time=True,

@@ -96,7 +96,7 @@ def test_the_sample_reads_only_what_the_watches_hold(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(
         device_load.READER,
         "latest",
-        SimpleNamespace(own=12.34, processor=40.0, engine=5.0, memory_free=33.3),
+        SimpleNamespace(own=12.34, processor=40.0, system=20.04, engine=5.0, memory_free=33.3),
         raising=False,
     )
     lanes = SimpleNamespace(
@@ -124,6 +124,7 @@ def test_the_sample_reads_only_what_the_watches_hold(monkeypatch: pytest.MonkeyP
     )
     said: dict[str, Any] = read()
     assert said["backlog_ms"] == 500.0 and said["workers"] == 4 and said["processor_sift"] == 12.3
+    assert (said["processor_system"], said["processor_others"]) == (20.0, 40.0)
     assert list(said["storages"]) == [capture.storage_id("//nas/first/Videos")]
     assert "nas" not in str(said)
     monkeypatch.setattr(device_load.READER, "latest", None, raising=False)

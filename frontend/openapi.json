@@ -24052,6 +24052,17 @@
             ],
             "title": "Processor Sift"
           },
+          "processor_system": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processor System"
+          },
           "read_wait_ms": {
             "anyOf": [
               {
@@ -24100,6 +24111,7 @@
           "at_ms",
           "processor_sift",
           "processor_others",
+          "processor_system",
           "engine_others",
           "memory_free",
           "workers",

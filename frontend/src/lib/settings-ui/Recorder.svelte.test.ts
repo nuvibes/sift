@@ -212,6 +212,21 @@ describe('the verdict', () => {
 		flushSync();
 		expect(words(host)).toContain(COPY.loadHelp);
 	});
+
+	it("draws the system's share beside Sift's and the other programs'", () => {
+		const drawn = () =>
+			new Set(
+				[...host.querySelectorAll('[data-series]')].map((one) => one.getAttribute('data-series'))
+			);
+		open({}, recording({ samples: [{ ...sample(0, 20), processor_system: 30 }, sample(1, 20)] }));
+		expect(drawn()).toEqual(new Set(['sift', 'system', 'others']));
+		expect(words(host)).toContain(COPY.system);
+
+		/* A recording made before Sift kept it. */
+		recorder.shown = recording({ id: 'rec2', samples: [sample(0, 20)] });
+		flushSync();
+		expect(drawn()).toEqual(new Set(['sift', 'others']));
+	});
 });
 
 describe('keeping a recording', () => {

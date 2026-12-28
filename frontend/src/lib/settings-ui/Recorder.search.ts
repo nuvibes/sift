@@ -47,6 +47,7 @@ export const COPY = {
 	loadHelp: 'Each bar is a few seconds of the recording.',
 	sift: 'Sift',
 	others: 'Other programs',
+	system: 'The system',
 	kept: 'Earlier recordings',
 	/** One earlier recording's Show, named for a screen reader by when it was taken. */
 	showOne: (when: string) => `Show the recording of ${when}`,

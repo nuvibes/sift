@@ -66,6 +66,7 @@
 
 	const LOAD: Series[] = [
 		{ id: 'sift', label: COPY.sift, paint: SHADES[1] },
+		{ id: 'system', label: COPY.system, paint: SHADES[2] },
 		{ id: 'others', label: COPY.others, paint: NEUTRAL }
 	];
 
@@ -83,6 +84,7 @@
 				label: `${Math.round(group[0].at_ms / 1000)} s`,
 				parts: [
 					{ series: 'sift', value: mean((one) => one.processor_sift) },
+					{ series: 'system', value: mean((one) => one.processor_system) },
 					{ series: 'others', value: mean((one) => one.processor_others) }
 				]
 			});

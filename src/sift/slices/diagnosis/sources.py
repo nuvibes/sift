@@ -40,6 +40,7 @@ def reader(
         if load is not None:
             out["processor_sift"] = round(load.own, 1)
             out["processor_others"] = round(load.processor, 1)
+            out["processor_system"] = round(load.system, 1)
             out["engine_others"] = round(load.engine, 1)
             out["memory_free"] = round(load.memory_free, 1)
         if lanes is not None:

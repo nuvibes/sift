@@ -162,6 +162,9 @@ class RecordedSample(Wire):
     at_ms: float
     processor_sift: float | None = None
     processor_others: float | None = None
+    #: The system's side: the kernel, interrupts and the system's own services, in neither of the
+    #: two above. None in a recording made before Sift kept it.
+    processor_system: float | None = None
     engine_others: float | None = None
     memory_free: float | None = None
     workers: int | None = None
