@@ -253,6 +253,86 @@ describe('a run that reaches past the loaded page', () => {
 		expect(await playOnAfter('a')).toBe('e');
 	});
 
+	it('reads on from the end of the page when a file from Randomize was shown on the way', async () => {
+		const { reader, asked } = pagedList({ 2: [CLIP('c'), CLIP('d')] }, 4);
+		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
+		showStranger('z', 'b', true);
+
+		expect(await playOnAfter('z')).toBe('c');
+		expect(asked).toEqual([2]);
+	});
+
+	it('still reaches the last file of the list after Randomize, before it starts again', async () => {
+		const { reader } = pagedList({ 2: [CLIP('c')] }, 3);
+		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
+		showStranger('z', 'b', true);
+
+		expect(await playOnAfter('z')).toBe('c');
+		expect(await playOnAfter('c')).toBe('a');
+	});
+
+	it('shuffles in the file past the page after Randomize', async () => {
+		const orders: (RunOrder | undefined)[] = [];
+		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, {
+			from: 0,
+			total: 3,
+			shuffles: true,
+			async fetch(offset, _limit, order) {
+				orders.push(order);
+				return [CLIP('c'), CLIP('a'), CLIP('b')].slice(offset);
+			}
+		});
+		showStranger('z', 'b', true);
+		run.shuffle = true;
+
+		expect(await stepForward('b')).toBe('c');
+		expect(orders).toEqual([{ seed: expect.any(Number) }]);
+		run.shuffle = false;
+	});
+
+	it('reads one file earlier once a file of the page is deleted, and not for one from Randomize', async () => {
+		const { reader, asked } = pagedList({ 1: [CLIP('c')] }, 3);
+		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
+		showStranger('z', 'b', true);
+		forgetAsset('z');
+		forgetAsset('a');
+
+		expect(await playOnAfter('b')).toBe('c');
+		expect(asked).toEqual([1]);
+	});
+
+	it('comes to the end where the rest of the list is files already shown', async () => {
+		const { reader, asked } = pagedList({ 2: [CLIP('z')] }, 3);
+		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);
+		showStranger('z', 'b', true);
+
+		expect(await playOnAfter('z')).toBe('a');
+		expect(asked).toEqual([2]);
+	});
+
+	it('shares one read between two that ask at once, and skips nothing after it', async () => {
+		const { reader, asked } = pagedList({ 1: [CLIP('b')], 2: [CLIP('c')] }, 3);
+		openAsset('a', [CLIP('a')], undefined, undefined, reader);
+
+		expect(await Promise.all([playOnAfter('a'), playOnAfter('a')])).toEqual(['b', 'b']);
+		expect(await playOnAfter('b')).toBe('c');
+		expect(asked).toEqual([1, 2]);
+	});
+
+	it('drops a block that lands after another list was opened', async () => {
+		let land = (_block: ReturnType<typeof CLIP>[]) => {};
+		const slow = pagedList({}, 2).reader;
+		slow.fetch = () => new Promise((done) => (land = done));
+		openAsset('a', [CLIP('a')], undefined, undefined, slow);
+		const late = playOnAfter('a');
+		openAsset('p', [CLIP('p')]);
+
+		land([CLIP('b')]);
+		await late;
+
+		expect(neighboursOf('p')).toEqual({ previous: null, next: null });
+	});
+
 	it('wraps to the beginning at the TRUE end of the list, not at the end of a page', async () => {
 		const { reader } = pagedList({ 2: [CLIP('c')] }, 3);
 		openAsset('b', [CLIP('a'), CLIP('b')], undefined, undefined, reader);

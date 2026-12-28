@@ -51,6 +51,19 @@ export interface RunOrder {
 
 let continues: Continues | null = null;
 
+/**
+ * Where the next block of the list starts, counted by what the list itself handed over: a file
+ * from elsewhere is in the sequence and not in this count. New with every list, so a block still
+ * on its way for the last one is dropped.
+ */
+interface Reading {
+	next: number;
+	/** The block on its way: two askers share it, or the second would count it again. */
+	block: Promise<number> | null;
+}
+
+let reading: Reading = { next: 0, block: null };
+
 /** In the sequence but not from the list there (Randomize, a shuffled walk), so they have no place in it. */
 const strangers = new Set<string>();
 
@@ -76,6 +89,7 @@ export function openAsset(
 ): void {
 	sequence = among;
 	continues = more;
+	reading = { next: (more?.from ?? 0) + among.length, block: null };
 	strangers.clear();
 	ahead = null;
 	planBeside(id);
@@ -201,7 +215,7 @@ export function reopenAsset(id: string, at?: number): void {
  * `pictures` is the account's answer to holding photographs, handed in by `AssetModal`.
  */
 export function runGoesOn(id: string, { pictures = false }: { pictures?: boolean } = {}): boolean {
-	if (continues && continues.total > sequence.length) return true;
+	if (continues && continues.total > sequence.length - strangers.size) return true;
 	return sequence.some((each) => (each.runs || pictures) && each.id !== id);
 }
 
@@ -232,8 +246,10 @@ export function forgetAsset(id: string): void {
 	const at = indexOf(id);
 	if (at >= 0) sequence.splice(at, 1);
 	/* The list is one shorter too, unless it never held the file. */
-	if (at >= 0 && !strangers.delete(id) && continues)
+	if (at >= 0 && !strangers.delete(id) && continues) {
 		continues = { ...continues, total: continues.total - 1 };
+		reading.next -= 1;
+	}
 	run.walk?.forget(id);
 	ahead = null;
 }
@@ -324,8 +340,7 @@ export async function playOnAfter(id: string): Promise<string | null> {
 	const straight = nextPlayableAfter(id);
 	if (straight !== null) return straight;
 
-	// Fetch from where the held sequence ends in the WHOLE list.
-	while (continues && continues.from + sequence.length < continues.total) {
+	while (continues && reading.next < continues.total) {
 		const got = await fetchMore();
 		if (got === 0) break;
 		const next = nextPlayableAfter(id);
@@ -340,15 +355,22 @@ export async function playOnAfter(id: string): Promise<string | null> {
 	return another ? another.id : first.id;
 }
 
-async function fetchMore(): Promise<number> {
+function fetchMore(): Promise<number> {
+	const list = reading;
+	list.block ??= readBlock(list).finally(() => (list.block = null));
+	return list.block;
+}
+
+async function readBlock(list: Reading): Promise<number> {
 	if (!continues) return 0;
-	const at = continues.from + sequence.length;
 	let got: Neighbour[] = [];
 	try {
-		got = await continues.fetch(at, BLOCK);
+		got = await continues.fetch(list.next, BLOCK);
 	} catch {
 		return 0;
 	}
+	if (reading !== list) return 0;
+	list.next += got.length;
 	// Ids already held are dropped, or a re-ordered wall would hand the same file back forever.
 	const held = new Set(sequence.map((each) => each.id));
 	const fresh = got.filter((each) => !held.has(each.id));
@@ -364,7 +386,7 @@ async function fetchMore(): Promise<number> {
 
 function walkSource(): WalkSource {
 	const more = continues;
-	const whole = more === null || (more.from <= 0 && sequence.length >= more.total);
+	const whole = more === null || (more.from <= 0 && reading.next >= more.total);
 	return {
 		held: [...sequence],
 		more:
@@ -444,6 +466,7 @@ async function findInList(id: string): Promise<void> {
 	sequence = block;
 	strangers.clear();
 	continues = { ...more, from };
+	reading = { next: from + block.length, block: null };
 	run.moved();
 }
 
@@ -609,6 +632,7 @@ export function dismissingAsset(): void {
 	// than held until the next file is opened. Left to the corner, it is kept.
 	sequence = [];
 	continues = null;
+	reading = { next: 0, block: null };
 	ahead = null;
 	beside = null;
 }
