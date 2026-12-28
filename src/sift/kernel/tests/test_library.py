@@ -285,6 +285,29 @@ async def test_a_library_folder_moved_onto_another_is_told_which_one_is_there(
     ]
 
 
+@pytest.mark.parametrize("inside", [True, False], ids=["inside it", "around it"])
+async def test_a_library_folder_is_not_moved_inside_or_around_another(
+    library_store: LibraryStore, tmp_path: Path, library: Path, inside: bool
+) -> None:
+    """Either way one file would be in two library folders. The refusal names the one in the way,
+    and the folder stays where it was."""
+    clips = library / "clips"
+    clips.mkdir()
+    other = tmp_path / "photos"
+    other.mkdir()
+    there, wanted = (library, clips) if inside else (clips, library)
+    await library_store.create_root(name="Videos", abs_path=there)
+    photos = await library_store.create_root(name="Photos", abs_path=other)
+
+    with pytest.raises(RootOverlap) as refused:
+        await library_store.repoint_root(photos.id, wanted)
+
+    assert "Sift is already watching that folder as part of 'Videos'." in str(refused.value)
+    assert "pick a folder that's outside 'Videos'" in str(refused.value)
+    still = await library_store.get_root(photos.id)
+    assert still is not None and still.abs_path == str(other.resolve())
+
+
 async def test_two_roots_beside_each_other_are_fine(
     library_store: LibraryStore, tmp_path: Path, library: Path
 ) -> None:
