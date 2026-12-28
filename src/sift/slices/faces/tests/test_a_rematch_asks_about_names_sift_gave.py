@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 
 import pytest
@@ -313,3 +314,33 @@ async def test_a_question_left_by_a_name_taken_back_stands_under_the_asking_line
     assert await _standing(temp_db, faces) == {(ada, Attribution.SUGGESTED, asker, None)}
     receipts, _total = await WorkbenchStore(temp_db).recent(limit=20, offset=0)
     assert [one.title for one in receipts if "stopped asking" in one.title] == []
+
+
+async def test_nobody_is_asked_about_a_name_of_somebody_known_by_starters_alone(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    ada: str,
+) -> None:
+    _pile, faces = await group(
+        temp_db, store, service, clip.asset.id, toward(a0=NOTHING), 2, settings
+    )
+    await _named(temp_db, faces, ada, NamedBy.SIFT)
+    configured = await service.configuration()
+    held = await service._references_for(configured.groups, configured.recognizer)
+    named = await store.names_sift_gave(configured.recognizer, after="", most=10)
+    starters = dataclasses.replace(held.gallery, starters_only=frozenset({ada}))
+
+    assert under_her_line(named, starters, held.counts, configured.attach_above) == []
+
+
+async def test_a_library_without_the_record_has_nothing_unlearned_and_no_group_name_taken_back(
+    store: Store, temp_db: Database, ada: str
+) -> None:
+    await temp_db.execute("DROP TABLE IF EXISTS workbench_decision_subjects")
+    await temp_db.execute("DROP TABLE IF EXISTS workbench_decisions")
+
+    assert await store.files_unlearned() == {}
+    assert await store.group_names_taken_back(ada) == set()

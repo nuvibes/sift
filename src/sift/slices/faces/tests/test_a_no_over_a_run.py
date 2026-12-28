@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import cast
 
 import pytest
+from structlog.testing import capture_logs
 
 # For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
@@ -16,11 +17,17 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobContext, JobQueue
 from sift.slices.faces import jobs_refuse, router_answers, service_runs
+from sift.slices.faces import settings as face_settings
 from sift.slices.faces.jobs_refuse import FACE_REFUSE
 from sift.slices.faces.queue import IdentifiedRecords
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
-from sift.slices.faces.tests.conftest import make_person, many_files, reject_named
+from sift.slices.faces.tests.conftest import (
+    FakePreferences,
+    make_person,
+    many_files,
+    reject_named,
+)
 from sift.slices.workbench.store import Decision
 from sift.slices.workbench.store import Store as WorkbenchStore
 from sift.testing.fixtures import create_user
@@ -214,3 +221,42 @@ async def test_the_task_leaves_a_face_answered_since_the_press_as_it_was_answere
     assert kept is not None and kept["person_id"] == elina
     (receipt,) = await _receipts(written)
     assert receipt.title == f"You said {FACES - 1} faces are not Bryn Calloway"
+
+
+@pytest.mark.parametrize(
+    ("missing", "reason"),
+    [
+        ("switch", "switched off"),
+        ("user", "nobody to act for"),
+        ("person", "nobody to act for"),
+        ("faces", "nobody to act for"),
+    ],
+)
+async def test_the_task_leaves_every_face_when_it_has_nobody_to_act_for_or_is_switched_off(
+    temp_db: Database,
+    service: FaceService,
+    preferences: FakePreferences,
+    admin: Viewer,
+    written: WorkbenchStore,
+    bryn: str,
+    missing: str,
+    reason: str,
+) -> None:
+    reached = [face.track_id for face in await service.standing_to_refuse(admin, bryn, named=True)]
+    preferences.set(face_settings.ENABLED_KEY, missing != "switch")
+    task = _Pressed(
+        "gone" if missing == "user" else admin.id,
+        {
+            "person_id": "" if missing == "person" else bryn,
+            "named": True,
+            "track_ids": None if missing == "faces" else reached,
+        },
+    )
+
+    with capture_logs() as logs:
+        await jobs_refuse.refuse(cast(JobContext, task), service=service)
+
+    skipped = [one for one in logs if one["event"] == "faces.job.skipped"]
+    assert [(one["job"], one["reason"]) for one in skipped] == [(FACE_REFUSE, reason)]
+    assert len(reached) == FACES == await _named(temp_db, bryn)
+    assert (task.note, task.progress) == ("", []) and await _receipts(written) == []

@@ -262,6 +262,36 @@ async def test_a_copy_that_is_gone_from_a_folder_is_not_among_its_present_files(
     assert await tree.assets_present_under("f-cuts") == ["a3"]
 
 
+async def test_a_file_is_held_by_the_folder_of_each_of_its_copies(
+    tree: TreeReads, temp_db: Database
+) -> None:
+    """The folder a copy sits in, not the ones above it; a file in no folder is absent."""
+    async with temp_db.write() as c:
+        for location, asset, root, folder, rel_path in (
+            ("l-a1-copy", "a1", "r2", "f-two", "copy.jpg"),
+            ("l-a2-again", "a2", "r1", "f-shoot", "shoot/again.jpg"),
+        ):
+            await c.execute(
+                "INSERT INTO asset_locations"
+                " (id, asset_id, root_id, folder_id, rel_path, filename,"
+                "  status, first_seen_at, last_seen_at)"
+                " VALUES (?, ?, ?, ?, ?, 'copy.jpg', 'present', ?, ?)",
+                (location, asset, root, folder, rel_path, _EPOCH, _EPOCH),
+            )
+        # A path with no folder row: a copy with one is linked to it by a trigger.
+        await c.execute(
+            "UPDATE asset_locations SET folder_id = NULL, rel_path = 'unlisted/004.jpg'"
+            " WHERE asset_id = 'a4'"
+        )
+
+    assert await tree.folders_holding(["a1", "a2", "a3", "a1", "a4", "a-gone"]) == {
+        "a1": {"f-shoot", "f-two"},
+        "a2": {"f-shoot"},
+        "a3": {"f-cuts"},
+    }
+    assert await tree.folders_holding([]) == {}
+
+
 async def test_the_names_on_a_folders_path_are_its_own_and_every_one_above(tree: TreeReads) -> None:
     assert set(await tree.names_on_the_path("f-cuts")) == {"one", "shoot", "outtakes"}
     assert await tree.names_on_the_path("f-gone") == []

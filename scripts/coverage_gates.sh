@@ -334,6 +334,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_waiting_for_password.py src/sift/kernel/tests/test_history_pressed.py \
     src/sift/kernel/tests/test_jobs_carry_forward.py src/sift/kernel/tests/test_jobs_give_way.py \
     src/sift/kernel/tests/test_jobs_rollup.py src/sift/kernel/tests/test_jobs_weight.py \
+    src/sift/kernel/tests/test_jobs_settles_sent_once.py \
     src/sift/kernel/tests/test_room_on_disk.py \
     src/sift/slices/workbench/tests/test_run_counts.py src/sift/slices/workbench/tests/test_ledger_route.py \
     src/sift/slices/performance/tests/test_run_report.py \

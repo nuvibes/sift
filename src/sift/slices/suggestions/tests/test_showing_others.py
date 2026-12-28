@@ -4,6 +4,7 @@ person, the folders faces alone led to first, and a Yes or a No over a folder or
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -13,9 +14,12 @@ from sift.kernel.access import Viewer
 from sift.kernel.db import Database
 from sift.kernel.filed_showing_others import FiledShowingOthers
 from sift.kernel.ids import new_id
+from sift.kernel.workbench import Recorded
 from sift.slices.suggestions import service_showing_others
+from sift.slices.suggestions.queue import FolderQueue, ShowingOthersQueue
 from sift.slices.suggestions.service import SuggestionService
 from sift.slices.suggestions.tests.conftest import FakeFaces, Library
+from sift.testing.fixtures import hide
 
 pytestmark = pytest.mark.integration
 
@@ -162,6 +166,46 @@ async def test_a_folder_named_for_them_is_its_own_press(
     )
 
     assert faces.answered == [("yes", scene.bryn, (scene.files["own"],))]
+
+
+async def test_a_person_whose_every_folder_is_hidden_from_the_viewer_is_not_listed(
+    service: SuggestionService, admin: Viewer, scene: Scene, temp_db: Database
+) -> None:
+    await hide(temp_db, "folder", scene.folders["Summer trip"], admin.id)
+
+    (bryn,) = await service.showing_others(admin)
+
+    assert bryn.person == "Bryn Calloway"
+    assert [row.folder for row in bryn.rows] == ["Lake", "Bryn Calloway"]
+
+
+async def test_the_card_counts_a_question_for_each_folder_of_each_person(
+    service: SuggestionService, admin: Viewer, scene: Scene
+) -> None:
+    queue = ShowingOthersQueue(service)
+
+    assert await queue.available() is True
+    assert queue.group == FolderQueue.group
+    card = await queue.survey(admin)
+    assert (card.name, card.title, card.count) == (queue.name, queue.title, 4)
+
+
+async def test_the_card_has_no_record_of_its_own_to_word_draw_or_undo(
+    service: SuggestionService, admin: Viewer, scene: Scene, faces: FakeFaces
+) -> None:
+    """An answer is recorded and undone under the faces' name."""
+    queue = ShowingOthersQueue(service)
+    payload = json.dumps({"person_id": scene.bryn, "files": [[scene.files["lake"]]]})
+
+    record = Recorded(
+        id="receipt", queue=queue.name, payload=payload, title="", detail="", decided_at=0
+    )
+
+    assert queue.reversible is False
+    assert queue.worded(record) is None
+    assert await queue.pictures_of(admin, payload) == ()
+    assert await queue.reverse(admin, "receipt", payload) is False
+    assert faces.answered == [] and faces.started == []
 
 
 async def test_nothing_is_listed_where_the_faces_list_nothing(

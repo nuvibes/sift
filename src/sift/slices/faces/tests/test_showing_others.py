@@ -9,6 +9,7 @@ import json
 from typing import cast
 
 import pytest
+from structlog.testing import capture_logs
 
 # For its side effect: registering the table the receipts are written to.
 import sift.slices.workbench.schema  # noqa: F401
@@ -16,19 +17,27 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Root
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobContext
+from sift.kernel.jobs import JobContext, JobQueue
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
-from sift.slices.faces import jobs_refuse
+from sift.slices.faces import jobs_refuse, store_showing_others
+from sift.slices.faces import settings as face_settings
 from sift.slices.faces.evidence import FaceEvidence
+from sift.slices.faces.jobs import FACE_FILED_ANSWER
 from sift.slices.faces.queue import DisagreementsRecords
 from sift.slices.faces.schema_kept import DISAGREEMENTS_NOW
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.service_showing_others import KEPT_BY_WORD
-from sift.slices.faces.store import Store
-from sift.slices.faces.tests.conftest import make_person, many_files
+from sift.slices.faces.store import FiledOff, Store
+from sift.slices.faces.tests.conftest import (
+    FakePreferences,
+    RecordingReindexer,
+    make_person,
+    many_files,
+)
 from sift.slices.workbench.store import Decision
 from sift.slices.workbench.store import Store as WorkbenchStore
 from sift.testing.fixtures import create_user, hide
+from sift.testing.writes import Writes
 
 pytestmark = pytest.mark.integration
 
@@ -272,3 +281,240 @@ async def test_a_long_answer_run_as_a_task_is_the_same_yes_with_its_receipt(
     assert receipt.title == "You removed Bryn Calloway from 2 files"
     assert await DisagreementsRecords(service).reverse(admin, receipt.id, receipt.payload)
     assert len(await _kept(temp_db)) == 4
+
+
+class _Queue:
+    def __init__(self) -> None:
+        self.enqueued: list[tuple[str, dict[str, object], str | None]] = []
+
+    async def enqueue(
+        self, job_type: str, payload: dict[str, object], *, requested_by: str | None = None
+    ) -> str:
+        self.enqueued.append((job_type, payload, requested_by))
+        return "job-1"
+
+
+def _evidence(
+    database: Database, store: Store, service: FaceService, queue: _Queue
+) -> FaceEvidence:
+    return FaceEvidence(
+        database,
+        preferences=object(),
+        store=store,
+        teacher=service,
+        queue=cast(JobQueue, queue),
+    )
+
+
+async def _source(database: Database, person_id: str, asset_id: str) -> tuple[object, object]:
+    row = await database.fetch_one(
+        "SELECT source, decided_at FROM asset_people WHERE person_id = ? AND asset_id = ?",
+        (person_id, asset_id),
+    )
+    assert row is not None
+    return row["source"], row["decided_at"]
+
+
+async def _filed_by_hand(database: Database, person_id: str, asset_id: str) -> None:
+    await database.execute(
+        "UPDATE asset_people SET source = NULL, decided_at = 9 WHERE person_id = ? AND asset_id = ?",
+        (person_id, asset_id),
+    )
+
+
+async def test_an_answer_from_folders_is_the_same_answer_with_its_receipt(
+    temp_db: Database,
+    store: Store,
+    service: FaceService,
+    filed: Filed,
+    admin: Viewer,
+    written: WorkbenchStore,
+) -> None:
+    evidence = _evidence(temp_db, store, service, _Queue())
+
+    off = await evidence.take_off_showing_others(admin, filed.bryn, [filed.files["other"]])
+    kept = await evidence.keep_showing_others(admin, filed.bryn, [filed.files["two_others"]])
+
+    assert (off.changed, kept.changed, off.running, kept.running) == (1, 1, False, False)
+    assert {one.id: one.title for one in await _receipts(written)} == {
+        off.decision_id: "You removed Bryn Calloway from 1 file",
+        kept.decision_id: "You kept Bryn Calloway on 1 file",
+    }
+
+
+async def test_a_long_no_from_folders_is_queued_and_its_task_keeps_the_files(
+    temp_db: Database,
+    store: Store,
+    service: FaceService,
+    filed: Filed,
+    admin: Viewer,
+    written: WorkbenchStore,
+) -> None:
+    queue = _Queue()
+    asked = [filed.files["other"], filed.files["two_others"]]
+
+    await _evidence(temp_db, store, service, queue).start_showing_others(
+        admin, filed.bryn, asked, keep=True
+    )
+
+    ((job_type, payload, pressed_by),) = queue.enqueued
+    assert (job_type, pressed_by) == (FACE_FILED_ANSWER, admin.id)
+    assert await _receipts(written) == [] and len(await _kept(temp_db)) == 4
+
+    task = _Pressed(admin.id, payload)
+    await jobs_refuse.answer_filed(cast(JobContext, task), service=service)
+
+    assert task.note == "Kept the person on 2 files."
+    assert [(await _source(temp_db, filed.bryn, one))[0] for one in asked] == [None, None]
+    (receipt,) = await _receipts(written)
+    assert receipt.title == "You kept Bryn Calloway on 2 files"
+
+
+async def test_with_recognition_off_nothing_is_listed_and_a_waiting_task_does_nothing(
+    temp_db: Database,
+    service: FaceService,
+    preferences: FakePreferences,
+    filed: Filed,
+    admin: Viewer,
+    written: WorkbenchStore,
+) -> None:
+    preferences.set(face_settings.ENABLED_KEY, False)
+    task = _Pressed(admin.id, {"person_id": filed.bryn, "asset_ids": list(filed.files.values())})
+
+    assert await service.showing_others(admin) == []
+    with capture_logs() as logs:
+        await jobs_refuse.answer_filed(cast(JobContext, task), service=service)
+
+    assert [one["reason"] for one in logs if one["event"] == "faces.job.skipped"] == [
+        "switched off"
+    ]
+    assert task.note == "" and len(await _kept(temp_db)) == 4 and await _receipts(written) == []
+
+
+@pytest.mark.parametrize("missing", ["user", "person", "files"])
+async def test_a_task_naming_nobody_or_nothing_leaves_every_file(
+    temp_db: Database,
+    service: FaceService,
+    filed: Filed,
+    admin: Viewer,
+    written: WorkbenchStore,
+    missing: str,
+) -> None:
+    payload: dict[str, object] = {
+        "person_id": "" if missing == "person" else filed.bryn,
+        "asset_ids": None if missing == "files" else list(filed.files.values()),
+    }
+    task = _Pressed("gone" if missing == "user" else admin.id, payload)
+
+    with capture_logs() as logs:
+        await jobs_refuse.answer_filed(cast(JobContext, task), service=service)
+
+    assert [one["reason"] for one in logs if one["event"] == "faces.job.skipped"] == [
+        "nobody to act for"
+    ]
+    assert task.note == "" and len(await _kept(temp_db)) == 4 and await _receipts(written) == []
+
+
+async def test_without_a_record_the_answer_still_lands_and_names_no_receipt(
+    temp_db: Database, service: FaceService, filed: Filed, admin: Viewer
+) -> None:
+    service._recorder = None
+
+    done = await service.keep_showing_others(admin, filed.bryn, [filed.files["other"]])
+
+    assert (done.changed, done.decision_id) == (1, "")
+    assert (await _source(temp_db, filed.bryn, filed.files["other"]))[0] is None
+
+
+@pytest.mark.parametrize("keep", [False, True])
+async def test_a_file_filed_by_hand_as_the_press_lands_is_left_and_no_receipt_is_written(
+    temp_db: Database,
+    store: Store,
+    service: FaceService,
+    reindexer: RecordingReindexer,
+    filed: Filed,
+    admin: Viewer,
+    written: WorkbenchStore,
+    monkeypatch: pytest.MonkeyPatch,
+    keep: bool,
+) -> None:
+    asset_id = filed.files["other"]
+    name_of = store.person_name
+
+    async def filed_meanwhile(person_id: str) -> str | None:
+        await _filed_by_hand(temp_db, filed.bryn, asset_id)
+        return await name_of(person_id)
+
+    # Read between the question's rows and the write.
+    monkeypatch.setattr(store, "person_name", filed_meanwhile)
+    answer = service.keep_showing_others if keep else service.take_off_showing_others
+
+    done = await answer(admin, filed.bryn, [asset_id])
+
+    assert (done.changed, done.decision_id) == (0, "")
+    assert await _source(temp_db, filed.bryn, asset_id) == (None, 9)
+    assert await _receipts(written) == [] and reindexer.bulk_calls == []
+
+
+async def test_a_no_over_several_pages_is_one_receipt_and_its_undo_pages_too(
+    temp_db: Database,
+    service: FaceService,
+    filed: Filed,
+    admin: Viewer,
+    written: WorkbenchStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(store_showing_others, "FILED_FIRST", 1)
+    asked = [filed.files["other"], filed.files["two_others"]]
+    writes = Writes(temp_db, monkeypatch)
+
+    done = await service.keep_showing_others(admin, filed.bryn, asked)
+
+    assert (done.changed, writes.opened) == (2, 2)
+    (receipt,) = await _receipts(written)
+    assert (receipt.id, receipt.title) == (done.decision_id, "You kept Bryn Calloway on 2 files")
+
+    writes.opened = 0
+    assert await DisagreementsRecords(service).reverse(admin, receipt.id, receipt.payload)
+    assert writes.opened == 2
+    assert [await _source(temp_db, filed.bryn, one) for one in asked] == [("folder", 7)] * 2
+
+
+async def test_a_kept_name_is_answered_as_it_was_and_a_hand_filed_one_is_left(
+    temp_db: Database, store: Store, filed: Filed
+) -> None:
+    by_hand, by_pass = filed.files["other"], filed.files["two_others"]
+    await _filed_by_hand(temp_db, filed.bryn, by_hand)
+
+    kept = await store.keep_filed_by_word(filed.bryn, [by_hand, by_pass], now=11)
+
+    assert kept == [FiledOff(asset_id=by_pass, source="folder", decided_at=7, box_id=None)]
+    assert await _source(temp_db, filed.bryn, by_hand) == (None, 9)
+    assert await _source(temp_db, filed.bryn, by_pass) == (None, 11)
+
+
+async def test_an_undo_of_a_no_leaves_a_file_answered_again_since(
+    temp_db: Database,
+    service: FaceService,
+    filed: Filed,
+    admin: Viewer,
+    written: WorkbenchStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked = [filed.files["other"], filed.files["two_others"]]
+    await service.keep_showing_others(admin, filed.bryn, asked)
+    (receipt,) = await _receipts(written)
+    again = "UPDATE asset_people SET source = 'filename', decided_at = 9 WHERE asset_id = ?"
+    await temp_db.execute(again, (asked[0],))
+    told: list[object] = []
+    monkeypatch.setattr(
+        store_showing_others, "announce", lambda _audience, about: told.append(about)
+    )
+    undo = DisagreementsRecords(service)
+
+    assert await undo.reverse(admin, receipt.id, receipt.payload)
+    now = [await _source(temp_db, filed.bryn, one) for one in asked]
+    assert now == [("filename", 9), ("folder", 7)] and len(told) == 1
+
+    assert not await undo.reverse(admin, receipt.id, receipt.payload)
+    assert [await _source(temp_db, filed.bryn, one) for one in asked] == now and len(told) == 1

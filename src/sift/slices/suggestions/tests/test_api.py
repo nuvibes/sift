@@ -28,6 +28,7 @@ from sift.kernel.wiring import part_of_app
 from sift.main import create_app
 from sift.slices.suggestions.service import ODD_FIRST, SERVICE
 from sift.testing.auth import establish_session
+from sift.testing.settings import set_app_setting
 from sift.testing.writes import most_bound_values
 
 pytestmark = pytest.mark.integration
@@ -515,6 +516,81 @@ class TestWhatWasFiledWithoutAsking:
         assert answer.json()["decision_id"]
         assert client.get("/api/suggestions/filed").json() == {"filed": []}
         assert client.post(address).json() == {"files": 0, "decision_id": ""}
+
+
+class TestFilesShowingOtherPeople:
+    """Bryn Calloway, added by a folder to a file whose one face is named as Elina Sorrel."""
+
+    ADDRESS = "/api/suggestions/showing-others"
+
+    def seed(self, client: TestClient) -> tuple[str, str]:
+        set_app_setting(db_path(client), "faces.enabled", "true")
+        _, asset_id = seed_folder_with_a_claim(client, who="Summer trip")
+        bryn, elina = new_id(), new_id()
+        named = "INSERT INTO people (id, name, created_at) VALUES (?, ?, ?)"
+        write(
+            db_path(client),
+            [
+                (named, (bryn, "Bryn Calloway", _EPOCH)),
+                (named, (elina, "Elina Sorrel", _EPOCH)),
+                (
+                    "INSERT INTO asset_people (asset_id, person_id, source) VALUES (?, ?, 'folder')",
+                    (asset_id, bryn),
+                ),
+                (
+                    "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality,"
+                    " person_id, attribution, named_by, created_at)"
+                    " VALUES (?, ?, 0, 0, 1, 1.0, ?, 'matched', 'sift', 0)",
+                    (new_id(), asset_id, elina),
+                ),
+            ],
+        )
+        return bryn, asset_id
+
+    def test_the_list_names_the_person_and_the_folder(self, client: TestClient) -> None:
+        sign_in(client, "admin")
+        bryn, asset_id = self.seed(client)
+
+        (held,) = read(
+            db_path(client), "SELECT folder_id FROM asset_locations WHERE asset_id = ?", asset_id
+        )
+        (person,) = client.get(self.ADDRESS).json()["people"]
+
+        assert (person["person_id"], person["person"]) == (bryn, "Bryn Calloway")
+        assert (person["files"], person["folders"], person["waiting"]) == (1, 1, 0)
+        assert person["rows"] == [
+            {
+                "folder_id": held["folder_id"],
+                "folder": "Summer trip",
+                "path": "Summer trip",
+                "files": 1,
+                "waiting": 0,
+                "named_for": False,
+            }
+        ]
+
+    @pytest.mark.parametrize(("answer", "left"), [("yes", []), ("no", [{"source": None}])])
+    def test_yes_takes_the_person_off_and_no_keeps_them_by_the_users_word(
+        self, client: TestClient, answer: str, left: list[dict[str, object]]
+    ) -> None:
+        sign_in(client, "admin")
+        bryn, asset_id = self.seed(client)
+
+        done = client.post(f"{self.ADDRESS}/{bryn}", json={"answer": answer})
+
+        assert done.status_code == 200, done.text
+        assert (done.json()["files"], done.json()["running"]) == (1, False)
+        assert done.json()["decision_id"]
+        kept = "SELECT source FROM asset_people WHERE asset_id = ? AND person_id = ?"
+        assert read(db_path(client), kept, asset_id, bryn) == left
+        assert client.get(self.ADDRESS).json() == {"people": []}
+
+    def test_a_guest_may_neither_read_nor_answer(self, client: TestClient) -> None:
+        sign_in(client, "guest")
+
+        assert client.get(self.ADDRESS).status_code == 403
+        refused = client.post(f"{self.ADDRESS}/{NEVER_EXISTED}", json={"answer": "yes"})
+        assert refused.status_code == 403
 
 
 class TestAnswering:

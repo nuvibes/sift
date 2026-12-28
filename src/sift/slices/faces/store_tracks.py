@@ -32,7 +32,6 @@ from sift.slices.faces.store_pictures import (
 )
 from sift.slices.faces.store_records import (
     _NAMES_THE_FILE,
-    _PILES_PER_READ,
     SOURCE_STASH_BOX,
     Asked,
     PersonFace,
@@ -799,22 +798,3 @@ class TracksStore(PicturesStore):
             sql, params = in_clause(_BOX_QUESTIONS_IN, wanted)
             rows = await self._db.fetch_all(sql, (recognizer, recognizer, *params, most))
         return [(str(row["track_id"]), str(row["asset_id"]), str(row["person_id"])) for row in rows]
-
-    async def best_vectors(self, track_ids: Sequence[str]) -> dict[str, Vector]:
-        """The clearest description of each of these appearances, chosen as `unattributed`
-        chooses, so a re-match scores what the pass scored. Absent where there is none."""
-        wanted = list(dict.fromkeys(track_ids))
-        found: dict[str, Vector] = {}
-        for start in range(0, len(wanted), _PILES_PER_READ):
-            sql, params = in_clause(
-                "SELECT t.id AS track_id, d.embedding AS embedding FROM face_tracks AS t "
-                "JOIN face_detections AS d ON d.id = ("
-                "  SELECT best.id FROM face_detections AS best "
-                "   WHERE best.track_id = t.id "
-                "   ORDER BY best.quality DESC, best.id LIMIT 1"
-                ") WHERE t.id IN (?*)",
-                wanted[start : start + _PILES_PER_READ],
-            )
-            for row in await self._db.fetch_all(sql, params):
-                found[str(row["track_id"])] = recognize.unpack(bytes(row["embedding"]))
-        return found
