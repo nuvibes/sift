@@ -22,6 +22,7 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "sift"
 #: Files allowed to start a process themselves, with the reason.
 ALLOWED = {
     "kernel/subprocess.py": "the tool runner: every launch here goes through `prepare`",
+    "kernel/subprocess_confine.py": "asks a tool to list its own decoders: no file is opened",
     "kernel/long_lived.py": "a child that lives as long as Sift (the tunnel), never a decoder",
     "kernel/ml/child.py": "Sift's own interpreter for the models, never a decoder",
     "kernel/ml/steps.py": "Sift's own interpreter for one model step, never a decoder",
