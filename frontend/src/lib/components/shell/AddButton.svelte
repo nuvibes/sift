@@ -270,7 +270,7 @@
 	}
 
 	/* On a phone Add is a square, its word kept for screen readers; the paste half goes. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.add :global(button.btn) {
 			inline-size: var(--control-height);
 			padding: 0;

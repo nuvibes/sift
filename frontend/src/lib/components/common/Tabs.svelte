@@ -657,7 +657,7 @@
 	 * from the border box so it does not sit above the rule, and a floor on width so two short
 	 * neighbours' rings do not overlap.
 	 */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		:where(.tab) {
 			position: relative;
 			min-inline-size: calc(var(--touch-target) - var(--space-4));

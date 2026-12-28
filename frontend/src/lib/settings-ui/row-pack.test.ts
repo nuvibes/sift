@@ -14,7 +14,11 @@ describe('the row pack', () => {
 	it('is published by the row and flips at a phone width', () => {
 		const style = styleOf('src/lib/components/common/LabelledRow.svelte');
 		expect(style).toMatch(/\.control \{[^}]*--row-pack: flex-end;/);
-		const phone = style.slice(style.indexOf('@media (max-width: 767px)'));
+		const phone = style.slice(
+			style.indexOf(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+			)
+		);
 		expect(phone).toMatch(/--row-pack: flex-start;/);
 	});
 

@@ -124,7 +124,7 @@
 	}
 
 	/* A finger's height on a phone. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.narrow {
 			block-size: var(--control-height);
 		}

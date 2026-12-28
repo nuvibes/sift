@@ -174,7 +174,7 @@
 	}
 
 	/* On a phone a ranked row is a finger tall, and its name's link is the whole of its cell. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.shared th[scope='row'] {
 			isolation: isolate;
 			block-size: var(--touch-target);

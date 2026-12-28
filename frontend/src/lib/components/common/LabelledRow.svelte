@@ -263,7 +263,7 @@
 	}
 
 	/* On a phone the control goes under the name, the row's whole width. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.row,
 		.row.wide,
 		.row.loose {
@@ -290,7 +290,7 @@
 	/* A row whose one control is a switch: on a phone the switch stands at its end and the whole
 	   row is its press. The switch's own ring reaches over the row, so a press anywhere is a press
 	   on the button; what the row holds to press besides it stands over the ring. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.row:has(> .control :global(.switch)):not(:has(> .control :global(button:not(.switch)))) {
 			position: relative;
 			isolation: isolate;

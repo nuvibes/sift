@@ -246,7 +246,7 @@
 	}
 
 	/* A finger apart on a phone, so the reaches meet at the touch target. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.opinions {
 			gap: var(--space-2);
 		}
@@ -261,7 +261,7 @@
 
 	/* On a phone the row is sized to its content, so the scroller never scrolls inside a page that
 	   already does. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.about {
 			max-block-size: none;
 		}

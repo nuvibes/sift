@@ -311,9 +311,16 @@
 		display: contents;
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.swap-drawer {
 			--drawer-height: 50%;
+		}
+	}
+
+	/* Half of a phone on its side is a head and a foot with no pick between them. */
+	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+		.swap-drawer {
+			--drawer-height: 80%;
 		}
 	}
 

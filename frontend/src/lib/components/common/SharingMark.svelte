@@ -182,7 +182,7 @@
 	}
 
 	/* A finger's reach on a phone through Pressable's ring. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		button.mark {
 			position: relative;
 		}

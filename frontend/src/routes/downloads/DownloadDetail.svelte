@@ -476,7 +476,7 @@
 
 	/* On a phone the album's files are a list of rows a finger tall: packed close, each name's
 	   reach would run into the next name and a press between two would open the lower one. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.files li {
 			display: flex;
 			align-items: center;

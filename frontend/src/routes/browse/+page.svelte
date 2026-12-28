@@ -20,6 +20,7 @@
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { pressTask, type At } from '$lib/jobs/tasks.svelte';
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import EntityBand from '$lib/components/EntityBand.svelte';
 	import RecapLine from '$lib/components/insights/RecapLine.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
@@ -342,14 +343,15 @@
 		<ModelsOffer placed="browse" fresh={library.roots.length === 0} bind:settled={modelsSettled} />
 	{/if}
 
-	{#if filtered && bare}
-		<EntityBand {word} />
-	{/if}
+	<!-- On a phone on its side it scrolls with the wall, which it would leave no height. -->
+	{#snippet named()}<EntityBand {word} />{/snippet}
+	{#if filtered && bare && !phoneWidth.sideways}{@render named()}{/if}
 
 	<AssetGrid
 		{query}
 		icon="browse"
 		title="Browse"
+		above={filtered && bare && phoneWidth.sideways ? named : undefined}
 		empty={held
 			? held
 			: unread

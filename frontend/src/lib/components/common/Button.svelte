@@ -260,7 +260,7 @@
 	}
 
 	/* A finger's reach on a phone through Pressable's ring, for small presses and word tones. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		/* A finger's hold never selects a press's own words. */
 		.btn {
 			user-select: none;

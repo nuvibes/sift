@@ -440,7 +440,7 @@
 		flex-wrap: wrap;
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.folder {
 			flex-wrap: wrap;
 		}

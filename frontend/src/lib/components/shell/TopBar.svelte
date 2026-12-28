@@ -402,7 +402,7 @@
 		opacity: 0.5;
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.size {
 			display: none;
 		}
@@ -415,7 +415,7 @@
 	}
 
 	/* The phone's bar: one line of squares, the screen's at the start and the window's at the end. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.topbar {
 			grid-template-columns: max-content minmax(0, 1fr);
 			gap: var(--space-2);

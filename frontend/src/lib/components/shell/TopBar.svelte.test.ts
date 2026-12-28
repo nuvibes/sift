@@ -287,7 +287,8 @@ describe("the bar at a phone's width", () => {
 	it("packs the squares that decide the screen at the start and the window's at the end", () => {
 		render();
 		const bar = host.querySelector('.topbar') as HTMLElement;
-		const media = '@media (max-width: 767px)';
+		const media =
+			'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 		expect(topBarSource, 'the bar has no phone rule').toContain(media);
 		applyStyles(topBarSource.replaceAll(media, '@media screen'), bar);
 
@@ -363,7 +364,8 @@ describe("the bar at a phone's width", () => {
 
 	it('keeps the search field on one line with its mode pair, taking what the pair leaves', () => {
 		render();
-		const media = '@media (max-width: 767px)';
+		const media =
+			'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 		const box = host.querySelector('.search') as HTMLElement;
 		applyStyles(searchBoxSource.replaceAll(media, '@media screen'), box);
 

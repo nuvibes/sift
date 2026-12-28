@@ -429,7 +429,7 @@
 
 	/* Two columns, two scrollbars: one scroller around the shell would carry the section list
 	 * off screen. */
-	@media (min-width: 768px) {
+	@media (min-width: 768px) and (not ((pointer: coarse) and (max-height: 500px) and (max-width: 1023px))) {
 		.settings {
 			block-size: 100%;
 			/* A grid item will not shrink below its content without this, so a long section would
@@ -636,7 +636,7 @@
 		display: none;
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		/* The strip at the top of a section: the way back at its start, the panel's close over
 		   its end; a finger's height, so the two stand level. */
 		.back-slot {

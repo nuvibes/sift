@@ -119,7 +119,11 @@ describe('the bar at a phone width', () => {
 	});
 
 	it('is two lines across the whole width, above the docked corner player', () => {
-		const phone = barSource.slice(barSource.indexOf('@media (max-width: 767px)'));
+		const phone = barSource.slice(
+			barSource.indexOf(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+			)
+		);
 		expect(phone).toMatch(/inset-inline: var\(--space-2\);/);
 		expect(phone).toMatch(/translate: none;/);
 		expect(phone).toMatch(/var\(--foot-under-selection, 0px\)/);
@@ -140,7 +144,11 @@ describe('the bar at a phone width', () => {
 			"the door is not in the verbs' row"
 		).not.toBeNull();
 
-		const phone = barSource.slice(barSource.indexOf('@media (max-width: 767px)'));
+		const phone = barSource.slice(
+			barSource.indexOf(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+			)
+		);
 		expect(phone).toMatch(
 			/\.line \{\s*grid-area: verbs;\s*display: grid;\s*grid-auto-flow: column;\s*grid-auto-columns: minmax\(0, 1fr\);/
 		);

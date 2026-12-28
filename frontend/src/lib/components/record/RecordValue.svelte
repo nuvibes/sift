@@ -287,7 +287,7 @@
 	}
 
 	/* A row a finger tall each on a phone; the clipped one gives its padding back. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.links {
 			gap: 0;
 		}

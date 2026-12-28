@@ -101,7 +101,7 @@
 	/* On a phone a box that cannot shrink (the PIN's six squares) keeps its width and the press
 	   goes under it: at a phone's width the squares and "Save PIN" do not fit one line, and the
 	   press would be drawn over the sixth square. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.line {
 			flex-wrap: wrap;
 		}

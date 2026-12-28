@@ -143,7 +143,9 @@ describe("every screen's first line", () => {
 		   title. */
 		const desk = stylesheet.slice(
 			0,
-			stylesheet.indexOf('@media (max-width: 767px) {\n\t\t.frame-header')
+			stylesheet.indexOf(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {\n\t\t.frame-header'
+			)
 		);
 		expect(desk).not.toMatch(/\.frame\.trailed \.frame-header/);
 	});

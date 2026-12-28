@@ -6,6 +6,7 @@
 // Not `rail`: `rail.svelte.test.ts` would differ from `Rail.svelte.test.ts` only in case.
 
 import { api } from '$lib/api/client';
+import { DESK_WIDTH } from '$lib/components/common/phone-width.svelte';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { clearStored, readStored, writeStored } from '$lib/shell/remembered.svelte';
 
@@ -26,7 +27,7 @@ const REMOTE_ORDER = 'rail.order';
 const REMOTE_HIDDEN = 'rail.hidden';
 
 // No room for labels whatever the button says; the same band as the rail's stylesheet.
-const NO_ROOM_FOR_LABELS = '(min-width: 768px) and (max-width: 1023px)';
+const NO_ROOM_FOR_LABELS = `${DESK_WIDTH} and (max-width: 1023px)`;
 
 function read(key: string): string | null {
 	return readStored(key);

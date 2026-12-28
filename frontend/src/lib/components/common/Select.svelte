@@ -700,7 +700,7 @@
 	}
 
 	/* A finger's height for a row on a phone, in the sheet the list is there. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		:global(.ui-select-item) {
 			min-block-size: var(--touch-target);
 		}

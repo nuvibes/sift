@@ -743,7 +743,7 @@
 
 	/* Two columns on a phone: the picture keeps its place beside the name and the facts take the
 	   width under both. The rows size to their content, so no scroller scrolls inside the page. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.hero {
 			grid-template-columns: var(--entity-cover-width) minmax(0, 1fr);
 			grid-template-rows: auto;

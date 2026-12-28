@@ -122,7 +122,7 @@
 	}
 
 	/* At a phone's width this is the search itself (see `TopBar`), so it sits at the top. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.overlay {
 			inset-block-start: var(--space-2);
 			padding-inline: var(--space-4);

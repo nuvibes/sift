@@ -1,7 +1,7 @@
 /*
  * The phone tab bar, which the design gallery deliberately cannot show.
  *
- * It is a singleton the layout renders, fixed to the bottom of the window and hidden above 767px,
+ * It is a singleton the layout renders, fixed to the bottom of the window and hidden on anything but a phone,
  * so drawing a second one on the gallery would put a duplicate bar over the page at exactly the
  * width the gallery is hardest to read at. That is a good reason to keep it off the gallery and no
  * reason at all to leave it unchecked.

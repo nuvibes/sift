@@ -941,7 +941,7 @@
 
 	/* At a phone's width the mode pair and the field share one line, and the field takes what the
 	   pair leaves. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.fields {
 			flex-wrap: nowrap;
 		}

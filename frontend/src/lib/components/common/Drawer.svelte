@@ -180,9 +180,11 @@
 	.drawer[data-side='bottom'] {
 		inset-inline: 0;
 		inset-block-end: 0;
-		block-size: min(var(--drawer-height), 100%);
-		/* Clear of a phone's home bar. */
+		/* Never past the window's top, whose notch is not the sheet's. */
+		block-size: min(var(--drawer-height), 100% - var(--safe-top));
+		/* Clear of a phone's home bar, and of the notch at one side of a phone on its side. */
 		padding-block-end: calc(var(--space-4) + var(--safe-bottom));
+		padding-inline: calc(var(--space-4) + var(--safe-left)) calc(var(--space-4) + var(--safe-right));
 		border-start-start-radius: var(--radius-xl);
 		border-start-end-radius: var(--radius-xl);
 		transform: translateY(100%);

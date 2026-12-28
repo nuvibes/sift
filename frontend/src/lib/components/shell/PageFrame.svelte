@@ -12,6 +12,7 @@
 	import { ownsTheBackdrop } from './backdrop';
 	import { scrollingBody } from './page-scroll';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { filterStrip } from './filter-strip.svelte';
 	import { pageTrail } from './trail.svelte';
 
 	interface Props {
@@ -88,7 +89,10 @@
 	});
 
 	// On a phone the rows above scroll with the body, or they could leave it no height.
-	const leadScrolls = $derived(phoneWidth.yes && !fillBody);
+	const leadScrolls = $derived(phoneWidth.yes && (phoneWidth.sideways || !fillBody));
+
+	/* On its side a phone scrolls the chips in force with the rest (`filter-strip.svelte.ts`). */
+	$effect(() => (phoneWidth.sideways ? filterStrip.take(me) : undefined));
 </script>
 
 <div
@@ -124,7 +128,12 @@
 	<!-- `frame-body` names the scrolling element, which the grid and the browser tests read. -->
 	<div class="frame-body-slot">
 		<Scroller viewportClass="frame-body" onviewport={(element) => (scroller = element)}>
-			{#if leadScrolls}{@render lead()}{/if}
+			{#if phoneWidth.sideways}
+				<div class="frame-lead">
+					{@render lead()}
+					{@render filterStrip.in(me)?.()}
+				</div>
+			{:else if leadScrolls}{@render lead()}{/if}
 			<!-- On the content box: on the scroller it would fade the scrollbar. -->
 			<div
 				class="frame-body-inner"
@@ -231,7 +240,7 @@
 	}
 
 	/* On a phone the titles with and without a trail stay level. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.frame-header {
 			padding-block-start: calc(var(--page-pad) + var(--space-3) + var(--space-1));
 		}
@@ -273,7 +282,7 @@
 	}
 
 	/* No inset at a phone's foot: under a list that fits, it alone made the box scroll. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.frame:not(:has(> .frame-footer)) .frame-body-inner {
 			padding-block-end: 0;
 		}
@@ -292,6 +301,56 @@
 	/* Published so the selection bar clears the pager; it cannot know a footer is there. */
 	.frame:has(> .frame-footer) {
 		--frame-footer: var(--page-footer-height);
+	}
+
+	/* A phone on its side: the title and the chips in force share a line, and the pager stands over
+	   the foot of what scrolls rather than taking a band of its own. */
+	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+		.frame-lead {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			column-gap: var(--space-3);
+			padding-inline: var(--page-pad);
+		}
+
+		.frame-lead > .frame-trail,
+		.frame-lead > .frame-tools {
+			flex: 0 0 100%;
+			min-inline-size: 0;
+			padding-inline: 0;
+		}
+
+		.frame .frame-lead > .frame-header {
+			flex: 1 1 auto;
+			min-inline-size: 0;
+			max-inline-size: 100%;
+			padding: 0;
+		}
+
+		.frame-footer {
+			grid-area: body;
+			position: relative;
+			z-index: 1;
+			align-self: end;
+			justify-self: center;
+			padding-inline: 0;
+		}
+
+		/* As tall as is seen; the presses in it keep a finger's height. */
+		.frame-footer::before {
+			content: '';
+			position: absolute;
+			z-index: -1;
+			inset-block: var(--space-1);
+			inset-inline: 0;
+			border-radius: var(--radius-md);
+			background: var(--sift-scrim-strong);
+		}
+
+		.frame:has(> .frame-footer) .frame-body-inner {
+			padding-block-end: var(--page-footer-height);
+		}
 	}
 
 	/* Absolute, so a large monitor gets more margin rather than a longer line. */

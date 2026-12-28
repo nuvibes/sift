@@ -132,7 +132,7 @@
 	 * track (the ring below is invisible and belongs to the button, so a press on it IS a press on
 	 * the switch) without the row growing for a ring nobody sees.
 	 */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		/* Measured off the finger's own size: the track a step less tall, the knob the track less
 		   its 2px inset either side, and a travel of `--space-5`, which the width is built from. */
 		:global(.switch) {

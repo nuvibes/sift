@@ -24,6 +24,7 @@
 	import { openSettingsInstead } from '$lib/settings-ui/settings-view';
 	import { rail, type RailRegion } from './rail-state.svelte';
 	import { isActive, navItem, RAIL_DIVIDER, type NavItem } from './nav';
+	import { DESK_WIDTH } from '$lib/components/common/phone-width.svelte';
 	import {
 		currentTurboMode,
 		TURBO_MODE_COPY,
@@ -35,7 +36,7 @@
 	import { GREYED } from '$lib/tips/greyed';
 
 	/* Watched in script, not a media query: the markup changes too (the mark for the wordmark). */
-	const NARROW_RAIL = '(min-width: 768px) and (max-width: 1023px)';
+	const NARROW_RAIL = `${DESK_WIDTH} and (max-width: 1023px)`;
 
 	let narrow = $state(false);
 	if (typeof matchMedia === 'function') {
@@ -918,7 +919,7 @@
 
 	/* No rail on a phone; the tabs take over. Here, since a component's scoped style outranks a
 	   :global() rule aimed at it from outside. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.rail {
 			display: none;
 		}

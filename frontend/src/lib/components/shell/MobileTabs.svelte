@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* NOT ON THE GALLERY: the phone tab bar is a singleton the layout renders, fixed to the bottom of the
-	   window and hidden above 767px; a second one would duplicate it. */
+	   window and hidden on anything but a phone; a second one would duplicate it. */
 
 	import { page } from '$app/state';
 	import Icon from '$lib/components/Icon.svelte';
@@ -36,7 +36,7 @@
 		padding-bottom: var(--safe-bottom);
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.tabs {
 			display: flex;
 		}
@@ -56,6 +56,14 @@
 		font: var(--text-label);
 		/* The lit colour steps over `--dur-instant`, as a selection does everywhere. */
 		transition: color var(--dur-instant) var(--ease);
+	}
+
+	/* On its side a phone has the width: the word stands beside its glyph. */
+	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+		.tab {
+			flex-direction: row;
+			gap: var(--space-2);
+		}
 	}
 
 	.tab.active {

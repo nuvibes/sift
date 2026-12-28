@@ -761,7 +761,7 @@
 	}
 
 	/* No arrows to clear when the columns are stacked; the same breakpoint as `.columns`. */
-	@media (max-width: 900px) {
+	@media (max-width: 900px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.says,
 		.foot {
 			padding-inline: 0;
@@ -787,7 +787,7 @@
 	}
 
 	/* On a narrow screen the columns become one, still pushing the grid down. */
-	@media (max-width: 900px) {
+	@media (max-width: 900px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.columns {
 			grid-template-columns: 1fr;
 		}
@@ -866,7 +866,7 @@
 	}
 
 	/* A finger's height for a row on a phone, as every list of rows there. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.column :global(.value) {
 			min-block-size: var(--touch-target);
 		}

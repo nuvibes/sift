@@ -95,7 +95,7 @@
 	}
 
 	/* A finger's reach on a phone, by an invisible ring that lays nothing out. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		/* A finger's hold is a press held, not a word picked out for copying. */
 		.pressable {
 			user-select: none;

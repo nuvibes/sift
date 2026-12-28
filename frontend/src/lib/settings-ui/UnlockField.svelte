@@ -139,7 +139,7 @@
 
 	/* A phone: the words, then the box across the whole line, then the presses at its end, rather
 	   than a box squeezed between a label and a press with the next press wrapped on its own. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.inline {
 			flex: 1 1 auto;
 			flex-direction: column;

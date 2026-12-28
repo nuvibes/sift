@@ -135,7 +135,7 @@
 	/* On a phone a wall is two cards across, about 150px at the narrowest, and "Choose person" can be wider
 	   than that: pushed to the right edge it would run out of the card's left side. There the two
 	   presses are the card's full width, one above the other, and the words may take two lines. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.answers {
 			flex-direction: column;
 			align-items: stretch;

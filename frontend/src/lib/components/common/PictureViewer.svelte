@@ -139,7 +139,7 @@
 	}
 
 	/* A finger's size on a phone, clear of the notch. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.leave {
 			inset-block-start: calc(var(--space-4) + var(--safe-top));
 			inset-inline-end: calc(var(--space-4) + var(--safe-right));

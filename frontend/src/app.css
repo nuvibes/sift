@@ -1432,7 +1432,7 @@
  * recognition band under the picture is drawn by a different component, outside that grid, and would
  * otherwise need its own copy of this breakpoint to follow the picture down.
  */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 	:root {
 		--entity-cover-width: 112px;
 		/* One inset on a phone: the layout's gutter and a framed screen's pad as two numbers
@@ -1442,9 +1442,8 @@
 		--drawer-height: 32rem;
 		/* The viewer's stage on a phone: the window less its two bars and the safe areas. Written
 		   here because it is a share of the WINDOW, and only the window's own file says such a thing. */
-		--phone-stage-height: calc(
-			100dvh - 2 * var(--topbar-height) - var(--safe-top) - var(--safe-bottom)
-		);
+		--viewer-bars: calc(2 * var(--topbar-height));
+		--phone-stage-height: calc(100dvh - var(--viewer-bars) - var(--safe-top) - var(--safe-bottom));
 		/* Every box and every row's press a finger's height on a phone. The control height is what
 		   every button, chooser and field in a ROW is built from, so raising it here raises all of
 		   them together; a component naming a pixel height of its own would miss this, which is why
@@ -1500,6 +1499,16 @@
 	textarea,
 	select {
 		font-size: var(--field-text-phone) !important;
+	}
+}
+
+/* A phone on its side: two bars no taller than a finger, and the viewer's two stand over the
+   picture, which has the whole height. */
+@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+	:root {
+		--topbar-height: var(--touch-target);
+		--tab-bar-height: var(--touch-target);
+		--viewer-bars: 0px;
 	}
 }
 
@@ -2588,7 +2597,7 @@ input[type='search']::-webkit-search-cancel-button {
 }
 
 /* A finger's height on a phone, where every press is one (`--touch-target`). */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 	.cancel,
 	.confirm {
 		block-size: var(--touch-target);

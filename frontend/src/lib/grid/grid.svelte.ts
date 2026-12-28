@@ -1,6 +1,7 @@
 /* The grid's state, kept out of the component so it can be tested without a browser. */
 
 import { api, type ApiPath } from '$lib/api/client';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { refusalIn } from '$lib/search/refusal';
 import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 import type { components } from '$lib/api/schema';
@@ -58,6 +59,9 @@ function bytesOf(page: object): number | null {
 export type FilterProblem = components['schemas']['FilterProblem'];
 /** The username a page was filtered to with `?username=`, in the words its chip draws. */
 export type NarrowedToUsername = components['schemas']['NarrowedToUsername'];
+
+/** Two rows of a wall to the screen of a phone on its side, whatever size a desk chose. */
+const SIDEWAYS_ROW = 84;
 
 /* Storage may throw either way; the fallback is a grid that forgets. */
 const SIZE_KEY = 'sift.grid.rowHeight';
@@ -525,7 +529,9 @@ export class Grid {
 	ended = $state(false);
 
 	/** The height the size control asked for, before it is made to divide the screen evenly. */
-	readonly targetRowHeight = $derived(rowHeightFor(gridSize.step, this.containerWidth));
+	readonly targetRowHeight = $derived(
+		phoneWidth.sideways ? SIDEWAYS_ROW : rowHeightFor(gridSize.step, this.containerWidth)
+	);
 
 	/** The chosen size nudged to divide one screenful into whole rows (`snapRowHeight`). */
 	readonly rowHeight = $derived(

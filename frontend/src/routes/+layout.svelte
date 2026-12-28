@@ -835,7 +835,7 @@
 	}
 
 	/* Below the medium breakpoint: one column and a bar at the bottom. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		/* The tabs are the shell's child, so the card is the row above them. */
 		.shell {
 			grid-template-areas:

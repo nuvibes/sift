@@ -207,8 +207,8 @@ to the frame's footer, absent when the screen pages nothing. -->
 		transition: opacity var(--dur-base) var(--ease) var(--dur-fast);
 	}
 
-	/* Two columns at every phone width, whatever size was chosen on a desk: at three a name is cut. */
-	@media (max-width: 767px) {
+	/* Two columns on a phone held upright, whatever size was chosen on a desk: at three a name is cut. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.wall,
 		.wall.sized {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -232,6 +232,13 @@ to the frame's footer, absent when the screen pages nothing. -->
 			block-size: var(--touch-target);
 			border-radius: var(--radius-full);
 			overflow: hidden;
+		}
+	}
+	/* On its side a phone is wide and short, and two columns would each stand twice its height. */
+	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+		.wall:not(.rows),
+		.wall.sized:not(.rows) {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
 		}
 	}
 </style>

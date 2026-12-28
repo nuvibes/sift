@@ -217,13 +217,14 @@
 		overflow-wrap: anywhere;
 	}
 
-	/* From the foot, the window's width, clear of the top bar and of a phone's home bar. */
+	/* From the foot, the window's width, clear of the top bar, a phone's home bar and its notch. */
 	.sheet.from-foot {
 		inset: auto 0 0;
 		translate: none;
 		inline-size: 100%;
 		--sheet-clear: calc(var(--topbar-height) + var(--safe-top));
-		padding: var(--space-2) var(--space-4) calc(var(--space-4) + var(--safe-bottom));
+		padding: var(--space-2) calc(var(--space-4) + var(--safe-right))
+			calc(var(--space-4) + var(--safe-bottom)) calc(var(--space-4) + var(--safe-left));
 		border-end-start-radius: 0;
 		border-end-end-radius: 0;
 	}

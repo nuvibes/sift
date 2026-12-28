@@ -438,7 +438,7 @@
 	}
 
 	/* On a phone the whole row is its switch's press, under the grip (see `LabelledRow`). */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.rows li {
 			position: relative;
 			isolation: isolate;

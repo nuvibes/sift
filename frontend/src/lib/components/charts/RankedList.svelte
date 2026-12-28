@@ -213,7 +213,7 @@
 
 	/* On a phone the row is the press: the name's link reaches over all of it, from under the
 	   bar's layer up. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		li {
 			isolation: isolate;
 			min-block-size: var(--ranked-row, var(--touch-target));

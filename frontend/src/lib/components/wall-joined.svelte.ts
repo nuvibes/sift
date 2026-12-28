@@ -98,7 +98,7 @@ export class JoinedWall {
 	/** What the pager says: what is on screen, or the page that is. */
 	get said(): { joined: boolean; offset: number; shown: number; total: number } {
 		const { joins, said } = this.wall.grid;
-		return { ...said, ...(joins ? this.range : {}), joined: joins };
+		return { ...said, ...(joins && this.range.shown > 0 ? this.range : {}), joined: joins };
 	}
 
 	/** A phone turned on its side may be a wide window: the wall changes shape where it stands. */
@@ -209,9 +209,12 @@ export class JoinedWall {
 		const { tiles } = grid.wall;
 		const top = shown.top;
 		const bottom = top + shown.height;
-		const from = tiles.findIndex((tile) => tile.y + tile.height > top);
-		if (from === -1 || (tiles[from]?.y ?? 0) >= bottom) return;
-		const past = tiles.findIndex((tile, index) => index > from && tile.y >= bottom);
+		if (tiles.length === 0) return;
+		/* With no file on screen, a tall header over the wall or a note under it, the nearest row. */
+		const below = tiles.findIndex((tile) => tile.y + tile.height > top);
+		const from = below === -1 ? tiles.findIndex((tile) => tile.y === tiles.at(-1)?.y) : below;
+		const end = Math.max(bottom, (tiles[from]?.y ?? 0) + 1);
+		const past = tiles.findIndex((tile, index) => index > from && tile.y >= end);
 		this.seen = tiles.slice(from, past === -1 ? undefined : past).map(({ id, y }) => ({ id, y }));
 		const offset = grid.offset + grid.filled.skipped + from;
 		this.onFirstRow = offset === 0;

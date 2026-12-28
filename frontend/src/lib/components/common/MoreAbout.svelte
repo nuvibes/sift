@@ -68,7 +68,7 @@
 	}
 
 	/* A finger's height on a phone, the padding given back as margin; open, what follows is clear. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		summary {
 			padding-block: calc((var(--touch-target) - 1lh) / 2);
 			margin-block: calc((1lh - var(--touch-target)) / 2);

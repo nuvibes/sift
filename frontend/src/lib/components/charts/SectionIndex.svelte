@@ -103,7 +103,7 @@
 	}
 
 	/* A phone has no side to spare: the index is a row of links over the page. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.section-index {
 			position: static;
 		}

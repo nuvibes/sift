@@ -81,7 +81,7 @@
 		font-weight: 600;
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.readings > div {
 			grid-template-columns: minmax(0, 1fr);
 			row-gap: var(--space-1);

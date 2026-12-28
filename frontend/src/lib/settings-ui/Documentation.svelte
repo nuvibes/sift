@@ -294,7 +294,7 @@
 	}
 
 	/* The menu is a list of places: on a phone each is a row a finger tall. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.doc-menu li + li {
 			margin-block-start: 0;
 		}

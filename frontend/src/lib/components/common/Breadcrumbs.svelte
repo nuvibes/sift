@@ -247,7 +247,7 @@
 	   height (padding) and gives the same back (margin), so the trail keeps its line and the title
 	   under it stays where every title stands. Not a ring: the link clips its own overflow for the
 	   ellipsis, which would clip a ring too. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		a,
 		.fold {
 			padding-block: calc((var(--touch-target) - 1lh) / 2);

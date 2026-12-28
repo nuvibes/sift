@@ -134,7 +134,7 @@
 	}
 
 	/* On a phone the box takes what Add leaves; Add keeps its word. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.wall-controls {
 			flex: 1 1 100%;
 			min-inline-size: 0;

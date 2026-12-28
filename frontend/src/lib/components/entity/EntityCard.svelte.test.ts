@@ -522,7 +522,11 @@ it('says one Site within in the singular', () => {
  */
 describe("a card's name on a phone", () => {
 	it('reaches a finger through padding given back as margin, never a ring its clip would cut', () => {
-		const phone = cardSource.slice(cardSource.lastIndexOf('@media (max-width: 767px)'));
+		const phone = cardSource.slice(
+			cardSource.lastIndexOf(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+			)
+		);
 		expect(phone).toMatch(
 			/a\.name \{\s*padding-block: calc\(\(var\(--touch-target\) - 1lh\) \/ 2\);\s*margin-block: calc\(\(1lh - var\(--touch-target\)\) \/ 2\);/
 		);
@@ -530,7 +534,11 @@ describe("a card's name on a phone", () => {
 	});
 
 	it('takes two lines before it is cut, on the words and not the padded link', () => {
-		const phone = cardSource.slice(cardSource.lastIndexOf('@media (max-width: 767px)'));
+		const phone = cardSource.slice(
+			cardSource.lastIndexOf(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+			)
+		);
 		expect(phone).toMatch(/\.whole \{[^}]*-webkit-line-clamp: 2;/);
 	});
 

@@ -348,7 +348,7 @@
 	}
 
 	/* The sizer at the phone field size, or it measures words short. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.sizer {
 			font-size: var(--field-text-phone);
 		}
@@ -431,7 +431,7 @@
 	}
 
 	/* A finger's height on a phone, inside the field's 1px edge. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		:global(button.unit-door)::after {
 			content: '';
 			position: absolute;

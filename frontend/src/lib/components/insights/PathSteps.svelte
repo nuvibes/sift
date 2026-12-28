@@ -96,7 +96,7 @@
 
 	/* A list of places on a phone is rows a finger's height apart: each step's link reaches the
 	   touch target by its own padding, and the rows give up the gap that padding now holds. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.steps {
 			gap: 0;
 		}

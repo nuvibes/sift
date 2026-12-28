@@ -421,10 +421,10 @@ describe('at a phone width every menu is a sheet', () => {
 
 	it("makes every menu row a finger's height, and the dots a finger's size", () => {
 		const rows =
-			/@media \(max-width: 767px\)\s*\{\s*:global\(\.ui-menu \.item\)\s*\{\s*min-block-size: var\(--touch-target\);/;
+			/@media \(max-width: 767px\), \(pointer: coarse\) and \(max-height: 500px\) and \(max-width: 1023px\)\s*\{\s*:global\(\.ui-menu \.item\)\s*\{\s*min-block-size: var\(--touch-target\);/;
 		expect(contextMenuSource).toMatch(rows);
 		const dots =
-			/@media \(max-width: 767px\)\s*\{\s*:global\(button\.more\.menu-dots\)\s*\{\s*inline-size: var\(--touch-target\);\s*block-size: var\(--touch-target\);/;
+			/@media \(max-width: 767px\), \(pointer: coarse\) and \(max-height: 500px\) and \(max-width: 1023px\)\s*\{\s*:global\(button\.more\.menu-dots\)\s*\{\s*inline-size: var\(--touch-target\);\s*block-size: var\(--touch-target\);/;
 		expect(menuButtonSource).toMatch(dots);
 	});
 });

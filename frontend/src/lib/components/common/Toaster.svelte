@@ -222,7 +222,7 @@
 	}
 
 	/* A finger's reach around the cross on a phone, through Pressable's ring. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.close {
 			position: relative;
 		}
@@ -236,7 +236,7 @@
 	}
 
 	/* Above the tabs, which are the bottom of the screen on a phone. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.toaster {
 			right: var(--space-3);
 			left: var(--space-3);

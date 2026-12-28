@@ -315,7 +315,7 @@
 
 	/* At a phone's width: two lines, the selection and then five equal columns of verbs, above the
 	 * docked corner player (`foot-stack`). */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.bar {
 			inset-inline: var(--space-2);
 			inset-block-end: calc(

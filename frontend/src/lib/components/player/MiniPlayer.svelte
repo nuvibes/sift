@@ -980,7 +980,7 @@
 	   by the one height they are drawn at, above the home indicator and a page's footer. */
 	.mini.docked {
 		inset-block-end: calc(var(--tab-bar-height) + var(--safe-bottom) + var(--space-2));
-		inset-inline: var(--space-2);
+		inset-inline: calc(var(--space-2) + var(--safe-left)) calc(var(--space-2) + var(--safe-right));
 		inline-size: auto;
 		translate: none;
 		/* A finger-high scrub line over the controls. */

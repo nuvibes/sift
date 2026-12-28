@@ -144,7 +144,7 @@
 
 	/* A phone: the time and the level head the row and the line takes the whole width under
 	   them, since a third of a phone's width would wrap a request into a column of single words. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.line {
 			grid-template-columns: var(--log-time) minmax(0, 1fr);
 			row-gap: 0;

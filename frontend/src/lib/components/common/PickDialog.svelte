@@ -525,7 +525,7 @@
 	}
 
 	/* A finger's height for a row on a phone, as a menu's rows are there. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.rows button {
 			min-block-size: var(--touch-target);
 		}

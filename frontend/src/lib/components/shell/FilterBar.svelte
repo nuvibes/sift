@@ -45,6 +45,7 @@
 		type Narrowing
 	} from './screen-bar.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { filterStrip } from './filter-strip.svelte';
 	import {
 		FILING_PARAMETERS,
 		facetKeys,
@@ -501,6 +502,11 @@
 	   nothing, and then it says why it is empty (`unfiltered`). */
 	const holds = $derived(drawn || trailing.length > 0 || !!tools.extra || menusHere);
 	const nothing = $derived(!holds && !panelOpen);
+	/* Handed to the screen on a phone on its side (`filter-strip.svelte.ts`). */
+	$effect(() => {
+		filterStrip.row = nothing ? null : chipsRow;
+		return () => (filterStrip.row = null);
+	});
 	const unfiltered = $derived(!holds && panelOpen && !tools.narrowingName && !tools.besideTheName);
 
 	/*
@@ -849,13 +855,7 @@
 	<KeepTheBar pin={reachable ? pin : null} onsave={anything ? () => (naming = true) : undefined} />
 {/snippet}
 
-<div
-	class="bar-row"
-	class:tall={reachable}
-	bind:this={row}
-	style:--panel-clear="{place?.clear ?? 0}px"
-	style:--panel-room={place === null ? null : `${place.room}px`}
->
+{#snippet chipsRow()}
 	<!-- The row opens as the drawer does and drops into place on the spring; `inert` while folded. -->
 	<div class="bar-fold" class:folded={nothing} inert={nothing || undefined}>
 		<div class="bar-clip">
@@ -916,6 +916,16 @@
 			</div>
 		</div>
 	</div>
+{/snippet}
+
+<div
+	class="bar-row"
+	class:tall={reachable}
+	bind:this={row}
+	style:--panel-clear="{place?.clear ?? 0}px"
+	style:--panel-room={place === null ? null : `${place.room}px`}
+>
+	{#if !(phoneWidth.sideways && filterStrip.taken)}{@render chipsRow()}{/if}
 
 	<!-- Keeping this filter under a name, with the chips it keeps in front of whoever names it. -->
 	{#snippet keptChips()}{@render inForce(false)}{/snippet}
@@ -1078,7 +1088,7 @@
 		margin-inline-start: auto;
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		/* The sheet holds every filter, so it takes the window, less a strip of the wall to press. */
 		.bar-row.tall {
 			--drawer-height: calc(100% - var(--safe-top) - var(--space-10));
@@ -1094,6 +1104,19 @@
 		.narrowed:not(.editing) {
 			flex-wrap: nowrap;
 			inline-size: max-content;
+		}
+	}
+
+	/* On the title's line where there is room for both, under it where there is not. */
+	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+		:global(.frame-lead) > .bar-fold {
+			flex: 999 1 18rem;
+			min-inline-size: 0;
+		}
+
+		:global(.frame-lead) > .bar-fold .bar {
+			box-sizing: border-box;
+			margin: 0;
 		}
 	}
 

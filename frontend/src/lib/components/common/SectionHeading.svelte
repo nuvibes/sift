@@ -152,7 +152,7 @@
 	}
 
 	/* A finger's reach on a phone, without the heading growing: the ring `Pressable` draws. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.heading-link {
 			position: relative;
 		}

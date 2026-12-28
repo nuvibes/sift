@@ -144,7 +144,8 @@ describe("the wall at a phone's width", () => {
 	function columns(props: Partial<Props>): string {
 		draw({ drawn: 1, ...props });
 		const wall = host.querySelector('.wall') as HTMLElement;
-		const media = '@media (max-width: 767px)';
+		const media =
+			'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 		expect(gridSource, 'the wall has no phone rule').toContain(media);
 		applyStyles(gridSource.replaceAll(media, '@media screen'), wall);
 		return getComputedStyle(wall).gridTemplateColumns;
@@ -157,6 +158,16 @@ describe("the wall at a phone's width", () => {
 	it('is two columns whatever size was chosen on a wide window', () => {
 		gridSize.step = SIZE_STEPS[0];
 		expect(columns({})).toBe('repeat(2, minmax(0, 1fr))');
+	});
+
+	it('is five on its side, where two would each stand taller than the screen', () => {
+		draw({ drawn: 1 });
+		const wall = host.querySelector('.wall') as HTMLElement;
+		const media =
+			'@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px)';
+		expect(gridSource).toContain(media);
+		applyStyles(gridSource.replace(media, '@media screen'), wall);
+		expect(getComputedStyle(wall).gridTemplateColumns).toBe('repeat(5, minmax(0, 1fr))');
 	});
 
 	it('is one column of rows', () => {

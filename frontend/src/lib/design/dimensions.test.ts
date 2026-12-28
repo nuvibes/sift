@@ -23,6 +23,9 @@ const PINNED = /(min|clamp)\([^;]*\d+(\.\d+)?(px|rem|ch)/;
 /* THE ONE MEASUREMENT THAT REALLY IS ABOUT THE WINDOW: the operating system's own caption
  * buttons. */
 const WINDOW_FURNITURE = /env\(\s*titlebar-area-/;
+/* A phone's viewer is the whole window, so its stage is what the window leaves: one token, declared
+ * in the window's own stylesheet, that no component writes for itself. */
+const PHONE_STAGE = /--phone-stage-height:\s*calc\(100dvh/;
 const BOUNDED = new RegExp(`${CEILING.source}|${PINNED.source}`);
 
 /* IMPORTANT: A CEILING IS NOT ENOUGH WHEN THE UNIT IS A WIDTH. */
@@ -118,6 +121,7 @@ describe('chrome is measured in pixels, not in screens', () => {
 				if (!/\b\d+(\.\d+)?(vh|vw|dvh|dvw|svh|lvh)\b/.test(text)) continue;
 				if (BOUNDED.test(text)) continue;
 				if (WINDOW_FURNITURE.test(text)) continue; // see its declaration
+				if (file === 'app.css' && PHONE_STAGE.test(text)) continue;
 
 				offences.push({ file, line, text: text.trim() });
 			}
@@ -202,7 +206,7 @@ describe('a screen that changes shape names the width once', () => {
 	 * stylesheet. */
 	const FLOORS = [
 		{ where: 'lib/components/common/phone-width.svelte.ts', name: 'PHONE_WIDTH' },
-		{ where: 'lib/components/shell/nav.ts', name: 'THEATER_MIN_WIDTH' },
+		{ where: 'lib/components/common/phone-width.svelte.ts', name: 'DESK_WIDTH' },
 		{ where: 'routes/downloads/narrow.svelte.ts', name: 'NARROW_DOWNLOADS' },
 		{ where: 'routes/downloads/narrow.svelte.ts', name: 'FACTS_UNDER_THE_NAME' }
 	];
@@ -218,7 +222,8 @@ describe('a screen that changes shape names the width once', () => {
 			expect(
 				match![1],
 				`${name} is ${match![1]}; a floor written in anything but pixels is a different floor on every screen`
-			).toMatch(/^\((max|min)-width: \d+px\)$/);
+			).toMatch(/^\((max|min)-width: \d+px\)/);
+			expect(match![1].match(/(width|height): (?!\d+px\))/g), name).toBeNull();
 		}
 	});
 

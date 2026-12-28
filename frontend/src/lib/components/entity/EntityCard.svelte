@@ -815,7 +815,7 @@
 	}
 	/* The name's reach on a phone, padding given back as margin; two lines before it is cut, on the
 	   words rather than the link, whose padding would show a third. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.name {
 			white-space: normal;
 		}

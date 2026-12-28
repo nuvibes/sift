@@ -55,11 +55,12 @@ import figuresTable from '$lib/components/charts/FiguresTable.svelte?raw';
 import pathSteps from '$lib/components/insights/PathSteps.svelte?raw';
 import Pager from './Pager.svelte';
 import DrawerProbe from './DrawerProbe.test.svelte';
-import { phoneWidth } from './phone-width.svelte';
+import { phoneWidth, SIDEWAYS_PHONE } from './phone-width.svelte';
 
 /* Read off the disk: a stylesheet imported `?raw` comes back empty under the test runner. */
 const appCss = readFileSync('src/app.css', 'utf8');
-const PHONE = '@media (max-width: 767px)';
+const PHONE =
+	'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 const RING = 'min(0px, calc((100% - var(--touch-target)) / 2))';
 
 /** What follows each phone block's opening, up to the next media query: the rules a phone adds. */
@@ -112,6 +113,8 @@ describe('a box and a row press at a phone width', () => {
 
 describe("the phone's own sizes", () => {
 	const phone = phoneRules(appCss);
+	/* A phone on its side has two bars of its own, and nothing else. */
+	const [upright, sideways] = appCss.split(`@media ${SIDEWAYS_PHONE}`);
 
 	it.each([
 		['--touch-target', '48px'],
@@ -123,11 +126,16 @@ describe("the phone's own sizes", () => {
 		['--text-micro', '600 0.6875rem/1.3 var(--font-sans)'],
 		['--text-data', '450 0.84375rem/1.5 var(--font-sans)']
 	])('set %s a step up, and leave the desktop its own', (token, value) => {
-		const declared = [...appCss.matchAll(new RegExp(`${token}: ([^;]+);`, 'g'))].map((m) => m[1]);
+		const declared = [...upright.matchAll(new RegExp(`${token}: ([^;]+);`, 'g'))].map((m) => m[1]);
 		expect(declared).toHaveLength(2);
 		expect(declared[0]).not.toBe(value);
 		expect(declared[1]).toBe(value);
 		expect(phone).toContain(`${token}: ${value};`);
+	});
+
+	it('make the two bars a finger tall on its side, whatever they are upright', () => {
+		for (const bar of ['--topbar-height', '--tab-bar-height'])
+			expect(sideways).toMatch(new RegExp(`^[^}]*${bar}: var\\(--touch-target\\);`));
 	});
 
 	it('leave the display sizes alone', () => {

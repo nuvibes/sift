@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { DESK_WIDTH } from '$lib/components/common/phone-width.svelte';
 import {
 	DEFAULT_RAIL_ORDER,
 	LIBRARY_ROWS,
@@ -13,6 +14,7 @@ import {
 	RAIL_NAV,
 	remoteGoesTo,
 	THEATER_DESK_HREF,
+	THEATER_MIN_WIDTH,
 	THEATER_ON_A_PHONE,
 	theaterTabHref,
 	thirdTab
@@ -152,6 +154,9 @@ describe('a way in on a phone', () => {
 			'theater'
 		]);
 		expect(MOBILE_TABS.find((tab) => tab.id === 'remote')?.href).toBe('/remote');
+	});
+	it('needs every window but a phone for Theater, whichever way the phone is held', () => {
+		expect(THEATER_MIN_WIDTH).toBe(DESK_WIDTH);
 	});
 
 	it('puts Recently viewed first on Library, then the rest in the order the rail ships', () => {

@@ -106,7 +106,7 @@
 	}
 
 	/* A finger's height on a phone; the line stays four pixels. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.slider:not(.vertical) {
 			block-size: var(--touch-target);
 		}

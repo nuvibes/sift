@@ -18,7 +18,11 @@ it('rises from the foot at a phone width and stands at the right on a wider wind
 });
 
 it('is half the screen from the foot, so the wall above it can still be picked from', () => {
-	const phone = code.slice(code.indexOf('@media (max-width: 767px)'));
+	const phone = code.slice(
+		code.indexOf(
+			'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+		)
+	);
 	expect(phone).toMatch(/^[^}]*\.swap-drawer \{\s*--drawer-height: 50%;/);
 });
 

@@ -65,7 +65,7 @@
 	}
 
 	/* What it holds is text to copy, so a finger's hold may still select it. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		:global(button.pressable.copyable) {
 			user-select: text;
 		}

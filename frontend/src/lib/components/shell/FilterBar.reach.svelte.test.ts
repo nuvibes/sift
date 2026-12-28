@@ -39,6 +39,7 @@ function address(): URL {
 	return held.url;
 }
 const { screenBar, FILTERS_PANEL } = await import('./screen-bar.svelte');
+const { filterStrip } = await import('./filter-strip.svelte');
 const { keepClear } = await import('./kept-clear.svelte');
 
 let drawn: Record<string, unknown> | undefined;
@@ -52,7 +53,7 @@ afterEach(() => {
 	drawn = undefined;
 	document.body.replaceChildren();
 	screenBar.close();
-	phoneWidth.yes = false;
+	phoneWidth.yes = phoneWidth.sideways = false;
 	vi.unstubAllGlobals();
 	held.gone.length = 0;
 });
@@ -175,4 +176,35 @@ it('says in the panel what the wall behind it says when nothing matches', () => 
 	).toContain(`No people ${none}`);
 	expect(says('http://x/browse?tags=beach', { filterable: true, count: 2 })).toBe('');
 	expect(says('http://x/browse', { filterable: true, count: 0 })).toBe('');
+});
+
+it('hands its row to the screen on a phone on its side, and draws it where no screen takes it', () => {
+	address().href = 'http://x/browse?media=video';
+	screenBar.publish(owner, { filterable: true });
+	phoneWidth.yes = phoneWidth.sideways = true;
+	const host = document.body.appendChild(document.createElement('div'));
+	drawn = mount(FilterBar, { target: host }) as Record<string, unknown>;
+	flushSync();
+	expect(filterStrip.row).not.toBeNull();
+	expect(host.querySelectorAll('.bar-row > .bar-fold')).toHaveLength(1);
+
+	const giveBack = filterStrip.take(owner);
+	flushSync();
+	expect(host.querySelector('.bar-fold')).toBeNull();
+
+	giveBack();
+	flushSync();
+	expect(host.querySelectorAll('.bar-row > .bar-fold')).toHaveLength(1);
+});
+
+it('hands over nothing where nothing filters the screen', () => {
+	localStorage.clear();
+	address().href = 'http://x/browse';
+	screenBar.publish(owner, { filterable: true });
+	phoneWidth.yes = phoneWidth.sideways = true;
+	const host = document.body.appendChild(document.createElement('div'));
+	drawn = mount(FilterBar, { target: host }) as Record<string, unknown>;
+	flushSync();
+
+	expect(filterStrip.row).toBeNull();
 });

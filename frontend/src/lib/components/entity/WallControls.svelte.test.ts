@@ -185,7 +185,8 @@ it('may narrow to ten letters on a short row, so a row of tabs beside it keeps o
 it('keeps the Add whole on a phone, the box taking what it leaves', () => {
 	draw({ onadd: () => {} });
 	const row = host.querySelector('.wall-controls') as HTMLElement;
-	const media = '@media (max-width: 767px)';
+	const media =
+		'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 	expect(wallControlsSource, 'the row has no phone rule').toContain(media);
 	applyStyles(wallControlsSource.replaceAll(media, '@media screen'), row);
 

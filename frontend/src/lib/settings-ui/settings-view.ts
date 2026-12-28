@@ -1,5 +1,6 @@
 import { goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
+import { PHONE_WIDTH } from '$lib/components/common/phone-width.svelte';
 import { MOBILE_TABS } from '$lib/components/shell/nav';
 import { revealSetting } from '$lib/settings-ui/settings-anchor.svelte';
 import { session } from '$lib/shell/session.svelte';
@@ -14,11 +15,8 @@ export const SETTINGS_LIST_ON_A_PHONE: { href: string; label: string } = (() => 
 	return { href: more.href, label: more.label };
 })();
 
-/** The width the phone layout begins below, the same one the tab bar and the rail change at. */
-const PHONE = '(max-width: 767px)';
-
 function onAPhone(): boolean {
-	return typeof matchMedia === 'function' && matchMedia(PHONE).matches;
+	return typeof matchMedia === 'function' && matchMedia(PHONE_WIDTH).matches;
 }
 
 interface SettingsModalState {

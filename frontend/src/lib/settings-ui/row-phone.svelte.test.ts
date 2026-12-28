@@ -11,7 +11,8 @@ import switchSource from '$lib/components/common/Switch.svelte?raw';
 import ActionRow from './ActionRow.svelte';
 import actionSource from './ActionRow.svelte?raw';
 
-const PHONE = '@media (max-width: 767px)';
+const PHONE =
+	'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 
 /** The stylesheet as a window under the phone width applies it. */
 function atPhoneWidth(source: string): string {

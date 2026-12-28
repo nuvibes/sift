@@ -287,7 +287,7 @@
 	}
 
 	/* A word wider than its bar stands over its neighbours, which say nothing. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.tick {
 			display: flex;
 			justify-content: center;

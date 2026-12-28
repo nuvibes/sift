@@ -149,7 +149,7 @@
 	}
 
 	/* Beside tabs, a tab with no box keeps its room, so the strip wraps alike on every tab. */
-	@media (min-width: 768px) {
+	@media (min-width: 768px) and (not ((pointer: coarse) and (max-height: 500px) and (max-width: 1023px))) {
 		.tabbed .controls {
 			flex: 1 1 0%;
 			min-block-size: var(--control-height);
@@ -158,7 +158,7 @@
 	}
 
 	/* On a phone the controls take the line under the title; nothing scrolls sideways. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.row {
 			flex-wrap: wrap;
 		}
@@ -178,6 +178,29 @@
 		.tabbed .controls:empty {
 			display: flex;
 			min-block-size: var(--control-height);
+		}
+	}
+
+	/* On its side a phone has the width for one line and not the height for two. */
+	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+		.row {
+			flex-wrap: nowrap;
+		}
+
+		h1 {
+			font: var(--text-h2);
+			letter-spacing: var(--tracking-h2);
+		}
+
+		.controls {
+			flex: 0 1 auto;
+			min-inline-size: 0;
+			margin-left: auto;
+		}
+
+		.tabbed .controls {
+			flex: 1 1 0%;
+			min-inline-size: var(--tab-box-floor);
 		}
 	}
 </style>

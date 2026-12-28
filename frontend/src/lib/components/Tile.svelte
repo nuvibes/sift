@@ -658,7 +658,7 @@
 	}
 
 	/* On a phone a pressable mark grows its reach, not its size. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		button.mark {
 			position: relative;
 			z-index: 1;

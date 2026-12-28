@@ -269,7 +269,7 @@
 	}
 
 	/* A finger's size on a phone: the dots are a row's only menu door there. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		:global(button.more.menu-dots) {
 			inline-size: var(--touch-target);
 			block-size: var(--touch-target);

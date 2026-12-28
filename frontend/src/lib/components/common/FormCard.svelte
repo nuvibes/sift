@@ -188,7 +188,7 @@
 	}
 
 	/* On a phone the box goes under its label. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		/* A multi-part control packs from the start, as LabelledRow publishes. */
 		.card {
 			--row-pack: flex-start;

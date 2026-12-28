@@ -747,7 +747,11 @@ describe('hover and selected on a tile', () => {
  */
 describe('a mark that is a press, on a phone', () => {
 	it('reaches a finger through a ring of its own', () => {
-		const phone = tileSource.slice(tileSource.indexOf('@media (max-width: 767px)'));
+		const phone = tileSource.slice(
+			tileSource.indexOf(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+			)
+		);
 		expect(phone).toMatch(/button\.mark \{\s*position: relative;\s*z-index: 1;/);
 		expect(phone).toMatch(
 			/button\.mark::after \{\s*content: '';\s*position: absolute;\s*inset-block: min\(0px, calc\(\(100% - var\(--touch-target\)\) \/ 2\)\);\s*inset-inline: min\(0px, calc\(\(100% - var\(--touch-target\)\) \/ 2\)\);/

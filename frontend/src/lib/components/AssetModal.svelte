@@ -372,5 +372,50 @@
 		color: var(--sift-ink);
 	}
 
+	/* A phone on its side: the picture has the whole height, and the strip and the file's bar share
+	   one line over its top edge, which goes when a clip's controls go. Seven presses to the bar. */
+	@media (pointer: coarse) and (max-height: 500px) and (min-width: 540px) and (max-width: 1023px) {
+		.sheet.fills {
+			grid-template-rows: minmax(0, 1fr);
+			--strip-bar: min(60%, calc(9 * var(--touch-target)));
+		}
+
+		.sheet.fills > .head,
+		.sheet.fills > :global(.scroll-root) {
+			grid-area: 1 / 1;
+		}
+
+		/* After the picture in the paint order, before it in the reading order. */
+		.head {
+			z-index: 1;
+			align-self: start;
+			block-size: var(--topbar-height);
+			margin-inline-end: var(--strip-bar);
+		}
+
+		.sheet.fills :global(.acts.fills) {
+			position: absolute;
+			inset-block-start: 0;
+			inset-inline-end: 0;
+			inline-size: var(--strip-bar);
+		}
+
+		.head,
+		.sheet.fills :global(.acts.fills) {
+			background: var(--sift-scrim);
+			transition: opacity var(--dur-fast) var(--ease);
+		}
+
+		.sheet.fills:has(:global(.stage.resting)) .head,
+		.sheet.fills:has(:global(.stage.resting)) :global(.acts.fills) {
+			opacity: 0;
+			pointer-events: none;
+		}
+
+		.sheet.fills :global(.stage:not(.fullscreen) > .notice) {
+			inset-block-start: calc(var(--topbar-height) + var(--space-2));
+		}
+	}
+
 	/* On the arc: i = r * (1 - 1/sqrt(2)), six pixels at r = 20. */
 </style>

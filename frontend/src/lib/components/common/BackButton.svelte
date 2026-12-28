@@ -93,7 +93,7 @@
 	}
 
 	/* A finger's height on a phone. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.back {
 			min-block-size: var(--touch-target);
 		}

@@ -194,7 +194,11 @@ describe('the bar in its stylesheet', () => {
 	});
 
 	it('is as wide as the screen on a phone, whatever it holds', () => {
-		const phone = barSource.slice(barSource.indexOf('@media (max-width: 767px)'));
+		const phone = barSource.slice(
+			barSource.indexOf(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
+			)
+		);
 		expect(phone.slice(0, phone.indexOf('}'))).toContain('inline-size: auto;');
 	});
 

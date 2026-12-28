@@ -98,7 +98,7 @@
 
 	/* It grows rather than gaining a ground. */
 	/* A finger's width on a phone for the reveal. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.reveal {
 			inline-size: var(--touch-target);
 		}

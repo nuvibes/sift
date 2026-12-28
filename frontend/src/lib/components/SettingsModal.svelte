@@ -169,7 +169,7 @@
 	}
 
 	/* On a phone the card is the screen. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.panel {
 			inset: 0;
 			border: 0;

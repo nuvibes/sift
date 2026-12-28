@@ -184,7 +184,8 @@
 		display: grid;
 		grid-template-rows: auto minmax(0, 1fr);
 		max-block-size: calc(100dvh - var(--window-chrome) - var(--topbar-height));
-		padding: var(--space-2) var(--space-2) calc(var(--space-2) + var(--safe-bottom));
+		padding: var(--space-2) calc(var(--space-2) + var(--safe-right))
+			calc(var(--space-2) + var(--safe-bottom)) calc(var(--space-2) + var(--safe-left));
 		border-end-start-radius: 0;
 		border-end-end-radius: 0;
 		border-start-start-radius: var(--radius-xl);
@@ -227,7 +228,7 @@
 	}
 
 	/* A finger's height for every menu row at a phone's width. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		:global(.ui-menu .item) {
 			min-block-size: var(--touch-target);
 		}

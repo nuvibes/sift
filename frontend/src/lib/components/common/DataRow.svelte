@@ -544,7 +544,7 @@
 	}
 
 	/* Half that floor on a phone, so the arrow stays beside the name. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.subject {
 			flex-basis: var(--row-subject-floor, 8rem);
 		}

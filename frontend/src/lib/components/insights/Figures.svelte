@@ -113,7 +113,7 @@
 		grid-column: span 2;
 	}
 
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.first {
 			grid-column: auto;
 		}

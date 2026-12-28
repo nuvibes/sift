@@ -66,7 +66,7 @@ vi.mock('$app/state', () => ({
 
 /* The screen: 400 by 640, the wall under a header 100 tall. jsdom lays nothing out. */
 const HEADER = 100;
-const TALL = 640;
+let TALL = 640;
 const scrolled = new WeakMap<Element, number>();
 
 const wallBox = () => host.querySelector<HTMLElement>('.wall');
@@ -115,6 +115,7 @@ beforeEach(() => {
 			y: top
 		} as DOMRect;
 	});
+	TALL = 640;
 	phoneWidth.yes = true;
 	at.url = new URL('http://localhost/browse');
 	server.ids = Array.from({ length: 1500 }, (_unused, index) => `a${index}`);
@@ -127,7 +128,7 @@ afterEach(() => {
 	if (mounted) void unmount(mounted);
 	mounted = null;
 	host?.remove();
-	phoneWidth.yes = false;
+	phoneWidth.yes = phoneWidth.sideways = false;
 	pageScroll.restore(0);
 	vi.restoreAllMocks();
 	vi.useRealTimers();
@@ -357,5 +358,39 @@ describe('a place in the wall', () => {
 		await settle();
 		await settle();
 		expect(whole()).toBe(first);
+	});
+});
+
+describe('a phone on its side', () => {
+	const said = () => host.querySelector('.pager .where')?.textContent?.replace(/\s+/g, ' ').trim();
+
+	it('names the first row where the header alone fills the screen, never no files', async () => {
+		TALL = 98;
+		phoneWidth.sideways = true;
+		await wall();
+
+		const first = [...host.querySelectorAll<HTMLElement>('.placed')].filter((tile) =>
+			/, 0px, 0\)/.test(tile.style.transform)
+		);
+		expect(first.length).toBeGreaterThan(1);
+		expect(said()).toBe(`1 to ${first.length} of 1,500 files`);
+	});
+
+	it('names the last row once the wall has gone by', async () => {
+		server.ids = ['a1'];
+		await wall();
+		define('scrollTop', () => 5000);
+		scroller().dispatchEvent(new Event('scroll'));
+		await settle();
+
+		expect(said()).toBe('1 to 1 of 1 file');
+	});
+
+	it('draws two rows to the screen', async () => {
+		phoneWidth.sideways = true;
+		await wall();
+		const tall = parseFloat(host.querySelector<HTMLElement>('.placed')!.style.height);
+		expect(tall).toBeGreaterThan(60);
+		expect(tall).toBeLessThan(110);
 	});
 });

@@ -410,7 +410,8 @@ describe("Add at a phone's width", () => {
 	it('is a square whose word is its name, not a pill', () => {
 		render();
 		const button = trigger();
-		const phone = '@media (max-width: 767px)';
+		const phone =
+			'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 		expect(addSource, 'Add has no phone rule').toContain(phone);
 		applyStyles(addSource.replace(phone, '@media screen'), host.querySelector('.add'));
 

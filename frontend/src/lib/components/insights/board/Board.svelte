@@ -216,7 +216,7 @@
 	}
 
 	/* On a phone each tile brings its own height, so one that only says a sentence is as tall as it. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		@container (width < 480px) {
 			.grid {
 				grid-auto-rows: auto;

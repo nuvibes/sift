@@ -786,7 +786,7 @@
 	}
 
 	/* The link's reach on a phone, which the end of the list would cut. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.signin-off {
 			padding-block-end: var(--space-1);
 		}

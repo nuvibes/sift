@@ -121,7 +121,8 @@ describe("the header at a phone's width", () => {
 	it('puts the controls on one line of their own under the title and its count', () => {
 		render({ title: 'Downloads', count: 837, controls: markup('<button>Edit cookies</button>') });
 		const row = host.querySelector('.row') as HTMLElement;
-		const phone = '@media (max-width: 767px)';
+		const phone =
+			'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)';
 		expect(headerSource, 'the header has no phone rule').toContain(phone);
 		applyStyles(headerSource.replace(phone, '@media screen'), row);
 
@@ -149,7 +150,8 @@ describe('a row of tabs with a search box beside it', () => {
 			controls: markup('<input placeholder="Search tags" />')
 		});
 		const row = host.querySelector('.row') as HTMLElement;
-		const desk = '@media (min-width: 768px)';
+		const desk =
+			'@media (min-width: 768px) and (not ((pointer: coarse) and (max-height: 500px) and (max-width: 1023px)))';
 		expect(headerSource, 'the header has no desk rule').toContain(desk);
 		applyStyles(headerSource.replace(desk, '@media screen'), row);
 
@@ -162,7 +164,13 @@ describe('a row of tabs with a search box beside it', () => {
 	it("keeps the box's room on a tab with no box, so the tabs wrap the same on every tab", () => {
 		render({ title: 'History', titleHidden: true, beside: markup('<nav>Files History</nav>') });
 		const row = host.querySelector('.row') as HTMLElement;
-		applyStyles(headerSource.replace('@media (min-width: 768px)', '@media screen'), row);
+		applyStyles(
+			headerSource.replace(
+				'@media (min-width: 768px) and (not ((pointer: coarse) and (max-height: 500px) and (max-width: 1023px)))',
+				'@media screen'
+			),
+			row
+		);
 
 		const controls = host.querySelector('.controls') as HTMLElement;
 		expect(getComputedStyle(controls).minInlineSize).toBe('var(--tab-box-floor)');
@@ -172,7 +180,13 @@ describe('a row of tabs with a search box beside it', () => {
 	it("keeps the box's line on a phone too", () => {
 		render({ title: 'History', titleHidden: true, beside: markup('<nav>Files History</nav>') });
 		const row = host.querySelector('.row') as HTMLElement;
-		applyStyles(headerSource.replace('@media (max-width: 767px)', '@media screen'), row);
+		applyStyles(
+			headerSource.replace(
+				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)',
+				'@media screen'
+			),
+			row
+		);
 
 		const controls = host.querySelector('.controls') as HTMLElement;
 		expect(getComputedStyle(controls).display).toBe('flex');
@@ -182,7 +196,13 @@ describe('a row of tabs with a search box beside it', () => {
 	it('leaves a titled row to size its controls by what they hold', () => {
 		render({ title: 'Downloads', controls: markup('<button>Edit cookies</button>') });
 		const row = host.querySelector('.row') as HTMLElement;
-		applyStyles(headerSource.replace('@media (min-width: 768px)', '@media screen'), row);
+		applyStyles(
+			headerSource.replace(
+				'@media (min-width: 768px) and (not ((pointer: coarse) and (max-height: 500px) and (max-width: 1023px)))',
+				'@media screen'
+			),
+			row
+		);
 
 		expect(getComputedStyle(host.querySelector('.controls') as HTMLElement).flexGrow).not.toBe('1');
 	});

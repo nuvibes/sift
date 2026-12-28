@@ -447,7 +447,7 @@
 	}
 
 	/* On a phone the reason goes under its two names, which keep the whole width. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.plan {
 			grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 		}

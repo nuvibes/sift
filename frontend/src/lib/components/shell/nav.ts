@@ -1,5 +1,6 @@
 import type { Verb } from '$lib/components/common/verbs';
 import type { IconName } from '$lib/design/icons';
+import { DESK_WIDTH } from '$lib/components/common/phone-width.svelte';
 
 // One list of destinations, read by the rail and the mobile tabs so they cannot disagree.
 
@@ -50,8 +51,8 @@ function downloadsVerbs(facts: RailFacts): readonly Verb[] {
 	];
 }
 
-/** The width Theater needs: where the desktop layout begins. */
-export const THEATER_MIN_WIDTH = '(min-width: 768px)';
+/** The window Theater needs: any the desktop layout is drawn in. */
+export const THEATER_MIN_WIDTH = DESK_WIDTH;
 
 /** Whether a phone gets a Theater screen; it does not, as a phone has the Remote instead. */
 export const THEATER_ON_A_PHONE: boolean = false;

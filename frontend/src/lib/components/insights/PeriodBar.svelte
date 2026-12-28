@@ -93,7 +93,7 @@
 
 	/* On a phone the steps wrap under the periods, and a finger's reach round each needs the two
 	   lines further apart than a desk does, or a press just under "Week" would go to Earlier. */
-	@media (max-width: 767px) {
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.periods {
 			row-gap: var(--space-4);
 		}
