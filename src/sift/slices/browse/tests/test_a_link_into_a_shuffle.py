@@ -36,8 +36,8 @@ def test_a_link_into_a_shuffle_opens_at_that_files_place_in_it(
     assert len(shuffled) == 8
     walk = {**shuffle, "shuffle_width": whole["shuffle_width"], "limit": 1}
 
-    for place, asset_id in enumerate(shuffled):
+    for at, asset_id in enumerate(shuffled):
         page = client.get("/api/assets", params={**walk, "from": asset_id}).json()
 
-        assert page["offset"] == place
+        assert page["offset"] == at
         assert [item["id"] for item in page["items"]] == [asset_id]

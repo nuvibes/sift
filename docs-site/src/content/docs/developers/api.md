@@ -121,6 +121,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/dedup/groups/confirm`: Confirm Groups
 - `POST /api/dedup/groups/dismiss`: Dismiss Groups
 - `GET /api/dedup/groups/{method}/{first}`: One Group
+- `GET /api/dedup/groups/{method}/{first}/missing`: Missing From Group
 - `GET /api/reclaim`: Reclaim Space
 - `GET /api/reclaim/automatic`: Extra Copies Now
 - `POST /api/reclaim/automatic`: Choose Extra Copies

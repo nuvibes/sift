@@ -122,7 +122,7 @@ async def test_a_finished_download_keeps_its_site_and_person_by_id(
 async def test_history_narrowed_to_sites_holds_a_file_downloaded_from_one(
     download_service: DownloadService, temp_db: Database
 ) -> None:
-    """Its Type filter reads what an event is about, so a download is about its Site as well."""
+    """Narrowed by type, History reads what an event is about: a download is about its Site too."""
     admin = await create_user(temp_db, Role.ADMIN)
     download_id = new_id()
     await temp_db.execute(

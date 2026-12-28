@@ -13,7 +13,13 @@ import pytest
 
 from sift.kernel import media
 from sift.kernel.config import Settings
-from sift.slices.performance import choosing, selftest, selftest_advice, selftest_reads
+from sift.slices.performance import (
+    choosing,
+    selftest,
+    selftest_advice,
+    selftest_reads,
+    uncached,
+)
 from sift.slices.performance.choosing import Choice, Figure
 from sift.slices.performance.clip import Decode
 from sift.slices.performance.selftest import Measurement, StorageCurve, StorageLevel
@@ -195,7 +201,7 @@ def test_one_archive_among_many_loose_photos_still_gives_the_sample_one_photo(
 async def test_a_disk_is_read_past_the_cache_where_a_share_cannot_be(
     monkeypatch: pytest.MonkeyPatch, remote: bool, past_the_cache: bool
 ) -> None:
-    """Off Windows. Read from memory, a disk would be measured as fast as the memory is."""
+    """Where the system is not Windows: read from memory, a disk measures as fast as memory."""
     asked: list[bool] = []
 
     async def read_level(
@@ -205,7 +211,7 @@ async def test_a_disk_is_read_past_the_cache_where_a_share_cannot_be(
         return _level(at_once, 10.0)
 
     monkeypatch.setattr(selftest, "UNCACHED_ON_SHARES", False)
-    monkeypatch.setattr(selftest.uncached, "AVAILABLE", True)
+    monkeypatch.setattr(uncached, "AVAILABLE", True)
     monkeypatch.setattr(selftest, "_read_level", read_level)
     one = selftest.StorageToMeasure(storage="s", label="Clips", remote=remote, roots=())
 
