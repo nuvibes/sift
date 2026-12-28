@@ -127,7 +127,7 @@ _UNNAMED_OF = (
 
 
 def proposed_order(track: StoredTrack) -> tuple[bool, float, tuple[int, ...]]:
-    """`proposed`'s order as a key: surest first, no confidence last, the larger id first."""
+    """The proposals' order as a key: surest first, no confidence last, the larger id first."""
     sure = track.confidence
     # The id descending, as a key that sorts ascending: each character's code turned round.
     return (sure is None, -(sure or 0.0), tuple(-ord(one) for one in track.id))
@@ -283,7 +283,7 @@ class KeptStore(TracksStore):
     async def proposed_of(
         self, person_ids: Sequence[str], *, each: int, skip: int = 0
     ) -> dict[str, list[StoredTrack]]:
-        """Each of these people's proposals in `proposed`'s order, from the `skip`th, at most
+        """Each of these people's proposals in `proposed_order`, from the `skip`th, at most
         `each` a person; a person with none past `skip` is absent."""
         wanted = list(dict.fromkeys(person_ids))
         if not wanted:

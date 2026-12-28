@@ -218,16 +218,6 @@ SELECT * FROM face_tracks
 """
 
 
-#: Every proposal, surest first, read in the order of `ix_face_tracks_suggested` with no sort.
-#: Named, since the per-person index holds the same rows and read through it they are all sorted.
-PROPOSED = """
-SELECT * FROM face_tracks INDEXED BY ix_face_tracks_suggested
- WHERE person_id IS NOT NULL AND attribution = 'suggested'
- ORDER BY confidence IS NULL, confidence DESC, id DESC
- LIMIT ?
-"""
-
-
 #: Several people's matched faces, the surest `?` of each, in one statement for a page of cards.
 _SUREST_MATCHED_HEADS = """
 SELECT t.* FROM json_each(?) p
@@ -625,17 +615,6 @@ class TracksStore(PicturesStore):
             )
             for row in await self._db.fetch_all(PERSON_FACES, (person_id,))
         ]
-
-    async def proposed(self, *, most: int) -> list[StoredTrack]:
-        """Every appearance Sift has PROPOSED somebody for, surest first.
-
-        Between the two lines, plus the faces offered off a named group, which carry no confidence
-        and sort last. **Surest first is the answer**: how close the arithmetic came is the only
-        rank for "which should I look at". Narrowed in SQL on the attribution, and bounded by
-        `most`.
-        """
-        rows = await self._db.fetch_all(PROPOSED, (most,))
-        return [_track(row) for row in rows]
 
     async def take_back_a_cover(self, person_id: str, track_id: str, *, actor: Actor) -> bool:
         """Take off the cover this face gave the person, where it is still that face. True if so.

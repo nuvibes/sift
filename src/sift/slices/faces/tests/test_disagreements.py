@@ -8,6 +8,7 @@ import asyncio
 import contextlib
 import json
 from collections import Counter
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,7 @@ import sift.slices.stash_boxes.schema
 import sift.slices.suggestions.schema
 import sift.slices.workbench.schema  # noqa: F401 (the receipts' table, for the No's receipt)
 from sift.kernel.access import Repository, Role, Viewer, refused_for
-from sift.kernel.db import IN_MARKS_MOST, Database
+from sift.kernel.db import IN_MARKS_MOST, Connection, Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.vocabulary import DISAGREEMENTS_QUEUE
@@ -283,6 +284,18 @@ async def test_the_undo_of_a_receipt_from_before_times_were_kept_still_names_the
     assert back.confidence == 0.8
 
 
+class Receipts:
+    """A caller's receipt: the files it held after each write that took any off."""
+
+    def __init__(self) -> None:
+        self.held: list[list[str]] = []
+
+    async def on_page(
+        self, _connection: Connection, so_far: Sequence[FiledOff], _page: Sequence[FiledOff]
+    ) -> None:
+        self.held.append([row.asset_id for row in so_far])
+
+
 async def test_only_a_passs_filing_is_taken_off(library: Database, store: Store) -> None:
     """A name somebody put on by hand is not what a No about a pass's filing is about."""
     await library.execute(
@@ -294,8 +307,10 @@ async def test_only_a_passs_filing_is_taken_off(library: Database, store: Store)
         (WREN,),
     )
 
-    assert await store.take_filed_off(WREN, ["a1"]) == []
-    assert await store.take_filed_off(WREN, []) == []
+    receipts = Receipts()
+    assert await store.take_filed_off(WREN, ["a1"], receipt=receipts.on_page) == []
+    assert await store.take_filed_off(WREN, [], receipt=receipts.on_page) == []
+    assert receipts.held == [], "a receipt for nothing taken off"
     assert await store.put_filed_back(WREN, []) == []
     assert await store.put_filed_back(WREN, [FiledOff("gone", "folder", 1)]) == []
 
@@ -316,9 +331,11 @@ async def test_a_page_of_more_files_than_are_written_out_as_marks_is_taken_off(
         store_removals, "PagePacer", lambda _first, **_more: PagePacer(whole, most=whole)
     )
 
-    taken = await store.take_filed_off(WREN, files)
+    receipts = Receipts()
+    taken = await store.take_filed_off(WREN, files, receipt=receipts.on_page)
 
     assert len(taken) == whole
+    assert receipts.held == [[row.asset_id for row in taken]]
 
 
 async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_loses_nothing(
@@ -340,15 +357,19 @@ async def test_a_no_and_its_undo_take_the_writer_a_page_at_a_time_and_a_stop_los
     writes = Writes(library, monkeypatch)
     writes.fail_at = 2
 
+    receipts = Receipts()
     with pytest.raises(RuntimeError):
-        await store.take_filed_off(WREN, files)
+        await store.take_filed_off(WREN, files, receipt=receipts.on_page)
 
     filed = "SELECT COUNT(*) AS n FROM asset_people WHERE person_id = ?"
     assert await count_of(library, filed, (WREN,)) == 3
     assert await refused_for(library, WREN, files) == set(files[:2])
     writes.fail_at = 0
-    taken = await store.take_filed_off(WREN, files)
+    assert receipts.held[0] == files[:2]
+    receipts = Receipts()
+    taken = await store.take_filed_off(WREN, files, receipt=receipts.on_page)
     assert len(taken) == 3
+    assert receipts.held[-1] == files[2:]
     # All five are gone through again, two to a write.
     assert writes.opened == 2 + pages(5, 2)
     before = writes.opened

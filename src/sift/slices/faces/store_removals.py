@@ -122,7 +122,7 @@ class RemovalsStore(TracksStore):
         asset_ids: Sequence[str],
         taken: list[FiledOff] | None = None,
         *,
-        receipt: OnPage | None = None,
+        receipt: OnPage,
         now: int | None = None,
     ) -> list[FiledOff]:
         """Take a person off files a PASS filed her under, and remember that somebody did.
@@ -157,7 +157,7 @@ class RemovalsStore(TracksStore):
         page: Sequence[str],
         now: int,
         *,
-        receipt: OnPage | None,
+        receipt: OnPage,
         before: Sequence[FiledOff],
     ) -> list[FiledOff]:
         """One write of `take_filed_off`, its receipt in it."""
@@ -197,8 +197,7 @@ class RemovalsStore(TracksStore):
                 # what somebody may see. In the same transaction, as every filing does.
                 told = await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
                 announce(told | EVERY_ADMIN, About.LIBRARY)
-                if receipt is not None:
-                    await receipt(connection, [*before, *taken], taken)
+                await receipt(connection, [*before, *taken], taken)
         return taken
 
     async def put_filed_back(self, person_id: str, rows: Sequence[FiledOff]) -> list[str]:

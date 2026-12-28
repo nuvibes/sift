@@ -186,16 +186,20 @@ async def test_a_group_named_whole_since_the_last_kept_is_dropped_before_its_fac
 
 async def _fresh_people(service: FaceService, viewer: Viewer) -> list[tuple[str, int]]:
     """Who has a proposal this viewer may act on, and how many, read from every proposal."""
-    tracks = await service._store.proposed(most=1_000_000)
-    shown = await service._shown_of(viewer, [track.asset_id for track in tracks])
-    names = await service._names_of(viewer, tracks)
+    rows = await service._store._db.fetch_all(
+        "SELECT asset_id, person_id FROM face_tracks"
+        " WHERE person_id IS NOT NULL AND attribution = 'suggested'"
+        " ORDER BY confidence IS NULL, confidence DESC, id DESC",
+        (),
+    )
+    proposals = [(str(row["asset_id"]), str(row["person_id"])) for row in rows]
+    shown = await service._shown_of(viewer, [asset_id for asset_id, _person in proposals])
+    names = await service._names_for(viewer, [person_id for _asset, person_id in proposals])
     counted: dict[str, int] = {}
-    for track in tracks:
-        if track.asset_id not in shown or shown[track.asset_id]:
+    for asset_id, person_id in proposals:
+        if asset_id not in shown or shown[asset_id] or names.get(person_id) is None:
             continue
-        if track.person_id is None or names.get(track.person_id) is None:
-            continue
-        counted[track.person_id] = counted.get(track.person_id, 0) + 1
+        counted[person_id] = counted.get(person_id, 0) + 1
     return list(counted.items())
 
 

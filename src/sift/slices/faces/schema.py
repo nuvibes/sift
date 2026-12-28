@@ -380,7 +380,8 @@ _PERSON_RECENT_INDEX = (
     " ON face_tracks(person_id, attributed_at, id) WHERE person_id IS NOT NULL"
 )
 
-# The proposals, surest first, in `Store.proposed`'s own order, so a page is read without a sort.
+# The proposals of everybody, surest first. Each person's own are read by
+# `ix_face_tracks_person_suggested`.
 _SUGGESTED_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_face_tracks_suggested"
     " ON face_tracks(confidence IS NULL, confidence DESC, id DESC)"
