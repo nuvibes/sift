@@ -11,6 +11,7 @@
 	import * as facts from '$lib/library/facts';
 	import Icon from '$lib/components/Icon.svelte';
 	import { thumbUrl } from '$lib/entity/art';
+	import { copiesSaid } from '$lib/entity/entity-counts';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import BatchRename from '$lib/organize/BatchRename.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
@@ -522,7 +523,7 @@
 		if (said.job_id) {
 			// Nothing has gone yet: the tree and the walls follow as the task goes.
 			toasts.show(
-				`Deleting ${folder.name} and the ${said.files.toLocaleString()} files in it. Activity shows the task.`,
+				`Deleting ${folder.name} and the ${copiesSaid(said.files, said.copies)} in it. Activity shows the task.`,
 				{ tone: 'info' }
 			);
 			return;
@@ -530,14 +531,14 @@
 		if (said.left_behind) {
 			// A partial run said out loud: the directory stays for what Sift does not index.
 			toasts.show(
-				`Deleted ${said.files === 1 ? 'one file' : `${said.files.toLocaleString()} files`} from ${folder.name}. The folder is still on your disk because it holds something Sift doesn't index.`,
+				`Deleted ${said.files === 1 && said.copies <= 1 ? 'one file' : copiesSaid(said.files, said.copies)} from ${folder.name}. The folder is still on your disk because it holds something Sift doesn't index.`,
 				{ tone: 'info' }
 			);
 		} else {
 			toasts.show(
-				said.files === 1
+				said.files === 1 && said.copies <= 1
 					? `Deleted ${folder.name} and the one file in it`
-					: `Deleted ${folder.name} and the ${said.files.toLocaleString()} files in it`,
+					: `Deleted ${folder.name} and the ${copiesSaid(said.files, said.copies)} in it`,
 				{ tone: 'success' }
 			);
 		}
@@ -832,7 +833,7 @@
 	title="Delete {deleting?.name ?? 'this folder'}?"
 	consequence={deletingCount?.copies_on_disk == null
 		? "This deletes the folder and every file Sift has indexed inside it from your disk. Nothing goes to the Recycle Bin, so you can't get the files back."
-		: `This deletes ${countOf(deletingCount.copies_on_disk, 'file')} and ${countOf(deletingCount.folder_count, 'folder')} from your disk. Nothing goes to the Recycle Bin, so you can't get the files back.`}
+		: `This deletes ${copiesSaid(Math.min(deletingCount.file_count ?? deletingCount.copies_on_disk, deletingCount.copies_on_disk), deletingCount.copies_on_disk)}${deletingCount.folder_count ? ` and ${countOf(deletingCount.folder_count, 'folder')}` : ''} from your disk. Nothing goes to the Recycle Bin, so you can't get the files back.`}
 	confirmLabel="Delete"
 	onconfirm={() => {
 		const folder = deleting;

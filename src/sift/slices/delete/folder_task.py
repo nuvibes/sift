@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from sift.kernel.access import Repository, Viewer
-from sift.kernel.access.job_lines import MOST_KEPT, SAID, Counted, Kept, Run, kept, plain
+from sift.kernel.access.job_lines import MOST_KEPT, SAID, Kept, Run, kept, plain
 from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
     JobCanceled,
@@ -84,14 +84,17 @@ async def start(
             and _covers(job.payload["files"], files)
         ):
             return job.id
+    copies = {asset_id: len(there) for asset_id, there in files.items()}
     title: list[Run] = [
         "Delete ",
         Kept("folder", folder_id, "a folder", tuple(sorted(files)[:_NAMED_BY])),
-        Counted(
+        *said_of(
             len(files),
+            sum(copies.values()),
             " and the {n} file inside",
             " and the {n} files inside",
-            await deleter.held_among(list(files)),
+            held=await deleter.held_among(list(files)),
+            held_copies=await held_copies(copies, deleter),
         ),
     ]
     return await queue.enqueue(

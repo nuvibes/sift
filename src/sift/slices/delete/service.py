@@ -629,6 +629,7 @@ class Deleter:
                 log.info("delete.folder_stopped", folder_id=folder_id, reached=reached)
                 return FolderCleared(
                     files=sum(len(copies[one]) for one in went),
+                    assets=len(went),
                     directories=0,
                     left_behind=True,
                     left=tuple(files[reached:]),
@@ -644,6 +645,7 @@ class Deleter:
             await self._record_folder_deleted(actor, folder, ended)
         cleared = FolderCleared(
             files=sum(len(copies[one]) for one in went),
+            assets=len(went),
             directories=removed,
             left_behind=removed < len(directories),
             kept=kept,

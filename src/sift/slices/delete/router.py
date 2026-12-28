@@ -295,8 +295,10 @@ class FolderDeleted(Wire):
     """What deleting a folder did, or the task it was handed to; `left_behind` when files Sift never
     indexed keep it on disk."""
 
-    #: Copies, not files: a file also in another folder stays known.
+    #: The files whose copies in the folder went, one also in another folder among them, and how many
+    #: copies that was.
     files: int
+    copies: int
     directories: int
     left_behind: bool
     #: The task deleting a large folder, with nothing done yet and `files` still to go; None when
@@ -323,13 +325,20 @@ async def delete_folder(
                 queue, folder_id, files=files, inside=under, deleter=deleter, actor=viewer
             )
             log.info("delete.folder_handed_to_task", files=len(files))
-            return FolderDeleted(files=len(files), directories=0, left_behind=False, job_id=job_id)
+            return FolderDeleted(
+                files=len(files),
+                copies=sum(len(copies) for copies in files.values()),
+                directories=0,
+                left_behind=False,
+                job_id=job_id,
+            )
         cleared = await deleter.remove_folder(folder_id, actor=viewer)
     except DeleteRefused as refused:
         raise _refusal(refused) from refused
     await forgets.forget_gone("folder", folder_id, name=None, by=viewer, also=under)
     return FolderDeleted(
-        files=cleared.files,
+        files=cleared.assets,
+        copies=cleared.files,
         directories=cleared.directories,
         left_behind=cleared.left_behind,
     )

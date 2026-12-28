@@ -258,7 +258,7 @@ describe('deleting a folder', () => {
 		const sent = serving({
 			'GET /library/folders/inner-1/properties': () =>
 				json({ file_count: 12, copies_on_disk: 12, folder_count: 2, size_bytes: 2048 }),
-			'DELETE /folders/inner-1': () => json({ files: 12, left_behind: false })
+			'DELETE /folders/inner-1': () => json({ files: 12, copies: 12, left_behind: false })
 		});
 		await open();
 
@@ -278,7 +278,7 @@ describe('deleting a folder', () => {
 	});
 
 	it('says the one file in it', async () => {
-		serving({ 'DELETE /folders/inner-1': () => json({ files: 1, left_behind: false }) });
+		serving({ 'DELETE /folders/inner-1': () => json({ files: 1, copies: 1, left_behind: false }) });
 		await open();
 
 		await pressInMenuOf('Holidays', 'Delete');
@@ -289,7 +289,7 @@ describe('deleting a folder', () => {
 	});
 
 	it('says the folder stays on the disk when it holds what Sift does not index', async () => {
-		serving({ 'DELETE /folders/inner-1': () => json({ files: 3, left_behind: true }) });
+		serving({ 'DELETE /folders/inner-1': () => json({ files: 3, copies: 3, left_behind: true }) });
 		await open();
 
 		await pressInMenuOf('Holidays', 'Delete');
@@ -304,7 +304,7 @@ describe('deleting a folder', () => {
 	it('says a large folder is being deleted, and where the task is', async () => {
 		serving({
 			'DELETE /folders/inner-1': () =>
-				json({ files: 6000, directories: 0, left_behind: false, job_id: 'task-1' })
+				json({ files: 6000, copies: 6000, directories: 0, left_behind: false, job_id: 'task-1' })
 		});
 		await open();
 
@@ -316,6 +316,39 @@ describe('deleting a folder', () => {
 			'Deleting Holidays and the 6,000 files in it. Activity shows the task.'
 		);
 		expect(said()).not.toContain('Deleted Holidays');
+	});
+
+	it('counts the copies where a file in it is stored more than once, asked and answered', async () => {
+		let answer: object = { files: 2, copies: 3, directories: 1, left_behind: false };
+		serving({
+			'GET /library/folders/inner-1/properties': () =>
+				json({ file_count: 2, copies_on_disk: 3, folder_count: 0, size_bytes: 2048 }),
+			'DELETE /folders/inner-1': () => json(answer)
+		});
+		await open();
+		const press = async () => {
+			await pressInMenuOf('Holidays', 'Delete');
+			await vi.waitFor(() =>
+				expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+					'This deletes 3 copies of 2 files from your disk.'
+				)
+			);
+			dialogButton('Delete').click();
+			await settle();
+		};
+
+		await press();
+		expect(said()).toContain('Deleted Holidays and the 3 copies of 2 files in it');
+		answer = { ...answer, left_behind: true };
+		await press();
+		expect(said()).toContain(
+			"Deleted 3 copies of 2 files from Holidays. The folder is still on your disk because it holds something Sift doesn't index."
+		);
+		answer = { ...answer, job_id: 'task-1' };
+		await press();
+		expect(said()).toContain(
+			'Deleting Holidays and the 3 copies of 2 files in it. Activity shows the task.'
+		);
 	});
 
 	it("says the server's refusal", async () => {

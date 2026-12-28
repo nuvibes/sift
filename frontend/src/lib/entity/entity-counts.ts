@@ -13,6 +13,12 @@ export function filesSaid(count: number): string {
 	return `${counted(count)} ${count === 1 ? 'file' : 'files'}`;
 }
 
+/** How many files, and of how many copies where one is stored more than once: "4 copies of 2
+ * files". */
+export function copiesSaid(count: number, copies: number): string {
+	return copies > count ? `${counted(copies)} copies of ${filesSaid(count)}` : filesSaid(count);
+}
+
 /** These files as a delete names them, led by their copies on the disk where one is stored more
  * than once, since every copy goes with its file: "all 4 copies of 2 files". */
 export function withCopies(files: string, count: number, copies: number): string {

@@ -9986,6 +9986,10 @@
       "FolderDeleted": {
         "description": "What deleting a folder did, or the task it was handed to; `left_behind` when files Sift never\nindexed keep it on disk.",
         "properties": {
+          "copies": {
+            "title": "Copies",
+            "type": "integer"
+          },
           "directories": {
             "title": "Directories",
             "type": "integer"
@@ -10012,6 +10016,7 @@
         },
         "required": [
           "files",
+          "copies",
           "directories",
           "left_behind",
           "job_id"

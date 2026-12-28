@@ -381,6 +381,11 @@ async def test_the_row_counts_the_copies_of_a_file_the_folder_held_more_than_onc
         twin = await add_file(managed, f"harbor/{name}", "accepted.jpg", folder_id=folder.id)
     await temp_db.execute(*hidden_row("asset", twin.asset.id, admin.id))
     said = await press(folder, replace(admin, show_hidden=True))
+    assert (said.files, said.copies) == (FILES + 1, FILES + 2)
+    asked = await _row(job_queue, said.job_id)
+    assert asked.payload["title"] == (
+        f"Delete a folder and the {FILES + 2} copies of {FILES + 1} files inside"
+    )
     for name in ("a.gif", "b.gif", "c.gif"):
         await add_file(managed, f"harbor/{name}", "accepted.gif", folder_id=folder.id)
 
@@ -743,6 +748,7 @@ async def test_twenty_files_are_deleted_while_the_press_waits_and_one_more_is_a_
         return
     assert said.model_dump() == {
         "files": count,
+        "copies": count,
         "directories": 1,
         "left_behind": False,
         "job_id": None,

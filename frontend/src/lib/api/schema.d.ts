@@ -16645,6 +16645,8 @@ export interface components {
          *     indexed keep it on disk.
          */
         FolderDeleted: {
+            /** Copies */
+            copies: number;
             /** Directories */
             directories: number;
             /** Files */

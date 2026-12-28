@@ -21,6 +21,8 @@ class FolderCleared:
     #: Directories removed from the disk, the folder itself included.
     directories: int
     left_behind: bool
+    #: The files those were copies of.
+    assets: int = 0
     #: The files not reached, where the caller stopped the delete between pages, by id.
     left: tuple[str, ...] = ()
     #: What kept each file the disk did not let go, by the file's id.
