@@ -32,8 +32,8 @@ function draw(anchor: HTMLElement | null = null) {
 	return { card, onaction, onclose };
 }
 
-it('is a polite status named by its one sentence, with one action and Not now', () => {
-	const { card } = draw();
+it('beside a control it is a polite status named by its one sentence, with one action and Not now', () => {
+	const { card } = draw(document.body.appendChild(document.createElement('button')));
 	expect(card.getAttribute('aria-live')).toBe('polite');
 	expect(document.getElementById(card.getAttribute('aria-labelledby') ?? '')?.textContent).toBe(
 		"A swap goes through a tunnel, and you haven't added a tunnel yet."
@@ -42,10 +42,14 @@ it('is a polite status named by its one sentence, with one action and Not now', 
 	expect(presses).toEqual(['Not now', 'Open Sites and Tunnels settings']);
 });
 
-it('sits in the corner with no arrow when it points at nothing', () => {
+it('is a line of the page itself when it points at nothing, never a card floating over it', () => {
 	const { card } = draw();
-	expect(card.classList.contains('cornered')).toBe(true);
-	expect(card.dataset.tipSide).toBeUndefined();
+	expect(document.querySelector('.card')).toBeNull();
+	expect(card.classList.contains('banner')).toBe(true);
+	expect(card.textContent).toContain('Needs a tunnel');
+	expect(card.textContent).toContain('A swap goes through a tunnel');
+	const presses = [...card.querySelectorAll('button')].map((one) => one.textContent?.trim());
+	expect(presses).toEqual(['Not now', 'Open Sites and Tunnels settings']);
 });
 
 it('points at its control from a side when it has one', () => {

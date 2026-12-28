@@ -2,6 +2,7 @@
 import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
+import { rewrite } from './routes';
 
 const toggle = (page: Page) => page.getByRole('button', { name: /the sidebar/ });
 
@@ -545,3 +546,104 @@ test('and pressing the crossed-out eye opens Hidden rather than Sharing', async 
 	await expect(page.locator('.share-sheet')).toHaveCount(0);
 	await expect(page).not.toHaveURL(/\/asset\//);
 });
+
+const FACE = {
+	track_id: 't1',
+	asset_id: 'a1',
+	attribution: 'suggested',
+	confidence: 0.6,
+	started_ms: 0,
+	ended_ms: 1000,
+	is_reference: false,
+	locked: false,
+	person_id: 'idp1',
+	person_name: 'Wren Halloway',
+	pile_id: null,
+	pile_status: null,
+	teachable: true
+};
+
+/** Every control on the page a notice shares a pixel with, by its words: a control's box as far as
+ * the boxes it scrolls in let it be seen and pressed. */
+async function underTheNotice(page: Page): Promise<string[]> {
+	return page
+		.getByRole('status')
+		.filter({ hasText: 'New models' })
+		.evaluate((notice) => {
+			const its = notice.getBoundingClientRect();
+			const reach = (one: Element) => {
+				const { left, right, top, bottom } = one.getBoundingClientRect();
+				const seen = { left, right, top, bottom };
+				for (let at = one.parentElement; at; at = at.parentElement) {
+					if (getComputedStyle(at).overflowY === 'visible') continue;
+					const clip = at.getBoundingClientRect();
+					seen.left = Math.max(seen.left, clip.left);
+					seen.right = Math.min(seen.right, clip.right);
+					seen.top = Math.max(seen.top, clip.top);
+					seen.bottom = Math.min(seen.bottom, clip.bottom);
+				}
+				return seen;
+			};
+			const pressed = 'a[href], button, input, [role="button"], [role="combobox"]';
+			return [...document.querySelectorAll<HTMLElement>(pressed)]
+				.filter((one) => !notice.contains(one) && one.checkVisibility({ visibilityProperty: true }))
+				.filter((one) => {
+					const box = reach(one);
+					return (
+						box.right > box.left &&
+						box.bottom > box.top &&
+						box.left < its.right &&
+						box.right > its.left &&
+						box.top < its.bottom &&
+						box.bottom > its.top
+					);
+				})
+				.map((one) => one.getAttribute('aria-label') ?? one.textContent!.trim());
+		});
+}
+
+for (const size of [
+	{ width: 2286, height: 1200 },
+	{ width: 420, height: 900 }
+]) {
+	test(`a notice stands on no control of the page at ${size.width}`, async ({ page }) => {
+		await page.setViewportSize(size);
+		/* A model of its own each run: the mark that one was seen is kept by the server. */
+		const target = `e2e-${size.width}-${Date.now()}`;
+		await page.route('**/api/semantic/status', (route) =>
+			rewrite<{ switch: unknown }>(route, (status) => {
+				status.switch = { target, under_way: false };
+			})
+		);
+		await page.route('**/api/faces/identified/people/*', (route) =>
+			route.fulfill({
+				json: {
+					items: Array.from({ length: 40 }, (_, at) => ({ ...FACE, track_id: `t${at}` })),
+					total: 40,
+					offset: 0,
+					waiting: 40,
+					confirmed: 0,
+					matched: 0,
+					person_name: 'Wren Halloway'
+				}
+			})
+		);
+		await page.route('**/api/faces/*/crop*', (route) => route.fulfill({ status: 404 }));
+
+		await page.goto('/organize/known-people/idp1?show=suggested');
+		const notice = page.getByRole('status').filter({ hasText: 'New models' });
+		await expect(notice).toBeVisible();
+		const tab = page
+			.getByRole('navigation', { name: 'What to show' })
+			.getByRole('link', { name: 'Recognized' });
+		await expect(tab).toBeVisible();
+		await expect(page.getByRole('button', { name: /^Yes/ }).first()).toBeVisible();
+
+		await expect.poll(() => underTheNotice(page)).toEqual([]);
+		await tab.click();
+		await expect(page).toHaveURL(/show=named$/);
+		await expect(notice).toBeVisible();
+		await notice.getByRole('button', { name: 'Not now' }).click();
+		await expect(notice).toHaveCount(0);
+	});
+}

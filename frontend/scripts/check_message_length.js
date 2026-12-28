@@ -36,6 +36,8 @@ export const ASSEMBLED = {
 		'the reason is one sentence handed in by each panel, or nothing',
 	'lib/components/common/PickDialog.svelte  Modal description={subject}':
 		'the name of what is being picked for, handed in by the caller',
+	'lib/components/common/Notice.svelte  ShellBanner children':
+		"the notice's one or two sentences, handed in by what offers it",
 	'lib/components/entity/EntityGrid.svelte  Empty children':
 		"the wall's empty sentence, handed in by each wall",
 	'lib/components/entity/EntityHistory.svelte  Empty children':

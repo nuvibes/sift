@@ -39,8 +39,6 @@
 
 <style>
 	.banner {
-		/* The shell's own row, taking no height when no banner renders. */
-		grid-area: banner;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;

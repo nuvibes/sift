@@ -5,8 +5,8 @@
 		name: 'Notice',
 		category: 'surface',
 		role: 'something new after an update, or why a thing is off: one sentence and one action, shown once per User',
-		basis: 'composes:TipCard,Button',
-		states: ['new', 'off', 'in the corner', 'beside a control']
+		basis: 'composes:ShellBanner,TipCard,Button',
+		states: ['new', 'off', 'across the top', 'beside a control']
 	} satisfies DesignEntry;
 
 	/** What the small word over the sentence says: new, or something is off. */
@@ -14,12 +14,16 @@
 </script>
 
 <script lang="ts">
-	/* WHY NOT BITS-UI: it is drawn on TipCard, which says why.
+	/* WHY NOT BITS-UI: it is drawn on ShellBanner and TipCard, which say why.
+	 *
+	 * Pointing at nothing, it is a line of the page's own, over the screen: a card floating in a
+	 * corner stands on whatever that screen keeps there, and takes its presses.
 	 *
 	 * A status region read once when it appears, never on a later render; Escape and Not now close
 	 * it for good, the action closes it and goes where the thing is settled.
 	 */
 	import Button from './Button.svelte';
+	import ShellBanner from './ShellBanner.svelte';
 	import TipCard from './TipCard.svelte';
 	import { givePressSize } from './press-size';
 	import type { TipSide } from './tip-place';
@@ -63,19 +67,30 @@
 
 <svelte:window {onkeydown} />
 
-<TipCard {anchor} {placement} role="status" kind="notice" labelledby={id}>
-	<span class="badge" data-tone={tone}>{badge}</span>
-	<p {id}>{sentence}</p>
+{#snippet presses()}
 	<div class="foot">
 		<Button tone="quiet" onclick={onclose}>Not now</Button>
 		<Button tone="primary" onclick={onaction}>{action}</Button>
 	</div>
-</TipCard>
+{/snippet}
+
+{#if anchor}
+	<TipCard {anchor} {placement} role="status" kind="notice" labelledby={id}>
+		<span class="badge over" data-tone={tone}>{badge}</span>
+		<p {id}>{sentence}</p>
+		{@render presses()}
+	</TipCard>
+{:else}
+	<ShellBanner testId="notice" wraps action={presses}>
+		<span class="badge" data-tone={tone}>{badge}</span>
+		{sentence}
+	</ShellBanner>
+{/if}
 
 <style>
 	.badge {
 		display: inline-block;
-		margin-block-end: var(--space-2);
+		margin-inline-end: var(--space-2);
 		padding: var(--space-1) var(--space-2);
 		border-radius: var(--radius-full);
 		font: var(--text-micro);
@@ -83,6 +98,12 @@
 		text-transform: uppercase;
 		color: var(--sift-accent-text);
 		background: color-mix(in srgb, var(--sift-accent) 22%, transparent);
+	}
+
+	/* On the card, over the sentence rather than before it. */
+	.badge.over {
+		margin-inline-end: 0;
+		margin-block-end: var(--space-2);
 	}
 
 	.badge[data-tone='off'] {
@@ -96,7 +117,10 @@
 
 	.foot {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: center;
+		/* At the line's end, and at the end of its own line once it wraps. */
+		margin-inline-start: auto;
 		gap: var(--space-2);
 	}
 </style>

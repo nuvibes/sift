@@ -580,13 +580,17 @@
 				<div class="screenbar" class:sent={stage.filling && stage.barHidden}>
 					<FilterBar />
 				</div>
-				<DamagedLibraryBanner />
-				<StaleBuildBanner />
-				<UnlockBanner />
-				<UpdateBanner />
-				<NoticeHost />
-				<GuideHost />
-				<SigningReminder />
+				<!-- One under another in a row of their own, so none stands on a control of the screen or
+				     of another; no height while there is nothing to say. -->
+				<div class="banners">
+					<DamagedLibraryBanner />
+					<StaleBuildBanner />
+					<UnlockBanner />
+					<UpdateBanner />
+					<NoticeHost />
+					<GuideHost />
+					<SigningReminder />
+				</div>
 				<!-- The shell's own scroll, for the screens that do NOT lay themselves out, through the
 				     region the rest of the app uses. -->
 				<main class:full-bleed={fullBleed}>
@@ -753,6 +757,13 @@
 		display: flex;
 		flex-direction: column;
 		min-inline-size: 0;
+	}
+
+	.banners {
+		grid-area: banner;
+		min-inline-size: 0;
+		/* Clear of a drawer standing beside the page, as the screen under them is. */
+		padding-inline-end: var(--drawer-beside, 0px);
 	}
 
 	/* The shell's own scroll, for the screens that do NOT lay themselves out: one `1fr` row so

@@ -4,7 +4,7 @@
 	export const design = {
 		name: 'TipCard',
 		category: 'surface',
-		role: 'the floating card a Guide step and a Notice stand in: beside the control it points at, its arrow on the facing edge, or in the corner below the bar when it points at nothing',
+		role: 'the floating card a Guide step and a Notice with a control to point at stand in: beside that control, its arrow on the facing edge; a step pointing at nothing is in the corner below the bar',
 		basis: 'own',
 		states: ['beside a control', 'in the corner', 'flipped at an edge']
 	} satisfies DesignEntry;

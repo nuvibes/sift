@@ -108,13 +108,13 @@ describe('a Site waiting for Cookies', () => {
 	it('waits while a dialog is open, and is told once the dialog closes', async () => {
 		waiting = ['Sunhollow'];
 		await draw();
-		expect(document.querySelector('.card.notice')).not.toBeNull();
+		expect(document.querySelector('[data-testid="notice"]')).not.toBeNull();
 		const close = dialogs.opened(document.createElement('div'));
 		flushSync();
-		expect(document.querySelector('.card.notice')).toBeNull();
+		expect(document.querySelector('[data-testid="notice"]')).toBeNull();
 		close();
 		flushSync();
-		expect(document.querySelector('.card.notice')).not.toBeNull();
+		expect(document.querySelector('[data-testid="notice"]')).not.toBeNull();
 		expect(mocks.markSeen).not.toHaveBeenCalled();
 	});
 
@@ -170,7 +170,7 @@ describe("beside swap mode's drawer", () => {
 			(one) => words(one) === 'Open Sites and Tunnels settings'
 		);
 		expect(presses).toHaveLength(1);
-		expect(document.querySelector('.card.notice')).toBeNull();
+		expect(document.querySelector('[data-testid="notice"]')).toBeNull();
 		void unmount(drawer);
 	});
 
@@ -179,11 +179,11 @@ describe("beside swap mode's drawer", () => {
 		swapMode.enter();
 		await draw();
 		expect(notices.showing).not.toBeNull();
-		expect(document.querySelector('.card.notice')).toBeNull();
+		expect(document.querySelector('[data-testid="notice"]')).toBeNull();
 		expect(mocks.markSeen).not.toHaveBeenCalled();
 		swapMode.leave();
 		flushSync();
-		expect(document.querySelector('.card.notice')).not.toBeNull();
+		expect(document.querySelector('[data-testid="notice"]')).not.toBeNull();
 	});
 });
 
