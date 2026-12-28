@@ -202,7 +202,7 @@ async def test_a_delete_handed_back_at_a_stop_keeps_what_its_first_stretch_count
 
     monkeypatch.setattr(JobContext, "keep", keep)
     monkeypatch.setattr(JobContext, "set_note", note)
-    monkeypatch.setattr(JobContext, "report_progress", lambda self, done: _nothing())
+    monkeypatch.setattr(JobContext, "report_progress", lambda self, done, note=None: _nothing())
     monkeypatch.setattr(JobContext, "stopping", lambda self: None)
     await task.delete_files(second, deleter=deleter, access=access)
     assert (await _read(temp_db, access, admin, kept))[:2] == (

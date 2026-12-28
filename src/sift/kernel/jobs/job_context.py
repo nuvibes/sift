@@ -195,8 +195,10 @@ class JobContext:
         """How many files this job finished, less what it handed on to its own family."""
         return max(0, self.units - self._handed_on)
 
-    async def report_progress(self, fraction: float) -> None:
-        """Report progress from a loop, writing at most once per interval and for the last step."""
+    async def report_progress(self, fraction: float, note: str | None = None) -> None:
+        """Report progress from a loop, writing at most once per interval and for the last step.
+        `note` is the count the row says beside its bar: both go in one write, so neither is ahead
+        of the other."""
         now = time.monotonic()
         if fraction < 1.0 and now - self._progress_written < PROGRESS_INTERVAL_SECONDS:
             return
@@ -205,7 +207,11 @@ class JobContext:
         if fraction >= 1.0 and self._progress_done:
             return
         self._progress_written, self._progress_done = now, fraction >= 1.0
-        await self.set_progress(fraction)
+        if note is None:
+            await self.set_progress(fraction)
+            return
+        self.noted = note
+        await self.queue.set_progress(self.job.id, self.worker_id, fraction, note=note)
 
     async def set_note(self, note: str) -> None:
         """Say what this job did in a sentence, such as finding nothing to do."""

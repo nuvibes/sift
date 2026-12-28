@@ -21,9 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import math
 import os
-import time
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -121,9 +119,6 @@ _SO_FAR: Final = "so_far.json"
 
 #: The row's title for a reader whose Hidden held every file of it.
 _NAME: Final = "Deleting files"
-
-#: How often the count beside the bar is written while files go.
-SAY_EVERY_SECONDS: Final = 2.0
 
 
 async def start(
@@ -313,15 +308,12 @@ class SoFar:
     total: int
     mode: Mode
     hidden: bool
-    _said_at: float = field(default=-math.inf, repr=False)
 
     async def say(self, gone: int) -> None:
-        now = time.monotonic()
-        if self.hidden or now - self._said_at < SAY_EVERY_SECONDS:
-            return
-        self._said_at = now
+        """How many went, on the bar and in the words, by one number."""
         did, where = ("Deleted", "from disk") if self.mode == "disk" else ("Removed", "from Sift")
-        await self.context.set_note(f"{did} {gone:,} of {files(self.total)} {where}.")
+        said = None if self.hidden else f"{did} {gone:,} of {files(self.total)} {where}."
+        await self.context.report_progress(min(1.0, gone / max(self.total, 1)), said)
 
 
 def failed_of(removal: Removal, held: Held | None = None) -> list[Run] | None:
@@ -514,7 +506,6 @@ async def _stretch(
     # Checked again now, as when it was pressed: a file hidden since is counted out, and one no
     # longer there at all was finished by an earlier stretch.
     standing = await deleter.standing_of(asset_ids, actor=actor, tally=tally)
-    done_before = total - len(standing)
 
     async def write_down(page: Sequence[str]) -> None:
         nonlocal held, counted_ended
@@ -544,7 +535,6 @@ async def _stretch(
     async def progress(reached: int) -> bool:
         going = going_on()
         await write_down(standing[reached : reached + PAGE_FILES] if going else [])
-        await context.report_progress(min(1.0, (done_before + reached) / max(total, 1)))
         await counting.say(tally.removed)
         return going and going_on()
 

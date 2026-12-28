@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 import shutil
 import threading
 from collections.abc import Callable
@@ -35,9 +36,10 @@ from sift.kernel.jobs import (
     SystemCapabilities,
     WorkerPool,
     Workspaces,
+    job_context,
 )
 from sift.kernel.tests.test_history_deletes import _line
-from sift.slices.delete import folder_task, service, task
+from sift.slices.delete import folder_task, service
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.task import MOST_WHILE_WAITING
 from sift.slices.delete.tests import test_a_large_folder_deleted as handed
@@ -567,7 +569,7 @@ async def test_a_press_for_what_is_left_starts_no_second_task(
     context = await claimed()
     again: list[Any] = []
 
-    async def reported(_self: JobContext, _fraction: float) -> None:
+    async def reported(_self: JobContext, _fraction: float, _note: str | None = None) -> None:
         if not again:
             again.append(await press(folder, admin))
 
@@ -815,16 +817,27 @@ async def test_a_folder_that_was_in_hidden_is_not_named_while_hidden_is_locked(
 
 @pytest.fixture
 def notes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Every note a task writes on its row, in order, each count written as soon as it moves."""
+    """Every note a task writes on its row, in order, each count written as soon as it moves and
+    with the bar at the same number."""
     said: list[str] = []
-    real = JobContext.set_note
+    note_only, with_bar = JobContext.set_note, JobQueue.set_progress
 
     async def noted(self: JobContext, note: str) -> None:
         said.append(note)
-        await real(self, note)
+        await note_only(self, note)
+
+    async def moved(
+        self: JobQueue, job_id: str, worker_id: str, fraction: float, *, note: str | None = None
+    ) -> bool:
+        if note is not None:
+            gone, of = (int(one.replace(",", "")) for one in re.findall(r"[\d,]+", note))
+            assert fraction == pytest.approx(gone / of)
+            said.append(note)
+        return await with_bar(self, job_id, worker_id, fraction, note=note)
 
     monkeypatch.setattr(JobContext, "set_note", noted)
-    monkeypatch.setattr(task, "SAY_EVERY_SECONDS", 0.0)
+    monkeypatch.setattr(JobQueue, "set_progress", moved)
+    monkeypatch.setattr(job_context, "PROGRESS_INTERVAL_SECONDS", 0.0)
     return said
 
 
@@ -856,13 +869,15 @@ async def test_the_count_is_written_at_most_once_in_a_while(
     notes: list[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(task, "SAY_EVERY_SECONDS", 3_600.0)
+    monkeypatch.setattr(job_context, "PROGRESS_INTERVAL_SECONDS", 3_600.0)
     await press(filed[0], admin)
 
     await run(await claimed())
 
     assert notes == [
         f"Deleted {PAGE_FILES} of {FILES} files from disk.",
+        # The last step is always written.
+        f"Deleted {FILES} of {FILES} files from disk.",
         f"Deleted {FILES} files from disk.",
     ]
 

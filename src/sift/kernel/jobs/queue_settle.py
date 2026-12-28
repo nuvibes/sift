@@ -227,7 +227,7 @@ _HEARTBEAT = (
 )
 
 _SET_PROGRESS = (
-    "UPDATE jobs SET progress = ?, updated_at = ? "
+    "UPDATE jobs SET progress = ?, note = COALESCE(?, note), updated_at = ? "
     "WHERE id = ? AND state = 'running' AND claimed_by = ? RETURNING id"
 )
 
@@ -650,11 +650,17 @@ class Settling(HandOffs):
         """Whether the job is still this worker's. `beat` above, for a caller that only asks that."""
         return await self.beat(job_id, worker_id) is not None
 
-    async def set_progress(self, job_id: str, worker_id: str, fraction: float) -> bool:
-        """Record how far along a job is, as a fraction between 0 and 1."""
+    async def set_progress(
+        self, job_id: str, worker_id: str, fraction: float, *, note: str | None = None
+    ) -> bool:
+        """Record how far along a job is, as a fraction between 0 and 1, and the sentence that says
+        the same where there is one."""
         value = min(1.0, max(0.0, fraction))
+        said = None if note is None else _for_the_record(note)
         async with self._writing() as connection:
-            rows = await _fetch(connection, _SET_PROGRESS, (value, self._now(), job_id, worker_id))
+            rows = await _fetch(
+                connection, _SET_PROGRESS, (value, said, self._now(), job_id, worker_id)
+            )
         return bool(rows)
 
     async def set_units(self, job_id: str, worker_id: str, units: int) -> bool:

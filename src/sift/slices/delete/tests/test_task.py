@@ -25,6 +25,7 @@ from sift.kernel.jobs import (
     JobFailedPermanently,
     JobQueue,
     SystemCapabilities,
+    job_context,
 )
 from sift.kernel.jobs.workspaces import Workspaces
 from sift.slices.delete import gone, service, task
@@ -416,20 +417,22 @@ async def test_the_row_counts_the_files_that_went_while_the_task_runs(
     managed: Library,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    said: list[str] = []
-    real = JobContext.set_note
+    said: list[tuple[str | None, float]] = []
+    real = JobQueue.set_progress
 
-    async def noted(self: JobContext, note: str) -> None:
-        said.append(note)
-        await real(self, note)
+    async def moved(
+        self: JobQueue, job_id: str, worker_id: str, fraction: float, *, note: str | None = None
+    ) -> bool:
+        said.append((note, fraction))
+        return await real(self, job_id, worker_id, fraction, note=note)
 
-    monkeypatch.setattr(JobContext, "set_note", noted)
-    monkeypatch.setattr(task, "SAY_EVERY_SECONDS", 0.0)
+    monkeypatch.setattr(JobQueue, "set_progress", moved)
+    monkeypatch.setattr(job_context, "PROGRESS_INTERVAL_SECONDS", 0.0)
     context = await context_of(await _many(content_store, managed, 40), mode)
 
     await _run(context, deleter, access)
 
-    assert said[:-1] == [count.format(n=PAGE_FILES), count.format(n=40)]
+    assert said == [(count.format(n=PAGE_FILES), PAGE_FILES / 40), (count.format(n=40), 1.0)]
 
 
 async def _stored_twice(library: Library, content: ContentStore) -> list[str]:

@@ -255,9 +255,8 @@ async def _stretch(
         count.page = page
         await count.write()
 
-    async def progress(reached: int, gone: list[str]) -> bool:
+    async def progress(_reached: int, gone: list[str]) -> bool:
         await _counted(count, _copies_of(gone, files), deleter)
-        await context.report_progress(min(1.0, (before + reached) / most))
         await counting.say(count.deleted)
         return context.stopping() is None and not called_off.is_set()
 
