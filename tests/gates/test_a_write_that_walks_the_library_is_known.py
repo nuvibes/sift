@@ -60,9 +60,6 @@ KNOWN: Mapping[str, str] = {
     "slices.faces.forget_all.TABLES delete:face_rejections": _A_BATCH,
     "slices.faces.forget_all.TABLES delete:face_scans": _A_BATCH,
     "slices.faces.forget_all.TABLES delete:face_tracks": _A_BATCH,
-    "slices.faces.store_tracks.forget_attribution_without_a_person update:face_tracks": (
-        "every face once after a person is deleted: no index holds the few it is looking for"
-    ),
 }
 
 

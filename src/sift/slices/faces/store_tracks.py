@@ -187,6 +187,20 @@ _FACE_BANDS = splice(
 )
 
 
+#: A page of the faces whose person was deleted, read from `ix_face_tracks_asset` alone: it holds every
+#: column asked, so no face's own row is fetched.
+_LEFT_BY_A_DELETED_PERSON = (
+    "SELECT id FROM face_tracks WHERE person_id IS NULL AND attribution IS NOT NULL LIMIT ?"
+)
+
+#: Asked again as it is written: one of them may have been named since the look.
+_LET_GO_OF_NOBODY = (
+    "UPDATE face_tracks SET attribution = NULL, confidence = NULL, attributed_at = NULL, "
+    "named_by = NULL WHERE id IN (?*) AND person_id IS NULL AND attribution IS NOT NULL "
+    "RETURNING id"
+)
+
+
 #: The newest few faces of each of several people, in their own page's order: one short range
 #: of `ix_face_tracks_person_recent` per person (`attributed_at DESC` puts a NULL last, so the
 #: index serves the order). `?` twice for the optional narrowing.
@@ -517,18 +531,18 @@ class TracksStore(PicturesStore):
         """Clear the leftovers of an attribution whose person has been deleted. Returns how many.
 
         `face_tracks.person_id` is ON DELETE SET NULL, which leaves a confidence and a state
-        describing a decision about nobody; nothing else clears them.
+        describing a decision about nobody; nothing else clears them. The look is made before
+        any write, so nothing else that saves waits for it.
         """
-        async with self._db.write() as connection:
-            rows = list(
-                await connection.execute_fetchall(
-                    "UPDATE face_tracks SET attribution = NULL, confidence = NULL, "
-                    "attributed_at = NULL, named_by = NULL "
-                    "WHERE person_id IS NULL AND attribution IS NOT NULL RETURNING id",
-                    (),
-                )
-            )
-        return len(rows)
+        cleared, more = 0, True
+        while more:
+            left = await self._db.fetch_all(_LEFT_BY_A_DELETED_PERSON, (MAX_PAGE_SIZE,))
+            more = len(left) == MAX_PAGE_SIZE
+            if left:
+                query, bound = in_clause(_LET_GO_OF_NOBODY, [str(row["id"]) for row in left])
+                async with self._db.write() as connection:
+                    cleared += len(list(await connection.execute_fetchall(query, bound)))
+        return cleared
 
     async def face_bands(self, user_id: str, *, revealed: bool) -> dict[str, dict[str, int]]:
         """Every person with a face this user may see, and how many by how each was named.

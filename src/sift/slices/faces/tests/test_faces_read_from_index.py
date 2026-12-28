@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 
 from sift.kernel.db import Connection, Database, in_clause
-from sift.slices.faces import evidence
+from sift.slices.faces import evidence, store_tracks
 from sift.slices.faces import schema as faces_schema
 
 pytestmark = pytest.mark.anyio
@@ -68,3 +68,18 @@ async def test_a_library_at_version_50_takes_the_wider_indexes(temp_db: Database
     scans = await temp_db.fetch_one(_INDEX, ("ix_face_scans_status",))
     assert tracks is not None and "asset_id, person_id, pile_id, attribution, id" in tracks[0]
     assert scans is not None and "(asset_id, status)" in scans[0]
+
+
+async def test_the_faces_a_deleted_person_leaves_are_found_in_an_index_and_written_by_id(
+    temp_db: Database,
+) -> None:
+    """The look over every face happens before the write, which everything else that saves waits
+    for, and touches only the faces found."""
+    await temp_db.initialize_schema()
+    async with temp_db.write() as connection:
+        looked = await _plan(connection, store_tracks._LEFT_BY_A_DELETED_PERSON, [500])
+        query, bound = in_clause(store_tracks._LET_GO_OF_NOBODY, ["a", "b"])
+        written = await _plan(connection, query, bound)
+    assert any("COVERING INDEX ix_face_tracks_asset" in step for step in looked), looked
+    assert any(step.startswith("SEARCH face_tracks") for step in written), written
+    assert not [step for step in written if step.startswith("SCAN face_tracks")], written

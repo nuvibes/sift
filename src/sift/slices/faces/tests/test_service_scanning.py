@@ -19,6 +19,7 @@ from sift.kernel.sampling import FACE_SAMPLING_VERSION
 from sift.slices.faces import service as service_module
 from sift.slices.faces import (
     service_base,
+    store_tracks,
     tuning,
     weights,
 )
@@ -1597,3 +1598,30 @@ async def test_a_person_deleted_on_an_install_with_recognition_off_is_simply_del
         await service.release_deleted()
 
     await Recognition(service).released()
+
+
+async def test_a_delete_that_left_no_faces_opens_no_write(
+    service: FaceService, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Everything else that saves waits for a write, so there is none where nothing is left over."""
+
+    def refuse() -> None:
+        raise AssertionError("a write was opened for no faces")
+
+    monkeypatch.setattr(temp_db, "write", refuse)
+    assert await service.release_deleted() == 0
+
+
+async def test_more_faces_than_a_page_are_all_let_go(
+    service: FaceService, clip: Ingested, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page a write, until none is left: somebody in thousands of files is let go of whole."""
+    monkeypatch.setattr(store_tracks, "MAX_PAGE_SIZE", 2)
+    for _ in range(5):
+        await temp_db.execute(
+            "INSERT INTO face_tracks (id, asset_id, started_ms, ended_ms, seen_in, quality,"
+            " attribution, created_at) VALUES (?, ?, 0, 0, 1, 1.0, 'matched', 1)",
+            (new_id(), clip.asset.id),
+        )
+    assert await service.release_deleted() == 5
+    assert await service.release_deleted() == 0
