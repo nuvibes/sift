@@ -92,12 +92,12 @@ async def test_a_reader_that_asked_to_go_first_is_admitted_before_the_others() -
     await asyncio.sleep(0)
     first = asyncio.create_task(scan())
     await asyncio.sleep(0)
-    assert lanes.lane_for(Path("/nas/a/x")).urgent_waiting == 1
+    assert lanes.lane_for(Path("/nas/a/x")).waiting == 2
     holder.set()
     await asyncio.gather(holding, waiting, first)
 
     assert order == ["first", "ordinary"]
-    assert lanes.lane_for(Path("/nas/a/x")).urgent_waiting == 0
+    assert lanes.lane_for(Path("/nas/a/x")).waiting == 0
 
 
 async def test_an_ordinary_reader_has_every_fourth_place_while_readers_that_go_first_wait() -> None:
@@ -126,7 +126,7 @@ async def test_an_ordinary_reader_has_every_fourth_place_while_readers_that_go_f
     assert order.index("p1") == 4 and order.index("p2") == 8
     assert order.count("swap") == 8
     lane = lanes.lane_for(Path("/nas/a/x"))
-    assert (lane.active, lane.waiting, lane.urgent_waiting) == (0, 0, 0)
+    assert (lane.active, lane.waiting) == (0, 0)
 
 
 async def test_a_reader_back_for_its_next_block_goes_behind_whoever_was_waiting() -> None:
@@ -184,7 +184,7 @@ async def test_a_reader_given_up_while_waiting_hands_its_turn_on() -> None:
 
     assert given_up.cancelled() and order == ["after"]
     lane = lanes.lane_for(Path("/nas/a/x"))
-    assert (lane.active, lane.waiting, lane.urgent_waiting) == (0, 0, 0)
+    assert (lane.active, lane.waiting) == (0, 0)
 
 
 async def test_a_reader_given_up_before_a_place_is_handed_on_is_passed_over() -> None:
@@ -699,11 +699,11 @@ async def test_a_scan_somebody_asked_for_waits_among_the_readers_that_go_ahead()
 
     asked = asyncio.create_task(lane.take(lanes_module.ASKED))
     await asyncio.sleep(0)
-    assert (lane.waiting, lane.urgent_waiting) == (1, 1)
+    assert (lane.waiting, len(lane._waiters[lanes_module.ASKED])) == (1, 1)
 
     lane.give_back()
     await asked
-    assert (lane.waiting, lane.urgent_waiting) == (0, 0)
+    assert (lane.waiting, len(lane._waiters[lanes_module.ASKED])) == (0, 0)
 
 
 async def test_a_task_asked_ahead_stays_ahead_inside_a_reader_that_goes_first() -> None:

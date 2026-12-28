@@ -175,8 +175,6 @@ class Lane:
     """How many may read together; zero means no cap."""
     active: int = 0
     waiting: int = 0
-    #: How many of those waiting are of a kind above the ordinary.
-    urgent_waiting: int = 0
     waits: int = 0
     """How many reads had to wait at all."""
     worst_wait: float = 0.0
@@ -298,8 +296,6 @@ class Lane:
             self._report = loop.call_later(REPORT_SECONDS, self._say_state)
         self.waiting += 1
         self.waits += 1
-        urgent = rank > ORDINARY
-        self.urgent_waiting += urgent
         try:
             await waiter
         except BaseException:
@@ -313,7 +309,6 @@ class Lane:
             raise
         finally:
             self.waiting -= 1
-            self.urgent_waiting -= urgent
         return time.monotonic() - began
 
     @property
