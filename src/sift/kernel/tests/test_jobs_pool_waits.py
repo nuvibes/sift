@@ -1,15 +1,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The pool's waits: the worker kept for watched work, and a stop on a damaged library."""
+"""The pool's waits: the worker kept for watched work, a stop on a damaged library, and how long a
+failed task waits before it is tried again."""
 
 from __future__ import annotations
 
 import asyncio
+import sys
 from typing import Any
 
 import pytest
 from structlog.testing import capture_logs
 
-from sift.kernel.jobs import JobContext, JobQueue, JobState, WorkerPool, register_handler
+from sift.kernel.jobs import (
+    JobContext,
+    JobQueue,
+    JobState,
+    WorkerPool,
+    register_handler,
+    retrying,
+)
+from sift.kernel.jobs.retrying import backoff
 from sift.kernel.jobs.waking import Waking
 from sift.kernel.tests.jobs_helpers import OTHER_WORKER, Recorder, wait_for_state
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
@@ -96,3 +106,41 @@ async def test_a_pool_stops_when_the_library_was_found_damaged_as_it_ran(
     assert "jobs.pool.stop" in events and "jobs.pool.stop_unwritten" not in events
     row = await job_queue.get(job_id)
     assert row is not None and row.state is JobState.RUNNING, "as it was left"
+
+
+def test_a_failure_is_classified_before_its_retry_is_spent() -> None:
+    """The same second finds the same disk, share or busy database; broken bytes never change."""
+    import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the error class only)
+
+    from sift.kernel.content import FileStillChanging
+    from sift.kernel.media import FFmpegError
+    from sift.kernel.subprocess import TookTooLong, ToolFailed
+
+    assert backoff("plain_a", 1) is None
+    assert backoff("plain_a", 1, RuntimeError("a bug")) is None
+    assert backoff("plain_a", 1, OSError("the share dropped")) == 30
+    assert backoff("plain_a", 2, ConnectionError("reset")) == 60
+    assert backoff("plain_a", 1, sqlite3.OperationalError("database is locked")) == 30
+    assert backoff("plain_a", 1, sqlite3.OperationalError("no such table: x")) is None
+    assert backoff("plain_a", 1, TookTooLong("'ffmpeg.exe' took too long and was stopped")) == 30
+    assert backoff("plain_a", 1, FFmpegError("ffmpeg.exe failed: Input/output error")) == 30
+    assert backoff("plain_a", 2, FFmpegError("ffmpeg.exe failed: moov atom not found")) == 60
+    assert backoff("plain_a", 1, FileStillChanging("a.mp4 is still being written to")) == 30
+    full = OSError(28, "No space left on device")
+    assert backoff("plain_a", 1, full) == retrying.LONGEST_WAIT
+    assert retrying.is_disk_full(RuntimeError("wrapped").with_traceback(None)) is False
+    try:
+        raise RuntimeError("could not write") from full
+    except RuntimeError as wrapped:
+        assert retrying.is_disk_full(wrapped)
+    assert retrying.is_disk_full(sqlite3.OperationalError("database or disk is full"))
+    assert retrying.is_disk_full(OSError(28, "full"))
+    assert retrying.is_disk_full(OSError(0, "full", None, 112)) is (sys.platform == "win32")
+
+    poison = ToolFailed(
+        "'ffmpeg.exe' failed with exit code 69: Decode error rate 1 exceeds maximum 0.666667",
+        returncode=69,
+        said="Decode error rate 1 exceeds maximum 0.666667",
+    )
+    assert retrying.cannot_change(poison)
+    assert not retrying.cannot_change(ToolFailed("exit code 1", returncode=1, said="moov atom"))

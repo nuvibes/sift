@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import os
-import sys
 import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
@@ -534,39 +533,6 @@ async def test_a_download_kind_that_fails_waits_longer_each_time_and_others_do_n
         assert plain is not None and plain.attempts == 2 and plain.run_after is None
     finally:
         retrying._BACKS_OFF.discard("fetch_a")
-
-
-def test_a_failure_is_classified_before_its_retry_is_spent() -> None:
-    """The same second finds the same disk, share or busy database; broken bytes never change."""
-    import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the error class only)
-
-    from sift.kernel.subprocess import TookTooLong, ToolFailed
-
-    assert backoff("plain_a", 1) is None
-    assert backoff("plain_a", 1, RuntimeError("a bug")) is None
-    assert backoff("plain_a", 1, OSError("the share dropped")) == 30
-    assert backoff("plain_a", 2, ConnectionError("reset")) == 60
-    assert backoff("plain_a", 1, sqlite3.OperationalError("database is locked")) == 30
-    assert backoff("plain_a", 1, sqlite3.OperationalError("no such table: x")) is None
-    assert backoff("plain_a", 1, TookTooLong("'ffmpeg.exe' took too long and was stopped")) == 30
-    full = OSError(28, "No space left on device")
-    assert backoff("plain_a", 1, full) == retrying.LONGEST_WAIT
-    assert retrying.is_disk_full(RuntimeError("wrapped").with_traceback(None)) is False
-    try:
-        raise RuntimeError("could not write") from full
-    except RuntimeError as wrapped:
-        assert retrying.is_disk_full(wrapped)
-    assert retrying.is_disk_full(sqlite3.OperationalError("database or disk is full"))
-    assert retrying.is_disk_full(OSError(28, "full"))
-    assert retrying.is_disk_full(OSError(0, "full", None, 112)) is (sys.platform == "win32")
-
-    poison = ToolFailed(
-        "'ffmpeg.exe' failed with exit code 69: Decode error rate 1 exceeds maximum 0.666667",
-        returncode=69,
-        said="Decode error rate 1 exceeds maximum 0.666667",
-    )
-    assert retrying.cannot_change(poison)
-    assert not retrying.cannot_change(ToolFailed("exit code 1", returncode=1, said="moov atom"))
 
 
 def test_a_full_disk_waits_for_room_and_is_looked_for_only_so_deep() -> None:

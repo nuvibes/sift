@@ -107,11 +107,14 @@ async def through_a_busy_database[T](
 
 
 def _waits(error: BaseException) -> bool:
-    """A failure of the disk, the share, a tool that hung or the database being busy."""
+    """A failure of the disk, the share, a tool, a file still being written or a busy database.
+    A tool's refusal of the bytes themselves never comes here (`cannot_change`)."""
     # Here, not at the top: a bare interpreter loads this package without the tool runner.
-    from sift.kernel.subprocess import TookTooLong
+    from sift.kernel.content.hashing import FileStillChanging
+    from sift.kernel.media_card import FFmpegError
+    from sift.kernel.subprocess import SubprocessError
 
-    if isinstance(error, TookTooLong):
+    if isinstance(error, (SubprocessError, FFmpegError, FileStillChanging)):
         return True
     if isinstance(error, sqlite3.OperationalError):
         said = str(error)
