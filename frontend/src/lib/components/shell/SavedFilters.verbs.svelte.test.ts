@@ -144,10 +144,24 @@ describe('Rename', () => {
 
 	it("says a name is taken in the server's sentence, which names it", async () => {
 		const taken = 'You already have a saved filter called "Harbor".';
-		vi.mocked(savedSearches.rename).mockRejectedValue(new ApiError(409, 'Conflict', taken));
+		vi.mocked(savedSearches.rename).mockRejectedValue(
+			new ApiError(409, taken, taken, undefined, false, true)
+		);
 		draw();
 		await rename('Harbor', 'Enter');
 		expect(show).toHaveBeenCalledExactlyOnceWith(taken, {
+			tone: 'error',
+			failure: expect.anything()
+		});
+	});
+
+	it('keeps its own sentence for a refusal the server did not word for a person', async () => {
+		vi.mocked(savedSearches.rename).mockRejectedValue(
+			new ApiError(409, "That's already done.", 'row is held')
+		);
+		draw();
+		await rename('Harbor', 'Enter');
+		expect(show).toHaveBeenCalledExactlyOnceWith("Sift couldn't rename the filter", {
 			tone: 'error',
 			failure: expect.anything()
 		});

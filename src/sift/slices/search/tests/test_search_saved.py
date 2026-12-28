@@ -245,7 +245,10 @@ def test_an_account_may_not_keep_more_saved_searches_than_the_cap(
 
     full = client.post("/api/search/saved", json={"name": "One more", "query": "tags:beach"})
     assert full.status_code == 409
-    assert str(MAX_SAVED_SEARCHES) in full.json()["detail"]
+    assert full.json()["detail"] == (
+        f"You already have {MAX_SAVED_SEARCHES} saved filters. Delete one to save another."
+    )
+    assert full.headers.get("Sift-Said") == "words"
 
     # Editing one they already have is not adding one, so it still goes through at the cap.
     assert (
@@ -352,7 +355,8 @@ def test_renaming_onto_a_name_already_used_is_refused_rather_than_merging(
     clash = client.patch(f"/api/search/saved/{beach}", json={"name": "Summer"})
 
     assert clash.status_code == 409
-    assert "Summer" in clash.json()["detail"]
+    assert clash.json()["detail"] == 'You already have a saved filter called "Summer".'
+    assert clash.headers.get("Sift-Said") == "words"
     # And nothing moved: both are still there, under their own names, with their own queries.
     kept = {item["name"]: item["query"] for item in client.get("/api/search/saved").json()["items"]}
     assert kept == {"Beach": "tags:beach", "Summer": "tags:sun"}

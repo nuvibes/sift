@@ -11,6 +11,7 @@ from starlette.datastructures import QueryParams
 
 from sift.kernel.access import Viewer
 from sift.kernel.client import client_of
+from sift.kernel.http import IN_WORDS
 from sift.kernel.serving import face_version
 from sift.kernel.use_history import keeps_history
 from sift.kernel.wire import filter_problems
@@ -371,7 +372,7 @@ async def save_search(
         await service.save_search(viewer, body.name, body.query, body.kind)
     except TooMany as full:
         # 409: the user's own state refuses it, not the request.
-        raise HTTPException(status.HTTP_409_CONFLICT, str(full)) from full
+        raise HTTPException(status.HTTP_409_CONFLICT, str(full), headers=IN_WORDS) from full
     except ValueError as exc:
         # A whitespace-only name trims to nothing in the service: a bad request, not a fault.
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
@@ -392,7 +393,9 @@ async def rename_saved_search(
     except NameTaken as taken:
         # This user already keeps a search under that name; merging would lose one.
         raise HTTPException(
-            status.HTTP_409_CONFLICT, f'You already have a saved filter called "{taken}".'
+            status.HTTP_409_CONFLICT,
+            f'You already have a saved filter called "{taken}".',
+            headers=IN_WORDS,
         ) from taken
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc

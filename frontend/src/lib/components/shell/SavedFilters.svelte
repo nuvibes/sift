@@ -9,7 +9,6 @@
 	 * columns read and write (`Narrowing` in `FilterBar`), so the screen never moves.
 	 */
 	import { Button, Chip, Empty, SectionHeading } from '$lib/components/common';
-	import { ApiError } from '$lib/api/client';
 	import { ASSET_WALL, savedSearches, type SavedSearch } from '$lib/search/saved-searches.svelte';
 	import RenameDialog from '$lib/components/entity/RenameDialog.svelte';
 	import { saveProblem } from '$lib/entity/records.svelte';
@@ -151,8 +150,7 @@
 		try {
 			await savedSearches.rename(renaming.id, wanted);
 		} catch (error) {
-			const taken = error instanceof ApiError && error.status === 409 ? error.detail : undefined;
-			toasts.show(taken ?? saveProblem(error, "Sift couldn't rename the filter"), {
+			toasts.show(saveProblem(error, "Sift couldn't rename the filter"), {
 				tone: 'error',
 				failure: error
 			});
