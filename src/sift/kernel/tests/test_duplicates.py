@@ -520,6 +520,7 @@ async def test_where_a_file_sits_is_the_first_copy_that_is_actually_there(
     assert places["a1"].asset_id == "a1"
     assert places["a1"].root_id == "root"
     assert places["a1"].rel_path == "here/clip.mp4", "a later copy overwrote the first present one"
+    assert places["a1"].copies == 2, "the copies there are not the ones counted"
 
 
 async def test_a_file_with_nowhere_readable_is_absent_rather_than_empty(

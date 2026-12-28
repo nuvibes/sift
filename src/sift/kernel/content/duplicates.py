@@ -8,7 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sift.kernel.content import stored_twice
 from sift.kernel.content.identity import LocationStatus, VerdictProduct
@@ -79,6 +79,8 @@ class Place:
     root_id: str
     rel_path: str
     archive_rel_path: str | None = None
+    #: How many copies of it are there, this one included.
+    copies: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,15 +314,18 @@ class DuplicateReads:
         for start in range(0, len(wanted), MAX_PAGE_SIZE):
             sql, params = in_clause(_PLACES_OF, wanted[start : start + MAX_PAGE_SIZE])
             for row in await self._db.fetch_all(sql, params):
-                # The first row per asset wins, as the ORDER BY decides.
-                found.setdefault(
-                    str(row["asset_id"]),
-                    Place(
-                        asset_id=str(row["asset_id"]),
+                # The first row per asset wins, as the ORDER BY decides; the rest are counted.
+                asset_id = str(row["asset_id"])
+                first = found.get(asset_id)
+                found[asset_id] = (
+                    replace(first, copies=first.copies + 1)
+                    if first is not None
+                    else Place(
+                        asset_id=asset_id,
                         root_id=str(row["root_id"]),
                         rel_path=str(row["rel_path"]),
                         archive_rel_path=row["archive_rel_path"],
-                    ),
+                    )
                 )
         return found
 

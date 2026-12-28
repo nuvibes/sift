@@ -19,6 +19,8 @@ class FileView(Wire):
     original_filename: str | None = None
     #: Often the only thing telling two files apart; null when no copy is visible.
     where: str | None = None
+    #: How many places on the disk hold it, all of which go when it is deleted.
+    copies: int = 1
     size_bytes: int | None = None
     width: int | None = None
     height: int | None = None
@@ -172,6 +174,8 @@ class GroupSettleResult(Wire):
 
     settled: int = Field(description="Groups that were acted on.")
     removed: int = Field(description="Files deleted from the disk.")
+    #: The copies those files had there, more than `removed` where one was stored more than once.
+    copies: int = 0
     refused: int = Field(description="Files the disk would not let go of. Still in the queue.")
     #: Those files by id, each once: only files of the groups the press sent.
     refused_files: list[str] = Field(default_factory=list)

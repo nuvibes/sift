@@ -9,6 +9,7 @@ import os
 import shutil
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -45,6 +46,7 @@ from sift.slices.delete.tests.test_a_delete_in_pages import _filed
 from sift.slices.delete.tests.test_a_large_selection_goes_exactly import at_one_moment
 from sift.slices.delete.unlinking import PAGE_FILES
 from sift.testing.eventually import HELD_SECONDS, until
+from sift.testing.library import hidden_row
 from sift.testing.writes import count_of
 
 # The press, the queue's own claim of the task, and what the saved filters were told.
@@ -360,6 +362,37 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
 async def _noted(queue: JobQueue, job_id: str | None) -> Job | None:
     row = await _row(queue, job_id)
     return row if row.note else None
+
+
+async def test_the_row_counts_the_copies_of_a_file_the_folder_held_more_than_once(
+    press: Any,
+    claimed: Any,
+    run: Any,
+    filed: tuple[FolderRow, list[str]],
+    managed: Library,
+    admin: Viewer,
+    job_queue: JobQueue,
+    temp_db: Database,
+    add_file: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    folder, _ = filed
+    for name in ("twice.jpg", "thrice.jpg"):
+        twin = await add_file(managed, f"harbor/{name}", "accepted.jpg", folder_id=folder.id)
+    await temp_db.execute(*hidden_row("asset", twin.asset.id, admin.id))
+    said = await press(folder, replace(admin, show_hidden=True))
+    for name in ("a.gif", "b.gif", "c.gif"):
+        await add_file(managed, f"harbor/{name}", "accepted.gif", folder_id=folder.id)
+
+    await run(await claimed())
+
+    assert _names(managed.path / "harbor") == {"a.gif", "b.gif", "c.gif"}
+    row = await _row(job_queue, said.job_id)
+    assert row.note == (
+        f"Deleted {FILES + 2} copies of {FILES + 1} files from disk."
+        " 3 copies of 1 file added to the folder since stayed."
+    )
+    assert (row.payload["copies"], row.payload["held_copies"]) == (FILES + 2, {admin.id: 2})
 
 
 async def test_a_task_canceled_and_tried_again_deletes_the_rest_and_counts_them_all(

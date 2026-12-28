@@ -206,11 +206,21 @@ def _write_journal(path: Path, location_ids: list[str]) -> None:
         os.fsync(out.fileno())
 
 
-def note_of(removal: Removal, mode: Mode, *, left: int = 0, held: Held | None = None) -> list[Run]:
-    """What a delete did, in a sentence or a few: what went, and why anything stayed."""
+def note_of(
+    removal: Removal,
+    mode: Mode,
+    *,
+    left: int = 0,
+    held: Held | None = None,
+    went: Sequence[Run] = (),
+) -> list[Run]:
+    """What a delete did, in a sentence or a few: what went, in the caller's own words where it
+    has them (`went`), and why anything stayed."""
     held = held or {}
     said: list[Run]
-    if removal.removed == 0:
+    if went:
+        said = [*went]
+    elif removal.removed == 0:
         said = ["Nothing was deleted." if mode == "disk" else "Nothing was removed from Sift."]
     else:
         one, many = (

@@ -38,6 +38,7 @@ const shared = vi.hoisted(() => {
 	const nothing: Outcome = {
 		settled: 0,
 		removed: 0,
+		copies: 0,
 		refused: 0,
 		refusedFiles: [],
 		keptMissing: [],
@@ -189,6 +190,7 @@ function file(id: string, over: Partial<GroupFile> = {}): GroupFile {
 		media_type: 'video',
 		concealed: false,
 		original_filename: `${id}.mp4`,
+		copies: 1,
 		where: `Videos/${id}.mp4`,
 		size_bytes: 1000,
 		width: 1920,

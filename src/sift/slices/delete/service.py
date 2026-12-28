@@ -14,6 +14,7 @@ import errno
 import json
 import os
 import stat
+from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
@@ -132,14 +133,14 @@ def _lost_before(copies: Sequence[Location]) -> frozenset[str]:
 
 def _asked_for(
     found: Sequence[tuple[Location, Path]], only: Mapping[str, Sequence[str]] | None
-) -> tuple[dict[str, list[tuple[Location, Path]]], set[str]]:
-    """The copies a folder's delete takes, by file, and the files with one it was not asked for
+) -> tuple[dict[str, list[tuple[Location, Path]]], dict[str, int]]:
+    """The copies a folder's delete takes, by file, and how many of each file it was not asked for
     (`only`), which came later and stay."""
     copies: dict[str, list[tuple[Location, Path]]] = {}
-    added: set[str] = set()
+    added: Counter[str] = Counter()
     for location, path in found:
         if only is not None and location.id not in only.get(location.asset_id, ()):
-            added.add(location.asset_id)
+            added[location.asset_id] += 1
             continue
         copies.setdefault(location.asset_id, []).append((location, path))
     return copies, added
@@ -593,14 +594,14 @@ class Deleter:
         files = sorted(copies)
         ended = 0
         kept: dict[str, OSError] = {}
-        changed: list[str] = []
+        changed: dict[str, int] = {}
         went: list[str] = []
         for start in range(0, len(files), PAGE_FILES):
             page = {asset_id: copies[asset_id] for asset_id in files[start : start + PAGE_FILES]}
             reached = start + len(page)
             if only is not None:
                 others = await asyncio.to_thread(not_as_recorded, page)
-                changed.extend(others)
+                changed.update((one, len(copies[one])) for one in others)
                 page = {one: pairs for one, pairs in page.items() if one not in others}
             gone: list[str] = []
             if page:
@@ -621,8 +622,8 @@ class Deleter:
                     left_behind=True,
                     left=tuple(files[reached:]),
                     kept=kept,
-                    added=tuple(sorted(added)),
-                    changed=tuple(changed),
+                    added=added,
+                    changed=changed,
                 )
 
         # A drive that has gone away answers as an empty one would: its folders are not removed.
@@ -635,8 +636,8 @@ class Deleter:
             directories=removed,
             left_behind=removed < len(directories),
             kept=kept,
-            added=tuple(sorted(added)),
-            changed=tuple(changed),
+            added=added,
+            changed=changed,
         )
         log.info(
             "delete.folder",

@@ -480,6 +480,7 @@ def test_a_group_holding_a_placeholder_cannot_be_settled_either(
     assert response.json() == {
         "settled": 0,
         "removed": 0,
+        "copies": 0,
         "refused": 0,
         "refused_files": [],
         "kept_missing": [],
@@ -822,6 +823,7 @@ def test_dismissing_a_group_takes_it_out_of_the_queue_for_good(client: TestClien
     assert said == {
         "settled": 1,
         "removed": 0,
+        "copies": 0,
         "refused": 0,
         "refused_files": [],
         "kept_missing": [],
@@ -884,6 +886,7 @@ def test_a_set_of_files_that_is_not_one_of_the_servers_own_groups_is_never_acted
     assert response.json() == {
         "settled": 0,
         "removed": 0,
+        "copies": 0,
         "refused": 0,
         "refused_files": [],
         "kept_missing": [],
@@ -962,6 +965,37 @@ def test_confirming_a_real_group_settles_it_and_says_what_went(
     assert (body["removed"], body["refused"], body["refused_files"]) == (1, 0, [])
     assert on_disk() == {"first", "third", "fourth"}
     assert second != first
+
+
+def test_a_file_stored_twice_goes_with_both_copies_and_they_are_counted(
+    client: TestClient, tmp_path: Path
+) -> None:
+    first, second = seed_near_duplicate(client)
+    sign_in(client, "admin")
+    scan(client)
+    on_disk = put_on_disk(client, tmp_path)
+    (tmp_path / "Videos" / "again.jpg").write_bytes(b"x" * 1000)
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+                " size_bytes, first_seen_at, last_seen_at)"
+                " SELECT ?, asset_id, root_id, folder_id, 'again.jpg', 'again.jpg', size_bytes,"
+                " first_seen_at + 1, last_seen_at FROM asset_locations WHERE asset_id = ?",
+                (new_id(), second),
+            )
+        ],
+    )
+
+    (group,) = client.get("/api/dedup/groups").json()["groups"]
+    assert {one["id"]: one["copies"] for one in group["files"]} == {first: 1, second: 2}
+
+    body = {"groups": [{"ids": [first, second], "keep": first}]}
+    done = client.post("/api/dedup/groups/confirm", json=body).json()
+
+    assert (done["removed"], done["copies"]) == (1, 2)
+    assert on_disk() == {"first", "third", "fourth"}
 
 
 # --- reclaim ----------------------------------------------------------------------------------

@@ -165,6 +165,8 @@ class Settled:
     removed: tuple[str, ...]
     #: The files the disk would not let go of; the group stays in the queue with them.
     refused: tuple[str, ...]
+    #: How many copies the files that went had on the disk.
+    copies: int = 0
 
 
 #: Pairs filed per write: about 40 to 70 ms of the writer on a library-sized table.
@@ -544,6 +546,7 @@ class DedupService(CarryingMixin):
             raise KeptNotThere("The file to keep isn't on your disk now, so nothing was deleted.")
 
         names = await self._names_of(group.ids)
+        places = await self.places_of(group.ids)
         removed: list[str] = []
         refused: list[str] = []
         for one in group.ids:
@@ -559,7 +562,13 @@ class DedupService(CarryingMixin):
                 continue
             removed.append(one)
 
-        settled = Settled(ids=group.ids, kept=keep, removed=tuple(removed), refused=tuple(refused))
+        settled = Settled(
+            ids=group.ids,
+            kept=keep,
+            removed=tuple(removed),
+            refused=tuple(refused),
+            copies=sum(places[one].copies for one in removed if one in places),
+        )
         if removed:
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
                 await self._record_group(

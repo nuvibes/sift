@@ -16091,6 +16091,11 @@ export interface components {
             concealed: boolean;
             /** Container */
             container: string | null;
+            /**
+             * Copies
+             * @default 1
+             */
+            copies: number;
             /** Duration Ms */
             duration_ms: number | null;
             /** Height */
@@ -17376,6 +17381,11 @@ export interface components {
          * @description What the press did, with refusals counted rather than assumed.
          */
         GroupSettleResult: {
+            /**
+             * Copies
+             * @default 0
+             */
+            copies: number;
             /** Decision Ids */
             decision_ids: string[];
             /** Kept Missing */

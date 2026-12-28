@@ -101,6 +101,8 @@ export interface Marked {
 export interface Outcome {
 	settled: number;
 	removed: number;
+	/** The copies the files that went had on the disk. */
+	copies: number;
 	refused: number;
 	/** The files the disk kept, by id, each once. */
 	refusedFiles: string[];
@@ -116,6 +118,7 @@ export interface Outcome {
 const NOTHING_DONE: Outcome = {
 	settled: 0,
 	removed: 0,
+	copies: 0,
 	refused: 0,
 	refusedFiles: [],
 	keptMissing: [],
@@ -400,6 +403,7 @@ export class Maintenance {
 			return {
 				settled: answer.settled ?? 0,
 				removed: answer.removed ?? 0,
+				copies: answer.copies ?? 0,
 				refused: answer.refused ?? 0,
 				refusedFiles: answer.refused_files ?? [],
 				keptMissing: answer.kept_missing ?? [],

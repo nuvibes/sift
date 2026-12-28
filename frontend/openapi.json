@@ -8627,6 +8627,11 @@
             ],
             "title": "Container"
           },
+          "copies": {
+            "default": 1,
+            "title": "Copies",
+            "type": "integer"
+          },
           "duration_ms": {
             "anyOf": [
               {
@@ -8708,6 +8713,7 @@
           "concealed",
           "original_filename",
           "where",
+          "copies",
           "size_bytes",
           "width",
           "height",
@@ -11610,6 +11616,11 @@
       "GroupSettleResult": {
         "description": "What the press did, with refusals counted rather than assumed.",
         "properties": {
+          "copies": {
+            "default": 0,
+            "title": "Copies",
+            "type": "integer"
+          },
           "decision_ids": {
             "items": {
               "type": "string"
@@ -11655,6 +11666,7 @@
         "required": [
           "settled",
           "removed",
+          "copies",
           "refused",
           "refused_files",
           "kept_missing",

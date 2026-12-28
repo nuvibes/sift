@@ -109,6 +109,7 @@ async def _facts_of(
             # Nothing about a concealed file is printed: not its name and not where it sits.
             original_filename=None if view.concealed else asset.original_filename,
             where=None if view.concealed else where,
+            copies=1 if view.concealed or place is None else place.copies,
             size_bytes=None if view.concealed else asset.size_bytes,
             width=None if view.concealed else asset.width,
             height=None if view.concealed else asset.height,
@@ -286,7 +287,7 @@ async def confirm_groups(
     dials = await read_dials(settings)
     acting, unknown = await _acting_on(request, admin, dials, body)
 
-    settled = removed = refused = 0
+    settled = removed = copies = refused = 0
     stayed: dict[str, None] = {}
     absent: dict[str, None] = {}
     for group, keep in acting:
@@ -304,12 +305,14 @@ async def confirm_groups(
             raise _refusal(error) from error
         settled += 1
         removed += len(done.removed)
+        copies += done.copies
         refused += len(done.refused)
         # A GIF is grouped twice, so the disk can refuse one file twice.
         stayed |= dict.fromkeys(done.refused)
     return GroupSettleResult(
         settled=settled,
         removed=removed,
+        copies=copies,
         refused=refused,
         refused_files=list(stayed),
         kept_missing=list(absent),

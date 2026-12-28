@@ -160,6 +160,39 @@ describe('deleting the other copies of one group', () => {
 		expect(words(dialog())).toContain('Sift keeps a.mp4 and permanently deletes the other 2 files');
 	});
 
+	it('counts every copy of the files that go, and what they all free', async () => {
+		queue.groups = [
+			group('a', { files: [file('a'), file('a-2', { copies: 2 }), file('a-3', { copies: 2 })] })
+		];
+		await draw();
+		expect(words(host)).toContain(`3 files, 4 copies would be deleted, frees ${formatBytes(4000)}`);
+		await press('Delete other copies and keep a.mp4');
+		expect(words(dialog())).toContain(
+			`Sift keeps a.mp4 and permanently deletes all 4 copies of the other 2 files from your disk, freeing ${formatBytes(4000)}.`
+		);
+
+		answer = { settled: 1, removed: 2, copies: 4, refused: 0, unknown: 0 };
+		await press('Delete other copies', dialog());
+		expect(toasts.items[0].message).toBe(
+			'Kept a.mp4, and permanently deleted all 4 copies of 2 files from your disk'
+		);
+	});
+
+	it('names a file stored twice with both its copies', async () => {
+		queue.groups = [group('a', { files: [file('a'), file('a-2', { copies: 2 })] })];
+		await draw();
+		await press('Delete other copies and keep a.mp4');
+		expect(words(dialog())).toContain(
+			`permanently deletes both copies of a-2.mp4 from your disk, freeing ${formatBytes(2000)}.`
+		);
+
+		answer = { settled: 1, removed: 1, copies: 2, refused: 0, unknown: 0 };
+		await press('Delete other copies', dialog());
+		expect(toasts.items[0].message).toBe(
+			'Kept a.mp4, and permanently deleted both copies of a-2.mp4 from your disk'
+		);
+	});
+
 	it('asks about the whole page again after one group was asked about', async () => {
 		await draw();
 		await press('Delete other copies and keep a.mp4');
@@ -378,6 +411,20 @@ describe('confirming the page', () => {
 		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(toasts.items[0].message).toBe('Permanently deleted 1 of 2 files from your disk');
+	});
+
+	it('counts every copy of the page, in the question and in what went', async () => {
+		queue.groups = [group('a', { files: [file('a'), file('a-copy', { copies: 3 })] }), group('b')];
+		answer = { settled: 1, removed: 1, copies: 3, refused: 1, unknown: 0 };
+		await draw();
+		await press('Delete other copies on this page');
+		expect(words(dialog())).toContain(
+			`Sift keeps the marked file and permanently deletes all 4 copies of the other 2 files from your disk, freeing ${formatBytes(4000)}.`
+		);
+		await press('Delete other copies', dialog());
+		expect(toasts.items[0].message).toBe(
+			'Permanently deleted all 3 copies of 1 of 2 files from your disk'
+		);
 	});
 
 	it('says why it was refused', async () => {

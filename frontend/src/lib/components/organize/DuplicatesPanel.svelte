@@ -54,6 +54,7 @@
 		formatDuration,
 		type Group,
 		type Marked,
+		type Outcome,
 		type GroupFile
 	} from '$lib/settings-ui/maintenance-state.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
@@ -198,12 +199,18 @@
 		return file.original_filename || `the file with the ID ending ${file.id.slice(-6)}`;
 	}
 
-	/** What one group would free; unknown sizes count as nothing. */
-	function freedBy(group: Group): number {
-		const keep = view.keeperOf(group);
-		return group.files
-			.filter((one) => one.id !== keep)
-			.reduce((total, one) => total + (one.size_bytes ?? 0), 0);
+	/** How many copies of these files are on the disk: every one of them goes with its file. */
+	const copiesIn = (files: GroupFile[]) =>
+		files.reduce((total, one) => total + (one.copies ?? 1), 0);
+
+	/** What deleting these files would free, every copy counted; unknown sizes count as nothing. */
+	const freedBy = (files: GroupFile[]) =>
+		files.reduce((total, one) => total + (one.size_bytes ?? 0) * (one.copies ?? 1), 0);
+
+	/** These files as a delete names them, led by their copies where one is stored more than once. */
+	function withCopies(files: string, count: number, copies: number): string {
+		if (copies <= count) return files;
+		return `${copies === 2 ? 'both copies' : `all ${counted(copies)} copies`} of ${files}`;
 	}
 
 	/** The line over each group: how many files, how many would go, and what that frees. */
@@ -212,8 +219,10 @@
 		if (group.too_big) return `${files} chained together`;
 		const keep = view.keeperOf(group);
 		if (keep === null) return `${files}, and no rule could choose between them`;
-		const going = group.files.length - 1;
-		return `${files}, ${going} would be deleted, frees ${formatBytes(freedBy(group))}`;
+		const going = group.files.filter((one) => one.id !== keep);
+		const copies = copiesIn(going);
+		const gone = copies > going.length ? `${counted(copies)} copies` : counted(going.length);
+		return `${files}, ${gone} would be deleted, frees ${formatBytes(freedBy(going))}`;
 	}
 
 	/* Move a dial: save it and read from the start, as a dial changes what a group is; announced so
@@ -252,10 +261,17 @@
 	}
 
 	/** What a confirm did: the files by name only where every one of them went as asked. */
-	function deletedSaid(removed: number, kept: GroupFile[], going: GroupFile[]): ToastWords {
-		if (removed !== going.length)
-			return `Permanently deleted ${counted(removed)} of ${filesSaid(going.length)} from your disk`;
-		const gone = going.length === 1 ? nameOf(going[0]) : filesSaid(going.length);
+	function deletedSaid(
+		{ removed, copies }: Outcome,
+		kept: GroupFile[],
+		going: GroupFile[]
+	): ToastWords {
+		if (removed !== going.length) {
+			const some = `${counted(removed)} of ${filesSaid(going.length)}`;
+			return `Permanently deleted ${withCopies(some, removed, copies)} from your disk`;
+		}
+		const files = going.length === 1 ? nameOf(going[0]) : filesSaid(going.length);
+		const gone = withCopies(files, removed, copies);
 		return ['Kept ', ...linked(kept), `, and permanently deleted ${gone} from your disk`];
 	}
 
@@ -275,8 +291,7 @@
 				.filter((one) => refused.has(one.id))
 				.map((one) => ({ id: one.id, name: nameOf(one), where: one.where }))
 		);
-		if (outcome.removed > 0)
-			toasts.show(deletedSaid(outcome.removed, kept, going), { tone: 'success' });
+		if (outcome.removed > 0) toasts.show(deletedSaid(outcome, kept, going), { tone: 'success' });
 		// The same page: the groups after it have moved up into its place.
 		await reread(false);
 		answered.changed();
@@ -373,14 +388,22 @@
 	const consequence = $derived.by(() => {
 		const going = view.goingFrom(deleting);
 		if (going.length === 0) return '';
-		const bytes = going.reduce((total, one) => total + (one.size_bytes ?? 0), 0);
+		const bytes = freedBy(going);
+		const copies = copiesIn(going);
 		if (deletingOne) {
-			const gone = going.length === 1 ? nameOf(going[0]) : `the other ${filesSaid(going.length)}`;
+			const files = going.length === 1 ? nameOf(going[0]) : `the other ${filesSaid(going.length)}`;
+			const gone = withCopies(files, going.length, copies);
 			return `Sift keeps ${keptName(deleting[0])} and permanently deletes ${gone} from your disk, freeing ${formatBytes(bytes)}. This can't be undone.`;
 		}
+		const others = `the other ${counted(going.length)}`;
+		const gone = withCopies(
+			copies > going.length ? `the other ${filesSaid(going.length)}` : others,
+			going.length,
+			copies
+		);
 		return (
 			`Across ${counted(deleting.length)} ${deleting.length === 1 ? 'group' : 'groups'}, Sift keeps ` +
-			`the marked file and permanently deletes the other ${going.length} from your disk, ` +
+			`the marked file and permanently deletes ${gone} from your disk, ` +
 			`freeing ${formatBytes(bytes)}. This can't be undone.`
 		);
 	});

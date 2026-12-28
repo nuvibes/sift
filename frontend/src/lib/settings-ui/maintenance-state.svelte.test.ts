@@ -35,6 +35,7 @@ function file(id: string, over: Partial<GroupFile> = {}): GroupFile {
 		media_type: 'video',
 		concealed: false,
 		original_filename: `${id}.mp4`,
+		copies: 1,
 		where: `Videos/${id}.mp4`,
 		size_bytes: 1000,
 		width: 1920,
@@ -309,6 +310,7 @@ describe('marking a keeper, and pressing a page', () => {
 				body: {
 					settled: 1,
 					removed: 1,
+					copies: 2,
 					refused: 1,
 					refused_files: ['asset-b'],
 					kept_missing: ['asset-c'],
@@ -328,6 +330,7 @@ describe('marking a keeper, and pressing a page', () => {
 		expect(outcome).toEqual({
 			settled: 1,
 			removed: 1,
+			copies: 2,
 			refused: 1,
 			refusedFiles: ['asset-b'],
 			keptMissing: ['asset-c'],
@@ -384,6 +387,7 @@ describe('marking a keeper, and pressing a page', () => {
 		expect(await view.confirmMarked([])).toEqual({
 			settled: 0,
 			removed: 0,
+			copies: 0,
 			refused: 0,
 			refusedFiles: [],
 			keptMissing: [],

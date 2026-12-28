@@ -25,10 +25,11 @@ class FolderCleared:
     left: tuple[str, ...] = ()
     #: What kept each file the disk did not let go, by the file's id.
     kept: Mapping[str, OSError] = field(default_factory=dict)
-    #: The files put in the folder after its delete was asked for, which stay.
-    added: tuple[str, ...] = ()
-    #: The files that are not on the disk as Sift recorded them, which stay.
-    changed: tuple[str, ...] = ()
+    #: The files put in the folder after its delete was asked for, which stay, each with how many
+    #: of its copies did.
+    added: Mapping[str, int] = field(default_factory=dict)
+    #: The files that are not on the disk as Sift recorded them, which stay, in the same form.
+    changed: Mapping[str, int] = field(default_factory=dict)
 
 
 #: Why a file stayed, as a screen groups them.

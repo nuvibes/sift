@@ -124,6 +124,9 @@ class _Count:
     deleted: int = 0
     #: How many of those each person's Hidden held, by their id.
     held: Counter[str] = field(default_factory=Counter)
+    #: The copies those files had in the folder, and how many of them each person's Hidden held.
+    copies: int = 0
+    held_copies: Counter[str] = field(default_factory=Counter)
     #: The page in hand: written before its first file goes, struck off once it is counted.
     page: list[str] = field(default_factory=list)
 
@@ -134,16 +137,25 @@ class _Count:
             kept_as = json.loads(at.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             kept_as = payload
-        deleted, held, page = (kept_as.get(key) for key in ("deleted", "held", "page"))
+        page = kept_as.get("page")
+        deleted, held = kept_as.get("deleted", 0), kept_as.get("held", {})
         return cls(
             at,
-            deleted if isinstance(deleted, int) else 0,
-            Counter(held if isinstance(held, dict) else {}),
+            deleted,
+            Counter(held),
+            # A task begun before copies were counted says its files alone.
+            kept_as.get("copies", deleted),
+            Counter(kept_as.get("held_copies", held)),
             [str(one) for one in page] if isinstance(page, list) else [],
         )
 
     def said(self) -> dict[str, Any]:
-        return {"deleted": self.deleted, "held": dict(self.held)}
+        return {
+            "deleted": self.deleted,
+            "held": dict(self.held),
+            "copies": self.copies,
+            "held_copies": dict(self.held_copies),
+        }
 
     async def write(self) -> None:
         body = json.dumps({**self.said(), "page": self.page})
@@ -227,9 +239,8 @@ async def _stretch(
     count = await asyncio.to_thread(_Count.read, context.workspace / _COUNT, context.payload)
     if count.page:
         # Cut short in this page: what is no longer there went, and the rest is met again below.
-        await _counted(
-            count, await deleter.gone_from({one: files.get(one, []) for one in count.page}), deleter
-        )
+        gone = await deleter.gone_from({one: files.get(one, []) for one in count.page})
+        await _counted(count, _copies_of(gone, files), deleter)
     if actor is None or not actor.is_admin:
         said = [*_went(count), " "] if count.deleted else []
         return _Ended([*said, _NO_LONGER_AN_ADMIN], keeps=count.said())
@@ -241,7 +252,7 @@ async def _stretch(
         await count.write()
 
     async def progress(reached: int, gone: list[str]) -> bool:
-        await _counted(count, gone, deleter)
+        await _counted(count, _copies_of(gone, files), deleter)
         await context.report_progress(min(1.0, (before + reached) / most))
         return context.stopping() is None and not called_off.is_set()
 
@@ -274,21 +285,60 @@ async def _stretch(
     return ended
 
 
-async def _counted(count: _Count, gone: Sequence[str], deleter: Deleter) -> None:
+def _copies_of(gone: Sequence[str], files: Files) -> dict[str, int]:
+    """How many copies each of these files had in the folder when its delete was asked for."""
+    return {one: len(files.get(one, ())) for one in gone}
+
+
+async def _counted(count: _Count, gone: Mapping[str, int], deleter: Deleter) -> None:
     count.deleted += len(gone)
-    count.held.update(await deleter.held_among(gone))
+    count.held.update(await deleter.held_among(list(gone)))
+    count.copies += sum(gone.values())
+    count.held_copies.update(await _held_copies(gone, deleter))
     count.page = []
     await count.write()
+
+
+async def _held_copies(files: Mapping[str, int], deleter: Deleter) -> Counter[str]:
+    """How many copies of these files each person's Hidden holds, by their id."""
+    held: Counter[str] = Counter()
+    for copies in sorted(set(files.values())):
+        among = await deleter.held_among([one for one, many in files.items() if many == copies])
+        held.update({person: count * copies for person, count in among.items()})
+    return held
+
+
+def _said_of(
+    files: int,
+    copies: int,
+    one: str,
+    many: str,
+    *,
+    held: Mapping[str, int],
+    held_copies: Mapping[str, int],
+) -> list[Run]:
+    """Words that count files, for one and for more, led by how many copies there were of them
+    where a file had more than one: "Deleted 3 copies of 2 files from disk."."""
+    if copies <= files:
+        return [Counted(files, one, many, held)]
+    lead = one.partition("{n}")[0]
+    return [
+        Counted(copies, f"{lead}{{n}} copy", f"{lead}{{n}} copies", held_copies),
+        Counted(files, f" of {one.removeprefix(lead)}", f" of {many.removeprefix(lead)}", held),
+    ]
 
 
 def _went(count: _Count) -> list[Run]:
     if count.deleted == 0:
         return ["Nothing was deleted."]
-    return [
-        Counted(
-            count.deleted, "Deleted {n} file from disk.", "Deleted {n} files from disk.", count.held
-        )
-    ]
+    return _said_of(
+        count.deleted,
+        count.copies,
+        "Deleted {n} file from disk.",
+        "Deleted {n} files from disk.",
+        held=count.held,
+        held_copies=count.held_copies,
+    )
 
 
 async def _ended(
@@ -314,7 +364,7 @@ async def _ended(
     )
     held = {**await held_of(deleter, removal), "went": count.held}
     held["left"] = await deleter.held_among(cleared.left)
-    note = note_of(removal, "disk", left=len(cleared.left), held=held)
+    note = note_of(removal, "disk", left=len(cleared.left), held=held, went=_went(count))
     for stayed, one, more in (
         (
             cleared.added,
@@ -328,7 +378,14 @@ async def _ended(
         ),
     ):
         if stayed:
-            note.append(Counted(len(stayed), one, more, await deleter.held_among(stayed)))
+            note += _said_of(
+                len(stayed),
+                sum(stayed.values()),
+                one,
+                more,
+                held=await deleter.held_among(list(stayed)),
+                held_copies=await _held_copies(stayed, deleter),
+            )
     if cleared.left_behind and not (cleared.left or why or cleared.added or cleared.changed):
         note.append(
             " The folder is still on your disk because it holds something Sift doesn't index."
