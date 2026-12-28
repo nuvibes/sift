@@ -5,7 +5,7 @@ release page and the Updates screen show it whole, or its first notes and a link
 it's long. Changes land under Unreleased and move into a version's section, dated, when that version
 is published.
 
-## Unreleased
+## 0.2.7 - 2026-12-27
 
 ### ✨ Changes & Performance Improvements
 
@@ -32,7 +32,7 @@ is published.
 - `8a95f7fa1` **Scanning a file again keeps the names on its faces.** A name you gave stays. Where
   Sift is no longer sure of a name it gave, the face becomes a question and History says so,
   with Undo.
-- `6ac022cee` **Sift asks again about a face it named once the face no longer looks enough like
+- `b39375705` **Sift asks again about a face it named once the face no longer looks enough like
   the person.** The face becomes a question under Needs your input, and History says so on one
   line for each person, with Undo. It stays a question until you answer it.
 - `b555e4c8a` **`Organize > Folders` has a new list, Filed, but showing other people.** It
