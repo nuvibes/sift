@@ -536,7 +536,16 @@ async def test_removing_the_index_goes_a_batch_per_write_to_the_end(
     preferences.values[semantic_settings.ENABLED_KEY] = True
     reader.moments = [Moment(pixels=picture(), at_ms=at) for at in (0, 1000, 2000)]
     await service.describe_asset(await _an_asset(content_store, settings, tmp_path))
+    await service.describe_frames("asset-2", [(0, picture())])
     assert await service.indexed_frames() > 1
+    database = service._store._database
+
+    async def held() -> tuple[int, int]:
+        moments = await database.fetch_one("SELECT COUNT(*) AS held FROM semantic_frames")
+        files = await database.fetch_one("SELECT COUNT(*) AS held FROM semantic_files")
+        return int(moments["held"]), int(files["held"])
+
+    assert min(await held()) > 1
     monkeypatch.setattr(semantic_store, "CLEAR_BATCH", 1)
     monkeypatch.setattr(semantic_records, "_FORGET_BATCH", 1)
 
@@ -544,6 +553,8 @@ async def test_removing_the_index_goes_a_batch_per_write_to_the_end(
 
     assert await service.indexed_frames() == 0
     assert await service.described_count() == 0
+    # The moments themselves, where the counts above are kept beside the keys.
+    assert await held() == (0, 0)
 
 
 async def test_switching_off_gives_the_memory_back(wired: Any) -> None:

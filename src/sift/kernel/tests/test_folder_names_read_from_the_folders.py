@@ -11,9 +11,22 @@ from typing import Any
 
 import pytest
 
-from sift.kernel.access import AllOf, AssetFilter, Effect, ObjectType, Repository, Viewer, Where
+from sift.kernel.access import (
+    AllOf,
+    AssetFilter,
+    Concealment,
+    Effect,
+    ObjectType,
+    Repository,
+    Viewer,
+    Where,
+)
 from sift.kernel.access.repository import read_folder_names
-from sift.kernel.access.repository.asset_facets import FOLDER_TREE_JOINS, FOLDER_TREE_START
+from sift.kernel.access.repository.asset_facets import (
+    FOLDER_TREE_JOINS,
+    FOLDER_TREE_START,
+    folders_named,
+)
 from sift.kernel.access.repository.assets import facet_query
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -98,3 +111,26 @@ async def test_a_name_of_several_folders_counts_as_the_walk_of_its_files(
             assert counted.get(name, 0) == await _wall(access, viewer, names[name]), (label, name)
     guest = await access.folder_names_counted(actors.guest, names, limit=10)
     assert {one.value: one.count for one in guest} == {"leaf": 1, "top": 1, "mid": 1}
+
+
+async def test_a_name_one_of_whose_folders_is_hidden_counts_what_choosing_it_shows(
+    temp_db: Database, world: World, actors: Actors, access: Repository
+) -> None:
+    second = new_id()
+    await temp_db.execute(
+        "INSERT INTO folders (id, root_id, parent_id, rel_path, name) VALUES (?, ?, ?, ?, ?)",
+        (second, world.root_two, world.other, "other/leaf", "leaf"),
+    )
+    await _copy(temp_db, world.twin, world.root_two, second, "other/leaf/twin.mp4")
+    await hide(temp_db, "folder", world.leaf, actors.admin.id)
+    # Hidden shut, its tiles drawn locked: the one viewer whose kept count holds a hidden file.
+    locked = replace(actors.admin, concealment=Concealment.PLACEHOLDER)
+    names = folders_named(await access.visible_folders(locked), "leaf", locked)
+    assert names == {"leaf": [second]}
+
+    shown = await access.folder_names_counted(locked, names, limit=10)
+
+    assert {one.value: one.count for one in shown} == {
+        "leaf": await _wall(access, locked, [second])
+    }
+    assert await _wall(access, locked, [second]) == 1

@@ -47,6 +47,20 @@ async def test_the_months_draw_their_files(world: World) -> None:
     ]
 
 
+async def test_the_months_draw_no_file_viewed_while_it_was_hidden(world: World) -> None:
+    harbour, lantern = await a_year(world)
+    # Out of Hidden since: its January views were all made while it was in Hidden.
+    unveiled = await named_file(world, "unveiled.mp4")
+    await row(world, JANUARY, "sittings:file", f"video:{harbour}", 6)
+    await row(world, JANUARY, "sittings:file", f"video:{unveiled}", 30, 30)
+    await row(world, DECEMBER, "sittings:file", f"image:{lantern}", 8)
+    recap_id = await year_recap(world)
+    for unlocked in (True, False):
+        shifted = of(await opened(world, recap_id, unlocked=unlocked), "before_after")
+        assert shifted is not None
+        assert [one.cover for one in shifted.rows] == [thumb(harbour), thumb(lantern)]
+
+
 async def test_the_months_draw_no_file_taken_back_from_the_reader(world: World) -> None:
     harbour, lantern = await a_year(world)
     await row(world, JANUARY, "sittings:file", f"video:{harbour}", 6)

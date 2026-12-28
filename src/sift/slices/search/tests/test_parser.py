@@ -1206,12 +1206,13 @@ def test_a_depth_nobody_could_read_matches_nothing_rather_than_widening() -> Non
     assert (said.field, said.value, said.reason) == ("depth", "deeper", "use direct or subtree")
 
 
-def test_two_depths_in_one_address_take_the_narrower() -> None:
-    """Two depths in one address take the narrower."""
+@pytest.mark.parametrize("written", [["subtree", "direct"], ["direct", "subtree"]])
+def test_two_depths_in_one_address_take_the_narrower(written: list[str]) -> None:
+    """Two depths in one address take the narrower, whichever is written last."""
 
     class Twice(dict[str, str]):
         def getlist(self, name: str) -> list[str]:
-            return ["subtree", "direct"] if name == "depth" else []
+            return written if name == "depth" else []
 
     assert parse_modal(Twice()).folder_depth is FolderDepth.DIRECT
 
