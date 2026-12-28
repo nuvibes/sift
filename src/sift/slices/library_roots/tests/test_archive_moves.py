@@ -461,7 +461,7 @@ async def test_an_archive_is_never_written_over_and_stays_where_it_was(
     taken = Path(far.abs_path) / "shoot.zip"
     taken.write_bytes(b"somebody else's file")
 
-    with pytest.raises(OrganizeRefused, match="already something called"):
+    with pytest.raises(OrganizeRefused, match="is already in that folder"):
         await organizer.move_archive_to(
             root.id, "set/shoot.zip", root_id=far.id, rel_path="shoot.zip"
         )

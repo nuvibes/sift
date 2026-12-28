@@ -64,7 +64,8 @@ def _folder_on_disk(base: Path, rel_path: str) -> Path | None:
         return None
     if not at.is_dir():
         raise LibraryWriteRefused(
-            f"There's already something called \"{at.name}\" in that folder, and it isn't a folder."
+            f'A file named "{at.name}" is already in that folder, so a folder there needs a '
+            "different name."
         )
     return _inside(base, rel_path)
 

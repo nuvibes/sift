@@ -55,7 +55,13 @@ from sift.slices.organize.move_rows import move_row
 from sift.slices.organize.receipts import MoveKind, record_act
 from sift.slices.organize.receipts import rename_receipt as rename_receipt
 from sift.slices.organize.transfer import WORKING_SUFFIX as WORKING_SUFFIX
-from sift.slices.organize.transfer import Carried, Transferer, TransferRefused, nothing_carried
+from sift.slices.organize.transfer import (
+    Carried,
+    Transferer,
+    TransferRefused,
+    name_taken,
+    nothing_carried,
+)
 from sift.slices.organize.transfer import working_name as working_name
 
 log = get_logger(__name__)
@@ -142,8 +148,8 @@ def claim_and_move(source: Path, destination: Path) -> None:
         handle = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exists:
         raise NameTaken(
-            f"There's already something called '{destination.name}' in that folder. "
-            "Choose a different name."
+            f"A file or folder named '{destination.name}' is already in that folder, so choose a "
+            "different name."
         ) from exists
     except OSError as failure:
         raise OrganizeRefused(
@@ -396,10 +402,7 @@ class Organizer:
         folder: str | None,
     ) -> None:
         if await ask(destination.parent, partial(os.path.lexists, destination)):
-            raise OrganizeRefused(
-                f"There's already something called '{destination.name}' in that folder. "
-                "Sift won't write over it."
-            )
+            raise OrganizeRefused(name_taken(destination.name))
         try:
             await self._transfers.move_archive(
                 members,
@@ -517,8 +520,8 @@ class Organizer:
             )
         if await ask(destination.parent, partial(os.path.lexists, destination)):
             raise OrganizeRefused(
-                f"There's already something called '{destination.name}' where the file was, so "
-                "Sift can't move it back. Move or rename the file there now first."
+                f"A file or folder named '{destination.name}' is where the file was, so move or "
+                "rename that one first."
             )
 
     async def _folder_back(self, root: Root, rel_path: str, recorded: object) -> str | None:
@@ -690,8 +693,8 @@ class Organizer:
 
         if await ask(destination.parent, destination.exists):
             raise NameTaken(
-                f"There's already something called '{name}' in that folder. Sift won't write "
-                "over it."
+                f"A file or folder named '{name}' is already in that folder, so choose a "
+                "different name."
             )
 
         working = await self._confined(root_path, destination.parent / working_name(name, new_id()))
@@ -818,8 +821,8 @@ class Organizer:
         """A move a rename cannot make: copied, checked, named, repointed, then removed."""
         if await ask(destination.parent, partial(os.path.lexists, destination)):
             raise OrganizeRefused(
-                f"There's already something called '{destination.name}' in that folder. "
-                "Choose a different name."
+                f"A file or folder named '{destination.name}' is already in that folder, so choose a "
+                "different name."
             )
         try:
             return await self._transfers.move(

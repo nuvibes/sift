@@ -100,9 +100,7 @@ async def test_undo_will_not_overwrite_something_that_took_the_old_name(
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     (managed.path / "clip.mp4").write_bytes(b"something else entirely")
 
-    with pytest.raises(
-        OrganizeRefused, match=r"already something called 'clip\.mp4' where the file"
-    ):
+    with pytest.raises(OrganizeRefused, match=r"named 'clip\.mp4' is where the file was"):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (managed.path / "clip.mp4").read_bytes() == b"something else entirely"

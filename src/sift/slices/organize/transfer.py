@@ -92,7 +92,10 @@ NO_ROOM = (
 
 
 def name_taken(name: str) -> str:
-    return f"There's already something called '{name}' in that folder. Sift won't write over it."
+    """Why a move stopped at a name something there already has."""
+    return (
+        f"A file or folder named '{name}' is already in that folder, so the file stays where it is."
+    )
 
 
 #: What the copy on this thread asks: the disk it reads, and the disk it writes. Set by `_asking`.

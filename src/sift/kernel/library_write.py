@@ -110,7 +110,8 @@ async def create_directory(directory: Path, name: str) -> Path:
     # `mkdir` alone is race-safe; this check only gives a better sentence than the system's.
     if await asyncio.to_thread(made.exists):
         raise LibraryWriteRefused(
-            f'There\'s already something called "{wanted}" in that folder. Choose another name.'
+            f'A file or folder named "{wanted}" is already in that folder, so choose a different '
+            "name."
         )
     try:
         await asyncio.to_thread(made.mkdir)
@@ -156,8 +157,8 @@ async def move_directory(source: Path, destination: Path) -> None:
         raise LibraryWriteRefused("You can't move a folder inside itself.")
     if await asyncio.to_thread(destination.exists):
         raise LibraryWriteRefused(
-            f'There\'s already something called "{destination.name}" in that folder. Rename '
-            "one of the two, or choose another folder."
+            f'A file or folder named "{destination.name}" is already in that folder, so rename '
+            "one of the two or choose another folder."
         )
     try:
         await _rename_once_free(source, destination)

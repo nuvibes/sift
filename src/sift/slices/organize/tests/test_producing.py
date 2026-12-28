@@ -118,7 +118,7 @@ async def test_staging_refuses_a_name_that_is_already_taken(
     ingested = await add_file(managed, "clip.mp4")
     (managed.path / "clip-10MB.mp4").write_bytes(b"somebody else's file")
 
-    with pytest.raises(OrganizeRefused, match="already something called") as refused:
+    with pytest.raises(OrganizeRefused, match="is already in that folder") as refused:
         await organizer.stage_beside(ingested.asset.id, filename="clip-10MB.mp4", actor=admin)
     assert isinstance(refused.value, JobFailedPermanently), "no retry frees a name"
 
@@ -201,7 +201,7 @@ async def test_keeping_cannot_land_on_top_of_something(
     staged.working.write_bytes(b"the finished bytes")
     (managed.path / "clip-10MB.mp4").write_bytes(b"arrived while the encode ran")
 
-    with pytest.raises(OrganizeRefused, match="already something called"):
+    with pytest.raises(OrganizeRefused, match="is already in that folder"):
         await organizer.keep(staged)
 
     assert (managed.path / "clip-10MB.mp4").read_bytes() == b"arrived while the encode ran"

@@ -159,7 +159,7 @@ async def test_a_file_already_at_the_target_is_never_written_over(
     taken = second_managed.path / "clip.mp4"
     taken.write_bytes(b"somebody else's file")
 
-    with pytest.raises(TransferRefused, match="already something called"):
+    with pytest.raises(TransferRefused, match="is already in that folder"):
         await Transferer(temp_db, content_store, library_store, now=clock.now).move(
             added.location,
             source=managed.path / "clip.mp4",
@@ -607,7 +607,7 @@ async def test_the_organizer_refuses_a_name_taken_on_the_other_disk_before_copyi
     added = await add_file(managed, "clip.mp4")
     (second_managed.path / "clip.mp4").write_bytes(b"somebody else's file")
 
-    with pytest.raises(OrganizeRefused, match="already something called"):
+    with pytest.raises(OrganizeRefused, match="is already in that folder"):
         await _moved_out(organizer, library_store, added, second_managed, admin)
 
     assert (second_managed.path / "clip.mp4").read_bytes() == b"somebody else's file"

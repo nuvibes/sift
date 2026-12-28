@@ -130,7 +130,7 @@ async def test_a_name_already_taken_is_refused_rather_than_handed_back(
     await service.create_folder(parent_id=top.id, name="Holidays")
 
     # The sentence, not the operating system's "File exists".
-    with pytest.raises(LibraryWriteRefused, match="already something called"):
+    with pytest.raises(LibraryWriteRefused, match="is already in that folder"):
         await service.create_folder(parent_id=top.id, name="Holidays")
 
 
@@ -691,7 +691,7 @@ async def test_moving_a_folder_onto_something_already_there_is_refused_by_name(
     (base / "Holidays").mkdir()
     (base / "Trips").mkdir()
 
-    with pytest.raises(LibraryWriteRefused, match='already something called "Trips"'):
+    with pytest.raises(LibraryWriteRefused, match='named "Trips" is already in that folder'):
         await move_directory(base / "Holidays", base / "Trips")
 
 

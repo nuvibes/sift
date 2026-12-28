@@ -273,7 +273,7 @@ async def test_renaming_onto_a_name_that_is_taken_refuses_and_destroys_nothing(
     two = await add_file(managed, "other.jpg", source="accepted.jpg")
     occupied = (managed.path / "other.jpg").read_bytes()
 
-    with pytest.raises(OrganizeRefused, match="already something called"):
+    with pytest.raises(OrganizeRefused, match="is already in that folder"):
         await organizer.rename(one.asset.id, new_name="other.jpg", actor=admin)
 
     assert (managed.path / "clip.mp4").exists()
@@ -296,7 +296,7 @@ async def test_moving_onto_a_taken_name_in_the_destination_is_refused(
     destination = await library_store.upsert_folder(managed.root.id, "sorted")
     occupied = (managed.path / "sorted" / "clip.mp4").read_bytes()
 
-    with pytest.raises(OrganizeRefused, match="already something called"):
+    with pytest.raises(OrganizeRefused, match="is already in that folder"):
         await organizer.move(added.asset.id, folder_id=destination.id, actor=admin)
 
     assert (managed.path / "sorted" / "clip.mp4").read_bytes() == occupied
