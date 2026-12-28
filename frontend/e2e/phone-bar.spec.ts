@@ -133,6 +133,16 @@ for (const phone of PHONES) {
 			const box = await sheet.boundingBox();
 			expect(Math.round(box!.x)).toBe(0);
 			expect(Math.round(box!.width)).toBe(phone.width);
+			/* A row opens its values in the same sheet, in place of the rest, and Back returns to them. */
+			await sheet.locator('[data-facet="tags"]').click();
+			const back = sheet.getByRole('button', { name: 'Back to all filters' });
+			await expect(back).toBeFocused();
+			await expect(sheet.getByRole('heading', { name: 'Tags' })).toBeVisible();
+			await expect(sheet.locator('.facet-row')).toHaveCount(0);
+			await expect(sheet.getByRole('combobox', { name: 'Sort by' })).toHaveCount(0);
+			await back.click();
+			await expect(sheet.locator('[data-facet="tags"]')).toBeFocused();
+			await expect(sheet.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
 			await page.keyboard.press('Escape');
 			await expect(sheet).toBeHidden();
 		});

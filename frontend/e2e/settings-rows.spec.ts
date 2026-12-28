@@ -67,6 +67,54 @@ for (const width of [2286, 420]) {
 	});
 }
 
+test('a row whose one control is a switch is all of it that press on a phone', async ({ page }) => {
+	await page.setViewportSize({ width: 420, height: 1000 });
+	const body = await open(page, 'playback');
+	const rows = await body.evaluate((pane) =>
+		[...pane.querySelectorAll('.ruled-row')]
+			.filter((row) => {
+				const presses = [...row.querySelectorAll('.control button')];
+				return presses.length === 1 && presses[0].matches('.switch');
+			})
+			.map((row) => {
+				row.scrollIntoView({ block: 'center' });
+				const [whole, named, turn] = [
+					row,
+					row.querySelector('.named')!,
+					row.querySelector('.switch')!
+				].map((one) => one.getBoundingClientRect());
+				const words = row.querySelector('.name')!.getBoundingClientRect();
+				const at = (x: number, y: number) => document.elementFromPoint(x, y);
+				const fold = row.querySelector('summary');
+				const folded = fold?.getBoundingClientRect();
+				return {
+					name: row.querySelector('.name')!.textContent!.trim(),
+					beside: turn.left >= named.right,
+					level: turn.top < named.bottom && turn.bottom > named.top,
+					end: Math.round(whole.right - turn.right),
+					onName: at(words.left + 4, words.top + words.height / 2)?.closest('.switch') !== null,
+					between: at((named.right + turn.left) / 2, named.top + 4)?.closest('.switch') !== null,
+					onFold:
+						!fold || !folded
+							? true
+							: fold.contains(at(folded.left + 8, folded.top + folded.height / 2))
+				};
+			})
+	);
+	expect(rows.length).toBeGreaterThanOrEqual(3);
+	expect(new Set(rows.map((row) => row.end)).size, 'the switches stand at different edges').toBe(1);
+	for (const { name, end, ...row } of rows) {
+		expect(end, `${name}: the switch is off the row's end`).toBeLessThanOrEqual(16);
+		expect(row, name).toEqual({
+			beside: true,
+			level: true,
+			onName: true,
+			between: true,
+			onFold: true
+		});
+	}
+});
+
 for (const width of [1600, 900, 420]) {
 	test(`the download folder not set is said whole at ${width}`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 1000 });

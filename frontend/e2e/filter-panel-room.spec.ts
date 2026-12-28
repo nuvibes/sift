@@ -194,6 +194,10 @@ test('many chips on a phone leave the wall most of the screen', async ({ page })
 	const many = Array.from({ length: 30 }, (_, at) => `summer evening ${at + 1}`);
 	await page.goto(`/browse?tags=${encodeURIComponent(many.join('|'))}`);
 	await expect(page.locator('.filters .chip')).toHaveCount(30);
+	const tops = await page
+		.locator('.filters .chip')
+		.evaluateAll((chips) => chips.map((chip) => Math.round(chip.getBoundingClientRect().top)));
+	expect(new Set(tops).size, 'the chips are on more than one line').toBe(1);
 	const wall = (await page.locator('main').boundingBox())!;
 	expect(Math.min(844, wall.y + wall.height) - wall.y).toBeGreaterThan(844 / 3);
 	await page.locator('.filters .chip').last().scrollIntoViewIfNeeded();
@@ -208,7 +212,14 @@ test('the phone sheet keeps a long value inside its width', async ({ page }) => 
 	await page.getByRole('button', { name: 'Filter and sort, 1 filter on' }).click();
 	const sheet = page.locator('aside.drawer[aria-label="Filter and sort"]');
 	await stillFor(sheet, 400);
-	for (const part of [sheet.locator('.facet-rows'), sheet.locator('.sheet-foot button').last()]) {
+	const row = sheet.locator('[data-facet="tags"]');
+	await expect(row.locator('.says')).toContainText('summer evening by the water');
+	for (const part of [
+		sheet.locator('.facet-rows'),
+		row.locator('.says'),
+		row.locator('.onward'),
+		sheet.locator('.sheet-foot button').last()
+	]) {
 		const box = (await part.boundingBox())!;
 		expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
 	}

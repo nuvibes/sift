@@ -25,6 +25,10 @@ const token = (page: Page, name: string) =>
 		name
 	);
 
+/** The colour the page asks the browser's own bar to wear. */
+const barColour = (page: Page) =>
+	page.evaluate(() => document.querySelector('meta[name="theme-color"]')?.getAttribute('content'));
+
 /** Press a swatch and wait for the save: a hard reload would cancel it in flight. */
 async function choose(page: Page, name: string): Promise<void> {
 	// By the swatch's own name: Graphite's note mentions Chrome.
@@ -92,6 +96,8 @@ test('the background changes every surface with it', async ({ page }) => {
 	const canvas = await token(page, '--sift-bg');
 	const card = await token(page, '--sift-surface-2');
 	const ink = await token(page, '--sift-ink-3');
+	const ground = await token(page, '--p-bg');
+	expect(await barColour(page), "the browser's bar is not in the canvas colour").toBe(ground);
 
 	await choose(page, 'Chrome');
 	await expect.poll(async () => (await wearing(page)).base).toBe('chrome');
@@ -100,6 +106,9 @@ test('the background changes every surface with it', async ({ page }) => {
 	expect(await token(page, '--sift-surface-2'), 'the cards').not.toBe(card);
 	// The caption ink moves too, so the base was measured for contrast, not copied.
 	expect(await token(page, '--sift-ink-3'), 'the caption ink was re-measured').not.toBe(ink);
+	const now = await token(page, '--p-bg');
+	expect(now).not.toBe(ground);
+	expect(await barColour(page), "the browser's bar kept the old canvas").toBe(now);
 });
 
 test('the lettering changes the family and leaves every size alone', async ({ page }) => {
@@ -134,14 +143,17 @@ test('the choice comes back after a reload, and nothing else is painted first', 
 	await choose(page, 'Magenta');
 	await expect.poll(async () => (await wearing(page)).accent).toBe('magenta');
 
+	const canvas = await token(page, '--p-bg');
+
 	/* Never the wrong theme for a frame: read at DOMContentLoaded, before any request returns. */
-	const painted: { base: string | null; accent: string | null }[] = [];
+	const painted: { base: string | null; accent: string | null; bar: string | null }[] = [];
 	await page.addInitScript(() => {
 		document.addEventListener('DOMContentLoaded', () => {
 			const root = document.documentElement;
 			(window as unknown as { firstPaint: unknown }).firstPaint = {
 				base: root.getAttribute('data-base'),
-				accent: root.getAttribute('data-accent')
+				accent: root.getAttribute('data-accent'),
+				bar: document.querySelector('meta[name="theme-color"]')?.getAttribute('content') ?? null
 			};
 		});
 	});
@@ -151,7 +163,8 @@ test('the choice comes back after a reload, and nothing else is painted first', 
 
 	expect(painted[0], 'the page was painted in the default and corrected afterwards').toEqual({
 		base: 'chrome',
-		accent: 'magenta'
+		accent: 'magenta',
+		bar: canvas
 	});
 	expect(await wearing(page)).toMatchObject({ base: 'chrome', accent: 'magenta' });
 });

@@ -47,6 +47,7 @@ import assetLink from './AssetLink.svelte?raw';
 import historySentence from './HistorySentence.svelte?raw';
 import moreAbout from './MoreAbout.svelte?raw';
 import fold from './Fold.svelte?raw';
+import shareDialog from '$lib/components/ShareDialog.svelte?raw';
 import copyable from '$lib/components/record/Copyable.svelte?raw';
 import recordValue from '$lib/components/record/RecordValue.svelte?raw';
 import documentation from '$lib/settings-ui/Documentation.svelte?raw';
@@ -158,6 +159,12 @@ describe('a link that is words', () => {
 		const phone = phoneRules(appCss);
 		expect(phone).toMatch(/\.word-link > span \{\s*position: relative;\s*z-index: 1;/);
 		expect(phone).toMatch(/:where\(:has\(> \.word-link\)\) \{\s*isolation: isolate;/);
+	});
+
+	it('has the room for its ring on the last line of the sharing list, which would cut it', () => {
+		expect(phoneRules(shareDialog)).toMatch(
+			/\.signin-off \{\s*padding-block-end: var\(--space-2\);/
+		);
 	});
 });
 

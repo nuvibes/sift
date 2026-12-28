@@ -127,6 +127,24 @@ async function refused(picture: Locator, pointerType: 'touch' | 'mouse'): Promis
 	}, pointerType);
 }
 
+/** A phone's dialog stands on the foot of the window, all its width, under a head with a Close. */
+async function fromTheFoot(
+	page: Page,
+	sheet: Locator,
+	size: { width: number; height: number }
+): Promise<void> {
+	await agreed(page, () => sheet.boundingBox());
+	const box = (await sheet.boundingBox())!;
+	expect(box.x, 'the sheet stands off the side').toBe(0);
+	expect(box.width, 'the sheet is not the width of the window').toBe(size.width);
+	expect(box.y + box.height, 'the sheet stands off the foot').toBeCloseTo(size.height, 0);
+	expect(box.y, 'the sheet covers the whole window').toBeGreaterThan(0);
+	await expect(sheet.locator('.menu-sheet-head .handle')).toBeVisible();
+	const close = (await sheet.getByRole('button', { name: 'Close', exact: true }).boundingBox())!;
+	expect(close.height, 'Close is lower than a finger').toBeGreaterThanOrEqual(FINGER);
+	expect(close.width, 'Close is narrower than a finger').toBeGreaterThanOrEqual(FINGER);
+}
+
 /** The buttons of a bar that a finger cannot press all over: covered, cut or off the screen. */
 async function unreachable(bar: Locator): Promise<string[]> {
 	return bar.evaluate((element) => {
@@ -263,11 +281,24 @@ for (const phone of PHONES) {
 			await shot(page, `docked-pager-${phone.width}`);
 			const pager = page.getByRole('navigation', { name: 'Pages' });
 			await expect(pager).toBeVisible();
+			// The pages are one scroll here, so the line that says where it stands is the one press.
+			await expect(pager.getByRole('button')).toHaveCount(1);
+			await expect(pager.locator('button.where .range')).toHaveText(/^\d+ to \d+$/);
 			expect(await unreachable(pager)).toEqual([]);
 			expect(await unreachable(page.locator('nav.tabs, .mobile-tabs').first())).toEqual([]);
 		});
 	});
 }
+
+test("a still has no player's rows on a phone, only the press that fills the screen", async ({
+	page
+}) => {
+	await openTheFile(page, PHOTO);
+	const stage = page.locator('.stage');
+	await expect(stage.getByRole('button', { name: 'Full screen', exact: true })).toBeVisible();
+	await expect(stage.getByRole('button')).toHaveCount(1);
+	await expect(stage.getByRole('slider')).toHaveCount(0);
+});
 
 for (const width of [412, 360, 320]) {
 	test(`the file's bar fits a screen ${width} wide`, async ({ page }) => {
@@ -280,10 +311,24 @@ for (const width of [412, 360, 320]) {
 		const boxes = await bar.getByRole('button').evaluateAll((buttons) =>
 			buttons.map((button) => {
 				const { left, right, width: wide, height } = button.getBoundingClientRect();
-				return { name: button.getAttribute('aria-label'), left, right, wide, height };
+				// Less the glyph, which is a letter of the icon font's own.
+				const words = button
+					.textContent!.replace(/\p{Co}/gu, '')
+					.replace(/\s+/g, ' ')
+					.trim();
+				return { name: words, left, right, wide, height };
 			})
 		);
-		expect(boxes.length).toBe(7);
+		// Each glyph wears its word: a finger has no tooltip to read one from.
+		expect(boxes.map((one) => one.name.replace(/^5 /, ''))).toEqual([
+			'Favorite',
+			'Rate',
+			'128',
+			'Share',
+			'Add to',
+			'Info',
+			'More'
+		]);
 		for (const [at, one] of boxes.entries()) {
 			expect(one.left, `${one.name} starts off the screen`).toBeGreaterThanOrEqual(0);
 			expect(one.right, `${one.name} runs off the screen`).toBeLessThanOrEqual(width);
@@ -326,6 +371,8 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 			await settled(panel);
 			if (phone)
 				expect(await reach(link), 'the link is a press too small').toBeGreaterThanOrEqual(FINGER);
+			if (phone) await fromTheFoot(page, panel, size);
+			else await expect(panel.locator('.menu-sheet-head')).toHaveCount(0);
 			await shot(page, `sharing-link-${size.width}`);
 
 			// A choice not applied is asked about, and kept by staying.
@@ -334,8 +381,16 @@ for (const size of [PHONES[0], PHONES[1], { width: 1400, height: 900 }]) {
 			const question = page.getByRole('alertdialog');
 			await expect(question).toContainText('1 change');
 			await settled(question);
+			if (phone) await fromTheFoot(page, question, size);
 			await shot(page, `sharing-question-${size.width}`);
 			await question.getByRole('button', { name: 'Cancel' }).click();
+			await expect(question).toBeHidden();
+			await expect(panel.getByRole('button', { name: 'Apply (1)' })).toBeVisible();
+
+			// Escape takes the newest layer alone: the panel under the question stays.
+			await link.click();
+			await expect(question).toBeVisible();
+			await page.keyboard.press('Escape');
 			await expect(question).toBeHidden();
 			await expect(panel.getByRole('button', { name: 'Apply (1)' })).toBeVisible();
 
@@ -364,7 +419,8 @@ async function reach(link: Locator): Promise<number> {
 		const middle = box.top + box.height / 2;
 		let tall = 0;
 		for (let y = middle - 40; y <= middle + 40; y += 0.5) {
-			if (document.elementFromPoint(x, y) === element) tall += 0.5;
+			// The link's words are a span of their own, over its ring.
+			if (element.contains(document.elementFromPoint(x, y))) tall += 0.5;
 		}
 		return tall;
 	});
