@@ -593,6 +593,14 @@ describe('offering the library to the network', () => {
 		expect(write).not.toHaveBeenCalled();
 	});
 
+	it('writes nothing for a value that is not yes or no, empty or just after a press', async () => {
+		for (const sent of [null, 0, '']) await ipcRenderer.invoke(SET_SHARING, sent);
+		notePress(sender.sender as object);
+		await ipcRenderer.invoke(SET_SHARING, 'on');
+
+		expect(write).not.toHaveBeenCalled();
+	});
+
 	it('refuses a page that has been navigated somewhere else, and writes nothing', async () => {
 		sender.senderFrame = { url: 'https://example.com/anything', parent: null };
 

@@ -29,6 +29,7 @@ import {
 	revealed,
 	sender
 } from '../test/electron-stub';
+import { reachedHere } from './assets';
 import { SHOW_FILE } from './channels';
 import { notePress } from './gesture';
 import type { Reach } from './origins';
@@ -151,6 +152,39 @@ describe('in a window on a Sift on another computer', () => {
 		fetchAnswers.push(reply({ path: file, shared_path: null }));
 
 		expect(await show()).toBe('elsewhere');
+		expect(revealed).toEqual([]);
+	});
+
+	it('shows the share and never asks this disk when the other computer names both', async () => {
+		const file = path.join(temp, 'holiday.mp4');
+		fs.writeFileSync(file, 'data');
+		shareAnswers.reached.add(SHARE);
+		vi.mocked(reachedHere).mockClear();
+		fetchAnswers.push(reply({ path: file, shared_path: SHARE }));
+
+		expect(await show()).toBe('shown');
+		expect(revealed).toEqual([SHARE]);
+		const looked = vi.mocked(reachedHere).mock.calls.map(([asked]) => asked.shared_path);
+		expect(looked).toEqual([SHARE]);
+	});
+
+	it('refuses such a share even where somebody here allowed it', async () => {
+		const host = 'example.com';
+		const refused = ['\\\\nas\\admin$\\holiday.mp4', `\\\\${host}\\media\\a.mp4`];
+		registerVerbs(reachOf, {
+			shares: shareBook(
+				() => [
+					{ origin: AWAY, share: '\\\\nas\\admin$' },
+					{ origin: AWAY, share: `\\\\${host}\\media` }
+				],
+				() => undefined
+			)
+		});
+		for (const named of refused) {
+			shareAnswers.reached.add(named);
+			fetchAnswers.push(reply({ path: null, shared_path: named }));
+			expect(await show()).toBe('elsewhere');
+		}
 		expect(revealed).toEqual([]);
 	});
 
