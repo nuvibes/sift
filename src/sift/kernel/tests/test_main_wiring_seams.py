@@ -302,14 +302,14 @@ async def test_an_undo_lets_the_copies_back_and_scans_each_library_folder_for_it
     wiring.provide(app, wiring.QUEUE, queue)
 
     brought = await file_actions.Returning(app).bring_back(
-        [("root-1", "a/kept.jpg"), ("root-2", "b/one.jpg"), ("root-1", "a/two.jpg")], by="admin"
+        [("root-1", "a/kept.jpg"), ("root-2", "~b/one.jpg"), ("root-1", "a/two.jpg")], by="admin"
     )
 
     assert brought == 2, "a place nothing was removed from is not counted as put back"
     scans = [payload for job, payload in queue.enqueued if job == library_roots.SCAN]
     assert [(one["root_id"], one["paths"]) for one in scans] == [
         ("root-1", ["a/kept.jpg", "a/two.jpg"]),
-        ("root-2", ["b/one.jpg"]),
+        ("root-2", ["./~b/one.jpg"]),
     ]
 
 

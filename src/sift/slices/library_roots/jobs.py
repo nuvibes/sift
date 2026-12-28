@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -350,6 +350,18 @@ async def scan(
 MOST_NAMED_PATHS = 200
 
 
+#: Put before a named file under a top folder such as `~archive`: a payload refuses a leading `~`,
+#: which is a home folder to a shell. No recorded path starts with it (`check_rel_path`).
+_HERE = "./"
+
+
+def naming(shape: Mapping[str, object], paths: Iterable[str]) -> dict[str, object]:
+    """A scan of these files alone, each relative to its root. The one place they enter a payload,
+    so the same files are always the same task."""
+    named = [f"{_HERE}{path}" if path.startswith("~") else path for path in paths]
+    return {**shape, "paths": named}
+
+
 def _named_paths(context: JobContext) -> list[str] | None:
     """The files this scan was told about, or None for an ordinary walk; over the cap is refused
     whole."""
@@ -364,7 +376,7 @@ def _named_paths(context: JobContext) -> list[str] | None:
     for one in raw:
         if not isinstance(one, str):
             raise ValueError("paths must be a list of library paths")
-        named.append(check_rel_path(one))
+        named.append(check_rel_path(one.removeprefix(_HERE)))
     # Ordered and de-duplicated, so a failing scan reproduces from its payload.
     return list(dict.fromkeys(named))
 
@@ -569,10 +581,10 @@ async def _ask_for_catch_up_scans(
         for at in range(0, len(ordered), MOST_NAMED_PATHS):
             await context.queue.enqueue(
                 SCAN,
-                {
-                    **scan_shape(root_id, by_id.get(folder_id)),
-                    "paths": ordered[at : at + MOST_NAMED_PATHS],
-                },
+                naming(
+                    scan_shape(root_id, by_id.get(folder_id)),
+                    ordered[at : at + MOST_NAMED_PATHS],
+                ),
                 dedupe=True,
                 priority=CATCH_UP_PRIORITY,
             )

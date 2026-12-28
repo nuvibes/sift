@@ -68,7 +68,12 @@ async def watcher(
     )
 
 
+@pytest.mark.parametrize(
+    ("top", "named"), [("inbox", "inbox/new.mp4"), ("~inbox", "./~inbox/new.mp4")]
+)
 async def test_a_file_dropped_in_gets_its_folder_scanned(
+    top: str,
+    named: str,
     watcher: LibraryWatcher,
     root: Root,
     root_path: Path,
@@ -76,19 +81,19 @@ async def test_a_file_dropped_in_gets_its_folder_scanned(
     library_store: LibraryStore,
 ) -> None:
     """The whole feature, end to end, through a real inotify."""
-    (root_path / "inbox").mkdir()
+    (root_path / top).mkdir()
     await watcher.start()
     await watcher.watching()
     try:
-        draw(root_path / "inbox" / "new.mp4", "testsrc2=size=32x32:rate=5", VIDEO_SECONDS)
+        draw(root_path / top / "new.mp4", "testsrc2=size=32x32:rate=5", VIDEO_SECONDS)
         await settle()
     finally:
         await watcher.stop()
 
-    inbox = await library_store.upsert_folder(root.id, "inbox")
+    inbox = await library_store.upsert_folder(root.id, top)
     # The file is named, so noticing it costs one `stat` rather than a walk.
     assert await scans_of(job_queue) == [
-        {"root_id": root.id, "folder_id": inbox.id, "paths": ["inbox/new.mp4"]}
+        {"root_id": root.id, "folder_id": inbox.id, "paths": [named]}
     ]
 
 

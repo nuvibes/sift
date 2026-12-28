@@ -65,6 +65,24 @@ async def test_a_named_scan_takes_in_the_named_file_and_looks_at_nothing_else(
     assert await assets_in(temp_db) == 1, "the file that was not named was never looked at"
 
 
+async def test_a_file_under_a_folder_named_with_a_tilde_is_scanned_by_name(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    temp_db: Database,
+    reindexer: RecordingReindexer,
+) -> None:
+    draw(root_path / "~archive" / "new.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
+
+    shape = jobs.naming(jobs.scan_shape(root.id), ["~archive/new.mp4"])
+    context = await context_for(jobs.SCAN, shape)
+    await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
+
+    assert await assets_in(temp_db) == 1
+
+
 async def test_a_named_scan_does_not_mark_the_rest_of_the_library_missing(
     context_for: Context,
     root: Root,
@@ -300,7 +318,9 @@ async def test_a_named_scan_of_nothing_does_not_widen_into_a_walk(
 # rather than the number of files, which is the whole reason it can run at every start.
 
 
+@pytest.mark.parametrize("top", ["clips", "~clips"])
 async def test_a_file_that_arrived_while_sift_was_off_is_found_and_named(
+    top: str,
     context_for: Context,
     root: Root,
     root_path: Path,
@@ -315,12 +335,12 @@ async def test_a_file_that_arrived_while_sift_was_off_is_found_and_named(
     The pass at start stats the folders, sees one whose timestamp moved, lists just that one, and
     asks for the file BY NAME, so finding it costs one listing rather than a walk.
     """
-    draw(root_path / "clips" / "old.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
+    draw(root_path / top / "old.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
     first = await context_for(jobs.SCAN, {"root_id": root.id})
     await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
     await finished(first)
 
-    draw(root_path / "clips" / "arrived.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
+    draw(root_path / top / "arrived.mp4", "testsrc2=size=64x48:rate=5", VIDEO_SECONDS)
 
     catching_up = await context_for(jobs.RECONCILE, {"root_id": root.id})
     await jobs.reconcile(catching_up, service=service)
@@ -332,7 +352,7 @@ async def test_a_file_that_arrived_while_sift_was_off_is_found_and_named(
         carried = payload["paths"]
         assert isinstance(carried, list)
         named.update(carried)
-    assert named == {"clips/arrived.mp4"}, (
+    assert {one.removeprefix("./") for one in named} == {f"{top}/arrived.mp4"}, (
         "only the difference is named: the file that did not move is never mentioned again"
     )
 

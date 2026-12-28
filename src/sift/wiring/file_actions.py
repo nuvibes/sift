@@ -33,7 +33,7 @@ from sift.slices import (
 )
 from sift.slices.delete.service import IN_USE, NOT_DELETED
 from sift.slices.delete.unlinking import held_open
-from sift.slices.library_roots.jobs import MOST_NAMED_PATHS
+from sift.slices.library_roots.jobs import MOST_NAMED_PATHS, naming
 from sift.wiring.built import Storage
 
 
@@ -209,7 +209,7 @@ class Returning:
             for start in range(0, len(paths), MOST_NAMED_PATHS):
                 await library_roots.queue_scan(
                     queue,
-                    {"root_id": root_id, "paths": paths[start : start + MOST_NAMED_PATHS]},
+                    naming({"root_id": root_id}, paths[start : start + MOST_NAMED_PATHS]),
                     # The Undo is a press: a scan nobody asked for is refused with Scan turned off.
                     requested_by=by,
                 )

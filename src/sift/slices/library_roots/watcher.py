@@ -41,6 +41,7 @@ from sift.slices.library_roots.jobs import (
     RECONCILE,
     SCAN,
     WORTH_OPENING,
+    naming,
     scan_shape,
 )
 
@@ -641,9 +642,9 @@ class LibraryWatcher:
             return
         # Deduped on the whole payload, and shaped by `scan_shape` so a walk of the top folder
         # matches a press.
-        payload: dict[str, object] = scan_shape(root_id, folder)
+        payload = scan_shape(root_id, folder)
         if paths:
-            payload["paths"] = sorted(paths)
+            payload = naming(payload, sorted(paths))
         try:
             await self._queue.enqueue(SCAN, payload, dedupe=True, priority=JUST_CHANGED_PRIORITY)
         # Caught here so the other folders ready this tick still go.
