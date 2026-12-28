@@ -136,3 +136,23 @@ async def test_a_canceled_job_may_still_say_how_far_it_got(job_queue: JobQueue) 
     )
     await job_queue.retry(job_id)
     assert await job_queue.say_on_canceled(job_id, {"left": []}, "Late.") is False
+
+
+async def test_a_cancel_drops_the_note_of_the_moment_and_keeps_what_the_job_says_after(
+    job_queue: JobQueue,
+) -> None:
+    noop_handler("probe")
+    job_id = await job_queue.enqueue("probe", {"left": ["a", "b"]})
+    claimed = await job_queue.claim("worker")
+    assert claimed is not None
+    context = JobContext(job=claimed, worker_id="worker", queue=job_queue)
+    await context.set_note("Reading file 1 of 2.")
+
+    await job_queue.cancel(job_id)
+
+    dropped = await job_queue.get(job_id)
+    assert dropped is not None
+    assert (dropped.state, dropped.note) == (JobState.CANCELED, None)
+    await context.say_canceled({}, "Did 1 of 2.")
+    said = await job_queue.get(job_id)
+    assert said is not None and said.note == "Did 1 of 2."

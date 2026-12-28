@@ -28,14 +28,13 @@ export function whyOf(job: Job): string | null {
 	return job.reason ?? job.error ?? null;
 }
 
-/** Whether a row says its note. A canceled one only where the task wrote it as it ended, how far it
- * had got: any other note on it is of the moment it was canceled in. */
+/** Whether a row says its note: while it runs, and once it is done or canceled, where it is what
+ * the task did. The server drops a running task's note as it is canceled. */
 function saysItsNote(job: Job): boolean {
-	if (job.state === 'canceled') return Boolean(job.names?.note.length);
-	return job.state === 'running' || job.state === 'done';
+	return job.state === 'running' || job.state === 'done' || job.state === 'canceled';
 }
 
-/** The second line: what is being done, a running or done job's note, and on a folded row what is
+/** The second line: what is being done, a running or ended job's note, and on a folded row what is
  * under it, a middle dot between. A row that is Done no longer says what it was doing. */
 export function doingOf(job: Job, steps: string | null): string | null {
 	const doing = job.subject

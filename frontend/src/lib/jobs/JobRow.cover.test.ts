@@ -11,6 +11,7 @@ vi.mock('$lib/player/asset-view', async (real) => ({
 
 import { COLUMNS, type Declared } from '$lib/components/common/DataRows.svelte';
 import { words } from '$lib/design/testing.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { Job, StepsPage } from './family';
 import JobRow from './JobRow.svelte';
 import type { Queue } from './queue.svelte';
@@ -20,6 +21,7 @@ const DECLARED: Declared = {
 	actions: '4rem',
 	folds: true
 };
+const ON_A_PHONE: Declared = { ...DECLARED, columns: [{ id: 'card', width: '1fr' }] };
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;
@@ -91,7 +93,7 @@ function draw(row: Job, opened: StepsPage | null | 'shut' = 'shut'): void {
 			onretry,
 			oncancel
 		},
-		context: new Map<unknown, unknown>([[COLUMNS, DECLARED]])
+		context: new Map<unknown, unknown>([[COLUMNS, phoneWidth.yes ? ON_A_PHONE : DECLARED]])
 	}) as Record<string, unknown>;
 	flushSync();
 }
@@ -107,6 +109,7 @@ beforeEach(() => {
 afterEach(async () => {
 	if (drawn) await unmount(drawn, { outro: false });
 	drawn = undefined;
+	phoneWidth.yes = false;
 	document.body.innerHTML = '';
 	vi.clearAllMocks();
 });
@@ -212,4 +215,16 @@ it('says why a row failed with the file it names as a link', () => {
 	const why = host.querySelector('.why')!;
 	expect(words(why)).toBe('marram.mp4 is damaged.');
 	expect(why.querySelector('a')?.getAttribute('href')).toBe('/asset/f7');
+});
+
+it.each([
+	['wide', false],
+	['on a phone', true]
+])('says under the name what a canceled task had done, %s', (_where, phone) => {
+	phoneWidth.yes = phone;
+	const note = 'Deleted 192 files from disk. Stopped with 808 files still to do.';
+	draw(job('one', { subject: null, name: 'Delete 1,000 files', state: 'canceled', note }));
+	expect(words(host.querySelector('.what'))).toBe('Delete 1,000 files');
+	expect(words(host.querySelector('.doing'))).toBe(note);
+	expect(host.querySelector('.card') !== null).toBe(phone);
 });

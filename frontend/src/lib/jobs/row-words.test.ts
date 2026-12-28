@@ -38,7 +38,7 @@ describe('a note that names a folder', () => {
 		expect(pieces.filter((one) => one.kind).map((one) => one.id)).toEqual(['d1']);
 	});
 
-	it('says on a canceled row how far the task got, and no other note', () => {
+	it('says on a canceled row what the task had done, whether or not it names a thing', () => {
 		const ended = { ...scan('canceled', 'Trips quiet.'), names } as Job;
 		expect(doingOf(ended, null)).toBe('Scanning folder \u00b7 Trips quiet.');
 		expect(
@@ -46,10 +46,10 @@ describe('a note that names a folder', () => {
 				.map((one) => one.text)
 				.join('')
 		).toBe('Scanning folder \u00b7 Trips quiet.');
-		// Written while it ran: true of that moment, and of nothing now.
-		const cut = scan('canceled', 'Reading file 4 of 9');
-		expect(doingOf(cut, null)).toBe('Scanning folder');
-		expect(doingPieces({ ...cut, names: { ...names, note: [] } } as Job, null)).toEqual([]);
+		expect(doingOf(scan('canceled', 'Counted 4 of 9 files.'), null)).toBe(
+			'Scanning folder \u00b7 Counted 4 of 9 files.'
+		);
+		expect(doingOf(scan('canceled'), null)).toBe('Scanning folder');
 	});
 
 	it('says nothing of it on a row that failed, whose reason stands in its place', () => {

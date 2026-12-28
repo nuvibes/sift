@@ -40,13 +40,15 @@ SELECT id, state, priority FROM jobs
 """
 
 # A stop's rows by id, one chunk. The state is asked again, so a row that settled since the read
-# stays settled; `why` lands on the named row only.
+# stays settled; `why` lands on the named row only. The note goes: it is of the moment the row was
+# canceled in, and what a job had done by then is written after (`say_on_canceled`).
 _CANCEL_ROWS = """
 UPDATE jobs
    SET state = 'canceled',
        claimed_by = NULL,
        heartbeat_at = NULL,
        stop_wanted = NULL,
+       note = NULL,
        error = CASE WHEN id = ? AND ? IS NOT NULL THEN ? ELSE error END,
        updated_at = ?
  WHERE id IN (?*)
