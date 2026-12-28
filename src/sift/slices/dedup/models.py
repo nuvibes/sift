@@ -16,6 +16,8 @@ class FileView(Wire):
     media_type: str
     #: The tile is a locked placeholder; no rule may keep or delete it.
     concealed: bool = False
+    #: What the file is called now, as History names it: its title, else its name on the disk,
+    #: else the name it was imported under.
     original_filename: str | None = None
     #: Often the only thing telling two files apart; null when no copy is visible.
     where: str | None = None

@@ -967,6 +967,46 @@ def test_confirming_a_real_group_settles_it_and_says_what_went(
     assert second != first
 
 
+def titles(path: Path) -> list[str]:
+    """What each decision recorded in Sift is called."""
+
+    async def run() -> list[str]:
+        database = Database(path, readers=1)
+        await database.connect()
+        try:
+            rows = await database.fetch_all(
+                "SELECT title FROM workbench_decisions WHERE title LIKE 'Kept %'"
+            )
+        finally:
+            await database.close()
+        return [str(row["title"]) for row in rows]
+
+    return asyncio.run(run())
+
+
+def test_a_group_names_its_files_as_history_does(client: TestClient, tmp_path: Path) -> None:
+    """By the title, else the name on the disk, else the name a file was imported under."""
+    first, second = seed_near_duplicate(client)
+    sign_in(client, "admin")
+    scan(client)
+    put_on_disk(client, tmp_path)
+    write(
+        db_path(client),
+        [
+            ("UPDATE assets SET original_filename = 'IMG_1.jpg'", ()),
+            ("UPDATE assets SET title = 'Dunes at noon' WHERE id = ?", (second,)),
+        ],
+    )
+
+    (group,) = client.get("/api/dedup/groups").json()["groups"]
+    names = {one["id"]: one["original_filename"] for one in group["files"]}
+    assert names == {first: "first.jpg", second: "Dunes at noon"}
+
+    body = {"groups": [{"ids": [first, second], "keep": first}]}
+    assert client.post("/api/dedup/groups/confirm", json=body).json()["removed"] == 1
+    assert titles(db_path(client)) == [f"Kept {names[first]}, deleted {names[second]}"]
+
+
 def test_a_file_stored_twice_goes_with_both_copies_and_they_are_counted(
     client: TestClient, tmp_path: Path
 ) -> None:

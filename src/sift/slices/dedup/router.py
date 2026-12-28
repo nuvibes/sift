@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
+from sift.kernel.access.history_events import names_now
 from sift.kernel.log import get_logger
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.reach import FileNamed, files_left
@@ -85,13 +86,14 @@ GROUP_PAGE = 24
 async def _facts_of(
     request: Request, admin: Viewer, groups: Sequence[Group]
 ) -> dict[str, FileView]:
-    """What the screen prints about these files, in three reads; hidden files are left out."""
+    """What the screen prints about these files, in four reads; hidden files are left out."""
     access = wiring.access(request)
     wanted = sorted({one for group in groups for one in group.ids})
     if not wanted:
         return {}
     views = await access.assets_of(admin, wanted)
     places = await _service(request).places_of(list(views))
+    names = await names_now(wiring.database(request), {"asset": list(views)})
     said = await wiring.whereabouts(request, admin)
     found: dict[str, FileView] = {}
     for asset_id, view in views.items():
@@ -107,7 +109,7 @@ async def _facts_of(
             media_type=asset.media_type,
             concealed=view.concealed,
             # Nothing about a concealed file is printed: not its name and not where it sits.
-            original_filename=None if view.concealed else asset.original_filename,
+            original_filename=None if view.concealed else names.get(("asset", asset_id)),
             where=None if view.concealed else where,
             copies=1 if view.concealed or place is None else place.copies,
             size_bytes=None if view.concealed else asset.size_bytes,
