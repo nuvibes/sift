@@ -61,6 +61,9 @@ def _pretend_there_is_a_card(client: TestClient, present: bool) -> None:
         "gpu_cards",
         (Card(name="NVIDIA Test Card", driver="1.0", can_compute=True),) if present else (),
     )
+    # The start asks the real machine, whose own AMD card would be offered GPU support instead.
+    object.__setattr__(report, "dml_device", None)
+    object.__setattr__(report, "dml_card", None)
 
 
 def test_the_screen_is_told_enough_to_tell_its_states_apart(client: TestClient) -> None:
