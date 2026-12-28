@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { counted } from '$lib/entity/entity-counts';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { barShape, type Verb } from '$lib/components/common/verbs';
@@ -36,13 +36,14 @@
 	import DownloadOptions from './DownloadOptions.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import { openAsset } from '$lib/player/asset-view';
+	import { session } from '$lib/shell/session.svelte';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
 	import { Connections, nameOf } from '$lib/settings-ui/connections-state.svelte';
 	import { fetchSettings, saveSettings } from '$lib/settings-ui/settings';
 	import { Changes, Sounds } from './sounds.svelte';
 	import { FACTS_UNDER_THE_NAME, Narrow } from './narrow.svelte';
-	import { forTheScreen, holdsALink, intoBox } from './paste';
+	import { forTheScreen, holdsALink, intoBox, SHARED, sharedLink } from './paste';
 	import {
 		DownloadQueue,
 		FILTERS,
@@ -393,6 +394,21 @@
 		box?.focus();
 	}
 
+	/* A LINK SHARED FROM ANOTHER APP: into the box and off the address, and never started, since
+	 * any page can send somebody to this address. */
+	$effect(() => {
+		const query = page.url.searchParams;
+		if (!session.isAdmin || !SHARED.some((name) => query.has(name))) return;
+		const link = sharedLink(query);
+		untrack(() => {
+			if (link !== null) {
+				url = intoBox(url, link);
+				found = null;
+			}
+			void goto(addressFor({}), QUIETLY);
+		});
+	});
+
 	/* BEING SENT HERE TO LOOK AT ONE ROW. */
 	let pointedAt: string | null = null;
 
@@ -449,6 +465,8 @@
 		// A pointer at one row is honoured once and is not part of what the list is filtered to.
 		query.delete('row');
 		query.delete('job');
+		// And a shared link is in the box.
+		for (const name of SHARED) query.delete(name);
 		const show = changes.show ?? wantedShow;
 		const sort = changes.sort ?? wantedSort;
 		if (show !== 'all') query.set('show', show);

@@ -3,6 +3,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
+import { session } from '$lib/shell/session.svelte';
 import Page from './+page.svelte';
 import { DownloadQueue } from './queue.svelte';
 import { downloadChanges } from '$lib/library/changes.svelte';
@@ -108,5 +111,51 @@ describe('another link in the box before the first is answered', () => {
 		land(null);
 		await settle();
 		expect(box().value).toBe(NEXT);
+	});
+});
+
+describe('a link shared from another app', () => {
+	const LINK = 'https://www.tiktok.com/@wren/video/1';
+	const box = () => host!.querySelector('textarea')!.value;
+
+	function arrive(role: 'admin' | 'guest', query: Record<string, string>) {
+		session.viewer = { id: 'u1', role } as typeof session.viewer;
+		page.url = new URL(`http://localhost/downloads?${new URLSearchParams(query)}`);
+		vi.spyOn(DownloadQueue.prototype, 'refresh').mockResolvedValue();
+		vi.spyOn(DownloadQueue.prototype, 'narrow').mockResolvedValue(undefined as never);
+		const submit = vi.spyOn(DownloadQueue.prototype, 'submit').mockResolvedValue(null as never);
+		host = document.createElement('div');
+		document.body.append(host);
+		mounted = mount(Page, { target: host });
+		flushSync();
+		return submit;
+	}
+
+	afterEach(() => {
+		session.viewer = undefined;
+		page.url = new URL('http://localhost/');
+		vi.mocked(goto).mockClear();
+	});
+
+	it('is put in the box and off the address, and is not started', () => {
+		const submit = arrive('admin', { title: 'A clip', text: `Look: ${LINK}`, show: 'failed' });
+		expect(box()).toBe(LINK);
+		expect(submit).not.toHaveBeenCalled();
+		expect(goto).toHaveBeenCalledExactlyOnceWith(
+			'/downloads?show=failed',
+			expect.objectContaining({ replace: true })
+		);
+	});
+
+	it('is taken off the address even where it held no link', () => {
+		arrive('admin', { text: 'remind me about the camera' });
+		expect(box()).toBe('');
+		expect(goto).toHaveBeenCalledExactlyOnceWith('/downloads', expect.anything());
+	});
+
+	it('changes nothing for a guest', () => {
+		arrive('guest', { url: LINK });
+		expect(box()).toBe('');
+		expect(goto).not.toHaveBeenCalled();
 	});
 });

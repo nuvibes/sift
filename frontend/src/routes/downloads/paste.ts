@@ -20,3 +20,18 @@ export function intoBox(already: string, pasted: string): string {
 	const link = pasted.trim();
 	return kept ? `${kept}\n${link}` : link;
 }
+
+/** What another app's Share sends to `/downloads`, by the names the web manifest gives them. */
+export const SHARED = ['url', 'text', 'title'] as const;
+
+/**
+ * The link in a share, or null. Most apps put it at the end of a sentence in `text` and leave `url`
+ * empty, so each is searched for an address, less the punctuation that closes the sentence.
+ */
+export function sharedLink(query: Pick<URLSearchParams, 'get'>): string | null {
+	for (const name of SHARED) {
+		const found = /https?:\/\/[^\s<>"]+/i.exec(query.get(name) ?? '');
+		if (found) return found[0].replace(/[.,;:!?'\u2019\u201d]+$/, '');
+	}
+	return null;
+}

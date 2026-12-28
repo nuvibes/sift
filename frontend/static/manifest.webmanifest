@@ -1,4 +1,5 @@
 {
+	"id": "/browse",
 	"name": "Sift",
 	"short_name": "Sift",
 	"description": "Browse. Download. Watch. Organize.",
@@ -7,6 +8,16 @@
 	"display": "standalone",
 	"background_color": "#0a0b10",
 	"theme_color": "#0a0b10",
+	"shortcuts": [
+		{ "name": "Browse", "url": "/browse" },
+		{ "name": "Library", "url": "/library" },
+		{ "name": "Downloads", "url": "/downloads" }
+	],
+	"share_target": {
+		"action": "/downloads",
+		"method": "GET",
+		"params": { "title": "title", "text": "text", "url": "url" }
+	},
 	"icons": [
 		{
 			"src": "/brand/icon-192.png",

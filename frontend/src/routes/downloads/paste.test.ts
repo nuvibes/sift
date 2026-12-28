@@ -1,7 +1,7 @@
 /* What a paste that lands on the downloads screen means. */
 import { describe, expect, it } from 'vitest';
 
-import { forTheScreen, holdsALink, intoBox } from './paste';
+import { forTheScreen, holdsALink, intoBox, sharedLink } from './paste';
 
 describe('whether a paste is a link at all', () => {
 	it('takes an address', () => {
@@ -54,5 +54,31 @@ describe('what goes in the box', () => {
 		expect(intoBox('https://example.test/one', 'https://example.test/two')).toBe(
 			'https://example.test/one\nhttps://example.test/two'
 		);
+	});
+});
+
+describe('the link in a share from another app', () => {
+	const shared = (given: Record<string, string>) => sharedLink(new URLSearchParams(given));
+
+	it('is the address, where the app sends one', () => {
+		expect(
+			shared({ url: 'https://example.test/one?a=1&b=2', text: 'https://example.test/two' })
+		).toBe('https://example.test/one?a=1&b=2');
+	});
+
+	it('is found in the words around it, less what closes the sentence', () => {
+		expect(shared({ title: 'A clip', text: 'Look at this: https://example.test/clip/1.' })).toBe(
+			'https://example.test/clip/1'
+		);
+		expect(shared({ url: '', text: '', title: 'https://example.test/three' })).toBe(
+			'https://example.test/three'
+		);
+	});
+
+	it('is nothing where no web address was sent', () => {
+		expect(
+			shared({ url: 'ftp://example.test/one', text: 'remind me about the camera' })
+		).toBeNull();
+		expect(shared({})).toBeNull();
 	});
 });
