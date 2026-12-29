@@ -9,6 +9,13 @@ is published.
 
 ### 🆕 Additions and New Features
 
+- `9ac58f56e` **You can change Performance, Backup and restore, and Maintenance from a phone.**
+  They were read only there.
+- `f8afb28d1` **The bottom bar stays on a phone while a Settings page is open.**
+- `c8997e110` **Sift leaves five formats unread: CineForm, Dirac, v210, JPEG XL and Teletext.**
+  Their decoders have known faults. A file a scan finds in one of them stays where it is and is
+  listed under Skipped, and an upload goes to Quarantine.
+- `36bd0f977` **A browser on another device shows where signing on network shares is set.**
 - `d6c62bb78` **A guest can create a PIN and hide things even when you manage their sign-in.**
   Their username, password, sign-in codes and devices stay yours to change.
 - `60fb350c6` **A guest gets a message when something is added to what's shared with them.** One
@@ -37,6 +44,20 @@ is published.
 
 ### 🪲 Fixes
 
+- `d79a3cbd5` **A switch to new Smart Search models now finishes by itself.** Files you import
+  during the switch are described with both sets of models. Files that are gone or can't be read
+  no longer hold it up.
+- `1e596f034` **Tasks shows how many files are left and what starts them.** It shows queued only
+  where a task is queued.
+- `559ae0746` **Add tells you when Sift didn't import a file.** One message covers the batch and
+  links to Quarantine. A file Sift won't take no longer counts as a failed run.
+- `270efce49` **Near duplicates that only look the same are no longer called identical.** A group
+  is headed by its furthest match.
+- `db8ce18a2` **On a phone, the Sharing sheet has the same Share and Restrict buttons as on a
+  computer.**
+- `394e72dd9` **Deleting GPU support asks first.**
+- `52a9c17fb` **History names a file you hid by its name on disk.** A file with no title that was
+  renamed on disk appeared under the name it was imported under when you hid it alone.
 - `a46d56968` **Deleting other copies keeps the file the question named.** If the library changed
   while the question was open, Sift could keep a different copy.
 - `4629f4f31` **Sift no longer deletes copies when the file to keep is missing.** The group is left
