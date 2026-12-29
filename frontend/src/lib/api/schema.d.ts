@@ -23851,7 +23851,7 @@ export interface components {
             queued: number;
             /**
              * Refused
-             * @description Files left out because a folder they sit in has this switched off.
+             * @description Files left out because a folder they sit in has this switched off, or because Sift can't read them.
              */
             refused: number;
             /**

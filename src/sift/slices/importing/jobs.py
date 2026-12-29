@@ -393,11 +393,11 @@ async def build_file(
 
     asset_id = str(context.payload["asset_id"])
     if content is not None and await _not_read_yet(content, asset_id):
-        given_up = await content.verdict_of(asset_id, VerdictProduct.PROBE)
-        if given_up is None or given_up.transient:
+        gave_up = await read_gave_up(content, asset_id)
+        if gave_up is None:
             raise JobHeld(NOT_READ_YET, retry_in=NOT_READ_YET_SECONDS)
-        # The read gave up for good: a wait for it never ends, and nothing here can be made.
-        await context.set_note(why_left_out(given_up.code, given_up.reason))
+        # A wait for that read never ends, and nothing here can be made.
+        await context.set_note(gave_up)
         return
     wanted = await _wanted(context, asset_id, arriving)
     made = [products.get(key) for key in wanted]
@@ -449,6 +449,17 @@ async def _not_read_yet(content: ContentStore, asset_id: str) -> bool:
         and asset.media_type in ("image", "video")
         and not (asset.width and asset.height)
     )
+
+
+async def read_gave_up(content: ContentStore, asset_id: str) -> str | None:
+    """The read's sentence where a file waits for a read that gave up for good, or None: nothing
+    is made for such a file, by a task or a press."""
+    if not await _not_read_yet(content, asset_id):
+        return None
+    given_up = await content.verdict_of(asset_id, VerdictProduct.PROBE)
+    if given_up is None or given_up.transient:
+        return None
+    return why_left_out(given_up.code, given_up.reason)
 
 
 def _page_key(value: object) -> str | None:

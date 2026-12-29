@@ -18,6 +18,7 @@ preferences store and a real probed file stand behind them without a scan having
 from __future__ import annotations
 
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 from typing import Any, cast
 
@@ -27,7 +28,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.access import AssetFilter, Repository, Role, Viewer, Where
 from sift.kernel.config import Settings, get_settings
-from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.content import ContentStore, LibraryStore, VerdictProduct
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
@@ -804,6 +805,7 @@ async def _press(
     *,
     policy: Any,
     seeing: _Seeing | None = None,
+    content: ContentStore | None = None,
 ) -> RunNowStarted:
     return await run_now(
         body=RunNowRequest(run=run, asset_ids=ids),
@@ -811,8 +813,50 @@ async def _press(
         queue=queue,
         policy=policy,
         products=registry,
+        content=content or cast(Any, _EveryFileRead()),
         viewer=PRESSER,
     )
+
+
+class _EveryFileRead:
+    """A library where no read gave up: the presses that are not about one that did."""
+
+    async def verdicted_among(self, _product: object, _ids: object) -> set[str]:
+        return set()
+
+
+async def test_a_file_whose_read_gave_up_for_good_is_refused_by_the_press_and_queues_nothing(
+    job_queue: JobQueue, handlers: None, saying: Any, temp_db: Database, content_store: ContentStore
+) -> None:
+    """Nobody will look at it, so the press never says somebody is: alone it answers with the
+    read's own sentence, among others it is counted as refused, and its read can still be pressed."""
+    said = "This version of Sift doesn't process the CineForm format."
+    a, b = new_id(), new_id()
+    async with temp_db.write() as connection:
+        for asset_id, probed in ((a, None), (b, 5)):
+            await connection.execute(
+                "INSERT INTO assets (id, identity, media_type, size_bytes, added_at, probed_at)"
+                " VALUES (?, ?, 'video', 1, 1, ?)",
+                (asset_id, asset_id, probed),
+            )
+    await content_store.record_verdict(
+        a, VerdictProduct.PROBE, code="format_not_processed", reason=said
+    )
+    registry = _press_registry(Made("faces", {a, b}, family=Family.IDENTIFY))
+    press = partial(_press, registry, job_queue, policy=saying(**_ALL_ON), content=content_store)
+
+    with pytest.raises(HTTPException) as refused:
+        await press("faces", [a])
+    assert (refused.value.status_code, refused.value.detail) == (409, said)
+    assert not await job_queue.is_live(IDENTIFY_FILE)
+
+    started = await press("faces", [a, b])
+    assert (started.queued, started.refused) == (1, 1)
+    assert started.said == "Faces 1 file. Sift can't read 1 file, so nothing was queued there."
+    [task] = (await job_queue.list(job_type=IDENTIFY_FILE, limit=10)).jobs
+    assert task.payload["asset_id"] == b
+
+    assert (await press("details", [a])).said == "Reading 1 file."
 
 
 async def test_the_press_offers_every_per_file_pass_grouped_by_the_stage_that_owns_it(

@@ -163,7 +163,10 @@ class RunNowStarted(Wire):
         description="Files left out because they already have it and the pass does not make it again."
     )
     refused: int = Field(
-        description="Files left out because a folder they sit in has this switched off."
+        description=(
+            "Files left out because a folder they sit in has this switched off, or because Sift"
+            " can't read them."
+        )
     )
     said: str = Field(description="One sentence: what was started, and what was left out and why.")
     passes: list[str] = Field(

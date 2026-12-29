@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sift.kernel import wiring
 from sift.kernel.access import AssetFilter, Repository, Viewer, Where
 from sift.kernel.access.sentences import and_then
-from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.content import ContentStore, LibraryStore, VerdictProduct
 from sift.kernel.jobs import PRESSED_FILE_PRIORITY, JobQueue
 from sift.kernel.jobs.families import AGAIN, FAMILY_LABELS, Family
 from sift.kernel.jobs.ledger import PACE_OVER_ITEMS, Ledger, RunRecord
@@ -32,7 +32,7 @@ from sift.kernel.settings_registry import folder_words_of, get_registered
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.importing.coming import take_over
-from sift.slices.importing.jobs import RUNS, WEIGHED_AS_WALKED
+from sift.slices.importing.jobs import RUNS, WEIGHED_AS_WALKED, read_gave_up
 from sift.slices.importing.models import (
     BuildRequest,
     BuildRow,
@@ -629,6 +629,23 @@ def _in_a_sentence(label: str) -> str:
     return label if label == "Smart Search" else label.lower()
 
 
+async def _unreadable(content: ContentStore, wanted: list[str]) -> set[str]:
+    """The files of a press whose read gave up for good: a pass queued for one would end having
+    made nothing (`read_gave_up`). A press of nothing else is refused, one file in the read's own
+    sentence."""
+    found: dict[str, str] = {}
+    for asset_id in await content.verdicted_among(VerdictProduct.PROBE, wanted):
+        why = await read_gave_up(content, asset_id)
+        if why is not None:
+            found[asset_id] = why
+    if found and len(found) == len(wanted):
+        said = f"Nothing was queued because Sift can't read {_files(len(found))}."
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, next(iter(found.values())) if len(found) == 1 else said
+        )
+    return set(found)
+
+
 def _stage_said(family: Family, total: int, pressed: list[_Pressed]) -> tuple[list[str], str]:
     """The every-pass press's sentence: the stage's verb over the files, the passes it queued,
     then one sentence per pass that left files out or could not run, naming the pass and why,
@@ -657,6 +674,7 @@ async def run_now(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
     policy: Annotated[ImportPolicy, Depends(_policy)],
     products: Annotated[ProductRegistry, Depends(_products)],
+    content: Annotated[ContentStore, Depends(wiring.content)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> RunNowStarted:
     """Run one pass now, or a stage's every pass (`<stage>:all`), for these files.
@@ -673,6 +691,8 @@ async def run_now(
     visible = await access.visible_of(viewer, wanted)
     if any(asset_id not in visible for asset_id in wanted):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "That file isn't in your library any more.")
+    unread = set() if isinstance(target, Reading) else await _unreadable(content, wanted)
+    wanted = [asset_id for asset_id in wanted if asset_id not in unread]
 
     pressed: list[_Pressed] = []
     if isinstance(target, tuple):
@@ -700,9 +720,10 @@ async def run_now(
         if parts:
             said += " Left out: " + and_then(parts) + "."
 
+    said += f" Sift can't read {_files(len(unread))}, so nothing was queued there." * bool(unread)
     waiting = {asset_id for one in pressed for asset_id in one.waiting}
     had = {asset_id for one in pressed for asset_id in one.had}
-    refused = {asset_id for one in pressed for asset_id in one.refused}
+    refused = {asset_id for one in pressed for asset_id in one.refused} | unread
     ran = [one.chosen.key for one in pressed if one.queued]
     log.info(
         "importing.run_now",
