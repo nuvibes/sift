@@ -39,7 +39,9 @@ class Capture {
 		const item = this.imports.find((one) => one.id === id);
 		if (!item) return;
 		const job = imports.page?.jobs.find((job) => job.id === id);
-		const why = job?.state === 'failed' ? job.error : null;
+		/* A file Sift would not take ends done, its note the sentence; one that broke ends failed. */
+		const refused = job?.note?.startsWith(REFUSED_OPENS) ? job.note : null;
+		const why = refused ?? (job?.state === 'failed' ? job.error : null);
 		if (why || job?.note) {
 			/* The answer replaces "Importing...", which is no longer true. */
 			if (item.toast !== undefined) toasts.dismiss(item.toast);

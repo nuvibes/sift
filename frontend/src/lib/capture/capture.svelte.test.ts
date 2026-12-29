@@ -184,14 +184,16 @@ describe('settling a placeholder', () => {
 	it('says once, for the whole batch, what was not imported, and opens Quarantine', () => {
 		const refused =
 			"Sift didn't import the file. This version of Sift doesn't process the v210 format.";
-		const row = (id: string, state: string, error: string | null) => ({
+		const broke = 'The disk is full. Free some space and add the file again.';
+		const row = (id: string, state: string, note: string | null, error: string | null = null) => ({
 			id,
 			type: 'import',
 			state,
+			note,
 			error
 		});
 		imports.page = {
-			jobs: [row('j1', 'failed', refused), row('j2', 'done', null), row('j3', 'failed', refused)]
+			jobs: [row('j1', 'done', refused), row('j2', 'done', null), row('j3', 'done', refused)]
 		} as unknown as typeof imports.page;
 		capture.imports = ['j1', 'j2', 'j3'].map((id) => ({ id, name: id, toast: toasts.show(id) }));
 
@@ -206,17 +208,19 @@ describe('settling a placeholder', () => {
 		said.action?.run();
 		expect(goto).toHaveBeenCalledWith('/organize/quarantine');
 
-		// One file is said in the server's own sentence; a failure that left nothing in Quarantine
-		// offers no way there.
-		for (const [why, label] of [
-			[refused, 'Open quarantine'],
-			['The disk is full. Free some space and add the file again.', undefined]
+		// One file is said in the server's own sentence. A run that broke put nothing in Quarantine,
+		// so it is offered no way there.
+		for (const [one, label] of [
+			[row('j4', 'done', refused), 'Open quarantine'],
+			[row('j4', 'failed', null, broke), undefined]
 		] as const) {
 			toasts.clear();
-			imports.page = { jobs: [row('j4', 'failed', why)] } as unknown as typeof imports.page;
+			imports.page = { jobs: [one] } as unknown as typeof imports.page;
 			capture.imports = [{ id: 'j4', name: 'a' }];
 			capture.settled('j4');
-			expect(toasts.items.map((one) => [one.message, one.action?.label])).toEqual([[why, label]]);
+			expect(toasts.items.map((toast) => [toast.message, toast.action?.label])).toEqual([
+				[one.note ?? one.error, label]
+			]);
 		}
 		imports.page = null;
 	});

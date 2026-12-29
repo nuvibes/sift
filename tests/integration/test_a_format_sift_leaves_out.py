@@ -181,8 +181,9 @@ def test_an_upload_goes_to_quarantine_and_adds_nothing(
         )
     assert asked.status_code == 202, asked.text
     ended = _ended(client, asked.json()["job_id"])
-    assert ended["state"] == "failed"
-    assert ended["error"] == (
+    # Sift would not take the file; nothing broke, so the run is done and says why.
+    assert (ended["state"], ended["error"]) == ("done", None)
+    assert ended["note"] == (
         "Sift didn't import the file. This version of Sift doesn't process the CineForm format."
     )
     (moved,) = client.get("/api/library/quarantine").json()["moved"]

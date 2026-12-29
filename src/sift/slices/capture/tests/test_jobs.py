@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,7 +20,6 @@ from sift.slices.capture import jobs as jobs_module
 from sift.slices.capture.jobs import (
     IMPORT,
     REFUSED_OPENS,
-    ImportRefused,
     StagingGone,
     run_import,
     sweep_staging,
@@ -265,12 +265,14 @@ async def test_a_disguised_staged_file_is_refused_and_the_scratch_space_is_clear
     ctx = await context_for(
         IMPORT, {"staging_id": staging_id, "origin": "upload", "dest_folder_id": default_folder}
     )
-    with pytest.raises(ImportRefused, match=r"^Sift didn't import the file\. The [^_]+\.$"):
-        await run_import(ctx, settings=settings, reindexer=reindexer)
+    # A refusal is a run that finished: nothing broke, and no retry reads the bytes differently.
+    await run_import(ctx, settings=settings, reindexer=reindexer)
 
+    job = await ctx.queue.get(ctx.job.id)
+    assert job is not None and job.note is not None
+    assert re.fullmatch(r"Sift didn't import the file\. The [^_]+\.", job.note), job.note
     assert await content_store.location_at(root.id, "disguised_exe.mp4") is None
     assert not (settings.data_dir / STAGING_DIR_NAME / staging_id).exists()
-    assert issubclass(ImportRefused, JobFailedPermanently), "no retry reads the bytes differently"
 
 
 async def test_a_staging_directory_that_is_gone_is_not_retried(
@@ -455,8 +457,11 @@ async def test_an_upload_in_a_format_sift_leaves_out_is_quarantined_and_named(
     ctx = await context_for(
         IMPORT, {"staging_id": staging_id, "origin": "upload", "dest_folder_id": default_folder}
     )
-    with pytest.raises(ImportRefused, match=r"Sift doesn't process the v210 format\.$"):
-        await run_import(ctx, settings=settings, reindexer=reindexer)
+    await run_import(ctx, settings=settings, reindexer=reindexer)
+    job = await ctx.queue.get(ctx.job.id)
+    assert job is not None and job.note == (
+        f"{REFUSED_OPENS} This version of Sift doesn't process the v210 format."
+    )
     assert list(root_path.iterdir()) == []
     assert await ctx.queue.children(ctx.job.id) == []
     assert len(list(settings.quarantine_dir.glob("*.mov"))) == 1

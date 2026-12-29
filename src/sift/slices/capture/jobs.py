@@ -33,10 +33,6 @@ class StagingGone(JobFailedPermanently):
     """The staged file an import was queued for is not there. Nothing to retry: it will not return."""
 
 
-class ImportRefused(JobFailedPermanently):
-    """The gate refused the staged bytes; they are in quarantine and no retry changes them."""
-
-
 #: How the sentence of a refused file opens. The client offers Quarantine on these words.
 REFUSED_OPENS = "Sift didn't import the file."
 
@@ -75,9 +71,10 @@ async def run_import(context: JobContext, *, settings: Settings, reindexer: Rein
             # Nothing landed: the note is the sentence the drop answers with.
             await context.set_note(f"Already in your library: {outcome.already_at}")
     except IngressRejected as refused:
-        await _remove(staging_dir)
         why = why_left_out(refused.reason.value, str(refused), refused.detected)
-        raise ImportRefused(f"{REFUSED_OPENS} {why}") from refused
+        # Finished, with nothing to mend: the file is in Quarantine and no retry reads it
+        # differently, so the run is done and its note is the sentence the upload answers with.
+        await context.set_note(f"{REFUSED_OPENS} {why}")
     except JobFailedPermanently:
         await _remove(staging_dir)
         raise
