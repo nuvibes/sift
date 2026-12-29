@@ -63,6 +63,42 @@ async def test_what_arrives_is_asked_for_once_and_taken_whole(
     assert await _take(temp_db) == []
 
 
+async def _merge(database: Database, losing: str, keeping: str) -> None:
+    """What a merge of two people does to the links: the files change hands, the one going goes."""
+    async with database.write() as connection:
+        await connection.execute(
+            "UPDATE OR IGNORE asset_people SET person_id = ? WHERE person_id = ?", (keeping, losing)
+        )
+        await connection.execute("DELETE FROM asset_people WHERE person_id = ?", (losing,))
+        await connection.execute("DELETE FROM people WHERE id = ?", (losing,))
+
+
+async def test_a_merge_while_an_arrival_waits_tells_the_kept_one_once_and_never_the_gone_one(
+    temp_db: Database, access: Repository, actors: Actors, world: World
+) -> None:
+    """No merge follows this table: the counts a merge moves cross the one going out and the one
+    kept in by their own triggers, and only a thing still shown is handed over."""
+    await visibility_refill.remember(temp_db)
+    await access.grant(ObjectType.FOLDER, world.top, actors.guest.id, Effect.SHARE)
+    guest = actors.guest.id
+
+    # The kept one is new to the guest: told once, in place of the one that went.
+    gone = await _person(temp_db, "Juno Pellerin", world.twin)
+    kept = new_id()
+    await temp_db.execute(
+        "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, 'Juno P', 'juno p', 0)",
+        (kept,),
+    )
+    await _merge(temp_db, gone, kept)
+    assert await _take(temp_db) == [(guest, "person", kept)]
+
+    # The kept one was told already: the one going, still waiting, is told to nobody.
+    waiting = await _person(temp_db, "Juno Pellerin again", world.twin)
+    await _merge(temp_db, waiting, kept)
+    assert await _take(temp_db) == []
+    assert await temp_db.fetch_all("SELECT 1 FROM viewer_arrivals") == []
+
+
 async def test_a_library_at_version_45_gains_the_tables_and_the_triggers(
     temp_db: Database, access: Repository, actors: Actors, world: World
 ) -> None:
