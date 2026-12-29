@@ -69,6 +69,8 @@
 	let faces = $state<Sighting[]>([]);
 	/* False only for a file still waiting for its first look; no faces after one says nothing. */
 	let looked = $state(true);
+	/* Why no look is coming, where the file's read gave up for good. */
+	let whyNot = $state<string | null>(null);
 	let busy = $state(false);
 	let confirmRemove = $state(false);
 	let confirmAside = $state(false);
@@ -284,7 +286,9 @@
 	}
 
 	async function reload() {
-		({ faces, looked } = await facesOf(id));
+		const found = await facesOf(id);
+		({ faces, looked } = found);
+		whyNot = found.why_not ?? null;
 	}
 
 	async function takeTheNameOff() {
@@ -353,8 +357,12 @@
 		const wanted = heldId;
 		faces = [];
 		looked = true;
+		whyNot = null;
 		void facesOf(wanted).then((found) => {
-			if (wanted === heldId) ({ faces, looked } = found);
+			if (wanted === heldId) {
+				({ faces, looked } = found);
+				whyNot = found.why_not ?? null;
+			}
 		});
 	});
 
@@ -565,8 +573,13 @@ Turned away: matched, but never grouped or a reference; a mark, so the card keep
 {#if faces.length === 0 && !looked}
 	<!-- Never looked at is not the same as nobody found; the press is the file's own Run task. -->
 	<section class="faces unlooked" aria-label="Faces in this file">
-		<Note>{NOT_LOOKED}</Note>
-		{#if identify && session.isAdmin}
+		<!-- A read that gave up for good: its sentence, and no press that would wait for ever. -->
+		{#if whyNot !== null}
+			<Note>{whyNot}</Note>
+		{:else}
+			<Note>{NOT_LOOKED}</Note>
+		{/if}
+		{#if identify && session.isAdmin && whyNot === null}
 			{@const pass = identify}
 			<Tooltip label={pass.help} placement="top">
 				<Button tone="ghost" onclick={() => void runNow([id], pass.key)}>

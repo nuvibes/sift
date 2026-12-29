@@ -343,10 +343,18 @@ def test_a_file_never_looked_at_for_faces_is_told_apart_from_one_with_none_found
     sign_in(client)
     assert client.post("/api/faces/remove", json={"track_ids": [scene.track]}).status_code == 200
 
-    assert client.get(f"/api/assets/{scene.asset}/faces").json() == {"faces": [], "looked": True}
+    assert client.get(f"/api/assets/{scene.asset}/faces").json() == {
+        "faces": [],
+        "looked": True,
+        "why_not": None,
+    }
 
     write(db_path(client), [("DELETE FROM face_scans WHERE asset_id = ?", (scene.asset,))])
-    assert client.get(f"/api/assets/{scene.asset}/faces").json() == {"faces": [], "looked": False}
+    assert client.get(f"/api/assets/{scene.asset}/faces").json() == {
+        "faces": [],
+        "looked": False,
+        "why_not": None,
+    }
 
 
 def test_removing_faces_is_an_admin_s(client: TestClient, scene: Scene) -> None:

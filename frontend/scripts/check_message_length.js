@@ -28,6 +28,8 @@ export const ASSEMBLED = {
 		"the wall's empty sentence, handed in by the bar",
 	'lib/components/FileRecordPanel.svelte  Note children':
 		'why the frames could not be read, a sentence the server writes',
+	'lib/components/FacesInThis.svelte  Note children':
+		"why no look for faces is coming, the read's own sentence from the server",
 	'lib/components/common/ConfirmDialog.svelte  Modal description={says ? consequence : undefined}':
 		"the confirm's consequence, judged where each ConfirmDialog is written",
 	'lib/components/common/HistoryList.svelte  Empty children':

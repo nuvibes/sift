@@ -60,6 +60,8 @@ class FacesInFile(Wire):
 
     faces: list[SightingView] = Field(default=[])
     looked: bool = True
+    #: Why no look is coming, where the file's read gave up for good: said in place of the press.
+    why_not: str | None = None
 
 
 class GroupCard(Wire):

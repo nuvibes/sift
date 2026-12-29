@@ -7540,11 +7540,23 @@
             "default": true,
             "title": "Looked",
             "type": "boolean"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
           }
         },
         "required": [
           "faces",
-          "looked"
+          "looked",
+          "why_not"
         ],
         "title": "FacesInFile",
         "type": "object"
@@ -40825,7 +40837,7 @@
     },
     "/api/auth/pin": {
       "put": {
-        "description": "Set or change the PIN; the current password is required.",
+        "description": "Set or change the PIN; the current password is required.\n\nEvery user's own, a guest whose admin manages the sign-in included: the PIN opens that user's\nHidden and signs nobody in, and without one hiding is refused.",
         "operationId": "set_pin_api_auth_pin_put",
         "requestBody": {
           "content": {

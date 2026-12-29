@@ -1455,6 +1455,9 @@ export interface paths {
         /**
          * Set Pin
          * @description Set or change the PIN; the current password is required.
+         *
+         *     Every user's own, a guest whose admin manages the sign-in included: the PIN opens that user's
+         *     Hidden and signs nobody in, and without one hiding is refused.
          */
         put: operations["set_pin_api_auth_pin_put"];
         post?: never;
@@ -15580,6 +15583,8 @@ export interface components {
              * @default true
              */
             looked: boolean;
+            /** Why Not */
+            why_not: string | null;
         };
         /**
          * FacesRefused

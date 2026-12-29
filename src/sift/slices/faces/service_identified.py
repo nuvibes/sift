@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 
 from sift.kernel.access import Viewer
 from sift.kernel.content import VerdictProduct
+from sift.kernel.jobs.failure_words import why_left_out
 from sift.slices.faces.models import Attribution, StartersShow
 from sift.slices.faces.service_visibility import Sighting, VisibilityMixin
 from sift.slices.faces.store import PersonFace, StoredTrack
@@ -111,6 +112,17 @@ class IdentifiedMixin(VisibilityMixin):
         if asset is None or asset.media_type not in ("image", "video"):
             return True
         return bool(await self._content.verdicted_among(VerdictProduct.FACES, [asset_id]))
+
+    async def no_look_coming(self, asset_id: str) -> str | None:
+        """Why a file never looked at will not be: its read gave up for good, in the read's own
+        sentence. None where a look can still come."""
+        asset = await self._content.get(asset_id)
+        if asset is None or asset.probed_at is not None:
+            return None
+        given_up = await self._content.verdict_of(asset_id, VerdictProduct.PROBE)
+        if given_up is None or given_up.transient:
+            return None
+        return why_left_out(given_up.code, given_up.reason)
 
     async def identified_people(
         self,

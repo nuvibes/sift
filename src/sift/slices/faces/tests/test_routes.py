@@ -541,6 +541,35 @@ def test_who_is_in_a_file_is_answered_for_anybody_who_may_see_the_file(
     assert [face["person_name"] for face in answer.json()["faces"]] == ["Ada Lovelace"]
 
 
+def test_a_file_whose_read_gave_up_for_good_says_why_nobody_looked(
+    client: TestClient, scene: Scene
+) -> None:
+    """Never looked at, and never will be: the read gave up, so a look has nothing to read. The
+    answer carries the read's sentence, and the page offers no press that would wait for ever."""
+    turn_on(client)
+    sign_in(client)
+    said = "This version of Sift doesn't process the CineForm format."
+    first = client.get(f"/api/assets/{scene.asset}/faces")
+    assert first.json().get("why_not", "absent") is None, first.text
+    write(
+        db_path(client),
+        [
+            ("DELETE FROM face_scans WHERE asset_id = ?", (scene.asset,)),
+            ("DELETE FROM face_tracks WHERE asset_id = ?", (scene.asset,)),
+            ("UPDATE assets SET probed_at = NULL WHERE id = ?", (scene.asset,)),
+            (
+                "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
+                " VALUES (?, 'probe', 'format_not_processed', ?, 0, 1)",
+                (scene.asset, said),
+            ),
+        ],
+    )
+
+    answer = client.get(f"/api/assets/{scene.asset}/faces").json()
+
+    assert (answer["faces"], answer["looked"], answer["why_not"]) == ([], False, said)
+
+
 def test_a_file_the_viewer_may_not_see_has_no_faces_to_report(
     client: TestClient, scene: Scene
 ) -> None:
@@ -686,7 +715,9 @@ def test_with_the_feature_off_a_file_simply_has_no_faces(client: TestClient, sce
     answer = client.get(f"/api/assets/{scene.asset}/faces")
 
     assert answer.status_code == 200
-    assert answer.json() == {"faces": [], "looked": True}, "no look owed while faces are off"
+    assert answer.json() == {"faces": [], "looked": True, "why_not": None}, (
+        "no look owed while faces are off"
+    )
 
 
 # --- a person's appearances --------------------------------------------------------------------

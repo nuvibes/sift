@@ -378,6 +378,15 @@ describe('a file never looked at for faces', () => {
 		expect(host.querySelector('.unlooked button')).toBeNull();
 	});
 
+	it('says why no look is coming, without the press, where the read gave up for good', async () => {
+		const why = "This version of Sift doesn't process the CineForm format.";
+		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: false, why_not: why } as never);
+		await strip();
+		expect(host.querySelector('.unlooked')?.textContent).toContain(why);
+		expect(host.querySelector('.unlooked')?.textContent).not.toContain("hasn't looked");
+		expect(host.querySelector('.unlooked button')).toBeNull();
+	});
+
 	it('says nothing of a file looked at with nobody found', async () => {
 		vi.mocked(facesOf).mockResolvedValueOnce({ faces: [], looked: true } as never);
 		await strip();

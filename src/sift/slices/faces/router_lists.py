@@ -85,7 +85,9 @@ async def faces_of_asset(
         return FacesInFile()
     art = face_version(viewer.cache_stamp)
     faces = [_card(s, art) for s in await service.appearances_in(viewer, asset_id)]
-    return FacesInFile(faces=faces, looked=bool(faces) or await service.looked_at(asset_id))
+    looked = bool(faces) or await service.looked_at(asset_id)
+    why_not = None if looked else await service.no_look_coming(asset_id)
+    return FacesInFile(faces=faces, looked=looked, why_not=why_not)
 
 
 @router.get("/faces/groups")
