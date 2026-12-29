@@ -5,7 +5,7 @@ release page and the Updates screen show it whole, or its first notes and a link
 it's long. Changes land under Unreleased and move into a version's section, dated, when that version
 is published.
 
-## Unreleased
+## 0.2.8 - 2026-12-29
 
 ### 🆕 Additions and New Features
 
