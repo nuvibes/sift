@@ -9,6 +9,8 @@ is published.
 
 ### 🆕 Additions and New Features
 
+- `d6c62bb78` **A guest can create a PIN and hide things even when you manage their sign-in.**
+  Their username, password, sign-in codes and devices stay yours to change.
 - `60fb350c6` **A guest gets a message when something is added to what's shared with them.** One
   line for each kind counts the people, tags, Collections, Photo Sets, Sites or songs, and "Show
   each" lists them. Sharing a thing still sends its own message.
