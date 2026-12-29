@@ -13,6 +13,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
 - `9ac58f56e` **You can change Performance, Backup and restore, and Maintenance from a phone.**
   They were read only there.
 - `f8afb28d1` **The bottom bar stays on a phone while a Settings page is open.**
+- `5a87ae7b9` **On a phone, a thumbnail shows its picture without marks.** The pinned, views, O
+  counter, sharing and Hidden marks, the heart and the score are left off, and a clip's length
+  stays. Favorite, rating, O counter, Share and Hide are in the viewer.
 - `c8997e110` **Sift leaves five formats unread: CineForm, Dirac, v210, JPEG XL and Teletext.**
   Their decoders have known faults. A file a scan finds in one of them stays where it is and is
   listed under Skipped, and an upload goes to Quarantine.
@@ -54,6 +57,8 @@ What's new lists what each release of Sift changes for you, newest first. To see
   links to Quarantine. A file Sift won't take no longer counts as a failed run.
 - `270efce49` **Near duplicates that only look the same are no longer called identical.** A group
   is headed by its furthest match.
+- `5a87ae7b9` **On a phone, one tap opens a thumbnail.** A thumbnail's hover look, its hover
+  preview and the marks that wait for a pointer no longer answer to a finger.
 - `db8ce18a2` **On a phone, the Sharing sheet has the same Share and Restrict buttons as on a
   computer.**
 - `394e72dd9` **Deleting GPU support asks first.**
