@@ -172,7 +172,7 @@ def _kept_for(keep_days: int) -> str:
 
 #: What a quarantined file usually is: a download whose site answered with something else.
 _WHAT_IS_HELD = "Downloads that weren't the photo or video the page promised"
-_ALSO_HELD = "A file you upload, drop or paste that isn't a picture or a video appears here too."
+_ALSO_HELD = "A file you upload, drop or paste that Sift can't import appears here too."
 
 
 __all__ = [

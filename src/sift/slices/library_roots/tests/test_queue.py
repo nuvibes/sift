@@ -108,6 +108,10 @@ async def test_the_card_says_what_a_quarantined_download_is(settings: Settings) 
     assert survey.decision.startswith(
         "Downloads that weren't the photo or video the page promised, held here for 30 days"
     )
+    # Every refusal of a file somebody added, whatever the reason: none is listed.
+    assert "A file you upload, drop or paste that Sift can't import appears here too." in (
+        survey.decision
+    )
 
 
 async def test_one_day_is_not_written_as_one_days(settings: Settings) -> None:
