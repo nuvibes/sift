@@ -2838,10 +2838,25 @@ details[open] > summary::before {
 	transition: opacity var(--dur-fast) var(--ease);
 }
 
-.tile-frame:hover .tile-mark-on-hover,
 .tile-frame:has(:focus-visible) .tile-mark-on-hover {
 	opacity: 1;
 	pointer-events: auto;
+}
+
+@media (hover: hover) {
+	.tile-frame:hover .tile-mark-on-hover {
+		opacity: 1;
+		pointer-events: auto;
+	}
+}
+
+/* No pointer to wait for (a tablet's finger): the mark rests shown, as an entity card's does. A
+   press that revealed it would be spent on the reveal. A phone's tile draws no marks at all. */
+@media (hover: none) {
+	.tile-mark-on-hover {
+		opacity: 1;
+		pointer-events: auto;
+	}
 }
 
 :root[data-motion='reduce'] .tile-mark-on-hover {

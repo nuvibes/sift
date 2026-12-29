@@ -11,6 +11,7 @@
 	import type { Snippet } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import PickMark from '$lib/components/common/PickMark.svelte';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import Withheld from '$lib/components/common/Withheld.svelte';
@@ -133,10 +134,13 @@
 	/* A file Sift can't reach is never importing, and says so on every wall. */
 	const says = $derived(placeholder ?? (showsGone ? GONE_SAYS : undefined));
 	const arriving = $derived(importing && !showsGone);
-	const showControls = $derived(!item.concealed && !importing && Boolean(thumbSrc));
+	/* A phone's tile is its picture: no corner marks, no heart, no score (the viewer has them). */
+	const showControls = $derived(
+		!item.concealed && !importing && Boolean(thumbSrc) && !phoneWidth.yes
+	);
 
-	/* Marks need no picture; none on a concealed tile or while importing. */
-	const showMarks = $derived(!item.concealed && !importing);
+	/* Marks need no picture; none on a concealed tile, while importing, or on a phone. */
+	const showMarks = $derived(!item.concealed && !importing && !phoneWidth.yes);
 
 	/* One string for the tooltip and the accessible name. */
 	const mark = $derived(markFor(tileMarks.shows(SHARING_MARK) ? item : {}, { file: true }));
@@ -154,6 +158,15 @@
 	function open() {
 		if (item.concealed) return;
 		onopen?.(item.id);
+	}
+
+	/*
+	 * A finger does not hover. Its press arrives as an enter too, and a preview started by it
+	 * changes the tile under the press, which a touch browser may take for the press's whole answer.
+	 */
+	function pointed(event: PointerEvent, hovering: boolean) {
+		if (event.pointerType === 'touch') return;
+		onhover?.(item.id, hovering);
 	}
 
 	function onKeydown(event: KeyboardEvent) {
@@ -193,8 +206,8 @@
 			style:height="{height}px"
 			onclick={open}
 			onkeydown={onKeydown}
-			onpointerenter={() => onhover?.(item.id, true)}
-			onpointerleave={() => onhover?.(item.id, false)}
+			onpointerenter={(event) => pointed(event, true)}
+			onpointerleave={(event) => pointed(event, false)}
 			onfocus={() => onhover?.(item.id, true)}
 			onblur={() => onhover?.(item.id, false)}
 		>
@@ -437,18 +450,39 @@
 	 * HOVER lifts the frame's contents and grows the picture inside its clip;
 	 * `:has(:focus-visible)`, not `:focus-within`.
 	 */
-	.tile-frame:hover:not(:has(.tile.concealed))
-		> :is(.tile, .marks, .controls, .ring, .selected-check),
 	.tile-frame:has(:focus-visible):not(:has(.tile.concealed))
 		> :is(.tile, .marks, .controls, .ring, .selected-check) {
 		translate: 0 var(--lift-y);
+	}
+
+	/*
+	 * Every `:hover` of a tile, for a pointer that hovers. A finger's press leaves `:hover` set on
+	 * what it pressed, and a touch browser that sees the press change the tile may keep the click.
+	 */
+	@media (hover: hover) {
+		.tile-frame:hover:not(:has(.tile.concealed))
+			> :is(.tile, .marks, .controls, .ring, .selected-check) {
+			translate: 0 var(--lift-y);
+		}
+
+		.tile-frame:hover .tile:not(.concealed) {
+			box-shadow: var(--elev-tile-lift);
+			z-index: 2;
+		}
+
+		.tile-frame:hover .tile:not(.concealed):not(.picked) :is(img, video) {
+			scale: 1.04;
+		}
+
+		.tile-frame:hover .scrim {
+			opacity: 1;
+		}
 	}
 
 	.tile-frame > :is(.marks, .controls, .ring, .selected-check) {
 		transition: translate var(--dur-fast) var(--ease);
 	}
 
-	.tile-frame:hover .tile:not(.concealed),
 	.tile-frame:has(:focus-visible) .tile:not(.concealed) {
 		box-shadow: var(--elev-tile-lift);
 		z-index: 2;
@@ -463,7 +497,6 @@
 		box-shadow: none;
 	}
 
-	.tile-frame:hover .tile:not(.concealed):not(.picked) :is(img, video),
 	.tile-frame:has(:focus-visible) .tile:not(.concealed):not(.picked) :is(img, video) {
 		scale: 1.04;
 	}
@@ -571,7 +604,6 @@
 		pointer-events: none;
 	}
 
-	.tile-frame:hover .scrim,
 	.tile:focus-visible .scrim {
 		opacity: 1;
 	}
@@ -655,21 +687,6 @@
 	.mark {
 		border: 0;
 		cursor: pointer;
-	}
-
-	/* On a phone a pressable mark grows its reach, not its size. */
-	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
-		button.mark {
-			position: relative;
-			z-index: 1;
-		}
-
-		button.mark::after {
-			content: '';
-			position: absolute;
-			inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
-			inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
-		}
 	}
 
 	/* Shared stays plain on a tile; the two that need noticing keep their colours. */

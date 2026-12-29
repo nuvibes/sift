@@ -482,6 +482,36 @@ describe('the extension points other features build on', () => {
 		tile.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false }));
 		expect(onhover).toHaveBeenCalledWith('asset-1', false);
 	});
+
+	it('reports a mouse and a pen, and never a finger: a finger does not hover', () => {
+		const onhover = vi.fn();
+		const tile = render({ item: ITEM, width: 200, height: 200, thumbSrc: '/t', onhover });
+
+		tile.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
+		tile.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'touch' }));
+		expect(onhover).not.toHaveBeenCalled();
+
+		tile.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+		tile.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'pen' }));
+		expect(onhover.mock.calls).toEqual([
+			['asset-1', true],
+			['asset-1', true]
+		]);
+	});
+
+	it("opens on a finger's one press, whose enter starts nothing", () => {
+		const onopen = vi.fn();
+		const onhover = vi.fn();
+		const tile = render({ item: ITEM, width: 200, height: 200, thumbSrc: '/t', onopen, onhover });
+
+		// What a touch browser sends for one tap, in its order.
+		for (const type of ['pointerover', 'pointerenter', 'pointerdown', 'pointerup'])
+			tile.dispatchEvent(new PointerEvent(type, { pointerType: 'touch', bubbles: false }));
+		tile.click();
+
+		expect(onhover).not.toHaveBeenCalled();
+		expect(onopen).toHaveBeenCalledTimes(1);
+	});
 });
 
 describe('a tile with no still', () => {
@@ -700,7 +730,9 @@ describe('the marks at rest come first', () => {
  * compiled with the pointer's and the keyboard's states spelled as attributes a test can hold.
  */
 describe('hover and selected on a tile', () => {
-	const held = heldStates(tileSource);
+	/* The fake browser reads no media rule, so the pointer's block is unwrapped for it. */
+	const HOVERS = /\t@media \(hover: hover\) \{\n([\s\S]*?)\n\t\}\n/;
+	const held = heldStates(tileSource.replace(HOVERS, '$1\n'));
 
 	afterEach(() => removeStyles());
 
@@ -710,6 +742,33 @@ describe('hover and selected on a tile', () => {
 		(host.querySelector('.tile-frame') as HTMLElement).setAttribute('data-hover', '');
 
 		expect(getComputedStyle(tile).boxShadow).toBe('var(--elev-tile-lift)');
+	});
+
+	it('keeps every hover rule for a pointer that hovers, the reveal of a waiting mark too', () => {
+		// A finger's press leaves `:hover` on what it pressed. A tile that changed under it showed
+		// marks the press had not asked for, and on an iPhone the change spent the press.
+		const style = tileSource.slice(tileSource.indexOf('<style>'));
+		const block = HOVERS.exec(style)?.[1] ?? '';
+		const outside = style.replace(HOVERS, '');
+		expect(block.match(/:hover/g)?.length).toBe(4);
+		// Outside it: comments, and the reduced-motion rule that only undoes the growth.
+		const left = outside
+			.replace(/\/\*[\s\S]*?\*\//g, '')
+			.split('}')
+			.filter((rule) => rule.includes(':hover'));
+		expect(left).toHaveLength(1);
+		expect(left[0]).toContain("data-motion='reduce'");
+
+		const app = readFileSync(resolve(__dirname, '../../app.css'), 'utf8');
+		expect(app).toMatch(
+			/@media \(hover: hover\) \{\s*\.tile-frame:hover \.tile-mark-on-hover \{\s*opacity: 1;\s*pointer-events: auto;/
+		);
+		expect(app).toMatch(
+			/@media \(hover: none\) \{\s*\.tile-mark-on-hover \{\s*opacity: 1;\s*pointer-events: auto;/
+		);
+		expect(app.replace(/@media \(hover: hover\) \{[\s\S]*?\n\}\n/g, '')).not.toMatch(
+			/\.tile-frame:hover \.tile-mark-on-hover/
+		);
 	});
 
 	it('takes its focus as a ring drawn over the picture, which an outline sat under', () => {
@@ -737,24 +796,5 @@ describe('hover and selected on a tile', () => {
 		host.remove();
 		render({ item: ITEM, width: 200, height: 150, thumbSrc: '/thumb' });
 		expect(host.querySelector('.selected-check')).toBeNull();
-	});
-});
-
-/*
- * The marks in a tile's corner that are presses (the pin, sharing and Hidden marks) are 22px on a
- * phone, over a picture whose own press opens the file. They keep their size and reach a finger
- * through an invisible ring, the rule for a small press inside a card.
- */
-describe('a mark that is a press, on a phone', () => {
-	it('reaches a finger through a ring of its own', () => {
-		const phone = tileSource.slice(
-			tileSource.indexOf(
-				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
-			)
-		);
-		expect(phone).toMatch(/button\.mark \{\s*position: relative;\s*z-index: 1;/);
-		expect(phone).toMatch(
-			/button\.mark::after \{\s*content: '';\s*position: absolute;\s*inset-block: min\(0px, calc\(\(100% - var\(--touch-target\)\) \/ 2\)\);\s*inset-inline: min\(0px, calc\(\(100% - var\(--touch-target\)\) \/ 2\)\);/
-		);
 	});
 });

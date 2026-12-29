@@ -711,3 +711,49 @@ async function shot(page: Page, name: string): Promise<void> {
 	const folder = process.env.E2E_LOOKS;
 	if (folder) await page.screenshot({ path: `${folder}/${name}.png` });
 }
+
+/* A file with every status a tile can mark. */
+const MARKED = { ...PHOTO, views: 12, hidden: true, hidden_here: true, pinned: true };
+
+test('a tile is its picture: no mark, one tap opens it, and nothing is left showing', async ({
+	page
+}) => {
+	await serve(page, MARKED);
+	await page.goto('/browse');
+	const frame = page.locator('.tile-frame').first();
+	await expect(frame.locator('img')).toBeVisible();
+	await expect(frame.locator('.marks, .mark, .controls, .tile-mark-on-hover')).toHaveCount(0);
+	await expect(frame.locator('button')).toHaveCount(1);
+
+	await frame.locator('.tile').tap();
+	await expect(page.locator('.stage img').first()).toBeVisible();
+
+	await page.goBack();
+	await expect(page.locator('.stage')).toHaveCount(0);
+	// The finger's press is still this browser's hover: it lifts nothing and reveals nothing.
+	const tile = frame.locator('.tile');
+	await expect(tile).toHaveCSS('box-shadow', 'none');
+	await expect(tile).toHaveCSS('translate', 'none');
+	await expect(frame.locator('.marks, .mark, .controls')).toHaveCount(0);
+});
+
+test.describe('a touch screen too wide to be a phone', () => {
+	test.use({ viewport: { width: 1280, height: 900 }, isMobile: true, hasTouch: true });
+
+	test('rests its waiting marks shown, and one tap on the picture opens the file', async ({
+		page
+	}) => {
+		await serve(page, MARKED);
+		await page.goto('/browse');
+		const frame = page.locator('.tile-frame').first();
+		await expect(frame.locator('img')).toBeVisible();
+		// No pointer will come to reveal them, and a press that did would be spent on the reveal.
+		const waiting = frame.locator('.tile-mark-on-hover');
+		expect(await waiting.count()).toBeGreaterThan(0);
+		for (const mark of await waiting.all()) await expect(mark).toHaveCSS('opacity', '1');
+
+		const box = (await frame.boundingBox())!;
+		await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(page.locator('.stage img').first()).toBeVisible();
+	});
+});
