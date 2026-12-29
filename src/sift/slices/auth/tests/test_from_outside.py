@@ -384,6 +384,27 @@ def test_a_guest_signs_in_from_outside_with_a_password_alone(
     assert guest.ask("GET", "/auth/me", away=True).json()["id"] == guest_id
 
 
+def test_a_guest_asks_for_a_swap_from_outside_and_the_swap_itself_stays_home(
+    app: TestClient, admin: Person, guest_id: str
+) -> None:
+    """The ask is the guest's own and leaves a line for an admin; it is answered by its route,
+    not shut at the door. Starting, joining and approving a swap reach the tunnel: home only."""
+    guest = Person(app)
+    assert guest.sign_in("visitor", GUEST, away=True).status_code == 200
+
+    asked = guest.ask(
+        "POST", "/swap/requests", away=True, body={"asset_ids": ["nothing-of-theirs"]}
+    )
+    assert asked.status_code != 403 and asked.json()["detail"] != HOME_ONLY, asked.text
+    taken_back = guest.ask("POST", "/swap/requests/none/withdraw", away=True)
+    assert taken_back.status_code != 403, taken_back.text
+    assert guest.ask("GET", "/swap/requests/mine", away=True).status_code == 200
+
+    for path in ("/swap/sessions", "/swap/requests/none/approve", "/swap/requests/none/decline"):
+        refused = guest.ask("POST", path, away=True, body={})
+        assert (refused.status_code, refused.json()["detail"]) == (403, HOME_ONLY), path
+
+
 def test_a_guest_who_turns_codes_on_is_asked_and_their_other_devices_stay_home(
     app: TestClient, admin: Person, guest_id: str
 ) -> None:

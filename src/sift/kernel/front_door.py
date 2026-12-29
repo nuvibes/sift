@@ -256,6 +256,11 @@ _ASKS_WRITES = (
 )
 
 
+#: A guest's own asking under a root kept at home, each named whole: it leaves a line for an admin
+#: to answer and starts nothing.
+_OPEN_SHAPES = re.compile(r"/api/swap/requests(/[^/]+/withdraw)? POST")
+
+
 def _under(path: str, roots: Iterable[str]) -> bool:
     return any(path == root or path.startswith(f"{root}/") for root in roots)
 
@@ -266,6 +271,8 @@ def reach_of(method: str, path: str) -> Reach:
         return Reach.OPEN
     if method in SAFE_METHODS:
         return Reach.HOME if _under(path, _HOME_READS) else Reach.OPEN
+    if _OPEN_SHAPES.fullmatch(f"{path} {method}"):
+        return Reach.OPEN
     if _under(path, _HOME_WRITES):
         return Reach.HOME
     if _under(path, _ASKS_WRITES) or _ASKS_SHAPES.fullmatch(f"{path} {method}"):

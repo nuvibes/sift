@@ -27,6 +27,22 @@ def test_a_listed_write_is_a_route(root: str) -> None:
     assert _answers(root, {path for _verb, path in _WRITES})
 
 
+#: What a guest does about their own request: the only swap writes answered from outside.
+_A_GUESTS_ASKING = {
+    ("POST", "/api/swap/requests"),
+    ("POST", "/api/swap/requests/{request_id}/withdraw"),
+}
+
+
+def test_a_guests_asking_is_the_only_swap_write_from_outside() -> None:
+    swap = {(verb, path) for verb, path in _WRITES if path.startswith("/api/swap/")}
+    assert swap >= _A_GUESTS_ASKING, "a renamed route is not left open by its old name"
+    assert len(swap) > len(_A_GUESTS_ASKING)
+    reached = {one: reach_of(*one) for one in swap}
+    assert {one for one, reach in reached.items() if reach is not Reach.HOME} == _A_GUESTS_ASKING
+    assert {reached[one] for one in _A_GUESTS_ASKING} == {Reach.OPEN}
+
+
 @pytest.mark.parametrize("root", front_door._HOME_READS)
 def test_a_listed_read_is_a_route(root: str) -> None:
     assert _answers(root, _READS)

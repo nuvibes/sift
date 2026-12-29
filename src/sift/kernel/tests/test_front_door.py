@@ -329,6 +329,16 @@ def test_a_caller_cannot_forge_being_at_home(client: TestClient, door: FrontDoor
         ("POST", "/api/auth/again", Reach.OPEN),
         ("DELETE", "/api/auth/sessions/x", Reach.OPEN),
         ("POST", "/api/auth/sign-everyone-out", Reach.ASKS),
+        # A guest asks, and takes the ask back, from wherever they are; the swap itself stays home.
+        ("POST", "/api/swap/requests", Reach.OPEN),
+        ("POST", "/api/swap/requests/x/withdraw", Reach.OPEN),
+        ("POST", "/api/swap/requests/", Reach.HOME),
+        ("PUT", "/api/swap/requests", Reach.HOME),
+        ("POST", "/api/swap/requests/x/approve", Reach.HOME),
+        ("POST", "/api/swap/requests/x/decline", Reach.HOME),
+        ("POST", "/api/swap/requests/x/withdraw/y", Reach.HOME),
+        ("POST", "/api/swap/sessions", Reach.HOME),
+        ("GET", "/api/swap/requests/mine", Reach.OPEN),
     ],
 )
 def test_how_far_each_act_reaches(method: str, path: str, reach: Reach) -> None:
