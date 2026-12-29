@@ -610,6 +610,15 @@
    },
    "count": 1
   },
+  "delete:visibility_granting#3ca52183": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "count": 1,
+   "why": "The guests a share was being decided for are let go at the end of the first write that leaves no page: one delete of a handful of rows."
+  },
   "delete:visibility_may_defer#109e5a7c": {
    "stage": "db.write",
    "steps": {
@@ -1188,22 +1197,13 @@
    "count": 161,
    "why": "The same read as select:asset_locations#89742260 on the record, renamed because the video-shape fix added one term to what counts as owed: a video whose probe says it is shown at another shape than it is stored (`shown_apart`, kernel/content/identity_probes.py SHOWN_APART, spliced in by identity_counts.py `_LACKS_DERIVATIVE_OF` as `(LACKS OR OWED_AGAIN)`) is owed its picture again. Proven by taking that term out of this statement's text and naming what is left: it gives select:asset_locations#89742260 exactly. It is kernel/content/backlog.py's paged read (the statement ending `WHERE a.id > ? ORDER BY a.id LIMIT ?`) for previews (everything but a still picture): `_EVALUATE_AFTER`, run by `_build`: the first time a count's term is asked for, it is counted over every file in the background, a page of files per write (stage db.write, up to 156 pages seen while the page was asked for), so the asker never waits for the library and the writer is never held long. The term's text changed with the fix, so it is built once more. A page costs the same on any library. Measured 7,024 steps on 20,000 files and 7,024 on 80,000 (the old one on the record: 7,024 and 7,024)."
   },
-  "select:asset_locations#4bb546f6": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 7024,
-    "80000": 7024
-   },
-   "count": 59,
-   "why": "the files the new Smart Search models could not describe, counted on the pane while a library moves to them"
-  },
   "select:asset_locations#4cef1b74": {
    "stage": "db.write",
    "steps": {
     "20000": 7024,
     "80000": 7024
    },
-   "count": 60,
+   "count": 59,
    "why": "the Smart Search pane's waiting count builds its kept term a page at a time, the files given up on left out by a seek each: priced by the page"
   },
   "select:asset_locations#63c0aa2f": {
@@ -1779,7 +1779,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1793,
+   "count": 1804,
    "why": "whether any cover is owed, counted no further than 4,000 so that many recorded files start the picks from the things: one row"
   },
   "select:derivatives#00bcf9d6": {
@@ -2685,15 +2685,6 @@
    },
    "count": 1,
    "why": "whether either side of a merge is already in one under way: one read by its key; flat with the library"
-  },
-  "select:messages#c94cfc83": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 80,
-    "80000": 80
-   },
-   "count": 1,
-   "why": "A User's messages now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way. A message about a swap is shown to an admin: one more arm of the rule, which reads no table"
   },
   "select:ml_automatic#cb12a11c": {
    "stage": "db.read",
@@ -4003,7 +3994,7 @@
     "20000": 32,
     "80000": 32
    },
-   "count": 1793,
+   "count": 1804,
    "why": "whether any kept count is waiting to be built, the same read as before asking one set more (Enriched by): 32 steps at both sizes"
   },
   "select:visibility_by_column#fc1f621a": {
@@ -4150,7 +4141,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 3586,
+   "count": 3608,
    "why": "whether a share is still being filed, asked with who is signed in: one row by its key"
   },
   "select:visibility_filing#ffd397e6": {
@@ -4162,6 +4153,15 @@
    "count": 2,
    "why": "Whether a filing of the viewer's is under way and how many files their Hidden holds, asked once a page of App History so the page chooses the cheaper of its two reads: one count from the index of a viewer's hidden files",
    "per": "library"
+  },
+  "select:visibility_granting#0f21e903": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "count": 1804,
+   "why": "One read as every write ends: whether a guest is being decided or anything newly reached one. Both tables are empty at rest, so it reads no row."
   },
   "select:visibility_owed#84436425": {
    "stage": "db.write",
@@ -4196,7 +4196,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1793,
+   "count": 1804,
    "why": "an act marks itself and its two neighbours of the same press, three index seeks a row, flat with the library, so the History feed reads a page and not the record; a file's counts move once per write: a change records what the file held and one fold moves the counts before the write commits, so a file costs a read of its members where a thousand cost one fold; the hook asks once per connection whether the tables exist and once per write whether anything was touched"
   },
   "select:visibility_owed#ded483bc": {
@@ -4215,7 +4215,7 @@
     "20000": 64,
     "80000": 64
    },
-   "count": 1793,
+   "count": 1860,
    "why": "whether any background page is owed, now also asking whether a file taken from a User has keys or words to clear: the first row of one more table"
   },
   "select:visibility_refill#bb2e9832": {
@@ -4232,7 +4232,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 3586,
+   "count": 3608,
    "why": "whether any file waits to be decided, asked at each write's commit: one row at most, read by its key"
   },
   "select:visibility_was_list#b43a310c": {
@@ -4348,7 +4348,7 @@
     "20000": 0,
     "80000": 0
    },
-   "count": 2,
+   "count": 1,
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
   },
@@ -4393,7 +4393,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 1793,
+   "count": 1804,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "settings.app_value": {
@@ -6088,6 +6088,16 @@
    ],
    "why": "The wall a sharing status opens: the files the tile's mark says it of, by any route, listed from the kept verdicts and the restricts; it follows how many files guests are shown.",
    "per": "library"
+  },
+  "with:messages#58c16de1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 192,
+    "80000": 192
+   },
+   "count": 1,
+   "why": "The same list as with:messages on the record, with one more arm: a message that things were added is listed while the reader may be shown any of them.",
+   "per": "page"
   },
   "with:music_pairs#78d4552b": {
    "stage": "db.read",

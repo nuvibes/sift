@@ -8,13 +8,14 @@ those keep their own screens.
 
 from __future__ import annotations
 
-from sift.slices.messages.jobs import MESSAGES_PRUNE, register_handlers
+from sift.slices.messages.jobs import MESSAGES_ADDED, MESSAGES_PRUNE, register_handlers
 from sift.slices.messages.router import ANSWERS, router
 from sift.slices.messages.sentences import ACTIONS, SENTENCES, Action
 
 __all__ = [
     "ACTIONS",
     "ANSWERS",
+    "MESSAGES_ADDED",
     "MESSAGES_PRUNE",
     "SENTENCES",
     "Action",

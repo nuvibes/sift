@@ -8,6 +8,10 @@ not be shown now, so its page, its total and the unread count all follow one rul
 
 Each shared thing keeps a row of its own, so taking one back removes that one. Shares of one kind of
 thing that came together are read as one message about all of them (`TOGETHER_SECONDS`).
+
+Things that reached a guest through a share above them are one row a kind, the things beside it
+(`message_things`): a scan can add hundreds, and a row each would push the guest's other unread
+messages past `MOST_UNREAD`. It is read while the guest may be shown any of them, and counts those.
 """
 
 from __future__ import annotations
@@ -17,8 +21,10 @@ import time
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from itertools import groupby
 from typing import Final
 
+from sift.kernel.access import visibility_arrivals
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.merging import staying
 from sift.kernel.audience import Audience
@@ -31,7 +37,7 @@ from sift.kernel.sql_splice import splice
 log = get_logger(__name__)
 
 COMPONENT = "messages"
-VERSION = 1
+VERSION = 2
 
 
 class Kind(StrEnum):
@@ -39,6 +45,8 @@ class Kind(StrEnum):
 
     #: To a guest: a thing was shared with them.
     SHARED = "shared"
+    #: To a guest: things of one kind came to be in what is shared with them.
+    ADDED = "added"
     #: To every admin: a guest set their password from an invite link.
     INVITE_USED = "invite_used"
     #: To one admin: their account was signed in to from outside the home network.
@@ -99,6 +107,15 @@ CREATE TABLE IF NOT EXISTS messages (
 )
 """
 
+#: The things an `ADDED` message stands for; their kind is the message's `about_kind`.
+_CREATE_THINGS = """
+CREATE TABLE IF NOT EXISTS message_things (
+  message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  about_id   TEXT NOT NULL,
+  PRIMARY KEY (message_id, about_id)
+) WITHOUT ROWID
+"""
+
 _INDEXES = (
     # A User's list, newest first.
     "CREATE INDEX IF NOT EXISTS ix_messages_user ON messages(user_id, at, id)",
@@ -112,6 +129,8 @@ async def _initialize(connection: Connection, on_disk: int) -> None:
         await connection.execute(_CREATE)
         for index in _INDEXES:
             await connection.execute(index)
+    if on_disk < 2:
+        await connection.execute(_CREATE_THINGS)
 
 
 register_schema_initializer(COMPONENT, VERSION, _initialize, depends_on=["identity"], baseline=1)
@@ -172,6 +191,49 @@ async def post_to_admins(connection: Connection, kind: Kind, about: Thing | None
         await post_message(connection, str(row[0]), kind, about)
 
 
+_UNREAD_ADDED = (
+    "SELECT id FROM messages WHERE user_id = ? AND kind = 'added' AND about_kind = ?"
+    " AND read_at IS NULL ORDER BY at DESC, id DESC LIMIT 1"
+)
+_ADD_THING = (
+    "INSERT INTO message_things (message_id, about_id) SELECT ?, value FROM json_each(?)"
+    " WHERE 1 = 1 ON CONFLICT DO NOTHING"
+)
+_ADDED_AGAIN = "UPDATE messages SET at = ? WHERE id = ?"
+
+
+async def post_added(connection: Connection, to: str, kind: str, things: Iterable[str]) -> None:
+    """Write that these things of one kind came to be in what is shared with `to`: beside the ones
+    they have not read about yet, or as a message of their own. The caller announces it."""
+    ids = sorted(set(things))
+    if kind not in ABOUT_KINDS or not ids:
+        raise ValueError(f"nothing of kind {kind!r} can be said to be added")
+    now = int(time.time())
+    unread = list(await connection.execute_fetchall(_UNREAD_ADDED, (to, kind)))
+    if unread:
+        message = str(unread[0][0])
+        await connection.execute(_ADDED_AGAIN, (now, message))
+    else:
+        # About itself: the things are beside it, and the row's check wants an id.
+        message = new_id()
+        await connection.execute(_INSERT, (message, Kind.ADDED.value, kind, message, now, to))
+    await connection.execute(_ADD_THING, (message, json.dumps(ids)))
+    await connection.execute(_OVER_THE_CAP, (to, MOST_UNREAD))
+
+
+async def tell_what_arrived(database: Database) -> int | None:
+    """One message a guest and kind for everything that newly reached them, and how many things
+    were told; None where the counts are still being moved, with everything left waiting."""
+    async with database.write() as connection:
+        arrived = await visibility_arrivals.take(connection)
+        if arrived is None:
+            return None
+        for (user_id, kind), things in groupby(arrived, key=lambda one: (one[0], one[1])):
+            await post_added(connection, user_id, kind, [thing for _u, _k, thing in things])
+            announce(Audience.of_user(user_id), About.MESSAGES)
+    return len(arrived)
+
+
 async def tell(database: Database, to: str, kind: Kind, about: Thing | None = None) -> None:
     """`post_message` in a write of its own, for a caller that holds no connection."""
     async with database.write() as connection:
@@ -201,6 +263,28 @@ async def take_back_from_all_on(connection: Connection, about: Thing) -> None:
 
 # --- the one read --------------------------------------------------------------------------------
 
+
+def _added_shown() -> str:
+    """The things of an `ADDED` message `m` the reader may be shown now, by the rule every thing
+    is: a part of a statement that reads `m`."""
+    return splice(
+        "SELECT t.about_id FROM message_things t JOIN {{KEPT}} vm"
+        " ON vm.user_id = :viewer AND vm.kind = m.about_kind AND vm.object_id = t.about_id"
+        " WHERE t.message_id = m.id"
+        " AND vm.permitted - CASE WHEN :open = 1 THEN 0 ELSE vm.concealed END > 0 AND {{STAYS}}",
+        KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="m.about_kind"),
+        STAYS=staying("m.about_kind", "t.about_id"),
+    )
+
+
+_MEMBERS = splice(
+    "SELECT m.id, s.about_id FROM json_each(:ids) w"
+    " JOIN messages m ON m.id = w.value AND m.user_id = :viewer AND m.kind = 'added'"
+    " JOIN message_things s ON s.message_id = m.id AND s.about_id IN ({{SHOWN}})"
+    " ORDER BY m.id, s.about_id",
+    SHOWN=_added_shown(),
+)
+
 #: A User's own messages whose thing they may be shown now, newest first, with the total and the
 #: unread count over the same messages. `:open` is the reader's Hidden opened in this session.
 #: Shares that came together are one message, dated and named by the newest of them; a read one and
@@ -215,7 +299,7 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
        ELSE m.id END AS family
   FROM messages m
  WHERE m.user_id = :viewer
-   AND (m.about_kind IS NULL OR CASE m.about_kind
+   AND (m.about_kind IS NULL OR CASE WHEN m.kind = 'added' THEN EXISTS ({{ANY_ADDED}}) ELSE CASE m.about_kind
      WHEN 'asset' THEN EXISTS (SELECT 1 FROM viewer_assets va
        WHERE va.user_id = :viewer AND va.asset_id = m.about_id
          AND (va.concealed = 0 OR :open = 1))
@@ -232,7 +316,7 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
        WHERE ve.user_id = :viewer AND ve.kind = m.about_kind AND ve.object_id = m.about_id
          AND ve.permitted - CASE WHEN :open = 1 THEN 0 ELSE ve.concealed END > 0)
        AND {{STAYS}}
-   END)
+   END END)
 ), marked AS (
 SELECT s.*, CASE WHEN s.at - LAG(s.at) OVER together <= :within THEN 0 ELSE 1 END AS starts
   FROM seen s
@@ -258,6 +342,7 @@ SELECT f.held, COUNT(*) OVER () AS total, SUM(f.unread) OVER () AS unread
         CountsOf.THING, *FILES, reader=":viewer", kind="m.about_kind", object_id="m.about_id"
     ),
     STAYS=staying("m.about_kind", "m.about_id"),
+    ANY_ADDED=_added_shown(),
 )
 
 
@@ -291,6 +376,8 @@ class Stored:
     read_at: int | None
     #: The shares that came together with this one, newest first.
     others: tuple[Stored, ...] = ()
+    #: The things an `ADDED` message stands for that the reader may be shown now.
+    members: tuple[str, ...] = ()
 
     @property
     def ids(self) -> str:
@@ -371,6 +458,23 @@ async def shown(
         total=int(rows[0]["total"]),
         unread=int(rows[0]["unread"] or 0),
     )
+
+
+async def with_members(
+    database: Database, reader: Reader, messages: tuple[Stored, ...]
+) -> tuple[Stored, ...]:
+    """The messages, each `ADDED` one holding the things of it the reader may be shown now."""
+    added = [one.id for one in messages if one.kind == Kind.ADDED]
+    if not added:
+        return messages
+    rows = await database.fetch_all(
+        _MEMBERS,
+        {"ids": json.dumps(added), "viewer": reader.user_id, "open": int(reader.hidden_open)},
+    )
+    held: dict[str, list[str]] = {}
+    for row in rows:
+        held.setdefault(str(row[0]), []).append(str(row[1]))
+    return tuple(replace(one, members=tuple(held.get(one.id, ()))) for one in messages)
 
 
 def _stored(row: Row) -> Stored:

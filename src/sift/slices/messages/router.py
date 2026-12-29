@@ -23,6 +23,7 @@ from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.messages.sentences import (
     ACTIONS,
     held_by,
+    members_named,
     names_of,
     placed,
     sentence_of,
@@ -103,8 +104,10 @@ async def list_messages(
     reader = _reader(viewer)
     found = await messages.shown(database, reader, limit=limit, offset=offset)
     page = await placed(database, reader, found.messages)
+    page = await messages.with_members(database, reader, page)
     names = await names_of(database, page)
     held = await held_by(viewer, page)
+    members = await members_named(database, page)
     out = []
     for one in page:
         line = sentence_of(one, names.get(one.id), held.get(one.id, ()))
@@ -116,7 +119,7 @@ async def list_messages(
                 read=one.read_at is not None,
                 pieces=pieces_of(line),
                 what="".join(piece.text for piece in line),
-                things=pieces_of(things_of(one, names)),
+                things=pieces_of(things_of(one, names, members)),
                 actions=[
                     MessageAction(id=act.id, label=act.label) for act in ACTIONS.get(one.kind, ())
                 ],

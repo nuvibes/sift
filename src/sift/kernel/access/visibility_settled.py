@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from sift.kernel.access import (
     shown_to,
     tables_held,
+    visibility_arrivals,
     visibility_beside,
     visibility_moving,
     visibility_newest,
@@ -886,6 +887,7 @@ async def move_counts_once(connection: Connection) -> None:
     it touched moved once (`visibility_settled`). Three reads when it touched none. The users whose
     own files it touched are named to the change bus, read before the fold lets the pairs go."""
     view_moved(await _settled(connection))
+    await visibility_arrivals.settled(connection)
 
 
 async def _settled(connection: Connection) -> frozenset[str]:

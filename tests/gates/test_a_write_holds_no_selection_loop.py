@@ -30,6 +30,9 @@ WRITES = frozenset({"write", "telling", "writing", "_writing"})
 
 #: Each loop allowed inside one write, keyed `path::function::iterable`, with what bounds it.
 BOUNDED: dict[str, str] = {
+    "kernel/messages.py::tell_what_arrived::groupby(arrived, key=lambda one: (one[0], one[1]))": (
+        "one message a guest and kind with something new, of six kinds, each a few statements"
+    ),
     "slices/insights/rollup.py::split_stale_days::settled.items()": (
         "the days one pass settles, cut off at SETTLED_ROWS stored rows"
     ),

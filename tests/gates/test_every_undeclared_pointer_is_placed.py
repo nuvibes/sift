@@ -50,6 +50,10 @@ NOT_HOLDING: dict[tuple[str, str], str] = {
         "opinions",
         "subject_id",
     ): "what a User thought, as it changed; today's holds (`*_user_state`)",
+    (
+        "viewer_arrivals",
+        "object_id",
+    ): "what newly reached a guest, let go by the pass that tells it",
     ("viewer_entity_counts", "object_id"): "a kept count per User",
     ("viewer_partner_counts", "object_id"): "a kept count per User",
     ("visibility_filing", "object_id"): "what each User may see, kept from the filings",

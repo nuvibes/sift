@@ -17,6 +17,7 @@ SETTLED_BY = (
     "visibility_owing",
     "visibility_undecided",
     "visibility_move",
+    "viewer_arrivals",
 )
 _PRESENT = (
     "SELECT name FROM sqlite_master WHERE type = 'table'"

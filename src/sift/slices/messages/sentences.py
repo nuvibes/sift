@@ -47,6 +47,16 @@ class Action:
     label: str
 
 
+#: The page each kind that can be added is listed on.
+WALLS: dict[str, str] = {
+    "person": "/people",
+    "tag": "/tags",
+    "collection": "/collections",
+    "photo_set": "/photo-sets",
+    "site": "/sites",
+    "song": "/songs",
+}
+
 #: A message, the name of its thing now, or None where it has none, and what its thing holds.
 Builder = Callable[[Stored, str | None, Line], Line]
 
@@ -78,6 +88,19 @@ def _shared(message: Stored, name: str | None, _held: Line) -> Line:
             "You were given access to ", counted(message.about.kind, 1 + len(message.others))
         )
     return said("You were given access to ", _thing(message, name))
+
+
+def _added(message: Stored, name: str | None, _held: Line) -> Line:
+    """The one thing by its name, or how many there are now, as a way to their page."""
+    about = message.about
+    kind = "" if about is None else about.kind
+    if len(message.members) == 1:
+        one = Piece(name or A_THING.get(kind, NOT_NAMED), kind=kind, id=message.members[0])
+        return said(one, " was added to what's shared with you")
+    # Never none: the last of them can go between the list's two reads.
+    count = max(len(message.members), 1)
+    several = Piece(counted(kind, count), href=WALLS.get(kind, EVERYTHING))
+    return said(several, " were added to what's shared with you")
 
 
 def _invite_used(message: Stored, name: str | None, _held: Line) -> Line:
@@ -131,6 +154,7 @@ def _swap_waiting(message: Stored, name: str | None, _held: Line) -> Line:
 #: Every kind's sentence; a kind without one is refused by the feature's own test.
 SENTENCES: dict[str, Builder] = {
     Kind.SHARED: _shared,
+    Kind.ADDED: _added,
     Kind.INVITE_USED: _invite_used,
     Kind.OUTSIDE_SIGN_IN: _outside_sign_in,
     Kind.SWAP_ASKED: _swap_asked,
@@ -164,7 +188,7 @@ async def placed(
 async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[str, str]:
     """The name of each message's thing now, by message id, read once per kind; the ones that came
     together with it are named too."""
-    messages = tuple(each for one in messages for each in (one, *one.others))
+    messages = tuple(_named(each) for one in messages for each in (one, *one.others))
     wanted: dict[str, list[str]] = {}
     for one in messages:
         if one.about is not None and one.about.kind != "library":
@@ -185,6 +209,15 @@ async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[
     }
 
 
+def _named(message: Stored) -> Stored:
+    """The message as its name is looked up: an added one is named by the one thing it holds."""
+    if message.kind != Kind.ADDED or message.about is None:
+        return message
+    if len(message.members) != 1:
+        return replace(message, about=None)
+    return replace(message, about=Thing(message.about.kind, message.members[0]))
+
+
 async def held_by(viewer: Viewer, messages: tuple[Stored, ...]) -> Mapping[str, Line]:
     """What each message's thing holds, in words for this reader, by message id."""
     wanted: dict[str, list[str]] = {}
@@ -202,8 +235,29 @@ async def held_by(viewer: Viewer, messages: tuple[Stored, ...]) -> Mapping[str, 
     }
 
 
-def things_of(message: Stored, names: Mapping[str, str]) -> Line:
+async def members_named(
+    database: Database, messages: tuple[Stored, ...]
+) -> Mapping[tuple[str, str], str]:
+    """The name now of each thing the added messages of several hold, by kind and id."""
+    wanted: dict[str, list[str]] = {}
+    for one in messages:
+        if one.kind == Kind.ADDED and one.about is not None and len(one.members) > 1:
+            wanted.setdefault(one.about.kind, []).extend(one.members)
+    return dict(await names_now(database, wanted)) if wanted else {}
+
+
+def things_of(
+    message: Stored, names: Mapping[str, str], members: Mapping[tuple[str, str], str] | None = None
+) -> Line:
     """Each thing a message of several stands for, as a way to it; nothing for a message of one."""
+    if message.kind == Kind.ADDED and message.about is not None and len(message.members) > 1:
+        kind = message.about.kind
+        return tuple(
+            Piece(
+                (members or {}).get((kind, one)) or A_THING.get(kind, NOT_NAMED), kind=kind, id=one
+            )
+            for one in message.members
+        )
     if not message.others:
         return ()
     return tuple(_thing(one, names.get(one.id)) for one in (message, *message.others))

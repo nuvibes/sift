@@ -26,6 +26,7 @@ export function badgeOf(unread: number): string {
 /** Each kind's glyph; one this build does not know wears the envelope's. */
 const ICONS: Record<string, IconName> = {
 	shared: 'group',
+	added: 'add',
 	invite_used: 'supervised_user_circle',
 	outside_sign_in: 'language',
 	swap_asked: 'swap_horiz',

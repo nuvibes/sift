@@ -39,6 +39,7 @@ KEEPERS = {
     "kernel/access/visibility_settled.py": "the fold after each write",
     "kernel/access/visibility_tables.py": "the tables, and the check against the files",
     "kernel/access/visibility_triggers.py": "the triggers",
+    "kernel/access/visibility_arrivals.py": "what newly reached a guest, as a count crosses nought",
     "kernel/access/visibility_walls.py": "the walls' totals, moved by the counts",
     "slices/faces/schema_waiting.py": "the groups of faces waiting, moved by the counts",
 }

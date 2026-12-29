@@ -319,7 +319,7 @@ def build_imports(
     # The search index, a cache, so this handler is always safe to run again.
     search.register_handlers(database=store.database, preferences=hub, queue=queue)
     tidy.register_handlers(database=store.database, settings=settings)
-    messages.register_handlers(database=store.database)
+    messages.register_handlers(database=store.database, queue=queue)
     # Queued: the graphics runtime is over a gigabyte, too long for one request.
     performance.register_handlers(
         settings=settings,

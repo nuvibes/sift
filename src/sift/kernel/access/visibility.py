@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 
 from sift.kernel.access import (
     viewer_leftover,
+    visibility_arrivals,
     visibility_by_media,
     visibility_by_viewed,
     visibility_due,
@@ -132,7 +133,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 45
+VERSION = 46
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -467,6 +468,8 @@ async def _create_triggers(connection: Connection) -> None:
     # A table from before a User's way of reading was kept beside them: the triggers write it.
     await _add_columns(connection, "visibility_owing", visibility_owing.COLUMNS)
     await connection.execute(viewer_leftover.CREATE)
+    for table in visibility_arrivals.TABLES:
+        await connection.execute(table)
     await connection.execute(visibility_settled.CREATE_UNDECIDED)
     await connection.execute(visibility_settled.CREATE_READ)
     for table in visibility_moving.TABLES:
@@ -664,7 +667,16 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 43, _alone(read_what_is_still_theirs)),
         (42, 44, _alone(hide_without_staging)),
         (31, 45, _alone(band_sizes_in_thousands)),
+        (45, 46, _alone(record_what_arrives)),
     )
+
+
+async def record_what_arrives(connection: Connection) -> None:
+    """The version 46 step, safe to run again: the tables of what newly reached a guest and of who
+    is being decided, and the triggers rewritten to keep them. Nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.arrivals_recorded")
 
 
 async def band_sizes_in_thousands(connection: Connection) -> None:

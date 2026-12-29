@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import (
+    visibility_arrivals,
     visibility_by_viewed,
     visibility_deferred,
     visibility_moving,
@@ -892,6 +893,8 @@ def _users(halves: _Recompute) -> _Named:
         )
         to_guest = "NEW.role <> 'admin' AND " + LARGE_LIBRARY
         role = [
+            # First: counts dropped and made again are no news (`visibility_arrivals`).
+            visibility_arrivals.granting("NEW.id"),
             small,
             visibility_refill.call("NEW.id", to_guest),
             _filled(_ROWS_TAKEN, WHEN=to_guest),
@@ -941,7 +944,7 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
     made = [_on_table(name, ddl) for name, ddl in named]
     # The steps every trigger above calls, each written once (see `RECOMPUTE`).
     if not halves.version_13:
-        made += panel.emptied + visibility_walls.triggers()
+        made += panel.emptied + visibility_walls.triggers() + visibility_arrivals.triggers()
         for step, body in (
             ("user", user_step(halves)),
             *user_part_steps(halves),

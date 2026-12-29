@@ -17,6 +17,7 @@ import sift.slices.messages.jobs as feature_jobs
 from sift.kernel import messages
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
+from sift.kernel.jobs import JobQueue
 from sift.kernel.messages import Kind, Reader, Thing
 from sift.slices.auth import AuthService, Hasher, MasterKeyStore
 from sift.slices.auth.crypto import resolve_argon2_params
@@ -107,7 +108,9 @@ async def test_writing_the_same_again_and_reading_twice_change_nothing(temp_db: 
     assert await messages.prune(temp_db) == 0
 
 
-async def test_the_prune_runs_as_a_job(temp_db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_the_prune_runs_as_a_job(
+    temp_db: Database, job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
     await temp_db.initialize_schema()
     admin = await create_user(temp_db, Role.ADMIN)
     await temp_db.execute(
@@ -118,7 +121,7 @@ async def test_the_prune_runs_as_a_job(temp_db: Database, monkeypatch: pytest.Mo
     monkeypatch.setattr(
         feature_jobs, "register_handler", lambda job, run, **_: claimed.setdefault(job, run)
     )
-    feature.register_handlers(database=temp_db)
+    feature.register_handlers(database=temp_db, queue=job_queue)
     notes: list[str] = []
 
     class Context:

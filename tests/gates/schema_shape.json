@@ -16,7 +16,7 @@
     "user_state": 9,
     "music": 6,
     "stash_boxes": 21,
-    "visibility": 45,
+    "visibility": 46,
     "gone_from_hidden": 1,
     "importing": 1,
     "player": 7,
@@ -24,7 +24,7 @@
     "ledger": 8,
     "insights": 11,
     "merged_lines": 1,
-    "messages": 1,
+    "messages": 2,
     "ml_tuned": 1,
     "move_rules": 2,
     "performance": 4,
@@ -1688,6 +1688,16 @@
       ],
       "options": "without rowid"
     },
+    "message_things": {
+      "columns": {
+        "message_id": "text not null references messages ( id ) on delete cascade",
+        "about_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( message_id , about_id )"
+      ],
+      "options": "without rowid"
+    },
     "messages": {
       "columns": {
         "id": "text primary key",
@@ -3270,6 +3280,18 @@
       "constraints": [],
       "options": ""
     },
+    "viewer_arrivals": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "kind": "text not null",
+        "object_id": "text not null",
+        "net": "integer not null default 0"
+      },
+      "constraints": [
+        "primary key ( user_id , kind , object_id )"
+      ],
+      "options": "without rowid"
+    },
     "viewer_assets": {
       "columns": {
         "user_id": "text not null references users ( id ) on delete cascade",
@@ -3487,6 +3509,13 @@
       "constraints": [
         "primary key ( user_id , object_type , object_id )"
       ],
+      "options": "without rowid"
+    },
+    "visibility_granting": {
+      "columns": {
+        "user_id": "text not null primary key references users ( id ) on delete cascade"
+      },
+      "constraints": [],
       "options": "without rowid"
     },
     "visibility_may_defer": {
@@ -4454,6 +4483,10 @@
     "vis_acl_grants_update_song_was": "acl_grants",
     "vis_acl_grants_update_tag": "acl_grants",
     "vis_acl_grants_update_tag_was": "acl_grants",
+    "vis_arrivals_delete": "viewer_entity_counts",
+    "vis_arrivals_down": "viewer_entity_counts",
+    "vis_arrivals_insert": "viewer_entity_counts",
+    "vis_arrivals_up": "viewer_entity_counts",
     "vis_asset_locations_delete": "asset_locations",
     "vis_asset_locations_delete_before": "asset_locations",
     "vis_asset_locations_insert": "asset_locations",
@@ -4511,6 +4544,10 @@
     "vis_folders_insert": "folders",
     "vis_folders_move": "folders",
     "vis_folders_name": "folders",
+    "vis_granting_delete": "acl_grants",
+    "vis_granting_insert": "acl_grants",
+    "vis_granting_update": "acl_grants",
+    "vis_granting_update_was": "acl_grants",
     "vis_loops_delete": "loops",
     "vis_loops_delete_before": "loops",
     "vis_loops_insert": "loops",
@@ -4933,7 +4970,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "987112b8f463be0c609c694a0716ad6fdc76ba8b03b638754e67af2cd6ae2ef3"
+        "digest": "fe44d11dbc23b48212f116a555dc97d049d96661ff8fed6c42b3205372135880"
       }
     ]
   }

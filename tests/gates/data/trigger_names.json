@@ -259,6 +259,14 @@
     "vis_recompute_touch_asset_stash_box_matches",
     "vis_stash_boxes_delete_before",
     "vis_stash_boxes_slug",
-    "vis_recompute_owing"
+    "vis_recompute_owing",
+    "vis_arrivals_delete",
+    "vis_arrivals_down",
+    "vis_arrivals_insert",
+    "vis_arrivals_up",
+    "vis_granting_delete",
+    "vis_granting_insert",
+    "vis_granting_update",
+    "vis_granting_update_was"
   ]
 }
