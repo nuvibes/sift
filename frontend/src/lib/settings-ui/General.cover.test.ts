@@ -105,6 +105,10 @@ afterEach(() => {
 });
 
 describe('the confirmations', () => {
+	beforeEach(() => {
+		mocks.session.isAdmin = true;
+	});
+
 	it('asks before deleting from disk until it is turned off here, and again once back on', async () => {
 		await draw();
 		const asks = switchIn('editing.delete.ask');

@@ -43,6 +43,13 @@ vi.mock('$lib/shell/interface-state.svelte', () => ({
 
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show } }));
 
+const who = vi.hoisted(() => ({ isAdmin: false }));
+vi.mock('$lib/shell/session.svelte', () => ({ session: who }));
+/* An admin's pane also draws the library switcher, which is not this file's. */
+vi.mock('./DatabaseSwitcher.svelte', async () => ({
+	default: (await import('$lib/components/AssetModalStub.test.svelte')).default
+}));
+
 /* The computer running Sift is asked about from another computer only; this file is about this
    device's own rows, so the server answers that it cannot be asked
    (`General.server.svelte.test.ts` draws the other case). */
@@ -56,6 +63,7 @@ let host: HTMLDivElement;
 let shown: Record<string, unknown> | null = null;
 
 beforeEach(() => {
+	who.isAdmin = false;
 	canChooseBrowser.mockReturnValue(false);
 	canKeepRunningWhenClosed.mockReturnValue(false);
 	canStartWithWindows.mockReturnValue(true);
@@ -122,6 +130,7 @@ it('is not drawn by a shell that cannot answer it', async () => {
 /* The confirmations are about the whole app, so they are drawn in a browser as much as in the
    app, under the row ids they had on Editing, so an old link still rings them. */
 it('draws the two confirmations everywhere, under their old addresses', async () => {
+	who.isAdmin = true;
 	canStartWithWindows.mockReturnValue(false);
 
 	await draw();
@@ -129,6 +138,20 @@ it('draws the two confirmations everywhere, under their old addresses', async ()
 	expect(host.textContent).toContain(COPY.confirmations);
 	expect(host.querySelector('[id="editing.delete.ask"] [role="switch"]')).not.toBeNull();
 	expect(host.querySelector('[id="editing.remove.ask"] [role="switch"]')).not.toBeNull();
+});
+
+/* A guest deletes nothing from disk and removes nothing from a file: both are an admin's on the
+   server, so a guest is asked about neither and reads a lede that does not promise it. */
+it('draws no confirmations for a guest', async () => {
+	canStartWithWindows.mockReturnValue(false);
+
+	await draw();
+
+	expect(host.textContent).not.toContain(COPY.confirmations);
+	expect(host.querySelector('[id="editing.delete.ask"]')).toBeNull();
+	expect(host.querySelector('[id="editing.remove.ask"]')).toBeNull();
+	expect(host.textContent).toContain(COPY.guestLede);
+	expect(host.textContent).not.toContain(COPY.lede);
 });
 
 it('offers setup again, and says what pressing it does', async () => {

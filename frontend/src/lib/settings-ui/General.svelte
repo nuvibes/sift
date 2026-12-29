@@ -165,7 +165,7 @@
 	}
 </script>
 
-<PaneLede text={COPY.lede} />
+<PaneLede text={session.isAdmin ? COPY.lede : COPY.guestLede} />
 
 {#if !offersDevice}
 	<!-- The pane's first group, so the group after it opens at the group gap under its heading's
@@ -207,44 +207,47 @@
 	{/if}
 {/if}
 
-<SettingGroup id="general.confirmations" heading={COPY.confirmations}>
-	<LabelledRow
-		id="editing.delete.ask"
-		label={COPY.askDelete.name}
-		help={COPY.askDelete.help}
-		helpId="general-delete-ask-help"
-		disclosure={COPY.askDelete.more}
-	>
-		<Switch
+<!-- Only an admin deletes from disk or removes from a file, so only an admin confirms either. -->
+{#if session.isAdmin}
+	<SettingGroup id="general.confirmations" heading={COPY.confirmations}>
+		<LabelledRow
+			id="editing.delete.ask"
 			label={COPY.askDelete.name}
-			describedBy="general-delete-ask-help"
-			checked={askBeforeDelete}
-			onCheckedChange={(on) => {
-				if (on) forgetDeleteConfirmation();
-				else rememberDeleteConfirmation();
-				askBeforeDelete = on;
-			}}
-		/>
-	</LabelledRow>
-	<LabelledRow
-		id="editing.remove.ask"
-		label={COPY.askRemove.name}
-		help={COPY.askRemove.help}
-		helpId="general-remove-ask-help"
-		disclosure={COPY.askRemove.more}
-	>
-		<Switch
+			help={COPY.askDelete.help}
+			helpId="general-delete-ask-help"
+			disclosure={COPY.askDelete.more}
+		>
+			<Switch
+				label={COPY.askDelete.name}
+				describedBy="general-delete-ask-help"
+				checked={askBeforeDelete}
+				onCheckedChange={(on) => {
+					if (on) forgetDeleteConfirmation();
+					else rememberDeleteConfirmation();
+					askBeforeDelete = on;
+				}}
+			/>
+		</LabelledRow>
+		<LabelledRow
+			id="editing.remove.ask"
 			label={COPY.askRemove.name}
-			describedBy="general-remove-ask-help"
-			checked={askBeforeRemove}
-			onCheckedChange={(on) => {
-				if (on) askBeforeChipRemove();
-				else skipChipRemoveConfirm();
-				askBeforeRemove = on;
-			}}
-		/>
-	</LabelledRow>
-</SettingGroup>
+			help={COPY.askRemove.help}
+			helpId="general-remove-ask-help"
+			disclosure={COPY.askRemove.more}
+		>
+			<Switch
+				label={COPY.askRemove.name}
+				describedBy="general-remove-ask-help"
+				checked={askBeforeRemove}
+				onCheckedChange={(on) => {
+					if (on) askBeforeChipRemove();
+					else skipChipRemoveConfirm();
+					askBeforeRemove = on;
+				}}
+			/>
+		</LabelledRow>
+	</SettingGroup>
+{/if}
 
 {#if reachesServer && desk !== null}
 	<!-- The computer running Sift, from another computer: what is changed here changes there. -->

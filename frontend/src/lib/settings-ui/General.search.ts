@@ -4,6 +4,8 @@ import type { Searchable } from './search';
 
 export const COPY = {
 	lede: 'Choose which deletes you confirm first, and how the Sift app starts, closes and opens links.',
+	/* A guest deletes nothing from disk and removes nothing from a file, so confirms neither. */
+	guestLede: 'Choose how the Sift app starts, closes and opens links.',
 	/* In a browser, the three device rows cannot be answered. */
 	inABrowser:
 		'Open the Sift app to choose which browser opens links, what the close button does and whether Sift starts with Windows.',
@@ -111,6 +113,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.askDelete.name,
 		key: 'editing.delete.ask',
 		section: 'general',
+		admin: true,
 		help: COPY.askDelete.help,
 		keywords: 'delete confirm confirmation permanent ask again prompt disk remove'
 	},
@@ -118,6 +121,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.askRemove.name,
 		key: 'editing.remove.ask',
 		section: 'general',
+		admin: true,
 		help: COPY.askRemove.help,
 		keywords: 'chip cross remove take off confirm ask again prompt tag person'
 	},
@@ -168,6 +172,7 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.confirmations,
 		key: 'general.confirmations',
 		section: 'general',
+		admin: true,
 		keywords: 'confirm ask before delete remove dialogs'
 	},
 	{

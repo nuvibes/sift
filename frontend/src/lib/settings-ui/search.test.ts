@@ -223,6 +223,16 @@ describe('who an entry is offered to', () => {
 		expect(offered('profile folder', true)).toContain('File locations');
 		expect(offered('clear your history', false)).toContain('Clear your history');
 	});
+
+	it('offers the two confirmations to an admin and neither to a guest, who can do neither', () => {
+		for (const [typed, name] of [
+			['delete from disk', 'Ask before deleting from disk'],
+			['remove tag', 'Ask before removing from a file']
+		]) {
+			expect(offered(typed, true), typed).toContain(name);
+			expect(offered(typed, false), typed).not.toContain(name);
+		}
+	});
 });
 
 describe('gathered under the section each thing is on', () => {
