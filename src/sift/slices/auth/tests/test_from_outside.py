@@ -420,7 +420,6 @@ def test_nobody_sharing_a_guest_can_shut_out_the_rest(
     assert one.ask("GET", "/auth/me", away=True).json()["may_change_sign_in"] is False
     for method, path, body in [
         ("POST", "/auth/password", {"old_password": GUEST, "new_password": CHOSEN}),
-        ("PUT", "/auth/pin", {"pin": "135790", "current_password": GUEST}),
         ("POST", f"/auth/users/{guest_id}/username", {"username": "mine"}),
         ("POST", "/auth/codes/offer", {"password": GUEST}),
         ("POST", "/auth/codes", {"password": GUEST, "code": "000000"}),
@@ -429,6 +428,13 @@ def test_nobody_sharing_a_guest_can_shut_out_the_rest(
         ("DELETE", "/auth/sessions/x", None),
     ]:
         assert one.ask(method, path, away=True, body=body).status_code == 403, path
+    # The PIN is no part of the sign-in: it opens their Hidden, and whoever shares the guest and
+    # knows its password sets another, so one of them choosing it shuts nobody out.
+    other = Person(app)
+    other.sign_in("visitor", GUEST, away=True)
+    for person, pin in ((one, "135790"), (other, "246801")):
+        chosen = {"pin": pin, "current_password": GUEST}
+        assert person.ask("PUT", "/auth/pin", away=True, body=chosen).status_code == 204
     # An admin's own is always theirs.
     assert admin.ask("GET", "/auth/sessions").status_code == 200
 

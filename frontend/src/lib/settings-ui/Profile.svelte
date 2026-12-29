@@ -239,63 +239,62 @@
 			</FieldRow>
 		</FormCard>
 	</SettingGroup>
+{/if}
 
-	<!--
-	Your PIN, after your password. The head of this file says why it is here and why the argument for
-	Privacy is a real one to lose.
+<!--
+	Your PIN, after your password, and for a guest whose admin manages the sign-in too: it opens
+	their own Hidden and signs nobody in. The head of this file says why it is here and why the
+	argument for Privacy is a real one to lose.
 -->
-	<SettingGroup
-		id="profile.pin"
-		heading={PIN.name}
-		help={vault.pinSet ? PIN.ledeSet : PIN.ledeUnset}
-	>
-		<FormCard onsubmit={savePin}>
-			<FieldRow
-				label="Your password"
-				help="Enter your password, so no one can change your PIN from a screen you left signed in."
-			>
-				{#snippet control({ id, describedBy })}
-					<TextInput
-						{id}
-						{describedBy}
-						type="password"
-						autocomplete="current-password"
-						bind:value={pinPassword}
-					/>
-				{/snippet}
-			</FieldRow>
+<SettingGroup id="profile.pin" heading={PIN.name} help={vault.pinSet ? PIN.ledeSet : PIN.ledeUnset}>
+	<FormCard onsubmit={savePin}>
+		<FieldRow
+			label="Your password"
+			help="Enter your password, so no one can change your PIN from a screen you left signed in."
+		>
+			{#snippet control({ id, describedBy })}
+				<TextInput
+					{id}
+					{describedBy}
+					type="password"
+					autocomplete="current-password"
+					bind:value={pinPassword}
+				/>
+			{/snippet}
+		</FieldRow>
 
-			<FieldRow label="New PIN" help="Six digits." error={pinError ?? undefined}>
-				{#snippet control({ id, describedBy, invalid })}
-					<!-- The shared PIN control. See `PinBox`. -->
-					<PinBox {id} {describedBy} {invalid} bind:value={newPin} />
-				{/snippet}
-				{#snippet press()}
-					<Hint
-						onlyWhy
-						heading={vault.pinSet ? 'Save PIN' : 'Create PIN'}
-						sentence={pinPassword === ''
-							? GREYED.noPassword
-							: newPin.length === PIN_DIGITS
-								? ''
-								: GREYED.shortPin}
+		<FieldRow label="New PIN" help="Six digits." error={pinError ?? undefined}>
+			{#snippet control({ id, describedBy, invalid })}
+				<!-- The shared PIN control. See `PinBox`. -->
+				<PinBox {id} {describedBy} {invalid} bind:value={newPin} />
+			{/snippet}
+			{#snippet press()}
+				<Hint
+					onlyWhy
+					heading={vault.pinSet ? 'Save PIN' : 'Create PIN'}
+					sentence={pinPassword === ''
+						? GREYED.noPassword
+						: newPin.length === PIN_DIGITS
+							? ''
+							: GREYED.shortPin}
+				>
+					<Button
+						type="submit"
+						tone="primary"
+						icon={vault.pinSet ? 'save' : 'add'}
+						disabled={savingPin || !pinPassword || newPin.length !== PIN_DIGITS}
 					>
-						<Button
-							type="submit"
-							tone="primary"
-							icon={vault.pinSet ? 'save' : 'add'}
-							disabled={savingPin || !pinPassword || newPin.length !== PIN_DIGITS}
-						>
-							{savingPin ? 'Saving\u2026' : vault.pinSet ? 'Save PIN' : 'Create PIN'}
-						</Button>
-					</Hint>
-				{/snippet}
-			</FieldRow>
-		</FormCard>
+						{savingPin ? 'Saving\u2026' : vault.pinSet ? 'Save PIN' : 'Create PIN'}
+					</Button>
+				</Hint>
+			{/snippet}
+		</FieldRow>
+	</FormCard>
 
-		<p class="note">{PIN.after}</p>
-	</SettingGroup>
+	<p class="note">{PIN.after}</p>
+</SettingGroup>
 
+{#if mayChangeSignIn(session.viewer)}
 	<SignInCodes />
 
 	<SignedInDevices />

@@ -41,7 +41,7 @@ Guests can always watch what you share with them. Turning this off isn't a lock,
 
 ### Guests can change their own sign-in
 
-Let a guest change their username, password and PIN, and turn on sign-in codes.
+Let a guest change their username and password, and turn on sign-in codes.
 
 Leave this off if several people share one guest, so none can lock out the rest.
 

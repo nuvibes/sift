@@ -123,7 +123,7 @@ describe('renaming yourself', () => {
 });
 
 describe('a guest whose admin looks after the sign-in', () => {
-	it('draws none of the sign-in forms, and says who looks after it', () => {
+	it('draws the PIN form alone of the forms, and says who looks after the rest', () => {
 		session.viewer = {
 			id: 'g1',
 			username: 'shared',
@@ -131,9 +131,11 @@ describe('a guest whose admin looks after the sign-in', () => {
 			may_change_sign_in: false
 		} as never;
 		flushSync();
-		expect(host.textContent).toContain('Your admin manages this sign-in');
-		expect(host.querySelector('input[type="password"]')).toBeNull();
-		expect(host.querySelector('.pin-box')).toBeNull();
+		expect(host.textContent).toContain('ask your admin to change the username or password.');
+		// The PIN opens their own Hidden and signs nobody in, so it is theirs to create.
+		expect(submit().textContent).toContain('Create PIN');
+		expect(host.querySelectorAll('form')).toHaveLength(1);
+		expect(host.querySelector('input[autocomplete="new-password"]')).toBeNull();
 		expect(host.textContent).not.toContain('Sign-in codes');
 		expect(host.textContent).toContain('Sign out of this browser');
 	});

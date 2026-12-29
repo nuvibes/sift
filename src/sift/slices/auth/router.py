@@ -278,10 +278,13 @@ async def change_password(
 @router.put("/pin", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(csrf_protect)])
 async def set_pin(
     body: PinSetRequest,
-    viewer: Annotated[Viewer, Depends(own_sign_in)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
     service: Annotated[AuthService, Depends(service_of)],
 ) -> Response:
-    """Set or change the PIN; the current password is required."""
+    """Set or change the PIN; the current password is required.
+
+    Every user's own, a guest whose admin manages the sign-in included: the PIN opens that user's
+    Hidden and signs nobody in, and without one hiding is refused."""
     try:
         await service.set_pin(viewer.id, body.pin, body.current_password)
     except InvalidCredentials as exc:

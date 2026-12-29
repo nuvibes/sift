@@ -38,7 +38,7 @@ register_setting(
     default=False,
     section="User Management",
     label="Guests can change their own sign-in",
-    help="Let a guest change their username, password and PIN, and turn on sign-in codes.",
+    help="Let a guest change their username and password, and turn on sign-in codes.",
     disclosure="Leave this off if several people share one guest, so none can lock out the rest.",
 )
 

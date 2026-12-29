@@ -136,6 +136,50 @@ def test_a_guest_changes_the_password_the_admin_chose(client: TestClient) -> Non
     assert _sign_in(client, "sam", GUEST_PASSWORD_TWO) == 200
 
 
+def test_a_guest_whose_admin_manages_the_sign_in_still_creates_a_pin(client: TestClient) -> None:
+    """The PIN opens the guest's own Hidden and nothing else, so it is not the admin's to hold:
+    without one, hiding is refused with no way out. The sign-in itself stays the admin's."""
+    _admin(client)
+    _make_guest(client)
+    _sign_in(client, "sam", GUEST_PASSWORD)
+    assert client.get("/api/auth/me").json()["may_change_sign_in"] is False
+    hide = {"json": {"vault": True}, "headers": _csrf(client)}
+
+    assert client.put("/api/people/nobody/vault", **hide).status_code == 409
+    wrong = client.put(
+        "/api/auth/pin",
+        json={"pin": "246810", "current_password": GUEST_PASSWORD_TWO},
+        headers=_csrf(client),
+    )
+    assert wrong.status_code == 401
+    made = client.put(
+        "/api/auth/pin",
+        json={"pin": "246810", "current_password": GUEST_PASSWORD},
+        headers=_csrf(client),
+    )
+    assert made.status_code == 204, made.text
+    # Past the PIN: now the answer is about the person, who is nobody.
+    assert client.put("/api/people/nobody/vault", **hide).status_code == 404
+    changed = client.put(
+        "/api/auth/pin",
+        json={"pin": "135791", "current_password": GUEST_PASSWORD},
+        headers=_csrf(client),
+    )
+    assert changed.status_code == 204
+
+    password = client.post(
+        "/api/auth/password",
+        json={"old_password": GUEST_PASSWORD, "new_password": GUEST_PASSWORD_TWO},
+        headers=_csrf(client),
+    )
+    codes = client.post(
+        "/api/auth/codes/offer", json={"password": GUEST_PASSWORD}, headers=_csrf(client)
+    )
+    devices = client.get("/api/auth/sessions")
+    assert [password.status_code, codes.status_code, devices.status_code] == [403, 403, 403]
+    assert _sign_in(client, "sam", GUEST_PASSWORD) == 200
+
+
 def test_a_name_that_is_already_an_account_is_refused_by_name(client: TestClient) -> None:
     """Said plainly rather than fudged. This is not a login screen: an admin can see the list of
     users on the same page, so pretending the name might be free helps nobody."""
