@@ -61,6 +61,13 @@ is published.
 - `db8ce18a2` **On a phone, the Sharing sheet has the same Share and Restrict buttons as on a
   computer.**
 - `394e72dd9` **Deleting GPU support asks first.**
+- `1b9f49587` **A guest can ask for a swap from outside your home network.** Asking and
+  withdrawing work there. Starting and approving a swap stay on your home network.
+- `48d8721f3` **One video's or GIF's own menu offers Open in Theater.**
+- `e362fa3c8` **A task no longer waits for a file Sift can't read.** The run ends with the reason,
+  and the file's page shows why Sift hasn't looked for faces.
+- `cfd677517` **A guest isn't shown the Confirmations settings.** They cover what only an admin
+  does.
 - `52a9c17fb` **History names a file you hid by its name on disk.** A file with no title that was
   renamed on disk appeared under the name it was imported under when you hid it alone.
 - `a46d56968` **Deleting other copies keeps the file the question named.** If the library changed
