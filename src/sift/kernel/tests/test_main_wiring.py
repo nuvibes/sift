@@ -23,6 +23,7 @@ import pytest
 
 from sift import main
 from sift.kernel import lanes, lifecycle, media, sampling, wiring
+from sift.kernel.access import visibility_arrivals
 from sift.kernel.config import ConfigError, Settings
 from sift.kernel.connections import BoundedProtocol
 from sift.kernel.db import DatabaseError, readers_for
@@ -225,6 +226,8 @@ def _capture_import_handlers(
     for slice_module in (library_roots, capture, search, faces):
         monkeypatch.setattr(slice_module, "register_handlers", lambda **_kw: None)
     monkeypatch.setattr(wiring, "part_of_app", lambda app, part: None)
+    # The rig's store has no database for an arrival's asking to be kept against.
+    monkeypatch.setattr(visibility_arrivals, "when_waiting", lambda *_a: None)
     # The gate is a PART of the application, read by the screen and the catch-up pass; caught here.
     monkeypatch.setattr(
         imports, "provide", lambda _app, _part, value: caught.setdefault("policy", value)
