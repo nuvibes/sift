@@ -243,8 +243,8 @@ async def _let_in(
         # Quarantined, not failed: the file arrived in full and the gate refused what was inside,
         # so a retry would fetch the same bytes and quarantine them again.
         said = {
-            Reason.ANIMATED_WEBP_UNREADABLE: _animated_webp_message,
-            Reason.FORMAT_NOT_PROCESSED: _format_message,
-        }.get(exc.reason, _quarantined_message)
-        await service.mark_quarantined(download_id, error=said())
+            Reason.ANIMATED_WEBP_UNREADABLE: _animated_webp_message(),
+            Reason.FORMAT_NOT_PROCESSED: _format_message(exc.detected),
+        }.get(exc.reason, _quarantined_message())
+        await service.mark_quarantined(download_id, error=said)
         return None

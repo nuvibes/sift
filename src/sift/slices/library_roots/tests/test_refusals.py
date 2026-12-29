@@ -13,9 +13,9 @@ from typing import Any
 import pytest
 
 from sift.kernel.config import Settings
-from sift.kernel.content import Root
+from sift.kernel.content import ContentStore, LocationStatus, Root, VerdictProduct
 from sift.kernel.db import Database, Row
-from sift.kernel.ingress import verify_ingress
+from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.jobs import (
     JobQueue,
     register_handler,
@@ -37,6 +37,7 @@ from sift.slices.library_roots.tests.test_jobs import (
     finished,
     scans_asked_for,
 )
+from sift.testing.denied_formats import make_sample
 
 # --- the refusal memory ----------------------------------------------------------------------
 
@@ -298,3 +299,64 @@ async def test_a_library_from_before_gains_the_index_of_listed_files_and_the_ste
         "SELECT name FROM sqlite_master WHERE name = 'ix_scan_rejections_listed'", ()
     )
     assert len(found) == 1
+
+
+async def test_a_refused_format_that_cannot_be_read_again_just_now_is_not_remembered(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+    reindexer: RecordingReindexer,
+) -> None:
+    """Whether Sift already holds the bytes is unknown, so the next pass asks."""
+
+    async def gone(_checked: object) -> str:
+        raise OSError(errno.EIO, "the share went")
+
+    make_sample("cfhd", root_path)
+    with monkeypatch.context() as patched:
+        patched.setattr(taking_in, "identity_file", gone)
+        first = await context_for(jobs.SCAN, {"root_id": root.id})
+        await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
+    assert await _remembered(service, root.id) == []
+    second = await context_for(jobs.SCAN, {"root_id": root.id})
+    await jobs.scan(second, settings=settings, service=service, reindexer=reindexer)
+    (kept,) = await _remembered(service, root.id)
+    assert (kept["reason"], kept["detected"]) == ("format_not_processed", "CineForm")
+    assert await assets_in(temp_db) == 0
+
+
+async def test_a_file_already_in_sift_stays_and_is_not_read_again_once_given_up_on(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    content_store: ContentStore,
+    job_queue: JobQueue,
+    temp_db: Database,
+    reindexer: RecordingReindexer,
+) -> None:
+    """A library from before the format was left out: a pass over the file, changed only in its
+    date, neither lists it under Skipped nor asks for its probe again."""
+    path = make_sample("cfhd", root_path)
+    held = await content_store.ingest(
+        verify_ingress(path, origin=Origin.SCAN, settings=settings),
+        root_id=root.id,
+        rel_path=path.name,
+    )
+    await content_store.record_verdict(
+        held.asset.id, VerdictProduct.PROBE, code="format_not_processed", reason="given up on"
+    )
+    os.utime(path, (1_700_000_000, 1_700_000_000))
+    for _ in range(2):
+        context = await context_for(jobs.SCAN, {"root_id": root.id})
+        await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
+    assert await _remembered(service, root.id) == []
+    assert await assets_in(temp_db) == 1
+    location = await content_store.location_at(root.id, path.name)
+    assert location is not None and location.status is LocationStatus.PRESENT
+    assert (await job_queue.list(job_type=taking_in.PROBE, limit=10)).jobs == []

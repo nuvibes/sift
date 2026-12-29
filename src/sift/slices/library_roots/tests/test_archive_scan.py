@@ -27,6 +27,7 @@ from sift.kernel.jobs import JobContext, JobQueue
 from sift.slices.library_roots import jobs, taking_in
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer, draw
+from sift.testing.denied_formats import make_sample
 from sift.testing.logs import uncached_log
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
@@ -671,6 +672,26 @@ async def test_a_member_the_ingress_gate_refuses_is_dropped_and_the_shoot_is_not
     with zipfile.ZipFile(root_path / "shoot.zip", "w") as writing:
         writing.write(good, "01.png")
         writing.writestr("02.png", b"\x89PNG\r\n\x1a\n" + b"not a picture" * 40)
+
+    await _scan(context_for, root, settings, service, reindexer)
+
+    assert len(reindexer.told) == 1
+
+
+async def test_a_member_in_a_format_sift_leaves_out_is_dropped_whatever_its_name(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    tmp_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    reindexer: RecordingReindexer,
+) -> None:
+    good = tmp_path / "good.png"
+    draw(good, "testsrc2=size=64x48:rate=1")
+    with zipfile.ZipFile(root_path / "shoot.zip", "w") as writing:
+        writing.write(good, "01.png")
+        writing.write(make_sample("cfhd", tmp_path), "02.png")
 
     await _scan(context_for, root, settings, service, reindexer)
 

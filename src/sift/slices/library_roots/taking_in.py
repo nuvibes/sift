@@ -49,6 +49,7 @@ from sift.kernel.ingress import (
     IngressResult,
     Origin,
     Reason,
+    verify_format,
     verify_ingress,
 )
 from sift.kernel.jobs import (
@@ -57,6 +58,13 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger, timing_hook
+from sift.slices.library_roots.asking_for_probes import NEW_FILE as NEW_FILE
+from sift.slices.library_roots.asking_for_probes import PROBE as PROBE
+from sift.slices.library_roots.asking_for_probes import (
+    _probe_if_it_never_was,
+    _probe_payload,
+    _probe_unless_already_coming,
+)
 from sift.slices.library_roots.moved_files import MovedFiles
 from sift.slices.library_roots.service import LibraryService, TakenWhole
 from sift.slices.library_roots.sweeping import _folder_for
@@ -67,12 +75,6 @@ if TYPE_CHECKING:
     from sift.slices.library_roots.walking import FolderMoves, _Rows
 
 log = get_logger(__name__)
-
-
-#: What `probe` is enqueued as: a slice does not import another slice; the fan-out test holds it.
-PROBE = "probe"
-#: A probe's payload field for a file this scan brought into the library.
-NEW_FILE = "new"
 
 
 #: No archive remembered whole: every one is opened.
@@ -237,17 +239,48 @@ async def _take_in(
     if await moved.placed(rel_path):
         await _forget_refusal(service, refused, root_id=root_id, rel_path=rel_path)
         return {rel_path}
+    ingested = await _read_in(
+        context,
+        item,
+        rel_path=rel_path,
+        root_id=root_id,
+        folder_id=folder_id,
+        settings=settings,
+        service=service,
+    )
+    if ingested is None:
+        return {rel_path}
+    await _forget_refusal(service, refused, root_id=root_id, rel_path=rel_path)
+    _collect_probe(ingested, taken_in=taken_in, to_probe=to_probe, to_check=to_check)
+    return {rel_path}
+
+
+async def _read_in(
+    context: JobContext,
+    item: Walked,
+    *,
+    rel_path: str,
+    root_id: str,
+    folder_id: str,
+    settings: Settings,
+    service: LibraryService,
+) -> Ingested | None:
+    """The file read once, let in and recorded; None for one left out or not readable now."""
     async with _read_once(context, item, settings=settings) as copy:
         if copy is _NOT_READ:
             log.info("library.file_not_readable_now", root_id=root_id, reason="copy")
-            return {rel_path}
-        checked = await _through_the_gate(
-            item, rel_path=rel_path, root_id=root_id, settings=settings, service=service, copy=copy
+            return None
+        checked = await _let_in(
+            context,
+            item,
+            rel_path=rel_path,
+            root_id=root_id,
+            settings=settings,
+            service=service,
+            copy=copy,
         )
-        if checked is None or await _removed_before(
-            context, item, checked, rel_path=rel_path, root_id=root_id, service=service
-        ):
-            return {rel_path}
+        if checked is None:
+            return None
         ingested = await _ingest_checked(
             context,
             item,
@@ -258,12 +291,10 @@ async def _take_in(
             copied=copy is not None,
         )
         if ingested is None:
-            return {rel_path}
+            return None
         if copy is not None and _passes_will_read(ingested):
             await context.content.keep_local_copy(ingested.asset.id, copy)
-    await _forget_refusal(service, refused, root_id=root_id, rel_path=rel_path)
-    _collect_probe(ingested, taken_in=taken_in, to_probe=to_probe, to_check=to_check)
-    return {rel_path}
+        return ingested
 
 
 async def _no_longer_whole(
@@ -520,6 +551,70 @@ async def _through_the_gate(
             rejection=rejection,
         )
         return None
+
+
+async def _let_in(
+    context: JobContext,
+    item: Walked,
+    *,
+    rel_path: str,
+    root_id: str,
+    settings: Settings,
+    service: LibraryService,
+    copy: Path | None,
+) -> IngressResult | None:
+    """The file as the gate passed it, or None for one left out: refused, removed from Sift
+    before, or in a format Sift doesn't process."""
+    checked = await _through_the_gate(
+        item, rel_path=rel_path, root_id=root_id, settings=settings, service=service, copy=copy
+    )
+    if checked is None or await _removed_before(
+        context, item, checked, rel_path=rel_path, root_id=root_id, service=service
+    ):
+        return None
+    left_out = await _in_a_format_left_out(
+        context,
+        item,
+        checked,
+        rel_path=rel_path,
+        root_id=root_id,
+        settings=settings,
+        service=service,
+    )
+    return None if left_out else checked
+
+
+async def _in_a_format_left_out(
+    context: JobContext,
+    item: Walked,
+    checked: IngressResult,
+    *,
+    rel_path: str,
+    root_id: str,
+    settings: Settings,
+    service: LibraryService,
+) -> bool:
+    """Whether the file is in a format Sift doesn't process: remembered, and left where it is. Bytes
+    already a file in Sift stay one, at whatever path and date they have now."""
+    try:
+        async with lanes.reading(checked.path):
+            await verify_format(checked, settings=settings)
+    except IngressRejected as rejection:
+        try:
+            known = await context.content.resolve_by_identity(await identity_file(checked))
+        except (FileStillChanging, OSError):
+            return True
+        if known is not None:
+            return False
+        await service.remember_rejection(
+            root_id=root_id,
+            rel_path=rel_path,
+            size_bytes=item.size,
+            mtime_ns=item.mtime_ns,
+            rejection=rejection,
+        )
+        return True
+    return False
 
 
 #: The refusals of a picture inside an archive that say nothing about its bytes: the scratch file
@@ -848,9 +943,11 @@ async def _member_through_the_gate(
 ) -> IngressResult | None:
     """A member's scratch file as the gate passed it, or None where it was turned away."""
     try:
-        return await asyncio.to_thread(
+        checked = await asyncio.to_thread(
             partial(verify_ingress, origin=Origin.SCAN, settings=settings, tallied=True), scratch
         )
+        await verify_format(checked, settings=settings, tallied=True)
+        return checked
     except IngressRejected as rejection:
         # Not remembered by itself: a member borrows the archive's size and mtime, so one bad
         # picture would file a refusal every other picture in that archive matches.
@@ -972,62 +1069,3 @@ def left_alone(
     if place is None or not place.probed or place.transient:
         return False
     return _state_of(place.size_bytes, place.mtime, place.status, item) is Verdict.UNCHANGED
-
-
-async def _probe_if_it_never_was(context: JobContext, *, root_id: str, rel_path: str) -> None:
-    """The recovery for a file the shortcut above would otherwise leave stranded forever.
-
-    Skipping an unchanged file decides on the LOCATION, not on whether the asset was ever read: an
-    asset whose probe was lost would be skipped by every later pass. One indexed row by id.
-    """
-    location = await context.content.location_at(root_id, rel_path)
-    if location is None:
-        return
-    # Seen present and unchanged: whatever a moment kept a feature from doing is not true now.
-    # Read first: almost no file has one, and the delete is a turn of the writer.
-    if any(one.transient for one in await context.content.verdicts_of(location.asset_id)):
-        await context.content.forget_transient_verdicts(location.asset_id)
-    asset = await context.content.get(location.asset_id)
-    if asset is None or asset.probed_at is not None:
-        return
-    await _probe_unless_already_coming(context, asset.id)
-
-
-def _probe_payload(context: JobContext, asset_id: str, *, new: bool = False) -> dict[str, object]:
-    """What to ask `probe` for, carrying whether this scan wants anything BUILT from the file.
-
-    Everything after the reading (the pictures, the faces, the descriptions) is handed out by
-    `probe`, which is right for a file ARRIVING and wrong for somebody who pressed Scan: they asked
-    for one stage. `scan_only`, set by that button and nothing else, says so. One function, because
-    the flag has to reach every probe a scan hands out. `new`: the file came into the library
-    with this scan, and is counted new where its probe counts it.
-    """
-    payload: dict[str, object] = {"asset_id": asset_id}
-    if context.payload.get("scan_only"):
-        payload["scan_only"] = True
-    if new:
-        payload[NEW_FILE] = True
-    return payload
-
-
-async def _probe_unless_already_coming(context: JobContext, asset_id: str) -> None:
-    """Queue a probe for an asset that has none recorded, unless one is already on its way.
-
-    The check is against the queue, because "is it being read right now" is answered only by the
-    work: a running probe is about to write down exactly what is missing. `dedupe` as well: the
-    check covers the running case the collapse will not, and the collapse covers two scans racing
-    between the check and the enqueue.
-    """
-    # EVERY SHAPE, because `is_live` matches the payload exactly and a scan-only probe, or one of
-    # a new file, carries a field an ordinary one does not: one question (is anything already
-    # reading this file?), so a new field would have to be added here.
-    for shape in (
-        {"asset_id": asset_id, **scan_only, **new}
-        for scan_only in ({}, {"scan_only": True})
-        for new in ({}, {NEW_FILE: True})
-    ):
-        if await context.queue.is_live(PROBE, shape):
-            return
-    await context.enqueue_child(
-        PROBE, _probe_payload(context, asset_id), dedupe=True, priority=context.hands_out_at
-    )

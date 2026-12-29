@@ -975,7 +975,7 @@ def test_the_decoders_words_keep_the_lines_about_broken_bytes_without_an_address
         "The decoder refused the picture: the bytes are damaged"
     )
     assert pictures.damaged("[cfhd @ 01] Codec (cfhd) not on whitelist") == (
-        "This version of Sift doesn't process the file's format."
+        "This version of Sift doesn't process the CineForm format."
     )
 
 

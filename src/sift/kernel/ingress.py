@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The one gate every file passes through on its way in: the leading bytes decide what it is.
 
-`verify_ingress` reads the ends of the file (blocking, slow on a share: never on the loop), and
-`verify_decodable` asks ffprobe to parse it. Nothing here ever executes an ingested file.
+`verify_ingress` reads the ends of the file (blocking, slow on a share: never on the loop),
+`verify_format` asks ffprobe whether Sift processes the format, and `verify_decodable` asks it to
+parse the file. Nothing here ever executes an ingested file.
 """
 
 from __future__ import annotations
@@ -515,6 +516,37 @@ def _reject(
 # --- The decoder check --------------------------------------------------------------------
 
 
+async def verify_format(
+    result: IngressResult, *, settings: Settings, tallied: bool = False
+) -> None:
+    """Refuse a video in a format Sift keeps its tools from, before it is taken in.
+
+    ffprobe is asked, held to the decoders every later read is held to, and reads little past the
+    file's head. Any other answer lets the file in: broken or cut short is for its probe to say.
+    """
+    if result.media.kind is not Kind.VIDEO:
+        return
+    # Here, not at the top: the lanes load the content store, which imports the gate.
+    from sift.kernel import lanes
+
+    # Absolute: ffprobe has no `--`, so a file named `-i` would read as a flag.
+    target = await lanes.ask(result.path, result.path.resolve)
+    argv = [settings.ffprobe_path, "-v", "error", "-probesize", "32", "-analyzeduration", "0"]
+    argv += ["-show_entries", "stream=codec_name", "-of", "csv=p=0", str(target)]
+    try:
+        probe = await run_tool(
+            argv, time_limit=_PROBE_TIMEOUT_SECONDS, priority=Priority.BACKGROUND
+        )
+    except SubprocessError:
+        return
+    if probe.returncode == 0:
+        return
+    reason, detail = _refusal(probe.stderr)
+    if reason is Reason.FORMAT_NOT_PROCESSED:
+        handle = hashed(str(result.path))
+        raise await _reject_decoded(reason, result, settings, handle, detail, tallied)
+
+
 async def verify_decodable(result: IngressResult, *, settings: Settings) -> None:
     """Confirm a file really decodes and has a picture, before anything decodes it for real."""
     if result.media.name == "webp-animated":
@@ -645,13 +677,14 @@ async def _reject_decoded(
     settings: Settings,
     handle: str,
     detail: str | None,
+    tallied: bool = False,
 ) -> IngressRejected:
     """Build the refusal on a thread: refusing a file Sift wrote moves it."""
 
     def refuse() -> IngressRejected:
         if reason in _SAID_OF_A_GONE_FILE and _is_gone(result.path):
             return _gone(handle, result.origin)
-        return _reject(reason, result.path, result.origin, settings, handle, detail)
+        return _reject(reason, result.path, result.origin, settings, handle, detail, tallied)
 
     return await asyncio.to_thread(refuse)
 

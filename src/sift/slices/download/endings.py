@@ -9,6 +9,7 @@ from sift.kernel.jobs import (
     JobContext,
     JobFailedPermanently,
 )
+from sift.kernel.jobs.failure_words import format_refused
 from sift.slices.download.service import DownloadService
 from sift.slices.download.sources import failures
 
@@ -97,11 +98,9 @@ def _animated_webp_message() -> str:
     )
 
 
-def _format_message() -> str:
-    return (
-        "This version of Sift doesn't process the file's format, so the file was quarantined. "
-        "Nothing was added to the library."
-    )
+def _format_message(name: str | None) -> str:
+    said = format_refused(name).removesuffix(".")
+    return f"{said}, so the file was quarantined. Nothing was added to the library."
 
 
 def _quarantined_message() -> str:

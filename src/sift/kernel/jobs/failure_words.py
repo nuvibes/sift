@@ -15,9 +15,9 @@ rather than guessing: a sentence that names the wrong cause is worse than one th
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from sift.kernel.subprocess_policy import DENIED
+from sift.kernel.subprocess_policy import DENIED, refused_format
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,8 +174,7 @@ KINDS: tuple[FailureKind, ...] = (
     ),
     _kind(
         "format-not-processed",
-        rf"(?:codec \((?:{'|'.join(DENIED)})\)|\] format) not on whitelist"
-        r"|doesn't process the file's format",
+        rf"(?:codec \((?:{'|'.join(DENIED)})\)|\] format) not on whitelist",
         "This version of Sift doesn't process the file's format.",
     ),
     _kind(
@@ -192,7 +191,10 @@ OTHERWISE = "The tool it ran stopped with an error of its own, which the Failed 
 
 def kind_of(error: str) -> FailureKind | None:
     """The kind this stored error is, or None for one no kind recognises."""
-    return next((one for one in KINDS if one.pattern.search(error)), None)
+    found = next((one for one in KINDS if one.pattern.search(error)), None)
+    if found is None or found.name != "format-not-processed":
+        return found
+    return replace(found, words=format_refused(refused_format(error)))
 
 
 #: How an error that is an exception's text was stored: its kind's name first (`worker_pool`).
@@ -273,11 +275,25 @@ VERDICT_WORDS: dict[str, str] = {
 }
 
 
-def why_left_out(code: str, reason: str) -> str:
+def format_refused(name: str | None) -> str:
+    """The refusal of a format Sift keeps its tools from, naming it where the name is one a person
+    would know rather than a tool's own word."""
+    if name not in DENIED.values():
+        return VERDICT_WORDS["format_not_processed"]
+    return f"This version of Sift doesn't process the {name} format."
+
+
+#: Every sentence `format_refused` writes with a name in it.
+_NAMED = frozenset(map(format_refused, DENIED.values()))
+
+
+def why_left_out(code: str, reason: str, detected: str | None = None) -> str:
     """What a person reads about one file a product gave up on, in place of the stored reason.
 
     The code's own sentence where there is one. A code nobody has worded yet falls back to the
     stored reason's KIND (`in_plain_words`), which never carries the tool's text, rather than to
-    the reason itself, which may.
+    the reason itself, which may. A refused format is named, by `detected` or the stored reason.
     """
+    if code == "format_not_processed":
+        return reason if reason in _NAMED else format_refused(detected or refused_format(reason))
     return VERDICT_WORDS.get(code) or in_plain_words(reason)

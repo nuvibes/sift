@@ -270,7 +270,7 @@ async def test_a_file_in_a_denied_format_is_refused_for_its_format_and_looked_at
             (jobs.PROBE, VerdictProduct.PROBE),
             (jobs.FINGERPRINT_FILE, VerdictProduct.FINGERPRINTS),
         ):
-            with pytest.raises(jobs.Unusable, match="doesn't process the file's format"):
+            with pytest.raises(jobs.Unusable, match="doesn't process the CineForm format"):
                 await registered_handlers()[job](
                     await context_for(job, {"asset_id": taken.asset.id})
                 )

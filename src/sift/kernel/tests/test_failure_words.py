@@ -15,6 +15,7 @@ from sift.kernel.jobs.failure_words import (
     KINDS,
     OTHERWISE,
     VERDICT_WORDS,
+    format_refused,
     in_one_line,
     in_plain_words,
     kind_of,
@@ -283,3 +284,20 @@ def test_a_library_folder_waited_on_and_one_that_failed_before_are_each_said_tru
     assert waiting is not None and waiting.name == "library-unreachable"
     assert "carries on" in waiting.words
     assert failed is not None and failed.name == "library-unreachable-failed"
+
+
+def test_a_refused_format_is_named_wherever_its_name_is_known() -> None:
+    code = "format_not_processed"
+    named = "This version of Sift doesn't process the CineForm format."
+    assert why_left_out(code, "rejected", "CineForm") == named
+    assert why_left_out(code, "[cfhd @ 01] Codec (cfhd) not on whitelist") == named
+    # What an import gave up with, and what a verdict keeps, are said as they were written.
+    assert why_left_out(code, named) == named
+    assert in_plain_words(f"Sift didn't import the file. {named}").endswith(named)
+    assert in_one_line("FFmpegError: [cfhd @ 01] Codec (cfhd) not on whitelist") == named
+    for unnamed in ("jpegxl_pipe", None):
+        assert (
+            why_left_out(code, "rejected", unnamed)
+            == VERDICT_WORDS[code]
+            == format_refused(unnamed)
+        )

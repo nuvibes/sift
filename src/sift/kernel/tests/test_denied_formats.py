@@ -17,11 +17,16 @@ from sift.kernel import subprocess_confine as confine
 from sift.kernel import subprocess_policy as policy
 from sift.kernel.config import Settings, vendored_tool
 from sift.kernel.ingress import IngressRejected, Origin, Reason, verify_decodable, verify_ingress
-from sift.kernel.jobs.failure_words import VERDICT_WORDS, in_plain_words
+from sift.kernel.jobs.failure_words import (
+    VERDICT_WORDS,
+    format_refused,
+    in_plain_words,
+)
 from sift.kernel.jobs.retrying import cannot_change
 from sift.kernel.media import FFmpegError
 from sift.kernel.media_refusals import verdict_code
 from sift.kernel.ml.pictures import damaged
+from sift.testing.denied_formats import SAMPLES, make_sample
 from sift.testing.tools import stand_in_tool
 
 pytestmark = pytest.mark.anyio
@@ -29,12 +34,6 @@ pytestmark = pytest.mark.anyio
 FFMPEG = vendored_tool("ffmpeg")
 FFPROBE = vendored_tool("ffprobe")
 
-#: Each denied format by its decoder: the encoder that makes one, its container, and its name.
-SAMPLES = {
-    "cfhd": (("cfhd", "-pix_fmt", "yuv422p10le"), "mov", "CineForm"),
-    "dirac": (("vc2", "-pix_fmt", "yuv422p10le", "-strict", "-1"), "mkv", "Dirac"),
-    "v210": (("v210",), "mov", "v210"),
-}
 WORDS = VERDICT_WORDS["format_not_processed"]
 
 
@@ -49,12 +48,11 @@ def _make(target: Path, *encoder: str) -> Path:
 @pytest.fixture(params=sorted(SAMPLES))
 def denied(request: pytest.FixtureRequest, tmp_path: Path) -> tuple[Path, str]:
     """A real file in a denied format, which decodes with nothing in the way, and its name."""
-    encoder, container, name = SAMPLES[request.param]
-    path = _make(tmp_path / f"clip.{container}", *encoder)
+    path = make_sample(request.param, tmp_path)
     bare = [FFMPEG, "-v", "verbose", "-i", str(path), "-f", "null", "-"]
     said = std.run(bare, check=True, capture_output=True, timeout=60).stderr
     assert b"4 frames decoded" in said
-    return path, name
+    return path, SAMPLES[request.param][1]
 
 
 # --- the arguments ---------------------------------------------------------------------------------
@@ -234,8 +232,8 @@ async def test_a_read_of_moments_raises_the_format_and_is_never_tried_again(
             said = str(refused.value)
             assert policy.refused_format(said) == name
             assert cannot_change(refused.value) and not media.is_broken_data(said)
-            assert in_plain_words(said) == WORDS
-            assert damaged(said) == WORDS
+            named = f"This version of Sift doesn't process the {name} format."
+            assert in_plain_words(said) == damaged(said) == format_refused(name) == named
 
 
 async def test_a_long_command_still_reads_a_format_outside_the_usual_ones(

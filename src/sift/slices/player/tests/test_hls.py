@@ -249,6 +249,25 @@ def test_a_file_the_read_gave_up_on_says_why_and_is_not_read_again(
     assert _reads_queued_for(client, asset_id) == 0
 
 
+def test_a_reason_already_said_whole_is_not_said_again_as_its_details(
+    client: TestClient, library: Library
+) -> None:
+    sign_in(client)
+    asset_id = _unread_row(client, library, mime="video/x-matroska")
+    said = "This version of Sift doesn't process the CineForm format."
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
+                " VALUES (?, 'probe', 'format_not_processed', ?, 0, 1)",
+                (asset_id, said),
+            )
+        ],
+    )
+    assert _plan(client, asset_id, NO_MATROSKA)["reason"] == said
+
+
 def test_a_tools_own_words_about_a_file_reach_only_an_admin(
     client: TestClient, library: Library
 ) -> None:

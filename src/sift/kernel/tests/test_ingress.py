@@ -35,10 +35,13 @@ from sift.kernel.ingress import (
     detect,
     unguarded_ingress,
     verify_decodable,
+    verify_format,
     verify_ingress,
     verify_probed,
 )
 from sift.kernel.log import REDACTED, configure_logging, hashed
+from sift.kernel.subprocess import SubprocessError
+from sift.testing.denied_formats import SAMPLES, make_sample
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.tools import stand_in_tool
 
@@ -1183,3 +1186,43 @@ def test_a_file_handed_out_is_never_named_as_a_program(
     name: str, on_disk: str, handed_out: str
 ) -> None:
     assert ingress.media_name(name, Path(on_disk)) == handed_out
+
+
+@pytest.mark.parametrize("decoder", sorted(SAMPLES))
+async def test_a_format_sift_leaves_out_is_refused_by_name_where_it_lies(
+    decoder: str, settings: Settings, incoming: Path
+) -> None:
+    path = make_sample(decoder, incoming)
+    found = verify_ingress(path, origin=Origin.SCAN, settings=settings)
+    with pytest.raises(IngressRejected) as refused:
+        await verify_format(found, settings=settings)
+    assert (refused.value.reason, refused.value.detected) == (
+        Reason.FORMAT_NOT_PROCESSED,
+        SAMPLES[decoder][1],
+    )
+    assert refused.value.reason not in TRANSIENT_REASONS
+    assert path.exists() and refused.value.quarantined_to is None
+
+
+@pytest.mark.parametrize("name", ["accepted.mp4", "corrupt_body.mp4", "accepted.png"])
+async def test_only_the_format_is_asked_as_a_file_comes_in(
+    name: str, settings: Settings, incoming: Path
+) -> None:
+    """A video cut short is its probe's to judge: it may still be on its way."""
+    path = copy_fixture(name, incoming)
+    found = verify_ingress(path, origin=Origin.UPLOAD, settings=settings)
+    await verify_format(found, settings=settings)
+    assert path.exists()
+
+
+async def test_a_tool_that_gives_no_answer_refuses_nothing(
+    settings: Settings, incoming: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def stalled(*_args: object, **_how: object) -> None:
+        raise SubprocessError("took too long and was stopped")
+
+    path = make_sample("cfhd", incoming)
+    found = verify_ingress(path, origin=Origin.UPLOAD, settings=settings)
+    monkeypatch.setattr(ingress, "run_tool", stalled)
+    await verify_format(found, settings=settings)
+    assert path.exists()

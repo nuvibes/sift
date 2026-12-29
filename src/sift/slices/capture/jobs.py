@@ -73,7 +73,7 @@ async def run_import(context: JobContext, *, settings: Settings, reindexer: Rein
             await context.set_note(f"Already in your library: {outcome.already_at}")
     except IngressRejected as refused:
         await _remove(staging_dir)
-        why = why_left_out(refused.reason.value, str(refused))
+        why = why_left_out(refused.reason.value, str(refused), refused.detected)
         raise ImportRefused(f"Sift didn't import the file. {why}") from refused
     except JobFailedPermanently:
         await _remove(staging_dir)

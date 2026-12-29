@@ -14,7 +14,7 @@ from sift.kernel.content import Asset, DerivativeKind, VerdictProduct, hashing
 from sift.kernel.content.identity import made_for
 from sift.kernel.ingress import TRANSIENT_REASONS, Reason
 from sift.kernel.jobs import JobContext, JobFailedPermanently, JobLacksWhatItNeeds
-from sift.kernel.jobs.failure_words import VERDICT_WORDS
+from sift.kernel.jobs.failure_words import format_refused
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger
 from sift.kernel.media import FFmpegError
@@ -132,9 +132,9 @@ def broken_bytes(error: FFmpegError) -> Unusable | None:
 
 def undecodable(error: FFmpegError) -> Unusable:
     """The refusal of a file the decoder refused, in its own words, or of a denied format."""
-    if refused_format(str(error)) is not None:
-        said = VERDICT_WORDS[Reason.FORMAT_NOT_PROCESSED]
-        return Unusable(said, reason=Reason.FORMAT_NOT_PROCESSED)
+    kept = refused_format(str(error))
+    if kept is not None:
+        return Unusable(format_refused(kept), reason=Reason.FORMAT_NOT_PROCESSED)
     return Unusable(f"this file couldn't be decoded ({error})", reason=Reason.NOT_DECODABLE)
 
 

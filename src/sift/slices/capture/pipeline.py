@@ -22,7 +22,14 @@ from sift.kernel.config import Settings
 from sift.kernel.content import Asset, LocationStatus, Root
 from sift.kernel.content.hashing import identity_file
 from sift.kernel.destination import Destination, resolve_destination
-from sift.kernel.ingress import IngressResult, Kind, NoDestination, Origin, verify_ingress
+from sift.kernel.ingress import (
+    IngressResult,
+    Kind,
+    NoDestination,
+    Origin,
+    verify_format,
+    verify_ingress,
+)
 from sift.kernel.jobs import DEFAULT_PRIORITY, JobContext
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
@@ -109,6 +116,7 @@ async def import_file(
     destination = await resolve_destination(ctx.library, dest_folder_id)
 
     checked = await asyncio.to_thread(verify_ingress, path, origin=origin, settings=settings)
+    await verify_format(checked, settings=settings)
 
     # Every way in passes here, so this is where the copy loses where it was made. After the gate,
     # before hashing.

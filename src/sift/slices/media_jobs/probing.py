@@ -449,7 +449,8 @@ async def _verified(
             else:
                 await verify_decodable(checked, settings=settings)
     except IngressRejected as exc:
-        raise Unusable(why_left_out(exc.reason.value, str(exc)), reason=exc.reason) from exc
+        said = why_left_out(exc.reason.value, str(exc), exc.detected)
+        raise Unusable(said, reason=exc.reason) from exc
     return checked, answer
 
 

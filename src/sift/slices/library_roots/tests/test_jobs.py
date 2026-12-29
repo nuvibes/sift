@@ -33,7 +33,14 @@ from sift.kernel.jobs import (
     register_handler,
 )
 from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, WAITED_ON_PRIORITY
-from sift.slices.library_roots import jobs, quarantine, sweeping, taking_in, walking
+from sift.slices.library_roots import (
+    asking_for_probes,
+    jobs,
+    quarantine,
+    sweeping,
+    taking_in,
+    walking,
+)
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import (
     POSIX_ONLY,
@@ -1557,7 +1564,9 @@ async def test_the_recovery_says_nothing_about_a_path_that_is_not_indexed(
     """
     context = await context_for(jobs.SCAN, {"root_id": root.id})
 
-    await taking_in._probe_if_it_never_was(context, root_id=root.id, rel_path="never-indexed.mp4")
+    await asking_for_probes._probe_if_it_never_was(
+        context, root_id=root.id, rel_path="never-indexed.mp4"
+    )
 
     assert await probes_waiting(job_queue) == []
 

@@ -27,7 +27,7 @@ from typing import Protocol
 from sift.kernel import lanes, media, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
-from sift.kernel.jobs.failure_words import VERDICT_WORDS
+from sift.kernel.jobs.failure_words import format_refused
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.media_refusals import refused_for_good, refused_format
 
@@ -81,8 +81,9 @@ def held(
 def damaged(detail: str) -> str:
     """The decoder's own lines that say the bytes are broken, without a path or an address; or
     that Sift does not process the format."""
-    if refused_format(detail) is not None:
-        return VERDICT_WORDS["format_not_processed"]
+    kept = refused_format(detail)
+    if kept is not None:
+        return format_refused(kept)
     lines = []
     for line in detail.splitlines():
         lowered = line.lower()

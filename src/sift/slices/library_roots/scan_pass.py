@@ -18,6 +18,11 @@ from sift.kernel.jobs import JobContext
 from sift.kernel.jobs.queue_plans import PLAN_WRITE_BATCH, PlanStep
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam
+from sift.slices.library_roots.asking_for_probes import (
+    PROBE,
+    _probe_payload,
+    _probe_unless_already_coming,
+)
 from sift.slices.library_roots.canceling import ask_again_after_cancel
 from sift.slices.library_roots.moved_files import MovedFiles
 from sift.slices.library_roots.moved_folders import _reconcile_folders
@@ -25,13 +30,10 @@ from sift.slices.library_roots.scan_plan import kind_by_name
 from sift.slices.library_roots.service import LibraryService, TakenWhole
 from sift.slices.library_roots.sweeping import _folder_for, _forget_gone_refusals, _sweep
 from sift.slices.library_roots.taking_in import (
-    PROBE,
     Heartbeat,
     UnansweredFolder,
     Verdict,
     _decide,
-    _probe_payload,
-    _probe_unless_already_coming,
     _take_in,
     left_alone,
 )

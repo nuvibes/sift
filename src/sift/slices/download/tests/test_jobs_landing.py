@@ -12,11 +12,13 @@ import hashlib
 import json
 from collections.abc import Awaitable, Callable
 from datetime import date
+from functools import partial
 from pathlib import Path
 
 import pytest
 import structlog
 
+from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.ingress import IngressRejected, NoDestination, Origin, Reason
@@ -27,6 +29,7 @@ from sift.kernel.jobs import (
 from sift.kernel.photo_sets import MIN_PICTURES
 from sift.kernel.tunnels import EgressRouter, ListenPorts, TunnelProcess, TunnelSpec
 from sift.kernel.tunnels import client as tunnel_client
+from sift.slices.capture.pipeline import import_file
 from sift.slices.download import attempt, jobs, landing
 from sift.slices.download.jobs import download
 from sift.slices.download.service import DownloadService, PasteChoices
@@ -39,6 +42,7 @@ from sift.slices.download.tests.conftest import (
     FakeOutcome,
     MakeContext,
     RealImport,
+    RecordingReindexer,
     png_bytes,
 )
 from sift.slices.download.tests.jobs_support import (
@@ -60,6 +64,7 @@ from sift.slices.download.tests.jobs_support import (
     _username_from,
     _view,
 )
+from sift.testing.denied_formats import make_sample
 
 
 async def test_a_site_sift_does_not_know_is_still_recorded(
@@ -374,18 +379,18 @@ async def test_an_animated_webp_that_could_not_be_read_says_what_to_do_about_it(
     assert "GIF" in view.error, "the message does not say what does work"
 
 
-async def test_a_download_in_a_denied_format_says_the_format_and_is_not_tried_again(
+async def test_a_download_in_a_denied_format_is_quarantined_and_adds_nothing(
     download_service: DownloadService,
     temp_db: Database,
     content_store: ContentStore,
     library_store: LibraryStore,
     make_context: MakeContext,
+    settings: Settings,
+    reindexer: RecordingReindexer,
+    tmp_path: Path,
 ) -> None:
-    async def kept_from(
-        *, path: Path, origin: Origin, dest_folder_id: str | None, ctx: JobContext
-    ) -> FakeOutcome:
-        raise IngressRejected(Reason.FORMAT_NOT_PROCESSED)
-
+    """Through the import every download lands by, not a stand-in."""
+    sample = make_sample("cfhd", tmp_path)
     await _seed_download(temp_db, "d1")
     context = await make_context(
         {"download_id": "d1"},
@@ -395,12 +400,23 @@ async def test_a_download_in_a_denied_format_says_the_format_and_is_not_tried_ag
     await download(
         context,
         service=download_service,
-        downloader=FakeFetcher(png_bytes()),
-        import_file=kept_from,
+        downloader=FakeFetcher(sample.read_bytes(), filename=sample.name),
+        import_file=partial(import_file, settings=settings, reindexer=reindexer),
     )
     view = await _view(download_service, "d1")
-    assert view.status == "quarantined"
-    assert view.error is not None and "doesn't process the file's format" in view.error
+    assert (view.status, view.error) == (
+        "quarantined",
+        "This version of Sift doesn't process the CineForm format, so the file was quarantined. "
+        "Nothing was added to the library.",
+    )
+    (note,) = settings.quarantine_dir.glob("*.why.json")
+    kept = json.loads(note.read_text(encoding="utf-8"))
+    assert (kept["reason"], kept["detected"], kept["origin"]) == (
+        "format_not_processed", "CineForm", "download",
+    )  # fmt: skip
+    assert await content_store.asset_count() == 0
+    for root in await library_store.roots():
+        assert [one for one in Path(root.abs_path).rglob("*") if one.is_file()] == []
 
 
 def test_how_much_room_is_left_is_read_off_the_disk(tmp_path: Path) -> None:

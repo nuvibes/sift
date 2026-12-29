@@ -12,7 +12,7 @@ from typing import Any
 from sift.kernel.config import Settings
 from sift.kernel.content import Root
 from sift.kernel.jobs import JobContext, JobQueue
-from sift.slices.library_roots import jobs, taking_in
+from sift.slices.library_roots import asking_for_probes, jobs, taking_in
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import VIDEO_SECONDS, RecordingReindexer, draw
 
@@ -48,7 +48,7 @@ async def test_a_file_whose_new_probe_waits_is_not_read_twice(
     waiting = {"asset_id": "01HQ00000000000000000000AA", taking_in.NEW_FILE: True}
     await job_queue.enqueue(taking_in.PROBE, waiting)
 
-    await taking_in._probe_unless_already_coming(context, "01HQ00000000000000000000AA")
+    await asking_for_probes._probe_unless_already_coming(context, "01HQ00000000000000000000AA")
 
     page = await job_queue.list(limit=100)
     assert [job.payload for job in page.jobs if job.type == taking_in.PROBE] == [waiting]

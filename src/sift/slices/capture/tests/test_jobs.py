@@ -18,6 +18,7 @@ from sift.kernel.jobs import JobContext, JobFailedPermanently
 from sift.slices.capture import jobs as jobs_module
 from sift.slices.capture.jobs import IMPORT, ImportRefused, StagingGone, run_import, sweep_staging
 from sift.slices.capture.pipeline import STAGING_DIR_NAME
+from sift.testing.denied_formats import make_sample
 
 from .conftest import VIDEO_SECONDS, RecordingReindexer, corpus_file, draw
 
@@ -431,3 +432,24 @@ def test_a_staged_folder_that_vanishes_under_the_sweep_is_left_to_whoever_took_i
     assert sweep_staging(settings.data_dir, now=now) == 1
     assert not os.path.isdir(staging_root / old)
     assert os.path.isdir(staging_root / taken), "not this sweep's to remove"
+
+
+async def test_an_upload_in_a_format_sift_leaves_out_is_quarantined_and_named(
+    context_for: Context,
+    settings: Settings,
+    root_path: Path,
+    tmp_path: Path,
+    reindexer: RecordingReindexer,
+    default_folder: str,
+) -> None:
+    staging_id = new_id()
+    sample = make_sample("v210", tmp_path)
+    _stage(settings, staging_id, sample.name, sample)
+    ctx = await context_for(
+        IMPORT, {"staging_id": staging_id, "origin": "upload", "dest_folder_id": default_folder}
+    )
+    with pytest.raises(ImportRefused, match=r"Sift doesn't process the v210 format\.$"):
+        await run_import(ctx, settings=settings, reindexer=reindexer)
+    assert list(root_path.iterdir()) == []
+    assert await ctx.queue.children(ctx.job.id) == []
+    assert len(list(settings.quarantine_dir.glob("*.mov"))) == 1
