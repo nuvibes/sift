@@ -7,7 +7,8 @@
 	import { Empty, Problem, Skeleton } from '$lib/components/common';
 	import Pager, { type PagerProps } from '$lib/components/common/Pager.svelte';
 	import OrganizeHeader from '$lib/components/organize/OrganizeHeader.svelte';
-	import { needsWiderWindow, panelFor, WIDER_WINDOW } from '$lib/organize/panels';
+	import { ADMINS_ONLY, needsWiderWindow, panelFor, WIDER_WINDOW } from '$lib/organize/panels';
+	import { session } from '$lib/shell/session.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { heldBoard, type Board, answered } from '$lib/organize/organize.svelte';
 	import { organizeCrumbs, tabsFor } from '$lib/organize/bands';
@@ -28,6 +29,8 @@
 	const queues = $derived(found?.queues ?? []);
 	const here = $derived(queues.find((one) => one.name === name));
 	const Panel = $derived(panelFor(name));
+	/* A guest's lists are refused: said as Organize says it, with no panel asking and failing. */
+	const refused = $derived(session.viewer != null && !session.isAdmin);
 
 	/* The panel's pager, drawn in the FRAME's foot: the same place every screen in Sift puts it. */
 	let pager = $state<PagerProps | null>(null);
@@ -109,7 +112,9 @@
 		The PANEL does not wait for the board. It fetches its own list, so its thumbnails are not held
 		behind a survey of every queue.
 	-->
-	{#if Panel === undefined}
+	{#if refused}
+		<p class="quiet">{ADMINS_ONLY}</p>
+	{:else if Panel === undefined}
 		{#if !ready}
 			<Skeleton lines={3} />
 		{:else if failed}

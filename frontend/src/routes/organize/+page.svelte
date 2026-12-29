@@ -9,6 +9,7 @@
 	import BoardCard from '$lib/components/organize/BoardCard.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
 	import { bandsOf } from '$lib/organize/bands';
+	import { ADMINS_ONLY } from '$lib/organize/panels';
 	import { heldBoard, type Board, answered } from '$lib/organize/organize.svelte';
 	import { reloadOnLibraryChange, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { session } from '$lib/shell/session.svelte';
@@ -97,7 +98,7 @@
 	{#if !ready}
 		<Skeleton lines={3} />
 	{:else if refused}
-		<p class="quiet">Only an admin of this library can use Organize.</p>
+		<p class="quiet">{ADMINS_ONLY}</p>
 	{:else if failed}
 		<Problem {failure} message="Sift couldn't load this page. Try again in a moment." />
 	{:else}

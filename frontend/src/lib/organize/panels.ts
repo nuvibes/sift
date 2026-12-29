@@ -100,6 +100,9 @@ export function needsWiderWindow(queue: string): boolean {
 	return WIDE_ONLY.has(queue);
 }
 
+/** What every screen under Organize says to a guest, in place of its lists. */
+export const ADMINS_ONLY = 'Only an admin of this library can use Organize.';
+
 /** What a contact sheet says on a phone instead, in the words Theater's own refusal uses. */
 export const WIDER_WINDOW = {
 	title: WIDER_WINDOW_TITLE,

@@ -9,6 +9,7 @@ import { noServerAt } from '../../../test-setup';
 import { flushSync, mount, unmount } from 'svelte';
 
 import Queue from './+page.svelte';
+import { session } from '$lib/shell/session.svelte';
 
 /* What the tab keeps of the settings, read again on the settings bell. */
 noServerAt('/api/settings');
@@ -158,6 +159,17 @@ it('asks the board and draws the panel the registry says belongs to this queue',
 
 	expect(mocks.board).toHaveBeenCalled();
 	expect(host.querySelector('.separator')).not.toBeNull();
+});
+
+it('says to a guest what Organize says, and draws no panel to ask and fail', async () => {
+	session.viewer = { id: 'g', username: 'sam', role: 'guest' } as never;
+
+	await render();
+
+	expect(host.textContent).toContain('Only an admin of this library can use Organize.');
+	expect(host.textContent).not.toContain("couldn't be loaded");
+	expect(host.querySelector('.separator')).toBeNull();
+	session.viewer = undefined;
 });
 
 it('says plainly that there is no queue of that name, rather than drawing an error page', async () => {
