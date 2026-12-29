@@ -542,3 +542,12 @@ async def test_one_guest_is_never_handed_the_things_of_anothers_message(
     (asked,) = await messages.with_members(temp_db, reader, (replace(theirs, members=()),))
 
     assert asked.members == ()
+
+
+@pytest.mark.parametrize(("kind", "things"), [("username", ["a"]), ("person", [])])
+async def test_nothing_is_said_of_a_kind_with_no_page_or_of_no_things(
+    temp_db: Database, actors: Actors, kind: str, things: list[str]
+) -> None:
+    async with temp_db.write() as connection:
+        with pytest.raises(ValueError, match="can be said to be added"):
+            await messages.post_added(connection, actors.guest.id, kind, things)
