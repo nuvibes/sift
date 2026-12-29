@@ -33,14 +33,14 @@ describe('when the feature is not there to answer', () => {
 	it('reports no faces rather than a failure', async () => {
 		get.mockRejectedValue(new ApiError(409, 'That is already done.'));
 
-		await expect(facesOf('a1')).resolves.toEqual({ faces: [], looked: true });
+		await expect(facesOf('a1')).resolves.toEqual({ faces: [], looked: true, why_not: null });
 		await expect(faceGroups('open')).resolves.toEqual({ groups: [], total: 0, offset: 0 });
 	});
 
 	it('treats a file it may not see the same way, because the block cannot say otherwise', async () => {
 		get.mockRejectedValue(new ApiError(404, 'Not found.'));
 
-		await expect(facesOf('a1')).resolves.toEqual({ faces: [], looked: true });
+		await expect(facesOf('a1')).resolves.toEqual({ faces: [], looked: true, why_not: null });
 	});
 
 	it('lets a refusal that is not about faces through', async () => {

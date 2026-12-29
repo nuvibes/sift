@@ -76,7 +76,8 @@ export type FacesInFile = components['schemas']['FacesInFile'];
 export async function facesOf(assetId: string): Promise<FacesInFile> {
 	return quietly(api.get<FacesInFile>(`/assets/${encodeURIComponent(assetId)}/faces`), {
 		faces: [],
-		looked: true
+		looked: true,
+		why_not: null
 	});
 }
 

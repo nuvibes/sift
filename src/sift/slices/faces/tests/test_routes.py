@@ -569,6 +569,11 @@ def test_a_file_whose_read_gave_up_for_good_says_why_nobody_looked(
 
     assert (answer["faces"], answer["looked"], answer["why_not"]) == ([], False, said)
 
+    # Read after all, the verdict is an old one: a look can come, so nothing is said of it.
+    write(db_path(client), [("UPDATE assets SET probed_at = 5 WHERE id = ?", (scene.asset,))])
+    answer = client.get(f"/api/assets/{scene.asset}/faces").json()
+    assert (answer["looked"], answer["why_not"]) == (False, None)
+
 
 def test_a_file_the_viewer_may_not_see_has_no_faces_to_report(
     client: TestClient, scene: Scene
