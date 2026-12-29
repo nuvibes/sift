@@ -249,6 +249,31 @@ def test_a_file_the_read_gave_up_on_says_why_and_is_not_read_again(
     assert _reads_queued_for(client, asset_id) == 0
 
 
+def test_a_format_sift_leaves_out_is_said_in_a_box_the_browser_opens_too(
+    client: TestClient, library: Library
+) -> None:
+    """A file imported before its format was left out is in a box the browser opens, so it was
+    handed over as it is and played as a black picture. The player says the verdict instead."""
+    sign_in(client)
+    asset_id = _unread_row(client, library, mime="video/x-matroska")
+    said = "This version of Sift doesn't process the Dirac format."
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO file_verdicts (asset_id, product, code, reason, transient, at)"
+                " VALUES (?, 'probe', 'format_not_processed', ?, 0, 1)",
+                (asset_id, said),
+            )
+        ],
+    )
+
+    plan = _plan(client, asset_id, {**NO_MATROSKA, "containers": ["mp4", "mkv", "webm"]})
+
+    assert (plan["route"], plan["reason"]) == ("unread", said)
+    assert _reads_queued_for(client, asset_id) == 0
+
+
 def test_a_reason_already_said_whole_is_not_said_again_as_its_details(
     client: TestClient, library: Library
 ) -> None:

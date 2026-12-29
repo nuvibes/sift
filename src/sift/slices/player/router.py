@@ -34,7 +34,7 @@ from sift.kernel.content import (
 )
 from sift.kernel.content.opened import OpenedFile, open_path, open_to_watch
 from sift.kernel.front_door import on_sifts_own_device
-from sift.kernel.ingress import media_name
+from sift.kernel.ingress import Reason, media_name
 from sift.kernel.jobs import PRESSED_PRIORITY, JobQueue, registered_families
 from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.jobs.families import Family
@@ -335,8 +335,12 @@ async def _unread(
     request: Request, content: ContentStore, asset: Asset, plan: policy.Plan, viewer: Viewer
 ) -> policy.Plan:
     # An unread file is read now, ahead of the queue, unless the read already failed.
+    unread = asset.media_type == "video" and asset.probed_at is None
+    given_up = await content.verdict_of(asset.id, VerdictProduct.PROBE) if unread else None
+    if given_up is not None and given_up.code == Reason.FORMAT_NOT_PROCESSED.value:
+        # In a box the browser opens too: handed over as it is, it plays as a black picture.
+        plan = policy.Plan(route=policy.Route.UNREAD, reason="", streamable=True)
     if plan.route is policy.Route.UNREAD:
-        given_up = await content.verdict_of(asset.id, VerdictProduct.PROBE)
         if given_up is not None and not given_up.transient:
             # A tool's own words can name a path: only an admin reads them, after the code's sentence.
             said = why_left_out(given_up.code, given_up.reason)
