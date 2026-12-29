@@ -16,6 +16,9 @@ from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 MESSAGES_PRUNE = "messages_prune"
 MESSAGES_ADDED = "messages_added"
 
+#: The name of the task that asks for the pass behind a write.
+ASKING_TASK = "messages.asking"
+
 #: Daily: the horizons are in days.
 PRUNE_EVERY_SECONDS = 24 * 60 * 60
 
@@ -39,7 +42,9 @@ def register_handlers(*, database: Database, queue: JobQueue) -> None:
     asked: set[asyncio.Task[str]] = set()
 
     def ask() -> None:
-        task = asyncio.get_running_loop().create_task(queue.enqueue_when_settled(MESSAGES_ADDED))
+        task = asyncio.get_running_loop().create_task(
+            queue.enqueue_when_settled(MESSAGES_ADDED), name=ASKING_TASK
+        )
         asked.add(task)
         task.add_done_callback(asked.discard)
 
