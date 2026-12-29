@@ -16,6 +16,11 @@ _RECORDED = (
     " JOIN workbench_decisions d ON d.id = s.decision_id"
     " WHERE d.verb = 'hidden' AND s.kind = 'asset' AND s.subject_id = ?"
 )
+_FOLDER = (
+    "SELECT s.name AS name FROM workbench_decision_subjects s"
+    " JOIN workbench_decisions d ON d.id = s.decision_id"
+    " WHERE d.verb = 'hidden' AND s.kind = 'folder' AND s.subject_id = ?"
+)
 
 
 async def test_a_file_renamed_on_disk_is_recorded_by_its_present_name_alone_or_among_others(
@@ -34,3 +39,13 @@ async def test_a_file_renamed_on_disk_is_recorded_by_its_present_name_alone_or_a
 
     names = [row["name"] for row in await temp_db.fetch_all(_RECORDED, (world.solo,))]
     assert names == ["solo.mp4", "solo.mp4"]
+
+
+async def test_a_folder_with_no_name_is_recorded_without_one(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    await temp_db.execute("UPDATE folders SET name = '' WHERE id = ?", (world.mid,))
+
+    assert await access.set_folder_vault(actors.admin, world.mid, vault=True) is True
+
+    assert [row["name"] for row in await temp_db.fetch_all(_FOLDER, (world.mid,))] == [None]
