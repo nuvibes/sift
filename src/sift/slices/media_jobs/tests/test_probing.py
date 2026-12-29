@@ -961,8 +961,9 @@ async def test_a_videos_probe_asks_ffprobe_once_and_the_gate_reads_its_answer(
 
     class Counted(real):  # type: ignore[misc,valid-type]
         def __init__(self, args: Any, *rest: Any, **options: Any) -> None:
-            # The preparation pool's worker starts once a process, for whichever test asks first.
-            if WORKER_MODULE not in args:
+            # Once a process, for whichever test asks first: the preparation pool's worker, and
+            # the tool asked which decoders it has.
+            if WORKER_MODULE not in args and "-decoders" not in args:
                 launched.append(Path(str(args[0])).stem)
             super().__init__(args, *rest, **options)
 
