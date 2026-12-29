@@ -245,13 +245,14 @@ export function fileVerbs(context: FileVerbsContext, saving: SaveWording): Verb[
 /**
  * Play: picked files one after another. On the bar for any pick; in a menu, which names the file it
  * was opened on (`subject`), only over several, since a press on one file already opens it. Not
- * where every one is a locked tile.
+ * where every one is a locked tile. Open in Theater stays on one file's own menu: a press opens
+ * the player, never the Theater.
  */
 function playVerbs(context: FileVerbsContext): Verb[] {
 	const { count, subject, allLocked = false, handlers } = context;
-	if (allLocked || count === 0 || (count === 1 && subject)) return [];
+	if (allLocked || count === 0 || (count === 1 && subject?.concealed)) return [];
 	const verbs: Verb[] = [];
-	const playing = handlers.play;
+	const playing = count === 1 && subject ? undefined : handlers.play;
 	if (playing)
 		verbs.push({
 			id: 'play',

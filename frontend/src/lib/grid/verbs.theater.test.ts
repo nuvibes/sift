@@ -62,7 +62,8 @@ describe('Open in Theater', () => {
 		expect(theater(12)).toBeUndefined();
 	});
 
-	it('is not offered on the one file a menu was opened on, as Play is not', () => {
-		expect(theater(1, 0, true)).toBeUndefined();
+	it('is offered on the one video a menu was opened on, where Play is not', () => {
+		expect(theater(1, 0, true)?.label).toBe('Open in Theater');
+		expect(theater(1, 1, true), 'the one file is a picture').toBeUndefined();
 	});
 });

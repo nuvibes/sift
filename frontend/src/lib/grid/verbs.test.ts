@@ -1014,6 +1014,44 @@ describe('Copy image for somebody who may not save', () => {
 	});
 });
 
+describe("Open in Theater on one file's own menu", () => {
+	const OPENING: FileVerbHandlers = { ...HANDLERS, play: NOTHING, theater: NOTHING };
+	const CLIP = { media_type: 'video', favorite: false, concealed: false };
+	const ids = (context: Partial<Parameters<typeof fileVerbs>[0]>) =>
+		fileVerbs(
+			{
+				isAdmin: false,
+				canSave: false,
+				showingHidden: false,
+				count: 1,
+				subject: CLIP,
+				handlers: OPENING,
+				...context
+			},
+			SAVING
+		).map((verb) => verb.id);
+
+	it('is offered on a video, for a guest as for an admin, with no Play beside it', () => {
+		expect(ids({})).toContain('theater');
+		expect(ids({ isAdmin: true })).toContain('theater');
+		expect(ids({})).not.toContain('play');
+	});
+
+	it('is not offered on a picture, on a locked tile, or where the page opens no Theater', () => {
+		expect(ids({ pictures: 1, subject: { ...CLIP, media_type: 'image' } })).not.toContain(
+			'theater'
+		);
+		expect(ids({ subject: { ...CLIP, concealed: true } })).not.toContain('theater');
+		expect(ids({ allLocked: true })).not.toContain('theater');
+		expect(ids({ handlers: { ...HANDLERS, play: NOTHING } })).not.toContain('theater');
+	});
+
+	it('leaves a guest the pin wherever the wall pins, as it leaves an admin', () => {
+		expect(ids({})).toContain('pin');
+		expect(ids({ isAdmin: true })).toContain('pin');
+	});
+});
+
 describe('Play over picked files', () => {
 	const PLAYING: FileVerbHandlers = { ...HANDLERS, play: NOTHING };
 	const ids = (context: Partial<Parameters<typeof fileVerbs>[0]>) =>

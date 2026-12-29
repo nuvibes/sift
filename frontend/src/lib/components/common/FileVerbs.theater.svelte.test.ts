@@ -45,19 +45,28 @@ const FILES = [
 
 let instance: ReturnType<typeof mount> | null = null;
 
-function bar(): (ids: string[]) => Verb[] {
-	let doors: ((ids: string[]) => Verb[]) | null = null;
+interface Doors {
+	bar: (ids: string[]) => Verb[];
+	menu: (ids: string[], subjectId?: string) => Verb[];
+}
+
+function doors(): Doors {
+	let found: Doors | null = null;
 	instance = mount(Probe, {
 		target: document.body,
 		props: {
 			items: FILES,
 			selection: new Selection(),
-			ondoors: (found: { bar: (ids: string[]) => Verb[] }) => (doors = found.bar)
+			ondoors: (drawn: Doors) => (found = drawn)
 		}
 	});
 	flushSync();
-	if (doors === null) throw new Error('the host drew nothing');
-	return doors;
+	if (found === null) throw new Error('the host drew nothing');
+	return found;
+}
+
+function bar(): (ids: string[]) => Verb[] {
+	return doors().bar;
 }
 
 beforeEach(() => {
@@ -88,5 +97,25 @@ describe('Open in Theater on the selection bar', () => {
 			'1 picture is left out, because Theater plays videos and GIFs only'
 		);
 		expect(went, 'the ids went into the address').toHaveBeenCalledWith('/theater');
+	});
+});
+
+describe("Open in Theater on one file's menu", () => {
+	it('hands a guest that one video to the wall', () => {
+		const theater = doors()
+			.menu(['f-clip'], 'f-clip')
+			.find((verb) => verb.id === 'theater');
+		expect(theater?.label).toBe('Open in Theater');
+
+		theater?.run?.(['f-clip']);
+
+		expect(handed).toHaveBeenCalledWith(handedFiles(['f-clip']));
+		expect(went).toHaveBeenCalledWith('/theater');
+	});
+
+	it('is not drawn on a picture or on a locked tile', () => {
+		const menu = doors().menu;
+		expect(menu(['f-photo'], 'f-photo').map((verb) => verb.id)).not.toContain('theater');
+		expect(menu(['f-locked'], 'f-locked').map((verb) => verb.id)).not.toContain('theater');
 	});
 });
