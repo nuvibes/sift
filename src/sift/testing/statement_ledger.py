@@ -17,6 +17,7 @@ import json
 import re
 import sqlite3
 import tempfile
+import time
 from collections.abc import Awaitable, Callable, Iterator, MutableMapping
 from contextlib import AsyncExitStack, contextmanager
 from contextvars import ContextVar
@@ -41,6 +42,7 @@ from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.auth.tuning import SESSION_TOUCH_INTERVAL_SECONDS
 from sift.slices.importing.jobs import RUNS
+from sift.slices.messages.jobs import ASKING_TASK
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
 from sift.testing.fixture_library import FixtureLibrary, fixture_library, questions
@@ -555,6 +557,9 @@ def walk(
                 # Inside the client, so its portal is open.
                 assert client.portal is not None
                 client.portal.call(_counted_behind_start, app)
+                # A settle is put off by the seconds gone since the last: the machine's, unless held.
+                held = time.time()
+                patch.setattr(part_of_app(app, QUEUE), "_clock", lambda: held)
                 who = _sign_in(db_path, lib)
                 client.portal.call(_seen_an_interval_ago, app)
                 give_pin(db_path, lib.admin)
@@ -601,9 +606,9 @@ async def _counted_behind_start(app: Any) -> None:
         await writer.execute_fetchall(_SCHEMA_READ)
 
 
-#: The work a request leaves running behind its answer: the pages a press left owed, and a
-#: survey the board stopped waiting for.
-_BEHIND_ANSWER = frozenset({visibility_refill.PAGES_TASK, workbench.SURVEY_TASK})
+#: The work a request leaves running behind its answer: the pages a press left owed, a survey
+#: the board stopped waiting for, and the asking for the pass that tells guests what was added.
+_BEHIND_ANSWER = frozenset({visibility_refill.PAGES_TASK, workbench.SURVEY_TASK, ASKING_TASK})
 
 
 async def _pages_done() -> None:
