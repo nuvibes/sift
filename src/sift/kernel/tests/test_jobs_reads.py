@@ -790,10 +790,15 @@ async def test_asking_about_no_families_asks_nothing(job_queue: JobQueue) -> Non
 
 
 async def test_a_kind_with_failures_reports_them_beside_what_it_finished(
-    job_queue: JobQueue,
+    temp_db: Database,
 ) -> None:
     """The third arm of the tally. A kind whose failures were not counted would read as a kind
     with less work in it than it has."""
+    # One second for both jobs: a run begins at its oldest waiting job's second, and a job made
+    # the second before it belongs to no run (the test below).
+    clock = FakeClock()
+    job_queue = JobQueue(temp_db, clock=clock.now)
+    await temp_db.initialize_schema()
     kind = noop_handler("probe")
     job_id = await job_queue.enqueue(kind, {"n": 1})
     # A SECOND JOB, LEFT QUEUED, and it is what makes the run exist at all: `since` is None when
@@ -812,6 +817,29 @@ async def test_a_kind_with_failures_reports_them_beside_what_it_finished(
     summary = await job_queue.work_summary()
 
     assert summary.run[kind].failed == 1
+    assert summary.states[kind][JobState.FAILED.value] == 1
+
+
+async def test_a_failure_made_before_the_runs_oldest_waiting_job_is_in_the_tally_and_no_run(
+    temp_db: Database,
+) -> None:
+    """A run is what was asked for since its oldest waiting job, to the second: a job made a
+    second earlier and failed is counted for good, and is no part of this run's bar."""
+    clock = FakeClock()
+    queue = JobQueue(temp_db, clock=clock.now)
+    await temp_db.initialize_schema()
+    kind = noop_handler("probe")
+    job_id = await queue.enqueue(kind, {"n": 1})
+    clock.advance(1)
+    await queue.enqueue(noop_handler("vacuum"), {"n": 2})
+    worker = new_id()
+    claimed = await queue.claim(worker)
+    assert claimed is not None and claimed.id == job_id
+    await queue.fail(job_id, worker, "it would not decode", permanent=True)
+
+    summary = await queue.work_summary()
+
+    assert summary.run[kind].failed == 0
     assert summary.states[kind][JobState.FAILED.value] == 1
 
 
