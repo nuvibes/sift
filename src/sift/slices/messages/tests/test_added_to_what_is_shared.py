@@ -4,6 +4,7 @@ never by a share press, by their own Hidden, or of a thing they may not be shown
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 from typing import Any
 
@@ -418,6 +419,41 @@ async def test_the_pass_runs_as_a_job_and_waits_while_a_page_is_left(
     await temp_db.execute("DELETE FROM visibility_refill")
     await claimed[feature_jobs.MESSAGES_ADDED](Context())
     assert notes == ["Told guests of 1 thing"]
+
+
+async def test_later_writes_on_a_running_queue_do_not_put_the_pass_off(
+    temp_db: Database,
+    job_queue: JobQueue,
+    sharing: SharingService,
+    actors: Actors,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    feature_jobs.register_handlers(database=temp_db, queue=job_queue)
+    await _share(sharing, actors, world)
+    due = "SELECT run_after FROM jobs WHERE type = ? AND state = 'queued'"
+
+    async def waiting() -> list[int]:
+        for _ in range(20):
+            await asyncio.sleep(0.01)
+        rows = await temp_db.fetch_all(due, (feature_jobs.MESSAGES_ADDED,))
+        return [int(row["run_after"]) for row in rows]
+
+    assert await waiting() == []
+    juno = await _person(temp_db, "Juno Pellerin", world.twin)
+    (first,) = await waiting()
+
+    # Half a minute on, the library is still writing: the pass keeps the time it was given.
+    now = job_queue._now()
+    monkeypatch.setattr(job_queue, "_now", lambda: now + 30)
+    for note in ("a", "b", "c"):
+        await temp_db.execute("UPDATE people SET notes = ? WHERE id = ?", (note, juno))
+    assert await waiting() == [first]
+
+    # Something new is a reason to wait for the batch to end.
+    await _person(temp_db, "Cassia Lynn", world.solo)
+    (moved,) = await waiting()
+    assert moved > first
 
 
 async def test_a_guest_deleted_takes_their_grants_and_what_waited_with_them(
