@@ -135,6 +135,10 @@ NOT_FOLLOWED: Mapping[str, str] = {
         "change hands: a cache of the rows above, not a fact of its own"
     ),
     "viewer_partner_counts": "the same derived counts, per pair of things",
+    "viewer_arrivals": (
+        "a count that became shown and waits to be told, taken only while that count still stands; "
+        "the one going loses its count as the links move, so its row is let go at the next taking"
+    ),
     "visibility_move": (
         "a move of a Username, a Site or a folder whose files are still being settled, a page at a "
         "time from the facts as they stand; a thing that goes takes its move with it, and a merge "
