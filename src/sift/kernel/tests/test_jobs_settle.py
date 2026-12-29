@@ -1313,3 +1313,42 @@ async def test_a_settle_write_gives_up_on_anything_but_a_busy_database(
     with pytest.raises(sqlite3.OperationalError):
         await retrying.through_a_busy_database(_a_job(), locked)
     assert tries == [1, 1], "past its patience it gives up after one try"
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("clean_handlers")
+async def test_a_job_that_stops_itself_on_finding_it_was_canceled_ends_with_its_line(
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The handler learns of the cancel before the beat does: its row stays canceled, and its line
+    and the log say it was lost to a cancel."""
+    from structlog.testing import capture_logs
+
+    from sift.kernel.jobs import JobCanceled, JobContext, WorkerPool, register_handler
+    from sift.kernel.tests.jobs_helpers import drain
+
+    async def never_notices(pool: WorkerPool, context: JobContext, wake: asyncio.Event) -> None:
+        await asyncio.Event().wait()
+
+    # The beat would also see the cancel; which of the two sees it first is otherwise a race.
+    monkeypatch.setattr(WorkerPool, "_beat", never_notices)
+
+    async def finds_itself_canceled(context: JobContext) -> None:
+        await job_queue.cancel(context.job.id)
+        raise JobCanceled("no longer this worker's")
+
+    register_handler("sum_canceled", finds_itself_canceled, name="Test job")
+    job_id = await job_queue.enqueue("sum_canceled")
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01)
+    with capture_logs() as said:
+        await pool.start()
+        try:
+            await drain(job_queue)
+        finally:
+            await pool.stop()
+
+    job = await job_queue.get(job_id)
+    assert job is not None and job.state is JobState.CANCELED and job.error is None
+    lines = {line["event"]: line for line in said if line["event"] in ("job.lost", "job.summary")}
+    assert (lines["job.lost"]["job_id"], lines["job.lost"]["why"]) == (job_id, "canceled")
+    assert (lines["job.summary"]["job_id"], lines["job.summary"]["outcome"]) == (job_id, "lost")
