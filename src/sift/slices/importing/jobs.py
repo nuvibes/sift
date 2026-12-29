@@ -12,7 +12,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from functools import partial
 from typing import Protocol
 
-from sift.kernel.content import ContentStore
+from sift.kernel.content import ContentStore, VerdictProduct
 from sift.kernel.jobs import (
     JobBlocked,
     JobContext,
@@ -21,6 +21,7 @@ from sift.kernel.jobs import (
     held_for,
     register_handler,
 )
+from sift.kernel.jobs.failure_words import why_left_out
 from sift.kernel.jobs.families import AGAIN, Family
 from sift.kernel.jobs.ledger import BUILD_STAGE_PREFIX
 from sift.kernel.log import get_logger, timing_hook
@@ -386,12 +387,18 @@ async def build_file(
     """Make every product this file lacks on one read; one that must wait does not park the rest.
 
     Given `content`, a file not yet read waits for its read: a picture of unknown size would be
-    looked at as two pixels square and filed as having nobody in it."""
+    looked at as two pixels square and filed as having nobody in it. One whose read gave up for
+    good ends here, done, with the read's sentence."""
     from typing import cast
 
     asset_id = str(context.payload["asset_id"])
     if content is not None and await _not_read_yet(content, asset_id):
-        raise JobHeld(NOT_READ_YET, retry_in=NOT_READ_YET_SECONDS)
+        given_up = await content.verdict_of(asset_id, VerdictProduct.PROBE)
+        if given_up is None or given_up.transient:
+            raise JobHeld(NOT_READ_YET, retry_in=NOT_READ_YET_SECONDS)
+        # The read gave up for good: a wait for it never ends, and nothing here can be made.
+        await context.set_note(why_left_out(given_up.code, given_up.reason))
+        return
     wanted = await _wanted(context, asset_id, arriving)
     made = [products.get(key) for key in wanted]
     steps = [one for one in made if one is not None]

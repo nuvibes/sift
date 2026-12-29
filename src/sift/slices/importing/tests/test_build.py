@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore, Lack
+from sift.kernel.content import ContentStore, Lack, VerdictProduct
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import Origin, verify_ingress
@@ -937,6 +937,41 @@ async def test_a_file_not_yet_read_is_held_for_its_read_and_then_made(
     await content_store.record_probe(a, width=640, height=480, duration_ms=1000)
     await handler(context)
     assert faces.built == [a]
+
+
+async def test_a_file_whose_read_gave_up_for_good_ends_the_task_and_waits_for_nothing(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    context_for: Any,
+) -> None:
+    """A read that will never come is not waited for: the task is done, says the read's own
+    sentence, and makes nothing. One given up on for a moment is still waited for."""
+    landed = library_root.path / "left out.mp4"
+    landed.write_bytes((CORPUS / "accepted.mp4").read_bytes() + b"left out")
+    checked = verify_ingress(landed, origin=Origin.SCAN, settings=settings)
+    a = (
+        await content_store.ingest(checked, root_id=library_root.id, rel_path="left out.mp4")
+    ).asset.id
+    faces = Made("faces", {a}, family=Family.IDENTIFY)
+    handler = jobs_module._file_handler(registry_of(faces), None, None, content_store)
+    context = await context_for(IDENTIFY_FILE, {"asset_id": a, "products": ["faces"]})
+    said = "This version of Sift doesn't process the CineForm format."
+
+    await content_store.record_verdict(
+        a, VerdictProduct.PROBE, code="unreachable", reason="the share is away", transient=True
+    )
+    with pytest.raises(JobHeld, match="read first"):
+        await handler(context)
+
+    await content_store.record_verdict(
+        a, VerdictProduct.PROBE, code="format_not_processed", reason=said
+    )
+    await handler(context)
+
+    job = await context.queue.get(context.job.id)
+    assert job is not None and job.note == said
+    assert faces.built == []
 
 
 async def test_a_products_housekeeping_runs_once_before_the_first_page(
