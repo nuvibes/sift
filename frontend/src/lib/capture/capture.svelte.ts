@@ -24,7 +24,7 @@ type Origin = 'drop' | 'paste';
 
 /** How the server opens the sentence of a file it refused and put in Quarantine
  * (`slices/capture/jobs.py`, held to these words by its own test). */
-export const REFUSED_OPENS = "Sift didn't import the file.";
+const REFUSED_OPENS = "Sift didn't import the file.";
 
 class Capture {
 	/** Files taken in and not yet drawn. Published for the grid to render as placeholders. */
