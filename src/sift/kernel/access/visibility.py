@@ -968,6 +968,7 @@ async def _every_way_declared(connection: Connection) -> None:
 async def keep_true(connection: Connection) -> None:
     """Every boot: the triggers and the ancestry match this build, or every answer is rebuilt."""
     await _every_way_declared(connection)
+    await visibility_arrivals.ask_again(connection)
     rows = await connection.execute_fetchall(_TRIGGERS_PRESENT)
     present = {str(row[0]): _body_of(str(row[1])) for row in rows}
     wanted = {name: _body_of(ddl) for name, _table, ddl in _built().triggers}

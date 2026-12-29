@@ -3285,7 +3285,8 @@
         "user_id": "text not null references users ( id ) on delete cascade",
         "kind": "text not null",
         "object_id": "text not null",
-        "net": "integer not null default 0"
+        "net": "integer not null default 0",
+        "asked": "integer not null default 0"
       },
       "constraints": [
         "primary key ( user_id , kind , object_id )"
@@ -4123,6 +4124,7 @@
     "ix_usernames_name": "create index ix_usernames_name on usernames ( name collate nocase )",
     "ix_usernames_person": "create index ix_usernames_person on usernames ( person_id )",
     "ix_usernames_site": "create index ix_usernames_site on usernames ( site_id )",
+    "ix_viewer_arrivals_unasked": "create index ix_viewer_arrivals_unasked on viewer_arrivals ( user_id ) where asked = 0",
     "ix_viewer_assets_concealed": "create index ix_viewer_assets_concealed on viewer_assets ( user_id , asset_id ) where concealed = 1",
     "ix_viewer_entity_counts_newest": "create index ix_viewer_entity_counts_newest on viewer_entity_counts ( newest ) where newest is not null",
     "ix_viewer_entity_counts_newest_shown": "create index ix_viewer_entity_counts_newest_shown on viewer_entity_counts ( newest_shown ) where newest_shown is not null",
@@ -4970,7 +4972,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "fe44d11dbc23b48212f116a555dc97d049d96661ff8fed6c42b3205372135880"
+        "digest": "6bcf72b779c6d19d6ea4a85f098740abd1d52d41b08273368d1710d8dab4a252"
       }
     ]
   }

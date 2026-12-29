@@ -368,9 +368,18 @@ async def test_a_write_that_leaves_an_arrival_asks_for_the_pass_and_no_other_doe
     await _person(temp_db, "Juno Pellerin", world.twin)
     assert len(asked) == 1, "the person's own row crosses nothing; their first file does"
 
-    await tell_what_arrived(temp_db)
+    # A later write that brings nothing does not ask again, though the first still waits: asked
+    # by every write, the pass would be put off for as long as anything wrote.
     await temp_db.execute("UPDATE people SET notes = 'x' WHERE name = 'Juno Pellerin'")
     assert len(asked) == 1
+    await _person(temp_db, "Cassia Lynn", world.solo)
+    assert len(asked) == 2
+
+    # A start asks again for what still waits.
+    async with temp_db.write() as connection:
+        await visibility_arrivals.ask_again(connection)
+    assert len(asked) == 3
+    assert await tell_what_arrived(temp_db) == 2
 
 
 async def test_the_pass_runs_as_a_job_and_waits_while_a_page_is_left(

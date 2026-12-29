@@ -33,15 +33,22 @@ CREATE TABLE IF NOT EXISTS viewer_arrivals (
   kind      TEXT NOT NULL,
   object_id TEXT NOT NULL,
   net       INTEGER NOT NULL DEFAULT 0,
+  -- Whether the pass that tells it was asked for since this row last crossed.
+  asked     INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, kind, object_id)
 ) WITHOUT ROWID
 """
+# Partial: a write asks only whether a row is new since the pass was last asked for.
+CREATE_UNASKED = (
+    "CREATE INDEX IF NOT EXISTS ix_viewer_arrivals_unasked ON viewer_arrivals(user_id)"
+    " WHERE asked = 0"
+)
 CREATE_GRANTING = """
 CREATE TABLE IF NOT EXISTS visibility_granting (
   user_id TEXT NOT NULL PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
 ) WITHOUT ROWID
 """
-TABLES: Final = (CREATE, CREATE_GRANTING)
+TABLES: Final = (CREATE, CREATE_UNASKED, CREATE_GRANTING)
 
 #: Names `<<USER>>` as being decided: before any trigger a grant fires, and the first statement of
 #: the ones a role fires. Not a User going, whose grants go with them.
@@ -59,7 +66,7 @@ def granting(user: str) -> str:
 _CROSSED = (
     "INSERT INTO viewer_arrivals (user_id, kind, object_id, net)"
     " SELECT <<ROW>>.user_id, <<ROW>>.kind, <<ROW>>.object_id, <<BY>> WHERE 1 = 1"
-    " ON CONFLICT (user_id, kind, object_id) DO UPDATE SET net = net + excluded.net"
+    " ON CONFLICT (user_id, kind, object_id) DO UPDATE SET net = net + excluded.net, asked = 0"
 )
 # A guest, and not one being decided: the cheap tests first, since every count that moves asks.
 _WHEN = (
@@ -110,8 +117,13 @@ def triggers() -> list[tuple[str, str, str]]:
 
 # --- as a write ends -----------------------------------------------------------------------------
 
-_ANY = "SELECT (SELECT 1 FROM visibility_granting LIMIT 1), (SELECT 1 FROM viewer_arrivals LIMIT 1)"
+_ANY = (
+    "SELECT (SELECT 1 FROM visibility_granting LIMIT 1),"
+    " (SELECT 1 FROM viewer_arrivals WHERE asked = 0 LIMIT 1)"
+)
 _DECIDED = "DELETE FROM visibility_granting"
+_ASKED = "UPDATE viewer_arrivals SET asked = 1 WHERE asked = 0"
+_ASK_AGAIN = "UPDATE viewer_arrivals SET asked = 0 WHERE asked = 1"
 
 #: Who is told, once a write to a library that left arrivals has committed: bound where the
 #: feature is wired.
@@ -119,13 +131,13 @@ _WAITING: weakref.WeakKeyDictionary[Database, Callable[[], None]] = weakref.Weak
 
 
 def when_waiting(database: Database, told: Callable[[], None]) -> None:
-    """Call `told` after every write to `database` that leaves an arrival waiting."""
+    """Call `told` after every write to `database` that brings an arrival."""
     _WAITING[database] = told
 
 
 async def settled(connection: Connection) -> None:
     """After a write's counts have moved: nobody is being decided once no page is left, and whoever
-    folds arrivals is told there are some. One read where there is neither."""
+    folds arrivals is told of the ones this write brought. One read where there is neither."""
     from sift.kernel.access import visibility_refill
 
     if not await tables_held.holds(connection, "viewer_arrivals"):
@@ -137,7 +149,17 @@ async def settled(connection: Connection) -> None:
     database = visibility_refill.database_of(connection) if waiting else None
     told = None if database is None else _WAITING.get(database)
     if told is not None:
+        # Once for what this write brought: asked by every write, the pass would be put off for
+        # as long as the library wrote anything.
+        await connection.execute(_ASKED)
         after_commit(told)
+
+
+async def ask_again(connection: Connection) -> None:
+    """At a start: what still waits is asked for by the next write, as the asking may have been
+    lost with the stop."""
+    if await tables_held.holds(connection, "viewer_arrivals"):
+        await connection.execute(_ASK_AGAIN)
 
 
 # --- taking them ---------------------------------------------------------------------------------
