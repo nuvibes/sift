@@ -101,7 +101,7 @@ for (const [width, height] of [
 		try {
 			const sheet = await askToDelete(page, holder);
 			await expect(sheet).toContainText(
-				"This deletes 45 files and 0 folders from your disk. Nothing goes to the Recycle Bin, so you can't get the files back."
+				"This deletes 45 files from your disk. Nothing goes to the Recycle Bin, so you can't get the files back."
 			);
 
 			// Cancel in the question leaves everything.

@@ -400,7 +400,8 @@ test('the heart goes at the smallest grid size, and only there', async ({ page }
 test('the right-click menu offers more than delete, and keeps delete last and admin-only', async ({
 	page
 }) => {
-	/* Destructive last and admin actions gated; no Open, since clicking a tile opens it. */
+	/* Destructive last and admin actions gated; no Open, since clicking a tile opens it. Open in
+	 * Theater is another place, and a video's own menu offers it. */
 	await serveShapes(page);
 	await page.goto('/browse');
 	await expect(page.locator('.tile').first()).toBeVisible();
@@ -411,7 +412,9 @@ test('the right-click menu offers more than delete, and keeps delete last and ad
 		await expect(page.getByRole('menuitem', { name: label })).toBeVisible();
 	}
 	// An absence, from a menu the loop above proved is drawn.
-	await expect(page.getByRole('menuitem', { name: 'Open' })).toHaveCount(0);
+	await expect(page.getByRole('menuitem', { name: 'Open', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('menuitem', { name: 'Play', exact: true })).toHaveCount(0);
+	await expect(page.getByRole('menuitem', { name: 'Open in Theater' })).toBeVisible();
 
 	const deleteItem = page.getByRole('menuitem', { name: 'Remove' });
 	await expect(deleteItem).toHaveClass(/destructive/);

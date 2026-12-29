@@ -193,13 +193,8 @@ test('Delete other copies in one group deletes that group alone, and only once i
 		const guest = await guests.newPage();
 		expect((await signIn(guest.request, username, password)).ok()).toBeTruthy();
 		await guest.goto('/organize/duplicates');
-		await expect(guest.getByText("Duplicates couldn't be loaded.")).toBeVisible();
-		await expect(
-			guest.getByRole('button', { name: /^Delete other copies( and keep|$)/ })
-		).toHaveCount(0);
-		await expect(
-			guest.getByRole('button', { name: 'Delete other copies on this page' })
-		).toBeDisabled();
+		await expect(guest.getByText('Only an admin of this library can use Organize.')).toBeVisible();
+		await expect(guest.getByRole('button', { name: /^Delete other copies/ })).toHaveCount(0);
 		const asGuest = await guest.request.post('/api/dedup/groups/confirm', {
 			data: { groups: [{ ids: seeded.assetIds, keep: seeded.assetIds[0] }] },
 			headers: { 'x-csrf-token': await csrfOf(guest) }
