@@ -259,6 +259,7 @@ VERDICT_WORDS: dict[str, str] = {
     # Not on the refusal list: a stalled share is never a refusal of the file, so the scan does not
     # remember one (see `ingress.TRANSIENT_REASONS`). Said here because a pass can still record it.
     "timed_out": "The file's drive didn't answer in time.",
+    "not_described": "Sift couldn't describe the file with the new Smart Search models.",
     "no_frame": (
         "Sift couldn't decode any frame of the file. The file may be damaged or only partly "
         "downloaded."
