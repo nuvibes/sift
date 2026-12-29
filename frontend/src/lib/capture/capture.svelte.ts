@@ -1,11 +1,13 @@
 /* Adding things: a dropped file, a pasted link, an upload, a typed link. The server decides what a
  * captured item is; this gathers what the browser gives and says what happened. */
 
+import { goto } from '$app/navigation';
 import { api, ApiError, request, type ApiPath } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import { readClipboard } from '$lib/shell/clipboard';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { imports } from '$lib/library/imports.svelte';
+import { filesSaid } from '$lib/entity/entity-counts';
 import type { components } from '$lib/api/schema';
 
 /** A file being taken in, drawn as a placeholder until its thumbnail exists. */
@@ -20,21 +22,45 @@ type Accepted = components['schemas']['CaptureAccepted'];
 
 type Origin = 'drop' | 'paste';
 
+/** How the server opens the sentence of a file it refused and put in Quarantine
+ * (`slices/capture/jobs.py`, held to these words by its own test). */
+export const REFUSED_OPENS = "Sift didn't import the file.";
+
 class Capture {
 	/** Files taken in and not yet drawn. Published for the grid to render as placeholders. */
 	imports = $state<Importing[]>([]);
 
-	/** Forget a placeholder once its tile exists, saying "Already in your library" for a duplicate. */
+	/** Why each file of the batch now ending was not imported, in the server's words. */
+	#left: string[] = [];
+
+	/** Forget a placeholder once its tile exists, saying "Already in your library" for a duplicate
+	 * and, once for the whole batch, what was not imported. */
 	settled(id: string): void {
 		const item = this.imports.find((one) => one.id === id);
 		if (!item) return;
-		const note = imports.page?.jobs.find((job) => job.id === id)?.note;
-		if (note) {
+		const job = imports.page?.jobs.find((job) => job.id === id);
+		const why = job?.state === 'failed' ? job.error : null;
+		if (why || job?.note) {
 			/* The answer replaces "Importing...", which is no longer true. */
 			if (item.toast !== undefined) toasts.dismiss(item.toast);
-			toasts.show(note);
+			if (why) this.#left.push(why);
+			else if (job?.note) toasts.show(job.note);
 		}
 		this.imports = this.imports.filter((item) => item.id !== id);
+		if (this.imports.length === 0 && this.#left.length > 0) this.#sayWhatWasLeft();
+	}
+
+	/** One message for a batch, however many of its files were not imported. */
+	#sayWhatWasLeft(): void {
+		const left = this.#left;
+		this.#left = [];
+		const held = left.every((why) => why.startsWith(REFUSED_OPENS));
+		toasts.show(left.length === 1 ? left[0] : `Sift didn't import ${filesSaid(left.length)}`, {
+			tone: 'error',
+			action: held
+				? { label: 'Open quarantine', run: () => void goto('/organize/quarantine') }
+				: undefined
+		});
 	}
 
 	/** A link typed into the Add panel. Always a download: someone who typed a link meant the link. */

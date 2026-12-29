@@ -16,7 +16,14 @@ from sift.kernel.ids import new_id
 from sift.kernel.ingress import NoDestination
 from sift.kernel.jobs import JobContext, JobFailedPermanently
 from sift.slices.capture import jobs as jobs_module
-from sift.slices.capture.jobs import IMPORT, ImportRefused, StagingGone, run_import, sweep_staging
+from sift.slices.capture.jobs import (
+    IMPORT,
+    REFUSED_OPENS,
+    ImportRefused,
+    StagingGone,
+    run_import,
+    sweep_staging,
+)
 from sift.slices.capture.pipeline import STAGING_DIR_NAME
 from sift.testing.denied_formats import make_sample
 
@@ -453,3 +460,8 @@ async def test_an_upload_in_a_format_sift_leaves_out_is_quarantined_and_named(
     assert list(root_path.iterdir()) == []
     assert await ctx.queue.children(ctx.job.id) == []
     assert len(list(settings.quarantine_dir.glob("*.mov"))) == 1
+
+
+def test_the_client_offers_quarantine_on_the_words_a_refusal_opens_with() -> None:
+    client = Path(__file__).parents[5] / "frontend/src/lib/capture/capture.svelte.ts"
+    assert f'REFUSED_OPENS = "{REFUSED_OPENS}";' in client.read_text(encoding="utf-8")

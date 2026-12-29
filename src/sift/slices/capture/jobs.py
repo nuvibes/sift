@@ -37,6 +37,9 @@ class ImportRefused(JobFailedPermanently):
     """The gate refused the staged bytes; they are in quarantine and no retry changes them."""
 
 
+#: How the sentence of a refused file opens. The client offers Quarantine on these words.
+REFUSED_OPENS = "Sift didn't import the file."
+
 #: Kept as long as a settled job, so a failed import can be retried from Activity.
 STAGING_KEEP_SECONDS = SETTLED_RETENTION_SECONDS
 
@@ -74,7 +77,7 @@ async def run_import(context: JobContext, *, settings: Settings, reindexer: Rein
     except IngressRejected as refused:
         await _remove(staging_dir)
         why = why_left_out(refused.reason.value, str(refused), refused.detected)
-        raise ImportRefused(f"Sift didn't import the file. {why}") from refused
+        raise ImportRefused(f"{REFUSED_OPENS} {why}") from refused
     except JobFailedPermanently:
         await _remove(staging_dir)
         raise

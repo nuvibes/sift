@@ -3,6 +3,9 @@ import { capture } from './capture.svelte';
 import { setCsrfToken } from '../api/client';
 import { toasts } from '../shell/toasts.svelte';
 import { imports } from '../library/imports.svelte';
+import { goto } from '$app/navigation';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
 /* Adding things. What the server decides (link versus bytes) is tested where the server is; what
  * is tested here is that this gathers what the browser gives and calls the right endpoint with it,
@@ -175,6 +178,46 @@ describe('settling a placeholder', () => {
 		expect(toasts.items.map((toast) => toast.message)).toEqual([
 			'Already in your library: Photos > Summer'
 		]);
+		imports.page = null;
+	});
+
+	it('says once, for the whole batch, what was not imported, and opens Quarantine', () => {
+		const refused =
+			"Sift didn't import the file. This version of Sift doesn't process the v210 format.";
+		const row = (id: string, state: string, error: string | null) => ({
+			id,
+			type: 'import',
+			state,
+			error
+		});
+		imports.page = {
+			jobs: [row('j1', 'failed', refused), row('j2', 'done', null), row('j3', 'failed', refused)]
+		} as unknown as typeof imports.page;
+		capture.imports = ['j1', 'j2', 'j3'].map((id) => ({ id, name: id, toast: toasts.show(id) }));
+
+		capture.settled('j1');
+		capture.settled('j2');
+		expect(toasts.items.map((one) => one.message)).toEqual(['j2', 'j3']);
+		capture.settled('j3');
+
+		const [, said] = toasts.items;
+		expect(toasts.items.map((one) => one.message)).toEqual(['j2', "Sift didn't import 2 files"]);
+		expect(said.action?.label).toBe('Open quarantine');
+		said.action?.run();
+		expect(goto).toHaveBeenCalledWith('/organize/quarantine');
+
+		// One file is said in the server's own sentence; a failure that left nothing in Quarantine
+		// offers no way there.
+		for (const [why, label] of [
+			[refused, 'Open quarantine'],
+			['The disk is full. Free some space and add the file again.', undefined]
+		] as const) {
+			toasts.clear();
+			imports.page = { jobs: [row('j4', 'failed', why)] } as unknown as typeof imports.page;
+			capture.imports = [{ id: 'j4', name: 'a' }];
+			capture.settled('j4');
+			expect(toasts.items.map((one) => [one.message, one.action?.label])).toEqual([[why, label]]);
+		}
 		imports.page = null;
 	});
 
