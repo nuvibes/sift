@@ -32,3 +32,17 @@ describe("the Settings page's foot on a phone", () => {
 		expect(tabs).toMatch(/padding-bottom: var\(--safe-bottom\)/);
 	});
 });
+
+describe('the veil a wide window keeps', () => {
+	const veil = readFileSync('src/lib/components/common/Veil.svelte', 'utf8');
+
+	it('is drawn in a block of its own, for a wide window only', () => {
+		expect(sheet).toMatch(/\{#if !phoneWidth\.yes\}<Veil [^>]*\/>\{\/if\}/);
+	});
+
+	it('still fades in and out with the panel from inside that block', () => {
+		// A fade that waits for its nearest block never plays here: that block is the window's
+		// width, which does not change as Settings opens. The browser test `motion.spec.ts` sees it.
+		expect(veil).toMatch(/\ttransition:veil\|global\n/);
+	});
+});

@@ -32,13 +32,15 @@
 </script>
 
 <!-- DRESSED BY: .veil (app.css draws the sheet every veil in the app is; this file adds only the layer) -->
+<!-- `global`: a caller that draws the veil only in a wide window puts it in a block of its own,
+     and a fade that waited for THAT block would never play as the panel opens or closes. -->
 <button
 	type="button"
 	class="veil"
 	style:z-index="var(--z-{layer}-veil)"
 	aria-label={label}
 	onclick={onclose}
-	transition:veil
+	transition:veil|global
 ></button>
 
 <style>
