@@ -842,6 +842,8 @@ async def test_a_file_whose_read_gave_up_for_good_is_refused_by_the_press_and_qu
     await content_store.record_verdict(
         a, VerdictProduct.PROBE, code="format_not_processed", reason=said
     )
+    # A verdict left from an old read of a file since read: it is pressed like any other.
+    await content_store.record_verdict(b, VerdictProduct.PROBE, code="unreadable", reason="old")
     registry = _press_registry(Made("faces", {a, b}, family=Family.IDENTIFY))
     press = partial(_press, registry, job_queue, policy=saying(**_ALL_ON), content=content_store)
 
