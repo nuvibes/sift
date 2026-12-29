@@ -10,6 +10,9 @@ What's new lists what each release of Sift changes for you, newest first. To see
 
 ### 🆕 Additions and New Features
 
+- `60fb350c6` **A guest gets a message when something is added to what's shared with them.** One
+  line for each kind counts the people, tags, Collections, Photo Sets, Sites or songs, and "Show
+  each" lists them. Sharing a thing still sends its own message.
 - `ff531908d` **The folder picker says when it is still reading, and when Sift has no folders yet.**
   Its sheet opens immediately instead of waiting for a slow drive.
 - `8ac119435` **The Detailed log counts every write that held the library too long.** Once a minute
