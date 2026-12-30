@@ -4,7 +4,7 @@ import { ApiError, api } from '$lib/api/client';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { session } from '$lib/shell/session.svelte';
 
-export interface AutomaticNumber {
+interface AutomaticNumber {
 	number: number;
 	/** The largest of several, where each network share has its own. */
 	highest?: number | null;
