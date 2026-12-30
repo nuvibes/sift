@@ -3,10 +3,11 @@
 
 A press that takes every file a User has (an admin made a guest) drops every count kept for them
 and marks them here at `after` ''; one that takes many leaves the counts and owes them the files
-(`visibility_owing`). A marked User's counts hold exactly their files up to `after`: no write
-records a pair past it (`visibility_settled._RECORD`), and each page owes the next of their files
-as counted nowhere, so the fold of that write counts them. Until the last page their counts show
-less, never more.
+(`visibility_owing`); once the filings leave such a User no file at all, their counts are dropped
+the same way. A marked User's counts hold exactly their files up to `after`: no write records a pair
+past it (`visibility_settled._RECORD`), and each page owes the next of their files as counted
+nowhere, so the fold of that write counts them. Until the last page their counts show less, never
+more.
 
 The pages owed after a press (a filing, a refill, a fold of owed files, a folder's newest file found
 again) run in the background, one write each, started by any write that leaves one owed.
@@ -115,6 +116,42 @@ async def refill_page(connection: Connection, limit: int = vs.OWED_FOLD_PAGE) ->
     return user
 
 
+#: The most counts dropped in one write, those of a User left with no file.
+COUNTS_DROPPED = 25_000
+
+_NOTHING_THEIRS = "NOT EXISTS (SELECT 1 FROM viewer_assets v WHERE v.user_id = <<WHO>>)"
+# Counts past the most are folded a page at a time until few enough are left.
+_EMPTIED = (
+    "SELECT g.user_id FROM visibility_owing g WHERE "  # noqa: S608
+    + _NOTHING_THEIRS.replace("<<WHO>>", "g.user_id")
+    + " AND (SELECT COUNT(*) FROM (SELECT 1 FROM viewer_entity_counts c"
+    " WHERE c.user_id = g.user_id LIMIT ?)) < ? LIMIT 1"
+)
+_DROP_THEIRS = call(":user", _NOTHING_THEIRS.replace("<<WHO>>", ":user"))
+#: A total of none, as a fold of their last file leaves it: a read with no row has no answer.
+_TOTAL_OF_NONE = "INSERT INTO viewer_stats (user_id) VALUES (:user) ON CONFLICT DO NOTHING"
+
+
+async def _drop_emptied(database: Database, paced: Paced) -> bool:
+    """The counts of a User left with no file dropped in one write, and what they were owed with
+    them: folding it takes each file from every count it was in, to end at none. Whether any was."""
+    from sift.kernel.changes import About, announce
+
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    emptied = await database.fetch_one(_EMPTIED, (COUNTS_DROPPED + 1, COUNTS_DROPPED + 1))
+    if emptied is None:
+        return False
+    user = str(emptied["user_id"])
+    async with database.write() as connection:
+        began = time.monotonic()
+        # nosemgrep: sift-no-string-built-sql (module constants)
+        await connection.execute(_DROP_THEIRS, {"user": user})
+        await connection.execute(_TOTAL_OF_NONE, {"user": user})
+        announce(Audience.of_user(user), About.LIBRARY)
+    paced.held(paced.emptied, began)
+    return True
+
+
 #: The first page of each kind in a run of pages: grown from there by what each one held.
 FIRST_PAGE = 50
 #: Things whose default cover the first page after a filing picks again: each pick reads down the
@@ -131,6 +168,7 @@ class Paced:
     def __init__(self) -> None:
         self.filing = PagePacer(FIRST_PAGE, most=vd.FILING_PAGE, apart=True)
         self.covers = PagePacer(FIRST_COVERS, most=vd.FILING_PAGE, apart=True)
+        self.emptied = PagePacer(1, most=1, least=1, apart=True)
         self.leftover = PagePacer(FIRST_PAGE, most=viewer_leftover.PAGE, apart=True)
         self.refill = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE, apart=True)
         self.fold = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE, apart=True)
@@ -236,8 +274,8 @@ def no_page_runs(database: Database) -> asyncio.Lock:
 
 async def next_page(database: Database, paced: Paced | None = None) -> bool:
     """One page of what a press left owed, in its own write: a filing first, so a refill reads
-    rows already decided, then the keys and words of files taken, then a refill, then a fold, then
-    the folders whose newest file went.
+    rows already decided, then the counts of a User left with no file, then the keys and words of
+    files taken, then a refill, then a fold, then the folders whose newest file went.
     False when nothing is owed. Without `paced` each page is the largest of its kind. A press's
     own run and the background's take turns, so the files read ahead are one filing's."""
     async with no_page_runs(database):
@@ -250,6 +288,8 @@ async def _next_page(database: Database, paced: Paced) -> bool:
     filing = await database.fetch_one(vd.NEXT_FILING)
     if filing is not None:
         await _filing_page(database, filing, paced)
+        return True
+    if await _drop_emptied(database, paced):
         return True
     if await database.fetch_one(viewer_leftover.ANY) is not None:
         # After the filings, which give some of the files back. Nobody is told: a reader joins the

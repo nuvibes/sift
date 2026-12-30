@@ -135,7 +135,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 50
+VERSION = 51
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -676,6 +676,7 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (47, 48, _alone(page_large_hides)),
         (48, 49, _alone(read_only_what_a_thing_going_is_under)),
         (49, 50, _alone(page_large_narrowings)),
+        (50, 51, _alone(lead_with_the_folders_above)),
     )
 
 
@@ -686,6 +687,16 @@ async def page_large_narrowings(connection: Connection) -> None:
     await _drop_triggers(connection)
     await _create_triggers(connection)
     log.info("visibility.narrowings_paged")
+
+
+async def lead_with_the_folders_above(connection: Connection) -> None:
+    """The version 51 step, safe to run again: the triggers rewritten so a place is decided from
+    the folders above it and not from every folder a User is given or hides, and a file from its
+    Sites and not from every Site they hide. The rules are the same, so nothing stored is read or
+    moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.places_led_by_folders")
 
 
 async def read_only_what_a_thing_going_is_under(connection: Connection) -> None:

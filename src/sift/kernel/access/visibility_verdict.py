@@ -13,18 +13,20 @@ from sift.kernel.sql_splice import splice
 # `root_id`), spliced by the verdict, the folder tree and the badges so the three agree.
 
 # A restrict anywhere on the folder chain is absolute: nothing shared nearer the file undoes it.
+# CROSS JOIN here and below, so the few folders above lead whatever the statistics say: led by the
+# User's grants or hides, each place walks them all.
 FOLDER_CHAIN_RESTRICT = """
 EXISTS (SELECT 1 FROM folder_ancestry an
-         JOIN acl_grants g ON g.object_type = 'folder' AND g.object_id = an.ancestor_id
-                          AND g.subject_user_id = p.user_id AND g.effect = 'restrict'
+         CROSS JOIN acl_grants g ON g.object_type = 'folder' AND g.object_id = an.ancestor_id
+                                AND g.subject_user_id = p.user_id AND g.effect = 'restrict'
         WHERE an.folder_id = l.folder_id)"""
 
 # Read only where no restrict reaches, so the nearest share and any share agree.
 NEAREST_FOLDER_SHARE = """
 (SELECT MAX(g.effect = 'share')
    FROM folder_ancestry an
-   JOIN acl_grants g ON g.object_type = 'folder' AND g.object_id = an.ancestor_id
-                    AND g.subject_user_id = p.user_id
+   CROSS JOIN acl_grants g ON g.object_type = 'folder' AND g.object_id = an.ancestor_id
+                          AND g.subject_user_id = p.user_id
   WHERE an.folder_id = l.folder_id
   GROUP BY an.depth ORDER BY an.depth LIMIT 1)"""
 
@@ -51,8 +53,8 @@ EXISTS (SELECT 1 FROM root_user_state h
 
 FOLDER_CHAIN_HIDDEN = """
 EXISTS (SELECT 1 FROM folder_ancestry an
-         JOIN folder_user_state h ON h.folder_id = an.ancestor_id
-                                 AND h.user_id = p.user_id AND h.hidden = 1
+         CROSS JOIN folder_user_state h ON h.folder_id = an.ancestor_id
+                                       AND h.user_id = p.user_id AND h.hidden = 1
         WHERE an.folder_id = l.folder_id)"""
 
 # A folder the walk never reached has no row for itself, so it reads as denied and concealed.
@@ -207,7 +209,8 @@ OR EXISTS (SELECT 1 FROM asset_tags vt
             JOIN tag_user_state ht ON ht.tag_id = vt.tag_id
            WHERE vt.asset_id = p.asset_id AND ht.user_id = p.user_id AND ht.hidden = 1)
 OR (EXISTS (SELECT 1 FROM site_user_state hz WHERE hz.user_id = p.user_id AND hz.hidden = 1)
-    AND EXISTS (SELECT 1 FROM (<<FILE_SITES>>) up JOIN site_user_state hl ON hl.site_id = up.site_id
+    AND EXISTS (SELECT 1 FROM (<<FILE_SITES>>) up
+                 CROSS JOIN site_user_state hl ON hl.site_id = up.site_id
                  WHERE hl.user_id = p.user_id AND hl.hidden = 1))
 OR EXISTS (SELECT 1 FROM photo_set_items vp
             JOIN photo_set_user_state hs ON hs.photo_set_id = vp.photo_set_id

@@ -274,6 +274,37 @@ async def test_five_guests_lose_a_moves_files_a_page_a_write_and_are_never_shown
     await _whole(moving)
 
 
+async def test_guests_a_move_leaves_nothing_have_their_counts_dropped_and_no_file_folded_for_them(
+    moving: Moving, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _press(moving, None)
+    owed = "SELECT COUNT(*) AS n FROM visibility_owed WHERE user_id = ?"
+    kept = "SELECT COUNT(*) AS n FROM viewer_entity_counts WHERE user_id = ?"
+
+    async def held(statement: str) -> list[int]:
+        # nosemgrep: sift-no-string-built-sql (the two texts above)
+        rows = [await moving.database.fetch_one(statement, (one.id,)) for one in moving.guests]
+        return [int(row["n"]) for row in rows if row is not None]
+
+    assert await held(owed) == [len(moving.files)] * _FIVE and all(await held(kept))
+    while await moving.database.fetch_one(visibility_deferred.NEXT_FILING) is not None:
+        await visibility_refill.next_page(moving.database)
+    # More counts than one write may drop: left to the pages that fold them.
+    with monkeypatch.context() as patched:
+        patched.setattr(visibility_refill, "COUNTS_DROPPED", 0)
+        assert not await visibility_refill._drop_emptied(
+            moving.database, visibility_refill.Paced.largest()
+        )
+    for dropped in range(1, _FIVE + 1):
+        assert await visibility_refill.next_page(moving.database)
+        assert (await held(owed)).count(0) == (await held(kept)).count(0) == dropped
+        for guest in moving.guests:
+            assert await _over(moving.database, guest.id) == []
+    # Given back before the pages end, they are counted as anything shared is.
+    await _press(moving, moving.parent)
+    await _whole(moving)
+
+
 @pytest.fixture
 def bus() -> Iterator[changes.ChangeBus]:
     listening = changes.ChangeBus()
