@@ -211,6 +211,10 @@ DEVICES_FLAG = "--devices"
 #: How long that child has to answer. Loading the runtime takes seconds on a slow disk.
 DEVICES_TIMEOUT_SECONDS = 60.0
 
+#: How long a start that ran out of that wait is held against, before the runtime is asked again:
+#: every task waiting for a model would otherwise wait it out in turn on a computer already busy.
+SLOW_START_HOLD_SECONDS = 60.0
+
 #: How long a lost device is held against, before the next ask starts a child again. A card that
 #: is genuinely dead would otherwise be asked again by every job, each paying a process start to
 #: find out; a minute is long enough for the driver to settle and short enough to notice.
@@ -829,6 +833,18 @@ def runtime_wont_start(feature: str, why: str) -> str:
     )
 
 
+def runtime_was_slow(feature: str) -> str:
+    """What a screen says while a start that ran out of its wait is held against."""
+    return (
+        f"{feature} can't run just now, because the model runtime didn't start within "
+        f"{DEVICES_TIMEOUT_SECONDS:.0f} seconds. Sift tries again in a minute."
+    )
+
+
+class SlowStart(DeviceUnavailable):
+    """The runtime ran out of the time it has to start: a busy computer, not a broken runtime."""
+
+
 def how_it_ended(code: int) -> str:
     if code < 0:
         return f"it was ended by signal {-code}"
@@ -863,9 +879,7 @@ def _one_shot(settings: Settings) -> tuple[str, ...]:
     except subprocess.TimeoutExpired:
         child.kill()
         child.communicate()
-        raise DeviceUnavailable(
-            f"it didn't answer within {DEVICES_TIMEOUT_SECONDS:.0f} seconds"
-        ) from None
+        raise SlowStart(f"it didn't answer within {DEVICES_TIMEOUT_SECONDS:.0f} seconds") from None
     finally:
         let_go(child)
     relay(io.BytesIO(err or b""), None)
@@ -881,7 +895,8 @@ def _one_shot(settings: Settings) -> tuple[str, ...]:
 class DeviceQuestion:
     """Which backends the runtime offers, asked of a child and kept until `forget`.
 
-    A failure is kept too: a runtime that crashed as it loaded crashes the same way again.
+    A crash is kept too: a runtime that crashed as it loaded crashes the same way again. A start
+    that ran out of its wait is not: it is asked again after `SLOW_START_HOLD_SECONDS`.
     """
 
     def __init__(self, one_shot: Callable[[Settings], tuple[str, ...]] = _one_shot) -> None:
@@ -889,18 +904,35 @@ class DeviceQuestion:
         self._lock = threading.Lock()
         self._answer: tuple[str, ...] | None = None
         self._failed: str | None = None
+        self._slow_at: float | None = None
 
     def ask(self, settings: Settings, feature: str) -> tuple[str, ...]:
         with self._lock:
-            if self._answer is None and self._failed is None:
-                try:
-                    self._answer = _from_a_running_child() or self._one_shot(settings)
-                except (DeviceUnavailable, RuntimeError) as error:
-                    self._failed = str(error)
-                    log.error("ml.runtime.wont_start", detail=self._failed)
-            if self._answer is None:
-                raise DeviceUnavailable(runtime_wont_start(feature, str(self._failed)))
+            kept = self._kept(feature)
+            if kept is not None:
+                return kept
+            try:
+                self._answer = _from_a_running_child() or self._one_shot(settings)
+                return self._answer
+            except SlowStart as error:
+                self._slow_at = time.monotonic()
+                log.warning("ml.runtime.slow_start", detail=str(error))
+                raise DeviceUnavailable(runtime_was_slow(feature)) from error
+            except (DeviceUnavailable, RuntimeError) as error:
+                self._failed = str(error)
+                log.error("ml.runtime.wont_start", detail=self._failed)
+                raise DeviceUnavailable(runtime_wont_start(feature, self._failed)) from error
+
+    def _kept(self, feature: str) -> tuple[str, ...] | None:
+        """The answer kept, or None where the runtime is to be asked; a failure kept is raised."""
+        if self._answer is not None:
             return self._answer
+        if self._failed is not None:
+            raise DeviceUnavailable(runtime_wont_start(feature, self._failed))
+        slow_at = self._slow_at
+        if slow_at is not None and time.monotonic() - slow_at < SLOW_START_HOLD_SECONDS:
+            raise DeviceUnavailable(runtime_was_slow(feature))
+        return None
 
     def known(self) -> tuple[str, ...] | None:
         """The answer already kept, or None: never starts a process, so a screen may ask."""
@@ -911,6 +943,7 @@ class DeviceQuestion:
         with self._lock:
             self._answer = None
             self._failed = None
+            self._slow_at = None
             _RUNNING.clear()
 
 

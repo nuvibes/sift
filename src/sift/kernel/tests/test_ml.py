@@ -20,6 +20,7 @@ deleting its models can never reach another's.
 
 from __future__ import annotations
 
+import subprocess
 import zipfile
 from dataclasses import replace
 from pathlib import Path
@@ -874,6 +875,57 @@ def test_a_runtime_that_cannot_start_is_said_in_each_features_words_and_kept(
         assert str(refused.value).startswith(f"{feature} can't run on this device, ")
         assert "(ImportError: DLL load failed)" in str(refused.value)
     assert len(asked) == 1
+
+
+def _slow_once(asked: list[int]) -> Any:
+    """A runtime whose first start runs out of its wait, through the child's own start."""
+
+    def one_shot(settings: Settings) -> tuple[str, ...]:
+        asked.append(1)
+        if len(asked) > 1:
+            return (CUDA, CPU)
+
+        class Slow:
+            returncode = None
+
+            def communicate(self, timeout: float | None = None) -> tuple[bytes, bytes]:
+                if timeout is not None:
+                    raise subprocess.TimeoutExpired("sift", timeout)
+                return b"", b""
+
+            def kill(self) -> None:
+                """Nothing to end."""
+
+        with (
+            patch.object(ml_child, "started_contained", lambda _start: Slow()),
+            patch.object(ml_child, "let_go", lambda _child: None),
+        ):
+            return ml_child._one_shot(settings)
+
+    return one_shot
+
+
+def test_a_runtime_that_was_slow_to_start_is_asked_again_and_not_at_once(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A wait that ran out says the computer was busy, not that the runtime is broken."""
+    monkeypatch.setattr(ml_child, "_RUNNING", set())
+    now = [1000.0]
+    monkeypatch.setattr(ml_child.time, "monotonic", lambda: now[0])
+    asked: list[int] = []
+    question = DeviceQuestion(_slow_once(asked))
+
+    for _ in range(2):
+        # The second within the minute costs no process, so a queue of tasks does not wait in turn.
+        with pytest.raises(DeviceUnavailable) as refused:
+            question.ask(settings, "Recognition")
+        assert "Restart Sift" not in str(refused.value)
+    assert len(asked) == 1
+
+    now[0] += 61
+    assert question.ask(settings, "Recognition") == (CUDA, CPU)
+    assert question.ask(settings, "Recognition") == (CUDA, CPU)
+    assert len(asked) == 2
 
 
 @pytest.mark.parametrize(
