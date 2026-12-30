@@ -671,8 +671,9 @@ def _voiced(kind: str, build: Builder) -> Builder:
     return said_with_voice
 
 
-#: Each card of a period's recap, by kind; the order a deck reads them in is `DECKS`'.
-_BUILT: dict[str, Builder] = {
+#: Each card of a period's recap, by kind; the order a deck reads them in is `DECKS`'. None is
+#: a card with nothing to say; the voice it leads with is added in `BUILDERS`.
+BUILT: dict[str, Builder] = {
     "headline": _headline,
     "compared": _compared,
     "top_person": _top_person,
@@ -701,7 +702,7 @@ _BUILT: dict[str, Builder] = {
 }
 
 
-BUILDERS: dict[str, Builder] = {kind: _voiced(kind, build) for kind, build in _BUILT.items()}
+BUILDERS: dict[str, Builder] = {kind: _voiced(kind, build) for kind, build in BUILT.items()}
 
 
 def _figure_names(words: Said) -> tuple[str, ...]:

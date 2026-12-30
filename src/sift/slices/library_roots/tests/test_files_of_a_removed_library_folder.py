@@ -15,7 +15,6 @@ import pytest
 
 import sift.main  # noqa: F401 (every component registers its tables on import)
 from sift.kernel.access import Role, Viewer
-from sift.kernel.access.arrivals import files_added_by_site
 from sift.kernel.access.history_events import (
     events_of_asset,
     events_recent,
@@ -29,6 +28,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event, record_press
 from sift.kernel.vocabulary import Subject
+from sift.slices.insights.metrics import rows_of
 from sift.slices.insights.store import count_day, local_today
 from sift.slices.library_roots.service import LibraryService
 from sift.testing.fixtures import create_user, hide
@@ -177,8 +177,10 @@ async def test_an_admin_is_told_of_a_removed_folders_files_as_before(
         assert await library.counted(library.admin) == (3, 2)
         assert await library.counted(library.other) == (3, 3)
         for viewer, whole, held in ((library.admin, 3, 1), (library.other, 3, 0)):
-            (row,) = await files_added_by_site(
-                library.db.fetch_all, user_id=viewer.id, start=0, end=int(time.time()) + 60
+            (row,) = await rows_of(
+                "files_added:site",
+                library.db.fetch_all,
+                {"user": viewer.id, "start": 0, "end": int(time.time()) + 60},
             )
             assert (row["key"], row["whole"], row["hidden"]) == ("w-one", whole, held)
         assert await held_among(library.db, list(library.files.values())) == {library.admin.id: 1}

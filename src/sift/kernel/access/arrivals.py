@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Files that arrived in a span of time, counted as one user may see them now, departed files
-included."""
+"""Files that arrived in a span of time and are still on record, as one user may see them now."""
 
 from __future__ import annotations
 
@@ -18,69 +17,52 @@ Fetch = Callable[[str, Mapping[str, Any]], Awaitable[Sequence[Row]]]
 # Whether the user's Hidden held a file of `a` with no place left, which has no row to say so.
 _HELD = gone_file_held("a.id").replace(":viewer", ":user")
 
-#: Files that arrived, counted over what this user may see now, with those whose library folder was
-#: removed for an admin; no row when none did.
-_FILES_ADDED: Final = splice(
+#: One row for each file still on record that arrived on one of `:days`, a list of `[start, end)`,
+#: and `:user` may see, those whose library folder was removed for an admin: the day it is of, and
+#: whether it is in their Hidden. For a reader that counts them beside what it kept of the files
+#: that went.
+ADDED_AND_HERE: Final = splice(
     """
-SELECT '' AS key, COUNT(*) AS whole, SUM(x.concealed) AS hidden
-  FROM (SELECT va.concealed AS concealed
-          FROM assets a INDEXED BY ix_assets_added_id
-          CROSS JOIN viewer_assets va ON va.user_id = :user AND va.asset_id = a.id
-         WHERE a.added_at >= :start AND a.added_at < :end
-        UNION ALL
-        SELECT {{HELD}}
-          FROM assets a INDEXED BY ix_assets_added_id
-          CROSS JOIN placeless_assets lone ON lone.asset_id = a.id AND a.stranded_at IS NOT NULL
-         WHERE a.added_at >= :start AND a.added_at < :end
-           AND EXISTS (SELECT 1 FROM users u WHERE u.id = :user AND u.role = 'admin')
-           AND NOT EXISTS (SELECT 1 FROM viewer_assets has
-                            WHERE has.user_id = :user AND has.asset_id = a.id)
-        UNION ALL
-        SELECT COALESCE(v.concealed, 0)
-          FROM file_departures f
-          LEFT JOIN file_departure_viewers v ON v.user_id = :user AND v.asset_id = f.asset_id
-         WHERE f.arrived_at >= :start AND f.arrived_at < :end
-           AND (v.user_id IS NOT NULL
-                OR (f.viewers_known = 0
-                    AND EXISTS (SELECT 1 FROM users u WHERE u.id = :user AND u.role = 'admin')))) x
-HAVING COUNT(*) > 0
+SELECT s.value ->> 0 AS start, va.concealed AS concealed
+  FROM json_each(:days) s
+  CROSS JOIN assets a INDEXED BY ix_assets_added_id
+  CROSS JOIN viewer_assets va ON va.user_id = :user AND va.asset_id = a.id
+ WHERE a.added_at >= s.value ->> 0 AND a.added_at < s.value ->> 1
+UNION ALL
+SELECT s.value ->> 0, {{HELD}}
+  FROM json_each(:days) s
+  CROSS JOIN assets a INDEXED BY ix_assets_added_id
+  CROSS JOIN placeless_assets lone ON lone.asset_id = a.id AND a.stranded_at IS NOT NULL
+ WHERE a.added_at >= s.value ->> 0 AND a.added_at < s.value ->> 1
+   AND EXISTS (SELECT 1 FROM users u WHERE u.id = :user AND u.role = 'admin')
+   AND NOT EXISTS (SELECT 1 FROM viewer_assets has
+                    WHERE has.user_id = :user AND has.asset_id = a.id)
 """,
     HELD=_HELD,
 )
 
-#: The same by Site, a hidden Site hiding every file it reaches.
-_FILES_ADDED_BY_SITE: Final = splice(
+#: The same once for each Site a file is under, with the file and the Site.
+ADDED_AND_HERE_BY_SITE: Final = splice(
     """
-SELECT x.site_id AS key, COUNT(*) AS whole,
-       CASE WHEN EXISTS (SELECT 1 FROM site_user_state h
-                          WHERE h.user_id = :user AND h.site_id = x.site_id AND h.hidden = 1)
-            THEN COUNT(*) ELSE SUM(x.concealed) END AS hidden
-  FROM (SELECT DISTINCT a.id, u.site_id, va.concealed
-          FROM assets a INDEXED BY ix_assets_added_id
-          CROSS JOIN viewer_assets va ON va.user_id = :user AND va.asset_id = a.id
-          JOIN asset_usernames au ON au.asset_id = a.id
-          JOIN usernames u ON u.id = au.username_id
-         WHERE a.added_at >= :start AND a.added_at < :end
-        UNION ALL
-        SELECT DISTINCT a.id, u.site_id, {{HELD}}
-          FROM assets a INDEXED BY ix_assets_added_id
-          CROSS JOIN placeless_assets lone ON lone.asset_id = a.id AND a.stranded_at IS NOT NULL
-          JOIN asset_usernames au ON au.asset_id = a.id
-          JOIN usernames u ON u.id = au.username_id
-         WHERE a.added_at >= :start AND a.added_at < :end
-           AND EXISTS (SELECT 1 FROM users w WHERE w.id = :user AND w.role = 'admin')
-           AND NOT EXISTS (SELECT 1 FROM viewer_assets has
-                            WHERE has.user_id = :user AND has.asset_id = a.id)
-        UNION ALL
-        SELECT f.asset_id, j.value, COALESCE(v.concealed, 0)
-          FROM file_departures f
-          JOIN json_each(f.site_ids) j
-          LEFT JOIN file_departure_viewers v ON v.user_id = :user AND v.asset_id = f.asset_id
-         WHERE f.arrived_at >= :start AND f.arrived_at < :end
-           AND (v.user_id IS NOT NULL
-                OR (f.viewers_known = 0
-                    AND EXISTS (SELECT 1 FROM users w WHERE w.id = :user AND w.role = 'admin')))) x
- GROUP BY x.site_id
+SELECT DISTINCT s.value ->> 0 AS start, a.id AS file, u.site_id AS site_id,
+       va.concealed AS concealed
+  FROM json_each(:days) s
+  CROSS JOIN assets a INDEXED BY ix_assets_added_id
+  CROSS JOIN viewer_assets va ON va.user_id = :user AND va.asset_id = a.id
+  JOIN asset_usernames au ON au.asset_id = a.id
+  JOIN usernames u ON u.id = au.username_id
+ WHERE a.added_at >= s.value ->> 0 AND a.added_at < s.value ->> 1
+UNION ALL
+SELECT DISTINCT s.value ->> 0, a.id, u.site_id, {{HELD}}
+  FROM json_each(:days) s
+  CROSS JOIN assets a INDEXED BY ix_assets_added_id
+  CROSS JOIN placeless_assets lone ON lone.asset_id = a.id AND a.stranded_at IS NOT NULL
+  JOIN asset_usernames au ON au.asset_id = a.id
+  JOIN usernames u ON u.id = au.username_id
+ WHERE a.added_at >= s.value ->> 0 AND a.added_at < s.value ->> 1
+   AND EXISTS (SELECT 1 FROM users w WHERE w.id = :user AND w.role = 'admin')
+   AND NOT EXISTS (SELECT 1 FROM viewer_assets has
+                    WHERE has.user_id = :user AND has.asset_id = a.id)
 """,
     HELD=_HELD,
 )
@@ -112,21 +94,11 @@ HAVING SUM(a.size_bytes) > 0
 
 #: The statements by name, for a test that holds each to the stored verdict.
 STATEMENTS: Final[Mapping[str, str]] = {
-    "files_added": _FILES_ADDED,
-    "files_added_by_site": _FILES_ADDED_BY_SITE,
+    "added_and_here": ADDED_AND_HERE,
+    "added_and_here_by_site": ADDED_AND_HERE_BY_SITE,
     "downloads_finished": _DOWNLOADS_FINISHED,
     "download_bytes": _DOWNLOAD_BYTES,
 }
-
-
-async def files_added(fetch: Fetch, *, user_id: str, start: int, end: int) -> Sequence[Row]:
-    """The files that arrived in `[start, end)` this user may see: one row, or none."""
-    return await fetch(_FILES_ADDED, {"user": user_id, "start": start, "end": end})
-
-
-async def files_added_by_site(fetch: Fetch, *, user_id: str, start: int, end: int) -> Sequence[Row]:
-    """`files_added`, one row per Site (`key` is the Site's id), for files under a username."""
-    return await fetch(_FILES_ADDED_BY_SITE, {"user": user_id, "start": start, "end": end})
 
 
 async def downloads_finished(fetch: Fetch, *, user_id: str, start: int, end: int) -> Sequence[Row]:

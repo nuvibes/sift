@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 
 from sift.kernel import wiring
-from sift.kernel.access import Role, Viewer, arrivals
+from sift.kernel.access import Role, Viewer
 from sift.kernel.access.sentences import departures_kept, text_of
 from sift.kernel.client import Client
 from sift.kernel.db import Database
@@ -221,13 +221,10 @@ async def test_a_day_that_lost_its_files_still_counts_what_arrived(world: World)
     await world.set_hidden(kept, False)
     await world.set_hidden(gone, True)
     await world.run("DELETE FROM assets WHERE id = ?", (gone,))
-    (row,) = await arrivals.files_added(
-        world.db.fetch_all, user_id=world.user, start=START, end=END
-    )
+    day = {"user": world.user, "start": START, "end": END}
+    (row,) = await metrics.rows_of("files_added", world.db.fetch_all, day)
     assert (row["whole"], row["hidden"]) == (2, 1)
-    by_site = await arrivals.files_added_by_site(
-        world.db.fetch_all, user_id=world.user, start=START, end=END
-    )
+    by_site = await metrics.rows_of("files_added:site", world.db.fetch_all, day)
     assert [(one["key"], one["whole"], one["hidden"]) for one in by_site] == [("site-1", 1, 1)]
     del kept
 
@@ -238,9 +235,10 @@ async def test_a_departed_file_counts_only_for_who_could_see_it(world: World) ->
     await world.run("UPDATE assets SET added_at = ?", (START + 60,))
     await world.set_hidden(gone, False)
     await world.run("DELETE FROM assets WHERE id = ?", (gone,))
-    assert await arrivals.files_added(world.db.fetch_all, user_id=other, start=START, end=END) == []
-    (mine,) = await arrivals.files_added(
-        world.db.fetch_all, user_id=world.user, start=START, end=END
+    theirs = {"user": other, "start": START, "end": END}
+    assert await metrics.rows_of("files_added", world.db.fetch_all, theirs) == []
+    (mine,) = await metrics.rows_of(
+        "files_added", world.db.fetch_all, {**theirs, "user": world.user}
     )
     assert (mine["whole"], mine["hidden"]) == (1, 0)
 

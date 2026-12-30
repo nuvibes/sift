@@ -37,7 +37,9 @@ from __future__ import annotations
 
 import asyncio
 import math
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, replace
 from datetime import date
 from io import BytesIO
@@ -58,6 +60,7 @@ from sift.slices.insights.models import Bar, BarPart, Chart, NamedRow, cover_of
 from sift.slices.insights.path import achievement_head
 from sift.slices.insights.recaps_cards import (
     BUILDERS,
+    BUILT,
     FILE_METRICS,
     Said,
     _figure_names,
@@ -125,19 +128,24 @@ def _draw(
     hidden: Mapping[str, int],
     today: date,
     left_out: frozenset[str] = frozenset(),
+    *,
+    counting: bool = False,
 ) -> _Drawn | None:
     """THE VAULT RULE FOR A RECAP: the cards this reader may be shown now, or None for a recap that
     is not there at all for them. `hidden` is the hidden part of every source, worked out now.
 
     `left_out` is what the reader took out of this recap before sharing it (a person, a file): a
     card naming one is absent whatever the vault, as in Show nothing mode, and the cards said
-    around a thing (`_SAID_AROUND`) are said without it.
+    around a thing (`_SAID_AROUND`) are said without it. `counting` says none of them: each card is
+    there and blank.
     """
     locked = not viewer.show_hidden
     below_floor = locked and period is not None and _short(cards, hidden)
     if below_floor and viewer.concealment is not Concealment.PLACEHOLDER:
         return None
-    return _draw_cards(cards, period, viewer, hidden, today, left_out, below_floor=below_floor)
+    return _draw_cards(
+        cards, period, viewer, hidden, today, left_out, below_floor=below_floor, counting=counting
+    )
 
 
 def _draw_cards(
@@ -149,6 +157,7 @@ def _draw_cards(
     left_out: frozenset[str] = frozenset(),
     *,
     below_floor: bool,
+    counting: bool = False,
 ) -> _Drawn:
     """Each card by the vault rule. `below_floor` is the kept recap's alone (`_draw`): a period
     still going has no floor.
@@ -194,7 +203,11 @@ def _draw_cards(
         figures.update(dict.fromkeys(taken, 0))
         if locked and any(hidden.get(name, 0) for name in recipe.sources):
             something_hidden = True
-        drawn = _spoken(card.kind, figures, recipe, period, today, {} if locked else hidden)
+        if counting:
+            words = BUILT[card.kind](figures, recipe, period, today)
+            drawn = None if words is None else _stub(card.kind)
+        else:
+            drawn = _spoken(card.kind, figures, recipe, period, today, {} if locked else hidden)
         if drawn is None:
             # Nothing true left to say once the hidden part is out. The O card is absent in both
             # modes; any other card is a locked tile in placeholder mode, so that mode's gap is
@@ -417,40 +430,57 @@ async def _hidden_parts(
     spans = [windows(period, cards) for period, cards in recaps]
     first = min(window[0] for span in spans for window in span.values())
     last = max(window[1] for span in spans for window in span.values())
-    rows = await _totals(database, user_id, first, last, metrics)
-    out: list[dict[str, int]] = []
-    for (_, cards), span in zip(recaps, spans, strict=True):
-        read = {scope: rows.of(*window) for scope, window in span.items()}
-        parts: dict[str, int] = {}
-        for name in _sources_of(cards):
-            scope, metric, key = _parts(name)
-            parts[name] = read[scope].get((metric, key), (0, 0))[1]
-        parts.update(_within(rows, _sources_of(cards)))
-        out.append(parts)
-    return out
+    figures = _figures_of(name for _, cards in recaps for name in _sources_of(cards))
+    named = store.Named(figures, _COUNTED)
+    hidden = _Hidden(await _totals(database, user_id, first, last, metrics, named), figures)
+    return [
+        {name: hidden.part(name, span) for name in _sources_of(cards)}
+        for (_, cards), span in zip(recaps, spans, strict=True)
+    ]
 
 
-def _within(rows: _Totals, names: Iterable[str]) -> dict[str, int]:
-    """The hidden part of each source read over part of its period (a day, a month), from one
-    walk of the days those parts span."""
-    wanted: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
-    for name in names:
-        _, metric, key = _parts(name)
-        span = span_of(key)
-        if span is not None:
-            base, first, last = span
-            wanted.setdefault((metric, base), []).append(
-                (name, first.isoformat(), last.isoformat())
-            )
-    asked = [one for found in wanted.values() for one in found]
-    out = {name: 0 for name, _, _ in asked}
-    if not asked:
-        return out
-    for row in rows.between(min(low for _, low, _ in asked), max(high for _, _, high in asked)):
-        for name, low, high in wanted.get((row.metric, row.key), ()):
-            if low <= row.day <= high:
-                out[name] += row.hidden
-    return out
+def _figures_of(names: Iterable[str]) -> set[tuple[str, str]]:
+    """The (metric, key) each of these sources is read from."""
+    return {(metric, _over(key, None)[0]) for _, metric, key in map(_parts, names)}
+
+
+class _Hidden:
+    """The hidden part of any source of these figures over any of its days, from one walk of the rows: each
+    figure keeps its own days and their running sum, so a recap costs what its cards name."""
+
+    def __init__(self, rows: _Totals, wanted: AbstractSet[tuple[str, str]]) -> None:
+        self._sums: dict[tuple[str, str], tuple[list[str], list[int]]] = {}
+        files: list[store.DayRow] = []
+        for row in rows.rows:
+            if row.metric in _COUNTED:
+                files.append(row)
+            if (row.metric, row.key) not in wanted:
+                continue
+            days, sums = self._sums.setdefault((row.metric, row.key), ([], [0]))
+            days.append(row.day)
+            sums.append(sums[-1] + row.hidden)
+        self._files = _Totals(tuple(files))
+
+    def part(self, name: str, windows: Mapping[str, tuple[date, date]]) -> int:
+        """`windows` is the days each scope was read over; a source of one part of its period (a
+        day, a month) says its own."""
+        scope, metric, key = _parts(name)
+        base, (first, last) = _over(key, windows[scope])
+        if metric in FILES_COUNTED and base == key:
+            return self._files.of(first, last).get((metric, key), (0, 0))[1]
+        days, sums = self._sums.get((metric, base), ([], [0]))
+        low = bisect_left(days, first.isoformat())
+        return sums[bisect_right(days, last.isoformat(), lo=low)] - sums[low]
+
+
+#: The metrics a count of files is read from: its own and the one that names the files.
+_COUNTED = frozenset(FILES_COUNTED) | frozenset(FILES_COUNTED.values())
+
+
+def _over[T](key: str, whole: T) -> tuple[str, tuple[date, date] | T]:
+    """A source's key with the days it is read over: its own, or `whole`."""
+    span = span_of(key)
+    return (key, whole) if span is None else (span[0], span[1:])
 
 
 @dataclass(frozen=True, slots=True)
@@ -510,7 +540,8 @@ async def _open_all(
     out: list[_Opened] = []
     for row, period, cards in kept:
         hidden = _without(cards, next(parts), held) if period is not None else {}
-        drawn = _draw(cards, period, viewer, hidden, today, frozenset(row.left_out))
+        left_out = frozenset(row.left_out)
+        drawn = _draw(cards, period, viewer, hidden, today, left_out, counting=only_counting)
         if drawn is not None:
             if not only_counting:
                 await _month_pictures(database, viewer.id, cards, drawn.cards)

@@ -9,8 +9,7 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sift.kernel.access import arrivals
-from sift.kernel.access.arrivals import Fetch
+from sift.kernel.access.arrivals import ADDED_AND_HERE, ADDED_AND_HERE_BY_SITE, Fetch
 from sift.kernel.access.history_events import NOTHING_HIDDEN
 from sift.kernel.db import Row
 from sift.kernel.sql_splice import splice
@@ -119,6 +118,11 @@ DECIDED_QUEUE = splice(
 _IS_ADMIN = "SELECT role = 'admin' AS admin FROM users WHERE id = :user"
 
 
+def _one_day(params: Mapping[str, Any]) -> str:
+    """The day asked about as the `:days` of a statement that counts any number of them."""
+    return json.dumps([[params["start"], params["end"]]])
+
+
 async def _as_history_reads(
     statement: str, fetch: Fetch, params: Mapping[str, Any]
 ) -> Sequence[Row]:
@@ -128,7 +132,7 @@ async def _as_history_reads(
         statement,
         {
             "viewer": params["user"],
-            "days": json.dumps([[params["start"], params["end"]]]),
+            "days": _one_day(params),
             "reveal": 0,
             "admin": int(admin),
         },
@@ -143,15 +147,20 @@ async def decided_queue(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row
     return await _as_history_reads(DECIDED_QUEUE, fetch, params)
 
 
-def decided_together(fetch: Fetch, days: Sequence[tuple[int, int]]) -> Fetch:
-    """`fetch` for one User's figures of any of `days`, the decisions of them all read at the first
-    ask: each read first finds everything Hidden holds whole, which costs the same for one day as
-    for a year of them."""
+def days_together(fetch: Fetch, days: Sequence[tuple[int, int]]) -> Fetch:
+    """`fetch` for one User's figures of any of `days`, the decisions and the files that arrived on
+    them all read at the first ask: a hide leaves every day to be asked again, and a year of them
+    one at a time is a year of reads."""
     every = json.dumps(days)
     read: dict[str, Sequence[Row]] = {}
+    together = (DECIDED, DECIDED_QUEUE, FILES_ADDED, FILES_ADDED_SITE)
 
     async def ask(statement: str, params: Any = ()) -> Sequence[Row]:
-        if statement not in (DECIDED, DECIDED_QUEUE):
+        if statement == _IS_ADMIN:
+            if statement not in read:
+                read[statement] = await fetch(statement, params)
+            return read[statement]
+        if statement not in together:
             return await fetch(statement, params)
         if statement not in read:
             read[statement] = await fetch(statement, {**params, "days": every})
@@ -218,17 +227,57 @@ HAVING COUNT(*) > 0
 """
 
 
-# Files that arrived, read through the access layer because the table carries permissions.
+# Files that arrived: those still on record as the access layer lists them, and those since gone from
+# what was kept as each went, counted for a User as `FILES_REMOVED` counts them.
+FILES_ADDED = splice(
+    """
+SELECT x.start AS start, '' AS key, COUNT(*) AS whole, SUM(x.concealed) AS hidden
+  FROM ({{HERE}}
+        UNION ALL
+        SELECT s.value ->> 0, COALESCE(v.concealed, 0)
+          FROM json_each(:days) s
+          CROSS JOIN file_departures f
+          LEFT JOIN file_departure_viewers v ON v.user_id = :user AND v.asset_id = f.asset_id
+         WHERE f.arrived_at >= s.value ->> 0 AND f.arrived_at < s.value ->> 1
+           AND (v.user_id IS NOT NULL
+                OR (f.viewers_known = 0
+                    AND EXISTS (SELECT 1 FROM users u WHERE u.id = :user AND u.role = 'admin')))) x
+ GROUP BY x.start
+""",
+    HERE=ADDED_AND_HERE,
+)
+
+
+# The same by Site, a hidden Site hiding every file it reaches.
+FILES_ADDED_SITE = splice(
+    """
+SELECT x.start AS start, x.site_id AS key, COUNT(*) AS whole,
+       CASE WHEN EXISTS (SELECT 1 FROM site_user_state h
+                          WHERE h.user_id = :user AND h.site_id = x.site_id AND h.hidden = 1)
+            THEN COUNT(*) ELSE SUM(x.concealed) END AS hidden
+  FROM ({{HERE}}
+        UNION ALL
+        SELECT s.value ->> 0, f.asset_id, j.value, COALESCE(v.concealed, 0)
+          FROM json_each(:days) s
+          CROSS JOIN file_departures f
+          JOIN json_each(f.site_ids) j
+          LEFT JOIN file_departure_viewers v ON v.user_id = :user AND v.asset_id = f.asset_id
+         WHERE f.arrived_at >= s.value ->> 0 AND f.arrived_at < s.value ->> 1
+           AND (v.user_id IS NOT NULL
+                OR (f.viewers_known = 0
+                    AND EXISTS (SELECT 1 FROM users w WHERE w.id = :user AND w.role = 'admin')))) x
+ GROUP BY x.start, x.site_id
+""",
+    HERE=ADDED_AND_HERE_BY_SITE,
+)
+
+
 async def files_added(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row]:
-    return await arrivals.files_added(
-        fetch, user_id=str(params["user"]), start=int(params["start"]), end=int(params["end"])
-    )
+    return await fetch(FILES_ADDED, {"user": params["user"], "days": _one_day(params)})
 
 
 async def files_added_site(fetch: Fetch, params: Mapping[str, Any]) -> Sequence[Row]:
-    return await arrivals.files_added_by_site(
-        fetch, user_id=str(params["user"]), start=int(params["start"]), end=int(params["end"])
-    )
+    return await fetch(FILES_ADDED_SITE, {"user": params["user"], "days": _one_day(params)})
 
 
 # Files that left, from what was kept as each went (`schema.file_departures`): counted for a User who

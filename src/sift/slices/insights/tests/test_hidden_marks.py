@@ -430,3 +430,51 @@ async def test_the_decisions_of_every_day_are_read_once(world: World) -> None:
     assert [asked.asked.count(one) for one in (DECIDED, DECIDED_QUEUE)] == [1, 1]
     # A day split since the hide is not asked about again.
     assert [len(json.loads(p["days"])) for p in asked.bound if "days" in p] == [3, 3]
+
+
+async def test_the_files_that_arrived_on_every_day_are_read_once(world: World) -> None:
+    """A file on each of six days, one of them hidden since: its day alone counts one hidden, from
+    one read of them all."""
+    days = [DAY + timedelta(days=n) for n in range(6)]
+    files = [await world.add_file("image") for _ in days]
+    for file, day in zip(files, days, strict=True):
+        await world.run("UPDATE assets SET added_at = ? WHERE id = ?", (at(9, day=day), file))
+    await _file_days(world, days[-1])
+    await _hide(world, files[4])
+    asked = _Asked(world.db)
+    read = await _read(asked, world, ["files_added", "files_added:site"], days[-1])
+    assert read == {(day.isoformat(), "files_added"): int(n == 4) for n, day in enumerate(days)}
+    assert sum("ix_assets_added_id" in sql for sql in asked.asked) == 1
+
+
+async def test_a_reader_of_named_figures_is_given_no_other_of_a_day_that_stands(
+    world: World,
+) -> None:
+    """A day whose split is behind gives every row, since they are split again together."""
+    file = await world.add_file("image")
+    for person in ("p-one", "p-two"):
+        await world.person_on(file, person)
+    await world.set_hidden(file, False)
+    for day in (DAY, NEXT):
+        await world.sit(file, at(10, day=day), MINUTE)
+    await _file_days(world)
+    metrics = ("viewed_ms:person", "sittings")
+    named = store.Named({("viewed_ms:person", "p-one")}, {"sittings"})
+
+    async def keys() -> list[tuple[str, str, int]]:
+        found = await store.rows(world.db, world.user, DAY, NEXT, metrics, named, now=LATER)
+        return sorted((row.day[-2:], row.key, row.hidden) for row in found.rows)
+
+    first, second = DAY.isoformat()[-2:], NEXT.isoformat()[-2:]
+    assert await keys() == [
+        (first, "", 0),
+        (first, "p-one", 0),
+        (second, "", 0),
+        (second, "p-one", 0),
+    ]
+    await _hide(world, file)
+    assert await keys() == sorted(
+        (day, key, part)
+        for day in (first, second)
+        for key, part in (("", 1), ("p-one", MINUTE), ("p-two", MINUTE))
+    )

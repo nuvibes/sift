@@ -197,9 +197,14 @@ class _Totals:
 
 
 async def _totals(
-    database: Database, user_id: str, first: date, last: date, metrics: Iterable[str]
+    database: Database,
+    user_id: str,
+    first: date,
+    last: date,
+    metrics: Iterable[str],
+    named: store.Named | None = None,
 ) -> _Totals:
-    figures = await store.rows(database, user_id, first, last, metrics)
+    figures = await store.rows(database, user_id, first, last, metrics, named)
     return _Totals(tuple(sorted(figures.rows, key=_DAY)))
 
 

@@ -468,10 +468,33 @@ def test_a_span_is_sought_and_never_walks_the_days_outside_it() -> None:
 
     assert totals.of(wanted, wanted + timedelta(days=1)) == {("sittings", ""): (2, 2)}
     assert asked < 50
+    name, day = recaps.source("sittings"), recaps.source("sittings", f"@{wanted}~{wanted}")
+    hidden = recaps_draw._Hidden(totals, recaps_draw._figures_of([name, day]))
     asked = 0
-    name = recaps.source("sittings", f"@{wanted}~{wanted}")
-    assert recaps_draw._within(totals, [name]) == {name: 1}
-    assert asked < 50
+    month = {"": (wanted, wanted + timedelta(days=30))}
+    assert (hidden.part(name, month), hidden.part(day, month)) == (31, 1)
+    assert asked == 0
+
+
+async def test_the_list_counts_its_cards_without_saying_them(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await september(world)
+    recap_id = await made(world)
+    readers = [
+        reader(world, unlocked=False),
+        reader(world, unlocked=False, placeholder=True),
+        reader(world, unlocked=True),
+    ]
+    shown = [len((await open_as(world, recap_id, one)).cards) for one in readers]
+
+    def said_aloud(*_: object) -> None:
+        raise AssertionError("a card was said")
+
+    monkeypatch.setattr(recaps_draw, "_spoken", said_aloud)
+    listed = [await recaps.heads(world.db, one, today=OCTOBER_FIRST) for one in readers]
+    assert [heads[0].cards for heads, _ in listed] == shown
+    assert len(set(shown)) > 1
 
 
 async def test_the_days_are_read_in_order_whatever_order_they_came_in(

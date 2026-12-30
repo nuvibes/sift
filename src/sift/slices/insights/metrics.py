@@ -167,7 +167,7 @@ SELECT DISTINCT p.asset_id AS asset_id
 """
 
 #: Whether there is anything to count for this User on this day, so a day of nothing costs one read;
-#: the faces found arrive with a run, and the files that arrived are the access layer's question.
+#: the faces found arrive with a run, and the files that arrived are asked of their own statement.
 ANYTHING: Final = """
 SELECT EXISTS (SELECT 1 FROM plays p
                 WHERE p.user_id = :user AND p.started_at >= :start - 86400 AND p.started_at < :end

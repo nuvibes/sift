@@ -43,7 +43,7 @@ from sift.slices.insights.metrics import (
     split_file_key,
     walls_of,
 )
-from sift.slices.insights.metrics_record import decided_together
+from sift.slices.insights.metrics_record import days_together
 
 #: Days the helper has not reached yet still counted live; older would read all history per visit.
 LIVE_DAYS: Final = 7
@@ -372,6 +372,27 @@ SELECT day, metric, key, whole, hidden, split_at
    AND metric IN (SELECT value FROM json_each(:metrics))
 """
 
+#: `_STORED` without the figures nobody asked for: of a day whose split stands, only the rows of
+#: `:named`, a list of `[metric, key]`, and of the `:whole` metrics; of any other day every row,
+#: since its split is worked out from them all.
+_STORED_NAMED = """
+SELECT day, metric, key, whole, hidden, split_at
+  FROM insight_days
+ WHERE user_id = :user AND day >= :from AND day <= :to
+   AND metric IN (SELECT value FROM json_each(:metrics))
+   AND (split_at < :stamp
+        OR metric IN (SELECT value FROM json_each(:whole))
+        OR (metric, key) IN (SELECT n.value ->> 0, n.value ->> 1 FROM json_each(:named) n))
+"""
+
+
+@dataclass(frozen=True)
+class Named:
+    """The figures a reader asks for by key, and the metrics it reads every key of."""
+
+    figures: AbstractSet[tuple[str, str]]
+    whole: AbstractSet[str]
+
 
 async def stamp_of(database: Database, user_id: str) -> int:
     """The User's `cache_stamp`: what a split is measured against. 0 for a User that is gone."""
@@ -647,7 +668,7 @@ async def _split_now(
         elif kept.get((day, RULE), 0) < WORK_RULE:
             again[day] = asked & WORK
     split = [day_bounds(date.fromisoformat(day)) for day in sorted(again) if again[day]]
-    fetch = decided_together(database.fetch_all, split)
+    fetch = days_together(database.fetch_all, split)
     out: list[DayRow] = []
     for day, rows_of_day in sorted(by_day.items()):
         if metrics := again.get(day):
@@ -664,10 +685,12 @@ async def rows(
     day_from: date,
     day_to: date,
     metrics: Iterable[str],
+    named: Named | None = None,
     *,
     now: float | None = None,
 ) -> Figures:
-    """Every row of the asked metrics over `[day_from, day_to]` for one User. See the docstring."""
+    """Every row of the asked metrics over `[day_from, day_to]` for one User; with `named`, of
+    those figures at least."""
     asked = sorted(set(metrics))
     unknown = [metric for metric in asked if metric not in METRICS]
     if unknown:
@@ -678,15 +701,17 @@ async def rows(
         return Figures((), (), ())
     stamp = await stamp_of(database, user_id)
     reached = await added_up_to(database, user_id)
-    stored = await database.fetch_all(
-        _STORED,
-        {
-            "user": user_id,
-            "from": day_from.isoformat(),
-            "to": min(day_to, reached).isoformat() if reached is not None else "",
-            "metrics": json.dumps([*asked, HIDDEN_MARK]),
-        },
-    )
+    span: dict[str, object] = {
+        "user": user_id,
+        "from": day_from.isoformat(),
+        "to": min(day_to, reached).isoformat() if reached is not None else "",
+        "metrics": json.dumps([*asked, HIDDEN_MARK]),
+    }
+    if named is not None:
+        span["stamp"] = stamp
+        span["whole"] = json.dumps(sorted({*named.whole, HIDDEN_MARK}))
+        span["named"] = json.dumps(sorted(named.figures))
+    stored = await database.fetch_all(_STORED if named is None else _STORED_NAMED, span)
     by_day: dict[str, list[DayRow]] = {}
     stale: set[str] = set()
     kept: Marks = {}

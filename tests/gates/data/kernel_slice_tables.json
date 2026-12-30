@@ -2,9 +2,7 @@
 	"_note": "Kernel files whose statements name a table a slice creates (tests/gates/test_kernel_statements_name_no_slice_table.py). A pair may only be REMOVED. Record a removal with: python -m tests.gates.test_kernel_statements_name_no_slice_table --record",
 	"pairs": {
 		"src/sift/kernel/access/arrivals.py": [
-			"downloads",
-			"file_departure_viewers",
-			"file_departures"
+			"downloads"
 		],
 		"src/sift/kernel/access/catalog/filed_from.py": [
 			"workbench_decision_subjects",
