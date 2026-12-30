@@ -139,6 +139,9 @@ function rows(): HTMLElement[] {
 	return [...host.querySelectorAll('.history-row')] as HTMLElement[];
 }
 
+/** What the busy region is called while the thread is on its way. */
+const reading = () => host.querySelector('.loading[aria-busy=true]')?.getAttribute('aria-label');
+
 describe('a thread longer than a page', () => {
 	/** Oldest first, as the server keeps them: line 1 is the oldest. */
 	const thread = (lines: number) =>
@@ -242,7 +245,7 @@ describe('asking', () => {
 
 		draw({ subject: 'person', id: 'p1', name: 'Marisol Vance' });
 
-		expect(words(host.querySelector('.empty'))).toBe('Reading what happened to Marisol Vance');
+		expect(reading()).toBe('Reading what happened to Marisol Vance');
 	});
 
 	it('still says something true when the screen has no name for them yet', () => {
@@ -250,7 +253,7 @@ describe('asking', () => {
 
 		draw({ subject: 'person', id: 'p1' });
 
-		expect(words(host.querySelector('.empty'))).toBe('Reading what happened');
+		expect(reading()).toBe('Reading what happened');
 	});
 });
 
@@ -475,7 +478,7 @@ describe('moving between two of them', () => {
 		await settle();
 
 		expect(host.querySelector('.problem')).toBeNull();
-		expect(words(host.querySelector('.empty'))).toBe('Reading what happened');
+		expect(reading()).toBe('Reading what happened');
 	});
 });
 

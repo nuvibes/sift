@@ -3,6 +3,7 @@
 	import { counted } from '$lib/entity/entity-counts';
 	import { onMount, tick, untrack } from 'svelte';
 	import { page } from '$app/state';
+	import { rowsToFill } from '$lib/components/common/to-fill';
 	import { goto } from '$app/navigation';
 	import { barShape, type Verb } from '$lib/components/common/verbs';
 	import {
@@ -13,9 +14,10 @@
 		ConfirmDialog,
 		DataRows,
 		Empty,
+		Loading,
 		NarrowBox,
 		Problem,
-		Skeleton
+		RowSkeleton
 	} from '$lib/components/common';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import Tabs from '$lib/components/common/Tabs.svelte';
@@ -253,14 +255,17 @@
 		cookiesOpen = true;
 	}
 
-	/** The sentence in the empty state names the five people have heard of and counts the rest. */
-	const FAMILIAR = ['tiktok', 'instagram', 'youtube', 'x', 'reddit'];
-	const familiar = $derived(
-		FAMILIAR.map((key) => sites.find((site) => site.key === key)).filter(
-			(site): site is SupportedSite => site !== undefined
-		)
-	);
-	const alsoWorks = $derived(sites.length - familiar.length);
+	/* What stands in each column before the list has answered. */
+	const ROW_HEIGHT = 48;
+	const COLUMNED = {
+		pick: 'tick',
+		mark: 'mark',
+		name: 'words',
+		status: 'chip',
+		size: 'figure',
+		when: 'figure'
+	} as const;
+	const STACKED = { pick: 'tick', mark: 'mark', name: 'stacked' } as const;
 
 	/* What is picked, as rows rather than as ids: every verb below asks what the rows can take. */
 	const picked = $derived(queue.items.filter((item) => selection.has(item.id)));
@@ -605,7 +610,7 @@
 	<!-- The one live region on the screen: the queue's milestones, read aloud and never drawn. -->
 	<p class="unseen" role="status" aria-live="polite">{announced}</p>
 
-	{#if queue.total > 0}
+	{#if queue.total > 0 || (!queue.loaded && !queue.problem)}
 		<!-- The state tabs, the strip every entity page and Organize draw (each a real address, so
 		     the tab showing survives a reload), then the search, which filters inside a tab. The Site
 		     and the order are on the bar across the top, as on every other wall. -->
@@ -624,15 +629,19 @@
 	{#if !queue.loaded}
 		<!-- A read that failed is the Problem's to say. -->
 		{#if !queue.problem}
-			<div role="status" aria-busy="true" aria-label="Loading"><Skeleton lines={3} /></div>
+			<Loading>
+				<RowSkeleton
+					rows={rowsToFill(ROW_HEIGHT)}
+					columns={downloadColumns(stacked.yes)}
+					cells={stacked.yes ? STACKED : COLUMNED}
+					actions={narrow.yes ? PHONE_ACTIONS : DOWNLOAD_ACTIONS}
+					folds
+				/>
+			</Loading>
 		{/if}
 	{:else if queue.total === 0}
 		<Empty scope="page" icon="download" title="Nothing downloading">
 			Paste a link, and Sift downloads the file and adds it to the Username that posted it.
-			{#if familiar.length > 0 && alsoWorks > 0}
-				<br />
-				Works with {familiar.map((site) => site.name).join(', ')} and {counted(alsoWorks)} more.
-			{/if}
 			{#snippet action()}
 				{#if sites.length > 0}
 					<Button onclick={() => openSettings('sites', 'sites.supported')}>

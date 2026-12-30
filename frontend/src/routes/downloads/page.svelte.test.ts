@@ -75,12 +75,20 @@ describe('the list before it has answered', () => {
 		open();
 		expect(host!.textContent).not.toContain(NOTHING);
 		expect(waiting()).not.toBeNull();
+		// Rows on the list's own columns, under the tabs that will stand over them.
+		expect(waiting()!.querySelectorAll('li.line').length).toBeGreaterThan(5);
+		expect(waiting()!.querySelector('li.line')!.querySelectorAll('.cell').length).toBeGreaterThan(
+			2
+		);
+		expect(host!.querySelector('.narrowing')).not.toBeNull();
 
 		land({ downloads: [], total: 0, matched: 0, counts: {}, summary: null });
 		await vi.waitFor(() => {
 			flushSync();
 			expect(host!.textContent).toContain(NOTHING);
 		});
+		expect(host!.textContent).not.toContain('Works with');
+		expect(host!.querySelector('.narrowing')).toBeNull();
 		expect(waiting()).toBeNull();
 	});
 

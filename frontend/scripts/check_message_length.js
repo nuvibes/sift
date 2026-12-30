@@ -42,8 +42,6 @@ export const ASSEMBLED = {
 		"the notice's one or two sentences, handed in by what offers it",
 	'lib/components/entity/EntityGrid.svelte  Empty children':
 		"the wall's empty sentence, handed in by each wall",
-	'lib/components/entity/EntityHistory.svelte  Empty children':
-		"the entity's own words, handed in by its page",
 	'lib/components/entity/EntityWallFlows.svelte  ConfirmDialog consequence={verbs.deleteConsequence}':
 		"each wall's delete facts, a class getter over the wall's own table",
 	'lib/components/entity/RenameDialog.svelte  ConfirmDialog {consequence}':

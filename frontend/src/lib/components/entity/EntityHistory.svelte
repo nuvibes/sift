@@ -8,7 +8,7 @@
 	 * held; HistoryList, HistoryRow, Empty and Problem are there.
 	 */
 	import { untrack, type Snippet } from 'svelte';
-	import { Empty, HistoryList, Problem, type Crumb } from '$lib/components/common';
+	import { HistoryList, Loading, Problem, RowSkeleton, type Crumb } from '$lib/components/common';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
@@ -176,7 +176,9 @@
 				{#if failed}
 					<Problem {failure} message="That history couldn't be read." />
 				{:else if events === null}
-					<Empty scope="block" busy>Reading what happened{name ? ` to ${name}` : ''}</Empty>
+					<Loading label={`Reading what happened${name ? ` to ${name}` : ''}`}>
+						<RowSkeleton lead="mark" />
+					</Loading>
 				{:else}
 					<HistoryList
 						{events}
