@@ -38,7 +38,7 @@ from sift.kernel.jobs.task_state import (
     LastRun,
     NoEnd,
 )
-from sift.slices.media_jobs.activity_records import recorded
+from sift.slices.media_jobs.activity_records import made_elsewhere, queued_share, recorded
 from sift.slices.media_jobs.activity_waits import LATER_WORDS as LATER_WORDS
 from sift.slices.media_jobs.activity_waits import NO_ROOM as NO_ROOM
 from sift.slices.media_jobs.activity_waits import NOTHING_WAITING as NOTHING_WAITING
@@ -268,7 +268,6 @@ async def _families(
         failed=failed or {},
     )
     answer, alone, standing_by_type = await _rows(grouped, reads)
-    # The pass's own tasks, before the read's are counted as work of the passes after it.
     own = {key: one.outstanding for key, one in answer.items()}
     answer = ending(pictured_in_the_read(answer, alone), recount, ledger, alone)
     figures: dict[str, Priced] = {}
@@ -289,6 +288,8 @@ async def _families(
             figures=figures,
             unread=unread,
             recount=recount,
+            carried=await made_elsewhere(reads, work, unread),
+            queued=queued_share(answer, coming or {}, unread),
         )
     answer = await _told(answer, alone, unread, pace, ledger, figures)
     return recorded(_held_by_the_benchmark(answer), reads, own, coming or {}, unread, recount)

@@ -7,11 +7,13 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from sift.kernel.content.identity_counts import UNREAD_KINDS
-from sift.kernel.jobs import JobState
-from sift.kernel.jobs.families import PRODUCT_TYPES, Family
+from sift.kernel.jobs import JobState, registered_families
+from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_FAMILIES, PRODUCT_TYPES, Family
 from sift.kernel.jobs.queue_rows import FilesToRead
+from sift.kernel.jobs.registry import made_by
 from sift.kernel.jobs.task_state import Ends, Facts, Left, NoEnd, record_of
-from sift.slices.media_jobs.activity_wire import FamilyOfWork
+from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.elsewhere import Elsewhere
 
 if TYPE_CHECKING:
     from sift.slices.media_jobs.activity_families import _Reads
@@ -25,7 +27,8 @@ def recorded(
     unread: FilesToRead | None,
     recount: float | None,
 ) -> dict[str, FamilyOfWork]:
-    """Each row with its record: `own`, by row, its own tasks queued or running."""
+    """Each row with its record: `own`, by row, its own tasks queued
+    or running, before the read's are counted as work of the passes after it."""
     unread_by = {} if unread is None else _unread_by(unread)
     return {
         key: one.model_copy(
@@ -37,6 +40,49 @@ def recorded(
         )
         for key, one in answer.items()
     }
+
+
+async def made_elsewhere(
+    reads: _Reads, work: Mapping[str, KindOfWork], unread: FilesToRead | None
+) -> dict[Family, Elsewhere]:
+    """The files each pass has left that another pass's task will do for it, by type: Smart
+    Search's of a file being imported, described by the one Identify task that reads the file.
+    Those with such a task, and those not read yet where that is what an import queues."""
+    families = registered_families()
+    found: dict[Family, Elsewhere] = {}
+    coming = {} if unread is None else _unread_by(unread)
+    for carrier in sorted(reads.carriers):
+        maker = families.get(carrier)
+        files: dict[str, int] = {}
+        for line in reads.lines:
+            for key in line.products if line.type == carrier else ():
+                files[key] = files.get(key, 0) + line.count
+        for key in await made_by(carrier, ()):
+            files[key] = files.get(key, 0) + coming.get(PRODUCT_TYPES.get(key, ""), 0)
+        for key, n in files.items():
+            family, job_type = PRODUCT_FAMILIES.get(key), PRODUCT_TYPES.get(key, "")
+            left = 0 if (kind := work.get(job_type)) is None else (kind.waiting or 0)
+            if family is None or family is maker or maker not in LONG_PASSES or not min(n, left):
+                continue
+            mine = found.setdefault(family, Elsewhere(maker, {}))
+            mine.files[job_type] = min(left, mine.files.get(job_type, 0) + n)
+    return found
+
+
+def queued_share(
+    rows: Mapping[str, FamilyOfWork], coming: Mapping[str, int], unread: FilesToRead | None
+) -> dict[Family, float]:
+    """Of each pass's files left, the share with a task now, where the read has more to bring."""
+    unread_by = {} if unread is None else _unread_by(unread)
+    found: dict[Family, float] = {}
+    for key, row in rows.items():
+        on_the_way = sum(
+            coming.get(part.type, 0) + unread_by.get(part.type, 0) for part in row.parts if part.on
+        )
+        left = row.waiting - row.waiting_for_task
+        if Family(key) is not Family.SCAN and on_the_way > 0 and left > 0:
+            found[Family(key)] = max(0.0, 1 - on_the_way / left)
+    return found
 
 
 def _unread_by(unread: FilesToRead) -> dict[str, int]:
@@ -75,6 +121,13 @@ def _facts(
     # Between two of its tasks, or two files the read hands it, the run is still going.
     going_on = run is not None and not run.stopped and (total > on_request or recount is not None)
     ends = _ends(row)
+    if files and row.queued_ends is not None:
+        now = row.queued_ends
+    elif files and row.no_end is NoEnd.COUNTING:
+        # Files not counted yet are coming, and say nothing of the ones with a task.
+        now = Ends(unknown=NoEnd.MEASURING)
+    else:
+        now = ends
     return Facts(
         on=row.on,
         ready=row.ready,
@@ -87,7 +140,7 @@ def _facts(
         making=_making(reads, row.types),
         left=Left(queued=total - on_request - files, coming=files, on_request=on_request),
         done=row.done,
-        ends=ends,
+        ends=now,
         with_the_read=ends if files else None,
         last=reads.lasts.get(family.value),
         failed=reads.failed.get(family.value),

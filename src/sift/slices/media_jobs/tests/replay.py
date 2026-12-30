@@ -21,8 +21,9 @@ from sift.kernel.jobs import ledger_estimates, ledger_run, register_handler, tim
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import Ledger
-from sift.kernel.jobs.queue_rows import FilesToRead
+from sift.kernel.jobs.queue_rows import FilesToRead, LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
+from sift.kernel.jobs.task_state import Ends
 from sift.slices.media_jobs import activity_families, pooled
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.router import KindOfWork
@@ -45,6 +46,8 @@ FAMILIES = {
 WALKS = ("scan", "scan_count")
 #: A task that makes several products of a file in one job, and the types of those products.
 CARRIED = {"identify_file": ("face_scan", "watermark_read")}
+#: The products it names, by the types they are counted under.
+NAMED = {"face_scan": "faces", "watermark_read": "watermarks", "semantic_describe": "meaning"}
 STEP = 10.0
 TICK = 3.0
 
@@ -68,6 +71,8 @@ class Job:
     ok: bool
     #: The file's bytes, where the recording has them.
     size: int | None = None
+    #: When its file came to be known of; None: from the start.
+    known: float | None = None
 
 
 @dataclass
@@ -134,6 +139,15 @@ class Said:
     at_least: bool = False
     #: Why the row is not running, where it says.
     reason: str | None = None
+    #: The files with a task now, and the range said of them alone.
+    queued: int = 0
+    queued_ends: tuple[int, int] | None = None
+
+
+def _range_of(ends: Ends | None) -> tuple[int, int] | None:
+    if ends is None or ends.quick is None or ends.slow is None:
+        return None
+    return ends.quick, ends.slow
 
 
 async def _nothing(_context: object) -> None:
@@ -161,10 +175,11 @@ async def replay(
     pool_bound: Callable[[float], bool] = lambda _at: True,
     after: Recording | None = None,
     kinds_counted: bool = True,
+    named: bool = False,
 ) -> list[Said]:
     """Every claim and end into the ledger, the pool's tick every 3 s, a page every 10 s; `after`
     is played first, unscored, as the run this machine did before. Without `kinds_counted` the
-    files left are counted with no media kind."""
+    files left are counted with no media kind; `named` gives the page the carriers' rows too."""
     for job_type, family in FAMILIES.items():
         carries = job_type in CARRIED
         register_handler(job_type, _nothing, name=job_type, family=family, carries_products=carries)
@@ -186,6 +201,7 @@ async def replay(
         one["time"] = clock
     # A fresh hold on the shown figures: one left by an earlier play would hold this one's.
     steady, pooled._STEADY = pooled._STEADY, time_left.Steady()
+    queued, pooled._QUEUED = pooled._QUEUED, time_left.Steady()
     try:
         await database.initialize_schema()
         book = Ledger(database, families_of=FAMILIES)
@@ -194,9 +210,11 @@ async def replay(
             await _play(after, book, clock, workers, pool_bound, pages=False)
             await book.settle({}, settings={})
             clock.offset, clock.now = clock.offset + clock.now + 3600, 0.0
-        return await _play(record, book, clock, workers, pool_bound, kinds_counted=kinds_counted)
+        return await _play(
+            record, book, clock, workers, pool_bound, kinds_counted=kinds_counted, named=named
+        )
     finally:
-        pooled._STEADY = steady
+        pooled._STEADY, pooled._QUEUED = steady, queued
         for one, was in zip(timed, kept, strict=True):
             one["time"] = was
 
@@ -210,6 +228,7 @@ async def _play(
     *,
     pages: bool = True,
     kinds_counted: bool = True,
+    named: bool = False,
 ) -> list[Said]:
     events = sorted(
         [(job.claimed, 0, job) for job in record.jobs if job.claimed is not None]
@@ -243,7 +262,7 @@ async def _play(
                 )
             index += 1
         clock.now = upto
-        state = _State(record, upto, holds, kinds_counted)
+        state = _State(record, upto, holds, kinds_counted, named)
         if upto == tick:
             stepped = any(a <= upto < b for a, b in eco)
             await book.settle(state.unfinished(), settings={}, stepped_back=stepped)
@@ -264,9 +283,16 @@ class _State:
     """The queue and the library's counts at one moment of the recording."""
 
     def __init__(
-        self, record: Recording, at: float, holds: list[float], kinds_counted: bool = True
+        self,
+        record: Recording,
+        at: float,
+        holds: list[float],
+        kinds_counted: bool = True,
+        named: bool = False,
     ) -> None:
         self.at = at
+        self.named = named
+        self.whole = record.whole
         self.kinds_counted = kinds_counted
         self.left: Counter[tuple[str, str]] = Counter(record.left)
         self.active: Counter[str] = Counter()
@@ -293,6 +319,8 @@ class _State:
                     self.active[job.type] += 1
                 if (job.queued is None or job.queued <= at or claimed) and not ended:
                     counting = counting or job.type == "scan_count"
+                continue
+            if job.known is not None and job.known > at:
                 continue
             if ended:
                 self.done[job.type] += 1
@@ -348,9 +376,16 @@ class _State:
             book,
             Switchboard(),
             _Pool(workers),  # type: ignore[arg-type]
-            None,
+            object() if self.named else None,  # type: ignore[arg-type]
             {t: {"running": n} for t, n in self.running.items()},
             held={},
+            live=self._lines(),
+            # A file with no task yet: the read has still to hand it on.
+            coming={
+                one: max(0, (kind.waiting or 0) - self.active[one])
+                for one, kind in work.items()
+                if self.whole
+            },
             kinds=kinds,
             unread=FilesToRead(
                 by_kind={} if self.unread is None else {"image": self.unread},
@@ -371,9 +406,28 @@ class _State:
                 row.waiting,
                 False,
                 row.reason,
+                row.record.left.queued,
+                _range_of(row.record.ends),
             )
             for key, row in answer.items()
             if row.waiting > 0
+        ]
+
+    def _lines(self) -> list[LiveWork]:
+        """The carrier's tasks as the queue groups them, where the replay names their products."""
+        return [
+            LiveWork(
+                type=carrier,
+                pressed=False,
+                products=tuple(NAMED[one] for one in CARRIED[carrier]),
+                again=False,
+                count=self.active[carrier],
+                since=0,
+                running=self.running[carrier],
+                named=False,
+            )
+            for carrier in CARRIED
+            if self.named and self.active[carrier]
         ]
 
     def _carried(self, work: dict[str, KindOfWork], kinds: dict[str, dict[str, float]]) -> None:

@@ -15960,6 +15960,7 @@ export interface components {
              * @description Why it cannot run, in the feature's own words, or null. A family whose answer could not be read is `ready` with no problem: not known is not the same as broken.
              */
             problem: string | null;
+            queued_ends: components["schemas"]["Ends"] | null;
             /**
              * Quick Seconds
              * @description The quick end of the estimate: what is left, priced at the first quarter of what an item has been costing, divided by the workers this family can occupy. Null when the sample cannot say: fewer than twenty items, or none since the settings changed.

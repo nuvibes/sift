@@ -13,7 +13,7 @@ from sift.kernel.jobs import (
     Ending,
     JobState,
 )
-from sift.kernel.jobs.task_state import Doing, Held, NoEnd, TaskRecord
+from sift.kernel.jobs.task_state import Doing, Ends, Held, NoEnd, TaskRecord
 from sift.kernel.jobs.task_state import Later as Later
 from sift.kernel.jobs.task_state import NamedFolder as NamedFolder
 from sift.kernel.wire import HistoryDetail, HistoryPiece, MayQuoteAPath, Wire
@@ -260,6 +260,8 @@ class FamilyOfWork(Wire):
     )
     held: Held | None = None
     no_end: NoEnd | None = None
+    #: The range of the files with a task now, where others are still coming.
+    queued_ends: Ends | None = None
     outstanding: int = Field(
         default=0,
         description="Jobs of this family's own kinds still queued or running, PLUS every task of a "

@@ -845,15 +845,21 @@ def test_a_pass_says_calculating_until_its_cost_a_task_has_settled(
         Family.GENERATE: pooled.Priced(50.0, False, work=600.0, files=300),
         Family.IDENTIFY: pooled.Priced(None, False, work=1800.0, files=100),
     }
-    assert pooled._settled(rows, figs, 1000.0) == set()
-    assert pooled._settled(rows, figs, 1119.0) == set()
-    assert pooled._settled(rows, figs, 1120.0) == {Family.GENERATE}
+    book: Any = SimpleNamespace(run=None)
+    book.open_run = lambda _family: book.run
+    assert pooled._settled(rows, figs, 1000.0, book) == set()
+    assert pooled._settled(rows, figs, 1119.0, book) == set()
+    assert pooled._settled(rows, figs, 1120.0, book) == {Family.GENERATE}
     # Identify, priced while it waits its turn, starts no clock until its tasks run.
     figs[Family.IDENTIFY] = pooled.Priced(90.0, False, work=1800.0, files=100)
-    assert pooled._settled(rows, figs, 1150.0) == {Family.GENERATE}
-    assert pooled._settled(rows, figs, 1300.0) == {Family.GENERATE}
+    assert pooled._settled(rows, figs, 1150.0, book) == {Family.GENERATE}
+    assert pooled._settled(rows, figs, 1300.0, book) == {Family.GENERATE}
     rows[Family.GENERATE] = rows[Family.GENERATE].model_copy(update={"outstanding": 0})
-    assert pooled._settled(rows, figs, 1200.0) == set()
+    # Its queue empty between two files of its run, the clock goes on; it stops with the run.
+    book.run = SimpleNamespace(stopped=False)
+    assert pooled._settled(rows, figs, 1200.0, book) == {Family.GENERATE}
+    book.run = None
+    assert pooled._settled(rows, figs, 1200.0, book) == set()
     figs[Family.IDENTIFY] = pooled.Priced(None, False, work=1800.0, files=100)
     minute = time.monotonic() // 60 - 2
     found = time_left.Throughput()

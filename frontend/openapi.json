@@ -8131,6 +8131,16 @@
             "description": "Why it cannot run, in the feature's own words, or null. A family whose answer could not be read is `ready` with no problem: not known is not the same as broken.",
             "title": "Problem"
           },
+          "queued_ends": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ends"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "quick_seconds": {
             "anyOf": [
               {
@@ -8267,6 +8277,7 @@
           "record",
           "held",
           "no_end",
+          "queued_ends",
           "outstanding",
           "waiting",
           "waiting_files",

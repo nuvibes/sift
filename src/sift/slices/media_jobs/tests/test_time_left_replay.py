@@ -4,6 +4,7 @@ against when its work really ended: in its words, within a minute, by third of i
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Any
 
 import pytest
@@ -103,7 +104,8 @@ RANGED = {
         "generate": (77, 3.0),
         "fingerprint": (63, 3.0),
         "identify": (70, 3.0),
-        "semantic": (88, 3.0),
+        # Of 56 minutes with a time, where 49 had one before its queue's empty moments kept it.
+        "semantic": (85, 3.0),
     },
     "identify-press-local.csv.gz": {"identify": (100, 5.0)},
 }
@@ -348,3 +350,81 @@ async def test_a_walk_settling_unchanged_archives_says_its_time_by_its_falling_c
         for at, quick, slow in windows
     )
     assert held == len(windows)
+
+
+async def test_smart_search_ends_with_the_identify_tasks_that_describe_its_files(
+    temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An imported file is described by its one Identify task, so no describing ends by itself to
+    price the rest from: Smart Search had no time in any minute of such a run."""
+    monkeypatch.setitem(
+        replay.CARRIED, "identify_file", ("face_scan", "watermark_read", "semantic_describe")
+    )
+    record = replay.load("identify-press-local.csv.gz")
+    said = await replay.replay(record, temp_db, workers=23, named=True)
+    times = {
+        family: [(one.at, one.quick, one.slow) for one in said if one.family == family]
+        for family in ("identify", "semantic")
+    }
+    assert times["semantic"] == times["identify"]
+    assert sum(quick is not None for _at, quick, _slow in times["semantic"]) == 48
+    assert replay.marked(record, said)["identify"] == _mark(10, 80, 80, 80, 20, 0, 0)
+
+
+#: A file is found, read and its picture made every so many seconds, none known of before.
+APART, FILES = 40.0, 45
+
+
+def _a_file_at_a_time() -> replay.Recording:
+    jobs = []
+    for n in range(FILES):
+        at = APART * n
+        jobs.append(replay.Job("probe", "image", at, at, at + 6, True, 1_000_000, at))
+        jobs.append(replay.Job("thumbnail", "image", at + 6, at + 6, at + 20, True, None, at))
+    return replay.Recording(jobs, [])
+
+
+async def test_a_pass_fed_a_file_at_a_time_keeps_its_time_between_them(temp_db: Database) -> None:
+    """Its queue is empty between two files of an import: each time, the range was let go and two
+    minutes of Calculating began again, so it never said one."""
+    said = await replay.replay(_a_file_at_a_time(), temp_db, workers=12)
+    shown = [one.quick is not None for one in said if one.family == "generate"]
+    assert sum(a != b for a, b in pairwise(shown)) == 1, "a time once shown stays"
+    assert sum(shown) / len(shown) > SHOWN
+
+
+#: The share of the minutes with a file left that say a time.
+SHOWN = 0.7
+
+
+async def test_the_files_with_a_task_have_a_time_of_their_own(temp_db: Database) -> None:
+    """Of an import, the time beside the few files queued is theirs, not the whole read's."""
+    record = replay.load("import-share-medium.csv.gz")
+    said = await replay.replay(record, temp_db, workers=8, pool_bound=lambda at: at < 60)
+    # As often as the whole pass's range does, which on this import ends minutes later.
+    assert _queued_scored(record, said, "generate") == (17, 21)
+
+
+def _queued_scored(
+    record: replay.Recording, said: list[replay.Said], family: str
+) -> tuple[int, int]:
+    """Of the minutes with a range for the files with a task now, how many held their end."""
+    types = {one for one, whose in replay.FAMILIES.items() if whose.value == family}
+    held = both = 0
+    for one in replay._per_minute(said):
+        if one.family != family or one.queued_ends is None or not one.queued:
+            continue
+        ends = [
+            job.ended
+            for job in record.jobs
+            if job.type in types
+            and (job.queued is None or job.queued <= one.at)
+            and job.ended is not None
+            and job.ended > one.at
+        ]
+        if not ends:
+            continue
+        low, high = time_left.window_of(*one.queued_ends)
+        both += 1
+        held += low - time_left.TOLERANCE <= max(ends) - one.at <= high + time_left.TOLERANCE
+    return held, both
