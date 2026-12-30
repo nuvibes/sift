@@ -8,12 +8,12 @@ import { filesSaid } from '$lib/entity/entity-counts';
 import { Everything, KeptSelection, MOST_UNTICKED } from '$lib/library/kept-selection.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import {
-	ASSET_SOURCE,
 	MOST_SELECTED,
 	readBlock,
 	SERVER_PAGE_CAP,
 	type Grid,
 	type GridItem,
+	type RowSource,
 	type WallQuery
 } from './grid.svelte';
 
@@ -28,6 +28,15 @@ export function filesAskedFor(query: WallQuery): string {
 			.filter(([name, value]) => !ORDER_ONLY.has(name) && !(name === 'meaning' && value === '0'))
 			.sort(([one], [other]) => one.localeCompare(other))
 	);
+}
+
+/** A wall's question as one of the library's files: with what makes the list the wall is of. A
+ * filter of the same name stays, and both hold. */
+function asOfFiles(query: WallQuery, source: RowSource): WallQuery {
+	const asked: Record<string, string | readonly string[]> = { ...query };
+	for (const [name, value] of Object.entries(source.kept ?? {}))
+		asked[name] = [...[query[name] ?? []].flat(), value];
+	return asked;
 }
 
 interface WallFacts {
@@ -75,11 +84,7 @@ export class WallPicks extends Selection {
 		if (whole === null)
 			return {
 				onselectall: () => this.pickRows(),
-				/* The server keeps the selection of a wall of files alone: a Loop is not one. */
-				onselecteverything:
-					this.#wall.grid.source.path === ASSET_SOURCE.path
-						? () => this.pickEverything()
-						: undefined
+				onselecteverything: this.#wall.grid.source.kept ? () => this.pickEverything() : undefined
 			};
 		return {
 			listing: whole.kept.state === 'listing',
@@ -144,7 +149,7 @@ export class WallPicks extends Selection {
 		const { total, totalBytes } = grid;
 		let kept: KeptSelection;
 		try {
-			kept = await KeptSelection.make(asked, wall);
+			kept = await KeptSelection.make(asOfFiles(asked, grid.source), wall);
 		} catch (failure) {
 			toasts.show(said(failure) ?? "Sift couldn't select the files. Try again.", {
 				tone: 'error',

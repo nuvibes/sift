@@ -19,6 +19,7 @@ from sift.slices.collections.tests.conftest import (
     read,
     share,
     sign_in,
+    write,
 )
 from sift.testing.whole_selection import carry_out_a_page, press_on_selection, select_everything
 
@@ -52,6 +53,25 @@ def test_everything_goes_in_and_comes_out_again(client: TestClient, library: Lib
         (made,),
     )
     assert lines == [{"verb": "linked", "touched": 3}, {"verb": "unlinked", "touched": 3}]
+
+
+def test_a_collections_own_wall_is_selected_by_its_id_and_never_by_its_name(
+    client: TestClient, library: Library
+) -> None:
+    sign_in(client)
+    made, other = make_collection(client, "dunes"), make_collection(client, "reeds")
+    write(db_path(client), [("UPDATE collections SET name = 'dunes' WHERE id = ?", (other,))])
+    edit_items(client, made, [library.first, library.second])
+    edit_items(client, other, [library.third])
+    tag = client.post("/api/tags", json={"name": "low sun"}).json()["id"]
+
+    selected = client.post("/api/selections", params={"collections": made}).json()
+    assert selected["files"] == client.get(f"/api/collections/{made}/items").json()["total"] == 2
+    put = press_on_selection(client, "/api/assets/tags", selected["id"], tag_ids=[tag], add=True)
+
+    assert put == "Added the tag low sun to 2 files."
+    tagged = client.get("/api/assets", params={"tags": tag}).json()["items"]
+    assert {one["id"] for one in tagged} == {library.first, library.second}
 
 
 def test_one_deleted_meanwhile_ends_the_task_in_its_own_words(

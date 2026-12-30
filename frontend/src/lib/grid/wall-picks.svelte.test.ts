@@ -3,6 +3,7 @@
  * what is asked of the server.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { contentsSource } from '$lib/library/collections.svelte';
 import { MOST_UNTICKED } from '$lib/library/kept-selection.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { Grid, LOOP_SOURCE, type GridItem, type RowSource, type WallQuery } from './grid.svelte';
@@ -52,6 +53,18 @@ function picks(source?: RowSource): WallPicks {
 	});
 	return made;
 }
+
+it('selects a Collection\u2019s own files by its id, with the wall\u2019s filters still holding', async () => {
+	query = { q: 'low', collections: ['reeds'] };
+	const all = picks(contentsSource('c1'));
+	expect(all.bar.onselecteverything).toBeDefined();
+	await all.pickEverything();
+	expect(vi.mocked(api.post).mock.calls.at(-1)).toEqual([
+		'/selections',
+		{ query: { q: 'low', collections: ['reeds', 'c1'], wall: '/browse' } }
+	]);
+	expect(all.count).toBe(server.files);
+});
 
 async function everything(): Promise<WallPicks> {
 	const all = picks();

@@ -251,6 +251,9 @@ export interface RowSource {
 	 * What an order is CALLED on this wall, where the file wall's word would name the wrong thing.
 	 */
 	says?: Readonly<Record<string, string>>;
+	/** What a selection of everything in it is asked with beside the wall's own query, in the words
+	 * `/assets` takes; absent for a list the server keeps no selection of. */
+	kept?: Readonly<Record<string, string>>;
 	/** Whether the query language reaches this list, or a sentence saying why not. */
 	filterable: true | string;
 	/**
@@ -287,6 +290,7 @@ export const LOOP_SOURCE: RowSource = {
 export const ASSET_SOURCE: RowSource = {
 	path: '/assets',
 	anchored: true,
+	kept: {},
 	sorts: null,
 	filterable: true
 };

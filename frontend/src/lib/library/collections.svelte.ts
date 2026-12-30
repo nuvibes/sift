@@ -35,9 +35,15 @@ export function contentsAsked(url: ReadonlyURL): Record<string, string[]> {
 export type CollectionContents = components['schemas']['CollectionContents'];
 
 /** A collection's files as a wall of files pages them, in every order Browse offers; the route
- *  takes no `from` or `after`. */
+ *  takes no `from` or `after`. By its id among the filters, as two Collections may share a name. */
 export function contentsSource(id: string): RowSource {
-	return { path: `/collections/${id}/items`, anchored: false, sorts: null, filterable: true };
+	return {
+		path: `/collections/${id}/items`,
+		anchored: false,
+		kept: { collections: id },
+		sorts: null,
+		filterable: true
+	};
 }
 
 /* How many Collections one page of the wall holds. */
