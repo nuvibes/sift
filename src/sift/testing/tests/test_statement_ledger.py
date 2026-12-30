@@ -192,6 +192,21 @@ def test_a_walks_statements_are_planned_on_one_connection(
     assert len(opened) == 1
 
 
+def test_a_delete_is_planned_with_the_tables_that_point_at_its_rows(tmp_path: Path) -> None:
+    """The application's connections keep foreign keys, so a delete reads a table that points at
+    its rows, whole where no index leads by it; and a pragma the walk ran changes no other plan."""
+    path = tmp_path / "plan.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.executescript(
+        "CREATE TABLE assets (id TEXT PRIMARY KEY);"
+        "CREATE TABLE song_files (id TEXT, origin TEXT REFERENCES assets(id) ON DELETE SET NULL);"
+    )
+    connection.close()
+    gone = ("DELETE FROM assets WHERE id = ?", ("x",))
+    asked = [gone, ("PRAGMA foreign_keys=OFF", ()), gone]
+    assert statement_plans.walked_by(path, asked) == [["song_files"], [], ["song_files"]]
+
+
 @pytest.fixture(scope="module")
 def temp(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Where the walk makes its folder, as the ledger's script has it make one."""

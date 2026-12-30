@@ -71,17 +71,22 @@ def scanned(plan: list[str], sql: str, walked_from: set[str]) -> list[str]:
 @contextmanager
 def _planning(db_path: Path) -> Iterator[sqlite3.Connection]:
     """A read-only connection to explain statements on. Opening one parses the whole schema, so a
-    walk explains all of its statements on the same one."""
+    walk explains all of its statements on the same one. With foreign keys on, as the application
+    has them: a delete then reads every table that points at its rows."""
     connection = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
     try:
         connection.execute("PRAGMA trusted_schema=OFF")
+        connection.execute("PRAGMA foreign_keys=ON")
         yield connection
     finally:
         connection.close()
 
 
 def _explained(connection: sqlite3.Connection, asked: str, sql: str, params: Any) -> list[Any]:
-    """What `asked` (one form of EXPLAIN) says of a statement with the values it bound."""
+    """What `asked` (one form of EXPLAIN) says of a statement with the values it bound. Nothing of
+    a pragma: explaining one that sets a flag sets it, for every statement after."""
+    if sql.lstrip()[:6].upper() == "PRAGMA":
+        return []
     try:
         return connection.execute(
             asked + sql,  # nosemgrep: sift-no-string-built-sql

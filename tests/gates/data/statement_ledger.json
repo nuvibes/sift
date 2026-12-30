@@ -340,7 +340,10 @@
     "20000": 100672,
     "80000": 135248
    },
-   "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: the file's own delete, with the triggers that keep the counts"
+   "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: the file's own delete, with the triggers that keep the counts; and nothing indexes the file a song was carried over from, so each deleted file reads song_files whole: a debt, not a decision",
+   "scans": [
+    "song_files"
+   ]
   },
   "delete:assets_fts#e8242a0c": {
    "stage": "db.write",
