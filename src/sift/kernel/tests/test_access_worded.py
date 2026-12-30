@@ -365,6 +365,16 @@ async def test_a_face_match_is_said_as_the_one_face_sentence(
         " VALUES (?, ?, 1, 'image', ?, ?)",
         (FILE, f"digest-{FILE}", AT, "clip.png"),
     )
+    # A file with no place left is told of as a deleted one is, with no link.
+    await library.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r1', 'r1', '/r1', ?)",
+        (AT,),
+    )
+    await library.execute(
+        "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename,"
+        " first_seen_at, last_seen_at) VALUES ('l1', ?, 'r1', 'clip.png', 'clip.png', ?, ?)",
+        (FILE, AT, AT),
+    )
     receipt = await decide(
         library,
         "01HX0000000000000000000491",

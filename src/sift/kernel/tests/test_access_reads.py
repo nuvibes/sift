@@ -148,6 +148,8 @@ VIEWERLESS_ENTRY_POINTS = {
     "revoke": "the same write in the other direction",
     "forget_object": "drops every grant naming an object being deleted; no reader, no subject",
     "forget_items": "the same drop for the files a delete over a selection ended, in one write",
+    "keep_what_folders_held": "writes down whose Hidden held the files of folders about to go, for"
+    " every user at once; it answers nothing",
     "grants_on": "what was written on one object, read by the controls that change it",
     # Groups of guests: every route that reaches these is admin-only, and a grant is not personal.
     "guest_groups": "every group with its counts, read by the admin's Users pane",
