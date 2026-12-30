@@ -34,6 +34,8 @@ function job(over: Partial<Job> = {}): Job {
 	return {
 		id: `job-${sequence}`,
 		parent_id: null,
+		ending: null,
+		later: null,
 		// Where in the queue, for a job that is waiting; the server sends null once it has begun.
 		position: null,
 		type: 'download',
@@ -195,6 +197,7 @@ function kind(over: Partial<Work> = {}): Work {
 	return {
 		done: 0,
 		outstanding: 0,
+		later: 0,
 		failed: 0,
 		waiting: null,
 		left_units: 0,
@@ -264,6 +267,7 @@ function page(
 						reason: null,
 						parts: [],
 						task: null,
+						later: null,
 						time_unknown: null,
 						pace: null,
 						for_task: null,
@@ -1181,6 +1185,7 @@ describe('the housekeeping', () => {
 		last_job: null,
 		task: null,
 		reason: null,
+		later: null,
 		...over
 	});
 

@@ -6,7 +6,10 @@ import { passes, type JobsPage } from './family';
 type Kind = JobsPage['work'][string];
 
 function kind(over: Partial<Kind>): Kind {
-	return { done: 0, outstanding: 0, failed: 0, waiting: null, left_units: 0, total: null, ...over };
+	return {
+		...{ done: 0, outstanding: 0, later: 0, failed: 0, waiting: null, left_units: 0, total: null },
+		...over
+	};
 }
 
 /** A page with one pass over these kinds, its own two counts not said. */

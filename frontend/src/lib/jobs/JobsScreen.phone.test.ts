@@ -21,6 +21,8 @@ function job(id: string, state: Job['state'], name: string, attempts = 0): Job {
 		type: 'thumbnail',
 		attempts,
 		max_attempts: 3,
+		ending: null,
+		later: null,
 		created_at: 1_700_000_000,
 		updated_at: 1_700_000_000,
 		error: null,

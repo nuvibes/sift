@@ -34,6 +34,8 @@ function job(id: string, more: Partial<Job> = {}): Job {
 		type: 'thumbnail',
 		attempts: 1,
 		max_attempts: 3,
+		ending: null,
+		later: null,
 		created_at: 1_700_000_000,
 		updated_at: 1_700_000_000,
 		error: null,

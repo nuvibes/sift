@@ -26,6 +26,8 @@ function job(id: string, error: string, waits: boolean): Job {
 		type: 'face_starters',
 		attempts: 0,
 		max_attempts: 3,
+		ending: null,
+		later: null,
 		created_at: 1_700_000_000,
 		updated_at: 1_700_000_000,
 		error,
