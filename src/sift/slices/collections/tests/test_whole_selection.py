@@ -12,6 +12,8 @@ from sift.kernel.selections import store
 from sift.slices.collections.tests.conftest import (
     Library,
     db_path,
+    edit_items,
+    grant_on_collection,
     item_ids,
     make_collection,
     read,
@@ -72,8 +74,11 @@ def test_a_guest_fills_only_their_own_with_only_what_they_may_see(
 ) -> None:
     sign_in(client)
     admins = make_collection(client, "theirs")
+    edit_items(client, admins, [library.first])
     guest = sign_in(client, "guest")
     share(client, library.first, guest)
+    # Shown to them, which is not theirs to change.
+    grant_on_collection(client, admins, guest)
     made = make_collection(client, "mine")
     selected = select_everything(client)
 

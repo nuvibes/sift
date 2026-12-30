@@ -5,6 +5,7 @@ place of ids, with the same checks, the same stop and the same words."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -134,6 +135,7 @@ async def test_a_stop_hands_the_selection_back_and_never_its_files(
     managed: Library,
     content_store: ContentStore,
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     ids = await _many(content_store, managed, 40)
     kept = await _selected(selections, admin, 40)
@@ -157,7 +159,9 @@ async def test_a_stop_hands_the_selection_back_and_never_its_files(
     half = await job_queue.get(context.job.id)
     assert half is not None and "asset_ids" not in half.payload
     assert len(await deleter.gone_of(ids)) == half.payload["removed"] == PAGE_FILES - 1
-    again = JobContext(job=half, worker_id="worker", queue=job_queue, capabilities=capabilities)
+    # The row alone carries what stayed, as the task's own folder may be cleared with the cache.
+    elsewhere = replace(capabilities, workspaces=Workspaces(tmp_path / "elsewhere"))
+    again = JobContext(job=half, worker_id="worker", queue=job_queue, capabilities=elsewhere)
     with pytest.raises(JobFailedPermanently):
         await task.delete_files(again, deleter=deleter, access=access, whole=lambda: selections)
 
