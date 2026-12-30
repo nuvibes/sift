@@ -16,6 +16,9 @@ from pathlib import Path
 
 import pytest
 
+from sift.slices.browse.wall_question import NAMED
+from sift.slices.loops.router import OWN as LOOPS_OWN
+from sift.slices.search.filter_parse import BESIDE_FILTERS, FILTER_NAMES
 from sift.slices.search.filters import ALIASES, Field
 
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
@@ -153,6 +156,19 @@ def test_every_query_parameter_a_test_sends_is_one_its_route_reads() -> None:
         "silence, so the request is answered over the WHOLE population and the test passes\n"
         "having proved nothing about the filtering it names.\n\n  " + "\n  ".join(discarded) + "\n"
     )
+
+
+def test_the_filter_engine_knows_every_parameter_of_the_reads_that_hand_it_their_address() -> None:
+    """It refuses a name it does not know, so a parameter declared here and missing there would
+    empty a wall; one it knows that no route declares would be dropped in silence again."""
+    declared = declared_parameters(json.loads(SCHEMA.read_text(encoding="utf-8")))
+    own = {"/api/loops": LOOPS_OWN, "/api/selections": {NAMED}}
+    reads = [("GET", one) for one in sorted(_QUERY_LANGUAGE)] + [("POST", "/api/selections")]
+    beside: set[str] = set()
+    for read in reads:
+        beside |= declared[read] - own.get(read[1], set()) - FILTER_NAMES
+
+    assert beside == BESIDE_FILTERS
 
 
 # --- the check can fail ------------------------------------------------------------------------

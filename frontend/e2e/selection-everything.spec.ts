@@ -26,7 +26,7 @@ test('a task acts on every file that matches, less the one unticked', async ({ p
 		const { folders } = (await tree.json()) as { folders: { id: string; parent_id: unknown }[] };
 		const top = folders.find((one) => one.parent_id === null)!.id;
 		const held = async () => {
-			const answer = await page.request.get(`/api/assets?folders=${top}&limit=200`);
+			const answer = await page.request.get(`/api/assets?in=${top}&limit=200`);
 			return ((await answer.json()) as { items: Held[] }).items;
 		};
 		await page.route('**/api/assets?*', (route) =>

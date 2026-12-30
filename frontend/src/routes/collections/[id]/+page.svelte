@@ -607,7 +607,7 @@
 <PickPicture
 	bind:open={pickingPicture}
 	name={collection?.name ?? 'this Collection'}
-	query={{ collection: id }}
+	query={{ collections: id }}
 	current={collection?.cover_asset_id ?? null}
 	onpick={makeCover}
 	onupload={uploadCover}

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
-from typing import Any, Self
+from typing import Any, Final, Self
 
 from starlette.datastructures import QueryParams
 
@@ -14,6 +14,10 @@ from sift.kernel.seams import FilterEngine, Narrowed
 
 #: More rows than any page asks for: a search by meaning is followed as far down as a wall goes.
 EVERY_ROW = 1_000_000_000
+
+
+#: The one parameter of a selection's own address: which wall it is of, for keeping one a wall.
+NAMED: Final = "wall"
 
 
 def to_username(asset_filter: AssetFilter, username: str | None) -> AssetFilter:
@@ -65,7 +69,7 @@ class WallQuestion:
         _, asset_filter = await narrowed(
             engine,
             viewer,
-            QueryParams(self.query),
+            QueryParams([one for one in QueryParams(self.query).multi_items() if one[0] != NAMED]),
             by_meaning=self.by_meaning,
             username=self.username,
             need=EVERY_ROW,

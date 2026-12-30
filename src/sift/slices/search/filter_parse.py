@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Final
 
 from sift.kernel.access import (
     MEDIA_TYPES,
@@ -507,6 +508,50 @@ def _own(raw: Mapping[str, str], listed: list[tuple[Field, Node]]) -> int:
     return int(any(name is found and isinstance(one, Term | Presence) for name, one in listed))
 
 
+#: What the reads that take filters take beside them: which page, in what order, of which wall. A
+#: gate holds this to what those routes declare; a route with others of its own takes them out first.
+BESIDE_FILTERS: Final = frozenset(
+    {
+        "after",
+        "among",
+        "avoiding",
+        "counted",
+        "facet",
+        "from",
+        "hidden",
+        "limit",
+        "match",
+        "meaning",
+        "near",
+        "offset",
+        "photo_set",
+        "pinned_first",
+        "seed",
+        "shuffle_width",
+        "sort",
+        "username",
+    }
+)
+
+#: Every name that is a filter or belongs to one.
+FILTER_NAMES: Final = frozenset(
+    {"q", DEPTH, OWN, SCREEN_MEDIA, *FILING_PARAMETERS, *ALIASES, *(field.value for field in Field)}
+)
+
+
+def _no_filters(raw: Mapping[str, str]) -> tuple[Problem, ...]:
+    """The parameters nothing reads. One of them was meant as a filter, `folders` for `in`, and
+    left out in silence it would answer with the whole library."""
+    return tuple(
+        Problem(field=name, value=value, reason="Sift has no filter with that name")
+        for name in dict.fromkeys(raw)
+        if name not in FILTER_NAMES and name not in BESIDE_FILTERS
+        # An empty one is a control somebody cleared, as everywhere here.
+        for value in dict.fromkeys(_given(raw, name))
+        if value.strip()
+    )
+
+
 def parse_modal(raw: Mapping[str, str]) -> Query:
     """The point-and-click front-end: named parameters using the token field names."""
     try:
@@ -516,6 +561,8 @@ def parse_modal(raw: Mapping[str, str]) -> Query:
 
 
 def _parameters(raw: Mapping[str, str]) -> Query:
+    if unknown := _no_filters(raw):
+        return Query(where=IMPOSSIBLE, unread=unknown)
     parts: list[tuple[Field, Node]] = []
     for name in Field:
         spellings = [name.value, *(old for old, field in ALIASES.items() if field is name)]

@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Final
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from starlette.datastructures import QueryParams
 
 from sift.kernel import wiring
 from sift.kernel.access import (
@@ -122,6 +123,16 @@ async def _require_mine(access: Repository, viewer: Viewer, loop_id: str) -> Loo
     return loop
 
 
+#: This wall's own parameters, which the query language does not have.
+OWN: Final = frozenset({"asset_id", "called", "collection", "person", "site", "tag"})
+
+
+def _filters(request: Request) -> QueryParams:
+    """What the address asks of the query language."""
+    asked = request.query_params.multi_items()
+    return QueryParams([(name, value) for name, value in asked if name not in OWN])
+
+
 async def _narrowing(
     request: Request,
     engine: FilterEngine,
@@ -132,7 +143,7 @@ async def _narrowing(
     collection: str | None,
 ) -> AssetFilter:
     """Which files this wall's marks may be cut from: the related filter and the viewer's filter."""
-    asked = await engine.constrain(viewer, request.query_params)
+    asked = await engine.constrain(viewer, _filters(request))
     related = related_filter(person=person, site=site, collection=collection)
     return asked if related is NO_FILTER else asked.also(related.where)
 
@@ -191,7 +202,7 @@ async def list_loops(
         total=page.total,
         limit=limit,
         offset=offset,
-        problems=filter_problems(engine.problems(request.query_params)),
+        problems=filter_problems(engine.problems(_filters(request))),
     )
 
 

@@ -848,6 +848,23 @@ def test_a_value_the_parser_cannot_read_empties_the_page_rather_than_filling_it(
     assert found(client, q="type:video")[1] == 3
 
 
+@pytest.mark.parametrize("name", ["folders", "tag", "Tags"])
+def test_a_parameter_that_is_no_filter_empties_the_page_and_is_named(
+    client: TestClient, world: World, name: str
+) -> None:
+    """Left out in silence, a misspelled filter answered with the whole library."""
+    sign_in(client, "admin")
+    said = "Sift has no filter with that name"
+
+    for read, asked in (("/api/assets", {}), ("/api/assets/facets", {"facet": "media"})):
+        body = client.get(read, params={**asked, name: "beach"}).json()
+        assert body.get("total", 0) == 0 and not body.get("values")
+        assert [(one["field"], one["reason"]) for one in body["problems"]] == [(name, said)]
+    assert client.post("/api/selections", params={name: "beach"}).status_code == 409
+    # One left empty is a control somebody cleared.
+    assert client.get("/api/assets", params={name: ""}).json()["total"] > 0
+
+
 def test_a_query_with_more_terms_than_the_cap_is_answered_rather_than_obeyed(
     client: TestClient, world: World
 ) -> None:
