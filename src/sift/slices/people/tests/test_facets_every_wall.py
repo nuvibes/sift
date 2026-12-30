@@ -4,7 +4,6 @@ viewer's own; a person's Usernames; and the Nationality column searched by the c
 
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
 from sift.slices.people.tests.conftest import (
@@ -28,6 +27,7 @@ _OWNED = "UPDATE usernames SET person_id = ? WHERE id = ?"
 
 #: Every wall of things, by the path of its counts.
 WALLS = ("people", "sites", "tags", "collections", "photo-sets", "songs")
+_OWN = ("rating", "fav")
 
 
 def _facets(client: TestClient, noun: str, facet: str, **params: object) -> list[tuple[str, int]]:
@@ -36,14 +36,13 @@ def _facets(client: TestClient, noun: str, facet: str, **params: object) -> list
     return [(one["value"], one["count"]) for one in response.json()["values"]]
 
 
-@pytest.mark.parametrize("noun", WALLS)
-@pytest.mark.parametrize("facet", ["rating", "fav"])
 def test_every_wall_of_things_counts_the_viewers_own_rating_and_favorites(
-    client: TestClient, noun: str, facet: str
+    client: TestClient,
 ) -> None:
     """Each wall answers both columns; an empty library has nothing in either."""
     sign_in(client)
-    assert _facets(client, noun, facet) == []
+    answers = {(noun, facet): _facets(client, noun, facet) for noun in WALLS for facet in _OWN}
+    assert {asked: got for asked, got in answers.items() if got} == {}
 
 
 def test_rating_and_favorites_are_the_viewers_own(client: TestClient, library: Library) -> None:

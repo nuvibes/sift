@@ -50,16 +50,14 @@ def _noon(day: str) -> int:
     return (start + end) // 2
 
 
-@pytest.mark.parametrize("noun", WALLS)
-def test_every_wall_of_things_narrows_by_added_and_never_counts_it(
-    client: TestClient, noun: str
-) -> None:
+def test_every_wall_of_things_narrows_by_added_and_never_counts_it(client: TestClient) -> None:
     """Each wall and its counts take the span; asked as a column of its own it is refused."""
     sign_in(client)
-    assert _ids(client, noun, added="2020-01-01..2020-01-31") == []
-    assert _facets(client, f"{noun}", "rating", added="2020-01-01..") == []
-    refused = client.get(f"/api/{noun}/facets", params={"facet": "added"})
-    assert refused.status_code == 422, refused.text
+    for noun in WALLS:
+        assert _ids(client, noun, added="2020-01-01..2020-01-31") == [], noun
+        assert _facets(client, noun, "rating", added="2020-01-01..") == [], noun
+        refused = client.get(f"/api/{noun}/facets", params={"facet": "added"})
+        assert refused.status_code == 422, (noun, refused.text)
 
 
 def test_added_is_a_span_of_days_on_the_servers_clock(client: TestClient, library: Library) -> None:
