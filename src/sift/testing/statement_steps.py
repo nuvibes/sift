@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
+from sift.kernel.access.folders_gone import keep_held
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.file_gone import let_walks_go
@@ -68,6 +69,7 @@ async def a_weighed_run(app: Any, during: During) -> None:
 LEFT_TO_ANOTHER = "job a run leaves its work to the one waiting"
 LET_GO = "job walks let go with their folder"
 NAMED = "faces a name whose person is hidden"
+GONE = "job a folder's row goes"
 _HELD_TYPE = "ledger_held"
 
 
@@ -89,5 +91,7 @@ async def what_no_ask_reaches(
         assert await queue.get(held) is None, "the held run was not left to the one waiting"
     with during(LET_GO):
         assert await let_walks_go(database) == 1, "one walk's folder has gone"
+    with during(GONE):
+        await keep_held(database, [lib.folder])
     with during(NAMED):
         await PeopleStore(database, data_dir=data_dir).people_of_a_name("Fixture person")

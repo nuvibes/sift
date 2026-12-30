@@ -542,7 +542,22 @@ def presses(lib: FixtureLibrary) -> list[Ask]:
             "/api/sharing/selection/revoke",
             {"things": [{"object_type": "item", "object_id": file} for file in files[:3]],
              "subject_user_id": lib.guests[1], "effect": "share"}),
+        *(Ask("admin", f"PUT /api/{kind}/{{id}}/vault", "PUT", f"/api/{kind}/{one}/vault",
+              {"vault": hidden})
+          for kind, one in _hidden_whole(lib) for hidden in (True, False)),
+        *(Ask("admin", "PATCH /api/library/roots/{id}", "PATCH", f"/api/library/roots/{lib.root}",
+              {"vault": hidden})
+          for hidden in (True, False)),
     ]  # fmt: skip
+
+
+def _hidden_whole(lib: FixtureLibrary) -> tuple[tuple[str, str], ...]:
+    """One of each kind of thing a person hides with every file it reaches."""
+    return (
+        ("folders", lib.folder), ("tags", lib.tag),
+        ("people", lib.person), ("collections", lib.collection), ("sites", lib.site),
+        ("photo-sets", lib.photo_set), ("songs", lib.song),
+    )  # fmt: skip
 
 
 @contextmanager
@@ -562,6 +577,8 @@ async def _settled(db_path: Path) -> None:
     await database.connect()
     try:
         await database.initialize_schema()
+        while await visibility_refill.next_page(database, visibility_refill.Paced.largest()):
+            pass
     finally:
         await database.close()
 
