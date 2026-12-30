@@ -113,6 +113,22 @@ class DamageWatch:
             raise LibraryDamaged(REFUSAL)
 
 
+@dataclass(frozen=True)
+class CheckProgress:
+    """How far a check is: the bytes of the file it has read at the least, of how many in use, and
+    the seconds left at the pace so far, or None before there is a pace to go by."""
+
+    read: int
+    whole: int
+    seconds_left: float | None
+
+
+#: Steps between two looks at a check's progress: a page of a table or an index is one step.
+_CHECK_LOOK_STEPS = 10_000
+#: A pace is not told from less than this.
+_PACE_AFTER_SECONDS = 10.0
+
+
 class QuickCheck:
     """`PRAGMA quick_check` on a read-only connection of its own, interruptible from another
     thread: it reads the whole file, seconds on a large library."""
@@ -121,6 +137,9 @@ class QuickCheck:
         self.path = path
         self._connection: sqlite3.Connection | None = None
         self._stopped = False
+        self._began: float | None = None
+        self._steps = 0
+        self._pages = self._page_bytes = 0
         # Clear while a check holds its connection open.
         self._idle = threading.Event()
         self._idle.set()
@@ -137,14 +156,42 @@ class QuickCheck:
                 if self._stopped:
                     raise sqlite3.OperationalError("interrupted")
                 connection.execute("PRAGMA trusted_schema=OFF")
+                self._page_bytes = int(connection.execute("PRAGMA page_size").fetchone()[0])
+                whole = int(connection.execute("PRAGMA page_count").fetchone()[0])
+                # An empty page is not read.
+                self._pages = whole - int(connection.execute("PRAGMA freelist_count").fetchone()[0])
+                self._steps, self._began = 0, time.monotonic()
+                connection.set_progress_handler(self._stepped, _CHECK_LOOK_STEPS)
                 rows = connection.execute(_QUICK_CHECK).fetchall()
             finally:
-                self._connection = None
+                self._connection = self._began = None
                 connection.close()
         finally:
             self._idle.set()
         found = [str(row[0]) for row in rows]
         return [] if found == ["ok"] else found
+
+    def _stepped(self) -> None:
+        self._steps += _CHECK_LOOK_STEPS
+
+    def progress(self) -> CheckProgress | None:
+        """How far the check in flight is, or None with none in flight.
+
+        SQLite takes a step for each page of a table or an index. The pages a long value runs on to
+        are read without one, so this runs behind, never ahead, and the time left errs long. Then it
+        compares each table with its indexes, whose length is not known ahead: that reads as all
+        read."""
+        began = self._began
+        if began is None or not self._pages:
+            return None
+        read = min(self._steps, self._pages)
+        took = time.monotonic() - began
+        paced = 0 < read < self._pages and took >= _PACE_AFTER_SECONDS
+        return CheckProgress(
+            read=read * self._page_bytes,
+            whole=self._pages * self._page_bytes,
+            seconds_left=took / read * (self._pages - read) if paced else None,
+        )
 
     def finished(self, timeout: float) -> bool:
         """Wait for a check in flight to let go of its connection. Blocking."""

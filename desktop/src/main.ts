@@ -900,7 +900,7 @@ async function startBackend(): Promise<void> {
 		shellLink,
 		crashDialog.holding(),
 		/* The start door says the library is being checked for as long as the beats do. */
-		(checking) => tellStart(frame.page, checking ? 'library-check' : 'starting')
+		(check) => tellStart(frame.page, check)
 	);
 	const began = Date.now();
 	try {

@@ -5,6 +5,7 @@ write from then on, and repaired into a fresh file with the damaged one kept."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 import sqlite3
 import time
@@ -23,7 +24,7 @@ from sift.kernel.db import (
     keep_the_log_folded,
     register_schema_initializer,
 )
-from sift.kernel.db_boot import checking_after_update
+from sift.kernel.db_boot import check_after_update_progress, checking_after_update
 from sift.kernel.db_damage import DamageWatch, LibraryDamaged, QuickCheck, is_damage
 from sift.kernel.db_repair_run import RepairRefused, RepairRun
 from sift.kernel.ids import floor_at, new_id
@@ -142,6 +143,61 @@ def test_a_check_stopped_before_it_starts_reads_nothing(tmp_path: Path) -> None:
     check.stop()
     with pytest.raises(sqlite3.OperationalError, match="interrupted"):
         check.run()
+
+
+@pytest.mark.unit
+def test_a_check_says_how_much_of_the_file_it_has_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A step a page while it reads the file, so what it says is a share of the file and only
+    grows; what follows has no length known ahead, and reads as all of it."""
+    sound = tmp_path / "sound.sqlite3"
+    _build(sound)
+    monkeypatch.setattr(db_damage, "_CHECK_LOOK_STEPS", 1)
+    monkeypatch.setattr(db_damage, "_PACE_AFTER_SECONDS", 0.0)
+    seen: list[db_damage.CheckProgress] = []
+
+    class Watched(QuickCheck):
+        def _stepped(self) -> None:
+            super()._stepped()
+            now = self.progress()
+            assert now is not None
+            seen.append(now)
+
+    check = Watched(sound)
+    assert check.progress() is None
+    assert check.run() == []
+    assert check.progress() is None
+
+    pages = sound.stat().st_size // 4096
+    assert {one.whole for one in seen} == {sound.stat().st_size}
+    assert [one.read // 4096 for one in seen[:pages]] == list(range(1, pages + 1))
+    assert all(one.read == one.whole for one in seen[pages:])
+    assert all((one.seconds_left is None) is (one.read == one.whole) for one in seen)
+
+
+@pytest.mark.unit
+def test_an_empty_page_is_not_counted_as_one_to_read(tmp_path: Path) -> None:
+    emptied = tmp_path / "emptied.sqlite3"
+    _build(emptied)
+    with contextlib.closing(sqlite3.connect(emptied)) as connection:
+        connection.execute("CREATE TABLE gone AS SELECT zeroblob(400000) AS long")
+        connection.execute("DROP TABLE gone")
+        connection.commit()
+        [free] = connection.execute("PRAGMA freelist_count").fetchone()
+    assert free > 90
+    seen: list[db_damage.CheckProgress | None] = []
+
+    class Watched(QuickCheck):
+        def _stepped(self) -> None:
+            super()._stepped()
+            seen.append(self.progress())
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(db_damage, "_CHECK_LOOK_STEPS", 1)
+        assert Watched(emptied).run() == []
+
+    assert {one.whole for one in seen if one} == {emptied.stat().st_size - free * 4096}
 
 
 @pytest.mark.unit
@@ -528,6 +584,8 @@ async def test_a_start_with_steps_due_says_it_is_checking_until_the_check_answer
         stepping = asyncio.create_task(database.initialize_schema())
         await until(checking_after_update, "the start said it is checking")
         assert not stepping.done()
+        # Nothing read yet, so nothing to say of how far it is.
+        assert check_after_update_progress() is None
         answered.set()
         await asyncio.wait_for(stepping, timeout=EVENTUALLY_SECONDS)
         assert checking_after_update() is False

@@ -39,21 +39,35 @@ const STARTING = /(?:^|\n)sift\.starting\r?\n/;
  * (`CHECKING_LINE` in sift/main.py). */
 export const CHECKING_LINE = 'sift.checking';
 
-/** Reads the start's beats out of the backend's output and tells whether the library is being
- *  checked. A beat's `CHECKING_LINE` can come in a later piece than its `STARTING_LINE`, so a beat
+/* With how far it is where the backend says: bytes read, bytes in all, seconds left once known. */
+const CHECKING = /^sift\.checking(?: (\d+) (\d+)(?: (\d+))?)?$/;
+
+/** How far the library's check is, each figure where the backend has it. */
+export interface LibraryCheck {
+	read?: number | undefined;
+	whole?: number | undefined;
+	secondsLeft?: number | undefined;
+}
+
+/** Reads the start's beats out of the backend's output and tells how far the library's check is,
+ *  or null while it is not being checked. A beat's `CHECKING_LINE` can come in a later piece than its `STARTING_LINE`, so a beat
  *  without one is known only when the next beat begins. */
-export function beatReader(told: (checking: boolean) => void): (text: string) => void {
+export function beatReader(told: (check: LibraryCheck | null) => void): (text: string) => void {
 	let rest = '';
 	let checked = false;
 	return (text) => {
 		const lines = (rest + text).split(/\r?\n/);
 		rest = (lines.pop() ?? '').slice(-256);
 		for (const line of lines) {
-			if (line === CHECKING_LINE) {
+			const check = CHECKING.exec(line);
+			if (check !== null) {
 				checked = true;
-				told(true);
+				const [read, whole, secondsLeft] = check
+					.slice(1)
+					.map((one) => (one ? Number(one) : undefined));
+				told({ read, whole, secondsLeft });
 			} else if (line === STARTING_LINE) {
-				if (!checked) told(false);
+				if (!checked) told(null);
 				checked = false;
 			}
 		}
@@ -158,8 +172,8 @@ export class Backend {
 		private readonly shellLink: { url: string; token: string } | null = null,
 		/** Face recognition, Smart Search and watermark reading held off for this launch. */
 		private readonly holdOptional = false,
-		/** Told on each beat of a start whether the library is being checked after an update. */
-		private readonly onBeat: (checking: boolean) => void = () => {}
+		/** Told on each beat of a start how far the library's check after an update is, or null. */
+		private readonly onBeat: (check: LibraryCheck | null) => void = () => {}
 	) {}
 
 	/** Start it and do not return until `/health` answers, or until we know it never will. */

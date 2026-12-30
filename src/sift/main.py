@@ -50,7 +50,7 @@ from sift.kernel.db import (
     inspect_database,
     library_database,
 )
-from sift.kernel.db_boot import checking_after_update
+from sift.kernel.db_boot import check_after_update_progress, checking_after_update
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.front_door import Guard
 from sift.kernel.http import is_https
@@ -344,8 +344,17 @@ READY_LINE = "sift.listening"
 STARTING_LINE = "sift.starting"
 STARTING_BEAT_SECONDS = 5.0
 
-#: Said beside it while the library is checked before an update's steps, for the start screen.
+#: Said beside it while the library is checked before an update's steps, for the start screen,
+#: with how far the check is where it says: bytes read, bytes in all, and seconds left once known.
 CHECKING_LINE = "sift.checking"
+
+
+def _checking_line() -> str:
+    progress = check_after_update_progress()
+    if progress is None:
+        return CHECKING_LINE
+    left = "" if progress.seconds_left is None else f" {round(progress.seconds_left)}"
+    return f"{CHECKING_LINE} {progress.read} {progress.whole}{left}"
 
 
 #: A name rather than the test inline, so the type checker keeps both branches.
@@ -390,7 +399,7 @@ def say_when_listening(server: Any, say: Callable[[str], None]) -> None:
             await asyncio.sleep(STARTING_BEAT_SECONDS)
             say(STARTING_LINE)
             if checking_after_update():
-                say(CHECKING_LINE)
+                say(_checking_line())
 
     async def startup_then_say(sockets: Any = None) -> None:
         beat = asyncio.create_task(still_starting(), name="boot.still_starting")

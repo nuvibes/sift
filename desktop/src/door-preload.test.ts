@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { wireDoor, type DoorIpc } from './door-preload';
-import { DOOR_SIGN_IN, DOOR_START, DOOR_STATE, DOOR_WORDS, doorPage } from './door';
+import { checkShown, DOOR_SIGN_IN, DOOR_START, DOOR_STATE, DOOR_WORDS, doorPage } from './door';
 
 /** A field whose value only the person types; any write from the code is counted. */
 class Field {
@@ -29,7 +29,10 @@ class Field {
 	}
 }
 
-function scene({ button: drawn = true, plain = false } = {}) {
+function scene({
+	button: drawn = true,
+	plain = false
+}: { button?: boolean; plain?: boolean | 'older' } = {}) {
 	const username = new Field();
 	const password = new Field();
 	const problem = { textContent: '' };
@@ -38,8 +41,7 @@ function scene({ button: drawn = true, plain = false } = {}) {
 		textContent: DOOR_WORDS.action as string,
 		dataset: {
 			action: DOOR_WORDS.action,
-			starting: DOOR_WORDS.starting,
-			libraryCheck: DOOR_WORDS.libraryCheck
+			starting: DOOR_WORDS.starting
 		} as Record<string, string>,
 		setAttribute: (name: string, value: string) => attributes.set(name, value),
 		removeAttribute: (name: string) => attributes.delete(name)
@@ -52,6 +54,10 @@ function scene({ button: drawn = true, plain = false } = {}) {
 			string
 		>
 	};
+	/* The check's block, on either door. */
+	const check = { hidden: true };
+	const checkSaid = { textContent: '' };
+	const bar = { hidden: true, value: 0 };
 	const code = new Field();
 	const codeRow = { hidden: true };
 	const byId: Record<string, unknown> = {
@@ -60,6 +66,8 @@ function scene({ button: drawn = true, plain = false } = {}) {
 		'door-code': code,
 		'door-code-row': codeRow,
 		'door-problem': problem,
+		...(plain === 'older' ? {} : { 'door-check': check }),
+		...(plain === 'older' ? {} : { 'door-check-said': checkSaid, 'door-check-bar': bar }),
 		...(drawn ? { 'door-action': button } : {}),
 		...(plain ? { 'door-starting': line } : {})
 	};
@@ -104,7 +112,10 @@ function scene({ button: drawn = true, plain = false } = {}) {
 		press: () => submit?.({ preventDefault: () => (prevented += 1) }),
 		tell: (said: string) => state?.(null, said),
 		line,
-		tellStart: (said: string) => start?.(null, said),
+		check,
+		checkSaid,
+		bar,
+		tellStart: (shown: unknown) => start?.(null, shown),
 		answer: async (value: unknown) => {
 			answer(value);
 			await new Promise((done) => setImmediate(done));
@@ -130,38 +141,97 @@ describe('the door preload', () => {
 describe('the library check after an update', () => {
 	it('is said on the plain starting door for as long as the start says it, then the starting words return', () => {
 		const door = scene({ plain: true });
-		door.tellStart('library-check');
+		door.tellStart({});
 		expect(door.line.textContent).toBe(DOOR_WORDS.libraryCheck);
-		door.tellStart('starting');
+		door.tellStart(null);
 		expect(door.line.textContent).toBe(DOOR_WORDS.starting);
 	});
 
-	it('is said on a held press, and never over a press the server is checking', () => {
+	it('shows how far it is under the form, before a press and beside a held one', () => {
 		const door = scene();
-		/* Before any press the button keeps its own words. */
-		door.tellStart('library-check');
+		door.tellStart({ said: 'At least 3.0 of 12.0 GB read', percent: 25 });
+		expect(door.check.hidden).toBe(false);
+		expect(door.checkSaid.textContent).toBe('At least 3.0 of 12.0 GB read');
+		expect([door.bar.hidden, door.bar.value]).toEqual([false, 25]);
 		expect(door.button.textContent).toBe(DOOR_WORDS.action);
+
 		door.username.type('alex');
 		door.password.type('correct horse');
 		door.press();
 		door.tell('starting');
-		expect(door.button.textContent).toBe(DOOR_WORDS.libraryCheck);
-		door.tellStart('starting');
 		expect(door.button.textContent).toBe(DOOR_WORDS.starting);
-		door.tellStart('library-check');
-		expect(door.button.textContent).toBe(DOOR_WORDS.libraryCheck);
-		/* The password check is the press's own state: the start's words leave the button. */
-		door.tell('checking');
-		expect(door.button.textContent).toBe(DOOR_WORDS.action);
-		door.tellStart('library-check');
-		expect(door.button.textContent).toBe(DOOR_WORDS.action);
+		door.tellStart(null);
+		expect(door.check.hidden).toBe(true);
+	});
+
+	it('is out of sight until a start says it: the rule that hides comes after the one that lays it out', () => {
+		const { html } = doorPage('sign-in', '0a0b10');
+		expect(html).toMatch(/id="door-check" hidden/);
+		expect(html.indexOf('.check{display')).toBeGreaterThan(0);
+		expect(html.indexOf('[hidden]{display:none}')).toBeGreaterThan(html.indexOf('.check{display'));
+	});
+
+	it('shows no bar until the server says how far it is', () => {
+		const door = scene({ plain: true });
+		door.tellStart({});
+		expect(door.check.hidden).toBe(false);
+		expect(door.checkSaid.textContent).toBe('');
+		expect(door.bar.hidden).toBe(true);
+	});
+
+	it('leaves alone a page that has no place for it', () => {
+		const door = scene({ plain: 'older' });
+		door.tellStart({ said: 'x', percent: 1 });
+		expect(door.line.textContent).toBe(DOOR_WORDS.libraryCheck);
+		expect(door.checkSaid.textContent).toBe('');
+	});
+
+	it.each([
+		[{}, {}],
+		[{ read: 0, whole: 0 }, {}],
+		[
+			{ read: 0, whole: 18_400_000_000 },
+			{ said: '0.0 of 18.4 GB read', percent: 0 }
+		],
+		[
+			{ read: 9_250_000_000, whole: 18_400_000_000, secondsLeft: 184 },
+			{ said: 'At least 9.3 of 18.4 GB read, about 3 minutes left', percent: 50 }
+		],
+		[
+			{ read: 17_000_000_000, whole: 18_400_000_000, secondsLeft: 61 },
+			{ said: 'At least 17.0 of 18.4 GB read, about 1 minute left', percent: 92 }
+		],
+		[
+			{ read: 18_000_000_000, whole: 18_400_000_000, secondsLeft: 9 },
+			{ said: 'At least 18.0 of 18.4 GB read, under a minute left', percent: 97 }
+		],
+		[
+			{ read: 640_000_000, whole: 640_000_000 },
+			{
+				said: `All 640.0 MB read. Finishing the check${String.fromCodePoint(0x2026)}`,
+				percent: 100
+			}
+		],
+		[
+			{ read: 1, whole: 900 },
+			{ said: 'At least 1 of 900 B read', percent: 0 }
+		]
+	])('says %o as %o', (check, shown) => {
+		expect(checkShown(check)).toEqual(shown);
 	});
 
 	it('finds its words on both doors as the shell draws them', () => {
 		const words = `data-library-check="${DOOR_WORDS.libraryCheck}"`;
 		expect(doorPage('starting', '0a0b10').html).toContain(`id="door-starting"`);
 		expect(doorPage('starting', '0a0b10').html).toContain(words);
-		expect(doorPage('sign-in', '0a0b10').html).toContain(words);
+		for (const kind of ['starting', 'sign-in'] as const) {
+			const { html } = doorPage(kind, '0a0b10');
+			expect(html).toContain(DOOR_WORDS.libraryCheckWhy);
+			expect(html).toContain(DOOR_WORDS.libraryCheck);
+			for (const id of ['door-check', 'door-check-said', 'door-check-bar']) {
+				expect(html).toContain(`id="${id}"`);
+			}
+		}
 		expect(DOOR_WORDS.libraryCheck).toBe(
 			`Checking your library after an update${String.fromCodePoint(0x2026)}`
 		);

@@ -15,6 +15,7 @@ from fastapi import FastAPI
 
 from sift import main as sift_main
 from sift.kernel import wiring
+from sift.kernel.db_damage import CheckProgress
 from sift.kernel.wiring import provide
 from sift.slices import photo_sets, player, semantic
 from sift.wiring import lifespan
@@ -215,12 +216,16 @@ async def test_a_start_checking_after_an_update_says_so_beside_the_beat(
 ) -> None:
     monkeypatch.setattr(sift_main, "STARTING_BEAT_SECONDS", 0.001)
     monkeypatch.setattr(sift_main, "checking_after_update", lambda: True)
+    far = [None, CheckProgress(4096, 8192, None), CheckProgress(6144, 8192, 74.6)]
+    monkeypatch.setattr(
+        sift_main, "check_after_update_progress", lambda: far.pop(0) if far else None
+    )
     told: list[str] = []
     heard = asyncio.Event()
 
     def tell(line: str) -> None:
         told.append(line)
-        if len(told) == 2:
+        if len(told) == 6:
             heard.set()
 
     class Slow(_Server):
@@ -232,7 +237,8 @@ async def test_a_start_checking_after_an_update_says_so_beside_the_beat(
     sift_main.say_when_listening(server, tell)
     await server.startup()
 
-    assert told[:2] == [sift_main.STARTING_LINE, sift_main.CHECKING_LINE]
+    assert told[1:6:2] == ["sift.checking", "sift.checking 4096 8192", "sift.checking 6144 8192 75"]
+    assert set(told[0:6:2]) == {sift_main.STARTING_LINE}
     assert told[-1] == sift_main.READY_LINE
 
 

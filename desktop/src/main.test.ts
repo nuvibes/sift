@@ -1775,16 +1775,16 @@ describe('the door at start', () => {
 		const door = electron.WebContentsView.instances[0];
 		const heard = () => door?.told.filter(([channel]) => channel === DOOR_START);
 
-		scene.backends[0]?.beat(true);
-		scene.backends[0]?.beat(false);
+		scene.backends[0]?.beat({ read: 3_000_000_000, whole: 12_000_000_000, secondsLeft: 200 });
+		scene.backends[0]?.beat(null);
 		expect(heard()).toEqual([
-			[DOOR_START, 'library-check'],
-			[DOOR_START, 'starting']
+			[DOOR_START, { said: 'At least 3.0 of 12.0 GB read, about 3 minutes left', percent: 25 }],
+			[DOOR_START, null]
 		]);
 
 		/* The door gone, a late beat is told to nobody. */
 		door?.webContents.close();
-		scene.backends[0]?.beat(true);
+		scene.backends[0]?.beat({});
 		expect(heard()).toHaveLength(2);
 	});
 

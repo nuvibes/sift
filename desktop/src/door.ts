@@ -10,6 +10,7 @@ import * as path from 'node:path';
 
 import { app, ipcMain, type CookiesSetDetails, type WebContents } from 'electron';
 
+import type { LibraryCheck } from './backend';
 import { log } from './log';
 
 /** The shell's own route the door is served at (`shellpage.ts`). */
@@ -22,7 +23,7 @@ export type DoorKind = 'sign-in' | 'starting';
 export const DOOR_SIGN_IN = 'sift:doorSignIn';
 /** How the press is getting on, shell to page. Written out in `door-preload.ts` too. */
 export const DOOR_STATE = 'sift:doorState';
-/** What the start itself is doing, shell to page. Written out in `door-preload.ts` too. */
+/** The library's check after an update, shell to page: how far it is, or null while there is none. Written out in `door-preload.ts` too. */
 export const DOOR_START = 'sift:doorStart';
 
 /* The display strings' ellipsis, by its code point: the source stays ASCII. */
@@ -38,6 +39,8 @@ export const DOOR_WORDS = {
 	action: 'Sign in',
 	starting: `Starting Sift${ELLIPSIS}`,
 	libraryCheck: `Checking your library after an update${ELLIPSIS}`,
+	libraryCheckWhy:
+		'The whole library file is read before an update changes it, so damage is found first.',
 	refused: 'Incorrect username or password.',
 	busy: 'A sign-in for that username is already being checked. Try again in a moment.',
 	unreached: "Sift didn't answer. Try again in a moment."
@@ -46,9 +49,37 @@ export const DOOR_WORDS = {
 /** What a press waits in: the server starting, or the server checking it. */
 export type DoorState = 'starting' | 'checking';
 
-/** What the start is doing while the door waits: starting, or checking the library after an
- *  update. Not a press's state: `DoorState` 'checking' is the server checking what was typed. */
-export type StartState = 'starting' | 'library-check';
+/** How far the check is, as the door draws it: one line, and the bar's percentage. */
+export interface CheckShown {
+	said: string;
+	percent: number;
+}
+
+const UNITS = ['B', 'kB', 'MB', 'GB', 'TB'];
+
+/** What the door shows of the library's check, empty before the server has said how far it is.
+ *  The server counts low (`QuickCheck.progress`), so what is read is said as the least it can be.
+ *  What follows the reading has no length known ahead, so no time. */
+export function checkShown(check: LibraryCheck): Partial<CheckShown> {
+	const { read, whole, secondsLeft } = check;
+	if (read === undefined || !whole) return {};
+	const step = Math.min(Math.floor(Math.log10(whole) / 3), UNITS.length - 1);
+	const size = (bytes: number): string => (bytes / 1000 ** step).toFixed(step === 0 ? 0 : 1);
+	const all = `${size(whole)} ${UNITS[step]}`;
+	if (read >= whole)
+		return { said: `All ${all} read. Finishing the check${ELLIPSIS}`, percent: 100 };
+	const minutes = secondsLeft === undefined ? 0 : Math.round(secondsLeft / 60);
+	const left =
+		secondsLeft === undefined
+			? ''
+			: secondsLeft < 60
+				? ', under a minute left'
+				: `, about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left`;
+	return {
+		said: `${read > 0 ? 'At least ' : ''}${size(read)} of ${all} read${left}`,
+		percent: Math.floor((read / whole) * 100)
+	};
+}
 
 /** The answer to a press: nothing more to do, or the sentence to show under the fields, with
  *  `code` when the server asks for a code as well. */
@@ -91,16 +122,33 @@ label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:#a4acbc}
 input{font:inherit;color:#eef1f6;background:#0a0b10;border:1px solid #333a4b;border-radius:10px;padding:9px 12px;outline:none}
 input:focus{border-color:#4d87fe;box-shadow:0 0 0 1px #4d87fe}
 .problem{margin:0;color:#ff8a8a;font-size:14px}
+.check{display:flex;flex-direction:column;gap:8px;font-size:13px;color:#a4acbc}
 .problem:empty,[hidden]{display:none}
 .help{font-size:12px}
 button{font:inherit;font-weight:600;color:#fff;background:#2563eb;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
 button:hover{background:#3b78f0}
 button[aria-busy="true"]{opacity:.75;cursor:progress}
 .starting{margin:0;color:#a4acbc}
+.check p{margin:0}
+.check progress{width:100%;height:6px;accent-color:#4d87fe}
+#door-check-said{font-variant-numeric:tabular-nums}
 `;
 
 /* The lockup the app's own sign-in card draws, from the client's files the shell serves. */
 const LOGO = '<img class="logo" src="/brand/lockup-dark.svg" alt="Sift" height="32">';
+
+/* The library's check after an update: what is being done and why, and how far it is. Only the
+ * first line is announced; the figures move every few seconds. */
+function check(heading: boolean): string {
+	const w = DOOR_WORDS;
+	return (
+		`<div class="check" id="door-check" hidden>` +
+		(heading ? `<p role="status">${w.libraryCheck}</p>` : '') +
+		`<p>${w.libraryCheckWhy}</p>` +
+		`<progress id="door-check-bar" max="100" value="0" aria-labelledby="door-check-said" hidden></progress>` +
+		`<p id="door-check-said"></p></div>`
+	);
+}
 
 function form(): string {
 	const w = DOOR_WORDS;
@@ -110,13 +158,14 @@ function form(): string {
 		`<label>${w.password}<input id="door-password" name="password" type="password" autocomplete="current-password" required maxlength="${MOST_TYPED}"></label>` +
 		`<label id="door-code-row" hidden>${w.code}<input id="door-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="${MOST_CODE}"><span class="help">${w.codeHelp}</span></label>` +
 		`<p class="problem" id="door-problem" role="alert"></p>` +
-		`<button id="door-action" type="submit" data-action="${w.action}" data-starting="${w.starting}" data-library-check="${w.libraryCheck}">${w.action}</button>` +
+		`<button id="door-action" type="submit" data-action="${w.action}" data-starting="${w.starting}">${w.action}</button>` +
+		check(true) +
 		`</form>`
 	);
 }
 
 function starting(): string {
-	return `<div class="card">${LOGO}<p class="starting" id="door-starting" role="status" data-starting="${DOOR_WORDS.starting}" data-library-check="${DOOR_WORDS.libraryCheck}">${DOOR_WORDS.starting}</p></div>`;
+	return `<div class="card">${LOGO}<p class="starting" id="door-starting" role="status" data-starting="${DOOR_WORDS.starting}" data-library-check="${DOOR_WORDS.libraryCheck}">${DOOR_WORDS.starting}</p>${check(false)}</div>`;
 }
 
 /** The whole page and the policy it is served under: its one style block named by hash, no
@@ -361,8 +410,9 @@ export class Door {
 
 /** Tell the door's page what the start is doing; both doors say it in place of their starting
  *  words. A page that is not a door hears nothing it listens for. */
-export function tellStart(page: WebContents | null, state: StartState): void {
-	if (page !== null && !page.isDestroyed()) page.send(DOOR_START, state);
+export function tellStart(page: WebContents | null, check: LibraryCheck | null): void {
+	if (page === null || page.isDestroyed()) return;
+	page.send(DOOR_START, check === null ? null : checkShown(check));
 }
 
 /** A press as the page sent it: two strings of a sane length and maybe a code, or null. */

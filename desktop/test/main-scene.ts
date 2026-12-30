@@ -8,6 +8,7 @@
 
 import { vi } from 'vitest';
 
+import type { LibraryCheck } from '../src/backend';
 import type { DataLocations } from '../src/paths';
 import type { DesktopSettings } from '../src/settings';
 import type { ShellHooks } from '../src/verbs';
@@ -32,7 +33,7 @@ const makeScene = () => ({
 		held: boolean;
 		gaveUp: (reason: string, crashed?: boolean, code?: number | null) => void;
 		takeOver: () => boolean;
-		beat: (checking: boolean) => void;
+		beat: (check: LibraryCheck | null) => void;
 		stopped: number;
 		listened: boolean[];
 	}[],
@@ -110,7 +111,7 @@ export const doubles = {
 				feed: string | null = null,
 				_link: unknown = null,
 				held = false,
-				beat: (checking: boolean) => void = () => {}
+				beat: (check: LibraryCheck | null) => void = () => {}
 			) {
 				this.record = {
 					locations,

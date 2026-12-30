@@ -40,6 +40,7 @@ from sift.kernel.log import get_logger, timing_hook
 
 if TYPE_CHECKING:
     from sift.kernel.db import Database
+    from sift.kernel.db_damage import CheckProgress
     from sift.kernel.db_readers import PointRead
 
 log = get_logger(__name__)
@@ -60,6 +61,11 @@ _CHECKING_AFTER_UPDATE: set[Database] = set()
 def checking_after_update() -> bool:
     """Whether a start is checking its library before an update's steps, for the start screen."""
     return bool(_CHECKING_AFTER_UPDATE)
+
+
+def check_after_update_progress() -> CheckProgress | None:
+    """How far that check is, or None where none is reading."""
+    return next((one.check_progress() for one in list(_CHECKING_AFTER_UPDATE)), None)
 
 
 def after_boot(
@@ -278,6 +284,10 @@ class SchemaAtStart(LogUpkeep):
             except sqlite3.OperationalError:
                 raise damaged from None
             return {str(row["component"]): int(row["version"]) for row in rows}
+
+    def check_progress(self) -> CheckProgress | None:
+        """How far the check of the file in flight is, or None with none in flight."""
+        return cast("Database", self)._check.progress()
 
     async def _step(self, due: Sequence[SchemaComponent], recorded: dict[str, int]) -> set[str]:
         """Every due component brought to its version in one transaction, begun only once the

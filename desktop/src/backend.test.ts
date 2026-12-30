@@ -15,7 +15,8 @@ import {
 	INTERPRETER_ARGS,
 	ORIGIN,
 	PORT,
-	SHARED_HOST
+	SHARED_HOST,
+	type LibraryCheck
 } from './backend';
 
 const holders: net.Server[] = [];
@@ -121,9 +122,9 @@ describe('the exit code, in words', () => {
 
 /* The start's beats: `STARTING_LINE` on each, `CHECKING_LINE` after it while the library is checked. */
 describe('the start beats', () => {
-	const read = (pieces: string[]): boolean[] => {
-		const told: boolean[] = [];
-		const take = beatReader((checking) => told.push(checking));
+	const read = (pieces: string[]): (LibraryCheck | null)[] => {
+		const told: (LibraryCheck | null)[] = [];
+		const take = beatReader((check) => told.push(check));
 		for (const piece of pieces) take(piece);
 		return told;
 	};
@@ -131,24 +132,35 @@ describe('the start beats', () => {
 	const checking = `${CHECKING_LINE}\n`;
 
 	it('says the library is being checked while each beat says so, and stops one beat after the last', () => {
-		expect(read([beat + checking, beat + checking, beat, beat])).toEqual([
-			false,
-			true,
-			true,
-			false
-		]);
+		expect(read([beat + checking, beat + checking, beat, beat])).toEqual([null, {}, {}, null]);
 	});
 
 	it('reads a checking line that comes in a later piece than its beat, and one cut in two', () => {
 		expect(read([beat, checking, beat, 'sift.chec', 'king\r\n', beat, beat])).toEqual([
-			false,
-			true,
-			true,
-			false
+			null,
+			{},
+			{},
+			null
 		]);
 	});
 
 	it('takes only whole lines for either word', () => {
-		expect(read([`x ${CHECKING_LINE}\n`, `${CHECKING_LINE} y\n`, 'other\n'])).toEqual([]);
+		const lines = [
+			`x ${CHECKING_LINE}\n`,
+			`${CHECKING_LINE} y\n`,
+			`${CHECKING_LINE} 5\n`,
+			'other\n'
+		];
+		expect(read(lines)).toEqual([]);
+	});
+
+	it('reads how far the check is, with the time left once there is one', () => {
+		expect(
+			read([`${beat}${CHECKING_LINE} 4096 8192\n`, `${beat}${CHECKING_LINE} 6144 8192 75\n`])
+		).toEqual([
+			null,
+			{ read: 4096, whole: 8192, secondsLeft: undefined },
+			{ read: 6144, whole: 8192, secondsLeft: 75 }
+		]);
 	});
 });
