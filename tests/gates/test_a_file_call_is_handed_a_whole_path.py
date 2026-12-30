@@ -32,7 +32,10 @@ HELD = (
     *sorted((SOURCE / "slices" / "organize").glob("*.py")),
     *(
         SOURCE / "kernel" / name
-        for name in ("library_write.py", "paths.py", "storage_waits.py", "uncached.py")
+        for name in (
+            *("library_write.py", "paths.py", "storage_waits.py", "subprocess_confine.py"),
+            "uncached.py",
+        )
     ),
 )
 
@@ -74,7 +77,6 @@ _MODULES = {
 _WINDOWS_CALLS = frozenset(
     {
         *("CreateFileW", "FindFirstFileExW", "GetVolumePathNameW", "RtlDosPathNameToNtPathName_U"),
-        "SetNamedSecurityInfoW",
     }
 )
 

@@ -31,6 +31,15 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from sift.kernel.long_paths import (
+    listed,
+    open_whole,
+    plain_path,
+    real_path,
+    system_path,
+    system_tree,
+    tool_path,
+)
 from sift.kernel.subprocess_jobs import _held_to
 from sift.kernel.subprocess_policy import (
     FFMPEG,
@@ -605,7 +614,7 @@ def _set_security(path: Path, sddl: str, information: int) -> bool:
             described, ctypes.byref(present), ctypes.byref(listed), ctypes.byref(defaulted)
         ):
             return False
-        named = ctypes.create_unicode_buffer(str(path))
+        named = ctypes.create_unicode_buffer(system_path(path))
         dacl, sacl = (listed, None) if rights else (None, listed)
         status = adv.SetNamedSecurityInfoW(
             named, _SE_FILE_OBJECT, information, None, None, dacl, sacl
@@ -642,18 +651,20 @@ def _stage(opened: Opened, path: Path) -> bool:
     """Write `path` (a file, or a numbered sequence) in a folder Sift makes beside it, whose rights
     are its own, so the folder can be labelled where `path`'s cannot. False where it cannot."""
     try:
-        stage = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=path.parent))
+        # Extended however short: the folder's own name can be what passes the limit.
+        made = tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=system_tree(path.parent))
     except OSError:
         return False
+    stage = Path(plain_path(made))
     if not set_label(stage, LOW_LABEL):
         with contextlib.suppress(OSError):
-            stage.rmdir()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+            os.rmdir(system_path(stage))  # nosemgrep: sift-no-file-removal-outside-delete-trash
         return False
     opened.stages.append(stage)
     opened.instead[path] = stage / path.name
     if "%" not in path.name:
         # The folder is new and Sift's alone, so the file cannot be there already.
-        (stage / path.name).touch(exist_ok=False)
+        open_whole(stage / path.name, "xb").close()
         opened.staged.append((stage / path.name, path))
     else:
         opened.staged.append((stage, path.parent))
@@ -662,20 +673,25 @@ def _stage(opened: Opened, path: Path) -> bool:
 
 def is_remote(path: Path) -> bool:
     """Whether `path` is on another machine: a UNC path, a drive letter mapped to a share, or a
-    path through a folder that is a link to either."""
+    path through a folder that is a link to either. The extended form of a path is no share of
+    itself: it is asked about as the path it stands for."""
     if _names_a_share(str(path)):
         return True
     if _api() is None:
         return False
     try:
         # The folder: the file itself may not be there yet.
-        return _names_a_share(str(path.parent.resolve()))
+        return _names_a_share(str(real_path(path.parent)))
     except (OSError, RuntimeError):
         return False
 
 
 def _names_a_share(text: str) -> bool:
-    if text.startswith(("\\\\", "//")):
+    text = plain_path(text.replace("/", "\\"))
+    if text.startswith(("\\\\?\\", "\\\\.\\")):
+        # A device of this machine, by its own name. Wrongly local costs a write, never confinement.
+        return False
+    if text.startswith("\\\\"):
         return True
     api = _api()
     if api is None or len(text) < 2 or text[1] != ":":
@@ -690,17 +706,16 @@ def open_outputs(paths: Sequence[Path]) -> Opened:
     folder that is missing stays missing: the tool says so."""
     opened = Opened()
     for path in paths:
-        if path.is_dir() or not path.parent.is_dir():
+        if os.path.isdir(system_path(path)) or not os.path.isdir(system_path(path.parent)):
             continue
         if "%" in path.name:
             _open_sequence(opened, path)
             continue
-        if path.exists():
+        if os.path.exists(system_path(path)):
             opened.found = True
         else:
             try:
-                with path.open("xb"):
-                    pass
+                open_whole(path, "xb").close()
             except OSError:
                 continue
             opened.made.append(path)
@@ -732,25 +747,30 @@ def _moved(opened: Opened) -> None:
     """Move what the tool wrote in a staging folder into place, each file replaced whole, and
     take the folders away."""
     for staged, real in opened.staged:
-        if staged.is_dir():
+        if os.path.isdir(system_path(staged)):
             with contextlib.suppress(OSError):
-                for written in sorted(staged.iterdir()):
+                for written in sorted(one for one, _entry in listed(staged)):
                     set_label(written, MEDIUM_LABEL)
                     # nosemgrep: sift-no-file-removal-outside-delete-trash (Sift's own output)
-                    os.replace(written, real / written.name)
+                    os.replace(system_path(written), system_path(real / written.name))
                     _as_made_there(real / written.name)
             continue
         with contextlib.suppress(OSError):
-            if staged.stat().st_size > 0:
+            if os.stat(system_path(staged)).st_size > 0:
                 set_label(staged, MEDIUM_LABEL)
-                os.replace(staged, real)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+                # nosemgrep: sift-no-file-removal-outside-delete-trash (Sift's own output)
+                os.replace(system_path(staged), system_path(real))
                 _as_made_there(real)
     for stage in opened.stages:
-        with contextlib.suppress(OSError):
-            for left in stage.iterdir():
-                # An empty file Sift made in its own staging folder, or one the tool left there.
-                left.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
-            stage.rmdir()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        _take_away(stage)
+
+
+def _take_away(stage: Path) -> None:
+    """Remove a staging folder, with the empty file Sift made in it or what the tool left there."""
+    with contextlib.suppress(OSError):
+        for left in [one for one, _entry in listed(stage)]:
+            os.unlink(system_path(left))  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        os.rmdir(system_path(stage))  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 def close_outputs(opened: Opened) -> None:
@@ -760,15 +780,15 @@ def close_outputs(opened: Opened) -> None:
     for folder in opened.folders:
         set_label(folder, MEDIUM_LABEL)
         with contextlib.suppress(OSError):
-            for written in folder.iterdir():
+            for written, _entry in listed(folder):
                 set_label(written, MEDIUM_LABEL)
     for path in opened.labelled:
         set_label(path, MEDIUM_LABEL)
     for path in opened.made:
         with contextlib.suppress(OSError):
-            if path.stat().st_size == 0:
+            if os.stat(system_path(path)).st_size == 0:
                 # An empty file Sift made a moment ago for the tool: never a library file.
-                path.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+                os.unlink(system_path(path))  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 # --- what a tool is allowed, decided at the one launch point in `kernel.subprocess` ------------
@@ -821,6 +841,8 @@ def prepare(
     """The plan for `argv`, whether it starts confined, and the outputs opened to it. On a thread:
     the first confined start of a program proves it can start so; `StartsAnother` where it cannot."""
     chosen = plan(argv, extra_env=extra_env, confined=confined, writes=writes)
+    # Named one way from here, whichever form an argument was written in.
+    chosen = replace(chosen, writes=tuple(_plainly(one) for one in chosen.writes))
     confinable = chosen.confined and available(chosen.proof, chosen.processes)
     if reads_a_file(argv):
         # After the proof, so a launcher is refused before it is asked anything.
@@ -844,24 +866,26 @@ def prepare(
     return replace(chosen, argv=command), True, opened
 
 
+def _plainly(part: str | Path) -> Path:
+    return Path(plain_path(str(part)))
+
+
 def _instead(argv: Sequence[str], opened: Opened) -> list[str]:
     """`argv` writing each staged output in its staging folder. An output the arguments do not
     name as such is not staged after all: it is written as before, and counted."""
-    named = {Path(part) for part in argv[1:]}
+    named = {_plainly(part) for part in argv[1:]}
     for path in [one for one in opened.instead if one not in named]:
         stage = opened.instead.pop(path).parent
         opened.staged[:] = [
             pair for pair in opened.staged if stage not in (pair[0], pair[0].parent)
         ]
-        with contextlib.suppress(OSError):
-            for left in stage.iterdir():
-                left.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
-            stage.rmdir()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        _take_away(stage)
         opened.stages.remove(stage)
         _count(UNLABELLED)
     if not opened.instead:
         return list(argv)
-    return [argv[0], *(str(opened.instead.get(Path(part), part)) for part in argv[1:])]
+    found = ((part, opened.instead.get(_plainly(part))) for part in argv[1:])
+    return [argv[0], *(part if staged is None else tool_path(staged) for part, staged in found)]
 
 
 #: Why a run lost its confinement: no confined start can be made here, or an output on a share.

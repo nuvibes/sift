@@ -455,9 +455,7 @@ def test_a_local_folder_that_is_a_link_to_a_share_is_known_as_one(
     calls = SimpleNamespace(GetDriveTypeW=lambda root: 4 if root.startswith("Z:") else 3)
     monkeypatch.setattr(confine, "_api", lambda: (calls, calls))
     linked = Path("C:/Library/Films")
-    monkeypatch.setattr(
-        Path, "resolve", lambda self, strict=False: Path(real) if self == linked else self
-    )
+    monkeypatch.setattr(confine, "real_path", lambda path: Path(real) if path == linked else path)
     assert confine.is_remote(linked / "a.mp4")
     assert not confine.is_remote(Path("C:/Library/Clips/a.mp4"))
 
@@ -468,10 +466,10 @@ def test_a_folder_that_cannot_be_followed_is_taken_as_named(
     calls = SimpleNamespace(GetDriveTypeW=lambda _root: 3)
     monkeypatch.setattr(confine, "_api", lambda: (calls, calls))
 
-    def refuse(self: Path, strict: bool = False) -> Path:
+    def refuse(path: Path) -> Path:
         raise OSError("the link leads round to itself")
 
-    monkeypatch.setattr(Path, "resolve", refuse)
+    monkeypatch.setattr(confine, "real_path", refuse)
     assert not confine.is_remote(Path("C:/Library/a.mp4"))
 
 

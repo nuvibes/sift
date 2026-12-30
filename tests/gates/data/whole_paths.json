@@ -124,7 +124,6 @@
     "kernel/places_served.py",
     "kernel/serving.py",
     "kernel/storage_memory.py",
-    "kernel/subprocess_confine.py",
     "kernel/webp.py",
     "slices/backup/copying.py",
     "slices/backup/keeping.py",
