@@ -17,6 +17,8 @@ import sys
 from pathlib import Path, PurePath, PureWindowsPath
 from typing import Any, NamedTuple
 
+from sift.kernel.long_paths import plain_text
+
 REDACTED = "[redacted]"
 
 # Never written, in any mode.
@@ -404,18 +406,19 @@ def _redact_text(value: str, personal: bool) -> str:
 
 
 def redact(value: Any, _key: str = "", *, personal: bool) -> Any:
-    """Credentials always, and personal identifiers when `personal` says so."""
+    """Credentials always, and personal identifiers when `personal` says so. Every line logged and
+    every failure kept passes here, so a path is put back in its ordinary form here too."""
     if _key and _key_is_secret(_key):
         return REDACTED
 
     if _key and personal and _key_is_personal(_key):
         # A Path object is reduced like a str: the same value.
         if _key_is_pathlike(_key) and isinstance(value, str | os.PathLike):
-            return hide_identity_in_path(str(value))
+            return hide_identity_in_path(plain_text(str(value)))
         return REDACTED
 
     if isinstance(value, str):
-        return _redact_text(value, personal)
+        return _redact_text(plain_text(value), personal)
 
     if isinstance(value, dict):
         return {k: redact(v, str(k), personal=personal) for k, v in value.items()}

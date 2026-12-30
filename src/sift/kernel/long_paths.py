@@ -5,15 +5,23 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 import sys
+from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 _WINDOWS = sys.platform == "win32"
 
 _EXTENDED = "\\\\?\\"
 _EXTENDED_SHARE = "\\\\?\\UNC\\"
 _AS_WRITTEN = (_EXTENDED, "\\\\.\\")
+
+#: The prefix wherever it stands in text, its backslashes doubled by a `repr` or not.
+_IN_TEXT = re.compile(
+    r"(?P<two>(?P<one>\\{1,4}?)(?P=one))\?(?P=one)(?:(?P<share>UNC(?P=one))|(?=[A-Za-z]:))"
+)
 
 #: The first length some call refuses (creating a folder).
 EXTENDED_FROM = 248
@@ -42,6 +50,25 @@ def real_path(path: str | os.PathLike[str], *, strict: bool = False) -> Path:
     return Path(plain_path(os.path.realpath(system_path(path), strict=strict)))
 
 
+def tool_path(path: str | os.PathLike[str]) -> str:
+    """`path` as an argument to a program Sift starts: `system_path`, by a name of its own."""
+    return system_path(path)
+
+
+def open_whole(path: Path, mode: str) -> Any:
+    """`path` opened as bytes; a path with an `open` of its own (`HeardPath`) opens itself."""
+    if type(path).open is not Path.open:
+        return path.open(mode)
+    return open(system_path(path), mode)
+
+
+def listed(folder: Path) -> Iterator[tuple[Path, os.DirEntry[str]]]:
+    """Each entry of a folder with its ordinary path: its own `path` can be the extended one."""
+    with os.scandir(system_path(folder)) as entries:
+        for entry in entries:
+            yield folder / entry.name, entry
+
+
 def extended(text: str) -> str:
     """The extended-length form of a Windows path, whole and normal first."""
     if text.startswith(_AS_WRITTEN):
@@ -56,7 +83,15 @@ def plain_path(text: str) -> str:
     """The ordinary form of a path the system answered with."""
     if text.startswith(_EXTENDED_SHARE):
         return "\\\\" + text[len(_EXTENDED_SHARE) :]
-    return text.removeprefix(_EXTENDED)
+    # A volume with no letter has no ordinary form.
+    return text[len(_EXTENDED) :] if text.startswith(_EXTENDED) and text[5:6] == ":" else text
+
+
+def plain_text(text: str) -> str:
+    """Words that may name a path the system was handed, naming it in the ordinary form."""
+    if "?" not in text or "\\" not in text:
+        return text
+    return _IN_TEXT.sub(lambda found: found["two"] if found["share"] else "", text)
 
 
 def too_long(path: Path) -> bool:

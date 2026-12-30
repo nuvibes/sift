@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel import long_paths, paths, uncached
+from sift.kernel import long_paths, paths, redaction, uncached
 from sift.kernel.library_write import (
     FOLDER_TOO_LONG,
     LibraryWriteRefused,
@@ -20,9 +20,18 @@ from sift.kernel.library_write import (
     create_directory,
     move_directory,
 )
-from sift.kernel.long_paths import plain_path, real_path, system_path, system_tree
-from sift.kernel.storage_waits import HeardPath, Waited, digest, digest_past_cache
-from sift.testing.short_paths import turn_long_paths_off
+from sift.kernel.long_paths import (
+    listed,
+    open_whole,
+    plain_path,
+    plain_text,
+    real_path,
+    system_path,
+    system_tree,
+    tool_path,
+)
+from sift.kernel.storage_waits import Heard, HeardPath, Waited, digest, digest_past_cache
+from sift.testing.short_paths import long_paths_really_off, turn_long_paths_off
 
 windows = pytest.mark.skipif(os.name != "nt", reason="the limit and its cure are Windows' own")
 
@@ -98,6 +107,41 @@ def test_elsewhere_a_path_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None
 def test_an_ordinary_path_is_plain_already() -> None:
     assert plain_path("C:\\Videos") == "C:\\Videos"
     assert plain_path("\\\\?\\C:\\Videos") == "C:\\Videos"
+
+
+def test_a_volume_with_no_letter_has_no_ordinary_form() -> None:
+    volume = "\\\\?\\Volume{0f1e}\\Films"
+    assert plain_path(volume) == volume
+
+
+@pytest.mark.parametrize(
+    ("said", "plain"),
+    [
+        ("no file \\\\?\\C:\\Films\\a.mp4 here", "no file C:\\Films\\a.mp4 here"),
+        ("\\\\?\\UNC\\nas\\media\\a.mp4", "\\\\nas\\media\\a.mp4"),
+        (repr("\\\\?\\C:\\Films"), repr("C:\\Films")),
+        (repr("\\\\?\\UNC\\nas\\media"), repr("\\\\nas\\media")),
+        (repr(repr("\\\\?\\C:\\Films")), repr(repr("C:\\Films"))),
+        ("\\\\?\\Volume{0f1e}\\Films", "\\\\?\\Volume{0f1e}\\Films"),
+        ("what? C:\\Films", "what? C:\\Films"),
+    ],
+)
+def test_words_name_a_path_in_its_ordinary_form(said: str, plain: str) -> None:
+    assert plain_text(said) == plain
+
+
+def test_a_name_is_hidden_in_an_extended_path_as_in_an_ordinary_one() -> None:
+    """A line logged or a failure kept: the account's name in the path goes, and so does the form."""
+    path = "\\\\?\\C:\\Users\\Kate\\Films\\a.mp4"
+    refused = str(FileNotFoundError(2, "not there", path))
+    for one in (redaction.redact(refused, personal=True), redaction.redact(path, personal=True)):
+        assert "Kate" not in one and "?" not in one and "Films" in one
+    assert redaction.redact(Path(path), "path", personal=True) == (
+        f"C:\\Users\\{redaction.REDACTED}\\Films\\a.mp4"
+    )
+    assert redaction.redact(refused, personal=False).endswith(
+        "'C:\\\\Users\\\\Kate\\\\Films\\\\a.mp4'"
+    )
 
 
 # --- the kernel's calls -----------------------------------------------------------------------
@@ -188,6 +232,30 @@ def test_the_unbuffered_read_is_handed_the_extended_form(
     uncached.ends(file)
 
     assert len(handed) == 3 and all(one == system_path(file) for one in handed)
+
+
+@windows
+def test_what_windows_itself_refuses_is_reached_through_the_seam(tmp_path: Path) -> None:
+    folder = tmp_path / DEEP / DEEP
+    os.makedirs(system_tree(folder))
+    file = folder / "a.mp4"
+    with long_paths_really_off():
+        assert not long_paths.long_paths_on()
+        with open_whole(file, "xb") as writing:
+            writing.write(b"moving picture")
+        with pytest.raises(FileNotFoundError):
+            file.stat()
+        with (
+            open_whole(file, "rb") as reading,
+            open_whole(HeardPath(file, Waited()), "rb") as heard,
+        ):
+            assert reading.read() == heard.read() == b"moving picture"
+            assert isinstance(heard.raw, Heard)
+        found = [(path, entry.is_file()) for path, entry in listed(folder)]
+    assert found == [(file, True)]
+    assert file.stat().st_size == 14, "and the process reads long paths again"
+    assert tool_path(file) == "\\\\?\\" + str(file)
+    assert tool_path("C:\\a.mp4") == "C:\\a.mp4"
 
 
 # --- a path that is too long ------------------------------------------------------------------

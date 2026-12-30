@@ -10,10 +10,13 @@ import builtins
 import io
 import ntpath
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import pytest
+
+from sift.kernel.long_paths import long_paths_on
 
 #: The longest file path, and the longest folder it creates.
 FILE, FOLDER = 259, 247
@@ -65,3 +68,32 @@ def turn_long_paths_off(patch: pytest.MonkeyPatch) -> list[str]:
 
 def _saying_no(real: Callable[..., bool]) -> Callable[..., bool]:
     return lambda path: not _over(path) and real(path)
+
+
+#: Where a process keeps whether it reads long paths: a byte of its environment block, and the bit.
+_FLAGS_AT, _READS_LONG_PATHS = 3, 0x80
+
+
+@contextmanager
+def long_paths_really_off() -> Iterator[None]:
+    """This process as it would run with the setting off: Windows itself refuses. A child does not
+    inherit it. The byte is not documented, so a Windows that keeps it elsewhere skips the test."""
+    if os.name != "nt":
+        pytest.skip("the limit is Windows' own")
+    import ctypes
+
+    ntdll = ctypes.WinDLL("ntdll")
+    ntdll.RtlGetCurrentPeb.restype = ctypes.c_void_p
+    ntdll.RtlAreLongPathsEnabled.restype = ctypes.c_ubyte
+    flags = ctypes.c_ubyte.from_address(ntdll.RtlGetCurrentPeb() + _FLAGS_AT)
+    before = flags.value
+    if bool(before & _READS_LONG_PATHS) != bool(ntdll.RtlAreLongPathsEnabled()):
+        pytest.skip("this Windows keeps the flag somewhere else")
+    flags.value = before & ~_READS_LONG_PATHS
+    long_paths_on.cache_clear()
+    try:
+        assert not ntdll.RtlAreLongPathsEnabled()
+        yield
+    finally:
+        flags.value = before
+        long_paths_on.cache_clear()
