@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import quote
 
+from sift.testing import statement_asks_kept
 from sift.testing.fixture_library import FixtureLibrary
 
 #: Who asks, what the ask is called, and its path.
@@ -74,6 +75,7 @@ OWED: Mapping[str, str] = {
     "admin GET /api/faces/known typed": _EVERY_PERSON,
     "admin GET /api/faces/references/strength": "reads every face and every picture kept of one",
     "admin GET /api/faces/settings": _EVERY_REFERENCE,
+    **statement_asks_kept.OWED,
 }
 
 
@@ -104,6 +106,7 @@ def seed(db_path: Path, lib: FixtureLibrary) -> None:
             connection.execute(_GIVEN_BY_IT, (member,))
             for at, who in enumerate((lib.admin, lib.guests[0]), start=1):
                 connection.execute(_SAVED, (f"01HX0000000000000000000S0{at}", who))
+            statement_asks_kept.seed(connection, lib)
     finally:
         connection.close()
 
@@ -240,7 +243,7 @@ def people(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
 
 
 #: The areas asked with the screens, before the presses.
-AREAS = (sharing, search, assets, people)
+AREAS = (sharing, search, assets, people, *statement_asks_kept.AREAS)
 
 
 def reads(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
