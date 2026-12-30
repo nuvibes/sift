@@ -6418,6 +6418,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/moves/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Several
+         * @description Put the files of these moves back in the folders they came from, and count those that stay.
+         */
+        post: operations["undo_several_api_moves_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/moves/{move_id}/undo": {
         parameters: {
             query?: never;
@@ -20461,6 +20481,8 @@ export interface components {
             job_id: string | null;
             /** Left */
             left: components["schemas"]["FileLeft"][];
+            /** Moves */
+            moves: string[];
             /**
              * Queued
              * @default 0
@@ -20475,12 +20497,6 @@ export interface components {
              * @default 0
              */
             skipped: number;
-            undo: components["schemas"]["UndoPoint"] | null;
-            /**
-             * Undo Files
-             * @default 0
-             */
-            undo_files: number;
             /**
              * Vault Locked
              * @default false
@@ -20606,6 +20622,26 @@ export interface components {
              * @default false
              */
             vault_locked: boolean;
+        };
+        /**
+         * MovesToUndo
+         * @description The moves one press made, in the order they were made.
+         */
+        MovesToUndo: {
+            /** Move Ids */
+            move_ids: string[];
+        };
+        /**
+         * MovesUndone
+         * @description How many files went back, of how many, and why any stayed.
+         */
+        MovesUndone: {
+            /** Of */
+            of: number;
+            /** Said */
+            said: string | null;
+            /** Undone */
+            undone: number;
         };
         /**
          * MusicFrom
@@ -38947,6 +38983,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_several_api_moves_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovesToUndo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovesUndone"];
+                };
             };
             /** @description Validation Error */
             422: {

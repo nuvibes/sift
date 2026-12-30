@@ -111,6 +111,7 @@ ROWS: dict[tuple[str, str], Case] = {
         Policy.ADMIN, body={"asset_ids": [AN_ASSET], "folder_id": "01HX0000000000000000000009"}
     ),
     ("POST", "/api/moves/{move_id}/undo"): Case(Policy.ADMIN, params={"move_id": A_MOVE}),
+    ("POST", "/api/moves/undo"): Case(Policy.ADMIN, body={"move_ids": [A_MOVE]}),
     # Admin at the door: per-file refusals are answered in the rows, so a guest would get a 200.
     ("POST", "/api/organize/rename/preview"): Case(
         Policy.ADMIN, body={"asset_ids": [AN_ASSET], "template": "{name}"}

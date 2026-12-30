@@ -18134,6 +18134,13 @@
             "title": "Left",
             "type": "array"
           },
+          "moves": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Moves",
+            "type": "array"
+          },
           "queued": {
             "default": 0,
             "title": "Queued",
@@ -18166,21 +18173,6 @@
             "title": "Skipped",
             "type": "integer"
           },
-          "undo": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/UndoPoint"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "undo_files": {
-            "default": 0,
-            "title": "Undo Files",
-            "type": "integer"
-          },
           "vault_locked": {
             "default": false,
             "title": "Vault Locked",
@@ -18195,8 +18187,7 @@
           "vault_locked",
           "queued",
           "job_id",
-          "undo",
-          "undo_files",
+          "moves",
           "left"
         ],
         "title": "MoveManyDone",
@@ -18454,6 +18445,56 @@
           "pile_id"
         ],
         "title": "MovedFaces",
+        "type": "object"
+      },
+      "MovesToUndo": {
+        "description": "The moves one press made, in the order they were made.",
+        "properties": {
+          "move_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Move Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "move_ids"
+        ],
+        "title": "MovesToUndo",
+        "type": "object"
+      },
+      "MovesUndone": {
+        "description": "How many files went back, of how many, and why any stayed.",
+        "properties": {
+          "of": {
+            "title": "Of",
+            "type": "integer"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
+          },
+          "undone": {
+            "title": "Undone",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "undone",
+          "of",
+          "said"
+        ],
+        "title": "MovesUndone",
         "type": "object"
       },
       "MusicFrom": {
@@ -53934,6 +53975,48 @@
         "summary": "Read Message",
         "tags": [
           "messages"
+        ]
+      }
+    },
+    "/api/moves/undo": {
+      "post": {
+        "description": "Put the files of these moves back in the folders they came from, and count those that stay.",
+        "operationId": "undo_several_api_moves_undo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MovesToUndo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovesUndone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Several",
+        "tags": [
+          "organize"
         ]
       }
     },

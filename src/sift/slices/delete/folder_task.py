@@ -272,7 +272,7 @@ async def _stretch(
             resumed=before > 0,
             starting=starting,
             progress=progress,
-            wait=HeldWait(going_on, waiting, context.queue),
+            wait=HeldWait(going_on, waiting),
         )
     except DeleteRefused as refused:
         if not (isinstance(refused, NotFound) and await deleter.folder_is_gone(folder_id)):

@@ -193,6 +193,8 @@ async def _missing(
     # A pass of named files concludes nothing about a row it was not handed.
     examined = None if only is None else set(only)
     skipped = tuple(unjudged)
+    # A folder that is gone answers for every file in it: a question each took most of the pass.
+    folders_gone: dict[str, bool] = {}
     # The iterator yields only rows the library believes present.
     async for location in rows.library.iter_locations_in_root(root_id, under=under):
         between_rows()
@@ -201,7 +203,14 @@ async def _missing(
             continue
         if where.rel_path in seen or where.rel_path.startswith(skipped):
             continue
-        if await still_there.still_there(rows.content, where, root_abs):
+        folder = _parent_of(where.archive_rel_path or where.rel_path)
+        if folder not in folders_gone:
+            folders_gone[folder] = folder != ROOT_REL_PATH and await lanes.ask(
+                root_abs / folder / "any", partial(still_there.gone, root_abs / folder, root_abs)
+            )
+        if not folders_gone[folder] and await still_there.still_there(
+            rows.content, where, root_abs
+        ):
             # The walk did not see it, but it is there (a folder that became unreadable mid-pass):
             # marking it missing would take a file off the grid that sits on the disk.
             continue

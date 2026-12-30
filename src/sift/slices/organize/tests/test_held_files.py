@@ -169,25 +169,96 @@ def test_a_wait_is_one_acts_and_not_each_files(
     assert held._PATIENCE.get() is None
 
 
-def test_what_moved_is_answered_with_its_undo_and_how_many_files_that_is(
+def _undo(client: TestClient, moves: list[str]) -> dict[str, Any]:  # noqa: F811
+    answer = client.post("/api/moves/undo", json={"move_ids": moves})
+    assert answer.status_code == 200, answer.text
+    said: dict[str, Any] = answer.json()
+    return said
+
+
+def test_the_undo_of_a_move_takes_back_its_own_files_and_no_others(
+    client: TestClient,  # noqa: F811
+    two_files: Path,
+    library: Path,  # noqa: F811
+) -> None:
+    """The line in History also holds what moved to that folder a moment before, which stays."""
+    right = library / "right"
+    first = _move(client, OTHER_FILE)
+    again = _move(client, ASSET_ID)
+    assert (len(first["moves"]), len(again["moves"])) == (1, 1)
+
+    assert _undo(client, again["moves"]) == {"undone": 1, "of": 1, "said": None}
+    assert [one.name for one in right.iterdir()] == ["b.mp4"]
+    assert _undo(client, first["moves"])["undone"] == 1
+
+    both = _move(client, OTHER_FILE, ASSET_ID)
+    assert _undo(client, both["moves"]) == {"undone": 2, "of": 2, "said": None}
+    assert list(right.iterdir()) == []
+
+    # What stayed has nothing to take back.
+    assert _move(client, "01HX0000000000000000000099")["moves"] == []
+
+
+def test_an_undo_says_how_many_went_back_and_why_the_others_did_not(
     client: TestClient,  # noqa: F811
     two_files: Path,
 ) -> None:
-    both = _move(client, OTHER_FILE, ASSET_ID)
-    assert (both["undo"]["kind"], both["undo_files"]) == ("press", 2)
-    undone = client.post(f"/api/ledger/{both['undo']['id']}/undo-all").json()
-    assert (undone["undone"], undone["of"]) == (2, 2)
+    both = _move(client, OTHER_FILE, ASSET_ID)["moves"]
+    assert _undo(client, both[:1])["undone"] == 1
+
+    one = _undo(client, both[:1])
+    assert one == {"undone": 0, "of": 1, "said": "That move has already been undone."}
+    assert _undo(client, both) == {
+        "undone": 1,
+        "of": 2,
+        "said": "1 of 2 files went back to the folder they came from. The other file stays where "
+        "it is. That move has already been undone.",
+    }
+    assert _undo(client, both)["said"].startswith("None of the 2 files went back to the folder")
+
+
+def _rename(client: TestClient, template: str) -> dict[str, Any]:  # noqa: F811
+    named = {"asset_ids": [OTHER_FILE, ASSET_ID], "template": template}
+    answer = client.post("/api/organize/rename", json=named)
+    assert answer.status_code == 200, answer.text
+    said: dict[str, Any] = answer.json()
+    return said
+
+
+@needs_windows
+def test_renaming_several_files_and_its_undo_wait_for_one_that_is_open(
+    client: TestClient,  # noqa: F811
+    two_files: Path,
+) -> None:
+    reading = two_files.open("rb")
+    closing = threading.Timer(0.5, reading.close)
+    closing.start()
+    try:
+        done = _rename(client, "named {n}")
+    finally:
+        closing.join()
+    assert (done["renamed"], done["skipped"]) == (2, 0)
+
+    reading = two_files.with_name("named 1.mp4").open("rb")
+    closing = threading.Timer(0.5, reading.close)
+    closing.start()
+    undone = client.post(f"/api/workbench/decisions/{done['receipt_id']}/undo").json()
+    closing.join()
+    assert undone["said"] is None
     assert two_files.exists()
 
-    # One file has its own, whatever else its line in History holds by now.
-    one = _move(client, OTHER_FILE)
-    assert (one["undo"]["kind"], one["undo_files"]) == ("move", 1)
-    assert client.post(f"/api/moves/{one['undo']['id']}/undo").status_code == 200
-    assert two_files.exists()
-    # And several are told how many that line holds, which is more than went now.
-    again = _move(client, OTHER_FILE, ASSET_ID)
-    assert (again["changed"], again["undo_files"]) == (2, 5)
 
-    # What stayed has nothing to take back.
-    none = _move(client, "01HX0000000000000000000099")
-    assert (none["undo"], none["undo_files"]) == (None, 0)
+@needs_windows
+def test_an_undone_rename_names_the_open_file_as_what_kept_it(
+    client: TestClient,  # noqa: F811
+    two_files: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    done = _rename(client, "named {n}")
+    _soon(monkeypatch)
+    with two_files.with_name("named 1.mp4").open("rb"):
+        undone = client.post(f"/api/workbench/decisions/{done['receipt_id']}/undo").json()
+    assert undone["said"] == (
+        "1 of 2 files got their old names back. The others keep the names they have now. "
+        + held.OPEN_IN_SIFT[1]
+    )

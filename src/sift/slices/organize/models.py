@@ -11,7 +11,7 @@ from pydantic import Field, model_validator
 from sift.kernel.filenames import MAX_FILENAME_LENGTH
 from sift.kernel.reach import BulkWriteDone, FileLeft
 from sift.kernel.selections import FilesAsked
-from sift.kernel.wire import UndoPoint, Wire
+from sift.kernel.wire import Wire
 from sift.slices.organize.batch import MOST_FILES
 
 
@@ -34,6 +34,20 @@ MAX_BULK_ASSETS = 500
 def _one_files_copy(location_id: str | None, asset_ids: list[str]) -> None:
     if location_id is not None and len(asset_ids) != 1:
         raise ValueError("a copy is named for one file at a time")
+
+
+class MovesToUndo(Wire):
+    """The moves one press made, in the order they were made."""
+
+    move_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+
+
+class MovesUndone(Wire):
+    """How many files went back, of how many, and why any stayed."""
+
+    undone: int
+    of: int
+    said: str | None = None
 
 
 class MoveManyRequest(FilesAsked):
@@ -163,10 +177,8 @@ class MoveManyDone(BulkWriteDone):
 
     queued: int = 0
     job_id: str | None = None
-    #: What takes the files that moved now back, and how many files that is: a line of History can
-    #: hold more than this answer's, and one Undo goes with a press of several requests.
-    undo: UndoPoint | None = None
-    undo_files: int = 0
+    #: The moves made now, which `/moves/undo` takes back.
+    moves: list[str] = Field(default_factory=list)
     #: The files of `skipped` this admin may be shown, by name.
     left: list[FileLeft] = Field(default_factory=list)
 

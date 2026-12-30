@@ -8,8 +8,7 @@ Two kinds of task, one job type, one running at a time:
 
     a folder's rule (`rules`): every finished file under the folder, oldest first, to the rule's
     target. An archive goes as one file, once every picture indexed from it is finished. "As files finish" is looked for here every few minutes; "only when pressed" waits
-    for Move finished files now. A run that leaves no file behind removes the folders it emptied
-    (`emptied`).
+    for Move finished files now. A run removes the folders it emptied (`emptied`).
 
 A file is finished when nothing the library makes for arriving files is still lacking from it
 (a file a pass gave up on counts as finished) and nothing is queued or running for it. A target
@@ -342,7 +341,9 @@ class Mover:
                 await self._queue_rule(rule, by=None)
                 queued += 1
             elif rule.said is not None and rule.said != (said := self._said(rule.id)):
-                # A file that was left has gone, so the row stops telling of it.
+                # A file that was left has gone, so the row stops telling of it, and its folder may
+                # hold nothing now.
+                await self._tidy(placed, [])
                 await self._rules.say(rule.id, said, now=now)
         return queued
 
@@ -469,6 +470,7 @@ class Mover:
         ready = await self.ready(placed, pressed=pressed)
         left = self._left.stayed(rule_id)
         if not ready:
+            await self._tidy(placed, [])
             await self._rules.say(rule_id, self._said(rule_id), now=self._organizer.now())
             return Ended(Ending.NOTHING_TO_DO, left.words() or NOTHING_READY)
         tally = _Tally(context, total=sum(one.size for one in ready))
@@ -507,10 +509,13 @@ class Mover:
         await self._touched(tally.assets)
         said = self._said(rule_id, tally.stayed)
         await self._rules.say(rule_id, said, now=self._organizer.now())
-        if not tally.stayed.files:
-            ruled = {one.folder_id for one in await self._rules.all()}
-            await self._emptied.remove(placed, ruled, tally.out)
+        await self._tidy(placed, tally.out)
         return tally.ended()
+
+    async def _tidy(self, placed: Placed, out: Sequence[Out]) -> None:
+        """Remove the folders the rule's files left empty, whatever stayed in the others."""
+        ruled = {one.folder_id for one in await self._rules.all()}
+        await self._emptied.remove(placed, ruled, out)
 
     def _said(self, rule_id: str, stayed: transfer.Stayed | None = None) -> str | None:
         """What a rule's run left, or what is left with no run, and when files it no longer tries
@@ -807,6 +812,50 @@ async def _between(context: JobContext) -> None:
         raise JobPaused("paused between two files")
 
 
+#: `NOT_ANSWERING` where some of the files did go.
+SILENT_NOW = (
+    "The library folder isn't answering right now. Check that the folder's drive is connected, "
+    "then try again."
+)
+
+
+async def undo_moves(
+    organizer: Organizer, moves: Sequence[str], viewer: Viewer, *, touched: Touched
+) -> Reversal:
+    """Put the files of these moves back, the newest move first, and say why any stayed."""
+    returned: list[str] = []
+    kept: tuple[str, str] | None = None
+    by_a_rule = False
+    with waiting_for_held():
+        for move_id in reversed(moves):
+            try:
+                undone = await organizer.undo(move_id, actor=viewer)
+                returned.append(undone.asset_id)
+                by_a_rule = by_a_rule or undone.left_by_rules
+            except OrganizeRefused as refused:
+                kept = kept or (str(refused), refused.counted)
+            except lanes.StoppedAnswering:
+                kept = kept or (NOT_ANSWERING, SILENT_NOW)
+    if returned:
+        await touched(returned)
+    said = LEFT_AFTER_UNDO if by_a_rule else None
+    if kept is not None:
+        said = kept[0] if len(moves) == 1 else _back_in_part(len(returned), len(moves), kept[1])
+    return Reversal(put_back=len(returned), of=len(moves), said=said)
+
+
+def _back_in_part(back: int, of: int, why: str) -> str:
+    if back == 0:
+        return f"None of the {of:,} files went back to the folder it came from. {why}"
+    left = of - back
+    stay = (
+        "The other file stays where it is"
+        if left == 1
+        else f"The other {left:,} stay where they are"
+    )
+    return f"{back:,} of {of:,} files went back to the folder they came from. {stay}. {why}"
+
+
 class MoveReceipts:
     """One file's move, or the folders a rule's run emptied, as App History says it and takes it
     back, as each file's own Undo does."""
@@ -828,26 +877,7 @@ class MoveReceipts:
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> Reversal:
         """Move the file back to where it was, or say why it stays."""
-        with waiting_for_held():
-            return await self._reversed(viewer, moves_of(payload))
-
-    async def _reversed(self, viewer: Viewer, moves: Sequence[str]) -> Reversal:
-        returned: list[str] = []
-        said = None
-        by_a_rule = False
-        for move_id in reversed(moves):
-            try:
-                undone = await self._organizer.undo(move_id, actor=viewer)
-                returned.append(undone.asset_id)
-                by_a_rule = by_a_rule or undone.left_by_rules
-            except OrganizeRefused as refused:
-                said = str(refused)
-            except lanes.StoppedAnswering:
-                said = NOT_ANSWERING
-        if returned:
-            await self._touched(returned)
-        said = said or (LEFT_AFTER_UNDO if by_a_rule else None)
-        return Reversal(put_back=len(returned), of=len(moves), said=said)
+        return await undo_moves(self._organizer, moves_of(payload), viewer, touched=self._touched)
 
     def worded(self, recorded: Recorded) -> Worded | None:
         """ "You moved beach.mp4 to the folder Trips", or None for a receipt that names no file."""

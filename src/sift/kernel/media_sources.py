@@ -13,7 +13,7 @@ from sift.kernel import heif, lanes
 from sift.kernel.archives import ArchiveRefused
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, Location, LocationStatus
-from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY
+from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY, found_at
 from sift.kernel.jobs.queue_rows import JobFailedPermanently, JobHeld, NoLongerApplies
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger
@@ -97,6 +97,7 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
     for location in locations:
         if location.status is not LocationStatus.PRESENT:
             continue
+        found_at(location)
         found = await _answered(store, location)
         if found is None:
             continue

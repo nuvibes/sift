@@ -5,6 +5,7 @@ folders moved, what a new place lists) is given up as a read is, and concludes n
 from __future__ import annotations
 
 import asyncio
+import importlib
 import threading
 import time
 import zipfile
@@ -20,7 +21,7 @@ from sift.kernel.content import FolderRow, LibraryStore, Root, still_there
 from sift.kernel.content.mounts import Storage
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobQueue
-from sift.kernel.tests.silent_disk import Patience, Released
+from sift.kernel.tests.silent_disk import Patience, Released, SilentDisk
 from sift.slices.library_roots import (
     catch_up,
     jobs,
@@ -268,3 +269,17 @@ async def test_a_burst_that_cannot_be_asked_about_is_kept_and_scanned_once_it_an
         await watching._sweep_pending()
     assert not watching._pending
     assert len(await job_queue.queued_payloads(jobs.SCAN)) == 1
+
+
+async def test_where_a_folder_is_is_said_while_its_drive_does_not_answer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # By its name: the package's own `router` is the routes.
+    router = importlib.import_module("sift.slices.library_roots.router")
+    (tmp_path / "clips").mkdir()
+    made = (await router._on_the_disk(tmp_path, "clips"))[1]
+    assert made is not None
+    drive = SilentDisk(monkeypatch, drive=tmp_path)
+    drive.hangs(router, "_created_at", about=tmp_path)
+    assert await router._on_the_disk(tmp_path, "clips") == (tmp_path / "clips", None)
+    await drive.answers()

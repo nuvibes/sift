@@ -9,6 +9,7 @@ about not touching your files rests on that being checked rather than believed.
 from __future__ import annotations
 
 import os
+import shutil
 import time
 from collections.abc import Awaitable, Callable, MutableMapping
 from pathlib import Path
@@ -773,6 +774,38 @@ async def test_the_same_file_in_two_places_is_one_asset_in_two_places(
 
 
 # --- what goes away --------------------------------------------------------------------------
+
+
+async def test_a_folder_that_is_gone_is_asked_about_once_for_all_its_files(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    temp_db: Database,
+    reindexer: RecordingReindexer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (root_path / "shelf").mkdir()
+    for name in ("one", "two"):
+        size = "64x48" if name == "one" else "48x64"
+        draw(root_path / "shelf" / f"{name}.mp4", f"testsrc2=size={size}:rate=5", VIDEO_SECONDS)
+    context = await context_for(jobs.SCAN, {"root_id": root.id})
+    await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
+    shutil.rmtree(root_path / "shelf")
+    asked: list[object] = []
+
+    async def each(*about: object) -> bool:
+        asked.append(about)
+        return False
+
+    monkeypatch.setattr(sweeping.still_there, "still_there", each)
+    again = await context_for(jobs.SCAN, {"root_id": root.id})
+    await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
+
+    rows = await temp_db.fetch_all("SELECT status FROM asset_locations")
+    assert [row["status"] for row in rows] == ["missing"] * 2
+    assert asked == []
 
 
 async def test_a_file_that_is_gone_goes_missing_and_keeps_its_asset(
@@ -1847,7 +1880,10 @@ async def _sweep_one_gone_copy(
         for n in range(copies):
             read += 1
             yield SimpleNamespace(
-                id=f"copy-{n}", rel_path=f"holiday-{n}.mp4", inside_an_archive=False
+                id=f"copy-{n}",
+                rel_path=f"holiday-{n}.mp4",
+                inside_an_archive=False,
+                archive_rel_path=None,
             )
 
     def stopping() -> str | None:

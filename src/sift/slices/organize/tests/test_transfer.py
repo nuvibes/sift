@@ -391,7 +391,7 @@ async def test_a_file_that_cannot_be_read_is_refused_and_nothing_is_left(
     added = await add_file(managed, "clip.mp4")
     (managed.path / "clip.mp4").unlink()
 
-    with pytest.raises(TransferRefused, match="couldn't copy"):
+    with pytest.raises(TransferRefused, match="no longer where Sift last saw it"):
         await Transferer(temp_db, content_store, library_store, now=clock.now).move(
             added.location,
             source=managed.path / "clip.mp4",

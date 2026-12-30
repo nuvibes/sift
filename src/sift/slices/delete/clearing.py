@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -12,7 +11,13 @@ from sift.kernel.jobs.file_gone import being_deleted
 from sift.kernel.library_write import until_free
 from sift.slices.delete.copies import Placed
 from sift.slices.delete.outcome import FolderCleared
-from sift.slices.delete.unlinking import PAGE_FILES, HeldWait, held_open, not_as_recorded
+from sift.slices.delete.unlinking import (
+    PAGE_FILES,
+    HeldWait,
+    changed_since,
+    held_open,
+    silent_among,
+)
 
 #: Told how many of a folder's files were reached and which of the last page went, and answers
 #: whether to go on.
@@ -120,7 +125,7 @@ class Clearing:
         """These files without any that has changed since Sift recorded it, which stays."""
         page = {one: self.copies[one] for one in asked}
         if self.recorded:
-            for one in await asyncio.to_thread(not_as_recorded, page):
+            for one in await changed_since(page):
                 self.changed[one] = len(page.pop(one))
                 self.kept.pop(one, None)
         return page
@@ -131,6 +136,10 @@ class Clearing:
             return []
         with being_deleted(page):
             count, stayed = await self.take(page, again=again)
+        silent = silent_among(stayed.values())
+        if silent is not None and self.starting is not None:
+            # A task waits for the drive, and its next run finds which of the page went.
+            raise silent
         self.ended += count
         # The first refusal is the one whose holder was asked after.
         self.kept.update(

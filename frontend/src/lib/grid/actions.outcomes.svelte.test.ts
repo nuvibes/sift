@@ -194,28 +194,57 @@ describe('moving to a folder', () => {
 	});
 
 	it.each([
-		['the one file', { changed: 1, undo: { kind: 'move', id: 'm1' }, undo_files: 1 }, true],
-		['every file', { changed: 2, undo: { kind: 'press', id: 'p1' }, undo_files: 2 }, true],
-		['more than these', { changed: 2, undo: { kind: 'press', id: 'p1' }, undo_files: 3 }, false],
+		['of one file', { changed: 1, moves: ['m1'] }, ['m1']],
 		[
-			'what a task adds to',
-			{ changed: 1, queued: 1, undo: { kind: 'press', id: 'p1' }, undo_files: 1 },
-			false
+			'of several, a task moving the others',
+			{ changed: 2, queued: 1, moves: ['m1', 'm2'] },
+			['m1', 'm2']
 		],
-		['nothing History has', { changed: 1, undo: null, undo_files: 0 }, false]
-	])('offers an Undo that takes back %s: %s', async (_name, answer, offered) => {
+		['of none', { changed: 1, moves: [] }, null]
+	])('offers an Undo %s, for the moves the answer names', async (_name, answer, moves) => {
 		post.mockResolvedValueOnce({ ...WROTE, queued: 0, ...answer } as never);
 		await wall().actions.move(['a', 'b'].slice(0, answer.changed), 'd1');
 		const action = vi.mocked(toasts.show).mock.calls[0][1]?.action;
-		expect(action?.label).toBe(offered ? 'Undo' : undefined);
+		expect(action?.label).toBe(moves ? 'Undo' : undefined);
 		if (!action) return;
 		post.mockClear();
 		post.mockResolvedValueOnce({ undone: answer.changed, of: answer.changed } as never);
 		action.run();
 		await vi.waitFor(() => expect(said().at(-1)).toMatch(/^Undone: Moved /));
-		expect(post.mock.calls[0][0]).toBe(
-			answer.undo?.kind === 'move' ? '/moves/m1/undo' : '/ledger/p1/undo-all'
-		);
+		expect(post.mock.calls).toEqual([['/moves/undo', { body: { move_ids: moves } }]]);
+	});
+
+	it('takes back a move of two requests, the newest files first, and says what stayed', async () => {
+		const ids = Array.from({ length: 600 }, (_, at) => `f${at}`);
+		post.mockImplementation((async (
+			_path: string,
+			{ body }: { body: { asset_ids: string[] } }
+		) => ({
+			...WROTE,
+			queued: 0,
+			changed: body.asset_ids.length,
+			moves: body.asset_ids
+		})) as never);
+		await wall().actions.move(ids, 'd1');
+		const action = vi.mocked(toasts.show).mock.calls[0][1]?.action;
+		post.mockReset();
+		post
+			.mockResolvedValueOnce({ undone: 500, of: 500, said: null } as never)
+			.mockResolvedValueOnce({ undone: 98, of: 100, said: 'Two stayed.' } as never);
+		action?.run();
+		await vi.waitFor(() => expect(said().at(-1)).toBe("598 of 600 undone. 2 couldn't be undone"));
+		expect(
+			post.mock.calls.map(([, sent]) => (sent as { body: { move_ids: string[] } }).body.move_ids)
+		).toEqual([ids.slice(100), ids.slice(0, 100)]);
+	});
+
+	it('says why the file of an Undo stayed', async () => {
+		post.mockResolvedValueOnce({ ...WROTE, queued: 0, changed: 1, moves: ['m1'] } as never);
+		await wall().actions.move(['a'], 'd1');
+		const action = vi.mocked(toasts.show).mock.calls[0][1]?.action;
+		post.mockResolvedValueOnce({ undone: 0, of: 1, said: 'It has moved since.' } as never);
+		action?.run();
+		await vi.waitFor(() => expect(said().at(-1)).toBe('It has moved since.'));
 	});
 
 	it('gives the reason of several files in the plural', async () => {

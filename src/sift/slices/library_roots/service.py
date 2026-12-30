@@ -28,6 +28,7 @@ from sift.kernel.filenames import InvalidFilename, check_folder_name
 from sift.kernel.forgetting import RemovedFile
 from sift.kernel.ids import new_id
 from sift.kernel.ingress import IngressRejected
+from sift.kernel.jobs.file_gone import being_moved
 from sift.kernel.ledger import Actor
 from sift.kernel.library_write import (
     LibraryWriteRefused,
@@ -420,14 +421,17 @@ class LibraryService:
         base = Path(root.abs_path)
         source = await ask_or_refuse(base, partial(_inside, base, folder.rel_path))
         destination = await ask_or_refuse(base, partial(_inside, base, rel_path))
-        await move_directory(source, destination)
-
-        try:
-            moved = await self._library.move_folder(folder, rel_path, actor=actor)
-        except IntegrityError:
-            moved = None
-        if moved is None:
-            raise LibraryWriteRefused(await _put_back(source, destination))
+        with being_moved(root.id, folder.rel_path):
+            await move_directory(source, destination)
+            try:
+                moved = await self._library.move_folder(folder, rel_path, actor=actor)
+            except IntegrityError:
+                moved = None
+            except Exception:
+                await _put_back(source, destination)
+                raise
+            if moved is None:
+                raise LibraryWriteRefused(await _put_back(source, destination))
         await self.move_rejections(
             root_id=root.id, old_rel_path=folder.rel_path, new_rel_path=rel_path
         )

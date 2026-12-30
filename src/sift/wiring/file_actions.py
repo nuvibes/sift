@@ -121,6 +121,7 @@ def build_file_actions(
         store.access,
         wiring.part_of_app(app, player.SEGMENT_CACHE),
         wiring.part_of_app(app, library_roots.SERVICE),
+        tasks=queue,
     )
     provide(app, delete.DELETER, deleter)
     _register_deletes(app, store, deleter)

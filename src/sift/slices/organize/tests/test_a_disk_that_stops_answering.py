@@ -27,6 +27,7 @@ from sift.slices.organize.moving import (
     AWAY,
     MAKING_ROOM,
     MOVE_FILES,
+    SILENT_NOW,
     Mover,
     MoveReceipts,
     cannot_take,
@@ -509,7 +510,12 @@ async def test_an_undo_of_several_moves_puts_back_what_answers_and_says_why_of_t
 
     answer = await MoveReceipts(organizer, touched=touched).reverse(admin, "receipt-1", payload)
 
-    assert (answer.put_back, answer.of, answer.said) == (1, 2, NOT_ANSWERING)
+    assert (answer.put_back, answer.of, answer.said) == (
+        1,
+        2,
+        "1 of 2 files went back to the folder they came from. The other file stays where it is. "
+        + SILENT_NOW,
+    )
     assert told == [[done[0].asset_id]]
     await disks.answers()
     assert (two_folders["first"].path / "day" / "accepted.mp4").is_file()

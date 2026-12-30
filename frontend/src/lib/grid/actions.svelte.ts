@@ -44,7 +44,7 @@ import type { components } from '$lib/api/schema';
 import { ratingScale } from '$lib/library/rating.svelte';
 import type { OpinionPatch } from '$lib/library/changes.svelte';
 import { setFilesPinned } from '$lib/library/pinning.svelte';
-import { takeBack } from '$lib/library/take-back';
+import { moveBack } from '$lib/library/take-back';
 
 /** The least a row must be for the bar to act on it; `hidden` absent reads as false. */
 export type Actionable = Pick<
@@ -872,13 +872,13 @@ export class AssetActions<Item extends Actionable> {
 		/* Files going to another drive are copied and checked by a task; the answer says how many. */
 		let queued = 0;
 		const left: FileLeft[] = [];
-		let last: Partial<components['schemas']['MoveManyDone']> = {};
+		const moves: string[] = [];
 		const done = await overChunks(ids, async (chunk) => {
 			const answer = await api.post<components['schemas']['MoveManyDone']>('/assets/move', {
 				body: { asset_ids: chunk, folder_id: folderId, ...copy }
 			});
 			queued += answer.queued;
-			if (answer.undo) last = answer;
+			moves.push(...(answer.moves ?? []));
 			left.push(...(answer.left ?? []));
 			return answer;
 		});
@@ -890,13 +890,10 @@ export class AssetActions<Item extends Actionable> {
 			libraryChanges.changed();
 			const to = folderName ? [' to ', thing('folder', folderId, folderName)] : [];
 			const words = sayable(['Moved ', this.#oneOf(went, done.changed), ...to]);
-			/* Only where it takes back these files and no others: the task's own join their line. */
-			const { undo, undo_files: takes } = last;
-			const theirs = undo && takes === done.changed && (queued === 0 || undo.kind === 'move');
 			toasts.show(words, {
 				tone: 'success',
-				...(theirs
-					? { action: { label: 'Undo', run: () => void takeBack(undo, wordsOf(words)) } }
+				...(moves.length > 0
+					? { action: { label: 'Undo', run: () => void moveBack(moves, wordsOf(words)) } }
 					: {})
 			});
 		}

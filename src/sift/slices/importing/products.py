@@ -270,13 +270,13 @@ async def unfinished_among(
     content: ContentStore,
     asset_ids: Sequence[str],
     *,
-    wanted: Callable[[str, str], Awaitable[bool]],
+    wanted: Callable[[str, Sequence[str]], Awaitable[set[str]]],
 ) -> set[str]:
     """Which of these files still lack something the library makes for arriving files: a product
-    ready, that the import policy wants for the file (`wanted(job_type, asset_id)`) and has not
+    ready, that the import policy wants for the file (`wanted(job_type, asset_ids)`) and has not
     given up on. The rest are finished, as far as making things goes.
 
-    The policy is asked per file, so a folder that turns a product on is waited for even when the
+    The policy answers per file, so a folder that turns a product on is waited for even when the
     library's switch is off; a product no job governs is waited for while that switch is on."""
     keys = [
         product.key
@@ -286,19 +286,22 @@ async def unfinished_among(
     ]
     lacking = await lacking_on_page(registry, keys, asset_ids, content)
     unfinished: set[str] = set()
-    for asset_id, missing in lacking.by_file.items():
-        for key in missing:
-            governed = registry.get(key).governed_by  # type: ignore[union-attr]
-            if governed is None or await wanted(governed, asset_id):
-                unfinished.add(asset_id)
-                break
+    for key in keys:
+        files = [
+            one
+            for one, missing in lacking.by_file.items()
+            if key in missing and one not in unfinished
+        ]
+        governed = registry.get(key).governed_by  # type: ignore[union-attr]
+        if files:
+            unfinished |= set(files) if governed is None else await wanted(governed, files)
     return unfinished
 
 
 class Wanted(Protocol):
-    """The import policy, as finishing needs it: whether this work is wanted for this file."""
+    """The import policy, as finishing needs it: which of these files this work is wanted for."""
 
-    async def allows(self, job_type: str, asset_id: str | None = None) -> bool: ...
+    async def allowed_among(self, job_type: str, asset_ids: Sequence[str]) -> set[str]: ...
 
 
 class FinishedFiles:
@@ -312,7 +315,7 @@ class FinishedFiles:
 
     async def unfinished_among(self, asset_ids: Sequence[str]) -> set[str]:
         return await unfinished_among(
-            self._registry, self._content, asset_ids, wanted=self._policy.allows
+            self._registry, self._content, asset_ids, wanted=self._policy.allowed_among
         )
 
 

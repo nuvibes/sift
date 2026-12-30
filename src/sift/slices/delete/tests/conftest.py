@@ -15,6 +15,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root
 from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
+from sift.kernel.jobs import JobQueue
 from sift.slices.delete import unlinking
 from sift.slices.delete.service import Deleter
 from sift.slices.library_roots.service import LibraryService
@@ -94,6 +95,7 @@ def deleter(
     library_store: LibraryStore,
     access: Repository,
     playback_cache: RecordingPlaybackCache,
+    job_queue: JobQueue,
 ) -> Deleter:
     """The deleter the application builds, with its collaborators: the scanner's own memory is
     the real one, so what a removal leaves for the next scan is read where a scan reads it."""
@@ -104,6 +106,7 @@ def deleter(
         access,
         playback_cache,
         LibraryService(temp_db, library_store, access),
+        tasks=job_queue,
     )
 
 
@@ -145,3 +148,4 @@ async def guest(temp_db: Database) -> Viewer:
 def no_wait_for_open_files(monkeypatch: pytest.MonkeyPatch) -> None:
     """A file held open is tried again once and not for half a minute, but where a test says so."""
     monkeypatch.setattr(unlinking, "HELD_WAIT_SECONDS", 0.0)
+    monkeypatch.setattr(unlinking, "PRESS_WAIT_SECONDS", 0.0)

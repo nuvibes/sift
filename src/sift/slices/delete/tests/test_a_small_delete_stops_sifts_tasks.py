@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A delete whose press waits for its answer stops Sift's own tasks on its files, as one handed to a
+task does, and still says so of a file something else keeps open."""
+
+from __future__ import annotations
+
+import asyncio
+import errno
+from collections.abc import AsyncIterator, Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from sift.kernel.access import Viewer
+from sift.kernel.content import LibraryStore
+from sift.kernel.db import Database
+from sift.kernel.jobs import JobContext, JobQueue, WorkerPool, register_handler
+from sift.slices.delete import service, unlinking
+from sift.slices.delete.refusals import DeleteRefused
+from sift.slices.delete.service import Deleter
+from sift.testing.eventually import until
+
+from .conftest import Library
+
+pytestmark = [pytest.mark.usefixtures("clean_handlers"), pytest.mark.integration]
+
+
+class Reading:
+    """The files a task or a player has open, by name."""
+
+    def __init__(self) -> None:
+        self.by_a_task: set[str] = set()
+        self.by_a_player: set[str] = set()
+        self.runs = 0
+        self.over = asyncio.Event()
+        self.refused: Callable[[Path], None] = lambda _path: None
+
+    def unlink(self, path: Path) -> None:
+        if path.name in self.by_a_task | self.by_a_player:
+            self.refused(path)
+            raise OSError(errno.EBUSY, "in use", str(path))
+        path.unlink()
+
+
+@pytest.fixture
+async def reading(job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Reading]:
+    reading = Reading()
+
+    async def reads(context: JobContext) -> None:
+        name = str(context.payload["name"])
+        reading.runs += 1
+        reading.by_a_task.add(name)
+        try:
+            await reading.over.wait()
+        finally:
+            reading.by_a_task.discard(name)
+
+    register_handler("thumbnail", reads, name="Test job")
+    monkeypatch.setattr(service, "_unlink", reading.unlink)
+    monkeypatch.setattr(unlinking, "PRESS_WAIT_SECONDS", 3.0)
+    pool = WorkerPool(job_queue, concurrency=2)
+    await pool.start()
+    try:
+        yield reading
+    finally:
+        reading.over.set()
+        await pool.stop()
+
+
+async def _one(deleter: Deleter, admin: Viewer, asset_id: str, _folder_id: str) -> None:
+    await deleter.remove(asset_id, mode="disk", actor=admin)
+
+
+async def _several(deleter: Deleter, admin: Viewer, asset_id: str, _folder_id: str) -> None:
+    done = await deleter.remove_many([asset_id], mode="disk", actor=admin)
+    if done.in_use:
+        raise OSError(errno.EBUSY, "in use")
+
+
+async def _folder(deleter: Deleter, admin: Viewer, _asset_id: str, folder_id: str) -> None:
+    await deleter.remove_folder(folder_id, actor=admin)
+
+
+Press = Callable[[Deleter, Viewer, str, str], Awaitable[None]]
+
+
+@pytest.fixture
+async def filed(
+    library_store: LibraryStore,
+    managed: Library,
+    add_file: Any,
+    job_queue: JobQueue,
+    reading: Reading,
+) -> tuple[str, str]:
+    """A file in a folder, with a task of Sift's to run on it."""
+    assert not reading.runs
+    folder = await library_store.upsert_folder(managed.root.id, "harbor")
+    stored = await add_file(managed, "harbor/clip.mp4", folder_id=folder.id)
+    await job_queue.enqueue("thumbnail", {"asset_id": stored.asset.id, "name": "clip.mp4"})
+    return stored.asset.id, folder.id
+
+
+@pytest.mark.parametrize("press", [_one, _several, _folder])
+async def test_a_file_sift_is_working_on_goes(
+    press: Press,
+    deleter: Deleter,
+    admin: Viewer,
+    managed: Library,
+    filed: tuple[str, str],
+    reading: Reading,
+) -> None:
+    await until(lambda: "clip.mp4" in reading.by_a_task)
+
+    await press(deleter, admin, *filed)
+
+    assert not (managed.path / "harbor" / "clip.mp4").exists()
+
+
+@pytest.mark.parametrize("press", [_one, _several, _folder])
+async def test_a_file_a_player_has_open_stays_and_its_task_runs_again(
+    press: Press,
+    deleter: Deleter,
+    admin: Viewer,
+    managed: Library,
+    filed: tuple[str, str],
+    reading: Reading,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await until(lambda: "clip.mp4" in reading.by_a_task)
+    reading.by_a_player.add("clip.mp4")
+    monkeypatch.setattr(unlinking, "PRESS_WAIT_SECONDS", 0.5)
+
+    with pytest.raises((OSError, DeleteRefused)):
+        await press(deleter, admin, *filed)
+
+    assert (managed.path / "harbor" / "clip.mp4").exists()
+    await until(lambda: reading.runs == 2 and "clip.mp4" in reading.by_a_task)
+
+
+@pytest.mark.parametrize("press", [_one, _several])
+async def test_a_file_written_to_while_the_delete_waits_stays(
+    press: Press,
+    deleter: Deleter,
+    admin: Viewer,
+    managed: Library,
+    filed: tuple[str, str],
+    reading: Reading,
+    temp_db: Database,
+) -> None:
+    await until(lambda: "clip.mp4" in reading.by_a_task)
+
+    def written_to(path: Path) -> None:
+        path.write_bytes(b"another film altogether")
+
+    reading.refused = written_to
+
+    if press is _one:
+        with pytest.raises(DeleteRefused, match="changed on the disk"):
+            await press(deleter, admin, *filed)
+    else:
+        await press(deleter, admin, *filed)
+
+    kept = managed.path / "harbor" / "clip.mp4"
+    assert kept.read_bytes() == b"another film altogether"
+    assert await temp_db.fetch_one("SELECT 1 FROM asset_locations", ()) is not None

@@ -18,7 +18,7 @@ import contextlib
 import os
 import re
 import shutil
-from collections.abc import Awaitable, Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from contextvars import ContextVar
 from functools import partial
 from pathlib import Path
@@ -125,6 +125,17 @@ SAME_NAME = (
 )
 
 
+#: A file that is not where Sift last saw it, for one and for several.
+GONE = (
+    "The file is no longer where Sift last saw it. If the file was moved, the next scan finds its "
+    "new location."
+)
+GONE_MANY = (
+    "The files are no longer where Sift last saw them. If the files were moved, the next scan finds "
+    "their new locations."
+)
+
+
 #: What to do about a path too long for Windows, after either way of saying it.
 _SHORTER = (
     "Give a folder on the way there a shorter name, or choose a folder nearer the top of its disk."
@@ -176,10 +187,18 @@ class Stayed:
 
     def words(self) -> str | None:
         """How many stayed and why, the most common reason first; None where none did."""
-        if not self._why:
-            return None
-        whole = _stayed(self.files)
-        reasons = sorted(self._why.items(), key=lambda one: -one[1][0])
+        there = {counted: why for counted, why in self._why.items() if counted != GONE_MANY}
+        gone = self._why.get(GONE_MANY, (0, "", None))[0]
+        said = [self._words(there)] if there else []
+        if gone:
+            # Not one that stayed: it is somewhere else, or deleted.
+            said.append(GONE if gone == 1 else GONE_MANY.replace("The files", f"{gone:,} files", 1))
+        return " ".join(said) or None
+
+    @staticmethod
+    def _words(why_each: Mapping[str, tuple[int, str, str | None]]) -> str:
+        whole = _stayed(sum(files for files, _said, _named in why_each.values()))
+        reasons = sorted(why_each.items(), key=lambda one: -one[1][0])
         if len(reasons) == 1:
             ((counted, why),) = reasons
             return f"{whole}: {_reason(counted, *why)}"
@@ -310,6 +329,11 @@ def place(staging: Path, destination: Path) -> None:
 def room_for(directory: Path, size: int) -> bool:
     """Whether the disk holding `directory` has space for `size` more bytes. Blocking."""
     return shutil.disk_usage(system_path(directory)).free > size
+
+
+def _only_the_file_is_gone(path: Path) -> bool:
+    """Whether the file is not there though its folder is. Blocking."""
+    return os.path.isdir(system_path(path.parent)) and not os.path.lexists(system_path(path))
 
 
 def _unlink_quietly(path: Path) -> None:
@@ -448,6 +472,10 @@ class Transferer:
             await self._take_back(transfer, staging)
             if is_disk_full(failure):
                 raise TransferRefused(NO_ROOM) from failure
+            if isinstance(failure, FileNotFoundError) and await lanes.ask(
+                source, partial(_only_the_file_is_gone, source)
+            ):
+                raise TransferRefused(GONE, counted=GONE_MANY) from failure
             raise TransferRefused(
                 f"Sift couldn't copy the file to that folder{because(failure)}, so the file stays where it was."
             ) from failure

@@ -249,7 +249,7 @@ async def test_an_empty_folder_no_file_left_stays(
     assert await _known(library_store, managed) == ["", "in", "in/new"]
 
 
-async def test_a_run_that_leaves_a_file_removes_nothing_and_the_next_one_does(
+async def test_a_run_that_leaves_a_file_removes_the_folders_it_emptied(
     mover: Mover,
     library_store: LibraryStore,
     managed: Library,
@@ -267,16 +267,74 @@ async def test_a_run_that_leaves_a_file_removes_nothing_and_the_next_one_does(
     ended = await _run(mover, rule)
 
     assert ended is not None and ended.ending is Ending.PARTLY
-    assert (managed.path / "in/a").is_dir(), "a move that left a file removes no folder"
-    assert await _receipts(temp_db) == []
+    assert [one.name for one in (managed.path / "in").iterdir()] == ["b"]
 
     in_the_way.unlink()
     await _run(mover, rule)
 
     assert list((managed.path / "in").iterdir()) == []
-    (line,) = await _receipts(temp_db)
-    assert json.loads(line["payload"])["folders"] == ["a", "b"]
-    assert len(json.loads(line["payload"])["moves"]) == 1, "only what this run moved"
+    named = [json.loads(line["payload"])["folders"] for line in await _receipts(temp_db)]
+    assert sorted(named) == [["a"], ["b"]]
+
+
+async def test_a_file_deleted_by_hand_keeps_no_folder_and_blames_no_program(
+    mover: Mover,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+) -> None:
+    rule = await _ruled(mover, library_store, managed, second_managed)
+    await add_file(managed, "in/a/one.mp4")
+    await add_file(managed, "in/a/two.jpg", source="accepted.jpg")
+    (managed.path / "in/a/two.jpg").unlink()
+
+    ended = await _run(mover, rule)
+
+    assert not (managed.path / "in/a").exists()
+    assert await _known(library_store, managed) == ["", "in"]
+    assert ended is not None
+    assert (ended.said or "").endswith(f"). {transfer.GONE}")
+
+
+@pytest.mark.parametrize("press", [False, True])
+async def test_a_folder_goes_once_the_file_that_stayed_in_it_is_deleted_by_hand(
+    mover: Mover,
+    library_store: LibraryStore,
+    content_store: ContentStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    press: bool,
+) -> None:
+    """No file of the rule moves again, so nothing else would look at the folder."""
+    rule = await _ruled(mover, library_store, managed, second_managed)
+    await add_file(managed, "in/a/one.mp4")
+    kept = await add_file(managed, "in/a/two.jpg", source="accepted.jpg")
+    in_the_way = second_managed.path / "kept/a/two.jpg"
+    in_the_way.parent.mkdir(parents=True)
+    in_the_way.write_bytes(b"something else")
+    await _run(mover, rule)
+    assert (managed.path / "in/a").is_dir()
+
+    (managed.path / "in/a/two.jpg").unlink()
+    await content_store.mark_many_missing([kept.location.id])
+    await (_run(mover, rule) if press else mover.look())
+
+    assert not (managed.path / "in/a").exists()
+    assert await _known(library_store, managed) == ["", "in"]
+
+
+def test_files_that_are_gone_are_not_counted_with_those_that_stayed() -> None:
+    stayed = transfer.Stayed()
+    for _ in range(2):
+        stayed.add(transfer.GONE_MANY, transfer.GONE)
+    assert stayed.words() == transfer.GONE_MANY.replace("The files", "2 files", 1)
+    stayed.add("They are open.", "It is open.")
+    assert stayed.words() == (
+        "1 file stayed where it was: It is open. 2 files are no longer where Sift last saw them. "
+        "If the files were moved, the next scan finds their new locations."
+    )
 
 
 async def test_a_file_not_finished_keeps_its_folder(

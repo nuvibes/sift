@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The History lines a delete leaves."""
+"""What a delete leaves: its History lines, and what the scanner keeps out."""
 
 from __future__ import annotations
 
@@ -10,12 +10,14 @@ from typing import Final
 from sift.kernel.access import Viewer
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.content import FolderRow, Location
+from sift.kernel.content import ContentStore, FolderRow, Location
 from sift.kernel.db import Connection, Database
+from sift.kernel.forgetting import RemovedFile
 from sift.kernel.ledger import MOST_SUBJECTS, Actor, Object, record_event
 from sift.kernel.vocabulary import Subject
 from sift.slices.delete.copies import copies_there
 from sift.slices.delete.outcome import Mode
+from sift.slices.delete.unlinking import NANOSECONDS
 from sift.slices.delete.was_on import WasOn
 
 #: How many things a file was on one delete event names: the door's ceiling, less the file.
@@ -95,3 +97,25 @@ async def record_folder(database: Database, folder: FolderRow, *, actor: Viewer)
             subject=Subject(kind="folder", id=folder.id, name=folder.rel_path or folder.name),
             payload=json.dumps({"from": "disk"}),
         )
+
+
+async def removed_files(content: ContentStore, locations: Sequence[Location]) -> list[RemovedFile]:
+    """These places as the scanner remembers them."""
+    identities: dict[str, str | None] = {}
+    for asset_id in dict.fromkeys(location.asset_id for location in locations):
+        asset = await content.get(asset_id)
+        # A row still waiting to be brought forward holds a whole-file digest, which a scan never
+        # takes: that file is remembered by its place alone.
+        identities[asset_id] = asset.identity if asset and asset.identity_version else None
+    return [
+        RemovedFile(
+            root_id=location.root_id,
+            rel_path=location.rel_path,
+            size_bytes=location.size_bytes or 0,
+            # A member carries its archive's age, so only its own size keys it.
+            mtime_ns=0 if location.inside_an_archive else (location.mtime or 0) * NANOSECONDS,
+            identity=identities[location.asset_id],
+            asset_id=location.asset_id,
+        )
+        for location in locations
+    ]

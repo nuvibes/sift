@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Sequence
+from functools import partial
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Annotated, Literal
 
@@ -828,7 +829,7 @@ async def folder_properties(
         )
 
     try:
-        directory = await asyncio.to_thread(_folder_directory, Path(root.abs_path), folder.rel_path)
+        directory, created_at = await _on_the_disk(Path(root.abs_path), folder.rel_path)
     except (LibraryError, OSError, ValueError, PathEscape):
         # A 500 would confirm the id belongs to something.
         raise HTTPException(
@@ -846,9 +847,19 @@ async def folder_properties(
         size_bytes=counted.bytes,
         file_count=counted.files,
         folder_count=counted.folders,
-        created_at=await asyncio.to_thread(_created_at, directory),
+        created_at=created_at,
         copies_on_disk=counted.copies_on_disk,
     )
+
+
+async def _on_the_disk(base: Path, rel_path: str) -> tuple[Path, float | None]:
+    """Where a folder is and when it was made, or only where the library has it while its drive does
+    not answer."""
+    try:
+        directory = await lanes.ask(base / "any", partial(_folder_directory, base, rel_path))
+        return directory, await lanes.ask(directory, partial(_created_at, directory))
+    except lanes.StoppedAnswering:
+        return base / rel_path, None
 
 
 def _folder_directory(base: Path, rel_path: str) -> Path:

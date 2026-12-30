@@ -17,7 +17,7 @@ from typing import Any
 import structlog
 
 from sift.kernel.ids import new_id
-from sift.kernel.jobs.file_gone import ended_with_its_file
+from sift.kernel.jobs.file_gone import ended_with_its_file, held_if_moved
 from sift.kernel.jobs.giving_way import keep_storages
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.job_context import (
@@ -908,10 +908,12 @@ class WorkerPool:
                 timing_hook("job", job_type=context.job.type, job_id=context.job.id),
             ):
                 try:
-                    if context.job.type in exclusive_job_types():
-                        return await handler(context)
-                    with may_give_way(context.job.id, context.job.priority):
-                        return await handler(context)
+                    content = None if self._capabilities is None else self._capabilities.content
+                    async with held_if_moved(content, context.job):
+                        if context.job.type in exclusive_job_types():
+                            return await handler(context)
+                        with may_give_way(context.job.id, context.job.priority):
+                            return await handler(context)
                 except JobFailedPermanently as error:
                     if error.gone:
                         await self._mark_gone(context, error)

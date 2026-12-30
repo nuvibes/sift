@@ -35,6 +35,7 @@ from sift.kernel.content.mounts import is_remote
 from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobFailedPermanently
+from sift.kernel.jobs.file_gone import being_moved
 from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.library_write import (
     LibraryWriteRefused,
@@ -55,10 +56,12 @@ from sift.slices.organize.asking import answered, ask, clear
 from sift.slices.organize.asking import rename as rename_file
 from sift.slices.organize.held import OPEN, once_free
 from sift.slices.organize.made_folders import MadeFolders
-from sift.slices.organize.move_rows import move_row
+from sift.slices.organize.move_rows import LATEST_FOR_ASSET, MARK_UNDONE, MOVE_ROW, move_row
 from sift.slices.organize.receipts import MoveKind, record_act, take_back
 from sift.slices.organize.receipts import rename_receipt as rename_receipt
 from sift.slices.organize.transfer import (
+    GONE,
+    GONE_MANY,
     SAME_NAME,
     Carried,
     Transferer,
@@ -184,22 +187,13 @@ def claim_and_move(
             os.unlink(system_path(destination))
         if held_open(failure):
             raise HeldOpen(OPEN[0], counted=OPEN[1]) from failure
+        if isinstance(failure, FileNotFoundError):
+            # The new name was claimed a moment ago, so it is the file that is not there.
+            raise OrganizeRefused(GONE, counted=GONE_MANY) from failure
         raise OrganizeRefused(
             f"Sift couldn't move that file{because(failure)}. Check that Sift is allowed to write "
             "to this folder."
         ) from failure
-
-
-_MOVE_ROW = "SELECT * FROM file_moves WHERE id = ?"
-
-_MARK_UNDONE = "UPDATE file_moves SET undone_at = ? WHERE id = ? AND undone_at IS NULL"
-
-_LATEST_FOR_ASSET = """
-SELECT * FROM file_moves
- WHERE asset_id = ? AND undone_at IS NULL
- ORDER BY moved_at DESC, id DESC
- LIMIT 1
-"""
 
 
 class Organizer:
@@ -393,16 +387,17 @@ class Organizer:
         await self._check_writable(source.parent)
         await self._check_writable(destination.parent)
         if await self._same_disk(source, destination):
-            await once_free(
-                partial(claim_and_move, taken=name_taken), source, destination, HeldOpen
-            )
-            await self._content.relocate_archive(
-                from_root_id,
-                archive_rel_path,
-                to_root_id=root.id,
-                to_rel_path=rel_path,
-                folder_id=folder,
-            )
+            with being_moved(from_root_id, archive_rel_path):
+                await once_free(
+                    partial(claim_and_move, taken=name_taken), source, destination, HeldOpen
+                )
+                await self._content.relocate_archive(
+                    from_root_id,
+                    archive_rel_path,
+                    to_root_id=root.id,
+                    to_rel_path=rel_path,
+                    folder_id=folder,
+                )
             await self._carried(from_root_id, archive_rel_path, root.id, rel_path)
         else:
             await self._archive_across_disks(
@@ -450,7 +445,7 @@ class Organizer:
         if not actor.is_admin:
             raise NotAllowed("Only an admin can undo a move.")
 
-        row = await self._db.fetch_one(_MOVE_ROW, (move_id,))
+        row = await self._db.fetch_one(MOVE_ROW, (move_id,))
         if row is None:
             raise NotFound("There's nothing here to undo.")
         if row["undone_at"] is not None:
@@ -490,7 +485,7 @@ class Organizer:
         )
         # Marked only once the file is really back.
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-            await connection.execute(_MARK_UNDONE, (self.now(), move_id))
+            await connection.execute(MARK_UNDONE, (self.now(), move_id))
             await take_back(connection, row, self.now())
         log.info("organize.undone", move_id=move_id, asset_id=undone.asset_id)
         return await self._after_a_rules_undo(row, undone)
@@ -562,7 +557,7 @@ class Organizer:
 
     async def undoable(self, asset_id: str) -> tuple[str, MoveKind] | None:
         """The most recent rename or move of this asset not taken back, and which of the two it was."""
-        row = await self._db.fetch_one(_LATEST_FOR_ASSET, (asset_id,))
+        row = await self._db.fetch_one(LATEST_FOR_ASSET, (asset_id,))
         if row is None:
             return None
         return str(row["id"]), "rename" if row["kind"] == "rename" else "move"
@@ -802,10 +797,11 @@ class Organizer:
         if await self._same_disk(source, destination):
             # A move keeps the name the file has, so there is no other name to choose.
             taken = _choose_another if kind == "rename" else name_taken
-            await once_free(partial(claim_and_move, taken=taken), source, destination, HeldOpen)
-            moved = await self._content.relocate(
-                location.id, root_id=root.id, rel_path=to_rel_path, folder_id=to_folder_id
-            )
+            with being_moved(location.root_id, location.rel_path):
+                await once_free(partial(claim_and_move, taken=taken), source, destination, HeldOpen)
+                moved = await self._content.relocate(
+                    location.id, root_id=root.id, rel_path=to_rel_path, folder_id=to_folder_id
+                )
         else:
             moved = await self._across_disks(
                 location, source, destination, root.id, to_rel_path, to_folder_id

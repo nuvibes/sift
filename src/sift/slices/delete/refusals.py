@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from typing import Final
 
 from sift.kernel.reach import ConcealedByVault
-from sift.slices.delete.unlinking import held_by_sift, held_open
+from sift.slices.delete.unlinking import held_by_sift, held_open, silent_among
 
 #: A picture inside an archive is not deleted from disk: Sift does not rewrite an archive, and
 #: the next scan would bring the picture back.
@@ -91,6 +91,21 @@ IN_USE_BY_SIFT_MANY: Final = (
 CHANGED: Final = "The file changed on the disk since Sift last looked, so it stayed."
 CHANGED_MANY: Final = "The files changed on the disk since Sift last looked, so they stayed."
 
+#: A drive that did not answer. What it was asked last may still happen once it does.
+SILENT: Final = (
+    "The drive the file is on stopped answering, so Sift can't tell whether the file was deleted. "
+    "Check that the drive is connected, then scan the folder."
+)
+SILENT_MANY: Final = (
+    "The drive the files are on stopped answering, so Sift can't tell whether the files were "
+    "deleted. Check that the drive is connected, then scan the folder."
+)
+#: The same once every file of a folder had gone.
+FOLDER_SILENT: Final = (
+    "Sift deleted the files in the folder, but the drive stopped answering before the folder itself "
+    "was deleted. Check that the drive is connected, then delete the folder again."
+)
+
 #: Any other refusal from the disk itself.
 NOT_DELETED: Final = "Sift couldn't delete the file from the disk."
 NOT_DELETED_MANY: Final = "Sift couldn't delete the files from the disk."
@@ -98,6 +113,8 @@ NOT_DELETED_MANY: Final = "Sift couldn't delete the files from the disk."
 
 def why_kept(errors: Sequence[OSError]) -> tuple[str, str]:
     """What kept these files on the disk, worded for one file and for more than one."""
+    if silent_among(errors) is not None:
+        return SILENT, SILENT_MANY
     if not all(held_open(error) for error in errors):
         return NOT_DELETED, NOT_DELETED_MANY
     if held_by_sift(errors):

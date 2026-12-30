@@ -405,6 +405,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/assets/move/into-sight`: Move Into Sight
 - `GET /api/assets/{asset_id}/organize`: Options
 - `POST /api/assets/{asset_id}/rename`: Rename
+- `POST /api/moves/undo`: Undo Several
 - `POST /api/moves/{move_id}/undo`: Undo
 - `POST /api/organize/folders/{folder_id}/change-location`: Change Folder Location
 - `POST /api/organize/rename`: Rename Batch

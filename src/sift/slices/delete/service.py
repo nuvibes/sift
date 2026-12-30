@@ -13,13 +13,16 @@ import contextlib
 import errno
 import os
 import stat
+import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
 from sift.kernel import lanes
 from sift.kernel.access import ObjectType, Repository, Viewer
 from sift.kernel.access.job_lines import held_among
+from sift.kernel.access.sentences_pieces import files
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.content import (
@@ -33,7 +36,6 @@ from sift.kernel.content import (
 from sift.kernel.content.library import FolderMissing
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PagePacer
-from sift.kernel.forgetting import RemovedFile
 from sift.kernel.jobs.file_gone import being_deleted
 from sift.kernel.ledger import Object
 from sift.kernel.library_write import (
@@ -76,11 +78,13 @@ from sift.slices.delete.recording import (
     first_filename,
     record_elsewhere,
     record_folder,
+    removed_files,
     write_deletions,
 )
 from sift.slices.delete.refusals import (
     CHANGED,
     CHANGED_MANY,
+    FOLDER_SILENT,
     INSIDE_AN_ARCHIVE,
     MOVED,
     MOVED_MANY,
@@ -94,18 +98,24 @@ from sift.slices.delete.refusals import (
     why_kept,
 )
 from sift.slices.delete.unlinking import (
-    NANOSECONDS,
     PAGE_FILES,
     PAGE_FIRST,
     PAGE_MOST,
     WRITE_TARGET_MS,
+    ChangedMeanwhile,
     HeldWait,
+    Tasks,
     Unlinked,
+    answers_there,
+    changed_since,
     deletes_at_once,
+    directory_off,
     held_open,
-    not_as_recorded,
     say_kept,
+    silent_among,
+    unlink_once_free,
     unlink_together,
+    while_pressed,
 )
 from sift.slices.delete.unwritable import Reach, refused_for_the_folder
 from sift.slices.delete.was_on import WasOn, read_was_on
@@ -148,6 +158,8 @@ class Deleter:
         access: Repository,
         playback_cache: PlaybackCacheSeam,
         removed_members: RemovedMembersSeam,
+        *,
+        tasks: Tasks | None = None,
     ) -> None:
         # Only to record a deletion; afterwards there is nothing left to look at.
         self._db = database
@@ -157,6 +169,8 @@ class Deleter:
         self._playback_cache = playback_cache
         # The scanner's memory: a file removed from Sift stays out of every later scan.
         self._removed_members = removed_members
+        # Sift's own work on a file it is deleting, which every delete stops where it has it open.
+        self._tasks = tasks
 
     async def remove(
         self,
@@ -237,7 +251,11 @@ class Deleter:
             raise NotAllowed("Only an admin can remove a file from Sift.")
         tally = _Tally(0, 0, None, None, False)
         allowed = await self.standing_of(asset_ids, actor=actor, tally=tally, drop_gone=False)
+        tally.waits = mode == "disk"
         await self.carry_out(allowed, mode=mode, actor=actor, tally=tally, gone=gone)
+        if tally.waiting:
+            await self.wait_for_held(actor=actor, tally=tally, wait=while_pressed())
+        tally.waited()
         return tally.removal()
 
     async def standing_of(
@@ -327,6 +345,7 @@ class Deleter:
         """Try the files a program had open again until each has gone or the wait is over; those
         still held stay in the tally's `waiting`."""
         pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=WRITE_TARGET_MS)
+        wait = replace(wait, tasks=self._tasks)
 
         async def tried() -> bool:
             files = list(tally.waiting)
@@ -378,6 +397,7 @@ class Deleter:
         was_on = await read_was_on(self._db, self._content, page)
         taken = await self._taken(page, places, mode=mode, tally=tally, gone=gone, again=again)
         forgetting = taken.forgetting
+        silent = None
         if taken.on_disk:
             resolved = [pair for pairs in taken.on_disk.values() for pair in pairs]
             if journal is not None:
@@ -385,6 +405,7 @@ class Deleter:
             said = await unlink_together(
                 resolved, self._at_once_for(resolved), _unlink, again=again
             )
+            silent = silent_among(error for _, _, error in said if error is not None)
             forgetting.extend(self._settled([*said, *taken.folder_gone], tally, ours, taken.lost))
         if mode == "sift" and not gone and forgetting:
             # Remembered before the rows go, or the next scan undoes the removal.
@@ -394,6 +415,10 @@ class Deleter:
         )
         await self._forget_paced(forgetting, pictures, recorded=recorded, pacer=pacer)
         if journal is not None and taken.on_disk:
+            if silent is not None:
+                # A task waits for the drive: its next run counts what of this page went, by what is
+                # written down of it.
+                raise silent
             await journal([])
 
     async def _taken(
@@ -425,7 +450,7 @@ class Deleter:
                 taken.folder_gone.extend((one, "missing", None) for one in absent)
                 taken.lost |= before
         if again:
-            for asset_id in await asyncio.to_thread(not_as_recorded, taken.on_disk):
+            for asset_id in await changed_since(taken.on_disk):
                 del taken.on_disk[asset_id]
                 tally.refused(CHANGED, CHANGED_MANY, asset_id)
         return taken
@@ -590,11 +615,13 @@ class Deleter:
         may not change, before anything goes. Files Sift does not index stay, and `left_behind` says
         so.
         """
-        cleared = await self.clear_folder(folder_id, actor=actor)
+        cleared = await self.clear_folder(folder_id, actor=actor, wait=while_pressed())
         if cleared.kept:
             # Every file the disk let go has gone and is recorded; the folder stays for the rest.
-            one, many = why_kept(list(cleared.kept.values()))
-            raise DeleteRefused(one if len(cleared.kept) == 1 else many)
+            stayed = len(cleared.kept)
+            why = why_kept(list(cleared.kept.values()))[0 if stayed == 1 else 1]
+            went = f"Sift deleted {files(cleared.assets)}, and {files(stayed)} stayed. "
+            raise DeleteRefused(f"{went if cleared.assets else ''}{why}")
         return cleared
 
     async def clear_folder(
@@ -642,13 +669,21 @@ class Deleter:
             reached = len(copies) - len(left)
             log.info("delete.folder_stopped", folder_id=folder_id, reached=reached)
         elif wait is not None:
-            left = await run.wait(wait)
+            left = await run.wait(replace(wait, tasks=self._tasks))
         if left:
             return run.cleared(left=left)
 
-        # A drive that has gone away answers as an empty one would: its folders are not removed.
-        there = await asyncio.to_thread(directories[-1][1].parent.is_dir)
-        removed = await self._remove_directories(directories) if there else 0
+        try:
+            # A drive that has gone away answers as an empty one would: its folders are not removed.
+            above = directories[-1][1].parent
+            there = await lanes.ask(above / "any", above.is_dir)
+            removed = await self._remove_directories(directories) if there else 0
+        except lanes.StoppedAnswering as stopped:
+            if starting is not None:
+                raise  # a task waits for the drive
+            if not run.kept:
+                raise DeleteRefused(FOLDER_SILENT) from stopped
+            removed = 0
         if not resumed and not run.ended and await self.folder_is_gone(folder.id):
             # No ended file's line names it: it was empty, or its files are kept elsewhere.
             await record_folder(self._db, folder, actor=actor)
@@ -708,7 +743,7 @@ class Deleter:
     async def _root_answers(self, location: Location) -> bool:
         """Whether the library folder this copy is in is there now."""
         root = await self._library.get_root(location.root_id)
-        return root is not None and await asyncio.to_thread(Path(root.abs_path).is_dir)
+        return root is not None and await answers_there(Path(root.abs_path))
 
     async def _directories_of(self, folder: FolderRow) -> list[tuple[FolderRow, Path]]:
         """A folder and every folder under it, deepest first, each one checked as changeable."""
@@ -743,7 +778,7 @@ class Deleter:
         """Remove the emptied directories, deepest first; how many went."""
         removed = 0
         for row, directory in directories:
-            if not await asyncio.to_thread(remove_directory, directory):
+            if not await directory_off(directory, remove_directory):
                 continue
             removed += 1
             # Row by row, so a directory that stayed keeps its row and the listing matches the disk.
@@ -812,28 +847,7 @@ class Deleter:
     async def _remember_members(self, locations: Sequence[Location]) -> None:
         """Tell the scanner to leave out every place these files sat until somebody brings them
         back: an ordinary file stays on disk, and a picture inside an archive stays in it."""
-        identities: dict[str, str | None] = {}
-        for asset_id in dict.fromkeys(location.asset_id for location in locations):
-            asset = await self._content.get(asset_id)
-            # A row still waiting to be brought forward holds a whole-file digest, which a scan
-            # never takes: that file is remembered by its place alone.
-            identities[asset_id] = asset.identity if asset and asset.identity_version else None
-        await self._removed_members.remember_removed(
-            [
-                RemovedFile(
-                    root_id=location.root_id,
-                    rel_path=location.rel_path,
-                    size_bytes=location.size_bytes or 0,
-                    # A member carries its archive's age, so only its own size keys it.
-                    mtime_ns=0
-                    if location.inside_an_archive
-                    else (location.mtime or 0) * NANOSECONDS,
-                    identity=identities[location.asset_id],
-                    asset_id=location.asset_id,
-                )
-                for location in locations
-            ]
-        )
+        await self._removed_members.remember_removed(await removed_files(self._content, locations))
 
     async def gone_of(self, asset_ids: Sequence[str]) -> list[str]:
         """Which of these are no longer in Sift, in the order given. Says nothing of a file that
@@ -876,9 +890,13 @@ class Deleter:
 
         moved = False
         went: list[Location] = []
+        wait = replace(while_pressed(), tasks=self._tasks)
+        until = time.monotonic() + wait.seconds
         for location, path in resolved:
             try:
-                await asyncio.to_thread(_unlink, path)
+                await unlink_once_free(
+                    location, path, _unlink, wait, seconds=until - time.monotonic()
+                )
             except FileNotFoundError:
                 if location.id not in lost:
                     # Not where Sift saw it: never looked for elsewhere, and its entry stays.
@@ -888,6 +906,9 @@ class Deleter:
                 await self._let_go(asset_id, went)
                 await say_kept(asset_id, path, error)
                 raise
+            except ChangedMeanwhile:
+                await self._let_go(asset_id, went)
+                raise DeleteRefused(CHANGED) from None
             went.append(location)
 
         removed_asset = await self._let_go(asset_id, [*went, *absent])

@@ -1051,7 +1051,7 @@ async def test_a_file_gone_from_the_disk_since_the_plan_is_kept_out_with_the_rea
     applied = await renamer.carry_out(planned, "Trip {n}", actor=admin)
 
     assert (applied.renamed, applied.skipped) == (1, 1)
-    assert applied.reason is not None and "couldn't move that file" in applied.reason
+    assert applied.reason is not None and "no longer where Sift last saw it" in applied.reason
     assert (managed.path / "Trip 2.mkv").exists()
 
 

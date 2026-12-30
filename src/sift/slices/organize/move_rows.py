@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The row Sift keeps of a file's move."""
+"""The row Sift keeps of a file's move, and what reads one."""
 
 from __future__ import annotations
 
@@ -17,6 +17,17 @@ INSERT INTO file_moves
   (id, kind, location_id, asset_id, root_id, from_root_id, from_rel_path, from_folder_id,
    to_rel_path, to_folder_id, moved_by, moved_by_sift, reason, moved_at, undone_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+"""
+
+MOVE_ROW = "SELECT * FROM file_moves WHERE id = ?"
+
+MARK_UNDONE = "UPDATE file_moves SET undone_at = ? WHERE id = ? AND undone_at IS NULL"
+
+LATEST_FOR_ASSET = """
+SELECT * FROM file_moves
+ WHERE asset_id = ? AND undone_at IS NULL
+ ORDER BY moved_at DESC, id DESC
+ LIMIT 1
 """
 
 # The files whose last move by a rule was undone, with none by anybody since: where the rule would

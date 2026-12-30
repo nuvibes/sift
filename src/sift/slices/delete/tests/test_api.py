@@ -100,6 +100,12 @@ def test_the_default_mode_forgets_the_entry_and_keeps_the_file(
     assert (library / "clip.mp4").exists()
 
 
+def test_a_delete_can_stop_the_tasks_of_the_queue(client: TestClient) -> None:
+    """Without the queue, a small delete finds a file open in Sift's own task and leaves it."""
+    app = client.app
+    assert app.state.deleter._tasks is app.state.queue  # type: ignore[attr-defined]
+
+
 def test_a_guest_cannot_forget_even_an_entry_they_can_see(
     client: TestClient, library: Path
 ) -> None:

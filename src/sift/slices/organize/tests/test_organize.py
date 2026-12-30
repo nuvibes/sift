@@ -17,6 +17,7 @@ import pytest
 
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.content import ContentStore
+from sift.kernel.jobs import file_gone
 from sift.kernel.ledger import Actor
 from sift.slices.organize.service import (
     NotAllowed,
@@ -582,3 +583,26 @@ async def test_naming_a_copy_that_is_not_this_asset_is_a_not_found(
             actor=admin,
             location_id="01HX0000000000000000000888",
         )
+
+
+async def test_a_file_is_on_its_way_until_the_library_is_told(
+    organizer: Organizer,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+    content_store: ContentStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A task that finds no file at the old path meanwhile waits for the new one, and does not fail."""
+    stored = await add_file(managed, "clip.mp4")
+    told = content_store.relocate
+    meanwhile: list[bool] = []
+
+    async def telling(*args: Any, **kwargs: Any) -> Any:
+        meanwhile.append(file_gone._on_its_way(stored.location))
+        return await told(*args, **kwargs)
+
+    monkeypatch.setattr(content_store, "relocate", telling)
+    await organizer.rename(stored.asset.id, new_name="named.mp4", actor=admin)
+
+    assert (meanwhile, file_gone._on_its_way(stored.location)) == ([True], False)

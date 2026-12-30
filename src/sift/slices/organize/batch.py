@@ -60,9 +60,11 @@ from sift.kernel.workbench import (
     payload_held,
 )
 from sift.slices.organize.asking import ask
+from sift.slices.organize.held import TASK_WAIT_SECONDS, waiting_for_held
 from sift.slices.organize.service import (
     SEVERAL_COPIES,
     SEVERAL_COPIES_EACH,
+    HeldOpen,
     LeftAlone,
     Organizer,
     OrganizeRefused,
@@ -574,16 +576,17 @@ def _said(done: Done, template: str) -> tuple[str, str]:
 KEPT_SINCE = "because something changed after the rename"
 
 
-def undone_in_part(put_back: int, of: int) -> str | None:
-    """The line an undo of a batch says when not every file went back, or None when all did."""
+def undone_in_part(put_back: int, of: int, open_now: str | None = None) -> str | None:
+    """The line an undo of a batch says when not every file went back, or None when all did;
+    `open_now` is said instead where a program having them open is all that kept them."""
     if put_back == of:
         return None
+    why = f". {open_now}" if open_now else f", {KEPT_SINCE}."
     if put_back == 0:
-        return f"None of the {of:,} files got their old names back, {KEPT_SINCE}."
+        return f"None of the {of:,} files got their old names back{why}"
     return (
         f"{put_back:,} of {of:,} files got their old names back. The others keep the names they "
-        f"have now, "
-        f"{KEPT_SINCE}."
+        f"have now{why}"
     )
 
 
@@ -609,26 +612,31 @@ class BatchRenameReceipts:
         Each goes back through the organizer's own undo, which refuses a file that has been renamed
         or moved since: that file keeps where it is now, and the rest still go back.
         """
-        moves = moves_of(payload)
+        with waiting_for_held():
+            return await self._put_back(viewer, moves_of(payload))
+
+    async def _put_back(self, viewer: Viewer, moves: Sequence[str]) -> Reversal:
         put_back: list[str] = []
-        refused = 0
-        why = ""
+        refused: list[OrganizeRefused] = []
         for move_id in reversed(moves):
             try:
                 undone = await self._organizer.undo(move_id, actor=viewer)
             except OrganizeRefused as refusal:
-                refused += 1
-                why = str(refusal)
+                refused.append(refusal)
                 continue
             put_back.append(undone.asset_id)
         if put_back:
             await self._touched(put_back)
-        log.info("organize.batch_undone", put_back=len(put_back), refused=refused)
+        log.info("organize.batch_undone", put_back=len(put_back), refused=len(refused))
+        held = [one.counted for one in refused if isinstance(one, HeldOpen)]
+        open_now = held[0] if held and len(held) == len(refused) else None
         return Reversal(
             put_back=len(put_back),
             of=len(moves),
             # One file says its own reason, as its Undo on the file's page does.
-            said=why if refused == len(moves) == 1 else undone_in_part(len(put_back), len(moves)),
+            said=str(refused[0])
+            if len(refused) == len(moves) == 1
+            else undone_in_part(len(put_back), len(moves), open_now),
         )
 
     def worded(self, recorded: Recorded) -> Worded | None:
@@ -676,7 +684,8 @@ def register_handlers(
     renamer = BatchRenamer(organizer, database, recorder, touched=touched)
 
     async def handle(context: JobContext) -> None:
-        await rename_batch(context, renamer=renamer, access=access)
+        with waiting_for_held(TASK_WAIT_SECONDS):
+            await rename_batch(context, renamer=renamer, access=access)
 
     register_handler(RENAME_BATCH, handle, name="Renaming files", family=Family.OTHER)
 

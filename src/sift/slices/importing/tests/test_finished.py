@@ -5,6 +5,7 @@ the file. A file a pass gave up on is finished; so is one only lacking what noth
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Sequence
 
 import pytest
 
@@ -28,11 +29,11 @@ class _Policy:
 
     def __init__(self, refused: tuple[str, str] | None = None) -> None:
         self.refused = refused
-        self.asked: list[tuple[str, str | None]] = []
+        self.asked: list[tuple[str, str]] = []
 
-    async def allows(self, job_type: str, asset_id: str | None = None) -> bool:
-        self.asked.append((job_type, asset_id))
-        return (job_type, asset_id) != self.refused
+    async def allowed_among(self, job_type: str, asset_ids: Sequence[str]) -> set[str]:
+        self.asked += [(job_type, one) for one in asset_ids]
+        return {one for one in asset_ids if (job_type, one) != self.refused}
 
 
 async def test_a_file_a_pass_gave_up_on_is_finished_and_one_still_lacking_is_not(
@@ -63,7 +64,10 @@ async def test_what_is_switched_off_or_not_ready_is_owed_to_nobody(
     # A product whose feature is not ready makes nothing, so nothing is lacking it.
     registry._products["faces"] = dataclasses.replace(faces, lack=not_ready)
 
-    assert await unfinished_among(registry, content_store, [a, b], wanted=_Policy().allows) == set()
+    assert (
+        await unfinished_among(registry, content_store, [a, b], wanted=_Policy().allowed_among)
+        == set()
+    )
 
 
 async def test_work_a_folder_refuses_is_not_waited_for(
@@ -76,7 +80,9 @@ async def test_work_a_folder_refuses_is_not_waited_for(
     registry._products["faces"] = dataclasses.replace(faces, governed_by="face_scan")
     policy = _Policy(refused=("face_scan", a))
 
-    assert await unfinished_among(registry, content_store, [a, b], wanted=policy.allows) == {b}
+    assert await unfinished_among(registry, content_store, [a, b], wanted=policy.allowed_among) == {
+        b
+    }
     assert sorted(policy.asked) == sorted([("face_scan", a), ("face_scan", b)])
 
 
@@ -91,7 +97,9 @@ async def test_a_folder_that_turns_work_on_is_waited_for_while_the_library_has_i
     registry._products["faces"] = dataclasses.replace(faces, governed_by="face_scan")
     policy = _Policy(refused=("face_scan", b))
 
-    assert await unfinished_among(registry, content_store, [a, b], wanted=policy.allows) == {a}
+    assert await unfinished_among(registry, content_store, [a, b], wanted=policy.allowed_among) == {
+        a
+    }
 
 
 class _Refusing:

@@ -841,6 +841,34 @@ async def test_the_folder_a_move_left_gets_no_row(
     assert await scans_of(job_queue), "the rename must still be walked"
 
 
+async def test_a_folder_moved_out_of_the_library_gives_its_parent_a_walk(
+    watcher: LibraryWatcher,
+    root: Root,
+    root_path: Path,
+    tmp_path: Path,
+    job_queue: JobQueue,
+    library_store: LibraryStore,
+) -> None:
+    """Windows says so in one event for the folder's name: its files counted as there until each
+    task about one of them had failed."""
+    (root_path / "shelf").mkdir()
+    draw(root_path / "shelf" / "one.mp4", "testsrc2=size=32x32:rate=5", VIDEO_SECONDS)
+    await library_store.upsert_folder(root.id, "shelf")
+    (root_path / "notes").write_text("not in the library")
+    await watcher.start()
+    await watcher.watching()
+    try:
+        (root_path / "notes").unlink()
+        await settle()
+        assert await scans_of(job_queue) == [], "nothing of the library went"
+        (root_path / "shelf").rename(tmp_path / "elsewhere")
+        await settle()
+    finally:
+        await watcher.stop()
+
+    assert await scans_of(job_queue) == [{"root_id": root.id}]
+
+
 async def test_a_deleted_file_is_named_and_not_walked(
     watcher: LibraryWatcher, root: Root, root_path: Path, job_queue: JobQueue
 ) -> None:

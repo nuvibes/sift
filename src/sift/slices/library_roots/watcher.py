@@ -187,6 +187,12 @@ def _can_be_named(event: FileSystemEvent) -> bool:
     return Path(str(event.src_path)).parent == Path(str(destination)).parent
 
 
+def _may_be_a_folder(event: FileSystemEvent) -> bool:
+    """Whether what is gone could be a folder. Windows says a folder moved out of the library went in
+    one event, for its name alone, and not that it was a folder."""
+    return event.is_directory or Path(str(event.src_path)).suffix.lower() not in WORTH_OPENING
+
+
 class _Events(FileSystemEventHandler):
     """Turns watchdog's callbacks, on its own thread, into calls on the event loop."""
 
@@ -195,10 +201,12 @@ class _Events(FileSystemEventHandler):
         root_id: str,
         loop: asyncio.AbstractEventLoop,
         notify: Callable[[str, Path, bool], None],
+        went: Callable[[str, Path], None] = lambda _root_id, _path: None,
     ) -> None:
         self._root_id = root_id
         self._loop = loop
         self._notify = notify
+        self._went = went
         #: Cleared when the watcher lets go of the observer, so an abandoned thread delivers nothing.
         self._live = True
 
@@ -216,6 +224,9 @@ class _Events(FileSystemEventHandler):
             return
         # Reading is not changing. See WATCHED_EVENTS.
         if event.event_type not in WATCHED_EVENTS:
+            return
+        if event.event_type == EVENT_TYPE_DELETED and _may_be_a_folder(event):
+            self._loop.call_soon_threadsafe(self._went, self._root_id, Path(str(event.src_path)))
             return
         if event.is_directory:
             # Directory events carry no file; a renamed folder raises a moved event for each file in
@@ -290,6 +301,8 @@ class LibraryWatcher:
         #: A later event pushes the moment out, which makes this a settle-wait.
         self._pending: dict[tuple[str, str], _Pending] = {}
         self._last_scan: dict[tuple[str, str], float] = {}
+        #: What went from the disk and could have been a folder, and when to ask the library.
+        self._went: dict[tuple[str, str], float] = {}
         self._task: asyncio.Task[None] | None = None
         self._attaching: asyncio.Task[None] | None = None
         #: Per root, so one ended watch can be replaced alone.
@@ -458,7 +471,7 @@ class LibraryWatcher:
         # On Windows a share reports its own changes through SMB2 CHANGE_NOTIFY; polling is the
         # fallback.
         polling = root.kind is RootKind.NAS and not _NATIVE_WATCH_IS_SAFE
-        handler = _Events(root.id, loop, self._notice)
+        handler = _Events(root.id, loop, self._notice, self._notice_gone)
         ended = partial(self._ended, root.id, handler, loop)
         observer = self._observer_for(root, loop, polling=polling, ended=ended)
         try:
@@ -530,6 +543,30 @@ class LibraryWatcher:
         pending.due = self._clock() + self._quiet
         pending.note(rel_path)
 
+    def _notice_gone(self, root_id: str, path: Path) -> None:
+        """Something that was perhaps a folder is gone: asked about once the disk is quiet."""
+        try:
+            key = (root_id, self._path_of(root_id, path))
+        except (LookupError, ValueError):
+            return
+        self._went[key] = self._clock() + self._quiet
+
+    async def _sweep_gone(self) -> None:
+        """Walk above each folder of the library that went whole, its files with it."""
+        now = self._clock()
+        for key in [key for key, due in self._went.items() if due <= now]:
+            del self._went[key]
+            root_id, rel_dir = key
+            if await self._library.folder_at(root_id, rel_dir) is None:
+                continue
+            try:
+                look = await self._look_at(root_id, rel_dir, _Pending(due=now, paths=set()))
+            except lanes.StoppedAnswering:
+                self._went[key] = now + self._quiet
+                continue
+            if look is not None and not look.folder_is_there:
+                self._folder_went(key, now)
+
     def _path_of(self, root_id: str, path: Path) -> str:
         """The changed file, relative to its root, checked as a library path."""
         base = self._bases.get(root_id)
@@ -550,6 +587,7 @@ class LibraryWatcher:
         while True:
             try:
                 await asyncio.sleep(self._tick)
+                await self._sweep_gone()
                 await self._sweep_pending()
             except asyncio.CancelledError:
                 raise
@@ -607,7 +645,7 @@ class LibraryWatcher:
         """The folder these files were in is gone, so the folder ABOVE is re-armed for a walk.
         Only the parent's listing can tell removed from renamed."""
         root_id, rel_dir = key
-        del self._pending[key]
+        self._pending.pop(key, None)
         if rel_dir == "":
             # The root's own directory: unmounted cannot be told from deleted, so nothing is marked
             # missing.
@@ -684,6 +722,7 @@ class LibraryWatcher:
         # A refresh under way finishes first, or it would keep a watch past this.
         async with self._matching:
             self._pending.clear()
+            self._went.clear()
             # So the next start catches up on every folder.
             self._known = None
             await asyncio.to_thread(self._stop_observers)

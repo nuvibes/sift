@@ -4,15 +4,22 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import errno
+import os
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Final, Literal, Protocol
 
 from sift.kernel.content import Location
-from sift.kernel.lanes import storage_for
+from sift.kernel.lanes import StoppedAnswering, ask, storage_for
 from sift.kernel.library_write import held_open as held_open
+from sift.kernel.library_write import until_free
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
+from sift.kernel.storage_waits import or_undone
 
 log = get_logger(__name__)
 
@@ -28,6 +35,8 @@ PAGE_FILES: Final = 32
 #: How long a delete handed to a task waits for the files a program has open, over all of them: a
 #: folder just imported is read file by file, each for a moment.
 HELD_WAIT_SECONDS: Final = 30.0
+#: The same for a delete whose press waits for its answer.
+PRESS_WAIT_SECONDS: Final = 5.0
 
 #: Its writes are sized by what the last one held the writer for, between these many files.
 PAGE_FIRST: Final = 4
@@ -41,6 +50,27 @@ WRITE_TARGET_MS: Final = 60.0
 def deletes_at_once(path: Path) -> int:
     """How many files of `path`'s storage are unlinked together."""
     return DELETES_ON_A_SHARE if storage_for(path).remote else DELETES_ON_A_LOCAL_DISK
+
+
+class DriveSilent(OSError):
+    """The drive did not say in time whether the file went; it may still go once the drive answers."""
+
+    def __init__(self, stopped: StoppedAnswering) -> None:
+        super().__init__(errno.ETIMEDOUT, "the drive stopped answering")
+        self.stopped = stopped
+
+
+def silent_among(errors: Iterable[OSError]) -> StoppedAnswering | None:
+    """The drive that kept one of these files by not answering, if one did."""
+    return next((one.stopped for one in errors if isinstance(one, DriveSilent)), None)
+
+
+async def _off(unlink: Callable[[Path], None], path: Path) -> None:
+    """Unlink one copy, given up on where its drive does not answer."""
+    try:
+        await ask(path, partial(unlink, path))
+    except StoppedAnswering as stopped:
+        raise DriveSilent(stopped) from stopped
 
 
 #: What the disk said of one copy: it went, it was not there, or it stayed with this error.
@@ -61,7 +91,7 @@ async def unlink_together(
     async def one(location: Location, path: Path) -> Unlinked:
         async with room:
             try:
-                await asyncio.to_thread(unlink, path)
+                await _off(unlink, path)
             except FileNotFoundError:
                 return location, "missing", None
             except OSError as error:
@@ -75,6 +105,28 @@ async def unlink_together(
             asked += held_open(error)
             await say_kept(location.asset_id, path, error, ask=asked <= HOLDERS_ASKED)
     return said
+
+
+async def answers_there(folder: Path) -> bool:
+    """Whether this folder is there and its drive says so."""
+    try:
+        return await ask(folder / "any", folder.is_dir)
+    except StoppedAnswering:
+        return False
+
+
+async def directory_off(directory: Path, remove: Callable[[Path], bool]) -> bool:
+    """Whether this empty directory went. One that goes after its drive was given up on is put back:
+    it is still listed, and its next delete looks for it."""
+    went: list[bool] = []
+
+    def put_back() -> None:
+        if went[0]:
+            with contextlib.suppress(OSError):
+                os.mkdir(system_path(directory))
+
+    await or_undone(directory, lambda: went.append(remove(directory)), put_back)
+    return went[0]
 
 
 #: How many held files of one page are asked after: each question costs a fifth of a second.
@@ -125,8 +177,8 @@ class Tasks(Protocol):
 class HeldWait:
     """The one wait of a delete for the files a program has open: how long, whether it is to go on,
     and who is told how many it waits for, with whether Sift holds them, as that changes. Sift's
-    own `tasks` on them are stopped first: a file's next task began as the one before it ended, and
-    a delete found the file open for all of its wait."""
+    own `tasks` on them, which the deleter fills in, are stopped first: a file's next task began as
+    the one before it ended, and a delete found the file open for all of its wait."""
 
     going_on: Callable[[], bool]
     waiting: Callable[[Sequence[str], bool], Awaitable[None]]
@@ -155,8 +207,69 @@ class HeldWait:
             await self.waiting(list(held), held_by_sift(list(held.values())))
 
 
+async def _nobody(_held: Sequence[str], _by_sift: bool) -> None:
+    return None
+
+
+def while_pressed() -> HeldWait:
+    """The wait of a delete whose press is waiting, which shows no count."""
+    return HeldWait(lambda: True, _nobody, seconds=PRESS_WAIT_SECONDS)
+
+
+class ChangedMeanwhile(Exception):
+    """The file was written to while its delete waited for it."""
+
+
+async def unlink_once_free(
+    location: Location,
+    path: Path,
+    unlink: Callable[[Path], None],
+    wait: HeldWait,
+    *,
+    seconds: float,
+) -> None:
+    """Unlink one copy, trying again for `seconds` while a program has it open; what the disk last
+    said is raised."""
+    refused: list[OSError] = []
+    asset_id = location.asset_id
+
+    async def tried() -> bool:
+        if refused:
+            await wait.let_go([asset_id])
+            if await changed_since({asset_id: [(location, path)]}):
+                raise ChangedMeanwhile
+        try:
+            await _off(unlink, path)
+        except OSError as error:
+            if not held_open(error):
+                raise
+            refused.append(error)
+            return False
+        return True
+
+    went = False
+    try:
+        went = await until_free(tried, seconds=seconds)
+    finally:
+        if not went:
+            await wait.give_back([asset_id])
+    if not went:
+        raise refused[-1]
+
+
 #: A location keeps its age in whole seconds; the scan compares nanoseconds.
 NANOSECONDS: Final = 1_000_000_000
+
+
+async def changed_since(page: Mapping[str, Sequence[tuple[Location, Path]]]) -> list[str]:
+    """`not_as_recorded`, of a drive that may not answer: the delete itself then says so."""
+    path = next((at for pairs in page.values() for _one, at in pairs), None)
+    if path is None:
+        return []
+    try:
+        return await ask(path, partial(not_as_recorded, page))
+    except StoppedAnswering:
+        return []
 
 
 def not_as_recorded(page: Mapping[str, Sequence[tuple[Location, Path]]]) -> list[str]:

@@ -68,6 +68,23 @@ class ImportPolicy:
         """Whether this work should be started for this file; work nothing governs always is."""
         return await self.refused_by(job_type, asset_id, pressed=pressed) is None
 
+    async def allowed_among(self, job_type: str, asset_ids: Sequence[str]) -> set[str]:
+        """Those of these files `allows` says yes to, their folders asked once for all of them."""
+        keys = self._asked(job_type, pressed=False)
+        if not keys:
+            return set(asset_ids)
+        places = await self._content.locations_of(list(asset_ids))
+        holding = {
+            one: frozenset(place.root_id for place in places.get(one, [])) for one in asset_ids
+        }
+        says = await self._roots.for_roots(sorted(frozenset().union(*holding.values())))
+        wanted = {
+            roots: await self._first_refusal(job_type, keys, [says[root] for root in sorted(roots)])
+            is None
+            for roots in set(holding.values())
+        }
+        return {one for one, roots in holding.items() if wanted[roots]}
+
     async def refused_by(
         self, job_type: str, asset_id: str | None = None, *, pressed: bool = False
     ) -> str | None:

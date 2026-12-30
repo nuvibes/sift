@@ -136,7 +136,7 @@ export type UndoDoor = NonNullable<HistoryEvent['undo']>;
 export type UndoneLine = Parameters<typeof undoneOf>[0];
 
 /** What an Undo of several acts says where some of them could not go back. */
-function undoneOfRun(undone: number, of: number): string | null {
+export function undoneOfRun(undone: number, of: number): string | null {
 	if (undone === of) return null;
 	return `${undone.toLocaleString()} of ${of.toLocaleString()} undone. ${(of - undone).toLocaleString()} couldn't be undone`;
 }

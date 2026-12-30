@@ -515,6 +515,10 @@ async def test_the_files_a_folder_turns_work_on_for_are_the_ones_the_policy_allo
                 term = Lack("1", within=await policy.folder_term("thumbnail"))
                 assert await content_store.true_among(term, files) == wanted, (library, answer)
             seen[library, answer] = wanted
+            started = {one for one in files if await policy.allows("thumbnail", one)}
+            assert await policy.allowed_among("thumbnail", [*files, "in no folder"]) == (
+                started | ({"in no folder"} if library else set())
+            )
 
     assert seen[False, True] == {one, both}, "off, and one folder turns it on"
     assert seen[True, False] == {other, both}, "on, and one folder refuses it"
@@ -524,6 +528,37 @@ async def test_the_files_a_folder_turns_work_on_for_are_the_ones_the_policy_allo
     assert await policy.folder_term("thumbnail", as_if_on=True) is None, (
         "work a Build makes whatever the library says is narrowed by a refusal alone"
     )
+
+
+async def test_a_page_of_files_is_asked_about_in_as_many_reads_as_one_file(
+    temp_db: Database,
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A folder that moves its finished files asks this of every file still waiting for faces, every
+    five minutes: 100,000 of them took most of a minute."""
+    policy = policy_over(
+        Preferences(**{"importing.generate": True, "performance.generate_thumbnails": True}),
+        content_store,
+        RootPreferences(temp_db),
+    )
+    files = [
+        await _distinct_file_in(library_root, content_store, settings, f"{n}.mp4", bytes([0, n]))
+        for n in range(1, 9)
+    ]
+    fetch, reads = Database.fetch_all, []
+
+    async def counted(self: Database, sql: str, *more: Any, **named: Any) -> Any:
+        reads.append(sql)
+        return await fetch(self, sql, *more, **named)
+
+    monkeypatch.setattr(Database, "fetch_all", counted)
+    assert await policy.allowed_among("thumbnail", files[:1]) == set(files[:1])
+    one = len(reads)
+    assert await policy.allowed_among("thumbnail", files) == set(files)
+    assert len(reads) == 2 * one
 
 
 async def test_a_press_is_not_asked_whether_the_work_starts_on_its_own(

@@ -92,7 +92,7 @@ async def test_a_file_the_index_names_and_the_disk_does_not_is_refused(
     added = await add_file(managed, "clip.mp4")
     (managed.path / "clip.mp4").unlink()
 
-    with pytest.raises(OrganizeRefused, match="couldn't move that file"):
+    with pytest.raises(OrganizeRefused, match="no longer where Sift last saw it"):
         await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
 
     assert not (managed.path / "holiday.mp4").exists()
@@ -192,7 +192,7 @@ def test_a_move_that_fails_after_the_name_is_claimed_clears_the_claim(tmp_path: 
     source = tmp_path / "gone.mp4"
     destination = tmp_path / "clip.mp4"
 
-    with pytest.raises(OrganizeRefused, match="couldn't move that file"):
+    with pytest.raises(OrganizeRefused, match="no longer where Sift last saw it"):
         claim_and_move(source, destination)
 
     assert not destination.exists()

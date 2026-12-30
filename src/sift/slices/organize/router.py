@@ -21,7 +21,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
-from sift.kernel.access.history_feed import press_of
 from sift.kernel.access.into_sight import IntoSight
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
@@ -32,7 +31,6 @@ from sift.kernel.reach import ConcealedByVault, files_left, vault_locked
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.selections import SELECTIONS, SelectionAsked, Selections
 from sift.kernel.storage_waits import NOT_ANSWERING
-from sift.kernel.wire import UndoPoint
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Recorder
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -49,6 +47,8 @@ from sift.slices.organize.models import (
     MoveRuleRequest,
     MoveRules,
     MoveRuleView,
+    MovesToUndo,
+    MovesUndone,
     OrganizeCopy,
     OrganizeDone,
     OrganizeOptions,
@@ -60,7 +60,7 @@ from sift.slices.organize.models import (
     RenameRow,
     RuleFolders,
 )
-from sift.slices.organize.moving import LEFT_AFTER_UNDO, MOVER, Mover
+from sift.slices.organize.moving import LEFT_AFTER_UNDO, MOVER, Mover, undo_moves
 from sift.slices.organize.rules import Placed, Rule, RuleRefused, Spot, Timing
 from sift.slices.organize.service import (
     ORGANIZER,
@@ -207,8 +207,8 @@ class _Went:
     #: The files that go to another disk, which a task moves.
     later: list[str] = field(default_factory=list)
     stayed: list[str] = field(default_factory=list)
-    #: The last of `moved`, whose line in History is all of theirs.
-    last: Organized | None = None
+    #: The moves of `moved`, by id.
+    moves: list[str] = field(default_factory=list)
     reason: str | None = None
     #: The same of several files.
     reason_many: str | None = None
@@ -229,7 +229,7 @@ async def _move_each(organizer: Organizer, body: MoveManyRequest, *, by: Viewer)
                 asset_id, folder_id=body.folder_id, actor=by, location_id=body.location_id
             )
             went.moved.append(organized.asset_id)
-            went.last = organized
+            went.moves.append(organized.move_id)
         except OrganizeRefused as refused:
             went.stayed.append(asset_id)
             if isinstance(refused, ConcealedByVault) and not went.locked:
@@ -241,17 +241,6 @@ async def _move_each(organizer: Organizer, body: MoveManyRequest, *, by: Viewer)
             went.stayed.append(asset_id)
             went.reason = went.reason or NOT_ANSWERING
     return went
-
-
-async def _undo_of(went: _Went, database: Database, viewer: Viewer) -> tuple[UndoPoint | None, int]:
-    """How what moved now is taken back, and how many files that is: one file's own Undo, or the
-    Undo of the line in History, which holds every file moved to that folder within the minute."""
-    if went.last is None:
-        return None, 0
-    if len(went.moved) == 1:
-        return UndoPoint(kind="move", id=went.last.move_id), 1
-    acts = await press_of(database, viewer, went.last.act_id)
-    return (UndoPoint(kind="press", id=went.last.act_id), len(acts)) if acts else (None, 0)
 
 
 async def _move_whole(
@@ -307,7 +296,6 @@ async def move_many(
         job_id = await mover.queue_move(
             later, folder_id=body.folder_id, by=viewer.id, location_id=body.location_id
         )
-    undo, undo_files = await _undo_of(went, database, viewer)
     log.info(
         "organize.moved_many",
         moved=len(moved),
@@ -323,8 +311,7 @@ async def move_many(
         vault_locked=went.locked,
         queued=len(later),
         job_id=job_id,
-        undo=undo,
-        undo_files=undo_files,
+        moves=went.moves,
         left=await files_left(access, database, viewer, stayed),
     )
 
@@ -424,13 +411,14 @@ async def rename_batch(
     folder served from another machine, is handed to a task and the answer names it instead.
     """
     try:
-        applied = await renamer.apply(
-            body.asset_ids,
-            body.template,
-            on_clash=body.on_clash,
-            actor=viewer,
-            location_id=body.location_id,
-        )
+        with waiting_for_held():
+            applied = await renamer.apply(
+                body.asset_ids,
+                body.template,
+                on_clash=body.on_clash,
+                actor=viewer,
+                location_id=body.location_id,
+            )
     except StoppedAnswering as stopped:
         raise _refusal(stopped) from stopped
     return RenameBatchDone(
@@ -448,6 +436,18 @@ async def rename_batch(
         ],
         kept_because=applied.kept_because,
     )
+
+
+@router.post("/moves/undo", dependencies=[Depends(csrf_protect)])
+async def undo_several(
+    body: MovesToUndo,
+    organizer: Annotated[Organizer, Depends(_organizer)],
+    reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> MovesUndone:
+    """Put the files of these moves back in the folders they came from, and count those that stay."""
+    back = await undo_moves(organizer, body.move_ids, viewer, touched=reindexer.touched_many)
+    return MovesUndone(undone=back.put_back, of=back.of, said=back.said)
 
 
 @router.post("/moves/{move_id}/undo", dependencies=[Depends(csrf_protect)])

@@ -192,7 +192,7 @@ export function announceRefusal(caught: unknown, fallback = "Sift couldn't save 
 
 /** The most ids one write may carry. The server's own cap, declared in five slices as 500 and
  * repeated here so a client that would be refused never sends the request. */
-const MOST_PER_WRITE = 500;
+export const MOST_PER_WRITE = 500;
 
 /** The ids as however many requests they take. */
 export function inChunks(ids: readonly string[]): string[][] {
