@@ -140,7 +140,7 @@ class Emptied:
 
 
 def worded(recorded: Recorded) -> Worded | None:
-    """ "Sift removed the empty folder Trips after moving its files to the folder Kept", or None for
+    """ "Sift removed the empty folder Trips after moving the files to the folder Kept", or None for
     a receipt that names no folder."""
     held = recorded.held()
     folders = held.get(FOLDERS)
@@ -155,10 +155,10 @@ def worded(recorded: Recorded) -> Worded | None:
         to = (" to ", kept)
     if len(folders) == 1:
         name = PurePosixPath(str(folders[0])).name
-        return Worded(said=(DOER, f" removed the empty folder {name} after moving its files", *to))
+        return Worded(said=(DOER, f" removed the empty folder {name} after moving the files", *to))
     count = f"{len(folders):,} empty folders"
     return Worded(
-        said=(DOER, f" removed {count} after moving their files", *to),
+        said=(DOER, f" removed {count} after moving the files", *to),
         listed=(count, tuple(str(one) for one in folders)),
     )
 

@@ -424,12 +424,12 @@ def test_the_line_says_the_folders_and_where_their_files_went() -> None:
     to = {"id": "k", "name": "Kept"}
 
     one = _line({"moves": ["m"], "folders": ["a/b"], "to": to})
-    assert one.said == (DOER, " removed the empty folder b after moving its files", " to ", kept)
+    assert one.said == (DOER, " removed the empty folder b after moving the files", " to ", kept)
     several = _line({"moves": ["m"], "folders": ["a", "a/b"], "to": to})
-    assert several.said[1] == " removed 2 empty folders after moving their files"
+    assert several.said[1] == " removed 2 empty folders after moving the files"
     assert several.listed == ("2 empty folders", ("a", "a/b"))
     nowhere = _line({"moves": [], "folders": ["a"], "to": None})
-    assert nowhere.said == (DOER, " removed the empty folder a after moving its files")
+    assert nowhere.said == (DOER, " removed the empty folder a after moving the files")
     assert _line({"moves": []}) is None
 
 
