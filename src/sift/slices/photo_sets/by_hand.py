@@ -19,6 +19,7 @@ from pathlib import PurePosixPath
 from typing import Literal
 
 from sift.kernel.access import ObjectType, Repository, Viewer
+from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.access.sentences_pieces import Line, Piece, capitalized, said, text_of, thing
 from sift.kernel.access.sentences_things import Kinded, things_named
 from sift.kernel.audience import EVERY_ADMIN
@@ -34,6 +35,7 @@ from sift.kernel.db_writer import (
 from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor, extend_receipt
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import DOER, Named, Preview, Recorded, Recorder, Reversal, Worded
@@ -41,7 +43,7 @@ from sift.slices.photo_sets import deleting
 from sift.slices.photo_sets.filling import Filling
 from sift.slices.photo_sets.kept_out import ZipFile, let_in_on, zip_of_set
 from sift.slices.photo_sets.service import PhotoSetService
-from sift.slices.photo_sets.service_deleting import delete_pacer
+from sift.slices.photo_sets.service_deleting import NONE_LEFT, delete_pacer
 
 log = get_logger(__name__)
 
@@ -93,7 +95,9 @@ SELECT 1 FROM photo_sets ps
 #: The most sets an Undo's sentence names of those it kept.
 MOST_KEPT_NAMED = 100
 
-_STILL_THERE = "SELECT 1 FROM photo_sets WHERE id = ?"
+_STILL_THERE = splice(
+    "SELECT 1 FROM photo_sets ps WHERE ps.id = ? AND {{STANDS}}", STANDS=not_being_deleted("ps.id")
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -350,6 +354,10 @@ class SetsByHand:
         """No pictures: the line names the sets, and each set's page shows its own."""
         del viewer, payload
         return ()
+
+    def is_final(self, payload: str) -> bool:
+        """No Undo where every set the press created has been deleted: it would undo nothing."""
+        return bool(_held(payload).get(NONE_LEFT))
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> Reversal:
         """Delete the sets the press created that nobody has changed since; their photos stay."""

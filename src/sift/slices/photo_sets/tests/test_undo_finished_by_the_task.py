@@ -311,3 +311,27 @@ def test_the_task_with_nothing_left_to_delete_says_so(client: TestClient, shoot:
 
     assert context.note == "This task is up to date."
     assert set_ids(client) == [kept]
+
+
+def test_a_set_still_being_deleted_is_not_undone_a_second_time(
+    client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Deleted by hand and left to the task part way: Undo has nothing of it to take back."""
+    started: list[str | None] = []
+    _all_to_the_task(monkeypatch, started=started)
+    me = sign_in(client, "admin")
+    pressed = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
+
+    async def fails(*args: object) -> None:
+        raise RuntimeError("the disk went away")
+
+    monkeypatch.setattr(service.PhotoSetService, "_empty", fails)
+    assert client.delete(f"/api/photo-sets/{pressed['created'][0]['id']}").status_code == 204
+    assert (_tables(client), started) == ((1, 1), [me])
+
+    undone = _undone(client, pressed)
+
+    assert (undone["undone"], undone["put_back"], undone["of"]) == (False, 0, 1)
+    page = client.get("/api/ledger", params={"limit": 20}).json()
+    line = next(one for one in page["items"] if one["id"] == pressed["receipt"])
+    assert line["receipt"]["final"] is True

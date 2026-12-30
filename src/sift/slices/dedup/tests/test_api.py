@@ -1749,6 +1749,22 @@ async def _people_on(client: TestClient, asset_id: str) -> list[str]:
     return [str(row["name"]) for row in rows]
 
 
+def test_a_carry_reaches_a_file_in_hidden_only_while_hidden_is_unlocked(
+    client: TestClient,
+) -> None:
+    first, second = seed_near_duplicate(client)
+    write(db_path(client), [("UPDATE assets SET phash = ? WHERE id = ?", (_PHASH, second))])
+    _name_on(client, first)
+    admin = sign_in(client, "admin")
+    scan(client)
+    hide_for_caller(client, "asset", first)
+
+    assert client.get("/api/dedup/carry").json() == {"groups": 0, "files": 0}
+
+    _open_hidden(client, admin)
+    assert client.get("/api/dedup/carry").json() == {"groups": 1, "files": 1}
+
+
 def test_a_guest_can_neither_count_nor_press_a_carry(client: TestClient) -> None:
     sign_in(client, "guest")
 
@@ -1848,6 +1864,12 @@ def test_the_panel_says_what_the_last_pass_left_and_prints_nothing_of_a_hidden_f
     assert (shown["asset_id"], shown["reason"]) == (second, "in_use")
     assert shown["path"] == os.sep.join(["/library/videos", "second.jpg"])
     assert body["left_total"] == 2
+    assert "first.jpg" not in str(body)
+
+    _open_hidden(client, admin)
+    opened = client.get("/api/reclaim/automatic").json()
+    assert {one["asset_id"] for one in opened["left"]} == {first, second}
+    assert all(one["path"] for one in opened["left"])
 
 
 def test_a_registry_that_has_lost_the_setting_still_draws_the_panel(

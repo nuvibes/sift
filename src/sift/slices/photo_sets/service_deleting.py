@@ -10,10 +10,12 @@ import time
 from collections.abc import Sequence
 
 from sift.kernel.access import ObjectType, gone_from_hidden
+from sift.kernel.access.photo_sets_deleting import not_being_deleted
 from sift.kernel.changes import About, telling, whoever_sees
 from sift.kernel.db import Connection, Row
 from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS, PRESS_MOST_PAGE, PagePacer
-from sift.kernel.ledger import Actor, record_event
+from sift.kernel.ledger import Actor, extend_receipt, record_event
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
 from sift.slices.photo_sets.kept_out import ZipFile, keep_out_on
 from sift.slices.photo_sets.service_base import PhotoSetServiceBase
@@ -21,6 +23,9 @@ from sift.slices.photo_sets.service_base import PhotoSetServiceBase
 #: The pictures a delete's first write lets go of. Nothing is timed yet, and on a busy machine one
 #: picture can hold the writer 13 ms, so it is small; each page that fills doubles it at most.
 DELETE_FIRST_PAGE = 5
+
+#: What a press's receipt holds once every set it created has been deleted.
+NONE_LEFT = "none_left"
 
 _DELETE = "DELETE FROM photo_sets WHERE id = ?"
 _STOP_FILLING = "DELETE FROM photo_set_filling WHERE photo_set_id = ?"
@@ -41,6 +46,17 @@ _LET_GO_OF_SOURCE = (
     "UPDATE photo_sets SET folder_id = NULL, archive_root_id = NULL, archive_rel_path = NULL"
     " WHERE id = ?"
 )
+#: The press that created the set, while its receipt still offers Undo.
+_PRESS_OF = (
+    "SELECT d.id AS id, d.title AS title, d.payload AS payload FROM photo_set_filling f"
+    " JOIN workbench_decisions d ON d.id = f.receipt_id"
+    " WHERE f.photo_set_id = ? AND d.reversed_at IS NULL"
+)
+_ONE_STANDS = splice(
+    "SELECT 1 FROM json_each(?) one JOIN photo_sets ps ON ps.id = one.value"
+    " WHERE {{STANDS}} LIMIT 1",
+    STANDS=not_being_deleted("ps.id"),
+)
 _BEING_DELETED = "SELECT 1 FROM photo_set_deleting WHERE photo_set_id = ?"
 _PICTURES_IN = (
     "SELECT COUNT(*) AS n FROM photo_set_items"
@@ -54,6 +70,24 @@ _EMPTY_PAGE = (
     "DELETE FROM photo_set_items WHERE photo_set_id = ? AND asset_id IN"
     " (SELECT asset_id FROM photo_set_items WHERE photo_set_id = ? LIMIT ?)"
 )
+
+
+async def _none_left_on(connection: Connection, press: Row) -> None:
+    """Written on the press's receipt once no set it created stands, so no Undo is offered."""
+    try:
+        held = json.loads(press["payload"])
+        sets = json.dumps([one["id"] for one in held["sets"]])
+    except (TypeError, ValueError, KeyError):
+        return
+    if list(await connection.execute_fetchall(_ONE_STANDS, (sets,))):
+        return
+    await extend_receipt(
+        connection,
+        str(press["id"]),
+        title=str(press["title"]),
+        payload=json.dumps(held | {NONE_LEFT: True}),
+        subjects=(),
+    )
 
 
 def delete_pacer() -> PagePacer:
@@ -121,12 +155,16 @@ class DeletingMixin(PhotoSetServiceBase):
         """A delete's first write, inside the caller's: from here on the set is off every wall and
         `delete`, now or by the task (`deleting`), finishes it."""
         await gone_from_hidden.keep(connection, "photo_set", photo_set_id)
+        # Read before its row goes: nothing else says which press created the set.
+        presses = list(await connection.execute_fetchall(_PRESS_OF, (photo_set_id,)))
         await connection.execute(_STOP_FILLING, (photo_set_id,))
         await connection.execute(
             _KEEP_DELETING,
             (actor.kind, actor.id, int(recorded), under_floor, self._now(), photo_set_id),
         )
         await connection.execute(_LET_GO_OF_SOURCE, (photo_set_id,))
+        for press in presses:
+            await _none_left_on(connection, press)
         if kept_out is not None:
             await keep_out_on(connection, kept_out)
 

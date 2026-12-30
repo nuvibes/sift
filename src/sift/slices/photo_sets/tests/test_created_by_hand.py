@@ -276,6 +276,58 @@ def test_undo_passes_over_a_set_already_deleted_by_hand(client: TestClient, shoo
     assert _sets(client) == []
 
 
+def _undo_offered(client: TestClient, receipt: str) -> bool:
+    """Whether the press's line offers Undo, by what its button reads."""
+    page = client.get("/api/ledger", params={"limit": 20}).json()
+    line = next(one for one in page["items"] if one["id"] == receipt)
+    return not line["receipt"]["reversed_at"] and not line["receipt"]["final"]
+
+
+def test_history_offers_no_undo_once_every_set_of_the_press_is_deleted(
+    client: TestClient, shoot: Shoot
+) -> None:
+    sign_in(client, "admin")
+    garden = _folder(client, shoot, "garden", ("image",))
+    pressed = client.post(ROUTE, json={"folder_ids": [shoot.folder, garden]}).json()
+    first, second = (one["id"] for one in pressed["created"])
+    receipt = pressed["receipt"]
+
+    assert client.delete(f"/api/photo-sets/{first}").status_code == 204
+    assert _undo_offered(client, receipt), "the other set can still be taken back"
+    assert client.delete(f"/api/photo-sets/{second}").status_code == 204
+
+    assert not _undo_offered(client, receipt)
+    # Pressed from a page read before the delete, it undoes nothing and says so.
+    undone = client.post(f"/api/workbench/decisions/{receipt}/undo").json()
+    assert (undone["undone"], undone["put_back"], undone["of"]) == (False, 0, 2)
+    assert not _undo_offered(client, receipt)
+
+
+def test_undo_takes_back_the_set_still_there_and_is_then_spent(
+    client: TestClient, shoot: Shoot
+) -> None:
+    sign_in(client, "admin")
+    pressed = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
+    assert _undo_offered(client, pressed["receipt"])
+
+    undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
+
+    assert (undone["undone"], undone["put_back"], _sets(client)) == (True, 1, [])
+    assert not _undo_offered(client, pressed["receipt"])
+
+
+def test_a_set_whose_press_cannot_be_read_is_deleted_all_the_same(
+    client: TestClient, shoot: Shoot
+) -> None:
+    sign_in(client, "admin")
+    pressed = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
+    unread = "UPDATE workbench_decisions SET payload = 'not a record' WHERE id = ?"
+    write(db_path(client), [(unread, (pressed["receipt"],))])
+
+    assert client.delete(f"/api/photo-sets/{pressed['created'][0]['id']}").status_code == 204
+    assert _sets(client) == []
+
+
 def test_a_press_whose_record_cannot_be_read_keeps_its_stored_line_and_undoes_nothing(
     client: TestClient, shoot: Shoot
 ) -> None:
