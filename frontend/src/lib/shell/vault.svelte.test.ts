@@ -13,11 +13,11 @@
  *     (far worse) revealed data still showing after a lock.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
 import { libraryChanges } from '$lib/library/changes.svelte';
-import { Vault, vault as shellVault, vaultPrompt } from '$lib/shell/vault.svelte';
+import { Vault, hiddenPress, vault as shellVault, vaultPrompt } from '$lib/shell/vault.svelte';
 
 vi.mock('$lib/api/client', () => ({
 	api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() },
@@ -369,5 +369,24 @@ describe('the session replaced under the page', () => {
 		mocked.get.mockRejectedValue(await apiError(500));
 		await vault.loadAgain();
 		expect(vault.unlocked).toBe(false);
+	});
+});
+
+describe("Hidden's one press", () => {
+	afterEach(() => {
+		shellVault.loaded = false;
+		shellVault.pinSet = false;
+	});
+
+	it('names no missing PIN until the vault has answered that there is none', () => {
+		shellVault.loaded = false;
+		shellVault.pinSet = false;
+		expect(hiddenPress.label).toBe('Unlock Hidden');
+
+		shellVault.loaded = true;
+		expect(hiddenPress.label).toBe('Set a PIN to use Hidden');
+
+		shellVault.pinSet = true;
+		expect(hiddenPress.label).toBe('Unlock Hidden (PIN)');
 	});
 });

@@ -169,9 +169,9 @@ export const hiddenPress = {
 	get name(): string {
 		return vault.unlocked ? 'Lock Hidden' : 'Unlock Hidden';
 	},
-	/** The name with what the press asks for first. */
+	/** The name with what the press asks for first; the name alone until the vault has answered. */
 	get label(): string {
-		if (vault.unlocked) return 'Lock Hidden';
+		if (vault.unlocked || !vault.loaded) return hiddenPress.name;
 		return vault.pinSet ? 'Unlock Hidden (PIN)' : 'Set a PIN to use Hidden';
 	},
 	press(): void {
