@@ -580,10 +580,13 @@ def test_every_whole_run_that_ends_leaves_the_record_a_release_reads(tmp_path: P
 def test_the_gates_write_which_of_them_failed(tmp_path: Path) -> None:
     """Run whole with the gates replaced: the file holds the red one, and is empty when none is."""
     text = (REPO / "scripts" / "coverage_gates.sh").read_text(encoding="utf-8")
-    lists = 'COV_LABELS=("coverage: good" "coverage: bad"); COV_FNS=(true {bad})\n'
+    lists = (
+        "red() {{ echo what it said; false; }}\n"
+        'COV_LABELS=("coverage: good" "coverage: bad"); COV_FNS=(true {bad})\n'
+    )
     marker = "# A gate declared without a label"
     assert text.count(marker) == 1
-    for bad, said in (("false", "coverage: bad\n"), ("true", "")):
+    for bad, said in (("red", "coverage: bad\n"), ("true", "")):
         script = tmp_path / f"gates-{bad}.sh"
         script.write_text(
             text.replace(marker, lists.format(bad=bad) + marker), encoding="utf-8", newline="\n"
@@ -596,6 +599,9 @@ def test_the_gates_write_which_of_them_failed(tmp_path: Path) -> None:
             env={**os.environ, "UV": "true", "COV_FAILED_FILE": out.as_posix()},
         )
         assert out.read_text(encoding="utf-8") == said
+    [printed] = tmp_path.glob("*.gate-failed.*")
+    assert printed.name == "red.gate-failed.coverage--bad.txt"
+    assert printed.read_text(encoding="utf-8") == "what it said\n"
     steps = _workflow("suite.yml")["jobs"]["coverage"]["steps"]
     assert any(
         'COV_FAILED_FILE="$RUNNER_TEMP/outcomes/shard.gate-failed"' in str(one.get("run"))

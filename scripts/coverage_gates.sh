@@ -42,7 +42,8 @@
 #
 # COV_TIMES_FILE names a file to write each gate's seconds and label into, a gate a line, in the
 # shape of coverage_gate_seconds.tsv: the hosted suite keeps it with the run. COV_FAILED_FILE names
-# one for the labels of the gates that failed, empty when none did.
+# one for the labels of the gates that failed, empty when none did; what each of them printed is
+# kept beside it.
 
 # ---------------------------------------------------------------------------------------------
 # The concurrency budget. One number, honoured by the fan-out below AND by the full suite, because
@@ -319,7 +320,7 @@ _cov_ingress() { _cov src/sift/kernel/tests/test_ingress.py src/sift/kernel/test
 # the main gate states below: they are measured by `--cov=sift.kernel.jobs`, and with their tests
 # not run the gate would report tested code as untested.
 _cov_jobs() {
-  _cov src/sift/kernel/tests/test_jobs.py src/sift/kernel/tests/test_jobs_settle.py src/sift/kernel/tests/test_job_tallies.py \
+  _cov src/sift/kernel/tests/test_a_full_database_disk.py src/sift/kernel/tests/test_a_press_goes_first.py src/sift/kernel/tests/test_jobs_pressed_plan.py src/sift/kernel/tests/test_ledger_stage_cost.py src/sift/kernel/tests/test_settle_outlasts_a_busy_database.py src/sift/kernel/tests/test_jobs.py src/sift/kernel/tests/test_jobs_settle.py src/sift/kernel/tests/test_job_tallies.py \
     src/sift/kernel/tests/test_job_plans.py src/sift/kernel/tests/test_foreground.py \
     src/sift/kernel/tests/test_jobs_workers.py src/sift/kernel/tests/test_jobs_reads.py \
     src/sift/kernel/tests/test_jobs_demand.py src/sift/kernel/tests/test_jobs_pace.py \
@@ -378,7 +379,7 @@ _cov_wiring() { _cov src/sift/kernel/tests/test_wiring.py src/sift/kernel/tests/
 # The country names a nationality is said by, on the server: the client has the same list and a
 # gate holds the two equal, so the server copy is read by the disagreement words and that gate.
 _cov_countries() { _cov src/sift/slices/stash_boxes/tests/test_disagreement_words.py tests/gates/test_country_names_agree.py --cov=sift.kernel.countries; }
-_cov_content() { _cov src/sift/kernel/tests/test_pipeline_certainty.py src/sift/kernel/tests/test_a_page_of_moved_files.py src/sift/kernel/tests/test_a_bar_counts_one_set_of_files.py src/sift/kernel/tests/test_content.py src/sift/kernel/tests/test_content_derivatives.py src/sift/kernel/tests/test_content_places.py src/sift/kernel/tests/test_content_share_confinement.py src/sift/kernel/tests/test_local_copies.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_content_tables.py src/sift/kernel/tests/test_content_user_state.py src/sift/kernel/tests/test_content_stamps.py src/sift/kernel/tests/test_duplicates.py src/sift/kernel/tests/test_content_schema_baseline.py src/sift/kernel/tests/test_migration_helpers.py src/sift/kernel/tests/test_song_sources.py src/sift/kernel/tests/test_backlog_counts.py src/sift/kernel/tests/test_counts_held.py src/sift/kernel/tests/test_placeless.py src/sift/kernel/tests/test_still_there.py src/sift/kernel/tests/test_content_opened.py src/sift/kernel/tests/test_duplicate_groups.py src/sift/kernel/tests/test_stored_twice.py src/sift/kernel/tests/test_lacking_and_places.py --cov=sift.kernel.content.duplicate_groups --cov=sift.kernel.content.stored_twice --cov=sift.kernel.content.identity --cov=sift.kernel.content.placeless --cov=sift.kernel.content.still_there --cov=sift.kernel.content.opened --cov=sift.kernel.content.backlog --cov=sift.kernel.content.identity_arrivals --cov=sift.kernel.content.identity_counts --cov=sift.kernel.content.identity_derivatives --cov=sift.kernel.content.identity_fields --cov=sift.kernel.content.identity_models --cov=sift.kernel.content.identity_paths --cov=sift.kernel.content.identity_places --cov=sift.kernel.content.identity_local_copies --cov=sift.kernel.content.identity_probes --cov=sift.kernel.content.identity_store --cov=sift.kernel.content.identity_verdicts --cov=sift.kernel.content.hashing --cov=sift.kernel.content.schema --cov=sift.kernel.content.user_state --cov=sift.kernel.content.entity_state --cov=sift.kernel.content.duplicates --cov=sift.kernel.content.presence --cov=sift.kernel.migrations; }
+_cov_content() { _cov src/sift/kernel/tests/test_a_missing_copy_is_not_work.py src/sift/kernel/tests/test_a_walk_over_some_folders.py src/sift/kernel/tests/test_awaiting_fingerprint_plan.py src/sift/kernel/tests/test_content_present_copies.py src/sift/kernel/tests/test_pipeline_certainty.py src/sift/kernel/tests/test_a_page_of_moved_files.py src/sift/kernel/tests/test_a_bar_counts_one_set_of_files.py src/sift/kernel/tests/test_content.py src/sift/kernel/tests/test_content_derivatives.py src/sift/kernel/tests/test_content_places.py src/sift/kernel/tests/test_content_share_confinement.py src/sift/kernel/tests/test_local_copies.py src/sift/kernel/tests/test_spool.py src/sift/kernel/tests/test_content_tables.py src/sift/kernel/tests/test_content_user_state.py src/sift/kernel/tests/test_content_stamps.py src/sift/kernel/tests/test_duplicates.py src/sift/kernel/tests/test_content_schema_baseline.py src/sift/kernel/tests/test_migration_helpers.py src/sift/kernel/tests/test_song_sources.py src/sift/kernel/tests/test_backlog_counts.py src/sift/kernel/tests/test_counts_held.py src/sift/kernel/tests/test_placeless.py src/sift/kernel/tests/test_still_there.py src/sift/kernel/tests/test_content_opened.py src/sift/kernel/tests/test_duplicate_groups.py src/sift/kernel/tests/test_stored_twice.py src/sift/kernel/tests/test_lacking_and_places.py --cov=sift.kernel.content.duplicate_groups --cov=sift.kernel.content.stored_twice --cov=sift.kernel.content.identity --cov=sift.kernel.content.placeless --cov=sift.kernel.content.still_there --cov=sift.kernel.content.opened --cov=sift.kernel.content.backlog --cov=sift.kernel.content.identity_arrivals --cov=sift.kernel.content.identity_counts --cov=sift.kernel.content.identity_derivatives --cov=sift.kernel.content.identity_fields --cov=sift.kernel.content.identity_models --cov=sift.kernel.content.identity_paths --cov=sift.kernel.content.identity_places --cov=sift.kernel.content.identity_local_copies --cov=sift.kernel.content.identity_probes --cov=sift.kernel.content.identity_store --cov=sift.kernel.content.identity_verdicts --cov=sift.kernel.content.hashing --cov=sift.kernel.content.schema --cov=sift.kernel.content.user_state --cov=sift.kernel.content.entity_state --cov=sift.kernel.content.duplicates --cov=sift.kernel.content.presence --cov=sift.kernel.migrations; }
 # The library store decides what a root may be and moves real folders on disk. Its refusals (a
 # root that overlaps another, or that sits inside a directory Sift writes to) are the difference
 # between reading a person's files and writing into them.
@@ -475,7 +476,7 @@ _cov_access_4() { access_part 4; }
 # scheduling setting that was assembled and quietly never applied. Both look like success.
 _cov_mp4() { _cov src/sift/kernel/tests/test_mp4.py --cov=sift.kernel.mp4; }
 
-_cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py src/sift/kernel/tests/test_a_background_child_is_behind.py src/sift/kernel/tests/test_denied_formats.py src/sift/kernel/tests/test_subprocess_confine.py src/sift/kernel/tests/test_a_tool_lets_go_of_its_input.py src/sift/kernel/tests/test_file_holders.py --cov=sift.kernel.file_holders --cov=sift.kernel.subprocess --cov=sift.kernel.subprocess_priority --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs --cov=sift.kernel.subprocess_policy --cov=sift.kernel.subprocess_confine --cov=sift.kernel.subprocess_capture; }
+_cov_subprocess() { _cov src/sift/kernel/tests/test_subprocess_peak.py src/sift/kernel/tests/test_subprocess.py src/sift/kernel/tests/test_background_priority.py src/sift/kernel/tests/test_a_background_child_is_behind.py src/sift/kernel/tests/test_denied_formats.py src/sift/kernel/tests/test_subprocess_confine.py src/sift/kernel/tests/test_a_tool_lets_go_of_its_input.py src/sift/kernel/tests/test_file_holders.py --cov=sift.kernel.file_holders --cov=sift.kernel.subprocess --cov=sift.kernel.subprocess_priority --cov=sift.kernel.long_lived --cov=sift.kernel.subprocess_jobs --cov=sift.kernel.subprocess_policy --cov=sift.kernel.subprocess_confine --cov=sift.kernel.subprocess_capture; }
 # The proxy every download tool goes out through. A branch here that lets a private address past
 # is a tool reaching into the home network on a stranger's say-so, and it looks like a download.
 _cov_public_net() { _cov src/sift/kernel/tests/test_public_net.py --cov=sift.kernel.public_net; }
@@ -822,7 +823,7 @@ _cov_workbench() {
 # `copy_library_aside` are this module's, and with only `test_db.py` run the gate would read both
 # of them as dead code.
 _cov_db() {
-  _cov src/sift/kernel/tests/test_diagnostic_levels.py src/sift/kernel/tests/test_db_statistics_between_writes.py src/sift/kernel/tests/test_db.py src/sift/kernel/tests/test_db_upkeep.py src/sift/kernel/tests/test_db_readers_in_turn.py src/sift/kernel/tests/test_db_statistics_stale.py src/sift/kernel/tests/test_db_lead_and_inline_reads.py \
+  _cov src/sift/kernel/tests/test_db_write_turn.py src/sift/kernel/tests/test_db_invariants_in_order.py src/sift/kernel/tests/test_db_readers_open_one_at_a_time.py src/sift/kernel/tests/test_db_steps_beside_the_check.py src/sift/kernel/tests/test_db_steps_go_back_whole.py src/sift/kernel/tests/test_diagnostic_levels.py src/sift/kernel/tests/test_db_statistics_between_writes.py src/sift/kernel/tests/test_db.py src/sift/kernel/tests/test_db_upkeep.py src/sift/kernel/tests/test_db_readers_in_turn.py src/sift/kernel/tests/test_db_statistics_stale.py src/sift/kernel/tests/test_db_lead_and_inline_reads.py \
     src/sift/kernel/tests/test_db_writer_held.py --cov=sift.kernel.db_writer \
     src/sift/kernel/tests/test_db_steps.py \
     src/sift/kernel/tests/test_library_preflight.py src/sift/kernel/tests/test_db_blocking.py \
@@ -1634,6 +1635,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
         "$GREEN" "$RESET" "${COV_LABELS[$idx]}" "$DIM" "${COV_SECS[$idx]}" "$RESET"
     else
       failed+=("${COV_LABELS[$idx]}")
+      [ -n "${COV_FAILED_FILE:-}" ] && cp "$COV_DIR/$idx.out" "$COV_FAILED_FILE.${COV_LABELS[$idx]//[^A-Za-z0-9_-]/-}.txt"
       printf '%bFAIL%b  %s  %b(exit %d, %ds)%b\n' \
         "$RED" "$RESET" "${COV_LABELS[$idx]}" "$DIM" "${COV_RCS[$idx]}" "${COV_SECS[$idx]}" "$RESET"
     fi
