@@ -1952,8 +1952,9 @@ async def _guest_rig(
         if run:
             rig.task = asyncio.create_task(sessions.run(rig.context))  # type: ignore[arg-type]
         else:
-            # Never driven, so never joined: given a session's key as if it had, for any dial
-            # a test has it make.
+            # Never driven, so never joined: given the tunnel and a session's key as if it had,
+            # for any dial a test has it make.
+            rig.live.proxy = proxy.url
             key = os.urandom(32)
             session_key[:] = [key]
             rig.live.session_key = key

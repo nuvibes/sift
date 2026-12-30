@@ -11,6 +11,7 @@ import re
 import socket
 from collections.abc import Iterator
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -27,6 +28,7 @@ from sift.kernel.wiring import part_of_app
 from sift.main import _add_refusal_handler
 from sift.slices.diagnosis import kept
 from sift.slices.diagnosis.tests.scene import Scene, cid
+from sift.slices.download.sources.net import GuardedResolver
 from sift.slices.insights.metrics import METRICS_VERSION
 from sift.slices.performance.runner import SELF_TEST_RUNNER
 from sift.slices.performance.selftest import Measurement, SelfTest, StorageCurve
@@ -65,6 +67,7 @@ _A_PATH = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:(?:\\|/(?!/))|(?<!\\)\\\\[^\\\s]
 
 A_SWAP = "01HX00000000000000000000W7"
 A_REQUEST = "01HX00000000000000000000W8"
+A_SELECTION = "01HX00000000000000000000W9"
 
 #: What a press on one file is recorded with, and where its page lists it.
 A_THING_WITH_A_PRESS: dict[SubjectKind, str] = {
@@ -103,6 +106,7 @@ QUERIES: dict[str, dict[str, str]] = {
 
 #: A seeded row for a route the route gate asks about one that is not there.
 NAMED: dict[str, dict[str, str]] = {
+    "/api/selections/{selection_id}": {"selection_id": A_SELECTION},
     "/api/swap/keep-out/{subject}/{local_id}": {"local_id": A_PERSON},
     "/api/swap/people/{person_id}/held-faces": {"person_id": A_PERSON},
     "/api/swap/requests/{request_id}/files": {"request_id": A_REQUEST},
@@ -242,10 +246,15 @@ def _acted(db_path: Path, user_id: str) -> dict[str, str]:
     return presses
 
 
+async def _no_internet(_self: GuardedResolver, host: str, *_: object, **__: object) -> NoReturn:
+    raise OSError(f"could not resolve {host!r}")
+
+
 @pytest.fixture
 def signed_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """An admin signed in on an app whose public address is set."""
     monkeypatch.setattr(socket, "gethostname", lambda: MACHINE)
+    monkeypatch.setattr(GuardedResolver, "resolve", _no_internet)
     with booted(tmp_path, _holding_paths) as client:
         db_path = client.app.state.database.path  # type: ignore[attr-defined]
         user_id, token, csrf = establish_session(
@@ -278,7 +287,8 @@ def _measured(client: TestClient) -> None:
 
 
 def _of_their_own(db_path: Path, user_id: str) -> None:
-    """An admin's own screenshot folder, recap and request for files."""
+    """An admin's own screenshot folder, recap, request for files, and a wall's files selected
+    with the last task on them failed."""
     write_rows(
         db_path,
         [
@@ -286,6 +296,11 @@ def _of_their_own(db_path: Path, user_id: str) -> None:
                 "INSERT INTO swap_requests (id, user_id, asked_at, expires_at)"
                 " VALUES (?, ?, 0, 99999999999)",
                 (A_REQUEST, user_id),
+            ),
+            (
+                "INSERT INTO selections (id, user_id, wall, created_at, files, show_hidden,"
+                " concealment, job_id) VALUES (?, ?, 'browse', 0, 1, 0, 'fully_gone', ?)",
+                (A_SELECTION, user_id, FAILED_JOB),
             ),
             (
                 "INSERT INTO swap_request_files (request_id, asset_id) VALUES (?, ?)",

@@ -35,6 +35,7 @@ from sift.kernel.jobs import JobContext, JobQueue, WorkerPool, registered_handle
 from sift.kernel.jobs.queue import Job, JobState
 from sift.kernel.log import apply_log_preferences, configure_logging, get_logger
 from sift.main import create_app
+from sift.testing.leaving_the_machine import no_model_arrives
 from sift.wiring import lifespan
 from tests.gates.test_authz_matrix import (
     WEBSOCKET,
@@ -235,6 +236,7 @@ def booted_app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Fast
     async def _no_workers(self: WorkerPool) -> None: ...
 
     monkeypatch.setattr(WorkerPool, "start", _no_workers)
+    no_model_arrives(monkeypatch)
     # The stored detail is Normal, where a job's own timing line is folded into its summary
     # (`log._fold`); the keeper would set it back every few seconds, so the seam is read at Detailed.
     monkeypatch.setattr(lifespan, "apply_log_preferences", lambda **_: None)

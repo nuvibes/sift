@@ -136,8 +136,9 @@ def _wrap_asyncio(door: Door) -> None:
 
 
 def no_model_arrives(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A model's download fails as it does with no internet connection, asked of nobody: a running
-    app may start one by itself, whatever the test is about. One given its own session is let by."""
+    """A download of a model, or of the packages that run one on the graphics card, fails as it does
+    with no internet connection, asked of nobody: a running app may start one by itself, whatever
+    the test is about. One given its own session is let by."""
     from sift.kernel.fetch import FetchFailed, fetch_resumable
 
     async def answered(*args: Any, session_factory: Any = None, **options: Any) -> bool:
@@ -146,6 +147,7 @@ def no_model_arrives(monkeypatch: pytest.MonkeyPatch) -> None:
         return await fetch_resumable(*args, session_factory=session_factory, **options)
 
     monkeypatch.setattr("sift.kernel.ml.weights.fetch_resumable", answered)
+    monkeypatch.setattr("sift.kernel.ml.accel.fetch_resumable", answered)
 
 
 _DOOR: Final = Door()

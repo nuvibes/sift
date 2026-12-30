@@ -169,7 +169,7 @@ async def test_a_models_download_fails_unless_the_test_answers_it_itself(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from sift.kernel.fetch import FetchFailed
-    from sift.kernel.ml import weights
+    from sift.kernel.ml import accel, weights
 
     given: list[object] = []
 
@@ -180,6 +180,7 @@ async def test_a_models_download_fails_unless_the_test_answers_it_itself(
     monkeypatch.setattr("sift.kernel.fetch.fetch_resumable", fetched)
     no_model_arrives(monkeypatch)
     asked = vars(weights)["fetch_resumable"]
+    assert vars(accel)["fetch_resumable"] is asked
     with pytest.raises(FetchFailed):
         await asked("https://example.com/a", tmp_path / "a.part")
     own: Any = object()
