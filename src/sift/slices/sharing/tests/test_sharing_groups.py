@@ -123,7 +123,9 @@ def test_removing_a_group_says_what_is_lost_and_takes_it_in_the_same_request(
     found = client.get(f"{GROUPS}/{group}").json()
     # Both lose the person; the tag is lost by the one who was not given it themselves.
     assert (found["losing_guests"], found["losing_things"], found["things"]) == (2, 2, 2)
-    assert client.delete(f"{GROUPS}/{group}").status_code == 204
+    gone = client.delete(f"{GROUPS}/{group}")
+    # Few files: taken in the press, so no task is named.
+    assert (gone.status_code, gone.json()) == (200, {"job_id": None})
     assert client.get(GROUPS).json() == []
     assert _seen_by(client, "inside") == []
     assert _seen_by(client, "also") == [library.first]

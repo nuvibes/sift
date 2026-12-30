@@ -14068,8 +14068,7 @@ export interface components {
         };
         /**
          * CarriedResponse
-         * @description The folder ("folder") or library folder ("root") a file left, where Sift gave the file the
-         *     restrict or the hide that place held. `id` is null once the place is off record.
+         * @description The place a file left, where Sift kept its restrict or hide; `id` is null once it is gone.
          */
         CarriedResponse: {
             /** Id */
@@ -17353,6 +17352,14 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /**
+         * GroupGone
+         * @description A group is deleted; the task taking what is left of its guests' files, where many were.
+         */
+        GroupGone: {
+            /** Job Id */
+            job_id: string | null;
         };
         /**
          * GroupGrantResponse
@@ -43195,11 +43202,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["GroupGone"];
+                };
             };
             /** @description Validation Error */
             422: {

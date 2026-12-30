@@ -36,6 +36,7 @@ from sift.slices.sharing.models import (
     GrantSourceResponse,
     GrantWrite,
     GroupDetailResponse,
+    GroupGone,
     GroupGrantResponse,
     GroupGrantWrite,
     GroupMemberResponse,
@@ -614,17 +615,13 @@ async def rename_group(
         raise HTTPException(status.HTTP_409_CONFLICT, _NAME_TAKEN) from exc
 
 
-@router.delete(
-    "/sharing/groups/{group_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(csrf_protect)],
-)
+@router.delete("/sharing/groups/{group_id}", dependencies=[Depends(csrf_protect)])
 async def remove_group(
     group_id: _GroupId,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
-) -> None:
+) -> GroupGone:
     """Remove a group: each guest in it loses what only the group gave them, many files by a
     task."""
     try:
@@ -632,7 +629,9 @@ async def remove_group(
             await service.groups.remove(admin, group_id)
     except NoSuchGroup as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
-    await hand_over(queue, admin, left, Pressed(Effect.SHARE, True, A_GROUP))
+    return GroupGone(
+        job_id=await hand_over(queue, admin, left, Pressed(Effect.SHARE, True, A_GROUP))
+    )
 
 
 async def _members_now(

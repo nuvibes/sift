@@ -214,6 +214,28 @@ describe('groups of guests on the Users pane', () => {
 		expect(mocks.removeGroup).not.toHaveBeenCalled();
 	});
 
+	it('says where the task is when deleting a group leaves many files to one', async () => {
+		const { toasts } = await import('$lib/shell/toasts.svelte');
+		await draw([{ id: 'g1', name: 'Friends', members: 2, things: 3 }]);
+		mocks.removeGroup.mockResolvedValue({ job_id: 'j1' });
+		await openRow();
+		button('Delete group', host)?.click();
+		await settle();
+		// The question's own button, drawn after the row's.
+		[...document.body.querySelectorAll('button')]
+			.filter((one) => one.textContent?.includes('Delete group'))
+			.at(-1)
+			?.click();
+		await settle();
+		const said = vi.mocked(toasts.show).mock.calls.at(-1)?.[0];
+		expect(said).toEqual([
+			{ text: 'Deleted the group Friends' },
+			{ text: '. ' },
+			expect.objectContaining({ href: '/settings/tasks?show=now' }),
+			{ text: ' shows the task.' }
+		]);
+	});
+
 	it('says a name is taken on the field, and creates nothing twice', async () => {
 		await draw([]);
 		mocks.createGroup.mockRejectedValue(new ApiError(409, 'taken'));

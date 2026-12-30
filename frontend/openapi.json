@@ -3049,7 +3049,7 @@
         "type": "object"
       },
       "CarriedResponse": {
-        "description": "The folder (\"folder\") or library folder (\"root\") a file left, where Sift gave the file the\nrestrict or the hide that place held. `id` is null once the place is off record.",
+        "description": "The place a file left, where Sift kept its restrict or hide; `id` is null once it is gone.",
         "properties": {
           "id": {
             "anyOf": [
@@ -11109,6 +11109,27 @@
           "total"
         ],
         "title": "GroupFiles",
+        "type": "object"
+      },
+      "GroupGone": {
+        "description": "A group is deleted; the task taking what is left of its guests' files, where many were.",
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "GroupGone",
         "type": "object"
       },
       "GroupGrantResponse": {
@@ -61505,7 +61526,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupGone"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {

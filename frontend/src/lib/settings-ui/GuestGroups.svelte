@@ -26,13 +26,16 @@
 		fetchGroupThings,
 		fetchGroups,
 		guestsSaid,
+		membershipSaid,
 		removalSaid,
 		removeGroup,
 		renameGroup,
 		takeOutOfGroup,
+		withTask,
 		type GroupDetail,
 		type GuestGroup
 	} from '$lib/library/guest-groups';
+	import { hasTask } from '$lib/library/sharing';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import FieldRow from './FieldRow.svelte';
@@ -172,6 +175,19 @@
 		}
 	}
 
+	/** A change of who is in a group that left many files to a task says where the task is. */
+	async function followed(
+		write: Promise<GroupDetail & { job_id?: string | null }>,
+		verb: 'Added' | 'Removed',
+		guest: { id: string; username: string },
+		group: { id: string; name: string }
+	): Promise<GroupDetail> {
+		const answered = await write;
+		if (hasTask(answered))
+			toasts.show(withTask(membershipSaid(verb, guest, group)), { tone: 'success' });
+		return answered;
+	}
+
 	async function create() {
 		const name = newName.trim();
 		if (busy) return;
@@ -227,12 +243,13 @@
 		if (!detail) return;
 		const gone = detail;
 		await act(async () => {
-			await removeGroup(gone.id);
+			const answered = await removeGroup(gone.id);
 			if (open === gone.id) {
 				open = null;
 				detail = null;
 			}
-			toasts.show(GROUPS.removed(gone.name), { tone: 'success' });
+			const said = GROUPS.removed(gone.name);
+			toasts.show(hasTask(answered) ? withTask([{ text: said }]) : said, { tone: 'success' });
 		}, "That group couldn't be deleted");
 	}
 </script>
@@ -313,7 +330,13 @@
 														aria-label="Remove {one.username} from {group.name}"
 														onclick={() =>
 															void act(
-																() => takeOutOfGroup(group.id, one.user_id),
+																() =>
+																	followed(
+																		takeOutOfGroup(group.id, one.user_id),
+																		'Removed',
+																		{ id: one.user_id, username: one.username },
+																		group
+																	),
 																"That guest couldn't be removed from the group"
 															)}
 													>
@@ -346,7 +369,7 @@
 														aria-label="Add {one.username} to {group.name}"
 														onclick={() =>
 															void act(
-																() => addToGroup(group.id, [one.id]),
+																() => followed(addToGroup(group.id, [one.id]), 'Added', one, group),
 																"That guest couldn't be added to the group"
 															)}
 													>

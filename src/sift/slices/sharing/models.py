@@ -142,6 +142,12 @@ class GroupMembersNow(GroupDetailResponse):
     job_id: str | None = None
 
 
+class GroupGone(Wire):
+    """A group is deleted; the task taking what is left of its guests' files, where many were."""
+
+    job_id: str | None = None
+
+
 class GroupWrite(Wire):
     name: str = Field(min_length=1, max_length=60)
 

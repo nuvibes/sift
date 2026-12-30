@@ -172,9 +172,10 @@ def test_a_large_thing_taken_from_a_group_answers_with_its_task(
     assert _press(client, "POST", "/api/sharing/revoke", alone)["job_id"] is not None
     # Shared again while those files may still be going: a press that gives has no task.
     shared()
-    _press(client, "DELETE", f"{GROUPS}/{group}")
-    (job,) = client.get("/api/jobs", params={"type": TAKE_BACK_SHARES, "limit": 1}).json()["jobs"]
-    _taken(client, guest, job["id"], "Stop sharing with a group", "Stopped sharing with a group.")
+    gone = _press(client, "DELETE", f"{GROUPS}/{group}")
+    _taken(
+        client, guest, gone["job_id"], "Stop sharing with a group", "Stopped sharing with a group."
+    )
 
 
 def test_a_small_press_is_over_when_it_answers(client: TestClient, library: Library) -> None:

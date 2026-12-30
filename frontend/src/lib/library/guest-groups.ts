@@ -6,6 +6,7 @@
  */
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { place, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 import {
 	hasTask,
@@ -23,6 +24,8 @@ export type GroupThing = components['schemas']['GroupThingResponse'];
 export type GroupThings = components['schemas']['GroupThingsResponse'];
 export type SharePanel = components['schemas']['SharePanel'];
 type SharePanelNow = components['schemas']['SharePanelNow'];
+type GroupMembersNow = components['schemas']['GroupMembersNow'];
+type GroupGone = components['schemas']['GroupGone'];
 
 /** The longest name a group may carry, as the server holds it. */
 export const GROUP_NAME_MAX = 60;
@@ -55,18 +58,42 @@ export function renameGroup(id: string, name: string): Promise<GroupDetail> {
 	return api.put<GroupDetail>(`/sharing/groups/${encodeURIComponent(id)}`, { body: { name } });
 }
 
-export function removeGroup(id: string): Promise<void> {
-	return api.del<void>(`/sharing/groups/${encodeURIComponent(id)}`);
+export function removeGroup(id: string): Promise<GroupGone> {
+	return api.del<GroupGone>(`/sharing/groups/${encodeURIComponent(id)}`);
 }
 
-export function addToGroup(id: string, userIds: string[]): Promise<GroupDetail> {
-	return api.put<GroupDetail>(`/sharing/groups/${encodeURIComponent(id)}/members`, {
+/** Where a press that left many files to a task is followed. */
+export function withTask(said: ToastPiece[]): ToastPiece[] {
+	return [
+		...said,
+		{ text: '. ' },
+		place('Activity', '/settings/tasks?show=now'),
+		{ text: ' shows the task.' }
+	];
+}
+
+/** A guest put in a group or taken out of one, each by its link. */
+export function membershipSaid(
+	verb: 'Added' | 'Removed',
+	guest: { id: string; username: string },
+	group: { id: string; name: string }
+): ToastPiece[] {
+	return [
+		{ text: `${verb} ` },
+		{ ...thing('login', guest.id, guest.username), href: '/settings/users#users.guests' },
+		{ text: verb === 'Added' ? ' to ' : ' from ' },
+		{ ...thing('guest_group', group.id, group.name), href: '/settings/users#users.groups' }
+	];
+}
+
+export function addToGroup(id: string, userIds: string[]): Promise<GroupMembersNow> {
+	return api.put<GroupMembersNow>(`/sharing/groups/${encodeURIComponent(id)}/members`, {
 		body: { user_ids: userIds }
 	});
 }
 
-export function takeOutOfGroup(id: string, userId: string): Promise<GroupDetail> {
-	return api.del<GroupDetail>(
+export function takeOutOfGroup(id: string, userId: string): Promise<GroupMembersNow> {
+	return api.del<GroupMembersNow>(
 		`/sharing/groups/${encodeURIComponent(id)}/members/${encodeURIComponent(userId)}`
 	);
 }
