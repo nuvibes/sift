@@ -341,9 +341,11 @@ class Repository(
             effect=effect.value,
         )
 
-    async def keep_what_folders_held(self, folder_ids: Sequence[str]) -> None:
+    async def keep_what_folders_held(
+        self, folder_ids: Sequence[str], *, root_id: str | None = None
+    ) -> None:
         """Before these folders' rows go with files still on record under them (`folders_gone`)."""
-        await folders_gone.keep_held(self._db, folder_ids)
+        await folders_gone.keep_held(self._db, folder_ids, root_id=root_id)
 
     async def forget_object(self, object_type: ObjectType, object_id: str) -> None:
         """Drop every grant naming an object that is being deleted.

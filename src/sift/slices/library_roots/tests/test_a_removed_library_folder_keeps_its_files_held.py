@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A library folder removed, and added again: what kept a file out of somebody's sight still does.
+
+Its folders come back with new rows, so a hide or a restrict that named an old one would be lost,
+and the grants must not go while the files they kept from a guest can still be opened."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import NamedTuple
+
+import pytest
+
+from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.viewer import Role
+from sift.kernel.content import LibraryStore, Root
+from sift.kernel.db import Database
+from sift.kernel.ids import new_id
+from sift.kernel.ledger import Actor
+from sift.slices.library_roots.service import LibraryService
+from sift.testing.fixtures import create_user, hide
+from sift.testing.writes import some_files
+
+pytestmark = pytest.mark.anyio
+
+_GRANT = (
+    "INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)"
+    " VALUES (?, ?, ?, ?, ?, 0)"
+)
+_PLACED = (
+    "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+    " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)"
+)
+
+
+class Library(NamedTuple):
+    db: Database
+    access: Repository
+    store: LibraryStore
+    service: LibraryService
+    admin: Viewer
+    guest: Viewer
+    root: Root
+    #: A file in the folder `tide` and one in `cove`.
+    tide: str
+    cove: str
+
+    async def place(self, root: Root) -> dict[str, str]:
+        """Each file in its folder, as a scan finds them; the folders by name."""
+        folders = {}
+        for name, file in (("tide", self.tide), ("cove", self.cove)):
+            folder = await self.store.upsert_folder(root.id, name)
+            folders[name] = folder.id
+            await self.db.execute(
+                _PLACED, (new_id(), file, root.id, folder.id, f"{name}/a.jpg", "a.jpg")
+            )
+        return folders
+
+    async def shown(self, viewer: Viewer) -> set[str]:
+        loaded = await self.access.load_viewer(viewer.id)
+        assert loaded is not None
+        page = await self.access.visible_assets(loaded, limit=50)
+        listed = {one.asset.id for one in page.items}
+        for one in (self.tide, self.cove):
+            assert await self.access.can_view(loaded, one) == (one in listed)
+        return listed
+
+    async def removed_and_added_again(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Removed through the service, looking at what the guest is shown as the rows go."""
+        before = await self.shown(self.guest)
+        seen: list[set[str]] = []
+        real = self.store.delete_root
+
+        async def looked(root_id: str, *, actor: Actor) -> bool:
+            seen.append(await self.shown(self.guest))
+            return await real(root_id, actor=actor)
+
+        monkeypatch.setattr(self.store, "delete_root", looked)
+        assert await self.service.remove_root(self.root.id, actor=Actor.user(self.admin.id))
+        assert seen == [before], "nothing more is shown while it is being removed"
+        assert await self.shown(self.guest) == await self.shown(self.admin) == set()
+        left = await self.db.fetch_all(
+            "SELECT 1 FROM acl_grants WHERE object_type IN ('folder', 'root')"
+        )
+        assert not left
+        again = await self.store.create_root(name="Coast", abs_path=Path(self.root.abs_path))
+        await self.place(again)
+        await self.db.execute(_GRANT, (new_id(), "root", again.id, self.guest.id, "share"))
+
+
+@pytest.fixture
+async def library(
+    temp_db: Database,
+    access: Repository,
+    library_store: LibraryStore,
+    service: LibraryService,
+    root: Root,
+) -> tuple[Library, dict[str, str]]:
+    admin = await create_user(temp_db, Role.ADMIN)
+    guest = await create_user(temp_db, Role.GUEST)
+    tide, cove = await some_files(temp_db, 2)
+    made = Library(temp_db, access, library_store, service, admin, guest, root, tide, cove)
+    folders = await made.place(root)
+    await temp_db.execute(_GRANT, (new_id(), "root", root.id, guest.id, "share"))
+    assert await made.shown(admin) == await made.shown(guest) == {tide, cove}
+    return made, folders
+
+
+async def test_a_guest_is_kept_from_a_folders_files_through_its_removal_and_return(
+    library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    made, folders = library
+    await made.db.execute(_GRANT, (new_id(), "folder", folders["tide"], made.guest.id, "restrict"))
+    assert await made.shown(made.guest) == {made.cove}
+
+    await made.removed_and_added_again(monkeypatch)
+
+    assert await made.shown(made.guest) == {made.cove}
+    assert await made.shown(made.admin) == {made.tide, made.cove}
+
+
+@pytest.mark.parametrize("hidden", ["folder", "root"])
+async def test_an_admins_hidden_keeps_a_folders_files_through_its_removal_and_return(
+    library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch, hidden: str
+) -> None:
+    made, folders = library
+    place = folders["tide"] if hidden == "folder" else made.root.id
+    await hide(made.db, hidden, place, made.admin.id)
+    kept = {made.cove} if hidden == "folder" else set()
+    assert await made.shown(made.admin) == kept
+
+    await made.removed_and_added_again(monkeypatch)
+
+    assert await made.shown(made.admin) == kept
+    assert await made.shown(made.guest) == {made.tide, made.cove}
+
+
+async def test_a_grant_left_naming_a_place_that_is_gone_goes_at_the_next_start(
+    library: tuple[Library, dict[str, str]],
+) -> None:
+    """A removal that stopped after the rows went left its grants: nothing reads one."""
+    made, _folders = library
+    for kind in ("folder", "root"):
+        await made.db.execute(_GRANT, (new_id(), kind, new_id(), made.guest.id, "restrict"))
+
+    await made.db.initialize_schema()
+
+    rows = await made.db.fetch_all(
+        "SELECT object_id FROM acl_grants WHERE object_type IN ('folder', 'root')"
+    )
+    assert [str(row["object_id"]) for row in rows] == [made.root.id]

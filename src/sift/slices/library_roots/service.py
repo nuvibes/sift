@@ -327,19 +327,24 @@ class LibraryService:
         await self._library.set_root_hidden(viewer.id, root_id, hidden=hidden)
 
     async def remove_root(self, root_id: str, *, actor: Actor) -> bool:
-        """Forget a root, its folders, and every permission that named them, grants first. Touches
-        no file."""
+        """Forget a root, its folders, and every permission that named them. Touches no file.
+
+        What kept a file out of somebody's sight through one of them is first given to the file,
+        so it holds when the folder is added again. The grants go after the rows: once those are
+        gone no file under them has a place, so nobody is shown one a grant kept from them."""
         root = await self._library.get_root(root_id)
         if root is None:
             return False
         if await self._library.folder_moving(root_id):
             raise LibraryError(FOLDER_STILL_MOVING)
 
-        for folder_id in await self._library.folder_ids_in_root(root_id):
+        folder_ids = await self._library.folder_ids_in_root(root_id)
+        await self._access.keep_what_folders_held(folder_ids, root_id=root_id)
+        removed = await self._library.delete_root(root_id, actor=actor)
+        for folder_id in folder_ids:
             await self._access.forget_object(ObjectType.FOLDER, folder_id)
         await self._access.forget_object(ObjectType.ROOT, root_id)
-
-        return await self._library.delete_root(root_id, actor=actor)
+        return removed
 
     async def create_folder(self, *, parent_id: str, name: str) -> FolderRow:
         """Create a folder inside a library, on the disk first, then in the tree."""
