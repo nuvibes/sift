@@ -310,20 +310,20 @@ it('follows the task to its end, reads the wall again, then lets the server dele
 	(await row('Add to', 'Favorites')).click();
 	server.task = {
 		job_id: 'job',
-		title: 'Update Favorites for 312,027 files',
+		title: 'Save the ratings of 312,027 files',
 		state: 'running',
 		progress: 0.5,
 		note: '156,000 of 312,027 files'
 	};
 	await until(() =>
 		expect(toasts.items.at(-1)?.message).toBe(
-			'Update Favorites for 312,027 files \u2014 156,000 of 312,027 files'
+			'Save the ratings of 312,027 files \u2014 156,000 of 312,027 files'
 		)
 	);
 	const reads = server.reads;
-	server.task = { ...server.task, state: 'done', note: 'Updated Favorites for 312,027 files.' };
+	server.task = { ...server.task, state: 'done', note: 'Saved the ratings of 312,027 files.' };
 	await until(() =>
-		expect(toasts.items.at(-1)?.message).toBe('Updated Favorites for 312,027 files')
+		expect(toasts.items.at(-1)?.message).toBe('Saved the ratings of 312,027 files')
 	);
 	expect(server.dropped).toEqual([`/selections/${server.id}`]);
 	await until(() => expect(server.reads).toBeGreaterThan(reads));
