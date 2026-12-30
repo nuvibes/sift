@@ -228,30 +228,30 @@ def test_a_tag_and_a_person_line_open_their_own_files_and_a_box_splits_them(
     assert both["items"] == []
 
 
-@pytest.mark.parametrize(
-    "value",
-    [
-        "garbage",
-        "{site}~download",
-        "{site}~download~2023-13-45",
-        "{site}~download~14-11-2023",
-        "{site}~not-a-source~2023-11-14",
-        # A box is only ever a stash-box's.
-        "{site}~folder~2023-11-14~fansdb",
-    ],
-)
+_UNREADABLE_FILINGS = [
+    "garbage",
+    "{site}~download",
+    "{site}~download~2023-13-45",
+    "{site}~download~14-11-2023",
+    "{site}~not-a-source~2023-11-14",
+    # A box is only ever a stash-box's.
+    "{site}~folder~2023-11-14~fansdb",
+]
+
+
 def test_a_filing_nobody_could_read_narrows_to_nothing(
-    client: TestClient, library: Library, value: str
+    client: TestClient, library: Library
 ) -> None:
     """Never to the whole Site: an address that widened when it could not be read would reopen the
     fault it was written to close."""
     sign_in(client, "admin")
     site_id = _site_filed(client, [(library.shared, "download", DAY_ONE)])
 
-    asked = value.format(site=site_id)
-    assert _ids(client, filed=asked) == []
-    [said] = client.get("/api/assets", params={"filed": asked}).json()["problems"]
-    assert (said["field"], said["value"]) == ("filed", asked)
+    for value in _UNREADABLE_FILINGS:
+        asked = value.format(site=site_id)
+        assert _ids(client, filed=asked) == [], value
+        [said] = client.get("/api/assets", params={"filed": asked}).json()["problems"]
+        assert (said["field"], said["value"]) == ("filed", asked)
 
 
 def test_a_filing_holds_the_locked_vault(client: TestClient, library: Library) -> None:

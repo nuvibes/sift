@@ -882,34 +882,32 @@ def test_a_thumbnail_is_not_mistaken_for_a_repaired_copy(
 # --- what the URL is allowed to say ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "segment",
-    [
-        "9999.m4s",  # past the end of the file
-        "notanumber.m4s",  # not an index
-        "0.mp4",  # not the segment suffix
-        "../../etc/passwd",  # the reason any of this is validated
-        "0.m4s.m4s",
-        # Characters Python calls digits and refuses to convert: the superscripts. `isdigit()` is
-        # True for them and `int()` raises, so a name checked by characters rather than by
-        # conversion would reach the conversion and come back a 500: an unhandled error a caller
-        # could ask for by typing a URL. Written as escapes because source here is ASCII.
-        "\u00b2.m4s",
-        "\u00b9\u00b2\u00b3.m4s",
-        # Arabic-Indic 3999, which `int()` really does read. It must still be refused for being past
-        # the end of the file rather than by crashing on the way to that check.
-        "\u0663\u0669\u0669\u0669.m4s",
-        "-1.m4s",  # a sign parses; only the init segment is allowed under zero
-    ],
-)
-def test_a_segment_name_that_is_not_one_is_refused(
-    client: TestClient, library: Library, segment: str
-) -> None:
+_NOT_SEGMENTS = [
+    "9999.m4s",  # past the end of the file
+    "notanumber.m4s",  # not an index
+    "0.mp4",  # not the segment suffix
+    "../../etc/passwd",  # the reason any of this is validated
+    "0.m4s.m4s",
+    # Characters Python calls digits and refuses to convert: the superscripts. `isdigit()` is
+    # True for them and `int()` raises, so a name checked by characters rather than by
+    # conversion would reach the conversion and come back a 500: an unhandled error a caller
+    # could ask for by typing a URL. Written as escapes because source here is ASCII.
+    "\u00b2.m4s",
+    "\u00b9\u00b2\u00b3.m4s",
+    # Arabic-Indic 3999, which `int()` really does read. It must still be refused for being past
+    # the end of the file rather than by crashing on the way to that check.
+    "\u0663\u0669\u0669\u0669.m4s",
+    "-1.m4s",  # a sign parses; only the init segment is allowed under zero
+]
+
+
+def test_a_segment_name_that_is_not_one_is_refused(client: TestClient, library: Library) -> None:
     """This value comes off the URL and becomes part of a filename, so it is checked rather than
     trusted. Anything that is not a plain index or the one known init name is a 404."""
     sign_in(client)
-    response = client.get(f"/api/assets/{library.id_of('hevc')}/hls/{segment}")
-    assert response.status_code == 404
+    under = f"/api/assets/{library.id_of('hevc')}/hls"
+    answers = {name: client.get(f"{under}/{name}").status_code for name in _NOT_SEGMENTS}
+    assert {name: got for name, got in answers.items() if got != 404} == {}
 
 
 def test_a_crafted_height_cannot_ask_for_an_arbitrary_scale(
@@ -931,11 +929,11 @@ def test_a_crafted_height_cannot_ask_for_an_arbitrary_scale(
     assert response.status_code == 200
 
 
-@pytest.mark.parametrize(
-    "height", ["\u00b2", "\u00b9\u00b2\u00b3", "not-a-number", "", "-1", "0", "1e9"]
-)
+_NOT_HEIGHTS = ("\u00b2", "\u00b9\u00b2\u00b3", "not-a-number", "", "-1", "0", "1e9")
+
+
 def test_a_height_that_is_not_a_number_is_ignored_rather_than_raised_on(
-    client: TestClient, library: Library, height: str
+    client: TestClient, library: Library
 ) -> None:
     """The same query value, spelled in ways that must not reach the conversion.
 
@@ -947,11 +945,9 @@ def test_a_height_that_is_not_a_number_is_ignored_rather_than_raised_on(
     sign_in(client)
     asset_id = library.id_of("hevc")
 
-    response = client.get(
-        f"/api/assets/{asset_id}/hls/0{tuning.SEGMENT_SUFFIX}?height={height}&route=transcode"
-    )
-
-    assert response.status_code == 200
+    first = f"/api/assets/{asset_id}/hls/0{tuning.SEGMENT_SUFFIX}?route=transcode"
+    answers = {asked: client.get(f"{first}&height={asked}").status_code for asked in _NOT_HEIGHTS}
+    assert {asked: got for asked, got in answers.items() if got != 200} == {}
 
 
 # --- the cap, which is the promise that makes any of this safe ------------------------------------

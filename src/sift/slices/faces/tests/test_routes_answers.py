@@ -856,19 +856,16 @@ _BULK_DOORS = (
 )
 
 
-@pytest.mark.parametrize("door", _BULK_DOORS)
-@pytest.mark.parametrize(
-    "body",
-    [
-        {"scope": "page"},
-        {"scope": "picked", "track_ids": []},
-        {"scope": "all", "track_ids": [NEVER_EXISTED]},
-        {"scope": "everything"},
-    ],
-    ids=["page-without-faces", "picked-without-faces", "all-with-faces", "no-such-scope"],
+_NOT_SCOPES: tuple[dict[str, object], ...] = (
+    {"scope": "page"},
+    {"scope": "picked", "track_ids": []},
+    {"scope": "all", "track_ids": [NEVER_EXISTED]},
+    {"scope": "everything"},
 )
+
+
 def test_a_scope_that_does_not_say_what_it_is_about_is_refused(
-    client: TestClient, scene: Scene, door: str, body: dict[str, object]
+    client: TestClient, scene: Scene
 ) -> None:
     """A page or a pick names its faces, the whole tab names none, and nothing else is a scope.
 
@@ -879,11 +876,13 @@ def test_a_scope_that_does_not_say_what_it_is_about_is_refused(
     sign_in(client)
     scene.attribute(client, how="matched")
 
-    answer = client.post(door.format(person=scene.person), json=body)
-
-    assert answer.status_code == 422
-    listed = client.get(f"/api/faces/identified/people/{scene.person}").json()["items"]
-    assert [item["attribution"] for item in listed] == ["matched"], "a refused press wrote"
+    for door in _BULK_DOORS:
+        for body in _NOT_SCOPES:
+            answer = client.post(door.format(person=scene.person), json=body)
+            assert answer.status_code == 422, (door, body)
+            listed = client.get(f"/api/faces/identified/people/{scene.person}").json()["items"]
+            wrote = [item["attribution"] for item in listed] != ["matched"]
+            assert not wrote, f"a refused press wrote: {door} {body}"
 
 
 @pytest.mark.parametrize("scope", ["page", "picked"])
