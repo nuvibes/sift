@@ -599,10 +599,15 @@ def on_compact(client: TestClient) -> None:
     write_rows(
         db_path(client), [("UPDATE semantic_set SET reading = 'compact', beside = NULL", ())]
     )
+    _read_the_set_again(client)
+
+
+def _read_the_set_again(client: TestClient) -> None:
+    """After a write to `semantic_set` from here: the running service reads it once and keeps it,
+    as only its own switch changes it, and any task of its own may have been the one to read it."""
     from sift.kernel.wiring import part_of_app
     from sift.slices.semantic.service import SERVICE
 
-    # Read once and kept by the running service, as only its own switch changes it.
     part_of_app(client.app, SERVICE)._library_set = None  # type: ignore[arg-type]
 
 
@@ -717,6 +722,7 @@ def _held_back(
             if transient is not None
         ],
     )
+    _read_the_set_again(client)
     return ids
 
 
