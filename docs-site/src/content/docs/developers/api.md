@@ -401,6 +401,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 ## Organize
 
 - `POST /api/assets/move`: Move Many
+- `POST /api/assets/move/into-sight`: Move Into Sight
 - `GET /api/assets/{asset_id}/organize`: Options
 - `POST /api/assets/{asset_id}/rename`: Rename
 - `POST /api/moves/{move_id}/undo`: Undo
@@ -409,6 +410,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/organize/rename/preview`: Preview Batch
 - `GET /api/organize/rules`: Rules
 - `PUT /api/organize/rules`: Put Rule
+- `POST /api/organize/rules/into-sight`: Rule Into Sight
 - `POST /api/organize/rules/move`: Move Now
 - `DELETE /api/organize/rules/{rule_id}`: Remove Rule
 

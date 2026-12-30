@@ -1,12 +1,22 @@
 <script lang="ts">
 	/* When a rule moves its files, and whether each copy is checked: what a rule asks beside its two
-	   folders, wherever one is set. */
+	   folders, wherever one is set. Over them, whom those folders would show files to. */
 	import { Field, MoreAbout, Select, Switch } from '$lib/components/common';
+	import IntoSight from './IntoSight.svelte';
 	import { MOVE_COPY, type Timing } from './move-rules.svelte';
 
-	let { timing = $bindable(), checked = $bindable() }: { timing: Timing; checked: boolean } =
-		$props();
+	interface Props {
+		timing: Timing;
+		checked: boolean;
+		/** The folder the files leave, and the one they go to once it is chosen. */
+		from?: string;
+		to?: string;
+	}
+
+	let { timing = $bindable(), checked = $bindable(), from, to }: Props = $props();
 </script>
+
+<IntoSight question={from && to && from !== to ? { from, to } : null} />
 
 <Field label={MOVE_COPY.when}>
 	{#snippet control({ id, describedBy })}

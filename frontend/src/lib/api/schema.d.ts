@@ -227,6 +227,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/move/into-sight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Into Sight
+         * @description Whom this Move would bring files into sight for, asked before it is confirmed. Writes
+         *     nothing; a POST because it takes what the Move takes.
+         */
+        post: operations["move_into_sight_api_assets_move_into_sight_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/people": {
         parameters: {
             query?: never;
@@ -6584,6 +6605,27 @@ export interface paths {
          */
         put: operations["put_rule_api_organize_rules_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organize/rules/into-sight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rule Into Sight
+         * @description Whom a rule between these two folders would bring files into sight for, asked before it is
+         *     saved. Writes nothing; a POST because it names folders on the disk.
+         */
+        post: operations["rule_into_sight_api_organize_rules_into_sight_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18027,6 +18069,24 @@ export interface components {
                 [key: string]: string | null;
             };
         };
+        /**
+         * IntoSightView
+         * @description Whom a move brings files into sight for (`kernel.access.into_sight`).
+         */
+        IntoSightView: {
+            /** Guests */
+            guests: string[];
+            /**
+             * Someones
+             * @default false
+             */
+            someones: boolean;
+            /**
+             * Yours
+             * @default false
+             */
+            yours: boolean;
+        };
         /** InviteAcceptRequest */
         InviteAcceptRequest: {
             /** Password */
@@ -20365,6 +20425,7 @@ export interface components {
             folder_id: string;
             /** Id */
             id: string;
+            into_sight: components["schemas"]["IntoSightView"];
             /** Path */
             path: string;
             /** Said */
@@ -23972,6 +24033,13 @@ export interface components {
              * @description The pass's `parts` that are this task's, by type; empty for all of the row.
              */
             parts: string[];
+        };
+        /** RuleFolders */
+        RuleFolders: {
+            /** Folder Path */
+            folder_path: string;
+            /** Target Path */
+            target_path: string;
         };
         /**
          * RunNowGroup
@@ -29124,6 +29192,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveManyDone"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_into_sight_api_assets_move_into_sight_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveManyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntoSightView"];
                 };
             };
             /** @description Validation Error */
@@ -38868,6 +38969,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MoveRuleView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rule_into_sight_api_organize_rules_into_sight_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleFolders"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntoSightView"];
                 };
             };
             /** @description Validation Error */

@@ -198,8 +198,20 @@ class RuleStore:
         return None if folder is None else Spot(folder.root_id, folder.rel_path)
 
     async def folder_at(self, path: str) -> str:
-        """The folder row for a folder on the disk inside a library folder; library folders never
-        overlap, so at most one holds it."""
+        """The folder row for a folder on the disk inside a library folder."""
+        spot = await self.spot_at(path)
+        if spot is None:
+            raise RuleRefused(NOT_IN_THE_LIBRARY)
+        if spot.rel_path:
+            return (await self._library.upsert_folder(spot.root_id, spot.rel_path)).id
+        top = await self._library.root_folder(spot.root_id)
+        if top is None:  # pragma: no cover - a library folder is made with its own row
+            raise RuleRefused(NOT_IN_THE_LIBRARY)
+        return top.id
+
+    async def spot_at(self, path: str) -> Spot | None:
+        """Where a folder on the disk is in the library, None outside it, writing nothing; library
+        folders never overlap, so at most one holds it."""
         candidate = Path(path)
         silent = False
         if await self._is_a_folder(candidate):
@@ -214,13 +226,10 @@ class RuleStore:
                     silent = True  # another library folder may still hold it
                     continue
                 rel_path = inside.relative_to(resolved).as_posix()
-                if rel_path != ".":
-                    return (await self._library.upsert_folder(root.id, rel_path)).id
-                top = await self._library.root_folder(root.id)
-                if top is None:  # pragma: no cover - a library folder is made with its own row
-                    break
-                return top.id
-        raise RuleRefused(NOT_ANSWERING if silent else NOT_IN_THE_LIBRARY)
+                return Spot(root.id, "" if rel_path == "." else rel_path)
+        if silent:
+            raise RuleRefused(NOT_ANSWERING)
+        return None
 
     async def _is_a_folder(self, candidate: Path) -> bool:
         try:

@@ -166,6 +166,19 @@ class MoveManyDone(BulkWriteDone):
     left: list[FileLeft] = Field(default_factory=list)
 
 
+class IntoSightView(Wire):
+    """Whom a move brings files into sight for (`kernel.access.into_sight`)."""
+
+    yours: bool = False
+    someones: bool = False
+    guests: list[str] = Field(default_factory=list)
+
+
+class RuleFolders(Wire):
+    folder_path: str = Field(min_length=1, max_length=4096)
+    target_path: str = Field(min_length=1, max_length=4096)
+
+
 class MoveRuleRequest(Wire):
     """Where a folder's files go once Sift has finished with them, and when."""
 
@@ -191,6 +204,7 @@ class MoveRuleView(Wire):
     #: Whether the rule is waiting for its target to answer or to have room.
     waiting: bool = False
     checked: bool = True
+    into_sight: IntoSightView = Field(default_factory=IntoSightView)
 
 
 class MoveRules(Wire):

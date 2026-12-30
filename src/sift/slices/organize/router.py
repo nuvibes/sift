@@ -21,6 +21,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.into_sight import IntoSight
+from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.lanes import StoppedAnswering
@@ -36,6 +38,7 @@ from sift.slices.organize.batch import PREVIEW_ROWS, WORDS, BatchRenamer
 from sift.slices.organize.models import (
     FolderLocationRequest,
     FolderLocationStarted,
+    IntoSightView,
     KeptFile,
     MoveManyDone,
     MoveManyRequest,
@@ -52,9 +55,10 @@ from sift.slices.organize.models import (
     RenamePreview,
     RenameRequest,
     RenameRow,
+    RuleFolders,
 )
 from sift.slices.organize.moving import MOVER, Mover
-from sift.slices.organize.rules import Rule, RuleRefused, Spot, Timing
+from sift.slices.organize.rules import Placed, Rule, RuleRefused, Spot, Timing
 from sift.slices.organize.service import (
     ORGANIZER,
     NotAllowed,
@@ -64,6 +68,7 @@ from sift.slices.organize.service import (
     Organizer,
     OrganizeRefused,
 )
+from sift.slices.organize.sight import sight_of_a_move, sight_of_a_rule
 
 log = get_logger(__name__)
 
@@ -298,6 +303,35 @@ async def move_many(
     )
 
 
+def _into_sight(answer: IntoSight) -> IntoSightView:
+    return IntoSightView(yours=answer.yours, someones=answer.someones, guests=list(answer.guests))
+
+
+@router.post("/assets/move/into-sight", dependencies=[Depends(csrf_protect)])
+async def move_into_sight(
+    body: MoveManyRequest,
+    access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
+    library: Annotated[LibraryStore, Depends(wiring.library)],
+    selections: Annotated[Selections, Depends(_selections)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> IntoSightView:
+    """Whom this Move would bring files into sight for, asked before it is confirmed. Writes
+    nothing; a POST because it takes what the Move takes."""
+    answer = await sight_of_a_move(
+        database,
+        access,
+        library,
+        selections,
+        viewer,
+        files=body.asset_ids,
+        selection=body.selection,
+        folder_id=body.folder_id,
+        copy=body.location_id,
+    )
+    return _into_sight(answer)
+
+
 def _renamer(
     organizer: Annotated[Organizer, Depends(_organizer)],
     database: Annotated[Database, Depends(wiring.database)],
@@ -412,9 +446,21 @@ async def undo(
 # Admin at the door: a rule names two folders on the server's disks, and a guest learns no path.
 
 
-async def _view(request: Request, viewer: Viewer, mover: Mover, rule: Rule) -> MoveRuleView:
+async def _view(
+    request: Request, viewer: Viewer, mover: Mover, rule: Rule, every: list[Placed]
+) -> MoveRuleView:
     source = await mover.rules.spot(rule.folder_id)
     target = await mover.rules.spot(rule.target_folder_id)
+    sight = IntoSight()
+    if source is not None and target is not None:
+        sight = await sight_of_a_rule(
+            wiring.database(request),
+            wiring.library(request),
+            viewer,
+            source=source,
+            target=target,
+            rules=every,
+        )
     places = [(one.root_id, one.rel_path) for one in (source, target) if one is not None]
     said = await wiring.whereabouts(request, viewer, places=places)
 
@@ -431,6 +477,7 @@ async def _view(request: Request, viewer: Viewer, mover: Mover, rule: Rule) -> M
         said=rule.said,
         waiting=rule.wait_until > 0,
         checked=rule.checked,
+        into_sight=_into_sight(sight),
     )
 
 
@@ -441,9 +488,38 @@ async def rules(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> MoveRules:
     """Every folder's rule for where its finished files go."""
+    every = await mover.rules.every_placed()
     return MoveRules(
-        rules=[await _view(request, viewer, mover, rule) for rule in await mover.rules.all()]
+        rules=[await _view(request, viewer, mover, rule, every) for rule in await mover.rules.all()]
     )
+
+
+@router.post("/organize/rules/into-sight", dependencies=[Depends(csrf_protect)])
+async def rule_into_sight(
+    body: RuleFolders,
+    mover: Annotated[Mover, Depends(_mover)],
+    database: Annotated[Database, Depends(wiring.database)],
+    library: Annotated[LibraryStore, Depends(wiring.library)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> IntoSightView:
+    """Whom a rule between these two folders would bring files into sight for, asked before it is
+    saved. Writes nothing; a POST because it names folders on the disk."""
+    try:
+        source = await mover.rules.spot_at(body.folder_path)
+        target = await mover.rules.spot_at(body.target_path)
+    except RuleRefused as refused:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
+    if source is None:
+        return IntoSightView()  # nothing outside the library is held
+    answer = await sight_of_a_rule(
+        database,
+        library,
+        viewer,
+        source=source,
+        target=target,
+        rules=await mover.rules.every_placed(),
+    )
+    return _into_sight(answer)
 
 
 @router.put("/organize/rules", dependencies=[Depends(csrf_protect)])
@@ -472,7 +548,7 @@ async def put_rule(
     except RuleRefused as refused:
         raise HTTPException(status.HTTP_409_CONFLICT, str(refused)) from refused
     log.info("organize.rule_set", rule_id=rule.id, timing=rule.timing.value)
-    return await _view(request, viewer, mover, rule)
+    return await _view(request, viewer, mover, rule, await mover.rules.every_placed())
 
 
 @router.delete(

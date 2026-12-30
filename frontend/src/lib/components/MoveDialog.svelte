@@ -7,6 +7,8 @@
 	import { ConfirmDialog, Field, Select } from '$lib/components/common';
 	import CopiesChoice from '$lib/components/CopiesChoice.svelte';
 	import { copiesOf, type FileCopy } from '$lib/organize/copies';
+	import IntoSight from '$lib/library/IntoSight.svelte';
+	import type { MovedFiles, SightQuestion } from '$lib/library/into-sight';
 	import { disambiguate } from '$lib/library/folder-names';
 	import type { components } from '$lib/api/schema';
 
@@ -23,6 +25,8 @@
 		folders: readonly MoveTarget[];
 		/** The one file being moved, whose copies are offered when it is stored in more than one place. */
 		assetId?: string;
+		/** What is moved, to say whom the folder chosen would show it to. */
+		files?: MovedFiles;
 		/** The folder, and the copy chosen (null when there was nothing to choose). */
 		onconfirm: (folderId: string, locationId: string | null) => void;
 	}
@@ -33,6 +37,7 @@
 		name = null,
 		folders,
 		assetId,
+		files,
 		onconfirm
 	}: Props = $props();
 
@@ -63,6 +68,13 @@
 		if (open) chosen = '';
 	});
 
+	const question = $derived.by((): SightQuestion | null => {
+		if (!open || !chosen || !files) return null;
+		return { files: copy ? { ...files, location_id: copy } : files, folder: chosen };
+	});
+	/* The press waits for the sentence, or it could be confirmed unread. */
+	let asking = $state(false);
+
 	const things = $derived(count === 1 ? name || 'this file' : `these ${counted(count)} files`);
 
 	/* Same-named folders are told apart by `disambiguate`. */
@@ -83,7 +95,7 @@
 	consequence={`This moves ${things} to another folder on your disk and keeps ${count === 1 ? 'its' : 'their'} tags, People and ratings. To undo the move, open the file and press Undo move.`}
 	confirmLabel="Move"
 	destructive={false}
-	confirmDisabled={!options.some((one) => one.value === chosen)}
+	confirmDisabled={asking || !options.some((one) => one.value === chosen)}
 	onconfirm={() => onconfirm(chosen, copy)}
 >
 	{#snippet extra()}
@@ -94,6 +106,7 @@
 					<Select {id} bind:value={chosen} {describedBy} {options} placeholder="Choose a folder" />
 				{/snippet}
 			</Field>
+			<IntoSight {question} bind:asking />
 		</div>
 	{/snippet}
 </ConfirmDialog>

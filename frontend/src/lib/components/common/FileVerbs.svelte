@@ -875,6 +875,7 @@
 	name={actingName}
 	folders={movable.folders}
 	assetId={acting.length === 1 ? acting[0] : undefined}
+	files={actingWhole ? { selection: actingWhole.asked } : { asset_ids: acting }}
 	onconfirm={(folderId, locationId) =>
 		void (actingWhole
 			? overAll?.move(actingWhole, folderId)

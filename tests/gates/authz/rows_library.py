@@ -107,6 +107,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/assets/move"): Case(
         Policy.ADMIN, body={"asset_ids": [AN_ASSET], "folder_id": "01HX0000000000000000000009"}
     ),
+    ("POST", "/api/assets/move/into-sight"): Case(
+        Policy.ADMIN, body={"asset_ids": [AN_ASSET], "folder_id": "01HX0000000000000000000009"}
+    ),
     ("POST", "/api/moves/{move_id}/undo"): Case(Policy.ADMIN, params={"move_id": A_MOVE}),
     # Admin at the door: per-file refusals are answered in the rows, so a guest would get a 200.
     ("POST", "/api/organize/rename/preview"): Case(
@@ -118,6 +121,9 @@ ROWS: dict[tuple[str, str], Case] = {
     # Where a folder's finished files go: two folders on the server's disks, so admin at the door.
     ("GET", "/api/organize/rules"): Case(Policy.ADMIN),
     ("PUT", "/api/organize/rules"): Case(
+        Policy.ADMIN, body={"folder_path": "/nowhere/that/exists", "target_path": "/nowhere"}
+    ),
+    ("POST", "/api/organize/rules/into-sight"): Case(
         Policy.ADMIN, body={"folder_path": "/nowhere/that/exists", "target_path": "/nowhere"}
     ),
     # The id names no rule, so an admin's answer is the 404 of nothing to remove.

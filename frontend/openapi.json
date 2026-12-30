@@ -12829,6 +12829,35 @@
         "title": "InterfaceUpdate",
         "type": "object"
       },
+      "IntoSightView": {
+        "description": "Whom a move brings files into sight for (`kernel.access.into_sight`).",
+        "properties": {
+          "guests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Guests",
+            "type": "array"
+          },
+          "someones": {
+            "default": false,
+            "title": "Someones",
+            "type": "boolean"
+          },
+          "yours": {
+            "default": false,
+            "title": "Yours",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "yours",
+          "someones",
+          "guests"
+        ],
+        "title": "IntoSightView",
+        "type": "object"
+      },
       "InviteAcceptRequest": {
         "properties": {
           "password": {
@@ -18136,6 +18165,9 @@
             "title": "Id",
             "type": "string"
           },
+          "into_sight": {
+            "$ref": "#/components/schemas/IntoSightView"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -18182,7 +18214,8 @@
           "timing",
           "said",
           "waiting",
-          "checked"
+          "checked",
+          "into_sight"
         ],
         "title": "MoveRuleView",
         "type": "object"
@@ -26497,6 +26530,28 @@
           "parts"
         ],
         "title": "RowView",
+        "type": "object"
+      },
+      "RuleFolders": {
+        "properties": {
+          "folder_path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Folder Path",
+            "type": "string"
+          },
+          "target_path": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Target Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder_path",
+          "target_path"
+        ],
+        "title": "RuleFolders",
         "type": "object"
       },
       "RunNowGroup": {
@@ -38768,6 +38823,48 @@
           }
         },
         "summary": "Move Many",
+        "tags": [
+          "organize"
+        ]
+      }
+    },
+    "/api/assets/move/into-sight": {
+      "post": {
+        "description": "Whom this Move would bring files into sight for, asked before it is confirmed. Writes\nnothing; a POST because it takes what the Move takes.",
+        "operationId": "move_into_sight_api_assets_move_into_sight_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveManyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntoSightView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Into Sight",
         "tags": [
           "organize"
         ]
@@ -53737,6 +53834,48 @@
           }
         },
         "summary": "Put Rule",
+        "tags": [
+          "organize"
+        ]
+      }
+    },
+    "/api/organize/rules/into-sight": {
+      "post": {
+        "description": "Whom a rule between these two folders would bring files into sight for, asked before it is\nsaved. Writes nothing; a POST because it names folders on the disk.",
+        "operationId": "rule_into_sight_api_organize_rules_into_sight_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleFolders"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntoSightView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rule Into Sight",
         "tags": [
           "organize"
         ]
