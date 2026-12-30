@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import time
 from collections import Counter
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from sift.kernel.db import Connection, Row, register_schema_invariant
@@ -138,9 +138,14 @@ async def let_go_of(connection: Connection, song_id: str) -> list[str]:
 # --- the statements -------------------------------------------------------------------------------
 
 _SONG_OF_RECORDING = "SELECT id FROM songs WHERE recording_id = ?"
-#: The song a name means: one with no recording first, then the oldest.
+#: Every song of a name, the one the name means first: no recording first, then the oldest.
+SONGS_CALLED = (
+    "SELECT id FROM songs WHERE name = ? COLLATE NOCASE ORDER BY recording_id IS NOT NULL, id"
+)
+#: The song a name means, in the order above, passing over the ids in a JSON array.
 _SONG_CALLED = (
     "SELECT id, recording_id FROM songs WHERE name = ? COLLATE NOCASE"
+    " AND id NOT IN (SELECT value FROM json_each(?))"
     " ORDER BY recording_id IS NOT NULL, id LIMIT 1"
 )
 _GIVE_RECORDING = "UPDATE songs SET recording_id = ? WHERE id = ? AND recording_id IS NULL"
@@ -191,10 +196,16 @@ def _now() -> int:
 
 
 async def song_called(
-    connection: Connection, name: str, *, made: Maker, recording_id: str | None = None
+    connection: Connection,
+    name: str,
+    *,
+    made: Maker,
+    recording_id: str | None = None,
+    besides: Sequence[str] = (),
 ) -> str | None:
     """The id of the song a name (and a recording, where one is known) means, made where none
     does. None for a name that cleans to nothing. See the module's note on which song a name means.
+    `besides` are songs the name is not to mean here.
     """
     cleaned = cleaned_song(name)
     if not cleaned:
@@ -203,7 +214,7 @@ async def song_called(
         found = await _one(connection, _SONG_OF_RECORDING, (recording_id,))
         if found is not None:
             return str(found)
-    rows = list(await connection.execute_fetchall(_SONG_CALLED, (cleaned,)))
+    rows = list(await connection.execute_fetchall(_SONG_CALLED, (cleaned, json.dumps(besides))))
     if rows:
         song_id, carried = str(rows[0]["id"]), rows[0]["recording_id"]
         if not recording_id:

@@ -308,11 +308,14 @@ async def create_song(
     """The song a name means, made where no song carries that name yet.
 
     A song is identified by its name where AcoustID has not said which recording it is, so a name a
-    song already carries answers that song (`SongService.create`), or the 404 an unknown id gets
-    where this viewer may not be shown it, as a Site's name does.
+    song already carries answers that song (`SongService.create`). A song this viewer may not be
+    shown is not one of them: its name makes a song of its own, as a free name does.
     """
-    song = await service.create(body.name, by_user=viewer.id)
-    await _require_song(access, viewer, song.id)
+
+    async def shown(song_id: str) -> bool:
+        return await access.visible_song(viewer, song_id) is not None
+
+    song = await service.create(body.name, by_user=viewer.id, shown=shown)
     return SongSummary(id=song.id, name=song.name, recording_id=song.recording_id)
 
 

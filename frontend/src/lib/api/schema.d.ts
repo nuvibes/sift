@@ -9232,8 +9232,8 @@ export interface paths {
          * @description The song a name means, made where no song carries that name yet.
          *
          *     A song is identified by its name where AcoustID has not said which recording it is, so a name a
-         *     song already carries answers that song (`SongService.create`), or the 404 an unknown id gets
-         *     where this viewer may not be shown it, as a Site's name does.
+         *     song already carries answers that song (`SongService.create`). A song this viewer may not be
+         *     shown is not one of them: its name makes a song of its own, as a free name does.
          */
         post: operations["create_song_api_songs_post"];
         delete?: never;

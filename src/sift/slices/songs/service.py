@@ -182,22 +182,37 @@ class SongService:
         row = await self._db.fetch_one(_ONE, (song_id,))
         return None if row is None else _song_of(row)
 
-    async def create(self, name: str, *, by_user: str) -> Song:
+    async def create(
+        self,
+        name: str,
+        *,
+        by_user: str,
+        shown: Callable[[str], Awaitable[bool]] | None = None,
+    ) -> Song:
         """The song a name means, made by this user where no song is called that.
 
         A song's identity is its recording where AcoustID said one and its name where nothing did
         (`kernel/content/songs.py`), so making one by a name a song already carries answers THAT
         song rather than a second of the same name: the two would be one piece of music twice, and
-        the Music page would hold a merge waiting to happen.
+        the Music page would hold a merge waiting to happen. A song `shown` refuses is passed over:
+        to somebody who may not be shown it the name is free, and any other answer says it is there.
         """
+        besides = [] if shown is None else await self._not_shown(name, shown)
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-            song_id = await songs.song_called(connection, name, made=songs.by_user(by_user))
+            song_id = await songs.song_called(
+                connection, name, made=songs.by_user(by_user), besides=besides
+            )
         if song_id is None:  # pragma: no cover (the model refuses a blank name)
             raise ValueError("a song's name cannot be blank")
         made = await self.get(song_id)
         if made is None:  # pragma: no cover (written a moment ago)
             raise ValueError("the song was not written")
         return made
+
+    async def _not_shown(self, name: str, shown: Callable[[str], Awaitable[bool]]) -> list[str]:
+        """The songs of this name that `shown` refuses."""
+        rows = await self._db.fetch_all(songs.SONGS_CALLED, (songs.cleaned_song(name),))
+        return [str(row["id"]) for row in rows if not await shown(str(row["id"]))]
 
     async def files_of(self, song_id: str) -> list[str]:
         """The files carrying one song, unscoped: for the search index, never for a screen."""
