@@ -556,6 +556,16 @@ def _hearing() -> Iterator[_Heard]:
         budget.heard = None
 
 
+async def _settled(db_path: Path) -> None:
+    """What the areas' own rows owe the kept counts, folded before anything is measured."""
+    database = Database(db_path, readers=1)
+    await database.connect()
+    try:
+        await database.initialize_schema()
+    finally:
+        await database.close()
+
+
 _HELD = PagePacer.held
 
 
@@ -576,6 +586,7 @@ def walk(
         db_path.parent.mkdir(parents=True, exist_ok=True)
         lib = asyncio.run(fixture_library(files, seed, db_path, viewer_rows))
         statement_asks.seed(db_path, lib)
+        asyncio.run(_settled(db_path))
         names = named(db_path, lib)
         # The start's log is a file in this folder: held open, it keeps the folder on disk.
         with (
