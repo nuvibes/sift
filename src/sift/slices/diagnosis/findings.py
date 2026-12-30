@@ -317,19 +317,21 @@ def _memory_low(one: dict[str, Any]) -> bool:
 
 
 def memory_low(facts: Facts) -> Finding | None:
-    """Memory nearly full with no other program over its bar. Whose memory it is, no reading says,
-    and it can be Sift's own, so the sentence blames nobody."""
+    """Memory nearly full with no other program over its bar. It can be Sift's own, so the figure
+    says what Sift held of it at the fullest reading, where the recording kept that."""
     spans = _sample_spans(facts, _memory_low)
     if not spans:
         return None
     readings = [one for one in facts.server.get("samples", []) if _memory_low(one)]
     claimed, _ = _claim_over(facts, spans)
-    free = min(_memory_free(one) for one in readings)
+    fullest = min(readings, key=_memory_free)
+    own = fullest.get("memory_sift")
+    sift = "" if own is None else f", with Sift using {round(own)}%"
     return Finding(
         name="memory_low",
         claimed_ms=claimed,
         headline="The computer running Sift was almost out of memory at the same time.",
-        figure=f"As little as {round(free)}% of memory was free.",
+        figure=f"As little as {round(_memory_free(fullest))}% of memory was free{sift}.",
         context=(
             "Sift's tasks and other programs share that memory. Run fewer of Sift's tasks at the "
             "same time, or close programs you don't need."

@@ -35,6 +35,8 @@ _NAME = re.compile(r"[a-z0-9_.]{1,64}")
 #: A route template the server declares: `/api/assets/{asset_id}/thumbnail`.
 _ROUTE = re.compile(r"/[A-Za-z0-9_./{}-]{0,160}")
 
+_OTHERS_BUSY = ("processor_others", "processor_system", "memory_free", "memory_sift")
+
 #: The events the verdict reads, and the numeric fields each keeps.
 _EVENT_FIELDS: dict[str, tuple[str, ...]] = {
     "loop.held": ("seconds",),
@@ -55,8 +57,8 @@ _EVENT_FIELDS: dict[str, tuple[str, ...]] = {
     "lanes.waited": ("seconds",),
     "lanes.read_stopped_answering": (),
     "lanes.storage_answers_again": (),
-    "device_load.others_busy": ("processor_others", "processor_system", "memory_free"),
-    "device_load.others_still_busy": ("processor_others", "processor_system", "memory_free"),
+    "device_load.others_busy": _OTHERS_BUSY,
+    "device_load.others_still_busy": _OTHERS_BUSY,
     "attention.stepping_back": ("workers", "full"),
     "attention.full_count": ("workers", "full"),
     "attention.turbo_mode": ("workers", "full"),

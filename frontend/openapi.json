@@ -24614,6 +24614,17 @@
             ],
             "title": "Memory Free"
           },
+          "memory_sift": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Sift"
+          },
           "processor_others": {
             "anyOf": [
               {
@@ -24698,6 +24709,7 @@
           "processor_system",
           "engine_others",
           "memory_free",
+          "memory_sift",
           "workers",
           "stepping_back",
           "turbo",

@@ -43,6 +43,7 @@ def reader(
             out["processor_system"] = round(load.system, 1)
             out["engine_others"] = round(load.engine, 1)
             out["memory_free"] = round(load.memory_free, 1)
+            out["memory_sift"] = round(load.memory_own, 1)
         if lanes is not None:
             out["storages"] = {
                 storage_id(key): {

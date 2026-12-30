@@ -8,7 +8,7 @@ import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from sift.kernel.media import NoReadableCopy, resolve_decodable
+from sift.kernel.media import MissingAsset, NoReadableCopy, resolve_decodable
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import frames, tuning
 from sift.slices.faces.frames import Reader
@@ -71,8 +71,8 @@ class PicturesMixin(FaceServiceBase):
 
         try:
             source = await resolve_decodable(self._content, track.asset_id, settings=self._settings)
-        except (LookupError, NoReadableCopy):
-            # A drive not plugged in is the commonest cause: a fallback, never a 500.
+        except (MissingAsset, NoReadableCopy):
+            # Its drive is not plugged in, or its library folder was removed.
             return None
         asset = source.asset
         reader = Reader(self._settings)

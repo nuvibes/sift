@@ -170,19 +170,28 @@ def test_other_programs_under_their_bar_are_not() -> None:
     assert "others_busy" not in names(scene)
 
 
-def test_memory_almost_full_blames_no_other_program() -> None:
-    """The memory can be Sift's own, so the sentence says it was short and not who took it."""
+@pytest.mark.parametrize(
+    ("held", "figure"),
+    [
+        ((30.0, 61.2, 55.0), "As little as 4% of memory was free, with Sift using 61%."),
+        ((None, None, None), "As little as 4% of memory was free."),
+    ],
+    ids=["what Sift held at the fullest reading", "a recording made before Sift kept it"],
+)
+def test_memory_almost_full_says_what_sift_held_and_blames_no_other_program(
+    held: tuple[float | None, ...], figure: str
+) -> None:
     scene = Scene()
     slow_request(scene)
-    for at in (500.0, 1000.0, 1500.0):
-        scene.sample(at, processor_others=10.0, memory_free=4.0)
+    for at, free, own in zip((500.0, 1000.0, 1500.0), (6.0, 4.0, 5.0), held, strict=True):
+        scene.sample(at, processor_others=10.0, memory_free=free, memory_sift=own)
     said = judge(scene.document())["findings"]
     assert "others_busy" not in names(scene)
     (low,) = [one for one in said if one["name"] == "memory_low"]
     assert low["headline"] == (
         "The computer running Sift was almost out of memory at the same time."
     )
-    assert low["figure"] == "As little as 4% of memory was free."
+    assert low["figure"] == figure
 
 
 def test_busy_programs_with_little_memory_are_said_once() -> None:

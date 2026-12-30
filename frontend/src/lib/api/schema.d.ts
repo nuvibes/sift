@@ -23373,6 +23373,8 @@ export interface components {
             engine_others: number | null;
             /** Memory Free */
             memory_free: number | null;
+            /** Memory Sift */
+            memory_sift: number | null;
             /** Processor Others */
             processor_others: number | null;
             /** Processor Sift */

@@ -51,6 +51,7 @@ from sift.kernel.ml.runtime import (
     why_unusable,
 )
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore, digest_of
+from sift.kernel.subprocess import Priority
 from sift.testing.eventually import HELD_SECONDS
 
 pytestmark = pytest.mark.unit
@@ -939,6 +940,33 @@ def test_a_new_install_is_asked_without_the_minute_a_slow_start_costs(
         question.ask(settings, "Recognition")
     question.forget()
     assert question.ask(settings, "Recognition") == (CUDA, CPU)
+
+
+def test_the_question_which_devices_there_are_does_not_wait_behind_other_programs(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Below normal it took over 30 of its 60 seconds to start on a busy computer."""
+    asked: list[Priority] = []
+    monkeypatch.setattr(ml_child, "launch_prefix", lambda one: asked.append(one) or [])
+    monkeypatch.setattr(ml_child, "creation_flags", lambda one: asked.append(one) or 0)
+
+    class Answered:
+        returncode = 0
+
+        def communicate(self, timeout: float | None = None) -> tuple[bytes, bytes]:
+            return b"", b""
+
+    def started(start: Any) -> Answered:
+        start(0)
+        return Answered()
+
+    monkeypatch.setattr(ml_child, "started_contained", started)
+    monkeypatch.setattr(ml_child, "let_go", lambda _child: None)
+    monkeypatch.setattr(ml_child, "receive", lambda _out: {"devices": [CPU]})
+    with patch.object(ml_child.subprocess, "Popen") as opened:
+        assert ml_child._one_shot(settings) == (CPU,)
+    assert opened.called
+    assert asked == [Priority.NORMAL, Priority.NORMAL]
 
 
 def test_a_look_never_waits_and_asks_once_behind(

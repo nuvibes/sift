@@ -857,9 +857,13 @@ def how_it_ended(code: int) -> str:
 
 
 def _one_shot(settings: Settings) -> tuple[str, ...]:
-    """Ask a new child, which exits once it has answered. Raises `DeviceUnavailable` saying why."""
+    """Ask a new child, which exits once it has answered. Raises `DeviceUnavailable` saying why.
+
+    At ordinary priority: it is seconds of work that a person or a held queue waits for, and below
+    normal a busy computer kept it from starting inside its wait.
+    """
     argv = [
-        *launch_prefix(Priority.BACKGROUND),
+        *launch_prefix(Priority.NORMAL),
         *worker_command(DEVICES_FLAG, str(settings.data_dir), str(settings.cache_dir)),
     ]
 
@@ -870,7 +874,7 @@ def _one_shot(settings: Settings) -> tuple[str, ...]:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             env=worker_environment(),
-            creationflags=creation_flags(Priority.BACKGROUND) | paused,
+            creationflags=creation_flags(Priority.NORMAL) | paused,
         )
 
     try:

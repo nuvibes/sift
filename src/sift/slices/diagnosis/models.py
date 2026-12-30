@@ -167,6 +167,8 @@ class RecordedSample(Wire):
     processor_system: float | None = None
     engine_others: float | None = None
     memory_free: float | None = None
+    #: What Sift's own processes hold of it. None in a recording made before Sift kept it.
+    memory_sift: float | None = None
     workers: int | None = None
     stepping_back: bool = False
     turbo: bool = False
