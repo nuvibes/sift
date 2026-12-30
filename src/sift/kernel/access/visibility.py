@@ -14,6 +14,7 @@ from sift.kernel.access import (
     visibility_arrivals,
     visibility_by_media,
     visibility_by_viewed,
+    visibility_deferred,
     visibility_due,
     visibility_hiding,
     visibility_made,
@@ -134,7 +135,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 49
+VERSION = 50
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -468,6 +469,8 @@ async def _create_triggers(connection: Connection) -> None:
     await connection.execute(visibility_owing.CREATE)
     # A table from before a User's way of reading was kept beside them: the triggers write it.
     await _add_columns(connection, "visibility_owing", visibility_owing.COLUMNS)
+    await connection.execute(visibility_deferred.CREATE_FILING)
+    await _add_columns(connection, "visibility_filing", visibility_deferred.COLUMNS)
     await connection.execute(viewer_leftover.CREATE)
     for table in visibility_arrivals.TABLES:
         await connection.execute(table)
@@ -672,7 +675,17 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (46, 47, _alone(number_the_moves)),
         (47, 48, _alone(page_large_hides)),
         (48, 49, _alone(read_only_what_a_thing_going_is_under)),
+        (49, 50, _alone(page_large_narrowings)),
     )
+
+
+async def page_large_narrowings(connection: Connection) -> None:
+    """The version 50 step, safe to run again: a filing says whether it takes, and the triggers
+    are rewritten to leave a large narrowing's files to the pages of its press. Nothing stored is
+    read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.narrowings_paged")
 
 
 async def read_only_what_a_thing_going_is_under(connection: Connection) -> None:

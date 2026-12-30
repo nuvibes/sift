@@ -969,6 +969,14 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
     # The steps every trigger above calls, each written once (see `RECOMPUTE`).
     if not halves.version_13:
         made += panel.emptied + visibility_walls.triggers() + visibility_arrivals.triggers()
+        folded = _trigger(
+            "vis_filing_folded",
+            "DELETE",
+            "visibility_filing",
+            [visibility_deferred.STILL_TAKES],
+            when="OLD.takes = 1",
+        )
+        made.append(_on_table("vis_filing_folded", folded))
         for step, body in (
             ("user", user_step(halves)),
             *user_part_steps(halves),

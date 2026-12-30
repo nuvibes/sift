@@ -40,6 +40,7 @@ from sift.kernel.access.visibility_deferred import (
     DEFER_FROM,
     NEXT_FILING,
     NO_DEFER,
+    take_the_rest,
 )
 from sift.kernel.audience import Audience
 from sift.kernel.changes import view_moved
@@ -851,11 +852,12 @@ if tuple(RUN.replace("<<STEP>>", s) for s in (SETTLE, ANSWERS, OWE, SETTLED)) !=
 
 
 async def leave_what_is_deferred(connection: Connection) -> None:
-    """At boot: nobody left deferring, and a filing a stop left part done kept for the pages the
-    start wakes (`visibility_refill`), as the write that filed it left it to them."""
+    """At boot: nobody left deferring, what a stopped press had still to take taken, and a filing
+    left part done kept for the pages the start wakes (`visibility_refill`)."""
     if not await connection.execute_fetchall(_HOLDS_FILING):
         return
     await connection.execute(NO_DEFER)
+    await take_the_rest(connection)
     if await connection.execute_fetchall(NEXT_FILING):
         log.info("visibility.deferred_paged")
 
@@ -1023,7 +1025,7 @@ def owing(
     """`whole` for a grant, its counts moved as any write's are (`_settled`). A `widening` or a
     `narrowing` of `DEFER_FROM` pairs or more decides none in its press: the grant row `row` is
     filed after it (`file_page`), a narrowing's rows of the files it reaches (of `withdrawn`, where
-    narrower) taken away first."""
+    narrower) taken away first, unless its press pages them."""
     made = halves.whole(pairs)
     if halves.version_13 or (widening is None and narrowing is None):
         return made
@@ -1038,6 +1040,7 @@ def owing(
     made[1] = made[1] + _NOT_FILED_LATER.replace("<<OBJECT>>", obj).replace("<<ROW>>", row)
     later = (
         _FILED_LATER.replace("<<DEFERRED>>", deferred)
+        .replace("<<NARROWING>>", "0" if narrowing is None else narrowing)
         .replace("<<OBJECT>>", obj)
         .replace("<<ROW>>", row)
     )

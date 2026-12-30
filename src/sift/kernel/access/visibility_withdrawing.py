@@ -8,19 +8,26 @@ Its own write takes whatever a User still has of the files it moves, whoever mak
 So a press goes through `withdrawn_first`: the files are filed again for those Users before the
 first is taken, so a stop, or a move that is not made after all, gives them back in pages. A User
 sees less from the first page on, never more, and their screens are told once, by the last page.
+
+A large grant taken back, or a large restrict, goes the other way about (`pressed`): the grant's
+own write comes first, so every file decided from then on is decided without it and none comes
+back, and the pages take only what no other grant shows. The press answers after the last. A stop
+between pages is finished by the next start, before anything is served.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
 from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from contextlib import AbstractContextManager, asynccontextmanager
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import (
     viewer_leftover,
+    visibility_deferred,
     visibility_moving,
     visibility_owing,
     visibility_refill,
@@ -43,7 +50,7 @@ from sift.kernel.db_writer import (
 from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
-    from sift.kernel.db import Database, Row
+    from sift.kernel.db import Connection, Database, Row
 
 log = get_logger("sift.kernel.access.visibility")
 
@@ -201,3 +208,51 @@ async def withdrawn_first(
             # Taken by the write just made, which names nobody whose files it leaves owed.
             for about in (About.LIBRARY, About.TAKEN):
                 announce_now(Audience.of(users), about)
+
+
+def taking_from(user_id: str) -> AbstractContextManager[None]:
+    """Around a press that takes files from one User in several writes: they are told once."""
+    return told_whole(Audience.of_user(user_id))
+
+
+async def takes_later(connection: Connection, user_id: str) -> bool:
+    """Whether files are left to take from the User by `finish_taking`, which then tells them."""
+    left = await connection.execute_fetchall(visibility_deferred.IS_TAKEN_FROM, (user_id,))
+    return bool(left)
+
+
+@asynccontextmanager
+async def pressed(database: Database, user_id: str) -> AsyncIterator[Connection]:
+    """The write of a press that takes a grant back from a User or keeps a thing from them: the
+    files of a large one are taken in pages once it is made, before this ends. Never entered with
+    a write open."""
+    with taking_from(user_id):
+        async with database.write() as connection:
+            await connection.execute(visibility_deferred.MAY_DEFER)
+            await connection.execute(visibility_deferred.MAY_PAGE)
+            yield connection
+            await connection.execute(visibility_deferred.NO_DEFER)
+            if not await takes_later(connection, user_id):
+                announce_taken(Audience.of_user(user_id))
+        await finish_taking(database)
+
+
+async def finish_taking(database: Database) -> None:
+    """Return once no large narrowing has a file left to take: for the press that made one, or a
+    task that carries out many. A caller given up part way leaves the rest to the background
+    pages, which its write woke."""
+    if await database.fetch_one(visibility_deferred.NEXT_TAKING) is None:
+        return
+    async with visibility_refill.no_page_runs(database):
+        began, pages = time.monotonic(), 0
+        theirs = Audience.of(await database.fetch_all(visibility_deferred.WHO_IS_TAKEN_FROM))
+        paced = visibility_refill.Paced()
+        with told_whole(theirs):
+            while (filing := await database.fetch_one(visibility_deferred.NEXT_TAKING)) is not None:
+                await visibility_refill._filing_page(database, filing, paced)
+                pages += 1
+                await asyncio.sleep(paced.pause)
+            for about in (About.LIBRARY, About.TAKEN):
+                announce_now(theirs, about)
+    ms = round((time.monotonic() - began) * 1000)
+    log.info("visibility.grants_taken", users=len(theirs.users), pages=pages, ms=ms)

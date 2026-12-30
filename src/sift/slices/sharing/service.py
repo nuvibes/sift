@@ -17,6 +17,7 @@ from sift.kernel.access import (
     Viewer,
     visibility_deferred,
     visibility_refill,
+    visibility_withdrawing,
 )
 from sift.kernel.access.granted import folder_of_root
 from sift.kernel.db import Database, in_clause
@@ -287,8 +288,9 @@ class SharingService:
         await self._selection.press(viewer, wanted, guest, effect, back=back)
 
     async def _fold_soon(self) -> None:
-        """File a large widening's pairs, refill a large narrowing's counts and fold its counts
-        after the press, a page at a time."""
+        """What a large press left: a narrowing's files taken before it answers, then a widening's
+        filed and the counts folded after it, a page at a time."""
+        await visibility_withdrawing.finish_taking(self._db)
         if await self._db.fetch_one(visibility_refill.ANY_PAGE) is None:
             return
         self._fold_asked = True

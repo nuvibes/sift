@@ -8,6 +8,7 @@ import json
 import time
 from collections.abc import Iterable
 
+from sift.kernel.access import visibility_deferred
 from sift.kernel.db import Connection, Row, register_schema_invariant
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
@@ -198,6 +199,14 @@ DELETE FROM acl_grants AS a
 )
 
 
+async def _taking(connection: Connection, statement: str, values: dict[str, object]) -> None:
+    """A statement that takes grants back. In a press that files what it defers, the files of a
+    large one are left to the pages it runs after its write (`visibility_withdrawing`)."""
+    await connection.execute(visibility_deferred.MAY_PAGE_IF_DEFERRING)
+    await connection.execute_fetchall(statement, values)
+    await connection.execute(visibility_deferred.NO_PAGE)
+
+
 def _users(rows: Iterable[Row]) -> list[str]:
     return sorted({str(row["user_id"]) for row in rows})
 
@@ -242,7 +251,9 @@ async def _give_owed(
 
 async def _give_first(connection: Connection, now: int, group_id: str) -> None:
     """What a press writes itself: every restrict the group owes, and the first few shares."""
+    await connection.execute(visibility_deferred.MAY_PAGE_IF_DEFERRING)
     await _give_owed(connection, now, group=group_id, only="restrict")
+    await connection.execute(visibility_deferred.NO_PAGE)
     await _give_owed(connection, now, group=group_id, only="share", most=FIRST_PAGE)
 
 
@@ -282,9 +293,7 @@ async def take_back(
     spelled = thing or ""
     values = {"group": group_id, "type": kind, "object": spelled, "effect": effect}
     await connection.execute_fetchall(_DROP_GRANT, values)
-    await connection.execute_fetchall(
-        _DROP_ON_OBJECT, {"type": kind, "object": spelled, "effect": effect}
-    )
+    await _taking(connection, _DROP_ON_OBJECT, {"type": kind, "object": spelled, "effect": effect})
     return await members(connection, group_id)
 
 
@@ -302,11 +311,11 @@ async def add_member(connection: Connection, group_id: str, user_id: str, now: i
 
 async def remove_member(connection: Connection, group_id: str, user_id: str) -> bool:
     """Take a guest out of a group, and from them everything only that group gave: every such row
-    goes in this one statement, so nothing of it outlives the write."""
+    goes in this one statement, so no grant of it outlives the write."""
     gone = await connection.execute_fetchall(_DROP_MEMBER, (group_id, user_id))
     if not list(gone):
         return False
-    await connection.execute_fetchall(_DROP_OF_USERS, {"users": json.dumps([user_id])})
+    await _taking(connection, _DROP_OF_USERS, {"users": json.dumps([user_id])})
     return True
 
 
@@ -316,7 +325,7 @@ async def remove_group(connection: Connection, group_id: str) -> list[str] | Non
     were = await members(connection, group_id)
     if not list(await connection.execute_fetchall(_DROP_GROUP, (group_id,))):
         return None
-    await connection.execute_fetchall(_DROP_OF_USERS, {"users": json.dumps(were)})
+    await _taking(connection, _DROP_OF_USERS, {"users": json.dumps(were)})
     return were
 
 

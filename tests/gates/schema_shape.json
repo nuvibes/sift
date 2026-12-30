@@ -18,7 +18,7 @@
     "user_state": 9,
     "music": 6,
     "stash_boxes": 21,
-    "visibility": 49,
+    "visibility": 50,
     "gone_from_hidden": 4,
     "importing": 1,
     "player": 7,
@@ -3583,6 +3583,7 @@
     },
     "visibility_filing": {
       "columns": {
+        "takes": "integer not null default 0",
         "user_id": "text not null references users ( id ) on delete cascade",
         "object_type": "text not null",
         "object_id": "text not null",
@@ -4649,6 +4650,7 @@
     "vis_face_tracks_insert_before": "face_tracks",
     "vis_face_tracks_update": "face_tracks",
     "vis_face_tracks_update_before": "face_tracks",
+    "vis_filing_folded": "visibility_filing",
     "vis_folder_user_state_delete": "folder_user_state",
     "vis_folder_user_state_insert": "folder_user_state",
     "vis_folder_user_state_update": "folder_user_state",
@@ -5082,7 +5084,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "8e514e521a879acdab260aa80c3701ae3dc339574e2e21d0fc6c0332bd2b4c56"
+        "digest": "e48987aa98e42ff09b967efc355610419b8a0a5282f291abadd26bb22b100226"
       }
     ]
   }

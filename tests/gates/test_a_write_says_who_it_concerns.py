@@ -1114,6 +1114,7 @@ _OWN_SUBJECTS = {"MINE", "OPINIONS", "SCREENS", "REMOTE", "MESSAGES", "SETTINGS"
 NAMES_ONE_USER: dict[str, str] = {
     "kernel.access.lineage": "a copy concealed for the one user its source is concealed from",
     "kernel.access.visibility_refill": "a page of one user's own share, filed after their press",
+    "kernel.access.visibility_withdrawing": "the one user a share is taken back from",
     "slices.browse.service": "a user's own save, told to them under their own subject",
     "slices.collections.service": "a collection's maker, and whoever made a membership write",
     "slices.people.off_files": "whoever made a membership write, told with whoever is shown it",

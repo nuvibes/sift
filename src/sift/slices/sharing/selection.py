@@ -5,10 +5,19 @@ from __future__ import annotations
 
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import cast
 
-from sift.kernel.access import Effect, Named, ObjectType, Viewer, groups, visibility_deferred
+from sift.kernel.access import (
+    Effect,
+    Named,
+    ObjectType,
+    Viewer,
+    groups,
+    visibility_deferred,
+    visibility_withdrawing,
+)
 from sift.kernel.access.granted import held_on_files
 from sift.kernel.access.repository.grants import _INSERT_GRANT
 from sift.kernel.audience import Audience
@@ -91,20 +100,24 @@ class SelectionSharing:
         self, viewer: Viewer, things: Sequence[Shared], guest: Named, effect: Effect, *, back: bool
     ) -> None:
         """Do to each thing, already checked, what a press on it alone does. One write, unless it
-        holds the writer past its target: the rest then follow in the next."""
+        holds the writer past its target: the rest then follow in the next. The files of what it
+        takes back in quantity are gone before this returns."""
         press = _Press(viewer.id, Object("login", guest.id, guest.name), effect, back)
         left = [(one, await self._named(*one)) for one in things]
-        while left:
-            done = await self._page(press, left)
-            for (object_type, object_id), _name in left[:done]:
-                security_event(
-                    "sharing.revoked" if back else "sharing.granted",
-                    object_type=object_type.value,
-                    object_id=object_id,
-                    subject_user_id=guest.id,
-                    effect=effect.value,
-                )
-            left = left[done:]
+        # A guest whose files go in pages is told once, by the last.
+        with visibility_withdrawing.taking_from(guest.id) if press.takes else nullcontext():
+            while left:
+                done = await self._page(press, left)
+                for (object_type, object_id), _name in left[:done]:
+                    security_event(
+                        "sharing.revoked" if back else "sharing.granted",
+                        object_type=object_type.value,
+                        object_id=object_id,
+                        subject_user_id=guest.id,
+                        effect=effect.value,
+                    )
+                left = left[done:]
+            await visibility_withdrawing.finish_taking(self._db)
         await self._fold_soon()
 
     async def _page(self, press: _Press, left: Sequence[tuple[Shared, Named]]) -> int:
@@ -113,6 +126,8 @@ class SelectionSharing:
         async with self._db.write() as connection:
             began = time.monotonic()
             await connection.execute(visibility_deferred.MAY_DEFER)
+            if press.takes:
+                await connection.execute(visibility_deferred.MAY_PAGE)
             for one, named in left:
                 await self._do(connection, press, one, named)
                 done += 1
@@ -120,7 +135,8 @@ class SelectionSharing:
                     break
             await connection.execute(visibility_deferred.NO_DEFER)
             told = await bump_cache_stamp(connection, press.guest.id)
-            if press.takes:
+            guest = press.guest.id
+            if press.takes and not await visibility_withdrawing.takes_later(connection, guest):
                 announce_taken(told)
             else:
                 announce(told, About.LIBRARY)

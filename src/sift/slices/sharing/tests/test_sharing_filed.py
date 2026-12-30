@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A large widening is filed after its press, a page at a time, so a guest sees less than was
-granted until the last page and never more; a large narrowing hides in its press and files back
-what another grant still shows."""
+granted until the last page and never more; a large narrowing is over when its press answers."""
 
 from __future__ import annotations
 
@@ -156,7 +155,7 @@ async def test_a_selection_files_its_large_things_and_shares_the_rest_in_its_pre
         assert await visibility.differences(connection) == []
 
 
-async def test_a_large_narrowing_hides_in_its_press_and_files_the_rest_after_it(
+async def test_a_large_narrowing_is_over_when_its_press_answers(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lib, database, service, guest, root = library
@@ -167,11 +166,11 @@ async def test_a_large_narrowing_hides_in_its_press_and_files_the_rest_after_it(
     await service._folding
     assert await _seen(database, guest, root) > before
 
-    # Nothing under the root is read after the press; what another grant shows is filed back.
+    # Only what another grant shows is read after the press: its covers alone are left to file.
     _held_back(service, monkeypatch)
     await service.revoke(admin, ObjectType.ROOT, root, guest, Effect.SHARE)
-    assert await _seen(database, guest, root) == 0 and await _filing(database) == 1
-    assert await _rows_wrong(database) <= {"missing"}, "less than granted, never more"
+    assert await _seen(database, guest, root) == before and await _filing(database) == 1
+    assert await _rows_wrong(database) == set()
     await _every_page(database)
     assert await _seen(database, guest, root) == before and await _filing(database) == 0
     assert await _rows_wrong(database) == set()

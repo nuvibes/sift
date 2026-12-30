@@ -16,7 +16,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import cast
 
-from sift.kernel.access import folders_gone, groups, visibility_hiding
+from sift.kernel.access import folders_gone, groups, visibility_hiding, visibility_withdrawing
 from sift.kernel.access.repository.assets import (
     _SET_ASSET_VAULT,
     _SET_ASSET_VAULT_MANY,
@@ -285,7 +285,7 @@ class Repository(
             ),
             events=() if event is None else (event,),
             then=directly,
-            taken=effect is Effect.RESTRICT,
+            write=self._pressed(subject_user_id, taking=effect is Effect.RESTRICT),
         )
         granted = _grant_from_row(rows[0])
         log.info(
@@ -331,7 +331,7 @@ class Repository(
             named,
             events=() if event is None else (event,),
             then=unless_a_group_gives,
-            taken=effect is Effect.SHARE,
+            write=self._pressed(subject_user_id, taking=effect is Effect.SHARE),
         )
         log.info(
             "access.revoked",
@@ -340,6 +340,11 @@ class Repository(
             subject_user_id=subject_user_id,
             effect=effect.value,
         )
+
+    def _pressed(
+        self, user_id: str, *, taking: bool
+    ) -> AbstractAsyncContextManager[Connection] | None:
+        return visibility_withdrawing.pressed(self._db, user_id) if taking else None
 
     async def keep_what_folders_held(
         self, folder_ids: Sequence[str], *, root_id: str | None = None

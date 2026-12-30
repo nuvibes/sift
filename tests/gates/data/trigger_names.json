@@ -125,6 +125,7 @@
     "vis_folder_user_state_delete",
     "vis_folder_user_state_insert",
     "vis_folder_user_state_update",
+    "vis_filing_folded",
     "vis_folders_delete_before",
     "vis_folders_insert",
     "vis_folders_move",
