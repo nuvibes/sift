@@ -32,7 +32,7 @@ from sift.kernel.access import visibility_newest as vn
 from sift.kernel.access import visibility_settled as vs
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection, Row, after_commit, before_commit
-from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PagePacer, ahead_of_jobs
+from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PagePacer
 from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
@@ -216,9 +216,9 @@ async def _filing_page(database: Database, filing: Row, paced: Paced) -> None:
         paced.held(paced.covers, began)
         return
     limit = paced.filing.size
-    files = await _page_of(database, filing, limit)
-    # Somebody is waiting to see these files: the page goes before the jobs' writes.
-    with ahead_of_jobs():
+    # Somebody is waiting to see these files: the page's read and write go before the jobs'.
+    with foreground.for_a_person():
+        files = await _page_of(database, filing, limit)
         async with database.write() as connection:
             began = time.monotonic()
             await vd.file_page(connection, filing, files, limit)
@@ -309,6 +309,9 @@ _DATABASES: weakref.WeakKeyDictionary[Connection, weakref.ref[Database]] = (
 )
 _RUNNING: weakref.WeakKeyDictionary[Database, asyncio.Task[None]] = weakref.WeakKeyDictionary()
 _ASKED: weakref.WeakSet[Database] = weakref.WeakSet()
+#: Where a request's write left a page owed: somebody is waiting to see what the pages settle, so
+#: they run as a request's work until none is owed.
+_PRESSED: weakref.WeakSet[Database] = weakref.WeakSet()
 
 
 async def holds_pages(database: Database) -> bool:
@@ -339,6 +342,8 @@ async def wake(connection: Connection) -> None:
     if not await connection.execute_fetchall(ANY_PAGE):
         return
     _ASKED.add(database)
+    if foreground.serving():
+        _PRESSED.add(database)
     running = _RUNNING.get(database)
     if running is None or running.done():
         after_commit(lambda: _start(database))
@@ -346,6 +351,14 @@ async def wake(connection: Connection) -> None:
 
 #: The name of the task that runs the pages.
 PAGES_TASK = "visibility.pages"
+
+
+async def _a_page(database: Database, paced: Paced) -> bool:
+    """The next page, as a request's work where a press left it owed."""
+    if database not in _PRESSED:
+        return await next_page(database, paced)
+    with foreground.for_a_person():
+        return await next_page(database, paced)
 
 
 def _start(database: Database) -> None:
@@ -359,10 +372,11 @@ async def _run(database: Database) -> None:
     try:
         while database in _ASKED:
             _ASKED.discard(database)
-            more = await next_page(database, paced)
+            more = await _a_page(database, paced)
             while more:
                 await asyncio.sleep(paced.pause)
-                more = await next_page(database, paced)
+                more = await _a_page(database, paced)
+        _PRESSED.discard(database)
     except Exception as failure:
         # Taken up again by the next write that leaves a page owed, or the next start; a database
         # closed under the pages ends them the same way.

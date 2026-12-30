@@ -56,6 +56,17 @@ def in_the_background() -> None:
     _SERVING.set(False)
 
 
+@contextmanager
+def for_a_person() -> Iterator[None]:
+    """Around background work somebody is waiting to see: its statements count as a request's, so
+    the jobs give way to them and the writer takes them first."""
+    token = _SERVING.set(True)
+    try:
+        yield
+    finally:
+        _SERVING.reset(token)
+
+
 def answering() -> int:
     """How many requests are being answered now."""
     return _answering

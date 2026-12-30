@@ -100,22 +100,30 @@ async def _share_and_time(
     return await _shown(database, guest) - before, took
 
 
-async def test_the_pages_task_does_not_answer_the_request_that_started_it(
-    library: Library,
-) -> None:
+async def test_pages_a_press_left_run_as_its_work_and_a_jobs_do_not(library: Library) -> None:
     lib, database = library
     said: list[bool] = []
     real = visibility_refill.next_page
 
     async def watched(database: Database, paced: visibility_refill.Paced | None = None) -> bool:
-        said.append(foreground.serving())
+        task = asyncio.current_task()
+        if task is not None and task.get_name() == visibility_refill.PAGES_TASK:
+            said.append(foreground.serving())
         return await real(database, paced)
 
     with pytest.MonkeyPatch.context() as patched:
         patched.setattr(visibility_refill, "next_page", watched)
         given, _ = await _share_and_time(lib, database)
+        assert given >= visibility_deferred.DEFER_FROM
+        pressed = list(said)
+        said.clear()
+        # The same guest loses the folder in a write no request made.
+        async with database.write() as connection:
+            await connection.execute(_UNSHARE, (lib.guests[0],))
+        await _settled(database)
 
-    assert given >= visibility_deferred.DEFER_FROM
+    # The guest is first cleared by a write no request made, then shared the folder by one.
+    assert True in pressed and all(pressed[pressed.index(True) :])
     assert said and not any(said)
 
 
@@ -129,7 +137,7 @@ async def test_a_share_fills_while_jobs_write_without_waiting_out_their_line(
 
     with pytest.MonkeyPatch.context() as patched:
         # As it was: a page waits behind every job write asked before it.
-        patched.setattr(visibility_refill, "ahead_of_jobs", _nothing)
+        patched.setattr(foreground, "for_a_person", _nothing)
         _, took_in_line = await _share_and_time(lib, database, expect=given)
 
     # Each page behind eight job writes of 20 ms waits at least 160 ms: ahead it waits out one.
