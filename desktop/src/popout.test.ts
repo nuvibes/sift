@@ -250,6 +250,12 @@ describe('the verbs', () => {
 		expect(popout.window).toBeNull();
 	});
 
+	it('refuse a trusted page whose address has no origin', async () => {
+		registerPopout(() => 'local', popout);
+		expect(await ask('not an address')).toBe(false);
+		expect(popout.window).toBeNull();
+	});
+
 	it('refuse without a press, and refuse a hand that names no file', async () => {
 		expect(await ask(`${HERE}/browse`, hand(), false)).toBe(false);
 		expect(await ask(`${HERE}/browse`, { asset: 'x' })).toBe(false);

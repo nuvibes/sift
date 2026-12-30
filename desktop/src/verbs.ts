@@ -346,6 +346,26 @@ export function askingFrame(event: IpcMainInvokeEvent, reachOf: ReachCheck, chan
 	return frame;
 }
 
+/** The page asking with its origin, for a handler that goes on to ask that page's own server. */
+export interface Asking {
+	url: string;
+	origin: string;
+}
+
+/** `askingFrame`, and the origin read from the page's address, once: null as well for a trusted
+ * page whose address has none (the shell's own pages; an address a looser trust check let by),
+ * so no handler reads the origin a second time or builds a request out of nothing. */
+export function askingOrigin(
+	event: IpcMainInvokeEvent,
+	reachOf: ReachCheck,
+	channel: string
+): Asking | null {
+	const frame = askingFrame(event, reachOf, channel);
+	if (frame === null) return null;
+	const origin = originOf(frame.url);
+	return origin === null ? null : { url: frame.url, origin };
+}
+
 /** Whether a share path a remote server named is one this machine may hand to a drag: a server
  * describes ITS files, so only a `\\server\share\...` path elsewhere, never a local drive, a
  * device path, an administrative share or a share on this machine. Opening a share sends this
@@ -566,7 +586,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	});
 
 	ipcMain.handle(START_DRAG, async (event, assetId: unknown): Promise<DragOutcome> => {
-		const frame = askingFrame(event, reachOf, START_DRAG);
+		const frame = askingOrigin(event, reachOf, START_DRAG);
 		if (frame === null || typeof assetId !== 'string' || assetId === '') {
 			/* Each reason refused is logged, since from outside they are one word. */
 			log.warning('drag.refused', {
@@ -575,11 +595,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 			return 'unavailable';
 		}
 		/* The page ASKING, which reaches its own server over relative `/api` paths. */
-		const origin = originOf(frame.url);
-		if (origin === null) {
-			log.warning('drag.refused', { why: 'no-origin', url: frame.url });
-			return 'unavailable';
-		}
+		const origin = frame.origin;
 		if (!pressed(event, reachOf, 'drag')) return 'unavailable';
 
 		const answered = await localFile(origin, assetId);

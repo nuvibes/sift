@@ -137,6 +137,8 @@ import {
 	OPEN_FIREWALL,
 	READ_CLIPBOARD,
 	START_DRAG,
+	askingFrame,
+	askingOrigin,
 	chooseFile,
 	chooseFolder,
 	registerVerbs,
@@ -221,6 +223,29 @@ describe('chooseFile', () => {
 		folderAnswers.push(['D:\\Stash\\stash-go.sqlite']);
 		expect(await ipcRenderer.invoke(CHOOSE_FILE)).toBeNull();
 	});
+});
+
+describe('the page asking', () => {
+	type Asked = Parameters<typeof askingOrigin>[0];
+	const from = (url: string) => ({ senderFrame: { url, parent: null } }) as unknown as Asked;
+
+	it('is handed to a handler with its origin already read', () => {
+		const page = `${TRUSTED}/people/1?tab=files`;
+		expect(askingOrigin(from(page), () => 'local', START_DRAG)).toEqual({
+			url: page,
+			origin: TRUSTED
+		});
+	});
+
+	/* A trust check a shell was handed can be looser than a URL parser, and the shell's own pages
+	   have no origin: such a page may still ask the shell, never a server of its own. */
+	it.each(['not an address', 'data:text/plain,hello', 'about:blank'])(
+		'has no server to ask from %s, which has no origin, however trusted',
+		(url) => {
+			expect(askingFrame(from(url), () => 'local', START_DRAG)).not.toBeNull();
+			expect(askingOrigin(from(url), () => 'local', START_DRAG)).toBeNull();
+		}
+	);
 });
 
 describe('the channel', () => {

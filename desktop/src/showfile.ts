@@ -6,9 +6,8 @@ import { ipcMain, session, shell, type WebContents } from 'electron';
 import { reachedHere } from './assets';
 import { SHOW_FILE } from './channels';
 import { log } from './log';
-import { originOf } from './originof';
 import { mayUseShare, shareOf, type ShareBook } from './shareask';
-import { askingFrame, isShareFromElsewhere, pressedHere, type ReachCheck } from './verbs';
+import { askingOrigin, isShareFromElsewhere, pressedHere, type ReachCheck } from './verbs';
 
 /** `elsewhere`: the file is on the other computer and no share of it reaches this one. `missing`:
  *  Sift knows the file but it is not where it was, or its drive is not connected. */
@@ -64,11 +63,10 @@ async function allowedHere(
 
 export function registerShowFile(reachOf: ReachCheck, shares: ShareBook | null = null): void {
 	ipcMain.handle(SHOW_FILE, async (event, assetId: unknown): Promise<ShowFileOutcome> => {
-		const frame = askingFrame(event, reachOf, SHOW_FILE);
+		const frame = askingOrigin(event, reachOf, SHOW_FILE);
 		if (frame === null || typeof assetId !== 'string' || assetId === '') return 'unavailable';
 		if (!pressedHere(event, 'show_file')) return 'unavailable';
-		const origin = originOf(frame.url);
-		if (origin === null) return 'unavailable';
+		const origin = frame.origin;
 		const answered = await where(origin, assetId);
 		if (answered === null || answered === 'missing') return answered ?? 'unavailable';
 

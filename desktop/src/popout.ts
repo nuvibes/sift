@@ -5,7 +5,6 @@ import { BrowserWindow, ipcMain, screen, type IpcMainInvokeEvent, type Rectangle
 
 import { CLOSE_POPOUT, OPEN_POPOUT } from './channels';
 import { log } from './log';
-import { originOf } from './originof';
 import { POPOUT_PATH } from './origins';
 import { appIconFile } from './paths';
 import {
@@ -16,7 +15,7 @@ import {
 	remembered,
 	type SavedPlace
 } from './popout-place';
-import { askingFrame, pressedHere, type ReachCheck } from './verbs';
+import { askingFrame, askingOrigin, pressedHere, type ReachCheck } from './verbs';
 import { keepInside, siftWebPreferences } from './window';
 
 /** Above other programs' windows and below the system's own. Never `screen-saver`, which stands
@@ -192,12 +191,11 @@ export function registerPopout(reachOf: ReachCheck, popout: Popout): void {
 	ipcMain.handle(
 		OPEN_POPOUT,
 		async (event: IpcMainInvokeEvent, hand: unknown): Promise<boolean> => {
-			const frame = askingFrame(event, reachOf, OPEN_POPOUT);
+			const frame = askingOrigin(event, reachOf, OPEN_POPOUT);
 			const checked = handOf(hand);
 			if (frame === null || checked === null) return false;
-			const origin = originOf(frame.url);
-			if (origin === null || !pressedHere(event, 'popout')) return false;
-			return popout.open(origin, checked);
+			if (!pressedHere(event, 'popout')) return false;
+			return popout.open(frame.origin, checked);
 		}
 	);
 
