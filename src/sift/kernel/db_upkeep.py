@@ -19,11 +19,10 @@ from sift.kernel.db_judged import _MAINTENANCE
 from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
-    import asyncio
-
     import aiosqlite
 
     from sift.kernel.db_damage import DamageWatch
+    from sift.kernel.db_writer import WriteTurn
 
 log = get_logger(__name__)
 #: Said by anything that takes the writer when this task already holds it.
@@ -41,7 +40,7 @@ _NO_WAITING = "PRAGMA busy_timeout=0"
 class LogUpkeep:
     """Mixed into `Database`: the log's own statements, which are nobody's write."""
 
-    _write_lock: asyncio.Lock
+    _write_lock: WriteTurn
     damage: DamageWatch
 
     def _require_writer(self) -> aiosqlite.Connection:

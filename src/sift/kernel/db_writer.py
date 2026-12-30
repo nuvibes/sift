@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections import deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
 from contextvars import Context, ContextVar
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sift.kernel import foreground
 from sift.kernel.db_judged import _JudgedWriter
 from sift.kernel.log import get_logger
 
@@ -184,6 +186,62 @@ class WriterTime:
     def add(self, held_ms: float) -> None:
         if asyncio.current_task() is self._of:
             self.ms += held_ms
+
+
+#: The longest a job's write is passed over for requests' writes before it goes first.
+JOB_PASSED_OVER_SECONDS = 2.0
+
+
+class WriteTurn:
+    """The writer's one turn. A request's write is taken before the jobs' writes already waiting,
+    so a press waits out the write running now and not the line behind it; a job passed over for
+    `JOB_PASSED_OVER_SECONDS` goes first, so jobs are slowed and never stopped. The turn is handed
+    straight to the next waiter."""
+
+    def __init__(self) -> None:
+        self._held = False
+        self._requests: deque[asyncio.Future[None]] = deque()
+        self._jobs: deque[tuple[asyncio.Future[None], float]] = deque()
+
+    def locked(self) -> bool:
+        return self._held
+
+    async def __aenter__(self) -> None:
+        if not self._held:
+            self._held = True
+            return
+        waiting: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+        if foreground.serving():
+            self._requests.append(waiting)
+        else:
+            self._jobs.append((waiting, time.monotonic()))
+        try:
+            await waiting
+        except asyncio.CancelledError:
+            # Handed the turn in the moment it was cancelled: pass it on, or nobody writes again.
+            if waiting.done() and not waiting.cancelled():
+                self._pass_on()
+            raise
+
+    async def __aexit__(self, *failure: object) -> None:
+        self._pass_on()
+
+    def _pass_on(self) -> None:
+        while self._requests and self._requests[0].done():
+            self._requests.popleft()
+        while self._jobs and self._jobs[0][0].done():
+            self._jobs.popleft()
+        passed_over = (
+            bool(self._jobs) and time.monotonic() - self._jobs[0][1] >= JOB_PASSED_OVER_SECONDS
+        )
+        if self._requests and not passed_over:
+            self._requests.popleft().set_result(None)
+        elif self._jobs:
+            self._jobs.popleft()[0].set_result(None)
+        elif self._requests:
+            self._requests.popleft().set_result(None)
+        else:
+            self._held = False
 
 
 #: What `Database.write` tells each block's hold to, or None where nobody asked.

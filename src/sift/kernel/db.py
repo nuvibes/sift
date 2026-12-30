@@ -227,6 +227,7 @@ from sift.kernel.db_writer import (
     WRITE_HELD_BUDGET_MS,
     WRITE_HELD_SAY_SECONDS,
     WRITER_HELD_SECONDS,
+    WriteTurn,
     _HeldSaid,
     _HoldsMinute,
     _log_bytes,
@@ -394,7 +395,7 @@ class Database(InlinePointReads, SchemaAtStart):
         self._holds_said = _HeldSaid()
         self._holds_minute = _HoldsMinute()
         self._waits_said = _WaitsSaid()
-        self._write_lock = asyncio.Lock()
+        self._write_lock = WriteTurn()
         self._read_pool: asyncio.Queue[aiosqlite.Connection] = asyncio.Queue()
         # Read connections open; up to `_readers`, those past the first few opened on first need.
         self._opened = 0
