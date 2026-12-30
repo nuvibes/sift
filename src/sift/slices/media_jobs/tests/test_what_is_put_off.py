@@ -145,7 +145,7 @@ def test_nothing_else_is_queued_for_a_moment_of_its_own() -> None:
                 and "'scheduled': True" not in ast.unparse(node)
             ):
                 asks.append(path.relative_to(SOURCE).as_posix())
-    assert asks == ["slices/backup/jobs.py"]
+    assert asks == []
 
 
 async def test_the_put_off_rows_carry_their_moment(temp_db: Database) -> None:
