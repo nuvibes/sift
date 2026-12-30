@@ -23,6 +23,7 @@
 	import { guide } from '$lib/tips/guide.svelte';
 	import { api, isMissing } from '$lib/api/client';
 	import { arrivals, libraryChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { whileOutOfReach } from '$lib/player/out-of-reach.svelte';
 
 	interface Props {
 		wall: Wall;
@@ -53,6 +54,12 @@
 	whenChanged(arrivals, () => {
 		for (const cell of wall.cells) if (cell.state === 'nothing_here') void cell.restart();
 	});
+
+	/* And one whose files were out of reach asks for them again. */
+	whileOutOfReach(
+		() => wall.cells.some((cell) => cell.unreachable),
+		() => wall.cells.forEach((cell) => void cell.lookAgain())
+	);
 
 	/*
 	 * Whether the wall's chrome is up, answered once for the bar and the cell numbers. It answers the

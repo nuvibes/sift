@@ -31,6 +31,7 @@ import { stage } from '$lib/components/shell/stage.svelte';
 import { wallChrome } from '$lib/theater/chrome.svelte';
 import { api } from '$lib/api/client';
 import { arrivals, libraryChanges } from '$lib/library/changes.svelte';
+import { ASKED_AGAIN_MS } from '$lib/player/out-of-reach.svelte';
 import type { Playable } from '$lib/theater/cell.svelte';
 import { anchorOf, guide } from '$lib/tips/guide.svelte';
 import { tourOf } from '$lib/tips/tours';
@@ -245,6 +246,28 @@ describe('a file deleted elsewhere', () => {
 		expect(looked).toHaveBeenCalledOnce();
 		expect(left).not.toHaveBeenCalled();
 	});
+});
+
+it('asks again for a cell whose files are out of reach, and only while it is looked at', () => {
+	vi.useFakeTimers();
+	const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+	try {
+		const wall = draw();
+		const looked = vi.spyOn(wall.cells[0], 'lookAgain').mockResolvedValue();
+		vi.advanceTimersByTime(ASKED_AGAIN_MS * 2);
+		expect(looked).not.toHaveBeenCalled();
+
+		wall.cells[0].unreachable = true;
+		flushSync();
+		vi.advanceTimersByTime(ASKED_AGAIN_MS * 2);
+		expect(looked).toHaveBeenCalledTimes(2);
+
+		hidden.mockReturnValue(true);
+		vi.advanceTimersByTime(ASKED_AGAIN_MS);
+		expect(looked).toHaveBeenCalledTimes(2);
+	} finally {
+		vi.useRealTimers();
+	}
 });
 
 describe('the wall around a change of screen', () => {

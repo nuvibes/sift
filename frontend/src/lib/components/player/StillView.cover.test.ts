@@ -33,6 +33,7 @@ vi.mock('$lib/settings-ui/settings', () => ({
 }));
 
 import StillHarness from './StillHarness.svelte';
+import { ASKED_AGAIN_MS } from '$lib/player/out-of-reach.svelte';
 import StillView from './StillView.svelte';
 import { forgetHeic } from './heic';
 import { commanded } from '$lib/shell/shortcuts';
@@ -207,6 +208,36 @@ describe('a GIF Sift draws itself', () => {
 
 		expect(host.textContent).toContain("Sift can't reach this file");
 		expect(host.querySelector('canvas')).toBeNull();
+	});
+});
+
+describe('a file that could not be read', () => {
+	const answers = (...oks: boolean[]) => {
+		for (const ok of oks)
+			fetchInSession.mockResolvedValueOnce(new Response(null, { status: ok ? 200 : 404 }));
+	};
+	const reached = () => !host.textContent?.includes("Sift can't reach this file");
+
+	it.each([
+		['is drawn again once its drive is back', [false, false, true], [false, true]],
+		['is left alone when it is there and its frames are what fail', [true, true], [false]]
+	])('%s', async (_what, there, after) => {
+		vi.useFakeTimers();
+		try {
+			drives.gifs = true;
+			answers(...there);
+			draw({ mediaType: 'gif' });
+			drives.last?.onfail?.();
+			await vi.advanceTimersByTimeAsync(0);
+			flushSync();
+			for (const seen of after) {
+				await vi.advanceTimersByTimeAsync(ASKED_AGAIN_MS);
+				flushSync();
+				expect(reached()).toBe(seen);
+			}
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

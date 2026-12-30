@@ -1,11 +1,11 @@
 /* One cell of the wall: handed a query, not a file, it keeps finding itself something to play.
  * Repeating is decided here on `ended`, since only the cell knows what "again" means. */
 
-import { api, ApiError } from '$lib/api/client';
+import { api } from '$lib/api/client';
 import { Loop } from '$lib/player/loop.svelte';
 import { loudness } from '$lib/player/loudness.svelte';
-import { planFor, type PlaybackPlan, type Quality } from '$lib/player/playback';
-import { capabilitiesWithout, played, refused } from '$lib/player/capabilities';
+import type { PlaybackPlan, Quality } from '$lib/player/playback';
+import { played, refused } from '$lib/player/capabilities';
 import type { FileFacts } from '$lib/player/facts';
 import { isLoopMode, type LoopMode } from '$lib/player/loop-modes';
 
@@ -19,8 +19,10 @@ import { DEFAULT_ASPECT, isAspect, ratioOf, type AspectId } from './aspects';
 import { anotherRound, showingOrder } from './orders';
 import type { SpriteSheet } from '$lib/player/trickplay';
 import { filteredPage, type CellPage } from './filtered';
+import { Plans } from './plans';
 import { listAfter, listedPage, shuffled } from './listed';
 import { asFile, carried, keptPlays, keyOf, titleOf } from './plays';
+import type { CellPicture, CellSitting } from './cell-parts';
 import type { CarriedLoop, Handed, Plays } from './plays';
 import type { components } from '$lib/api/schema';
 
@@ -45,16 +47,6 @@ export type Playable = Pick<
 
 /** A cell as written down, never what it was playing, in the wire's read-side spelling. */
 export type SavedCell = components['schemas']['CellBody-Output'];
-
-/** One cell's sitting with one file, with how much the server has been told so far. */
-export interface CellSitting {
-	readonly file: string;
-	readonly id: string;
-	reported: number | null;
-	/** How long the file took to start here, until its first piece carries it (`StartClock`). */
-	started: number | null;
-	startSent: boolean;
-}
 
 export const MEDIA_KINDS = ['video_gif', 'all'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
@@ -83,12 +75,6 @@ type CellState = 'empty' | 'loading' | 'ready' | 'waiting' | 'stopped' | 'nothin
 type Choice = { plays: Plays; plan: PlaybackPlan };
 
 let counter = 0;
-
-export interface CellPicture {
-	video: HTMLVideoElement | null;
-	still: HTMLImageElement | HTMLCanvasElement | null;
-	stage: HTMLElement | null;
-}
 
 export class Cell {
 	/** Stable for the life of the wall, so a cell keeps its identity across a layout change. */
@@ -323,6 +309,7 @@ export class Cell {
 	/** The server's sentence for a filter it refused whole, or null. */
 	refusal = $state<string | null>(null);
 	#missed: 'none' | 'unreached' | 'other' = 'none';
+	readonly #plans = new Plans();
 
 	posterSize = $state<{ file: string; width: number; height: number } | null>(null);
 
@@ -469,7 +456,7 @@ export class Cell {
 		this.coming = file;
 		let plan: PlaybackPlan | null;
 		try {
-			plan = await this.#planOr(file.id);
+			plan = await this.#plans.of(file.id);
 		} catch {
 			// The ask failed, not the file: the pressed file stays, and a press asks again.
 			if (this.#outdated(era)) return;
@@ -604,7 +591,11 @@ export class Cell {
 		this.state = state;
 	}
 
+	/** Counts the presses and ends that moved the cell on, so a slower answer gives way to one. */
+	#moves = 0;
+
 	async advance(): Promise<void> {
+		this.#moves += 1;
 		const era = this.#era;
 		if (this.#pending !== null) {
 			await this.#applyPending();
@@ -725,7 +716,7 @@ export class Cell {
 			this.#historyLength = this.#history.length;
 			let plan: PlaybackPlan | null;
 			try {
-				plan = await this.#planOr(previous.file.id);
+				plan = await this.#plans.of(previous.file.id);
 			} catch {
 				if (this.#outdated(era)) return;
 				this.problem = PLAN_UNASKED;
@@ -813,8 +804,8 @@ export class Cell {
 		const codec = this.facts?.vcodec;
 		const era = this.#era;
 		if (converts) this.#fellBack = file.id;
-		const answer = await this.#planOr(file.id, () =>
-			converts ? planFor(file.id, capabilitiesWithout(codec), { fallback: true }) : planFor(file.id)
+		const answer = await (
+			converts ? this.#plans.converted(file.id, codec) : this.#plans.of(file.id)
 		).catch(() => undefined);
 		if (converts && answer !== null) refused(codec);
 		if (this.#outdated(era) || this.plan !== plan || this.playing?.id !== file.id) return;
@@ -834,11 +825,27 @@ export class Cell {
 		const from = this.position;
 		if (file === null) return;
 		const era = this.#era;
-		const answer = await this.#planOr(file.id).catch(() => undefined);
+		const answer = await this.#plans.of(file.id).catch(() => undefined);
 		if (answer !== null || this.#outdated(era) || this.plan !== plan) return;
 		// Playing again: what the server can open now no longer matters to it.
 		if (this.playing?.id !== file.id || this.position > from + 1) return;
 		await this.failed(null, true);
+	}
+
+	/** What was out of reach asked for again: once one file can be read the cell goes on, from the
+	 * file it held or from the top. */
+	async lookAgain(): Promise<void> {
+		const era = this.#era;
+		const [moves, held, at] = [this.#moves, this.plays, this.position];
+		const id = held?.file.id ?? this.#plans.away;
+		if (!this.unreachable || id === null) return;
+		const plan = await this.#plans.of(id).catch(() => null);
+		if (plan === null || this.#outdated(era) || this.#moves !== moves) return;
+		if (held === null) return this.restart();
+		// Let go of first: the same address would leave the element on what it could not read.
+		this.playing = null;
+		this.plan = null;
+		await this.#begin(held, at);
 	}
 
 	/** Something is playing, or a picture is on screen: the only honest end to a run of failures. */
@@ -919,7 +926,7 @@ export class Cell {
 
 		chosen ??= fallback;
 		if (chosen === null && held !== null) {
-			const plan = await this.#planOr(held.file.id).catch(() => undefined);
+			const plan = await this.#plans.of(held.file.id).catch(() => undefined);
 			if (this.#outdated(era)) return null;
 			if (plan && plan.route !== 'unread') chosen = { plays: held, plan };
 			else this.#note(plan === null);
@@ -963,7 +970,7 @@ export class Cell {
 			}
 			let plan: PlaybackPlan | null;
 			try {
-				plan = await this.#planOr(one.file.id);
+				plan = await this.#plans.of(one.file.id);
 			} catch {
 				// An unattended run steps over a file the server would not answer about.
 				if (this.#outdated(era)) return null;
@@ -991,20 +998,6 @@ export class Cell {
 			if (this.#outdated(era)) return null;
 		}
 		return { chosen, fallback, held, looked };
-	}
-
-	/** The server's plan for this file; null on a 404 and for a file no copy of which can be
-	 * read now (gone from its folder, or its drive away); anything else asked once more. */
-	async #planOr(id: string, ask = () => planFor(id)): Promise<PlaybackPlan | null> {
-		for (let attempt = 0; ; attempt += 1) {
-			try {
-				const plan = await ask();
-				return plan.unreadable ? null : plan;
-			} catch (error) {
-				if (error instanceof ApiError && error.status === 404) return null;
-				if (attempt >= 1) throw error;
-			}
-		}
 	}
 
 	/** The next page of what this cell plays: its handed list, or its filter's. */

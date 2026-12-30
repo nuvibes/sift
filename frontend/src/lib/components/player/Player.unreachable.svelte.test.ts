@@ -47,6 +47,7 @@ vi.mock('$lib/settings-ui/settings', () => ({
 	onSettingsSaved: vi.fn()
 }));
 
+const { ASKED_AGAIN_MS } = await import('$lib/player/out-of-reach.svelte');
 const PlayerHarness = (await import('./PlayerHarness.svelte')).default;
 const playback = await import('$lib/player/playback');
 
@@ -102,6 +103,30 @@ describe('a video recorded where it no longer is', () => {
 		expect(said).toContain("Sift can't reach this file");
 		expect(said).toContain('Sift is about to scan its library folder');
 		expect(playback.attach).not.toHaveBeenCalled();
+	});
+
+	it('is asked for again, and plays once its drive is back', async () => {
+		vi.useFakeTimers();
+		try {
+			const away = { ...DIRECT, unreadable: 'away', scan_queued: false } as never;
+			vi.mocked(playback.planFor).mockResolvedValueOnce(away).mockResolvedValueOnce(away);
+			expect(await open()).toContain("Sift can't reach this file");
+			await vi.advanceTimersByTimeAsync(ASKED_AGAIN_MS);
+			flushSync();
+			expect(host?.textContent).toContain("Sift can't reach this file");
+
+			vi.mocked(playback.planFor).mockResolvedValueOnce({ ...DIRECT, unreadable: null } as never);
+			await vi.advanceTimersByTimeAsync(ASKED_AGAIN_MS);
+			flushSync();
+			expect(host?.textContent).not.toContain("Sift can't reach this file");
+			expect(playback.attach).toHaveBeenCalledOnce();
+
+			const asked = vi.mocked(playback.planFor).mock.calls.length;
+			await vi.advanceTimersByTimeAsync(ASKED_AGAIN_MS * 2);
+			expect(vi.mocked(playback.planFor).mock.calls).toHaveLength(asked);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('is not blamed on its codec when the browser refuses its address', async () => {

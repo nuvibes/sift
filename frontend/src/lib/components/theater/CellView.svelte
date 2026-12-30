@@ -21,14 +21,14 @@
 	import { restFor } from '$lib/player/dwell.svelte';
 	import { letGo, releaseVideo } from '$lib/player/let-go';
 	import { thumbUrl } from '$lib/entity/art';
-	import type { Cell, CellPicture } from '$lib/theater/cell.svelte';
+	import type { Cell } from '$lib/theater/cell.svelte';
+	import type { CellPicture, CellSitting } from '$lib/theater/cell-parts';
 	import { settle } from '$lib/theater/element';
 	import { STALLED_WORDS, stallLimit, watchForStalls } from '$lib/theater/stall';
 	import { ASSUMED } from '$lib/theater/fit';
 	import { countView, type CellStart, type Wall } from '$lib/theater/wall.svelte';
 	import { StartClock } from '$lib/theater/start-clock';
 	import { FilledClock, SpeedTimes } from '$lib/player/inside';
-	import type { CellSitting } from '$lib/theater/cell.svelte';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
 	import { stage } from '$lib/components/shell/stage.svelte';
 	import CellMenu from './CellMenu.svelte';

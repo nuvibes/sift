@@ -13,14 +13,8 @@ import { dealt, MOST_HANDED } from './listed';
 import type { Handed } from './plays';
 import { loudness } from '$lib/player/loudness.svelte';
 import type { InsidePiece } from '$lib/player/inside';
-import {
-	Cell,
-	type CellSitting,
-	type MediaKind,
-	type Ordering,
-	type Playable,
-	type SavedCell
-} from './cell.svelte';
+import type { CellSitting } from './cell-parts';
+import { Cell, type MediaKind, type Ordering, type Playable, type SavedCell } from './cell.svelte';
 import { PAGE_TIMEOUT_MS } from './filtered';
 import { mintSeed, RANDOM } from '$lib/grid/sort-state.svelte';
 import type { components } from '$lib/api/schema';

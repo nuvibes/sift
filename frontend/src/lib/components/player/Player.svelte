@@ -5,6 +5,7 @@
 	import { api, ApiError } from '$lib/api/client';
 	import { saveSettings } from '$lib/settings-ui/settings';
 	import { arrivals, settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { whileOutOfReach } from '$lib/player/out-of-reach.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { run } from '$lib/player/run.svelte';
@@ -265,7 +266,7 @@
 			position = 0;
 			duration = 0;
 			problem = null;
-			failed = false;
+			failed = away = false;
 			scanQueued = false;
 			overridden = false;
 			// Before the plan goes, while the element is still on the stage. See `heldAcross`.
@@ -286,6 +287,13 @@
 	whenChanged(arrivals, () => {
 		if (plan?.route === 'unread' || (failed && scanQueued)) void load();
 	});
+
+	/* No copy of it could be read, which a drive coming back changes with nothing to say so. */
+	let away = $state(false);
+	whileOutOfReach(
+		() => away,
+		() => void load()
+	);
 
 	onMount(() => {
 		// Counted in first, so a clip handed to the corner is never watched by nobody for a moment.
@@ -319,7 +327,7 @@
 			// A slower answer for a clip already moved on from must not attach itself to this one.
 			if (wanted !== watching) return;
 			if (cannotRead(answer)) return;
-			failed = false;
+			failed = away = false;
 			plan = answer;
 			heldAcross = false;
 			onplan?.(answer);
@@ -363,7 +371,7 @@
 		if (!answer.unreadable) return false;
 		teardown();
 		if (plan !== null) onplan?.(null);
-		[plan, failed, heldAcross, scanQueued] = [null, true, false, answer.scan_queued];
+		[plan, failed, away, heldAcross, scanQueued] = [null, true, true, false, answer.scan_queued];
 		return true;
 	}
 

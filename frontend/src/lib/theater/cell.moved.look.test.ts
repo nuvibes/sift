@@ -217,6 +217,47 @@ describe('a cell with nothing left it can reach', () => {
 		expect(cell.unreachable).toBe(false);
 	});
 
+	it('goes on once its files can be read again, and not before', async () => {
+		for (const one of files) moved.add(one.id);
+		const cell = await playing();
+		expect([cell.state, cell.unreachable]).toEqual(['nothing_here', true]);
+		asks = [];
+		await cell.lookAgain();
+		expect(asks, 'one file is asked for, not the whole run').toHaveLength(1);
+		expect([cell.state, cell.unreachable]).toEqual(['nothing_here', true]);
+
+		moved.clear();
+		await cell.lookAgain();
+		expect([cell.state, cell.playing?.id, cell.unreachable]).toEqual(['ready', 'a', false]);
+	});
+
+	it('goes on with the file it held, from where it had got to', async () => {
+		const cell = await playing('once');
+		await cell.advance();
+		cell.position = 7;
+		moved.add('b');
+		await cell.refused();
+		expect([cell.state, cell.unreachable]).toEqual(['failed', true]);
+		moved.clear();
+		await cell.lookAgain();
+		expect([cell.state, cell.playing?.id, cell.resumeAt]).toEqual(['ready', 'b', 7]);
+	});
+
+	it('leaves a cell somebody moved on meanwhile, and one that is playing', async () => {
+		const cell = await playing('once');
+		asks = [];
+		await cell.lookAgain();
+		expect(asks).toEqual([]);
+
+		moved.add('a');
+		await cell.refused();
+		moved.clear();
+		const asked = cell.lookAgain();
+		await cell.advance();
+		await asked;
+		expect(cell.playing?.id).toBe('b');
+	});
+
 	it('forgets it when the server says the file is gone and the next can be played', async () => {
 		const cell = await playing('once');
 		vi.mocked(api.post).mockRejectedValueOnce(new ApiError(404, 'gone'));

@@ -14,6 +14,7 @@
 	import Separator from '$lib/components/common/Separator.svelte';
 	import { Button, Empty, KeyEcho, Zoomable } from '$lib/components/common';
 	import FileUnreachable from './FileUnreachable.svelte';
+	import { whileOutOfReach } from '$lib/player/out-of-reach.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import Hint from '$lib/components/common/Hint.svelte';
 	import { RANDOM_OPENS } from '$lib/tips/hints';
@@ -159,7 +160,7 @@
 			// Ended when the next GIF takes the canvas, however far its file has been read.
 			signal: ended.signal,
 			onsize: (size) => onpicturesize?.(size),
-			onfail: () => (unreachable = true)
+			onfail: () => void lost()
 		}).then((made) => {
 			if (made === null || ended.signal.aborted) return;
 			running = made;
@@ -225,10 +226,42 @@
 	const holding = $derived(mayNotDraw && heic === undefined && !copy);
 	$effect(() => {
 		void id;
-		unreachable = false;
+		unreachable = gone = false;
 		copy = false;
 		undrawable = false;
 	});
+
+	async function isThere(asked: string): Promise<boolean> {
+		try {
+			return (await fetchInSession(`/api/assets/${asked}/stream`, { method: 'HEAD' })).ok;
+		} catch {
+			return false;
+		}
+	}
+
+	/* Whether the file itself was not there: one that is, and still would not draw, is not tried
+	   over and over. */
+	let gone = false;
+
+	async function lost(): Promise<void> {
+		unreachable = true;
+		const asked = id;
+		const there = await isThere(asked);
+		if (asked === id) gone = !there;
+	}
+
+	/* Drawn again once it can be read. */
+	whileOutOfReach(
+		() => unreachable,
+		() => {
+			const asked = id;
+			void isThere(asked).then((there) => {
+				if (asked !== id || !unreachable) return;
+				if (there && gone) unreachable = false;
+				gone = !there;
+			});
+		}
+	);
 
 	async function drawFailed(): Promise<void> {
 		if (copy) {
@@ -240,20 +273,15 @@
 			return;
 		}
 		const asked = id;
-		let there = false;
-		try {
-			there = (await fetchInSession(`/api/assets/${asked}/stream`, { method: 'HEAD' })).ok;
-		} catch {
-			there = false;
-		}
+		const there = await isThere(asked);
 		if (asked !== id) return;
 		if (fromCopy) {
 			if (there) undrawable = true;
-			else unreachable = true;
+			else unreachable = gone = true;
 			return;
 		}
 		if (there) copy = true;
-		else unreachable = true;
+		else unreachable = gone = true;
 	}
 
 	$effect(() => {
