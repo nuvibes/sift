@@ -10,9 +10,9 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Location
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue, JobState, SystemCapabilities, WorkerPool
+from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY
 from sift.kernel.ledger import Actor
 from sift.kernel.media import MissingAsset, resolve
-from sift.kernel.media_sources import NOT_IN_THE_LIBRARY
 from sift.kernel.tests.jobs_helpers import drain
 from sift.slices.media_jobs import corrections
 from sift.testing.fixtures import LibraryRoot

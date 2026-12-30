@@ -13,7 +13,8 @@ from sift.kernel.jobs import JobContext, JobQueue, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.slices.media_jobs.reading import _importing
-from sift.slices.media_jobs.tests.test_api import app, client, counted_page, sign_in
+from sift.slices.media_jobs.tests.support import counted_page
+from sift.slices.media_jobs.tests.test_api import app, client, sign_in
 from sift.testing.jobs import seed_job
 
 pytestmark = pytest.mark.integration

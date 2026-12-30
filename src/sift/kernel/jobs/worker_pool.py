@@ -18,6 +18,7 @@ import structlog
 
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.ids import new_id
+from sift.kernel.jobs.file_gone import ended_with_its_file
 from sift.kernel.jobs.giving_way import keep_storages
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.job_context import (
@@ -614,7 +615,7 @@ class WorkerPool:
                 job,
                 worker_id,
                 error,
-                ended=_ended_as(runner.result() if error is None else error),
+                ended=await self._ended(job, runner.result() if error is None else error),
                 took_ms=(time.monotonic() - began) * 1000,
                 units=context.units_done,
                 arrived=context.files_arrived,
@@ -625,6 +626,18 @@ class WorkerPool:
             )
         await self._said(job, cost, _summarized(job, cost, outcome, worker_id, error, pace=pace))
         await self._sweep_workspace(context)
+
+    async def _ended(self, job: Job, answer: Ended | BaseException | None) -> Ended | None:
+        """How the job ended where it did not fail (`_ended_as`), or with its file. Where the
+        library cannot be asked about the file, the failure stands."""
+        ended = _ended_as(answer)
+        if ended is not None or not isinstance(answer, BaseException) or not self._capabilities:
+            return ended
+        try:
+            return await ended_with_its_file(self._capabilities.content, job, answer)
+        except Exception:
+            log.exception("job.file_unasked", job_id=job.id)
+            return None
 
     async def _never_began(self, job: Job, worker_id: str, error: Exception) -> None:
         """Settle a claimed job whose handler never ran, rather than leave the watchdog to say it

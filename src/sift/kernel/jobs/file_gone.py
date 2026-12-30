@@ -6,17 +6,33 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database, Row, in_clause
 from sift.kernel.forgetting import register_folder_forgetting, register_forgetting
 from sift.kernel.jobs.queue_enqueue import _WEIGHT_LEFT, PRESS, _lighter
-from sift.kernel.jobs.queue_rows import _fetch
-from sift.kernel.jobs.registry import folder_job_types, outliving_job_types
+from sift.kernel.jobs.queue_rows import (
+    Ended,
+    Ending,
+    Job,
+    JobBlocked,
+    JobCanceled,
+    JobPaused,
+    NoLongerApplies,
+    _fetch,
+)
+from sift.kernel.jobs.registry import folder_job_types, held_for, outliving_job_types
 from sift.kernel.log import get_logger
 
+if TYPE_CHECKING:
+    from sift.kernel.content import ContentStore
+
 log = get_logger("sift.kernel.jobs.queue")
+
+#: What a task about a file that has left the library says.
+NOT_IN_THE_LIBRARY = "The file is no longer in your library, so this task had nothing to work on."
 
 #: How many tasks one write lets go of.
 LET_GO_TOGETHER = 500
@@ -57,6 +73,26 @@ DELETE FROM jobs
  WHERE id IN (?*) AND type = ?
    AND NOT EXISTS (SELECT 1 FROM jobs child WHERE child.parent_id = jobs.id)
 """
+
+
+async def ended_with_its_file(
+    content: ContentStore, job: Job, error: BaseException
+) -> Ended | None:
+    """How a task about one file ends where it was about to fail and that file has left the library
+    meanwhile, whatever the failure said (a decode cut short, a row that is not there): there is
+    nothing left to fail about, or to try again. None for any other."""
+    asset_id = job.payload.get("asset_id")
+    if (
+        not isinstance(asset_id, str)
+        or job.type in outliving_job_types()
+        or isinstance(error, (JobBlocked, JobPaused, JobCanceled, NoLongerApplies))
+        or held_for(error) is not None
+    ):
+        return None
+    if await content.get(asset_id) is not None and await content.locations(asset_id):
+        return None
+    log.info("job.ended_with_its_file", job_id=job.id, job_type=job.type, error=str(error))
+    return Ended(Ending.NO_LONGER_APPLIES, NOT_IN_THE_LIBRARY)
 
 
 class ForgetWaitingTasks:

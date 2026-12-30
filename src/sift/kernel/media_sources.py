@@ -13,6 +13,7 @@ from sift.kernel import heif, lanes
 from sift.kernel.archives import ArchiveRefused
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, Location, LocationStatus
+from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY
 from sift.kernel.jobs.queue_rows import JobFailedPermanently, JobHeld, NoLongerApplies
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger
@@ -25,10 +26,6 @@ log = get_logger("sift.kernel.media")
 
 #: How long a job whose copies are all out of reach waits before it looks again, attempt handed back.
 AWAY_WAIT = 600.0
-
-
-#: What a task about a file that has left the library says.
-NOT_IN_THE_LIBRARY = "The file is no longer in your library, so this task had nothing to work on."
 
 
 class MissingAsset(NoLongerApplies):
