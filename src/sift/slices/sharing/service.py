@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from sift.kernel.access import (
     AccessError,
@@ -260,13 +261,15 @@ class SharingService:
         effect: Effect,
         *,
         back: bool,
+        carried: dict[str, Any] | None = None,
     ) -> list[str]:
         """`share_many`, or `revoke_many` with `back`, for a page of a whole selection of files,
-        already checked; the files it changed."""
+        already checked; the files it changed. `carried` is what the pages of one press share: its
+        moment, its act in History and the guest's message."""
         if not back:
             await self.require_guest(subject_user_id)
         guest = Named("login", subject_user_id, await self._username(subject_user_id))
-        return await self._selection.files(viewer, files, guest, effect, back=back)
+        return await self._selection.files(viewer, files, guest, effect, back=back, carried=carried)
 
     async def _press_many(
         self,

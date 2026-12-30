@@ -41,6 +41,7 @@ def register_actions(actions: Actions, *, service: SharingService) -> None:
                 press.asked["subject_user_id"],
                 Effect(press.asked["effect"]),
                 back=press.asked["back"],
+                carried=press.carried,
             )
         except NoSuchSubject as exc:
             raise JobFailedPermanently(GONE) from exc

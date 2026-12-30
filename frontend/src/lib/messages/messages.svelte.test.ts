@@ -43,6 +43,7 @@ function message(n: number, read = false): Message {
 			{ text: `tag ${n}`, kind: 'tag', id: `t${n}`, href: null, gone: false, lead: '', rest: [] }
 		],
 		things: [],
+		listed: '',
 		actions: []
 	};
 }

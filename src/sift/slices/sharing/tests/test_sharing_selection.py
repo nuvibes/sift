@@ -26,12 +26,17 @@ _GRANTS = (
     " FROM acl_grants g WHERE subject_user_id = ? ORDER BY object_type, object_id, effect"
 )
 _EVENTS = (
-    "SELECT d.verb, d.queue, d.actor_kind, d.actor_id, d.object_kind, d.touched, d.under,"
+    "SELECT d.verb, d.queue, d.actor_kind, d.actor_id, d.object_kind, d.under,"
     " s.kind, s.subject_id, s.name"
     " FROM workbench_decisions d JOIN workbench_decision_subjects s ON s.decision_id = d.id"
     " WHERE d.verb IN ('shared', 'unshared', 'restricted', 'unrestricted') ORDER BY d.id"
 )
-_MESSAGES = "SELECT kind, about_kind, about_id FROM messages WHERE user_id = ? ORDER BY about_kind, about_id"
+#: What each message is about, one that holds several things by each of them.
+_MESSAGES = (
+    "SELECT m.kind, m.about_kind, COALESCE(t.about_id, m.about_id) AS about FROM messages m"
+    " LEFT JOIN message_things t ON t.message_id = m.id"
+    " WHERE m.user_id = ? ORDER BY m.about_kind, about"
+)
 _SEEN = "SELECT asset_id, concealed FROM viewer_assets WHERE user_id = ? ORDER BY asset_id"
 
 
@@ -90,7 +95,8 @@ def _both(
     sent = {"things": things, "subject_user_id": together, "effect": effect}
     answer = client.request(method, f"{SELECTION}{path}", json=sent)
     assert answer.status_code == 200, answer.text
-    assert _events(client, begun + len(told)) == told
+    # The files are one act of the press, written before its other things.
+    assert sorted(_events(client, begun + len(told)), key=str) == sorted(told, key=str)
     assert len(told) == len(things)
     assert _left(client, one_by_one) == _left(client, together)
 

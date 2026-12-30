@@ -4,11 +4,15 @@ a grant a file, and one line in History however many pages it took."""
 
 from __future__ import annotations
 
+import time
+from itertools import count
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel import ledger
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.selections import store
@@ -23,11 +27,10 @@ pytestmark = [pytest.mark.integration]
 
 SELECTION = "/api/sharing/selection"
 
-#: Each press as History folds it: what it did, and the files it did it to.
+#: Each press's one act: what it did, and to how many files.
 _ACTS = (
-    "SELECT verb, COUNT(*) FROM workbench_decisions"
-    " WHERE verb IN ('shared', 'unshared', 'restricted', 'unrestricted')"
-    " GROUP BY press_id ORDER BY MIN(id)"
+    "SELECT verb, touched FROM workbench_decisions"
+    " WHERE verb IN ('shared', 'unshared', 'restricted', 'unrestricted') ORDER BY id"
 )
 
 
@@ -228,3 +231,61 @@ def test_a_list_of_things_is_done_before_it_answers(client: TestClient, library:
 
     assert (answer.status_code, answer.json()) == (200, {"job_id": None})
     assert _granted(client, guest) == [("item", library.first, "share")]
+
+
+@pytest.fixture
+def an_hour_between_acts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The record's own clock moved on at every read, as a task paused between its pages finds it."""
+    began, reads = int(time.time()), count(1)
+    clock = SimpleNamespace(time=lambda: began + 3600 * next(reads))
+    monkeypatch.setattr(ledger, "time", clock)
+
+
+@pytest.mark.usefixtures("an_hour_between_acts")
+def test_a_share_is_one_line_however_long_its_pages_take(
+    client: TestClient, library: Library
+) -> None:
+    guest = sign_in(client, "guest")
+    sign_in(client, "admin")
+    selected = select_everything(client)
+    for effect, back, said in (
+        ("share", False, "You shared 2 files with guest sharing-guest"),
+        ("share", True, "You stopped sharing 2 files with guest sharing-guest"),
+        ("restrict", False, "You kept 2 files private from guest sharing-guest"),
+        ("restrict", True, "You stopped keeping 2 files private from guest sharing-guest"),
+    ):
+        begun = len(feed_lines(client))
+        _press(client, selected, guest, effect, back=back)
+        shares = [one for one in feed_lines(client) if "sharing-guest" in one["what"]]
+        assert shares[0]["what"] == said
+        assert len(feed_lines(client)) == begun + 1
+        (each,) = shares[0]["detail"]
+        assert {one["id"] for one in each["entries"]} == {library.first, library.second}
+
+
+@pytest.mark.usefixtures("an_hour_between_acts")
+def test_a_shared_file_says_it_to_an_admin_and_never_to_a_guest(
+    client: TestClient, library: Library
+) -> None:
+    """The act names every file and the guest it was for; a guest who may see a file of it is told
+    neither on that file's page."""
+    others = sign_in(client, "guest", username="ines")
+    mine = sign_in(client, "guest")
+    sign_in(client, "admin")
+    selected = select_everything(client)
+    _press(client, selected, mine, "share")
+    _press(client, selected, others, "share")
+    _press(client, selected, others, "share", back=True)
+
+    def told() -> list[str]:
+        found = client.get(f"/api/assets/{library.first}/history")
+        assert found.status_code == 200, found.text
+        return [one["what"] for one in found.json()["items"] if "ines" in one["what"]]
+
+    assert sorted(told()) == [
+        "You shared first.mp4 with guest ines",
+        "You stopped sharing first.mp4 with guest ines",
+    ]
+    sign_in(client, "guest")
+    assert library.first in visible_ids(client)
+    assert told() == []

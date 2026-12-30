@@ -85,6 +85,7 @@
 					if (open) onshow(message);
 				}}
 			>
+				{#if message.listed}<p class="listed">{message.listed}</p>{/if}
 				<ul aria-label={message.what}>
 					{#each steps.of(message.things) as thing, at (at)}
 						<li>
@@ -234,6 +235,11 @@
 	/* Close under its message: the row's own padding is the space around it. */
 	.each :global(.fold) {
 		margin-block: 0;
+	}
+
+	.listed {
+		margin: 0 0 var(--space-1);
+		color: var(--sift-ink-3);
 	}
 
 	.each ul {

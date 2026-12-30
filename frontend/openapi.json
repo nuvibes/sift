@@ -17771,6 +17771,10 @@
             "title": "Kind",
             "type": "string"
           },
+          "listed": {
+            "title": "Listed",
+            "type": "string"
+          },
           "pieces": {
             "items": {
               "$ref": "#/components/schemas/HistoryPiece"
@@ -17802,6 +17806,7 @@
           "pieces",
           "what",
           "things",
+          "listed",
           "actions"
         ],
         "title": "MessageOut",

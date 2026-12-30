@@ -229,11 +229,13 @@ async def record_event(
     payload: str | None = None,
     receipt: Reversal | None = None,
     under: str | None = None,
+    at: int | None = None,
 ) -> str:
     """Write one event on the caller's own connection; its id is also its receipt id.
 
     `under` is the receipt of the press this act is part of, written before it: History says the
-    press once, by its receipt, and lists the act under that line."""
+    press once, by its receipt, and lists the act under that line. `at` is the moment of a press
+    of several acts, so they are one line however long the press took to write."""
     _refuse_actor(actor, verb)
     await _refuse_under(connection, under, receipt)
 
@@ -259,7 +261,7 @@ async def record_event(
     stamped = current_client() if actor.kind == ACTOR_USER else None
 
     event_id = new_id()
-    happened_at = int(time.time())
+    happened_at = int(time.time()) if at is None else at
     await connection.execute(
         _RECORD,
         (
@@ -319,9 +321,10 @@ async def record_press(
     into: str | None = None,
     under: str | None = None,
     payload: str | None = None,
+    at: int | None = None,
 ) -> str:
     """One act for a whole press on many files, every file a subject and `touched` their count.
-    `under` as `record_event` takes it; an act added to (`into`) keeps the one it was written with.
+    `under` and `at` as `record_event` takes them; an act added to (`into`) keeps its own.
 
     A press written in pages calls this once per page, in that page's own write, handing back the
     id the first page answered as `into`: the files land on the one act as their rows do, so a
@@ -354,7 +357,7 @@ async def record_press(
             "",
             "",
             payload or "",
-            int(time.time()),
+            int(time.time()) if at is None else at,
             verb,
             actor.kind,
             actor.id,

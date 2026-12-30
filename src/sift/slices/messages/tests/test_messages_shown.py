@@ -21,11 +21,19 @@ from sift.kernel.changes import About
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.messages import Kind, Reader, Thing, library_folders
-from sift.slices.messages.sentences import names_of, placed, sentence_of
+from sift.slices.messages.sentences import (
+    listed_of,
+    members_named,
+    names_of,
+    placed,
+    sentence_of,
+    things_of,
+)
 from sift.slices.messages.tests.test_messages_kinds import OUTSIDE
 from sift.slices.sharing.service import SharingService
 from sift.testing.fixtures import Actors, World, hide
 from sift.testing.steps import Counted
+from sift.testing.writes import count_of, some_files
 
 pytestmark = [pytest.mark.integration]
 
@@ -426,3 +434,86 @@ async def test_a_prune_tells_the_user_whose_list_lost_a_row_and_nobody_else(
     rung.clear()
     assert await messages.prune(temp_db, now=now) == 0
     assert rung == []
+
+
+# --- the files of one press are one message --------------------------------------------------------
+
+
+async def _on_a_disk(database: Database, world: World, how_many: int) -> list[str]:
+    """That many files in the library: one with no place is shown to nobody."""
+    files = await some_files(database, how_many)
+    async with database.write() as connection:
+        await connection.executemany(
+            "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename,"
+            " first_seen_at, last_seen_at) VALUES (?, ?, (SELECT root_id FROM folders WHERE id = ?),"
+            " ?, ?, 0, 0)",
+            [(new_id(), one, world.top, f"{one}.jpg", f"{one}.jpg") for one in files],
+        )
+    return files
+
+
+async def _pressed(
+    sharing: SharingService, actors: Actors, files: list[str], carried: dict[str, Any], **how: bool
+) -> None:
+    guest, back = actors.guest.id, how.get("back", False)
+    await sharing.on_files(actors.admin, files, guest, Effect.SHARE, back=back, carried=carried)
+    await settled(sharing)
+
+
+async def _held(database: Database, viewer: Viewer) -> list[str]:
+    """The reader's sentences, with what each message holds read as the page reads it."""
+    asked = reader(viewer)
+    found = await messages.shown(database, asked, limit=50)
+    page = await messages.with_members(
+        database, asked, await placed(database, asked, found.messages)
+    )
+    names = await names_of(database, page)
+    return ["".join(p.text for p in sentence_of(one, names.get(one.id))) for one in page]
+
+
+async def test_a_share_past_the_most_unread_is_one_message_and_keeps_the_others(
+    temp_db: Database, sharing: SharingService, actors: Actors, world: World
+) -> None:
+    """The most a User may have unread counts messages, not the files each is about."""
+    files = await _on_a_disk(temp_db, world, messages.MOST_UNREAD + 20)
+    await sharing.share(actors.admin, ObjectType.TAG, world.tag, actors.guest.id, Effect.SHARE)
+    carried: dict[str, Any] = {}
+    for at in range(0, len(files), 200):
+        await _pressed(sharing, actors, files[at : at + 200], carried)
+
+    assert await count_of(temp_db, "SELECT COUNT(*) AS n FROM messages") == 2
+    assert await unread(temp_db, actors.guest) == 2
+    assert await _held(temp_db, actors.guest) == [
+        f"You were given access to {len(files)} files",
+        "You were given access to tag",
+    ]
+    (one,) = (await messages.shown(temp_db, reader(actors.guest), limit=1)).messages
+    page = await messages.with_members(temp_db, reader(actors.guest), (one,))
+    listed = things_of(page[0], {}, await members_named(temp_db, page))
+    assert len(listed) == messages.MOST_LISTED
+    assert listed_of(page[0], listed) == f"{messages.MOST_LISTED} of {len(files)} files"
+
+    # What is taken back or hidden leaves the count, and the last one takes the message.
+    await hide(temp_db, "asset", files[0], actors.guest.id)
+    await _pressed(sharing, actors, files[1:3], {}, back=True)
+    assert f"You were given access to {len(files) - 3} files" in await _held(temp_db, actors.guest)
+    await _pressed(sharing, actors, files[3:], {}, back=True)
+    assert await _held(temp_db, actors.guest) == ["You were given access to tag"]
+
+
+async def test_a_message_read_between_two_pages_is_followed_by_one_of_its_own(
+    temp_db: Database, sharing: SharingService, actors: Actors, world: World
+) -> None:
+    files = await _on_a_disk(temp_db, world, 5)
+    carried: dict[str, Any] = {}
+    await _pressed(sharing, actors, files[:3], carried)
+    (one,) = (await messages.shown(temp_db, reader(actors.guest), limit=5)).messages
+    assert await messages.mark_read(temp_db, reader(actors.guest), one.id) is not None
+
+    await _pressed(sharing, actors, files[3:], carried)
+
+    assert await unread(temp_db, actors.guest) == 1
+    assert await _held(temp_db, actors.guest) == [
+        "You were given access to 2 files",
+        "You were given access to 3 files",
+    ]

@@ -20356,6 +20356,8 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+            /** Listed */
+            listed: string;
             /** Pieces */
             pieces: components["schemas"]["HistoryPiece"][];
             /** Read */

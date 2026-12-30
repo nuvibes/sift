@@ -6,12 +6,11 @@ the words are built when the list is read, from the thing as the reader may see 
 read goes through one statement (`_SHOWN`), which leaves out a message whose thing the reader may
 not be shown now, so its page, its total and the unread count all follow one rule.
 
-Each shared thing keeps a row of its own, so taking one back removes that one. Shares of one kind of
-thing that came together are read as one message about all of them (`TOGETHER_SECONDS`).
-
-Things that reached a guest through a share above them are one row a kind, the things beside it
-(`message_things`): a scan can add hundreds, and a row each would push the guest's other unread
-messages past `MOST_UNREAD`. It is read while the guest may be shown any of them, and counts those.
+A thing shared alone is a row of its own. One press on several, and what reached a guest through a
+share above it, is one row a kind with the things beside it (`message_things`): a row each would push
+the guest's other unread messages past `MOST_UNREAD`. It is read while the guest may be shown any of
+them, and counts those; taking one back removes that one. Shares of one kind of thing that came
+together are read as one message about all of them (`TOGETHER_SECONDS`).
 """
 
 from __future__ import annotations
@@ -85,6 +84,14 @@ ABOUT_KINDS: Final = frozenset(
 #: The id of a message about a share of the whole library.
 WHOLE_LIBRARY: Final = "all"
 
+#: The kinds one press on several shares as one message; a library folder is a message of its own.
+HELD_TOGETHER: Final = frozenset(
+    {"asset", "folder", "tag", "person", "collection", "photo_set", "site", "song"}
+)
+
+#: The most things of one message its reader is listed; the message counts every one.
+MOST_LISTED: Final = 500
+
 #: The most unread messages one User keeps; past it the oldest unread go first.
 MOST_UNREAD: Final = 500
 #: Shares of one kind of thing no further apart than this are one message: a press on many things
@@ -107,7 +114,7 @@ CREATE TABLE IF NOT EXISTS messages (
 )
 """
 
-#: The things an `ADDED` message stands for; their kind is the message's `about_kind`.
+#: The things a message about itself stands for; their kind is the message's `about_kind`.
 _CREATE_THINGS = """
 CREATE TABLE IF NOT EXISTS message_things (
   message_id TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -154,7 +161,19 @@ _OVER_THE_CAP = (
     " WHERE user_id = ? AND read_at IS NULL ORDER BY at DESC, id DESC LIMIT -1 OFFSET ?)"
 )
 _ADMINS = "SELECT id FROM users WHERE role = 'admin' AND disabled = 0 ORDER BY id"
-_TAKE_BACK = "DELETE FROM messages WHERE user_id = ? AND about_kind = ? AND about_id = ?"
+_TAKE_BACK = (
+    "DELETE FROM messages WHERE user_id = ? AND about_kind = ?"
+    " AND about_id IN (SELECT value FROM json_each(?))"
+)
+_TAKE_BACK_HELD = (
+    "DELETE FROM message_things WHERE about_id IN (SELECT value FROM json_each(?))"
+    " AND message_id IN (SELECT id FROM messages"
+    " WHERE user_id = ? AND about_kind = ? AND kind = 'shared' AND about_id = id)"
+)
+_HOLDS_NOTHING = (
+    "DELETE FROM messages WHERE user_id = ? AND about_kind = ? AND kind = 'shared'"
+    " AND about_id = id AND NOT EXISTS (SELECT 1 FROM message_things t WHERE t.message_id = id)"
+)
 _TAKE_BACK_ALL = "DELETE FROM messages WHERE about_kind = ? AND about_id = ? RETURNING user_id"
 
 
@@ -200,6 +219,7 @@ _ADD_THING = (
     " WHERE 1 = 1 ON CONFLICT DO NOTHING"
 )
 _ADDED_AGAIN = "UPDATE messages SET at = ? WHERE id = ?"
+_SHARED_MORE = "UPDATE messages SET at = ? WHERE id = ? AND user_id = ? AND read_at IS NULL"
 
 
 async def post_added(connection: Connection, to: str, kind: str, things: Iterable[str]) -> None:
@@ -219,6 +239,30 @@ async def post_added(connection: Connection, to: str, kind: str, things: Iterabl
         await connection.execute(_INSERT, (message, Kind.ADDED.value, kind, message, now, to))
     await connection.execute(_ADD_THING, (message, json.dumps(ids)))
     await connection.execute(_OVER_THE_CAP, (to, MOST_UNREAD))
+
+
+async def post_shared(
+    connection: Connection, to: str, kind: str, things: Iterable[str], *, into: str | None = None
+) -> str:
+    """Write that one press shared these things of one kind with `to`, as one message, on the
+    caller's connection; its id. A press written in pages hands back the id the last page answered
+    as `into`: they join it while it is there and unread, and are a message of their own past that."""
+    ids = sorted(set(things))
+    if kind not in HELD_TOGETHER or not ids:
+        raise ValueError(f"nothing of kind {kind!r} can be said to be shared together")
+    now = int(time.time())
+    # What an earlier message said of one of these is said by this one.
+    await take_back_many_on(connection, to, kind, ids)
+    joined = into is not None and (
+        (await connection.execute(_SHARED_MORE, (now, into, to))).rowcount == 1
+    )
+    message = into if joined and into is not None else new_id()
+    if not joined:
+        await connection.execute(_INSERT, (message, Kind.SHARED.value, kind, message, now, to))
+    await connection.execute(_ADD_THING, (message, json.dumps(ids)))
+    await connection.execute(_OVER_THE_CAP, (to, MOST_UNREAD))
+    announce(Audience.of_user(to), About.MESSAGES)
+    return message
 
 
 async def tell_what_arrived(database: Database) -> int | None:
@@ -249,8 +293,19 @@ async def take_back(database: Database, user_id: str, about: Thing) -> None:
 
 async def take_back_on(connection: Connection, user_id: str, about: Thing) -> bool:
     """`take_back` on the caller's connection, who announces it: whether there was any."""
-    cursor = await connection.execute(_TAKE_BACK, (user_id, about.kind, about.id))
-    return (cursor.rowcount or 0) > 0
+    return await take_back_many_on(connection, user_id, about.kind, [about.id])
+
+
+async def take_back_many_on(
+    connection: Connection, user_id: str, kind: str, things: Iterable[str]
+) -> bool:
+    """`take_back_on` for these things of one kind: a message about several keeps the rest."""
+    ids = json.dumps(sorted(set(things)))
+    alone = await connection.execute(_TAKE_BACK, (user_id, kind, ids))
+    held = await connection.execute(_TAKE_BACK_HELD, (ids, user_id, kind))
+    if held.rowcount > 0:
+        await connection.execute(_HOLDS_NOTHING, (user_id, kind))
+    return alone.rowcount > 0 or held.rowcount > 0
 
 
 async def take_back_from_all_on(connection: Connection, about: Thing) -> None:
@@ -264,25 +319,30 @@ async def take_back_from_all_on(connection: Connection, about: Thing) -> None:
 # --- the one read --------------------------------------------------------------------------------
 
 
-def _added_shown() -> str:
-    """The things of an `ADDED` message `m` the reader may be shown now, by the rule every thing
-    is: a part of a statement that reads `m`."""
+def _held_shown() -> str:
+    """The things beside a message `m` the reader may be shown now, by the rule every thing is: a
+    part of a statement that reads `m`."""
     return splice(
         "SELECT t.about_id FROM message_things t JOIN {{KEPT}} vm"
         " ON vm.user_id = :viewer AND vm.kind = m.about_kind AND vm.object_id = t.about_id"
         " WHERE t.message_id = m.id"
-        " AND vm.permitted - CASE WHEN :open = 1 THEN 0 ELSE vm.concealed END > 0 AND {{STAYS}}",
+        " AND vm.permitted - CASE WHEN :open = 1 THEN 0 ELSE vm.concealed END > 0 AND {{STAYS}}"
+        " UNION ALL SELECT t.about_id FROM message_things t JOIN viewer_assets va"
+        " ON va.user_id = :viewer AND va.asset_id = t.about_id AND (va.concealed = 0 OR :open = 1)"
+        " WHERE m.about_kind = 'asset' AND t.message_id = m.id",
         KEPT=kept_counts(CountsOf.THING, *FILES, reader=":viewer", kind="m.about_kind"),
         STAYS=staying("m.about_kind", "t.about_id"),
     )
 
 
+#: What each message holds that the reader may be shown now: how many, and the first by id.
 _MEMBERS = splice(
-    "SELECT m.id, s.about_id FROM json_each(:ids) w"
-    " JOIN messages m ON m.id = w.value AND m.user_id = :viewer AND m.kind = 'added'"
-    " JOIN message_things s ON s.message_id = m.id AND s.about_id IN ({{SHOWN}})"
-    " ORDER BY m.id, s.about_id",
-    SHOWN=_added_shown(),
+    "SELECT m.id AS id, (SELECT COUNT(*) FROM ({{SHOWN}})) AS holds,"
+    " (SELECT json_group_array(l.about_id)"
+    " FROM (SELECT h.about_id FROM ({{SHOWN}}) h ORDER BY h.about_id LIMIT :most) l) AS members"
+    " FROM json_each(:ids) w"
+    " JOIN messages m ON m.id = w.value AND m.user_id = :viewer AND m.about_id = m.id",
+    SHOWN=_held_shown(),
 )
 
 #: A User's own messages whose thing they may be shown now, newest first, with the total and the
@@ -299,7 +359,7 @@ SELECT m.id, m.kind, m.about_kind, m.about_id, m.at, m.read_at,
        ELSE m.id END AS family
   FROM messages m
  WHERE m.user_id = :viewer
-   AND (m.about_kind IS NULL OR CASE WHEN m.kind = 'added' THEN EXISTS ({{ANY_ADDED}}) ELSE CASE m.about_kind
+   AND (m.about_kind IS NULL OR CASE WHEN m.about_id = m.id THEN EXISTS ({{ANY_HELD}}) ELSE CASE m.about_kind
      WHEN 'asset' THEN EXISTS (SELECT 1 FROM viewer_assets va
        WHERE va.user_id = :viewer AND va.asset_id = m.about_id
          AND (va.concealed = 0 OR :open = 1))
@@ -342,7 +402,7 @@ SELECT f.held, COUNT(*) OVER () AS total, SUM(f.unread) OVER () AS unread
         CountsOf.THING, *FILES, reader=":viewer", kind="m.about_kind", object_id="m.about_id"
     ),
     STAYS=staying("m.about_kind", "m.about_id"),
-    ANY_ADDED=_added_shown(),
+    ANY_HELD=_held_shown(),
 )
 
 
@@ -376,8 +436,15 @@ class Stored:
     read_at: int | None
     #: The shares that came together with this one, newest first.
     others: tuple[Stored, ...] = ()
-    #: The things an `ADDED` message stands for that the reader may be shown now.
+    #: The things a message about itself stands for that the reader may be shown now, `MOST_LISTED`
+    #: at the most, and how many there are.
     members: tuple[str, ...] = ()
+    holds: int = 0
+
+    @property
+    def together(self) -> bool:
+        """Whether it stands for the things beside it, not for the one it names."""
+        return self.about is not None and self.about.id == self.id
 
     @property
     def ids(self) -> str:
@@ -463,18 +530,28 @@ async def shown(
 async def with_members(
     database: Database, reader: Reader, messages: tuple[Stored, ...]
 ) -> tuple[Stored, ...]:
-    """The messages, each `ADDED` one holding the things of it the reader may be shown now."""
-    added = [one.id for one in messages if one.kind == Kind.ADDED]
-    if not added:
+    """The messages, each one about several holding the things of it the reader may be shown now,
+    and so each that came together with it."""
+    asked = [each.id for one in messages for each in (one, *one.others) if each.together]
+    if not asked:
         return messages
     rows = await database.fetch_all(
         _MEMBERS,
-        {"ids": json.dumps(added), "viewer": reader.user_id, "open": int(reader.hidden_open)},
+        {
+            "ids": json.dumps(asked),
+            "viewer": reader.user_id,
+            "open": int(reader.hidden_open),
+            "most": MOST_LISTED,
+        },
     )
-    held: dict[str, list[str]] = {}
-    for row in rows:
-        held.setdefault(str(row[0]), []).append(str(row[1]))
-    return tuple(replace(one, members=tuple(held.get(one.id, ()))) for one in messages)
+    held = {str(row["id"]): (int(row["holds"]), json.loads(row["members"])) for row in rows}
+
+    def holding(one: Stored) -> Stored:
+        holds, members = held.get(one.id, (0, []))
+        others = tuple(holding(each) for each in one.others)
+        return replace(one, members=tuple(members), holds=holds, others=others)
+
+    return tuple(holding(one) for one in messages)
 
 
 def _stored(row: Row) -> Stored:

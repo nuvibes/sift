@@ -6,8 +6,8 @@ from __future__ import annotations
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass
-from typing import cast
+from dataclasses import dataclass, field
+from typing import Any, cast
 
 from sift.kernel.access import (
     Effect,
@@ -24,9 +24,16 @@ from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import About, announce, announce_taken
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS
-from sift.kernel.ledger import Actor, Object, record_event
+from sift.kernel.ledger import Actor, Object, record_event, record_press
 from sift.kernel.log import security_event
-from sift.kernel.messages import Kind, Thing, post_message, take_back_on
+from sift.kernel.messages import (
+    HELD_TOGETHER,
+    Kind,
+    Thing,
+    post_message,
+    post_shared,
+    take_back_many_on,
+)
 from sift.kernel.vocabulary import Subject, SubjectKind
 from sift.slices.sharing.groups import given, taken_back
 
@@ -42,6 +49,14 @@ class _Press:
     guest: Object
     effect: Effect
     back: bool
+    #: What its writes, and the pages of a task's press, share: `at` its moment, `act` its one act
+    #: on files in History and `told` the guest's message about each kind of thing.
+    carried: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def at(self) -> int:
+        at: int = self.carried.setdefault("at", int(time.time()))
+        return at
 
     @property
     def verb(self) -> str:
@@ -78,7 +93,14 @@ class SelectionSharing:
         self._fold_soon = fold_soon
 
     async def files(
-        self, viewer: Viewer, files: Sequence[str], guest: Named, effect: Effect, *, back: bool
+        self,
+        viewer: Viewer,
+        files: Sequence[str],
+        guest: Named,
+        effect: Effect,
+        *,
+        back: bool,
+        carried: dict[str, Any] | None = None,
     ) -> list[str]:
         """Do to these files, already checked, what `press` does, less those it would leave as they
         are; the files it changed."""
@@ -91,16 +113,29 @@ class SelectionSharing:
         ]
         if changed:
             things = [(ObjectType.ITEM, one) for one in changed]
-            await self.press(viewer, things, guest, effect, back=back)
+            await self.press(viewer, things, guest, effect, back=back, carried=carried)
         return changed
 
     async def press(
-        self, viewer: Viewer, things: Sequence[Shared], guest: Named, effect: Effect, *, back: bool
+        self,
+        viewer: Viewer,
+        things: Sequence[Shared],
+        guest: Named,
+        effect: Effect,
+        *,
+        back: bool,
+        carried: dict[str, Any] | None = None,
     ) -> None:
         """Do to each thing, already checked, what a press on it alone does. One write, unless it
         holds the writer past its target: the rest then follow in the next. The files of what it
         takes back in quantity are gone before this returns."""
-        press = _Press(viewer.id, Object("login", guest.id, guest.name), effect, back)
+        press = _Press(
+            viewer.id,
+            Object("login", guest.id, guest.name),
+            effect,
+            back,
+            {} if carried is None else carried,
+        )
         left = [(one, await self._named(*one)) for one in things]
         # A guest whose files go in pages is told once, by the last.
         with visibility_withdrawing.taking_from(guest.id) if press.takes else nullcontext():
@@ -126,11 +161,13 @@ class SelectionSharing:
             await connection.execute(visibility_deferred.MAY_DEFER)
             if press.takes:
                 await connection.execute(visibility_deferred.MAY_PAGE)
-            for one, named in left:
-                await self._do(connection, press, one, named)
+            for one, _named in left:
+                await self._do(connection, press, one)
                 done += 1
                 if (time.monotonic() - began) * 1000 >= PRESS_HOLD_TARGET_MS:
                     break
+            await self._recorded(connection, press, left[:done])
+            await self._messaged(connection, press, [one for one, _named in left[:done]])
             await connection.execute(visibility_deferred.NO_DEFER)
             told = await bump_cache_stamp(connection, press.guest.id)
             guest = press.guest.id
@@ -140,24 +177,65 @@ class SelectionSharing:
                 announce(told, About.LIBRARY)
         return done
 
-    async def _do(self, connection: Connection, press: _Press, one: Shared, named: Named) -> None:
-        """One thing's grant, its line in History and the guest's message."""
+    async def _do(self, connection: Connection, press: _Press, one: Shared) -> None:
+        """One thing's grant."""
         object_type, object_id = one
         guest = press.guest.id
         await take_grant(connection, object_type, object_id, guest, press.dropped)
         if not press.back:
             now = int(time.time())
             await make_grant(connection, object_type, object_id, guest, press.effect, now)
-        await record_event(
-            connection,
-            actor=Actor.user(press.by),
-            verb=press.verb,
-            subject=[Subject(kind=cast(SubjectKind, named.kind), id=named.id, name=named.name)],
-            object=press.guest,
-        )
-        about = self._about(object_type, object_id)
+
+    async def _recorded(
+        self, connection: Connection, press: _Press, done: Sequence[tuple[Shared, Named]]
+    ) -> None:
+        """One write's things in History: the files on the press's one act, each other thing on an
+        act of the press's moment."""
+        files = [named.id for (object_type, _id), named in done if object_type is ObjectType.ITEM]
+        if files:
+            press.carried["act"] = await record_press(
+                connection,
+                actor=Actor.user(press.by),
+                verb=press.verb,
+                files=files,
+                object=press.guest,
+                into=press.carried.get("act"),
+                at=press.at,
+            )
+        for (object_type, _id), named in done:
+            if object_type is not ObjectType.ITEM:
+                await record_event(
+                    connection,
+                    actor=Actor.user(press.by),
+                    verb=press.verb,
+                    subject=Subject(
+                        kind=cast(SubjectKind, named.kind), id=named.id, name=named.name
+                    ),
+                    object=press.guest,
+                    at=press.at,
+                )
+
+    async def _messaged(
+        self, connection: Connection, press: _Press, done: Sequence[Shared]
+    ) -> None:
+        """One write's things in the guest's messages, one a kind of thing; what was taken from
+        them leaves the message it was in."""
+        about: dict[str, list[str]] = {}
+        for one in done:
+            thing = self._about(*one)
+            about.setdefault(thing.kind, []).append(thing.id)
+        guest = press.guest.id
         if press.takes:
-            if await take_back_on(connection, press.guest.id, about):
-                announce(Audience.of_user(press.guest.id), About.MESSAGES)
+            gone = [await take_back_many_on(connection, guest, *each) for each in about.items()]
+            if any(gone):
+                announce(Audience.of_user(guest), About.MESSAGES)
         elif not press.back:
-            await post_message(connection, press.guest.id, Kind.SHARED, about)
+            told = press.carried.setdefault("told", {})
+            for kind, ids in about.items():
+                if kind in HELD_TOGETHER:
+                    told[kind] = await post_shared(
+                        connection, guest, kind, ids, into=told.get(kind)
+                    )
+                else:
+                    for each in ids:
+                        await post_message(connection, guest, Kind.SHARED, Thing(kind, each))

@@ -23,6 +23,7 @@ from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.messages.sentences import (
     ACTIONS,
     held_by,
+    listed_of,
     members_named,
     names_of,
     placed,
@@ -61,6 +62,8 @@ class MessageOut(Wire):
     what: str
     #: Each thing the sentence counts, where it stands for several that came together.
     things: list[HistoryPiece]
+    #: The heading over `things` where it lists only some of what the sentence counts.
+    listed: str
     actions: list[MessageAction]
 
 
@@ -111,6 +114,7 @@ async def list_messages(
     out = []
     for one in page:
         line = sentence_of(one, names.get(one.id), held.get(one.id, ()))
+        things = things_of(one, names, members)
         out.append(
             MessageOut(
                 id=one.id,
@@ -119,7 +123,8 @@ async def list_messages(
                 read=one.read_at is not None,
                 pieces=pieces_of(line),
                 what="".join(piece.text for piece in line),
-                things=pieces_of(things_of(one, names, members)),
+                things=pieces_of(things),
+                listed=listed_of(one, things),
                 actions=[
                     MessageAction(id=act.id, label=act.label) for act in ACTIONS.get(one.kind, ())
                 ],

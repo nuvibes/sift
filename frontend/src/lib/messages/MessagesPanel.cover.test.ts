@@ -26,6 +26,7 @@ const message = (n: number): Message => ({
 	what: `message ${n}`,
 	pieces: [],
 	things: [],
+	listed: '',
 	actions: []
 });
 

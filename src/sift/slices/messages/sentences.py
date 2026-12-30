@@ -15,9 +15,10 @@ from sift.kernel.access import Viewer
 from sift.kernel.access.history_events import names_now
 from sift.kernel.access.sentences import A_THING, Line, Piece, said
 from sift.kernel.access.sentences_pieces import NOT_NAMED
-from sift.kernel.access.sentences_things import counted
+from sift.kernel.access.sentences_things import counted, heading
 from sift.kernel.db import Database
 from sift.kernel.messages import (
+    MOST_LISTED,
     SIGN_IN,
     WHOLE_LIBRARY,
     Kind,
@@ -81,13 +82,20 @@ def _thing(message: Stored, name: str | None) -> Piece:
     return Piece(name or A_THING.get(about.kind, NOT_NAMED), kind=about.kind, id=about.id)
 
 
+def things_counted(message: Stored) -> int:
+    """How many things a message stands for with those that came together with it. One about
+    several is never of none: the last of them can go between the list's two reads."""
+    if message.kind not in (Kind.SHARED, Kind.ADDED):
+        return 1
+    return sum(max(one.holds, len(one.members), 1) for one in (message, *message.others))
+
+
 def _shared(message: Stored, name: str | None, _held: Line) -> Line:
     """The one thing by its name, or how many came together, each under the message."""
-    if message.others and message.about is not None:
-        return said(
-            "You were given access to ", counted(message.about.kind, 1 + len(message.others))
-        )
-    return said("You were given access to ", _thing(message, name))
+    count = things_counted(message)
+    if count > 1 and message.about is not None:
+        return said("You were given access to ", counted(message.about.kind, count))
+    return said("You were given access to ", _thing(_named(message), name))
 
 
 def _added(message: Stored, name: str | None, _held: Line) -> Line:
@@ -97,9 +105,7 @@ def _added(message: Stored, name: str | None, _held: Line) -> Line:
     if len(message.members) == 1:
         one = Piece(name or A_THING.get(kind, NOT_NAMED), kind=kind, id=message.members[0])
         return said(one, " was added to what's shared with you")
-    # Never none: the last of them can go between the list's two reads.
-    count = max(len(message.members), 1)
-    several = Piece(counted(kind, count), href=WALLS.get(kind, EVERYTHING))
+    several = Piece(counted(kind, things_counted(message)), href=WALLS.get(kind, EVERYTHING))
     return said(several, " were added to what's shared with you")
 
 
@@ -210,8 +216,8 @@ async def names_of(database: Database, messages: tuple[Stored, ...]) -> Mapping[
 
 
 def _named(message: Stored) -> Stored:
-    """The message as its name is looked up: an added one is named by the one thing it holds."""
-    if message.kind != Kind.ADDED or message.about is None:
+    """The message as its name is looked up: one about several is named by the one it holds."""
+    if not message.together or message.about is None:
         return message
     if len(message.members) != 1:
         return replace(message, about=None)
@@ -238,10 +244,10 @@ async def held_by(viewer: Viewer, messages: tuple[Stored, ...]) -> Mapping[str, 
 async def members_named(
     database: Database, messages: tuple[Stored, ...]
 ) -> Mapping[tuple[str, str], str]:
-    """The name now of each thing the added messages of several hold, by kind and id."""
+    """The name now of each thing the messages of several hold, by kind and id."""
     wanted: dict[str, list[str]] = {}
-    for one in messages:
-        if one.kind == Kind.ADDED and one.about is not None and len(one.members) > 1:
+    for one in (each for message in messages for each in (message, *message.others)):
+        if one.about is not None and one.members:
             wanted.setdefault(one.about.kind, []).extend(one.members)
     return dict(await names_now(database, wanted)) if wanted else {}
 
@@ -249,18 +255,33 @@ async def members_named(
 def things_of(
     message: Stored, names: Mapping[str, str], members: Mapping[tuple[str, str], str] | None = None
 ) -> Line:
-    """Each thing a message of several stands for, as a way to it; nothing for a message of one."""
-    if message.kind == Kind.ADDED and message.about is not None and len(message.members) > 1:
-        kind = message.about.kind
-        return tuple(
-            Piece(
-                (members or {}).get((kind, one)) or A_THING.get(kind, NOT_NAMED), kind=kind, id=one
-            )
-            for one in message.members
-        )
-    if not message.others:
+    """Each thing a message of several stands for, as a way to it, `MOST_LISTED` at the most;
+    nothing for a message of one."""
+    if things_counted(message) == 1:
         return ()
-    return tuple(_thing(one, names.get(one.id)) for one in (message, *message.others))
+    pieces: list[Piece] = []
+    for one in (message, *message.others):
+        if not one.together or one.about is None:
+            pieces.append(_thing(one, names.get(one.id)))
+            continue
+        kind = one.about.kind
+        pieces += [
+            Piece(
+                (members or {}).get((kind, each)) or A_THING.get(kind, NOT_NAMED),
+                kind=kind,
+                id=each,
+            )
+            for each in one.members
+        ]
+    return tuple(pieces[:MOST_LISTED])
+
+
+def listed_of(message: Stored, things: Line) -> str:
+    """The heading over a list that holds some of what the message counts; none over a whole one."""
+    count = things_counted(message)
+    if message.about is None or not things or count == len(things):
+        return ""
+    return heading(message.about.kind, len(things), count, newest=False)
 
 
 def sentence_of(message: Stored, name: str | None, held: Line = ()) -> Line:
