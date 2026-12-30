@@ -17,6 +17,7 @@ from sift.kernel.access.held_places import (
     PATH_QUEUES,
     UNPLACED_HELD,
     gone_file_said,
+    placeless_file_said,
 )
 from sift.kernel.access.history_events import NOTHING_HIDDEN
 from sift.kernel.access.kept_counts import said_in_hidden
@@ -40,7 +41,7 @@ hidden_assets AS MATERIALIZED (
    WHERE :reveal = 0 AND went.user_id = :viewer AND went.kind = 'asset' AND went.held = 1
      AND NOT EXISTS (SELECT 1 FROM assets there WHERE there.id = went.thing_id)
 )""",
-    GONE_SAID=gone_file_said("p.asset_id"),
+    GONE_SAID=placeless_file_said("p.asset_id"),
 )
 
 # The things but files an admin's Hidden holds, and whether a folder is in it.
@@ -217,7 +218,7 @@ _STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"
 # The acts of the presses `:presses` the vault holds back from this admin, summed per press (part 0),
 # per thing done with (1) and per thing about (2), each beside its stored row; then the files a press
 # names that are in this admin's Hidden, which no line lists even where an act naming them is shown
-# (3), found from the acts that name them, all of which are in `near`; then those acts' ids (4).
+# (3), found from the acts that name them, all of which are in `near`. Part 0 carries its acts' ids.
 def _withheld_by(near: str) -> str:
     return splice(
         """
@@ -231,7 +232,7 @@ held AS MATERIALIZED (
    WHERE n.surely OR NOT (1 = 1 {{NOTHING_HIDDEN}})
 )
 SELECT 0 AS part, press_id, NULL AS kind, NULL AS thing, COUNT(*) AS acts, SUM(untold) AS untold,
-       SUM(standing) AS standing, NULL AS name, NULL AS at, NULL AS latest,
+       SUM(standing) AS standing, json_group_array(id) AS name, NULL AS at, NULL AS latest,
        NULL AS kept_acts, NULL AS kept_name, NULL AS kept_at, NULL AS kept_latest
   FROM held GROUP BY press_id
 UNION ALL
@@ -257,9 +258,6 @@ SELECT DISTINCT 3, n.press_id, 'asset', s.subject_id, 0, 0, 0,
        NULL, NULL, NULL, NULL, NULL, NULL, NULL
   FROM near n CROSS JOIN workbench_decision_subjects s ON s.decision_id = n.id AND s.kind = 'asset'
  WHERE {{FILE_HELD}}
-UNION ALL
-SELECT 4, press_id, NULL, NULL, 0, 0, 0, json_group_array(id), NULL, NULL, NULL, NULL, NULL, NULL
-  FROM held GROUP BY press_id
 """,
         NEAR=near,
         STANDS=_STANDS,
@@ -488,12 +486,11 @@ async def withheld(
                 int(row["untold"]),
                 int(row["standing"]),
             )
+            held += json.loads(str(row["name"]))
         elif part == 1:
             _object_held(one, row, asks)
         elif part == 2:
             _subject_held(one, row, asks)
-        elif part == 4:
-            held += json.loads(str(row["name"]))
         else:
             unlisted.append((str(row["press_id"]), (str(row["kind"]), str(row["thing"]))))
     told = json.dumps(held)

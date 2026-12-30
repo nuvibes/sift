@@ -154,14 +154,43 @@ def gone_file_held(file: str) -> str:
     )
 
 
+# `gone_file_said` in one read: the file's own row, whether it is in no place, and what was kept of
+# it, each sought once. The same answers as "gone or in no place, and not `gone_file_held`"; one not
+# known of is `held` by whether its User has a PIN, which the record keeps true (`gone_pin_set`).
+_FILE_SAID = """(:admin = 1 AND EXISTS (
+        SELECT 1 FROM users me
+          LEFT JOIN assets there ON there.id = {{FILE}}
+          LEFT JOIN placeless_assets lone ON lone.asset_id = {{FILE}}
+          LEFT JOIN gone_from_hidden went
+            ON went.user_id = :viewer AND went.kind = 'asset' AND went.thing_id = {{FILE}}
+         WHERE me.id = :viewer AND (there.id IS NULL OR lone.asset_id IS NOT NULL)
+           AND (:reveal = 1 OR NOT CASE
+                 WHEN lone.asset_id IS NULL THEN COALESCE(went.held, 0) = 1
+                 ELSE COALESCE(CASE WHEN went.known = 1 THEN {{STILL}} ELSE went.held END, 0) = 1
+                      OR EXISTS (SELECT 1 FROM asset_user_state own
+                                  WHERE own.asset_id = {{FILE}} AND own.user_id = :viewer
+                                    AND own.hidden = 1)
+                      OR EXISTS (SELECT 1 FROM viewer_assets has
+                                  WHERE has.asset_id = {{FILE}} AND has.user_id = :viewer
+                                    AND has.concealed = 1) END)))"""
+
+
 def gone_file_said(file: str) -> str:
     """Whether an act may name a file as one no longer there, or in no place: to an admin, and with
     Hidden shut only one their Hidden does not hold."""
-    return splice(
-        """(:admin = 1 AND (NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = {{FILE}})
-                           OR {{STRANDED}})
-          AND (:reveal = 1 OR NOT {{HELD}}))""",
-        FILE=file,
-        STRANDED=splice(STRANDED, FILE=file),
-        HELD=gone_file_held(file),
-    )
+    return splice(_FILE_SAID, FILE=file, STILL=splice(STILL_HELD, GONE="went"))
+
+
+# The same of a file already known to be in no place and to have no row of the viewer's.
+_PLACELESS_SAID = """(:admin = 1 AND (:reveal = 1 OR NOT (
+        EXISTS (SELECT 1 FROM gone_from_hidden went
+                 WHERE went.user_id = :viewer AND went.kind = 'asset' AND went.thing_id = {{FILE}}
+                   AND CASE WHEN went.known = 1 THEN {{STILL}} ELSE went.held END = 1)
+        OR EXISTS (SELECT 1 FROM asset_user_state own
+                    WHERE own.asset_id = {{FILE}} AND own.user_id = :viewer AND own.hidden = 1))))"""
+
+
+def placeless_file_said(file: str) -> str:
+    """`gone_file_said` of a file the statement has from `placeless_assets`, with no row of the
+    viewer's: neither is asked again."""
+    return splice(_PLACELESS_SAID, FILE=file, STILL=splice(STILL_HELD, GONE="went"))

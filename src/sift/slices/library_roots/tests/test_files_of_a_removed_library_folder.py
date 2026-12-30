@@ -228,7 +228,7 @@ async def test_a_file_nobody_can_say_was_shown_is_held_from_an_admin_with_a_pin(
     await library.removed(library.root)
     await library.db.execute(
         "INSERT INTO gone_from_hidden (user_id, kind, thing_id, known, held)"
-        " SELECT id, 'asset', ?, 0, 0 FROM users",
+        " SELECT id, 'asset', ?, 0, pin_hash IS NOT NULL FROM users",
         (library.files[PLAIN],),
     )
     assert await library.named(library.admin) == [SHARED]
