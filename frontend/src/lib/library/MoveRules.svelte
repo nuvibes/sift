@@ -2,11 +2,12 @@
 	/* Move finished files: each folder's rule for where its files go once Sift has finished with
 	   them, a press to move them now, and the sheet that sets one with the folder picker. */
 	import { onMount } from 'svelte';
-	import { Button, Field, MoreAbout, Problem, Select, Switch, Hint } from '$lib/components/common';
+	import { Button, MoreAbout, Problem, Hint } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from '$lib/library/FolderPicker.svelte';
 	import { Picker } from '$lib/library/picker.svelte';
+	import RuleFields from './RuleFields.svelte';
 	import SettingGroup from '$lib/settings-ui/SettingGroup.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -148,23 +149,7 @@
 		{#if step === 'from'}
 			<MoreAbout text={`${MOVE_COPY.held} ${MOVE_COPY.kept}`} />
 		{:else}
-			<Field label={MOVE_COPY.when}>
-				{#snippet control({ id, describedBy })}
-					<Select
-						{id}
-						{describedBy}
-						value={timing}
-						options={MOVE_COPY.timings}
-						onValueChange={(value) => (timing = value === 'pressed' ? 'pressed' : 'finished')}
-					/>
-				{/snippet}
-			</Field>
-			<Field label={MOVE_COPY.checked} help={MOVE_COPY.checkedHelp}>
-				{#snippet control({ id, describedBy })}
-					<Switch {id} {describedBy} bind:checked />
-				{/snippet}
-			</Field>
-			<MoreAbout text={MOVE_COPY.checkedMore} />
+			<RuleFields bind:timing bind:checked />
 		{/if}
 		{#if problem}
 			<Problem message={problem} />

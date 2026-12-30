@@ -14,8 +14,9 @@ A folder can be on the computer running Sift, on another drive, or on a network 
 ## Add a folder
 
 1. In [Settings > Folders](/settings/library), click **Add a folder**.
-2. In the Sift app, choose the folder in the Windows folder window. In a browser, click through the list to the folder you want, then click **Add folder**.
-3. Sift imports the folder's files, and new ones as they appear in it.
+2. In the Sift app, choose the folder in the Windows folder window. In a browser, click through the list to the folder you want, then click **Add folder**, or **Next** when your library already has a folder.
+3. When your library already has a folder, the last step offers a Move finished files rule for this folder. Click **Add without a rule** to leave them where they are, or choose a folder and click **Add with this rule**.
+4. Sift imports the folder's files, and new ones as they appear in it.
 
 In a browser, the list starts at **Folders already in Sift**. Click **Browse the computer running Sift** to see its drives, and **Back to the folders in Sift** to return.
 

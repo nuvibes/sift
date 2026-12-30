@@ -25,7 +25,7 @@ async function openIn(
 	folder: { writable: boolean; readOnlyMount: boolean; selected?: null },
 	refusal?: string
 ) {
-	const library = { busy: false, addRoot: vi.fn(async () => refusal ?? null) };
+	const library = { busy: false, roots: [], addRoot: vi.fn(async () => refusal ?? null) };
 	const picker = {
 		open: vi.fn(async () => {}),
 		openForSheet: vi.fn(async () => {}),

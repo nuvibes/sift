@@ -51,6 +51,27 @@ describe('adding a library folder', () => {
 
 		expect(sentBody(fetched)).toEqual({ abs_path: '/media/photos' });
 	});
+
+	it('is left unread for what is set on it first, then read when asked', async () => {
+		const sent: string[] = [];
+		const pathOf = (url: RequestInfo | URL) => new URL(String(url), 'http://sift').pathname;
+		globalThis.fetch = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+			if (init?.method === 'POST') sent.push(`${pathOf(url)} ${String(init.body ?? '')}`.trim());
+			const body = { id: 'r9', roots: [], folders: [], tree: [] };
+			return new Response(JSON.stringify(body), {
+				status: 200,
+				headers: { 'content-type': 'application/json' }
+			});
+		}) as unknown as typeof fetch;
+		const library = new Library();
+
+		expect(await library.addRootUnread('/media/photos')).toEqual({ id: 'r9' });
+		expect(sent).toEqual(['/api/library/roots {"abs_path":"/media/photos","scan":false}']);
+
+		await library.readRoot('r9', '/media/photos');
+		expect(sent[1]).toBe('/api/library/roots/r9/rescan');
+		expect(toasts.items.at(-1)?.message ?? '').toContain('Sift is reading photos');
+	});
 });
 
 describe('reading the library from an effect', () => {

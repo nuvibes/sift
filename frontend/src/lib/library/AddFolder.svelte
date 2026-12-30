@@ -1,14 +1,25 @@
 <script lang="ts">
-	/* Adding a folder to the library: the button, and the dialog behind it. */
-	import { Button, Problem, Scroller, Hint } from '$lib/components/common';
+	/* Adding a folder to the library: the button, and the dialog behind it. Its last step, for a
+	   library with a folder already, offers the folder's Move finished files rule before the first
+	   scan starts; the step is one press to pass. */
+	import {
+		Button,
+		MoreAbout,
+		Problem,
+		Scroller,
+		SectionHeading,
+		Hint
+	} from '$lib/components/common';
 	import Modal from '$lib/components/common/Modal.svelte';
 	import FolderPicker from '$lib/library/FolderPicker.svelte';
 	import type { Library } from '$lib/library/library.svelte';
-	import type { Picker } from '$lib/library/picker.svelte';
+	import { Picker } from '$lib/library/picker.svelte';
+	import RuleFields from './RuleFields.svelte';
+	import { MOVE_COPY, MoveRules, type Timing } from './move-rules.svelte';
 	import type { Grants } from '$lib/library/grants-state.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
-	import { GREYED } from '$lib/tips/greyed';
+	import { GREYED, momentary } from '$lib/tips/greyed';
 
 	/* `offer` is where it stands. In Settings it is one row of a pane: the name and its sentence
 	 * on the left, the button at the far edge. */
@@ -35,9 +46,28 @@
 		refused && picker.selected?.path === refused.at ? refused.said : undefined
 	);
 
+	/* The last step: the folder about to be added, and where its finished files would go. Skipped for
+	   the first library folder, with no other to move files to. */
+	const asksForRule = $derived(library.roots.length > 0);
+	const targets = new Picker();
+	const rules = new MoveRules();
+	let adding = $state<{ path: string; outside: boolean } | null>(null);
+	let timing = $state<Timing>('finished');
+	let checked = $state(true);
+	let ruleError = $state<string | null>(null);
+	/* Added and not read yet, while its rule is refused: read however the sheet is left. */
+	let unread = $state<string | null>(null);
+	/* The folder the rule was last tried with, from the list or from Explorer. */
+	let asked = '';
+	const busy = $derived(library.busy || rules.busy);
+
 	/* What the press would add, by its name: on a phone the open folder's name is not beside it. */
 	const adds = $derived(
-		phoneWidth.yes && picker.selected ? `Add \u201c${picker.selected.name}\u201d` : 'Add folder'
+		asksForRule
+			? MOVE_COPY.next
+			: phoneWidth.yes && picker.selected
+				? `Add \u201c${picker.selected.name}\u201d`
+				: 'Add folder'
 	);
 
 	/* A folder just opened is read from its first row. */
@@ -49,6 +79,7 @@
 
 	async function openAdd() {
 		refused = undefined;
+		adding = null;
 		// Opened fresh each time, on the folders in Sift, never on the drives it was left on.
 		picker.scope = 'granted';
 		await picker.openForSheet();
@@ -60,7 +91,55 @@
 		// The picker stands in a pressed folder only once it has opened: until then, the one above.
 		const chosen = picker.selected;
 		if (picker.loading || !chosen) return;
-		void addPath(chosen.path, picker.scope === 'machine');
+		void chose(chosen.path, picker.scope === 'machine');
+	}
+
+	async function chose(path: string, outside: boolean) {
+		if (!asksForRule) return void (await addPath(path, outside));
+		refused = undefined;
+		timing = 'finished';
+		checked = true;
+		ruleError = null;
+		rules.targetOutside = false;
+		await targets.openForSheet();
+		adding = { path, outside };
+	}
+
+	/* The folder is in the library before its rule is set, and read only once the rule is. */
+	async function addWithRule(set: 'put' | 'addTargetAndPut', target = targets.selected?.path) {
+		if (!adding || !target || busy) return;
+		asked = target;
+		const { path, outside } = adding;
+		if (unread === null) {
+			if (outside) await grants.ensure(path);
+			const made = await library.addRootUnread(path);
+			if ('refusal' in made) return refuse(made.refusal);
+			unread = made.id;
+		}
+		ruleError = await rules[set](path, target, timing, checked);
+		if (ruleError === null) await finish();
+	}
+
+	/** Read what was added and close: with its rule, or without one. */
+	async function finish() {
+		const path = adding?.path;
+		const id = unread;
+		if (!path) return;
+		if (id === null) return void (await addPath(path, adding!.outside));
+		unread = null;
+		addOpen = false;
+		await library.readRoot(id, path);
+		await picker.open();
+	}
+
+	/* Under the picker the folder was chosen in, not in a toast that slides away. */
+	function refuse(said: string) {
+		adding = null;
+		refused = { at: picker.selected?.path, said };
+	}
+
+	function backToFolder() {
+		if (unread === null && !busy) adding = null;
 	}
 
 	async function addPath(path: string, outside: boolean) {
@@ -73,8 +152,7 @@
 
 		const refusal = await library.addRoot(path);
 		if (refusal) {
-			// Under the picker, not in a toast that slides away.
-			refused = { at: picker.selected?.path, said: refusal };
+			refuse(refusal);
 			return;
 		}
 		addOpen = false;
@@ -99,7 +177,95 @@
 	</LabelledRow>
 {/if}
 
-<Modal bind:open={addOpen} title="Add a folder" sheetClass="add-sheet" scrolls={false}>
+<Modal
+	bind:open={addOpen}
+	title={NAME}
+	sheetClass="add-sheet"
+	scrolls={false}
+	held={adding !== null && busy}
+	onback={adding && unread === null ? backToFolder : undefined}
+	onOpenChange={(open) => {
+		if (!open && unread !== null) void finish();
+	}}
+>
+	{#if adding}
+		{@render ruleStep(adding.path)}
+	{:else}
+		{@render folderStep()}
+	{/if}
+</Modal>
+
+<!-- The rule's own second step (`MoveRules`), its details drawn once a folder is chosen. -->
+{#snippet ruleStep(path: string)}
+	<div class="add rule-step">
+		<Scroller viewportClass="rule-scroll">
+			<div class="add-body">
+				<div class="field">
+					<SectionHeading level={3}>{MOVE_COPY.heading}</SectionHeading>
+					<p class="help" id="move-rule-help">{MOVE_COPY.help}</p>
+					<p class="from">{MOVE_COPY.from} <bdi>{path}</bdi></p>
+				</div>
+				<div class="field">
+					<span class="to" id="add-rule-to">{MOVE_COPY.to}</span>
+					<FolderPicker
+						picker={targets}
+						labelledBy="add-rule-to"
+						describedBy="move-rule-help"
+						explorer={(target) => void addWithRule('put', target)}
+					/>
+				</div>
+				{#if targets.selected}
+					<RuleFields bind:timing bind:checked />
+				{:else}
+					<MoreAbout text={`${MOVE_COPY.held} ${MOVE_COPY.kept}`} />
+				{/if}
+				{#if ruleError}
+					<Problem message={ruleError} />
+				{/if}
+			</div>
+		</Scroller>
+
+		<div class="dialog-actions rule-actions">
+			{#if unread === null}
+				<span class="step-back">
+					<Button tone="quiet" disabled={momentary(busy)} onclick={backToFolder}>
+						{MOVE_COPY.back}
+					</Button>
+				</span>
+			{/if}
+			<Button tone="secondary" disabled={momentary(busy)} onclick={() => void finish()}>
+				{MOVE_COPY.addWithout}
+			</Button>
+			{#if rules.targetOutside}
+				<Button
+					tone="secondary"
+					icon="create_new_folder"
+					disabled={momentary(busy)}
+					onclick={() => void addWithRule('addTargetAndPut', asked)}
+				>
+					{MOVE_COPY.addTarget}
+				</Button>
+			{/if}
+			<Hint
+				onlyWhy
+				heading={MOVE_COPY.addWith}
+				sentence={targets.selected || targets.loading ? '' : GREYED.noFolder}
+			>
+				<Button
+					tone="primary"
+					icon="add"
+					{busy}
+					disabled={busy || targets.loading || !targets.selected}
+					onclick={() => void addWithRule('put')}
+				>
+					{MOVE_COPY.addWith}
+				</Button>
+			</Hint>
+		</div>
+	</div>
+{/snippet}
+
+{#snippet folderStep()}
 	<!--
 		The picker IS the dialog, rather than a box inside a form: the thing you came here to do (point
 		at a folder) is the largest part of the screen, not the smallest part under a name field and
@@ -114,7 +280,7 @@
 						device
 						imports
 						whole
-						explorer={(path) => void addPath(path, true)}
+						explorer={(path) => void chose(path, true)}
 						labelledBy="picker-label"
 						describedBy={addError ? 'picker-help picker-error' : 'picker-help'}
 					/>
@@ -151,7 +317,7 @@
 				<Button
 					type="submit"
 					tone="primary"
-					icon="add"
+					icon={asksForRule ? undefined : 'add'}
 					disabled={library.busy || picker.loading || !picker.selected}
 				>
 					<span class="adds">{adds}</span>
@@ -159,7 +325,7 @@
 			</Hint>
 		</div>
 	</form>
-</Modal>
+{/snippet}
 
 <style>
 	/* The wall's act: one column, centred under the sentence above it, the way `Empty` stacks
@@ -212,6 +378,32 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
+	}
+
+	.to {
+		font: var(--text-label);
+		color: var(--sift-ink-2);
+	}
+
+	.from {
+		margin: 0;
+		font: var(--text-body-sm);
+		color: var(--sift-ink-2);
+		overflow-wrap: anywhere;
+	}
+
+	/* The way back on a line of its own, so the two answers stand side by side. */
+	.rule-actions {
+		flex-wrap: wrap;
+	}
+
+	.step-back {
+		flex-basis: 100%;
+	}
+
+	/* What stands at the end of a line is clear of the scrollbar. */
+	.rule-step :global(.rule-scroll) {
+		padding-inline-end: var(--space-3);
 	}
 
 	.field .help {

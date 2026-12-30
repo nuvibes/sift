@@ -30,7 +30,7 @@ afterEach(() => {
 
 function doubles(canAdd: boolean) {
 	inApp.on = canAdd;
-	const library = { busy: false, addRoot: vi.fn().mockResolvedValue(null) };
+	const library = { busy: false, roots: [], addRoot: vi.fn().mockResolvedValue(null) };
 	const grants = { canAdd, ensure: vi.fn().mockResolvedValue(undefined) };
 	const picker = {
 		open: vi.fn().mockResolvedValue(undefined),

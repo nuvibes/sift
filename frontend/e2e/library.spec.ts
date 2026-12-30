@@ -115,8 +115,18 @@ async function askToAdd(page: Page, path: string): Promise<Response> {
 		(response) =>
 			response.url().endsWith('/api/library/roots') && response.request().method() === 'POST'
 	);
-	await page.getByRole('button', { name: 'Add folder' }).click();
+	await pressAdd(page);
 	return await answered;
+}
+
+/** Add the folder the picker stands in, without a rule where the sheet offers one: it does once the
+ * library has a folder. */
+async function pressAdd(page: Page): Promise<void> {
+	const { roots } = (await (await page.request.get('/api/library/roots')).json()) as {
+		roots: unknown[];
+	};
+	await page.locator('form.add button[type="submit"]').click();
+	if (roots.length > 0) await page.getByRole('button', { name: 'Add without a rule' }).click();
 }
 
 /** Add a folder; the folder must exist before the screen opens. */
@@ -231,7 +241,7 @@ test('a folder is added by clicking, and there is nothing left to type a path in
 	await form.locator('ul.entries').getByRole('button', { name: folder, exact: true }).click();
 	const trail = form.getByRole('navigation', { name: 'Folder location' });
 	await expect(trail.locator('[aria-current="true"]')).toHaveText(folder);
-	await page.getByRole('button', { name: 'Add folder' }).click();
+	await pressAdd(page);
 
 	await reachRoot(page, folder);
 });

@@ -85,22 +85,13 @@ export class Library {
 		}
 	}
 
-	/** Point Sift at a folder. `scan` false adds the folder without reading it yet. */
+	/** Point Sift at a folder, read from now on. */
 	async addRoot(absPath: string): Promise<string | null> {
 		this.busy = true;
 		try {
 			const made = await api.post<Root>('/library/roots', { body: { abs_path: absPath } });
 			await this.load();
-			/* What the folder is called on disk, which is the only name it has. */
-			const called = absPath.split(/[\\/]/).filter(Boolean).pop() ?? absPath;
-			/* WHAT IS TRUE OF THE FIRST FOLDER ON A DEVICE NEVER MEASURED: nothing of it is
-			   read until the benchmark it queued has settled, so "Sift is reading" would promise
-			   work that is minutes away. */
-			const held = await heldFolder();
-			const named = this.named(made.id, called);
-			toasts.show(held ?? ['Sift is reading ', named], {
-				tone: 'success'
-			});
+			await this.#saysReading(made.id, absPath);
 			return null;
 		} catch (error) {
 			// Handed back rather than toasted: every refusal here is about the folder somebody just
@@ -109,6 +100,46 @@ export class Library {
 		} finally {
 			this.busy = false;
 		}
+	}
+
+	/** Point Sift at a folder without reading it yet, for what is set on it first: its id, or the
+	 * sentence that refused it. `readRoot` then reads it. */
+	async addRootUnread(absPath: string): Promise<{ id: string } | { refusal: string }> {
+		this.busy = true;
+		try {
+			const body = { abs_path: absPath, scan: false };
+			const made = await api.post<Root>('/library/roots', { body });
+			await this.load();
+			return { id: made.id };
+		} catch (error) {
+			return { refusal: refusalOf(error) };
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	/** Read a folder `addRootUnread` added. */
+	async readRoot(rootId: string, absPath: string): Promise<void> {
+		this.busy = true;
+		try {
+			await api.post(`/library/roots/${rootId}/rescan`);
+			await this.load();
+			await this.#saysReading(rootId, absPath);
+		} catch (error) {
+			toasts.show(messageOf(error), { tone: 'error', failure: error });
+		} finally {
+			this.busy = false;
+		}
+	}
+
+	async #saysReading(rootId: string, absPath: string): Promise<void> {
+		/* What the folder is called on disk, which is the only name it has. */
+		const called = absPath.split(/[\\/]/).filter(Boolean).pop() ?? absPath;
+		/* WHAT IS TRUE OF THE FIRST FOLDER ON A DEVICE NEVER MEASURED: nothing of it is
+		   read until the benchmark it queued has settled, so "Sift is reading" would promise
+		   work that is minutes away. */
+		const held = await heldFolder();
+		toasts.show(held ?? ['Sift is reading ', this.named(rootId, called)], { tone: 'success' });
 	}
 
 	/** Tell Sift where a library folder is now, after it was moved or renamed outside Sift. */

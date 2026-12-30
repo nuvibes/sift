@@ -26,6 +26,8 @@ export const MOVE_COPY = {
 	next: 'Next',
 	back: 'Back to the original folder',
 	save: 'Save',
+	addWithout: 'Add without a rule',
+	addWith: 'Add with this rule',
 	addTarget: 'Add as a library folder',
 	when: 'When',
 	timings: [
