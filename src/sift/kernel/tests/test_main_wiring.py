@@ -1336,10 +1336,12 @@ def test_asking_for_debug_gets_the_whole_technical_detail(
 
 
 class _Database:
-    """The two things the pool configuration asks the database."""
+    """What the pool's configuration asks the database."""
 
     def __init__(self, *, resizes: bool) -> None:
         self.resizes = resizes
+        # Beside it a stop writes down what was in hand.
+        self.path = Path(os.environ["SIFT_DATA_DIR"]) / "sift.sqlite3"
         self.readers = 12
         self.asked: list[int] = []
         # A sound library: the ledger starts.
