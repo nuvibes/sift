@@ -90,14 +90,19 @@ def _of(file: str, user: str, bits: str) -> str:
 
 # Whether a file under the folder left is shared with the guest by something of its own: asked only
 # of a guest the folder gone to is not shared with, and stopped at the first such file.
-_A_FILE_SHARED = splice(
-    """EXISTS (SELECT 1 FROM asset_locations fl
-         WHERE CASE WHEN a.folder_id IS NULL THEN fl.root_id = a.root_id
-                    ELSE fl.folder_id IN (SELECT d.folder_id FROM folder_ancestry d
-                                           WHERE d.ancestor_id = a.folder_id) END
-           AND (COALESCE({{LOGICAL_BITS}}, 0) & 1 OR COALESCE({{ITEM_BITS}}, 0) & 1))""",
+_SHARED_OF_ITS_OWN = splice(
+    "(COALESCE({{LOGICAL_BITS}}, 0) & 1 OR COALESCE({{ITEM_BITS}}, 0) & 1)",
     LOGICAL_BITS=_of("fl.asset_id", "a.user_id", LOGICAL_BITS),
     ITEM_BITS=_of("fl.asset_id", "a.user_id", ITEM_BITS),
+)
+# Two reads, each by its own index: the copies of a library folder left, or those under a folder.
+_A_FILE_SHARED = splice(
+    """((a.folder_id IS NULL AND EXISTS (SELECT 1 FROM asset_locations fl
+          WHERE fl.root_id = a.root_id AND {{SHARED}}))
+     OR (a.folder_id IS NOT NULL AND EXISTS (SELECT 1 FROM asset_locations fl
+          WHERE fl.folder_id IN (SELECT d.folder_id FROM folder_ancestry d
+                                  WHERE d.ancestor_id = a.folder_id) AND {{SHARED}})))""",
+    SHARED=_SHARED_OF_ITS_OWN,
 )
 
 # The places come in pairs: a folder left, then the one gone to.
