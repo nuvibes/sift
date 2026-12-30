@@ -54,6 +54,9 @@ _FOLD_FIRST_PAGE = 500
 _FOLD_MOST_PAGE = 5000
 _FOLD_LEAST_PAGE = 50
 
+#: The build of a new term, by its task's name, for whoever must wait for it.
+BUILD_TASK = "backlog.build"
+
 #: The most marked files a read evaluates itself. A read further behind than this (a scan that
 #: touched the library) answers "not kept" and leaves the marks to the paced fold: a press then
 #: starts a run that weighs itself rather than paying for the whole library's marks.
@@ -651,7 +654,7 @@ class StoredCounts:
         if not new:
             return bits
         # In the background: the asker walks this once rather than wait for the library.
-        task = asyncio.create_task(self._build(new, bits))
+        task = asyncio.create_task(self._build(new, bits), name=BUILD_TASK)
         self._builds.add(task)
         task.add_done_callback(self._builds.discard)
         return None

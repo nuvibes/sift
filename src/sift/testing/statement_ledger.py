@@ -32,6 +32,7 @@ from sift.kernel import workbench
 from sift.kernel.access import Repository, visibility_refill
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
+from sift.kernel.content.backlog import BUILD_TASK
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_base import DATABASE_FILENAME
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
@@ -573,7 +574,7 @@ def walk(
                     }
                     answer = client.request(ask.method, ask.path, json=ask.body, headers=headers)
                     statuses[f"{ask.who} {ask.label}"] = answer.status_code
-                    client.portal.call(_pages_done)
+                    client.portal.call(_behind_done)
                 client.portal.call(_a_job_step, app)
             asyncio.run(_ask_the_probe(where, lib))
         seen = _tallied(heard.by_request)
@@ -606,16 +607,32 @@ async def _counted_behind_start(app: Any) -> None:
         await writer.execute_fetchall(_SCHEMA_READ)
 
 
-#: The work a request leaves running behind its answer: the pages a press left owed, a survey
-#: the board stopped waiting for, and the asking for the pass that tells guests what was added.
-_BEHIND_ANSWER = frozenset({visibility_refill.PAGES_TASK, workbench.SURVEY_TASK, ASKING_TASK})
+#: Work waited for whoever started it, since a request may join what the start began.
+_BEHIND_ANSWER = frozenset(
+    {visibility_refill.PAGES_TASK, workbench.SURVEY_TASK, ASKING_TASK, BUILD_TASK}
+)
+#: How long a request's work behind its answer may take before the walk fails and names it.
+BEHIND_SECONDS = 300.0
 
 
-async def _pages_done() -> None:
-    """Wait for the work a request left running, so the next request never races it and each
-    statement is counted for the request that started it."""
-    while behind := [t for t in asyncio.all_tasks() if t.get_name() in _BEHIND_ANSWER]:
-        await asyncio.gather(*behind, return_exceptions=True)
+def _is_behind(task: asyncio.Task[Any]) -> bool:
+    """Whether a walked request left this running. A task keeps the context it was started in, so
+    the request's label is on it with no name to know; what the start began runs on for good."""
+    if task is asyncio.current_task():
+        return False
+    label = task.get_context().get(_DURING)
+    return label not in (None, BOOT) or task.get_name() in _BEHIND_ANSWER
+
+
+async def _behind_done() -> None:
+    """Wait for the work a request left running, so the next request never races it, the walk's
+    end never cuts it, and each statement is counted for the request that started it."""
+    ends = time.monotonic() + BEHIND_SECONDS
+    while behind := [task for task in asyncio.all_tasks() if _is_behind(task)]:
+        await asyncio.wait(behind, timeout=max(0.0, ends - time.monotonic()))
+        if time.monotonic() >= ends:
+            running = sorted(f"{t.get_name()} ({t.get_coro()!r})" for t in behind if not t.done())
+            raise AssertionError(f"still running behind an answer: {', '.join(running)}")
 
 
 #: The label of the walk's job step: the pool never runs, so its writes are priced here.

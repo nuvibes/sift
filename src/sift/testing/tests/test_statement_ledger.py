@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -12,6 +13,7 @@ import pytest
 from sift.kernel.access import Repository
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
+from sift.kernel.content.backlog import BUILD_TASK
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_judged import statement_name
 from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
@@ -193,6 +195,44 @@ def test_a_walks_statements_are_planned_on_one_connection(
 @pytest.fixture(scope="module")
 def walked(tmp_path_factory: pytest.TempPathFactory) -> ledger.Walk:
     return ledger.walk(300, directory=tmp_path_factory.mktemp("walked"))
+
+
+def _left_running(during: str | None) -> asyncio.Task[None]:
+    async def work() -> None:
+        await asyncio.sleep(0.05)
+
+    token = ledger._DURING.set(during)
+    try:
+        # As a request starts it: with no name.
+        return asyncio.create_task(work())
+    finally:
+        ledger._DURING.reset(token)
+
+
+async def test_the_walk_waits_for_whatever_a_request_left_running() -> None:
+    """Named or not, by the request it was started for; what the start began runs on for good."""
+    by_a_request, by_the_start = _left_running("admin GET /x"), _left_running(ledger.BOOT)
+    joined = _left_running(None)
+    assert not ledger._is_behind(joined)
+    joined.set_name(BUILD_TASK)
+    assert [ledger._is_behind(one) for one in (by_a_request, by_the_start, joined)] == [
+        True,
+        False,
+        True,
+    ]
+    await ledger._behind_done()
+    assert by_a_request.done() and joined.done()
+    await by_the_start
+
+
+async def test_work_that_never_ends_behind_an_answer_fails_the_walk_by_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(ledger, "BEHIND_SECONDS", 0.0)
+    left = _left_running("admin GET /x")
+    with pytest.raises(AssertionError, match=f"{left.get_name()} .*work"):
+        await ledger._behind_done()
+    await left
 
 
 def test_a_running_steps_own_writes_are_priced(walked: ledger.Walk) -> None:
