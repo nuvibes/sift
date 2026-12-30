@@ -2,6 +2,7 @@
 	/* You, and the things you can do about being you: change your name, change the password, set
 	 * the PIN, and sign out. */
 	import { faultOr } from '$lib/api/fault';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import { onMount } from 'svelte';
 	import {
 		Button,
@@ -138,7 +139,10 @@
 				// The policy sentence is written for the person to act on, so it is shown as-is.
 				newError = error.detail ?? "That password doesn't meet the requirements.";
 			} else {
-				toasts.show("The password couldn't be changed", { tone: 'error', failure: error });
+				toasts.show(saveProblem(error, "The password couldn't be changed"), {
+					tone: 'error',
+					failure: error
+				});
 			}
 		} finally {
 			busy = false;

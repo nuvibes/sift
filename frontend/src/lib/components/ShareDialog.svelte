@@ -14,6 +14,7 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import SharingHelp from '$lib/components/SharingHelp.svelte';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import { loadCounts } from '$lib/entity/related.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
@@ -383,7 +384,10 @@
 			libraryChanges.changed();
 			rang = libraryChanges.generation;
 		} catch (error) {
-			toasts.show("Sift couldn't unhide what you chose", { tone: 'error', failure: error });
+			toasts.show(saveProblem(error, "Sift couldn't unhide what you chose"), {
+				tone: 'error',
+				failure: error
+			});
 		} finally {
 			unhiding = null;
 		}
@@ -426,7 +430,10 @@
 			toasts.show(said, { tone: 'success' });
 			onapplied?.();
 		} catch (error) {
-			toasts.show("The sharing change couldn't be saved", { tone: 'error', failure: error });
+			toasts.show(saveProblem(error, "The sharing change couldn't be saved"), {
+				tone: 'error',
+				failure: error
+			});
 		} finally {
 			saving = false;
 		}

@@ -18,6 +18,7 @@
 	} from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import LetterIndex from '$lib/components/entity/LetterIndex.svelte';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import { firstOfLetter, isNameOrder } from '$lib/entity/first-of-letter';
 	import { dropTarget } from '$lib/components/common/drag-assign.svelte';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
@@ -94,7 +95,10 @@
 			// search's to decide; this only says what happened.
 			if (await typedSearch.run(typed)) aliasTarget = null;
 		} catch (error) {
-			toasts.show("That search couldn't be run", { tone: 'error', failure: error });
+			toasts.show(saveProblem(error, "That search couldn't be run"), {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 
@@ -210,7 +214,10 @@
 			const at = await firstOfLetter('/people', narrowedBy, lettered, letter);
 			paging.goTo(at ?? people.total - 1, people.total);
 		} catch (error) {
-			toasts.show("The people couldn't be loaded", { tone: 'error', failure: error });
+			toasts.show(saveProblem(error, "The people couldn't be loaded"), {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 
@@ -270,7 +277,7 @@
 			const message =
 				error instanceof ApiError && error.status === 409
 					? `${person.name} already has that name.`
-					: "That name couldn't be added.";
+					: saveProblem(error, "That name couldn't be added.");
 			toasts.show(message, { tone: 'error', failure: error });
 		}
 	}
@@ -288,7 +295,10 @@
 			);
 			announceSkipped(done);
 		} catch (error) {
-			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });
+			toasts.show(saveProblem(error, "Those files couldn't be added"), {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 
@@ -297,7 +307,10 @@
 		try {
 			await people.setFavorite(person.id, favorite);
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show(saveProblem(error, "Your favorite couldn't be saved"), {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 
@@ -305,7 +318,10 @@
 		try {
 			await people.setRating(person.id, rating);
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show(saveProblem(error, "Your rating couldn't be saved"), {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 

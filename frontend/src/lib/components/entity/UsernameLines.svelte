@@ -30,6 +30,7 @@
 	 * links a stash-box writes are the record's Links, not usernames.
 	 */
 	import { faultOr } from '$lib/api/fault';
+	import { saveProblem } from '$lib/entity/records.svelte';
 	import { goto } from '$app/navigation';
 	import { ApiError } from '$lib/api/client';
 	import {
@@ -252,7 +253,10 @@
 				{ tone: 'success' }
 			);
 		} catch (error) {
-			toasts.show("That username couldn't be assigned", { tone: 'error', failure: error });
+			toasts.show(saveProblem(error, "That username couldn't be assigned"), {
+				tone: 'error',
+				failure: error
+			});
 		} finally {
 			choosing = false;
 		}
@@ -275,7 +279,7 @@
 			);
 			onchanged?.();
 		} catch (error) {
-			toasts.show("That username couldn't be removed from the person", {
+			toasts.show(saveProblem(error, "That username couldn't be removed from the person"), {
 				tone: 'error',
 				failure: error
 			});

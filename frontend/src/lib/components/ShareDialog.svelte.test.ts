@@ -16,6 +16,8 @@ import { reactiveProps } from '$lib/design/testing.svelte';
 import ShareDialog from './ShareDialog.svelte';
 import type { Grant, ShareableUser, ShareTarget } from '$lib/library/sharing';
 import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
+import { ApiError } from '$lib/api/client';
+import { toasts } from '$lib/shell/toasts.svelte';
 
 const mocks = vi.hoisted(() => ({
 	fetchUsers: vi.fn(),
@@ -585,6 +587,19 @@ describe('pressing the controls', () => {
 
 		expect(mocks.put).toHaveBeenCalledTimes(1);
 		expect(mocks.put).toHaveBeenCalledWith(TARGET, 'u2', 'shared', []);
+	});
+
+	it("says the server's own sentence where a change is refused with one", async () => {
+		const why = 'That guest was deleted while this was open.';
+		vi.mocked(toasts.show).mockClear();
+		mocks.put.mockRejectedValueOnce(new ApiError(409, why, why, undefined, false, true));
+		await open([ADMIN, GUEST], [[]]);
+		await choose('Shared');
+		await press('Apply');
+
+		await vi.waitFor(() =>
+			expect(vi.mocked(toasts.show).mock.calls.map(([one]) => one)).toEqual([why])
+		);
 	});
 
 	it('applies it to every one of them when it is open on several', async () => {

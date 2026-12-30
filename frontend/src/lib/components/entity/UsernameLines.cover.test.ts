@@ -198,6 +198,16 @@ describe('who it belongs to', () => {
 		expect(onchanged).not.toHaveBeenCalled();
 	});
 
+	it("says the server's own sentence where a join or a removal is refused with one", async () => {
+		const why = 'That username was merged while this page was open.';
+		const refused = new ApiError(409, why, why, undefined, false, true);
+		writes.attach.mockRejectedValue(refused);
+		writes.detach.mockRejectedValue(refused);
+		await open({ person_id: 'p-2', person_name: 'Orla Tennant' });
+		button('Remove from Orla Tennant').click();
+		await eventually(() => expect(said()).toEqual([why]));
+	});
+
 	it('stays with the person when it could not be taken off them', async () => {
 		writes.detach.mockRejectedValue(new Error('down'));
 		await open({ person_id: 'p-2', person_name: 'Orla Tennant' });

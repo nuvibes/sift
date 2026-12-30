@@ -173,6 +173,15 @@ describe('changing the password', () => {
 		);
 	});
 
+	it("says the server's own sentence where the refusal has one", async () => {
+		const why = 'Too many tries. Wait a minute, then try again.';
+		mocks.post.mockRejectedValue(new ApiError(429, why, why, undefined, false, true));
+		fill('old words', 'new long words', 'new long words');
+		await save(AT);
+
+		expect(mocks.show.mock.calls.map(([one]) => one)).toEqual([why]);
+	});
+
 	it('tells an admin what it does to the other devices', () => {
 		expect(group(AT).textContent).toContain(PASSWORD.ledeAdmin);
 	});

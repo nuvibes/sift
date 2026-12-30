@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import Wall from './+page.svelte';
 import { goto } from '$app/navigation';
+import { ApiError } from '$lib/api/client';
+import { toasts } from '$lib/shell/toasts.svelte';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { PeopleSearch, people, type Person } from '$lib/people/people.svelte';
 
@@ -123,6 +125,19 @@ describe('the words a People wall is searched by', () => {
 
 		expect([drawn('jane'), drawn('janedoe'), drawn('ada')]).toEqual([true, true, false]);
 		expect((host.querySelector('input') as HTMLInputElement).value).toBe('jane');
+	});
+
+	it("says the server's own sentence where it refuses the search", async () => {
+		const why = 'That search is too long. Shorten the search, then try again.';
+		const show = vi.spyOn(toasts, 'show').mockReturnValue(0);
+		const refused = Object.assign(new ApiError(422, why), { said: true, message: why });
+		const search = vi.spyOn(people, 'matchingAnywhere').mockRejectedValue(refused);
+		wallAt('/people?q=jane');
+		await settle();
+
+		expect(show.mock.calls.map(([one]) => one)).toEqual([why]);
+		search.mockRestore();
+		show.mockRestore();
 	});
 
 	it('writes what is typed into the address, which is what Back and the chip read', async () => {
