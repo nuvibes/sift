@@ -4139,6 +4139,14 @@
     "80000": 0
    }
   },
+  "select:saved_searches#c7839802": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/search/saved: before, the walk did not"
+  },
   "select:scan_archives#0b97998d@pass": {
    "stage": "db.read",
    "steps": {
@@ -4193,6 +4201,14 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:search_history#cab6c3a6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "first asked by GET /api/search/suggest: before, the walk did not"
   },
   "select:search_unindexed#6a045176": {
    "stage": "db.write",
@@ -6652,6 +6668,14 @@
    },
    "why": "The same read as with:json_each#b59268b2 on the record (9,056 and 8,656 steps there, 9,072 and 8,688 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the covers of the people a History page names"
   },
+  "with:json_each#2e9d3e89": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 10368,
+    "80000": 10128
+   },
+   "why": "first asked by GET /api/search/suggest sites:: before, the walk did not"
+  },
   "with:json_each#3179b1ab": {
    "stage": "db.read",
    "steps": {
@@ -6913,6 +6937,14 @@
    "why": "the folder tree's marks, every folder as before: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 10% more steps for 127,712 before",
    "per": "library"
   },
+  "with:json_each#647b5359": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 15072,
+    "80000": 16112
+   },
+   "why": "first asked by GET /api/search/suggest tags: typed: before, the walk did not"
+  },
   "with:json_each#6571f71e": {
    "stage": "db.read",
    "steps": {
@@ -6977,6 +7009,14 @@
    },
    "why": "the Photo Sets column searched by name under one person: a Photo Set being deleted is left out; that person's files, each with the Photo Sets it sits in",
    "per": "person"
+  },
+  "with:json_each#71653481": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 10128,
+    "80000": 10096
+   },
+   "why": "first asked by GET /api/search/suggest songs:: before, the walk did not"
   },
   "with:json_each#72087b6c": {
    "stage": "db.read",
@@ -7095,6 +7135,14 @@
    },
    "why": "the Photo Sets wall by largest: a Photo Set being deleted is left out, about 9 steps a set"
   },
+  "with:json_each#92f18e39": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 8048,
+    "80000": 8112
+   },
+   "why": "first asked by GET /api/search/suggest photo_sets:: before, the walk did not"
+  },
   "with:json_each#93a95706": {
    "stage": "db.read",
    "steps": {
@@ -7123,6 +7171,14 @@
    },
    "why": "the People column searched by name under one kind of file: a person, Site, network or song being merged away is left out of the column; every person's row for the kinds asked is read and its name tested, so it grows with the people, not with the files; whether anything is being merged is asked once a statement",
    "per": "library"
+  },
+  "with:json_each#9da99bd8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2688,
+    "80000": 2688
+   },
+   "why": "first asked by GET /api/search/names-now site: before, the walk did not"
   },
   "with:json_each#a1d2e61a": {
    "stage": "db.read",

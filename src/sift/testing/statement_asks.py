@@ -12,6 +12,7 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Mapping
 from pathlib import Path
+from urllib.parse import quote
 
 from sift.testing.fixture_library import FixtureLibrary
 
@@ -40,6 +41,7 @@ VALUES (?, ?, 'asset', 'Fixture search', 'media:video', 0)
 
 _PAGE = "limit=50&offset=0"
 
+_EVERY_PERSON = "reads every person for one page's answer"
 _PLACES_ABOVE = "SQLite reads every folder to find the few above one"
 
 #: Reads the walk would fail on growth or on a table read end to end, each with what it costs. A
@@ -48,6 +50,16 @@ _PLACES_ABOVE = "SQLite reads every folder to find the few above one"
 OWED: Mapping[str, str] = {
     "admin GET /api/sharing/sources folder": _PLACES_ABOVE,
     "admin GET /api/sharing/sources item": _PLACES_ABOVE,
+    **{
+        f"{who} GET {label}": why
+        for who in ("admin", "guest")
+        for label, why in (
+            ("/api/search/named", _EVERY_PERSON),
+            ("/api/search/suggest person", _EVERY_PERSON),
+            ("/api/search/suggest tag", _EVERY_PERSON),
+            ("/api/search/suggest people: typed", _EVERY_PERSON),
+        )
+    },
 }
 
 
@@ -135,8 +147,48 @@ def sharing(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
     return found
 
 
+def search(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
+    """The search box: saved searches, what it suggests for a word and for each field, and the
+    names of what a search already holds."""
+    asked = {
+        "GET /api/search/saved": "/api/search/saved",
+        "GET /api/search/suggest": "/api/search/suggest?q=",
+        "GET /api/search/suggest person": f"/api/search/suggest?q={names['person'][:4]}",
+        "GET /api/search/suggest tag": f"/api/search/suggest?q={names['tag'][:3]}",
+        "GET /api/search/named": "/api/search/named?q="
+        + "{}{}%22 {}{}%22".format(
+            quote('people:"'), names["person"], quote('tags:"'), names["tag"]
+        ),
+        "GET /api/search/parse": "/api/search/parse?q=" + quote("media:video fav:yes word"),
+    }
+    for field, typed in (
+        ("people", names["person"][:4]),
+        ("tags", names["tag"][:3]),
+        ("in", names["folder"][:4]),
+        ("sites", ""),
+        ("collections", ""),
+        ("photo_sets", ""),
+        ("songs", ""),
+        ("username", ""),
+        ("media", ""),
+    ):
+        asked[f"GET /api/search/suggest {field}:"] = (
+            f"/api/search/suggest?q={field}:&field={field}&prefix="
+        )
+        if typed:
+            asked[f"GET /api/search/suggest {field}: typed"] = (
+                f"/api/search/suggest?q=x&field={field}&prefix={typed}"
+            )
+    for kind, one in _things(lib).items():
+        if kind not in ("root", "folder", "item"):
+            asked[f"GET /api/search/names-now {kind}"] = (
+                f"/api/search/names-now?kind={kind}&id={one}"
+            )
+    return [(who, label, path) for who in ("admin", "guest") for label, path in asked.items()]
+
+
 #: The areas asked with the screens, before the presses.
-AREAS = (sharing,)
+AREAS = (sharing, search)
 
 
 def reads(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
