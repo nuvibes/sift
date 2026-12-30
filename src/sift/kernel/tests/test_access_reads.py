@@ -611,16 +611,17 @@ async def test_a_guest_is_never_told_what_a_folder_holds(
     assert await access.folder_contents(actors.guest, folder) is None
 
 
-async def test_a_guest_is_never_told_how_many_files_a_folder_holds(
+async def test_a_guest_is_told_only_how_many_files_of_a_folder_they_may_see(
     access: Repository, actors: Actors, world: World
 ) -> None:
-    """A guest is offered no count, since a scoped one understates a move and a physical one leaks:
-    None, not zero."""
+    """Never how many it holds: one restricted from them is not in the number."""
     await access.grant(ObjectType.FOLDER, world.leaf, actors.guest.id, Effect.SHARE)
+    await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.RESTRICT)
 
     folder = await access.get_folder(actors.guest, world.leaf)
     assert folder is not None
-    assert await access.folder_file_count(actors.guest, folder) is None
+    assert await access.folder_file_count(actors.guest, folder) == 1
+    assert await access.folder_file_count(actors.admin, folder) == 2
 
 
 # --- a non-id is never a wildcard

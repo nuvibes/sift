@@ -5690,7 +5690,7 @@ export interface paths {
         };
         /**
          * Get Folder
-         * @description One folder, and (for an admin) how many files a move would carry. Also serves the deep link.
+         * @description One folder, and how many files you may see in it. Also serves the deep link.
          */
         get: operations["get_folder_api_library_folders__folder_id__get"];
         put?: never;
@@ -16668,11 +16668,11 @@ export interface components {
         };
         /**
          * FolderDetail
-         * @description One folder, and what moving it would do; `file_count` is None for a non-admin.
+         * @description One folder, and how many files the viewer may see in it and everything under it.
          */
         FolderDetail: {
             /** File Count */
-            file_count: number | null;
+            file_count: number;
             /** Id */
             id: string;
             /** Name */

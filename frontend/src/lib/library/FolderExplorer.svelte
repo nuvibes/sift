@@ -235,8 +235,10 @@
 		void loadFacts(parent, sort === 'newest' || sort === 'oldest');
 	});
 
-	/* The newest file under each folder walks its files, so only an order by time asks for it. */
+	/* The newest file under each folder walks its files, so only an order by time asks for it. The
+	 * facts are an admin's: a guest's folders stay by name. */
 	async function loadFacts(parent: string | null, newest: boolean): Promise<void> {
+		if (!session.isAdmin) return;
 		try {
 			const said = await api.get<components['schemas']['FoldersFacts']>('/library/folders/facts', {
 				query: { ...(parent === null ? {} : { parent }), ...(newest ? { newest } : {}) }
@@ -247,7 +249,7 @@
 			for (const one of said.folders) next.set(one.id, one);
 			ordering = next;
 		} catch {
-			// A guest, or a library that could not be read. Left empty, which sorts by name.
+			// A library that could not be read. Left empty, which sorts by name.
 		}
 	}
 
@@ -353,29 +355,43 @@
 	export const groundMarks = () =>
 		current && session.isAdmin ? folderMarks(current, () => void load()) : undefined;
 
-	/** The one request behind both the panel and the hover tally, filling the tally cache on the way,
-	 *  so the two never disagree and nothing is asked twice. */
-	async function propertiesOf(folder: Folder): Promise<components['schemas']['FolderProperties']> {
+	/** The one request behind the panel, an admin's hover tally and the delete's warning, filling the
+	 *  tally cache on the way, so they never disagree. An admin's alone: the panel says what it can
+	 *  without it. `copies` reads every copy on disk. */
+	async function propertiesOf(
+		folder: Folder,
+		copies = false
+	): Promise<components['schemas']['FolderProperties']> {
+		if (!session.isAdmin) throw new Error('admins only');
 		const said = await api.get<components['schemas']['FolderProperties']>(
-			`/library/folders/${encodeURIComponent(folder.id)}/properties`
+			`/library/folders/${encodeURIComponent(folder.id)}/properties`,
+			copies ? { query: { copies } } : undefined
 		);
 		tallies.set(folder.id, said);
 		talliesAsked.add(folder.id);
 		return said;
 	}
 
-	/* WHAT IS UNDER A FOLDER, ON THE WAY PAST: the status-bar count, from the properties route,
-	 * asked once per folder when a pointer first crosses it, never up front. */
-	const tallies = new SvelteMap<string, components['schemas']['FolderProperties'] | null>();
+	/* WHAT IS UNDER A FOLDER, ON THE WAY PAST, asked once per folder when a pointer first crosses it,
+	 * never up front: an admin's from the properties, a guest's the count of the files they may see. */
+	type Tally = Pick<components['schemas']['FolderProperties'], 'file_count'> &
+		Partial<Pick<components['schemas']['FolderProperties'], 'size_bytes' | 'folder_count'>>;
+	const tallies = new SvelteMap<string, Tally | null>();
 	const talliesAsked = new Set<string>();
 
 	async function tallyFor(folder: Folder): Promise<void> {
 		if (talliesAsked.has(folder.id)) return;
 		talliesAsked.add(folder.id);
 		try {
-			await propertiesOf(folder);
+			if (session.isAdmin) await propertiesOf(folder);
+			else {
+				const { file_count } = await api.get<components['schemas']['FolderDetail']>(
+					`/library/folders/${encodeURIComponent(folder.id)}`
+				);
+				tallies.set(folder.id, { file_count });
+			}
 		} catch {
-			// A guest, or a folder whose disk has gone: said, rather than "Reading..." for ever.
+			// A folder whose disk has gone: said, rather than "Reading..." for ever.
 			tallies.set(folder.id, null);
 		}
 	}
@@ -502,10 +518,7 @@
 		deletingCount = null;
 		deleteOpen = true;
 		try {
-			const said = await api.get<components['schemas']['FolderProperties']>(
-				`/library/folders/${encodeURIComponent(folder.id)}/properties`,
-				{ query: { copies: true } }
-			);
+			const said = await propertiesOf(folder, true);
 			// Still the folder being asked about, or a slow answer would land under another name.
 			if (deleting?.id === folder.id) deletingCount = said;
 		} catch {
@@ -614,33 +627,31 @@
 							{under.file_count.toLocaleString()}
 						</span>
 						<!-- And the room they take, as Properties writes it, in the file-size filter's glyph. -->
-						<span class="tally">
-							<Icon name="hard_disk" size={14} />
-							{facts.size(under.size_bytes) ?? facts.size(0)}
-						</span>
-						<span class="tally">
-							<Icon name="folder" size={14} />
-							{under.folder_count.toLocaleString()}
-						</span>
+						{#if under.size_bytes !== undefined}
+							<span class="tally">
+								<Icon name="hard_disk" size={14} />
+								{facts.size(under.size_bytes) ?? facts.size(0)}
+							</span>
+						{/if}
+						{#if under.folder_count !== undefined}
+							<span class="tally">
+								<Icon name="folder" size={14} />
+								{under.folder_count.toLocaleString()}
+							</span>
+						{/if}
 					{/if}
 				{/snippet}
 				<ContextMenu triggerClass="menu-wrap" label={folder.name}>
-					<!--
-						HOW MUCH IS IN IT, on the way past: two figures and their glyphs, a label.
-					-->
-					{#if session.isAdmin}
-						<Tooltip
-							label=""
-							detail={howMuch}
-							stretch={view === 'thumbs'}
-							shrinks
-							placement={view === 'thumbs' ? 'top' : 'right'}
-						>
-							{@render folderRow(folder)}
-						</Tooltip>
-					{:else}
+					<!-- HOW MUCH IS IN IT, on the way past: figures and their glyphs, a label. -->
+					<Tooltip
+						label=""
+						detail={howMuch}
+						stretch={view === 'thumbs'}
+						shrinks
+						placement={view === 'thumbs' ? 'top' : 'right'}
+					>
 						{@render folderRow(folder)}
-					{/if}
+					</Tooltip>
 
 					{#snippet items()}{@render folderMenu(folder)}{/snippet}
 				</ContextMenu>
@@ -698,7 +709,7 @@
 	{/each}
 {/snippet}
 
-<!-- The row itself, written once and rendered with or without the label around it. -->
+<!-- The row itself, inside the label. -->
 {#snippet folderRow(folder: Folder)}
 	<Pressable
 		class={shape}

@@ -123,6 +123,39 @@ async def test_a_guests_share_and_a_hidden_folder_keep_the_count_true(
     await _agrees(temp_db, access, replace(actors.admin, show_hidden=True), world)
 
 
+async def test_a_guests_count_of_a_folder_is_their_own_walls_total(
+    temp_db: Database, world: World, actors: Actors, access: Repository
+) -> None:
+    """A subfolder restricted from them, a file a second share gives them too, and that file
+    hidden: the count is what choosing the folder shows them, Hidden locked and open."""
+    guest = actors.guest
+    await plain_files(temp_db, world.top, 3)
+    await _copy(temp_db, world.loose, world.root, world.mid, "top/mid/loose.mp4")
+
+    async def told(viewer: Viewer, folder_id: str) -> int:
+        folder = await access.get_folder(viewer, folder_id)
+        assert folder is not None
+        count = await access.folder_file_count(viewer, folder)
+        assert count == await _wall(access, viewer, [folder_id])
+        return count
+
+    await access.grant(ObjectType.FOLDER, world.top, guest.id, Effect.SHARE)
+    assert await told(guest, world.top) == 6
+    await access.grant(ObjectType.FOLDER, world.leaf, guest.id, Effect.RESTRICT)
+    assert await told(guest, world.top) == 4
+    assert await access.get_folder(guest, world.leaf) is None
+
+    await access.grant(ObjectType.ITEM, world.loose, guest.id, Effect.SHARE)
+    assert await told(guest, world.top) == 4
+
+    await hide(temp_db, "asset", world.loose, guest.id)
+    assert await told(guest, world.top) == 3
+    assert await told(guest, world.mid) == 0
+    assert await told(replace(guest, show_hidden=True), world.top) == 4
+    assert await told(actors.admin, world.top) == 6
+    await _agrees(temp_db, access, guest, world)
+
+
 async def test_a_name_of_several_folders_counts_what_choosing_them_counts(
     temp_db: Database, world: World, actors: Actors, access: Repository
 ) -> None:
@@ -236,21 +269,25 @@ async def test_what_a_folder_holds_costs_the_same_however_many_files_are_in_it(
     top = await access.get_folder(actors.admin, world.top)
     assert top is not None
 
-    async def steps() -> tuple[int, int]:
+    await access.grant(ObjectType.FOLDER, world.top, actors.guest.id, Effect.SHARE)
+
+    async def steps() -> tuple[int, int, int, int]:
         counted = Counted(temp_db.path)
         try:
             reads = FolderReads(cast(Any, counted), cast(Any, None))
             contents = await reads.folder_contents(actors.admin, top)
             assert contents is not None
-            return contents.files, counted.steps
+            an_admins = counted.steps
+            told = await reads.folder_file_count(actors.guest, top)
+            return contents.files, an_admins, told, counted.steps - an_admins
         finally:
             counted.connection.close()
 
-    before, small = await steps()
+    before, small, told_before, small_guests = await steps()
     await plain_files(temp_db, world.leaf, 400)
-    after, large = await steps()
-    assert after == before + 400
-    assert large == small
+    after, large, told_after, large_guests = await steps()
+    assert (after, told_after) == (before + 400, told_before + 400)
+    assert (large, large_guests) == (small, small_guests)
 
 
 def test_a_copy_marked_missing_or_present_fires_no_count_trigger() -> None:

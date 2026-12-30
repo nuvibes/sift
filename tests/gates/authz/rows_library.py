@@ -84,7 +84,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ),
     # These count what a folder physically holds, not what the caller may open.
     ("GET", "/api/library/folders/facts"): Case(Policy.ADMIN),
-    # Disk facts and physical counts, the line `FolderDetail`'s file count draws.
+    # Disk facts and physical counts: an admin's alone.
     ("GET", "/api/library/folders/{folder_id}/properties"): Case(
         Policy.ADMIN, params={"folder_id": A_FOLDER}
     ),

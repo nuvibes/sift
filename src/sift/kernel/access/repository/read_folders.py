@@ -218,19 +218,15 @@ class FolderReads(RepositoryCore):
             found += await self._folders(viewer, places=wanted[start : start + MAX_PAGE_SIZE])
         return found
 
-    async def folder_file_count(self, viewer: Viewer, folder: Folder) -> int | None:
-        """How many files sit in a folder and everything under it, each once, as its wall counts
-        them: the number shown before a move. A `Folder`, so only one already given to the viewer. None for a guest: the
-        physical count would leak what is restricted from them."""
-        if not viewer.is_admin:
-            return None
-
+    async def folder_file_count(self, viewer: Viewer, folder: Folder) -> int:
+        """How many files this viewer may see in a folder and everything under it, each once, as
+        its wall counts them. A `Folder`, so only one already given to the viewer."""
         row = await self._db.fetch_one(
             _COUNT_FILES_UNDER,
             {
                 "folder_id": folder.id,
                 "reveal": self._reveal_existence(viewer),
-                # Leaves out what THIS admin has hidden, so it matches their own grid.
+                # Leaves out what THIS viewer has hidden, so it matches their own grid.
                 "viewer": viewer.id,
             },
         )
@@ -241,7 +237,7 @@ class FolderReads(RepositoryCore):
     ) -> FolderContents | None:
         """What is under a folder: how many files, how many bytes, how many folders. None for a guest.
         The same kept count `folder_file_count` reads, so a move and the properties panel agree;
-        guests are refused for the reason given there. `copies` walks the folder's copies too."""
+        a guest is told that count alone. `copies` walks the folder's copies too."""
         if not viewer.is_admin:
             return None
 

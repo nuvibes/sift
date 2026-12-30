@@ -204,13 +204,13 @@ class FoldersView(Wire):
 
 
 class FolderDetail(Wire):
-    """One folder, and what moving it would do; `file_count` is None for a non-admin."""
+    """One folder, and how many files the viewer may see in it and everything under it."""
 
     id: str
     root_id: str
     parent_id: str | None
     name: str
-    file_count: int | None
+    file_count: int
 
 
 class FolderFacts(Wire):

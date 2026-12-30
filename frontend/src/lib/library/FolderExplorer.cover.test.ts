@@ -302,6 +302,28 @@ describe('the count on the way past a folder', () => {
 		expect(tallies()[2]).toBe('3');
 	});
 
+	it('tells a guest the files they may see, and never asks for the properties', async () => {
+		session.viewer = { role: 'guest', can_save_to_device: true } as Viewer;
+		answers['GET /library/folders/inner-1'] = () =>
+			json({
+				id: 'inner-1',
+				root_id: 'r1',
+				parent_id: 'top-1',
+				name: 'Holidays',
+				file_count: 1954
+			});
+		const explorer = await open({ sort: 'largest' }, 'inner-2');
+		await hover('inner-1');
+		await hover('inner-1');
+
+		await eventually(() => expect(tallies()).toEqual([(1954).toLocaleString()]));
+		expect(asked('GET', '/library/folders/inner-1')).toHaveLength(1);
+
+		explorer.showProperties();
+		await eventually(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
+		expect(sent.filter((one) => /\/(properties|facts)$/.test(one.path))).toEqual([]);
+	});
+
 	it('says it is not known when it cannot be read', async () => {
 		answers['GET /library/folders/inner-1/properties'] = () => json({ detail: 'gone' }, 404);
 		await open();

@@ -10043,18 +10043,11 @@
         "type": "object"
       },
       "FolderDetail": {
-        "description": "One folder, and what moving it would do; `file_count` is None for a non-admin.",
+        "description": "One folder, and how many files the viewer may see in it and everything under it.",
         "properties": {
           "file_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "File Count"
+            "title": "File Count",
+            "type": "integer"
           },
           "id": {
             "title": "Id",
@@ -50885,7 +50878,7 @@
     },
     "/api/library/folders/{folder_id}": {
       "get": {
-        "description": "One folder, and (for an admin) how many files a move would carry. Also serves the deep link.",
+        "description": "One folder, and how many files you may see in it. Also serves the deep link.",
         "operationId": "get_folder_api_library_folders__folder_id__get",
         "parameters": [
           {

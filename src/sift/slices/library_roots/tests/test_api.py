@@ -596,18 +596,40 @@ def test_a_folder_that_never_existed_answers_exactly_the_same(
     assert denied.json() == absent.json()
 
 
-def test_only_an_admin_is_told_how_many_files_a_folder_holds(
+def test_a_folder_says_how_many_of_its_files_the_viewer_may_see(
     client: TestClient, library: Path
 ) -> None:
-    """None is not zero: the number was not offered."""
+    """A guest is told their own count and nothing of the folder's room on the disk; the
+    subfolder they are not shown is out of the count, and is a 404 itself."""
+    draw(library / "clips" / "a.mp4", "testsrc=size=64x64:rate=10", VIDEO_SECONDS)
+    draw(library / "clips" / "more" / "b.mp4", "testsrc=size=64x48:rate=10", VIDEO_SECONDS)
+    guest = sign_in(client, "guest")
     sign_in(client, "admin")
-    add_root(client, library)
-    folder = client.get(FOLDERS).json()["folders"][0]
+    root = add_root(client, library)
+    client.post(f"{ROOTS}/{root['id']}/rescan")
+    folders = folders_named(client, "clips", "more")
+    clips, more = str(folders["clips"]["id"]), str(folders["more"]["id"])
+    _properties_holding(client, clips, files=2)
+    for folder_id, effect in ((clips, "share"), (more, "restrict")):
+        said = client.put(
+            "/api/sharing",
+            json={
+                "object_type": "folder",
+                "object_id": folder_id,
+                "subject_user_id": guest,
+                "effect": effect,
+            },
+        )
+        assert said.status_code < 300, said.text
+    assert client.get(f"{FOLDERS}/{clips}").json()["file_count"] == 2
 
-    detail = client.get(f"{FOLDERS}/{folder['id']}").json()
+    sign_in(client, "guest")
+    detail = client.get(f"{FOLDERS}/{clips}").json()
 
-    assert detail["file_count"] == 0
-    assert detail["name"] == library.name
+    assert set(detail) == {"id", "root_id", "parent_id", "name", "file_count"}
+    assert detail["file_count"] == client.get("/api/assets", params={"in": clips}).json()["total"]
+    assert detail["file_count"] == 1
+    assert client.get(f"{FOLDERS}/{more}").status_code == 404
 
 
 # --- the folder tree, filtered and moved -----------------------------------------------------

@@ -78,6 +78,7 @@ afterEach(() => {
 	if (mounted) void unmount(mounted);
 	mounted = null;
 	host?.remove();
+	session.viewer = undefined;
 	globalThis.fetch = originalFetch;
 });
 
@@ -116,6 +117,7 @@ describe('the folder explorer', () => {
 
 	/* The newest file under each folder walks its files: only an order by time asks for it. */
 	it('asks when the newest file was imported only for an order by time', async () => {
+		session.viewer = { role: 'admin', can_save_to_device: true } as Viewer;
 		const facts = (mock: ReturnType<typeof serving>) =>
 			mock.mock.calls
 				.map(([url]) => new URL(String(url), 'http://sift.test'))

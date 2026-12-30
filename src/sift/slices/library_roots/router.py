@@ -747,7 +747,7 @@ async def get_folder(
     access: Annotated[Repository, Depends(wiring.access)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> FolderDetail:
-    """One folder, and (for an admin) how many files a move would carry. Also serves the deep link."""
+    """One folder, and how many files you may see in it. Also serves the deep link."""
     folder = await access.get_folder(viewer, folder_id)
     if folder is None:
         raise HTTPException(
