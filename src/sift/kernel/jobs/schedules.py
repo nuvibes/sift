@@ -21,6 +21,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Any
 
 from sift.kernel.jobs.quiet_hours import (
@@ -38,6 +39,15 @@ from sift.kernel.settings_registry import (
     register_setting,
     retire_setting,
 )
+
+
+class LaterFor(StrEnum):
+    """Why a waiting row starts at a moment of its own: its schedule's, once the changes that asked
+    for it have stopped (`enqueue_when_settled`), or put off with words of its own."""
+
+    SCHEDULE = "schedule"
+    SETTLING = "settling"
+    PUT_OFF = "put_off"
 
 
 class ScheduleError(ValueError):
@@ -74,7 +84,6 @@ class ScheduledTask:
 
     #: The address of this task, in the route and on the screen; never renamed once shipped.
     id: str
-    #: What it is called, in sentence case.
     title: str
     #: One line saying what it does.
     explain: str
@@ -107,7 +116,6 @@ class ScheduledTask:
     #: With `records_runs`: a run on its schedule that left no sentence of what it did writes no
     #: line. For upkeep that mostly finds nothing to do; never for a task drawn with a last run.
     records_only_what_it_did: bool = False
-    #: What its press says.
     press: str = RUN_NOW
     #: False for upkeep nobody times: it keeps its default When and no pane draws it.
     shown: bool = True
@@ -345,6 +353,14 @@ def shown_schedules() -> dict[str, ScheduledTask]:
 def get_schedule(task_id: str) -> ScheduledTask | None:
     """The declaration for one task, or None if nothing has registered it."""
     return _REGISTRY.get(task_id)
+
+
+def later_for(job_type: str, *, words: str | None, scheduled: bool = False) -> LaterFor:
+    """Why a row waits for its moment, by its words and whether its payload says a schedule did it."""
+    if words:
+        return LaterFor.PUT_OFF
+    timed = any(one.every is not None and one.job_type == job_type for one in _REGISTRY.values())
+    return LaterFor.SCHEDULE if scheduled or timed else LaterFor.SETTLING
 
 
 def scheduled_job_types() -> frozenset[str]:

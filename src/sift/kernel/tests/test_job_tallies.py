@@ -120,7 +120,7 @@ async def test_the_dashboards_reads_never_walk_the_settled_rows(job_queue: JobQu
         await connection.execute("ANALYZE")
     for statement, params, index in (
         (queue._TALLIES, (), None),
-        (queue._LIVE_SUMMARY, (0,), None),
+        (queue._LIVE_SUMMARY, (0, 0), None),
         (queue._SETTLED_IN_RUN, (2990,), "ix_jobs_settled_by_created"),
         (queue._DONE_LATELY, (2990,), "ix_jobs_done_by_updated"),
     ):

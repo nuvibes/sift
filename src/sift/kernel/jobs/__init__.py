@@ -59,9 +59,11 @@ from sift.kernel.jobs.queue import (
 from sift.kernel.jobs.recovery import recover
 from sift.kernel.jobs.retrying import backoff, backs_off
 from sift.kernel.jobs.schedules import (
+    LaterFor,
     ScheduledTask,
     ScheduleError,
     get_schedule,
+    later_for,
     register_schedule,
     registered_schedules,
     scheduled_job_types,
@@ -146,6 +148,7 @@ __all__ = [
     "JobQueue",
     "JobState",
     "JobSwitchedOff",
+    "LaterFor",
     "NoLongerApplies",
     "PutOff",
     "Readiness",
@@ -177,6 +180,7 @@ __all__ = [
     "hold_on",
     "in_claim_order",
     "job_name",
+    "later_for",
     "recover",
     "register_handler",
     "register_schedule",

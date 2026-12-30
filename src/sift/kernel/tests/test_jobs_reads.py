@@ -1640,7 +1640,10 @@ async def test_the_rows_put_off_are_read_with_their_words_and_their_folder(
     later = int(job_queue._now()) + 3600
     await job_queue.enqueue("backup_run", {}, require_handler=False, run_after=later)
 
-    scan, backup = {"scan": [PutOff(said, "R1")]}, {"backup_run": [PutOff("")]}
+    held = await job_queue.get(walked)
+    assert held is not None and held.run_after is not None
+    scan = {"scan": [PutOff(said, "R1", held.run_after)]}
+    backup = {"backup_run": [PutOff("", None, later)]}
     assert await job_queue.put_off() == {**scan, **backup}
     assert await job_queue.put_off(most=1) in (scan, backup)
 

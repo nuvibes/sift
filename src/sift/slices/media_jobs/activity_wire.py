@@ -11,6 +11,7 @@ from sift.kernel.attention import Cause
 from sift.kernel.budget import STEP_BACK_SHARE
 from sift.kernel.jobs import (
     JobState,
+    LaterFor,
 )
 from sift.kernel.wire import HistoryDetail, HistoryPiece, MayQuoteAPath, Wire
 
@@ -44,6 +45,18 @@ class Stopped(Wire):
 
     stopped: int
     task: NamedTask | None = None
+
+
+class Later(Wire):
+    """When waiting work starts, where that is a moment of its own, and what it waits for."""
+
+    at: int = Field(description="The moment it may start, as unix seconds; the soonest of several.")
+    why: LaterFor = Field(
+        description="`schedule`: its schedule's next run. `settling`: it runs once the changes that "
+        "asked for it have stopped, and `at` moves while they go on. `put_off`: it was put off, or "
+        "is tried again, for the reason in `said`."
+    )
+    said: str = Field(description="What it waits for, in one sentence, with no time in it.")
 
 
 class FailureLine(Wire):
@@ -163,6 +176,9 @@ class JobView(Wire):
     waits_for_password: bool = False
     #: Why it failed, in one line (see `FailureLine.reason`); null for a row that did not fail.
     reason: MayQuoteAPath | None = None
+    #: When it starts and what it waits for, on a queued row whose `run_after` is still ahead; null
+    #: on every other.
+    later: Later | None = None
     #: The files and folders its lines name, for the row to link; null on most.
     names: RowNames | None = None
 
@@ -184,6 +200,9 @@ class KindOfWork(Wire):
     done: int
     outstanding: int
     failed: int
+    later: int = Field(
+        default=0, description="Of `outstanding`, how many are put off to a later moment."
+    )
     waiting: int | None = Field(
         default=None,
         description="Files that still need this work, counted from the library rather than from "
@@ -328,6 +347,11 @@ class FamilyOfWork(Wire):
         "here rather than worked out on the screen: only the server knows whether a family's "
         "types are capped to nothing for the night or held behind another pass.",
     )
+    later: Later | None = Field(
+        default=None,
+        description="Where every waiting task of this pass is put off: when the first of them "
+        "starts and why, `said` being the row's `reason`.",
+    )
     waiting_for: list[NamedFolder] = Field(
         default_factory=list,
         description="The library folders that do not answer, where `reason` is that every waiting "
@@ -400,7 +424,14 @@ class Chore(Wire):
     label: str
     running: int = Field(default=0, description="How many of these are being worked on now.")
     outstanding: int = Field(
-        default=0, description="How many are queued, running, blocked or held, all together."
+        default=0,
+        description="How many are due and queued, running, blocked or held, all together. One put "
+        "off to a later moment is not among them: see `later`.",
+    )
+    later: Later | None = Field(
+        default=None,
+        description="With nothing of it due, when the next one put off starts and why, `said` "
+        "being the row's `reason` unless something else holds it.",
     )
     failed: int = Field(default=0, description="How many have failed and are still on the table.")
     quick_seconds: int | None = Field(

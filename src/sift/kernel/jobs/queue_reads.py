@@ -50,7 +50,8 @@ _NEXT_DUE = (
 #: The rows put off to later with the words each was put off with, a handful at most
 #: (`ix_jobs_queued_later`): a pass whose every waiting row is one of them is not running.
 _PUT_OFF = (
-    "SELECT type, error, json_extract(payload, '$.root_id') AS root"
+    "SELECT type, error, run_after, json_extract(payload, '$.root_id') AS root,"
+    " COALESCE(json_extract(payload, '$.scheduled'), 0) AS scheduled"
     " FROM jobs INDEXED BY ix_jobs_queued_later"
     " WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > ? LIMIT ?"
 )
@@ -80,10 +81,14 @@ SELECT MIN(created_at) AS since
 # keeps the planner off walking the type index for its order.
 _TALLIES = "SELECT type, state, n FROM job_tallies WHERE n > 0"
 
+# `later` is `_DUE_BY_TYPE`'s own test: a row put off is no part of the run, whenever it was made.
 _LIVE_SUMMARY = """
-SELECT type, state, SUM(created_at >= ?) AS in_run, SUM(units * (1 - progress)) AS left_units
-  FROM jobs
- WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused'))
+SELECT type, state, SUM(created_at >= ? AND NOT later) AS in_run, SUM(later) AS later,
+       SUM(units * (1 - progress)) AS left_units
+  FROM (SELECT type, state, created_at, units, progress,
+               state = 'queued' AND run_after IS NOT NULL AND run_after > ? AS later
+          FROM jobs
+         WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused')))
  GROUP BY type, state
 """
 
@@ -548,11 +553,13 @@ class Reads(SwitchboardReads):
             states.setdefault(kind, {})[str(row["state"])] = int(row["n"])
             run.setdefault(kind, WorkKind())
         live = await self._kept_read(
-            ("live_summary", run_from), lambda: self._db.fetch_all(_LIVE_SUMMARY, (run_from,))
+            ("live_summary", run_from),
+            lambda: self._db.fetch_all(_LIVE_SUMMARY, (run_from, now)),
         )
         for row in live:
             here = run.setdefault(str(row["type"]), WorkKind())
             here.outstanding += int(row["in_run"] or 0)
+            here.later += int(row["later"] or 0)
             here.left_units += float(row["left_units"] or 0)
         for row in await self._db.fetch_all(_SETTLED_IN_RUN, (run_from,)):
             here = run.setdefault(str(row["type"]), WorkKind())
@@ -725,7 +732,9 @@ class Reads(SwitchboardReads):
         found: dict[str, list[PutOff]] = {}
         for row in rows:
             root = row["root"] if isinstance(row["root"], str) else None
-            found.setdefault(str(row["type"]), []).append(PutOff(str(row["error"] or ""), root))
+            found.setdefault(str(row["type"]), []).append(
+                PutOff(str(row["error"] or ""), root, int(row["run_after"]), bool(row["scheduled"]))
+            )
         return found
 
     async def next_scheduled_of(self, job_types: Sequence[str]) -> dict[str, int]:

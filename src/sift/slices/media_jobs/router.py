@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from functools import partial
 from typing import Annotated, Any, Literal, NamedTuple, TypeVar
@@ -36,6 +37,7 @@ from sift.kernel.jobs import (
     WorkKind,
     WorkSummary,
     by_itself_job_types,
+    later_for,
     registered_families,
     registered_job_names,
     registered_product_carriers,
@@ -61,8 +63,10 @@ from sift.slices.media_jobs.activity_chores import _housekeeping as _housekeepin
 from sift.slices.media_jobs.activity_families import (
     _UNFINISHED_STATES,
     FAMILY_TASKS,
+    Away,
     _families,
     _held_for_quiet_hours,
+    later_of,
     over_folders,
 )
 from sift.slices.media_jobs.activity_families import (
@@ -74,6 +78,7 @@ from sift.slices.media_jobs.activity_wire import FamilyOfWork as FamilyOfWork
 from sift.slices.media_jobs.activity_wire import JobsPage as JobsPage
 from sift.slices.media_jobs.activity_wire import JobView as JobView
 from sift.slices.media_jobs.activity_wire import KindOfWork as KindOfWork
+from sift.slices.media_jobs.activity_wire import Later as Later
 from sift.slices.media_jobs.activity_wire import NamedFolder as NamedFolder
 from sift.slices.media_jobs.activity_wire import NamedTask as NamedTask
 from sift.slices.media_jobs.activity_wire import PartOfWork as PartOfWork
@@ -155,6 +160,14 @@ def _name_of(job: Job) -> str:
     return str(job.payload.get("title") or _named(job.type))
 
 
+def _later(job: Job) -> Later | None:
+    """When a queued row starts and what it waits for, where its moment is still ahead."""
+    if job.state is not JobState.QUEUED or job.run_after is None or job.run_after <= time.time():
+        return None
+    why = later_for(job.type, words=job.error, scheduled=job.payload.get("scheduled") is True)
+    return later_of([Away(job.error or "", None, job.run_after, why)])[0]
+
+
 def _view(
     job: Job,
     subject: str | None,
@@ -192,6 +205,7 @@ def _view(
         steps=steps,
         waits_for_password=job.state is JobState.BLOCKED and waits_for_password(job.error),
         reason=in_one_line(error) if job.state is JobState.FAILED and error else None,
+        later=_later(job),
         names=None
         if lines is None
         else RowNames(
@@ -269,6 +283,7 @@ class _Holds(NamedTuple):
     held: Mapping[str, int]
     sealed: dict[str, int]
     room: bool
+    away: Mapping[str, Sequence[Away]]
 
 
 async def _folders_of(
@@ -301,8 +316,9 @@ async def _families_and_holds(
     presses, live = await read_presses(
         queue, {kind for kind, one in work.items() if one.waiting is not None}
     )
-    away = await queue.put_off()
+    put_off = await queue.put_off()
     names = {} if library is None else {root.id: root.name for root in await library.roots()}
+    away = over_folders(put_off, await _folders_of(library, put_off, names))
     families = await _families(
         work,
         ledger,
@@ -323,12 +339,12 @@ async def _families_and_holds(
         pool_bound=_pool_bound(),
         benchmark=await queue.held_by_exclusive(),
         checking=queue.database_being_checked,
-        put_off=over_folders(away, await _folders_of(library, away, names)),
+        put_off=away,
     )
     roots = None if library is None else names.keys()
     for key, (failed, why) in (await _failed_runs(queue, roots)).items():
         families[key] = families[key].model_copy(update={"failed": failed, "last_error": why})
-    return families, _Holds(held, sealed, await queue.switchboard.room())
+    return families, _Holds(held, sealed, await queue.switchboard.room(), away)
 
 
 def _run_types() -> dict[Family, list[str]]:
@@ -419,7 +435,8 @@ async def _work_of(
             # Nothing in the library counts a walk's files: the queue is all there is.
             work[kind] = KindOfWork(
                 done=one.done,
-                outstanding=one.outstanding,
+                outstanding=one.outstanding + one.later,
+                later=one.later,
                 failed=one.failed,
             )
             continue
@@ -433,7 +450,8 @@ async def _work_of(
         )
         work[kind] = KindOfWork(
             done=run.done,
-            outstanding=one.outstanding,
+            outstanding=one.outstanding + one.later,
+            later=one.later,
             failed=one.failed,
             waiting=run.left,
             total=run.total if kind in wanted else None,

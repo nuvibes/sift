@@ -4,7 +4,7 @@ last run."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from sift.kernel.jobs import JobQueue, JobState, WorkerPool, WorkKind, WorkSummary
 from sift.kernel.jobs.failure_words import in_plain_words
@@ -13,7 +13,7 @@ from sift.kernel.jobs.families import Chore as HousekeepingChore
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.schedules import get_schedule
-from sift.slices.media_jobs.activity_families import NO_ROOM, _running_together
+from sift.slices.media_jobs.activity_families import NO_ROOM, Away, _running_together, later_of
 from sift.slices.media_jobs.activity_families import (
     WAITING_FOR_QUIET_HOURS as WAITING_FOR_QUIET_HOURS,
 )
@@ -38,7 +38,9 @@ def _paused(pool: WorkerPool | None, chore: HousekeepingChore, summary: WorkSumm
     if any(summary.states.get(one, {}).get(JobState.RUNNING.value, 0) for one in types):
         return False
     live: list[tuple[str, tuple[str, ...]]] = [
-        (one, ()) for one in types if summary.run.get(one, WorkKind()).outstanding > 0
+        (one, ())
+        for one in types
+        if (kind := summary.run.get(one, WorkKind())).outstanding + kind.later > 0
     ]
     return (Pause() if pool is None else pool.holding.pause).covers(types, live)
 
@@ -51,9 +53,11 @@ async def _housekeeping(
     held: Mapping[str, int] | None = None,
     sealed: Mapping[str, int] | None = None,
     room: bool = True,
+    away: Mapping[str, Sequence[Away]] | None = None,
 ) -> list[Chore]:
     """The work that is not a pass over the library, priced as a pass is, with its last run in place
-    of a bar. Without `room` on the disk, what waits says so."""
+    of a bar. Without `room` on the disk, what waits says so; with nothing due, what is put off to
+    a later moment (`away`) says when it starts and what it waits for."""
     # The last run shown is the one Tasks shows: the task's own type where the chore is a task.
     ran_as = {chore.job_type: _run_type(chore) for chore in HOUSEKEEPING}
     # One statement for every chore, through the function the Tasks row reads, so the two agree.
@@ -80,10 +84,12 @@ async def _housekeeping(
         run = last.get(ran_as[chore.job_type])
         # Held for quiet hours by the pass's rule (`_families`): outstanding, none running, all held.
         quiet = (
-            one.outstanding > 0
+            one.outstanding + one.later > 0
             and not states.get(JobState.RUNNING.value, 0)
-            and int((held or {}).get(chore.job_type, 0)) >= one.outstanding
+            and int((held or {}).get(chore.job_type, 0)) >= one.outstanding + one.later
         )
+        put_off = (away or {}).get(chore.job_type, ()) if one.outstanding == 0 else ()
+        later = later_of(put_off)[0] if put_off else None
         waits = one.outstanding > 0 and not states.get(JobState.RUNNING.value, 0)
         rows.append(
             Chore(
@@ -91,6 +97,7 @@ async def _housekeeping(
                 label=chore.label,
                 running=states.get(JobState.RUNNING.value, 0),
                 outstanding=one.outstanding,
+                later=later,
                 failed=one.failed,
                 quick_seconds=quick,
                 slow_seconds=slow,
@@ -112,7 +119,9 @@ async def _housekeeping(
                 and (sealed or {}).get(chore.job_type, 0) > 0
                 else chore.waiting
                 if own is not None and own.waiting
-                else None,
+                else None
+                if later is None
+                else later.said,
             )
         )
     return rows

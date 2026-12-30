@@ -12,11 +12,12 @@ import pytest
 from structlog.testing import capture_logs
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import PutOff
+from sift.kernel.jobs import LaterFor, PutOff
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_families import (
+    LATER_WORDS,
     WAITING_FOR_FOLDER,
     WAITING_FOR_FOLDERS,
     WAITING_FOR_PASSES,
@@ -24,7 +25,7 @@ from sift.slices.media_jobs.activity_families import (
     not_running,
     over_folders,
 )
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, NamedFolder
+from sift.slices.media_jobs.activity_wire import FamilyOfWork, Later, NamedFolder
 
 UNREACHABLE = Away(
     "Waiting for the library folder to answer (The system cannot find the file specified)."
@@ -136,8 +137,26 @@ def test_a_pass_whose_every_task_is_put_off_says_its_folders_do_not_answer() -> 
     assert not_running(_rows(), None, failed)["scan"].reason == (
         "A folder stopped answering partway through the scan. Scan it again once it's back."
     )
-    # A start somebody set for later has no words: it is not a hold.
-    assert not_running(_rows(), None, {"scan": [Away("")] * 11})["scan"].reason is None
+
+
+def test_a_pass_whose_every_task_waits_for_its_moment_says_when_and_for_what() -> None:
+    """The words of what was put off with some, before what waits for changes to finish, before a
+    schedule's next run: each says when the first of its own kind starts."""
+    settling = Away("", at=60, why=LaterFor.SETTLING)
+    timed = Away("", at=10, why=LaterFor.SCHEDULE)
+    row = not_running(_rows(), _pool(3), {"identify_file": [settling]})["identify"]
+    assert row.reason == LATER_WORDS[LaterFor.SETTLING]
+    assert row.later == Later(at=60, why=LaterFor.SETTLING, said=LATER_WORDS[LaterFor.SETTLING])
+    assert row.quick_seconds is None
+
+    def said_of(*away: Away) -> Later | None:
+        two = {"scan": _row("Scan", ["scan"], outstanding=2, running=0)}
+        return not_running(two, None, {"scan": list(away)})["scan"].later
+
+    said = said_of(timed, settling)
+    assert said is not None and (said.why, said.at) == (LaterFor.SETTLING, 60)
+    away = UNREACHABLE._replace(at=90)
+    assert said_of(away, settling) == Later(at=90, why=LaterFor.PUT_OFF, said=WAITING_FOR_FOLDER)
 
 
 def test_the_folders_that_do_not_answer_are_named_and_handed_over_for_their_links() -> None:
@@ -156,10 +175,14 @@ def test_the_folders_that_do_not_answer_are_named_and_handed_over_for_their_link
 
 
 def test_a_row_put_off_carries_its_folder_only_while_sift_has_it() -> None:
-    rows = [PutOff("a", "R1"), PutOff("b", "gone"), PutOff("c")]
+    rows = [PutOff("a", "R1"), PutOff("b", "gone"), PutOff("c", at=7)]
     films = NamedFolder(id="F1", name="Films")
     assert over_folders({"scan": rows}, {"R1": films}) == {
-        "scan": [Away("a", films), Away("b"), Away("c")]
+        "scan": [
+            Away("a", films),
+            Away("b"),
+            Away("c", at=7),
+        ]
     }
 
 

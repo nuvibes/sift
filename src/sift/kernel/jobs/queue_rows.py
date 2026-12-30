@@ -267,6 +267,10 @@ class PutOff(NamedTuple):
 
     words: str
     root_id: str | None = None
+    #: When it may start, in unix seconds.
+    at: int = 0
+    #: Whether its payload says a schedule queued it (`scheduled`).
+    scheduled: bool = False
 
 
 class Acted(NamedTuple):
@@ -335,6 +339,8 @@ class WorkKind:
     done: int = 0
     outstanding: int = 0
     failed: int = 0
+    #: Rows put off to a later moment, in none of the counts above.
+    later: int = 0
     #: How many finished in the recent window, per minute; zero is "no estimate yet".
     per_minute: float = 0.0
     left_units: float = 0.0

@@ -14,9 +14,11 @@ from sift.kernel.jobs import (
     CANCELABLE_STATES,
     JobQueue,
     JobState,
+    LaterFor,
     PutOff,
     WorkerPool,
     counted_as,
+    later_for,
     registered_families,
     registered_product_carriers,
 )
@@ -39,6 +41,7 @@ from sift.kernel.sizes import size_said
 from sift.slices.media_jobs.activity_wire import (
     FamilyOfWork,
     KindOfWork,
+    Later,
     NamedFolder,
     PartOfWork,
 )
@@ -81,6 +84,11 @@ WAITING_FOR_FOLDER = "Waiting for the library folder."
 WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders."
 #: The same with the folders named: those Sift still has, as `_joined` writes them.
 WAITING_FOR_NAMED = "Waiting for {folders} to answer."
+#: Work whose moment is still ahead, with no words of its own (`schedules.LaterFor`).
+LATER_WORDS = {
+    LaterFor.SCHEDULE: "Waiting for its scheduled time.",
+    LaterFor.SETTLING: "Waiting for changes to the library to finish.",
+}
 #: Work nobody pressed that waits for space on the disk Sift works on (`kernel/jobs/room.py`).
 NO_ROOM = f"Blocked: less than {size_said(ROOM_FLOOR_BYTES)} free on the disk Sift works on."
 
@@ -732,10 +740,11 @@ def not_running(
         if not row.on or not row.ready:
             continue
         away = [one for job_type in row.types for one in put_off.get(job_type, ())]
-        # A row put off with no words of its own is a start somebody set, not a hold.
         waiting_for: list[NamedFolder] = []
-        if away and len(away) >= row.outstanding and all(one.words for one in away):
-            said, waiting_for = _put_off_words(away)
+        later: Later | None = None
+        if away and len(away) >= row.outstanding:
+            later, waiting_for = later_of(away)
+            said = later.said
         elif (
             pool is not None
             and holders
@@ -747,7 +756,7 @@ def not_running(
         else:
             continue
         answer[key] = row.model_copy(
-            update={**_NOT_RUNNING, "reason": said, "waiting_for": waiting_for}
+            update={**_NOT_RUNNING, "reason": said, "waiting_for": waiting_for, "later": later}
         )
     return answer
 
@@ -758,6 +767,8 @@ class Away(NamedTuple):
 
     words: str
     folder: NamedFolder | None = None
+    at: int = 0
+    why: LaterFor = LaterFor.PUT_OFF
 
 
 def over_folders(
@@ -765,9 +776,29 @@ def over_folders(
 ) -> dict[str, list[Away]]:
     """The rows put off to later by type, each with its library folder, of `folders` by root."""
     return {
-        job_type: [Away(one.words, folders.get(one.root_id or "")) for one in rows]
+        job_type: [
+            Away(
+                one.words,
+                folders.get(one.root_id or ""),
+                one.at,
+                later_for(job_type, words=one.words, scheduled=one.scheduled),
+            )
+            for one in rows
+        ]
         for job_type, rows in put_off.items()
     }
+
+
+def later_of(away: Sequence[Away]) -> tuple[Later, list[NamedFolder]]:
+    """When work that is all put off starts and what it waits for: the words of what was put off
+    with some, before what waits for changes to finish, before a schedule's next run."""
+    whys = {one.why for one in away}
+    why = next(
+        one for one in (LaterFor.PUT_OFF, LaterFor.SETTLING, LaterFor.SCHEDULE) if one in whys
+    )
+    rows = [one for one in away if one.why is why]
+    said, folders = _put_off_words(rows) if why is LaterFor.PUT_OFF else (LATER_WORDS[why], [])
+    return Later(at=min(one.at for one in rows), why=why, said=said), folders
 
 
 def _put_off_words(away: Sequence[Away]) -> tuple[str, list[NamedFolder]]:
