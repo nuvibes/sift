@@ -26,6 +26,7 @@ import pytest
 
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.queue import JobState
+from sift.kernel.jobs.switchboard import NOTHING_HELD, QuietHold
 from sift.kernel.wiring import DATABASE, POOL, QUEUE, part_of_app
 from sift.slices.faces import forget_all, weights
 from sift.slices.faces.service import SERVICE as FACES
@@ -132,7 +133,13 @@ def faces_can_run(app: Any, patch: pytest.MonkeyPatch) -> None:
     patch.setattr(
         forget_all.Turns, "took", lambda turns, rows, seconds: setattr(turns, "size", _ROWS_A_WRITE)
     )
+
+    async def nothing_held() -> QuietHold:
+        return NOTHING_HELD
+
     patch.setattr(part_of_app(app, QUEUE), "_not_ready", None)
+    # By day quiet hours hold back what nobody pressed, and a full disk does at any hour.
+    patch.setattr(part_of_app(app, QUEUE), "_held", nothing_held)
 
 
 async def work(app: Any, kind: str, job_id: str) -> None:

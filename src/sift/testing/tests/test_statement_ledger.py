@@ -18,8 +18,10 @@ from sift.kernel.content import ContentStore
 from sift.kernel.content.backlog import BUILD_TASK
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_judged import statement_name
+from sift.kernel.jobs import queue_switchboard
 from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
 from sift.slices.auth.service import _TOUCH_SESSION
+from sift.slices.tasks import service as tasks_service
 from sift.testing import (
     statement_asks,
     statement_passes,
@@ -224,6 +226,9 @@ def temp(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def walked(temp: Path) -> ledger.Walk:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(tempfile, "tempdir", str(temp))
+        # By day, and asked at every claim: the walk may not depend on the hour it is run at.
+        patch.setattr(tasks_service, "is_open", lambda start, end, at: False)
+        patch.setattr(queue_switchboard, "READINESS_FRESH_FOR_SECONDS", 0)
         return ledger.walk(300)
 
 
