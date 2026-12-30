@@ -45,6 +45,11 @@ CREATE TABLE IF NOT EXISTS held_carried (
 ) WITHOUT ROWID
 """
 
+# What a folder shown again counts, and what a folder made again at its place is given.
+BY_PLACE: Final = (
+    "CREATE INDEX IF NOT EXISTS held_carried_through ON held_carried (through, user_id, held)"
+)
+
 # Written before the hide and the restrict themselves, so each is told from one already there.
 MARK: Final = """
 INSERT INTO held_carried (user_id, asset_id, held, at, through)
@@ -225,7 +230,7 @@ BEGIN
 END""",
 )
 
-# Read from what was carried, which most libraries hold none of; each file is then a seek.
+# Read by the place, which most libraries carried nothing through; each file is then a seek.
 _STILL_HIDDEN: Final = """
 SELECT COUNT(*) AS files
   FROM held_carried c
@@ -243,7 +248,7 @@ async def still_hidden_through(database: Database, viewer: Viewer, place_id: str
 
 
 COMPONENT: Final = "held_follows"
-VERSION: Final = 2
+VERSION: Final = 3
 
 
 async def keep_true(connection: Connection) -> None:
@@ -261,6 +266,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 2:
         for trigger in ENDED:
             await connection.execute(trigger)
+    if on_disk < 3:
+        await connection.execute(BY_PLACE)
 
 
 register_schema_initializer(

@@ -1,7 +1,7 @@
 {
   "versions": {
-    "held_follows": 2,
-    "held_paths": 1,
+    "held_follows": 3,
+    "held_paths": 2,
     "identity": 4,
     "workbench": 24,
     "access": 6,
@@ -1494,7 +1494,8 @@
         "rel_path": "text not null",
         "user_id": "text not null references users ( id ) on delete cascade",
         "held": "text not null check ( held in ( 'hidden' , 'restricted' ) )",
-        "at": "integer not null"
+        "at": "integer not null",
+        "was": "text"
       },
       "constraints": [
         "primary key ( abs_path , kind , rel_path , user_id , held )"
@@ -3959,6 +3960,7 @@
     "viewer_words_9": "create virtual table viewer_words_9 using fts5 ( asset_id unindexed , title , filename , tags , people , usernames , collections , sites , music , tokenize = 'trigram' )"
   },
   "indexes": {
+    "held_carried_through": "create index held_carried_through on held_carried ( through , user_id , held )",
     "ix_acl_group_grants_object": "create index ix_acl_group_grants_object on acl_group_grants ( object_type , object_id )",
     "ix_acl_group_members_user": "create index ix_acl_group_members_user on acl_group_members ( user_id )",
     "ix_acl_object": "create index ix_acl_object on acl_grants ( object_type , object_id )",

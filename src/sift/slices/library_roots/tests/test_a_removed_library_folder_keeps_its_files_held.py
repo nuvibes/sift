@@ -34,6 +34,9 @@ _PLACED = (
 )
 
 
+_TIDE_NOW = "SELECT id FROM folders WHERE rel_path = 'tide'"
+
+
 class Library(NamedTuple):
     db: Database
     access: Repository
@@ -134,6 +137,31 @@ async def test_an_admins_hidden_keeps_a_folders_files_through_its_removal_and_re
 
     assert await made.shown(made.admin) == kept
     assert await made.shown(made.guest) == {made.tide, made.cove}
+
+
+@pytest.mark.parametrize("hidden", ["folder", "root"])
+async def test_what_left_a_hidden_place_is_counted_by_the_place_added_again(
+    library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch, hidden: str
+) -> None:
+    """The files a hidden folder or library folder left are its own to count when it is shown
+    again, and the row made again at its place is the one a person shows."""
+    made, folders = library
+    was = folders["tide"] if hidden == "folder" else made.root.id
+    await hide(made.db, hidden, was, made.admin.id)
+
+    await made.removed_and_added_again(monkeypatch)
+
+    read = _TIDE_NOW if hidden == "folder" else "SELECT id FROM library_roots"
+    now = await made.db.fetch_one(read)
+    assert now is not None and now["id"] != was
+    through = await made.db.fetch_all(
+        "SELECT asset_id, through FROM held_carried WHERE user_id = ? AND held = 'hidden'",
+        (made.admin.id,),
+    )
+    files = {made.tide} if hidden == "folder" else {made.tide, made.cove}
+    assert {(one["asset_id"], one["through"]) for one in through} == {
+        (file, now["id"]) for file in files
+    }
 
 
 async def test_a_grant_left_naming_a_place_that_is_gone_goes_at_the_next_start(
