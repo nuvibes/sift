@@ -341,24 +341,29 @@ const LANDED: Record<
 	}
 };
 
-/** The first three picks by name, each a link to its page, and how many more there are. */
+/** The picks by name, each a link to its page: past the third a count, whose press opens the rest. */
 function linksTo(
 	wall: string,
 	kind: LandedKind,
 	chosen: readonly Choice[]
 ): (string | ToastPiece)[] {
-	const more = chosen.length - 3;
-	const words = chosen.slice(0, 3).flatMap((one, at, first) => {
-		const link = {
-			text: one.name,
-			kind,
-			id: one.id,
-			href: `${wall}/${encodeURIComponent(one.id)}`
-		};
-		if (at === 0) return [link];
-		return [at === first.length - 1 && more <= 0 ? ' and ' : ', ', link];
-	});
-	return more > 0 ? [...words, ` and ${counted(more)} more`] : words;
+	const links = chosen.map((one) => ({
+		text: one.name,
+		kind,
+		id: one.id,
+		href: `${wall}/${encodeURIComponent(one.id)}`
+	}));
+	if (links.length <= 3)
+		return links.flatMap((link, at) =>
+			at === 0 ? [link] : [at === links.length - 1 ? ' and ' : ', ', link]
+		);
+	const [first, second, third, ...rest] = links;
+	const opened = rest.flatMap((link, at) => [
+		{ text: at === rest.length - 1 ? ' and ' : ', ' },
+		link
+	]);
+	const more = { text: `${counted(rest.length)} more`, lead: ' and ', rest: opened };
+	return [first, ', ', second, ', ', third, more];
 }
 
 export class AssetActions<Item extends Actionable> {

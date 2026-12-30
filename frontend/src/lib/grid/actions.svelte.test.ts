@@ -250,7 +250,7 @@ describe('what a verb says when it lands', () => {
 		]);
 	});
 
-	it('names the first three destinations and counts the rest', async () => {
+	it('names the first three destinations and opens the rest from their count', async () => {
 		const { actions } = around([file('a')]);
 		const sets = ['one', 'two', 'three', 'four', 'five'].map((name) => ({ id: name, name }));
 
@@ -259,6 +259,12 @@ describe('what a verb says when it lands', () => {
 		expect(wordsOf(said.mock.calls.at(-1)?.[0] ?? '')).toBe(
 			'a.mp4 was added to the Photo Sets one, two, three and 2 more'
 		);
+		const more = said.mock.calls.at(-1)?.[0].at(-1) as ToastPiece;
+		expect(more.rest?.filter((one) => one.id).map((one) => [one.text, one.href])).toEqual([
+			['four', '/photo-sets/four'],
+			['five', '/photo-sets/five']
+		]);
+		expect(wordsOf(more.rest ?? [])).toBe(', four and five');
 	});
 
 	it('links the one file, and says no name for a locked tile or one of several', async () => {
