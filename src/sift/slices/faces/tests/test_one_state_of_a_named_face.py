@@ -117,7 +117,7 @@ async def test_a_no_over_the_named_faces_takes_both_kinds_and_its_undo_puts_both
     assert receipt is not None
     assert receipt.title == "You said 2 faces are not Ada Lovelace"
     assert receipt.detail.startswith("The faces were named Ada Lovelace. Undo puts Ada Lovelace")
-    assert sorted(json.loads(receipt.payload)["track_ids"]) == sorted(faces[:2])
+    assert sorted(json.loads(receipt.payload)["shown"]) == sorted(faces[:2])
 
     assert await _undo(service, ledger, admin, done.decision_id) is True
 

@@ -51,7 +51,7 @@ from sift.kernel.access.history_folds import (
     drawn_receipts,
 )
 from sift.kernel.access.history_hands import linked_by_hand
-from sift.kernel.access.history_receipts import files_counted, the_one_files
+from sift.kernel.access.history_receipts import faces_beside, files_counted, the_one_files
 from sift.kernel.access.history_runs import run_lines
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.history_unshown import unshown_said
@@ -398,6 +398,7 @@ async def _person_decisions(
         files=decided_files,
         lines={**worded, **recognized},
         under=lines_under(said),
+        beside=await faces_beside(database, decided),
     )
     return cards
 

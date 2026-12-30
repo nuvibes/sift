@@ -10,10 +10,11 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import Role
+from sift.kernel.access.history_receipts import faces_beside
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.vocabulary import FACE_SAID_NO, RECEIPT_FACES
+from sift.kernel.vocabulary import FACE_SAID_NO
 from sift.slices.faces import (
     recognize,
     tuning,
@@ -694,9 +695,12 @@ async def test_refusing_a_run_writes_a_record_that_puts_the_name_back(
     assert refused.title == "You said 2 faces are not Ada Lovelace"
     assert run.decision_id == refused.id
     # Each face it answered, by its file, so History draws the press and the refusals as one line.
-    assert sorted(
-        (one["asset_id"], one["how"]) for one in json.loads(refused.payload)[RECEIPT_FACES]
-    ) == sorted((track.asset_id, FACE_SAID_NO) for track in tracks)
+    kept = await faces_beside(
+        temp_db, await temp_db.fetch_all("SELECT * FROM workbench_decisions", ())
+    )
+    assert sorted(kept[refused.id]) == sorted(
+        (person_id, track.asset_id, FACE_SAID_NO) for track in tracks
+    )
 
     assert await IdentifiedRecords(service).reverse(admin, refused.id, refused.payload) is True
 
@@ -797,7 +801,7 @@ async def test_a_scoped_no_refuses_only_the_named_faces_and_writes_one_receipt_f
     receipts, _total = await written.recent(limit=5, offset=0)
     refused = [one for one in receipts if one.title.startswith("You said")]
     assert len(refused) == 1
-    assert json.loads(refused[0].payload)["track_ids"] == [picked]
+    assert json.loads(refused[0].payload)["shown"] == [picked]
 
 
 async def test_a_scope_naming_nothing_standing_writes_nothing(

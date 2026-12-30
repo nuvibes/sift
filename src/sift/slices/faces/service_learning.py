@@ -9,7 +9,12 @@ from asyncio import sleep
 from collections.abc import Collection, Mapping, Sequence
 
 from sift.kernel.access import Viewer
-from sift.kernel.access.sentences import FACES_MATCHED, faces_of_person, the_faces
+from sift.kernel.access.sentences import (
+    FACES_MATCHED,
+    faces_of_person,
+    learning_run,
+    the_faces,
+)
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
@@ -210,7 +215,7 @@ class LearningMixin(GroupingMixin):
                     link=link,
                     asked_here=None,
                     learned=made,
-                    run=run,
+                    run=learning_run(run),
                 ),
                 subjects=subjects,
                 verb="linked",

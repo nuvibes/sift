@@ -979,6 +979,22 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
         ).pieces,
     ),
     (
+        "feed folded: what a pass over the faces learned",
+        "Sift",
+        say.feed_folded(
+            "linked",
+            by="Sift",
+            task="faces",
+            acts=4,
+            object_kind="person",
+            objects=[say.thing("person", "p1", "Anouk Vestergaard")],
+            objects_total=4,
+            subjects=[("asset", FILE)],
+            subject_counts={"asset": 192},
+            payload={"act": "learned-from", "run": say.learning_run("one")},
+        ).pieces,
+    ),
+    (
         "feed folded: files added to one Collection",
         "You",
         say.feed_folded(

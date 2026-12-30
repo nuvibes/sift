@@ -6,25 +6,37 @@ it did."""
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, NamedTuple
 
 from sift.kernel.access.catalog import keep_for_undo_on
+from sift.kernel.access.history_receipts import FACES_KEPT
 from sift.kernel.access.sentences import counted_faces, the_faces
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
-from sift.kernel.db import Connection
+from sift.kernel.db import Connection, Database
 from sift.kernel.ledger import extend_receipt
 from sift.kernel.vocabulary import FACE_SAID_NO, RECEIPT_FACES, Subject
-from sift.kernel.workbench import Recorder
+from sift.kernel.workbench import DOER, Named, Recorded, Recorder, Worded
 from sift.slices.faces.models import Attribution, NamedBy
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE, REFUSED_FACES
 from sift.slices.faces.service_base import _face_answered
 from sift.slices.faces.store import NAMES_THE_FILE
+from sift.slices.faces.store_records import named_by_of
 
 _STARTERS_IN_USE = (
     "SELECT id FROM face_references WHERE person_id = ? AND origin = 'seed' AND retired_at IS NULL"
 )
+
+
+#: The pages of faces kept beside one receipt; the pictures kept there are long, and not read here.
+_PAGES_KEPT = (
+    "SELECT row FROM undo_rows WHERE receipt_id = ?"
+    " AND substr(row, 1, 10) = '{\"faces\": ' ORDER BY seq"
+)
+
+#: How many of a run's faces its receipt names itself, for the pictures its line draws.
+SHOWN_AT_MOST = 24
 
 
 class Refused(NamedTuple):
@@ -55,7 +67,7 @@ def refusal_detail(name: str, faces: int, *, named: bool) -> str:
 
 
 def refusal_payload(person_id: str, refusing: Sequence[Refused]) -> dict[str, Any]:
-    """What a No's receipt keeps of each face, for its Undo to put back."""
+    """What a No's Undo reads of each face, and what the receipt of a No on one face holds."""
     return {
         "act": REFUSED_FACES,
         RECEIPT_FACES: [
@@ -74,8 +86,53 @@ def refusal_payload(person_id: str, refusing: Sequence[Refused]) -> dict[str, An
     }
 
 
+def kept_faces(faces: Sequence[Refused]) -> dict[str, object]:
+    """A page's faces as the one row kept beside the receipt."""
+    return {FACES_KEPT: [face._asdict() for face in faces]}
+
+
+def _face_kept(held: Mapping[str, Any]) -> Refused:
+    state = held["attribution"]
+    return Refused(
+        track_id=str(held["track_id"]),
+        asset_id=str(held["asset_id"]),
+        confidence=held["confidence"],
+        attribution=None if state is None else Attribution(state),
+        named_at=held["named_at"],
+        named_by=named_by_of(held["named_by"]),
+    )
+
+
+def _kept_beside(recorded: Mapping[str, Any]) -> bool:
+    """Whether a receipt's faces are in rows beside it, as a run's are, and not in its payload."""
+    return isinstance(recorded.get(RECEIPT_FACES), dict)
+
+
+async def with_its_faces(
+    database: Database, receipt_id: str, recorded: dict[str, Any]
+) -> dict[str, Any]:
+    """A receipt's payload with the faces kept beside it, in the one shape an Undo reads."""
+    if not _kept_beside(recorded):
+        return recorded
+    pages = await database.fetch_all(_PAGES_KEPT, (receipt_id,))
+    faces = [_face_kept(face) for page in pages for face in json.loads(page["row"])[FACES_KEPT]]
+    return {**recorded, **refusal_payload(str(recorded["person_id"]), faces)}
+
+
+def run_refused_said(recorded: Recorded) -> Worded | None:
+    """The line of a No whose faces are kept beside its receipt; None for any other receipt."""
+    held = recorded.held()
+    if not _kept_beside(held):
+        return None
+    faces = int(held["refused"])
+    person = Named(kind="person", id=str(held["person_id"]), recorded=recorded.object_name)
+    said = f" said {counted_faces(faces)} {'is' if faces == 1 else 'are'} not "
+    return Worded(said=(DOER, said, person), more=(recorded.detail,) if recorded.detail else ())
+
+
 class RefusalReceipt:
-    """One run's receipt. `faces` is what it holds so far."""
+    """One run's receipt, which stays small: each page's faces are a row beside it. `faces` is how
+    many it holds so far."""
 
     def __init__(
         self,
@@ -94,12 +151,19 @@ class RefusalReceipt:
         self._asked = asked
         #: The starters in use before the run, so the receipt names the ones it retired.
         self._starters = list(starters)
-        self.faces: list[Refused] = []
+        self.faces = 0
+        self._shown: list[str] = []
         self._kept = 0
         self.id = ""
 
-    async def _payload(self, connection: Connection, faces: Sequence[Refused]) -> str:
-        held = {**refusal_payload(self._person_id, faces), "person_id": self._person_id}
+    async def _payload(self, connection: Connection, faces: int, shown: Sequence[str]) -> str:
+        held: dict[str, Any] = {
+            "act": REFUSED_FACES,
+            "person_id": self._person_id,
+            RECEIPT_FACES: {"person_id": self._person_id, "how": FACE_SAID_NO},
+            "refused": faces,
+            "shown": list(shown),
+        }
         if self._starters:
             rows = await connection.execute_fetchall(_STARTERS_IN_USE, (self._person_id,))
             still = {str(row["id"]) for row in rows}
@@ -117,18 +181,20 @@ class RefusalReceipt:
         subjects = [
             Subject(kind="asset", id=one) for one in dict.fromkeys(face.asset_id for face in page)
         ]
-        reached = [*self.faces, *page]
+        reached = self.faces + len(page)
+        ids = [face.track_id for face in page]
+        shown = [*self._shown, *ids][:SHOWN_AT_MOST]
         if self.id and await extend_receipt(
             connection,
             self.id,
-            title=said_no(len(reached), self._name),
-            payload=await self._payload(connection, reached),
+            title=said_no(reached, self._name),
+            payload=await self._payload(connection, reached, shown),
             subjects=subjects,
         ):
-            self.faces = reached
+            self.faces, self._shown = reached, shown
         else:
             # The first page, or the receipt was taken back meanwhile: a new one from here.
-            self.faces, self._kept = list(page), 0
+            self.faces, self._shown, self._kept = len(page), ids[:SHOWN_AT_MOST], 0
             # Rung on the receipt's own commit, so a re-read tab finds it.
             announce(EVERY_ADMIN, About.LIBRARY)
             self.id = await self._recorder.record_on(
@@ -139,8 +205,9 @@ class RefusalReceipt:
                 detail=refusal_detail(
                     self._name, self._asked, named=page[0].attribution in NAMES_THE_FILE
                 ),
-                payload=await self._payload(connection, page),
+                payload=await self._payload(connection, self.faces, self._shown),
                 subjects=[Subject(kind="person", id=self._person_id), *subjects],
             )
-        await keep_for_undo_on(connection, self.id, went, after=self._kept)
-        self._kept += len(went)
+        kept = [kept_faces(page), *went]
+        await keep_for_undo_on(connection, self.id, kept, after=self._kept)
+        self._kept += len(kept)

@@ -33,6 +33,7 @@ from sift.kernel.workbench import (
 )
 from sift.slices.faces.jobs import ask_for_rematching
 from sift.slices.faces.models import Attribution, NamedBy, ToCheckKind
+from sift.slices.faces.refusing import run_refused_said
 from sift.slices.faces.service import (
     AGREED_WITH_MATCHES,
     AGREED_WITH_PROPOSALS,
@@ -431,7 +432,9 @@ class IdentifiedRecords(_FaceQueue):
         try:
             recorded: Any = json.loads(payload)
             person_id = str(recorded["person_id"])
-            track_ids = [str(one) for one in recorded["track_ids"]]
+            # A No over a run names a few of its faces, and keeps the rest beside its receipt.
+            held = recorded["shown"] if "shown" in recorded else recorded["track_ids"]
+            track_ids = [str(one) for one in held]
         except (ValueError, KeyError, TypeError):
             return ()
         # Where those faces are now: an agreement is confirmed, a refusal is on no tab of hers.
@@ -460,6 +463,7 @@ class IdentifiedRecords(_FaceQueue):
             return False
         try:
             recorded: Any = json.loads(payload)
+            recorded = await self._service.with_its_faces(receipt_id, recorded)
             str(recorded["person_id"])
             track_ids = [str(one) for one in recorded["track_ids"]]
         except (ValueError, KeyError, TypeError):
@@ -644,4 +648,4 @@ class IdentifiedRecords(_FaceQueue):
 
     def worded(self, recorded: Recorded) -> Worded | None:
         """This decision's line, worded when shown. See `worded.py` beside this file."""
-        return identified_said(recorded)
+        return run_refused_said(recorded) or identified_said(recorded)

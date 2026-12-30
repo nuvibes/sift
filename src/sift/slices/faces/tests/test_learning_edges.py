@@ -11,6 +11,7 @@ import pytest
 
 import sift.slices.workbench.schema  # noqa: F401 (its tables hold the receipts)
 from sift.kernel.access import Viewer
+from sift.kernel.access.sentences import learning_run
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.slices.faces import recognize
@@ -69,7 +70,7 @@ async def _named(store: Store, track_id: str, person: str, sure: float = 0.9) ->
     await store.attribute(track_id, person, confidence=sure, attribution=Attribution.MATCHED)
 
 
-async def _learn(service: FaceService, person: str) -> int:
+async def _learn(service: FaceService, person: str, *, run: str | None = None) -> int:
     # Confirmed pictures of her, so Sift's own picks have room under the cap.
     for index in range(3):
         await service._store.add_reference(
@@ -81,7 +82,7 @@ async def _learn(service: FaceService, person: str) -> int:
             recognizer="test-recognizer",
         )
     return await service.learn_from_recognitions(
-        {person: WELL_KNOWN}, await service.configuration()
+        {person: WELL_KNOWN}, await service.configuration(), run=run
     )
 
 
@@ -263,9 +264,12 @@ async def test_the_undo_of_what_sift_learned_takes_the_pictures_out_and_leaves_t
     service._recorder = WorkbenchStore(temp_db)
     (track,) = await _appearances(store, picture.asset.id, [[person_vector(0, 2)]])
     await _named(store, track, person)
-    assert await _learn(service, person) == 1
+    assert await _learn(service, person, run="this-pass") == 1
     (receipt,), _total = await WorkbenchStore(temp_db).recent(limit=1, offset=0)
-    assert json.loads(receipt.payload)["act"] == LEARNED_FROM
+    held = json.loads(receipt.payload)
+    # The pass is still named, on a run History keeps apart from what the pass recognized.
+    assert (held["act"], held["run"]) == (LEARNED_FROM, learning_run("this-pass"))
+    assert held["run"].startswith("this-pass")
     assert "Undo removes the face from the reference pictures and clears no name." in receipt.detail
 
     assert await WorkbenchStore(temp_db).mark_reversed(receipt.id)

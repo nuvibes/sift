@@ -113,6 +113,7 @@ from sift.kernel.access.sentences_file import (
 from sift.kernel.access.sentences_folded import (
     TASK_TAIL_MANY,
     feed_folded,
+    learning_run,
     listed_under,
     subject_line_of,
 )
@@ -442,6 +443,7 @@ __all__ = [
     "kept_hidden",
     "kept_mine",
     "kept_private",
+    "learning_run",
     "linked_before_recorded",
     "listed",
     "listed_under",

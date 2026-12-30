@@ -153,6 +153,7 @@ from sift.kernel.access.history_receipts import (
     _decision_events,
     _receipt_objects,
     faces_answered_of,
+    faces_beside,
     files_called,
     files_of_decisions,
     kept_answers_of,
@@ -575,6 +576,7 @@ async def _arrival_events(
             lines={key: line.pieces for key, line in said.items()},
             under=lines_under(said),
             own=pane.file,
+            beside=await faces_beside(database, decided, asset_id=pane.asset_id),
         )
     )
     return events

@@ -139,6 +139,32 @@ async def test_each_pass_over_the_faces_is_its_own_line_however_close_the_next_o
         assert {one for one, _queue in members} == set(ids), run
 
 
+async def test_what_a_pass_learned_is_a_line_apart_from_what_it_recognized(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """Each line still names its pass, so what the next pass learned is a third."""
+    first, second = say.learning_run("one"), say.learning_run("two")
+    written: dict[str, list[str]] = {}
+    for run in ("one", first, "one", first, second):
+        written.setdefault(run, []).append(
+            await event(
+                temp_db,
+                actor=Actor.sift("faces"),
+                verb="linked",
+                subject=Subject(kind="asset", id=world.solo),
+                object=Object(kind="person", id=world.person),
+                payload=json.dumps({"run": run}),
+            )
+        )
+
+    presses, total = await presses_recent(temp_db, actors.admin)
+
+    assert (total, sorted(one.folded for one in presses)) == (3, [1, 2, 2])
+    for run, ids in written.items():
+        members = await press_of(temp_db, actors.admin, ids[0])
+        assert {one for one, _queue in members} == set(ids), run
+
+
 async def test_a_person_s_acts_on_two_things_are_two_presses(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
@@ -327,6 +353,42 @@ def test_a_folded_press_of_face_matches_says_recognized_once() -> None:
         subject_counts={"asset": 8},
     )
     assert matched.what == "Sift recognized 4 people in 8 files"
+
+
+@pytest.mark.parametrize(
+    ("people", "run", "words"),
+    [
+        (
+            4,
+            say.learning_run("one"),
+            "Sift added faces in 192 files to the reference pictures of 4 people",
+        ),
+        (
+            1,
+            say.learning_run(None),
+            "Sift added faces in 192 files to the reference pictures of Anouk Vestergaard",
+        ),
+        # Written before what a pass learned had a line of its own: the line may hold both.
+        (4, "one", "Sift recognized 4 people in 192 files"),
+    ],
+)
+def test_a_fold_of_learned_faces_says_the_reference_pictures(
+    people: int, run: str, words: str
+) -> None:
+    names = [say.thing("person", "p1", "Anouk Vestergaard"), say.thing("person", "p2", "x")]
+    learned = say.feed_folded(
+        "linked",
+        by=say.SIFT,
+        task="faces",
+        acts=4,
+        object_kind="person",
+        objects=names[:people],
+        objects_total=people,
+        subjects=[("asset", say.thing("asset", "a1", "one.jpg"))],
+        subject_counts={"asset": 192},
+        payload={"act": "learned-from", "run": run},
+    )
+    assert learned.what == words
 
 
 # --- a file's own tab -----------------------------------------------------------------------------

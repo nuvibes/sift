@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Collection, Mapping, Sequence
+from typing import Any
 
 from sift.kernel.access.history_receipts import files_called
 from sift.kernel.access.sentences import counted_faces, the_faces
@@ -23,6 +24,7 @@ from sift.slices.faces.receipts import (
     NOT_FOUND_AGAIN,
     STOPPED_ASKING,
 )
+from sift.slices.faces.refusing import with_its_faces
 from sift.slices.faces.service_learning import LearningMixin
 from sift.slices.faces.store import NAMES_THE_FILE, Ruling, Standing
 
@@ -35,6 +37,10 @@ class TakingBackMixin(LearningMixin):
     async def live_ids(self, track_ids: Sequence[str]) -> dict[str, str]:
         """Each face by the id it goes by now; see `Store.live_ids`. What every Undo reads through."""
         return await self._store.live_ids(track_ids)
+
+    async def with_its_faces(self, receipt_id: str, recorded: dict[str, Any]) -> dict[str, Any]:
+        """A receipt's payload with the faces kept beside it. See `refusing.with_its_faces`."""
+        return await with_its_faces(self._store.database, receipt_id, recorded)
 
     async def people_kept_as(self, person_ids: Collection[str]) -> dict[str, str]:
         """Who holds what these people held, for each merged into somebody since. What every Undo

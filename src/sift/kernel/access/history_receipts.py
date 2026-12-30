@@ -121,6 +121,42 @@ def faces_answered_of(payload: object) -> tuple[FaceAnswer, ...]:
     return tuple(out)
 
 
+#: The key of an `undo_rows` row holding a page of a receipt's faces, each by its `asset_id`. Such a
+#: receipt has one `{person_id, how}` under `RECEIPT_FACES`, not a list it would write again a page.
+FACES_KEPT = "faces"
+
+# One page's own file, or every one for ''. A kept picture's row is long and is never parsed.
+_FACES_BESIDE = """
+SELECT u.receipt_id AS id, json_extract(f.value, '$.asset_id') AS asset_id
+  FROM undo_rows u
+  JOIN json_each(CASE WHEN substr(u.row, 1, 10) = '{"faces": ' AND json_valid(u.row)
+                      THEN u.row ELSE '{}' END, '$.faces') f
+ WHERE u.receipt_id IN (?*) AND ? IN ('', json_extract(f.value, '$.asset_id'))
+"""
+
+
+async def faces_beside(
+    database: Database, rows: Sequence[Row], *, asset_id: str = ""
+) -> dict[str, tuple[FaceAnswer, ...]]:
+    """The faces each standing receipt keeps beside it, in one file or in all; a receipt with its
+    faces in its payload is `faces_answered_of`'s."""
+    answers: dict[str, tuple[str, str]] = {}
+    for row in rows:
+        if row["reversed_at"] is not None:
+            continue
+        said = _declared(row["payload"], RECEIPT_FACES)
+        if isinstance(said, dict) and said.get("how") in (FACE_SAID_YES, FACE_SAID_NO):
+            answers[str(row["id"])] = (str(said.get("person_id")), str(said["how"]))
+    if not answers:
+        return {}
+    statement, bound = in_clause(_FACES_BESIDE, sorted(answers))
+    found: dict[str, list[FaceAnswer]] = {}
+    for row in await database.fetch_all(statement, (*bound, asset_id)):
+        person_id, how = answers[str(row["id"])]
+        found.setdefault(str(row["id"]), []).append((person_id, str(row["asset_id"]), how))
+    return {receipt: tuple(faces) for receipt, faces in found.items()}
+
+
 def receipt_link(payload: object) -> Link | None:
     """The way somewhere a receipt wrote into its own payload, or None; unreadable is nothing."""
     link = _declared(payload, _RECEIPT_LINK)
@@ -301,9 +337,10 @@ def _decision_events(
     lines: Mapping[str, Line] | None = None,
     under: Mapping[str, Line] | None = None,
     own: Piece | None = None,
+    beside: Mapping[str, tuple[FaceAnswer, ...]] | None = None,
 ) -> list[Event]:
     """A bulk judgement that named this page's thing, plus the moment it was taken back; `own` is
-    the file, on a file's page."""
+    the file, on a file's page, and `beside` is `faces_beside`."""
     if own is not None:
         file = link_of_piece(own)
         files = {str(row["id"]): file for row in rows}
@@ -338,7 +375,7 @@ def _decision_events(
                 # it is.
                 receipt=str(row["id"]),
                 kept=kept_answers_of(row["payload"]),
-                faces=faces_answered_of(row["payload"]),
+                faces=(beside or {}).get(str(row["id"])) or faces_answered_of(row["payload"]),
                 stored_words=lines is None or str(row["id"]) not in lines,
                 more_pieces=(under or {}).get(str(row["id"]), ()),
             )

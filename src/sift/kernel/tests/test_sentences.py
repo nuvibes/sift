@@ -317,6 +317,7 @@ _NOT_A_LINE = frozenset(
         "fields_of",
         "deleted_where",
         "subject_line_of",
+        "learning_run",
         "means",
         "download_failed",
         # A stored failure in today's words (the Downloads row, `test_failure_said.py`) and a fold's

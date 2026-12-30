@@ -49,6 +49,16 @@ from sift.kernel.vocabulary import UPDATE_TO
 
 # --- a press of many acts, said once (the feed's fold) --------------------------------------------
 
+#: What the run of a learning receipt ends in, so the fold keeps what a pass over the faces learned
+#: apart from what it recognized. A line from before that holds both, and says "recognized".
+_LEARNED = "|learned"
+
+
+def learning_run(run: str | None) -> str:
+    """The run a pass's learning receipts name: the pass's own, marked."""
+    return f"{run or ''}{_LEARNED}"
+
+
 #: A TASK'S PHRASE WHEN IT ACTED ON MANY, with its leading space: `FROM_PASS_MANY`, the one table.
 #: A task this has no plural for reads its one phrase, which is still true of each file.
 TASK_TAIL_MANY: Mapping[str, str] = {word: f" {phrase}" for word, phrase in FROM_PASS_MANY.items()}
@@ -380,6 +390,13 @@ def _from_templates(
     return said(by, " ", listed(clauses, None))
 
 
+def _recognized(by: str, payload: Mapping[str, object], files: Line, people: Line) -> Line:
+    """What a pass did with faces: the people recognized, or what the pass learned of them."""
+    if str(payload.get("run") or "").endswith(_LEARNED):
+        return said(by, " added faces in ", files, " to the reference pictures of ", people)
+    return said(by, " recognized ", people, " in ", files)
+
+
 def _folded_from_template(
     *,
     verb: str,
@@ -426,7 +443,7 @@ def _folded_from_template(
         named = {k: things_said(k, by_kind[k], counts.get(k, 0), always=True) for k in kinds}
         line = _folded_delete(by, acts, named, payload, counts.get("asset", 0))
     elif recognized:
-        line = said(by, " recognized ", objects_said(False), " in ", subjects_said(kinds, False))
+        line = _recognized(by, payload, subjects_said(kinds, False), objects_said(False))
     elif verb == "enriched" and not many_objects and objects and objects[0].text == by:
         # A box filling in on its own is the line's actor and its object both: said once, as one
         # act says it (`_filled_in`), never "FansDB filled in 3 Sites from FansDB".
