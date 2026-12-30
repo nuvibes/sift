@@ -812,6 +812,14 @@
    },
    "count": 11
   },
+  "insert:benchmark_numbers_settled#b5b0f2ab": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 176,
+    "80000": 176
+   },
+   "count": 1
+  },
   "insert:duplicate_groups_kept#b05638d8": {
    "stage": "db.write",
    "steps": {
@@ -848,15 +856,14 @@
    "count": 1,
    "why": "a run that finished inside its request written as one settled row of the queue; one row"
   },
-  "insert:jobs#db441ddc": {
+  "insert:jobs#c2924b82": {
    "stage": "db.write",
    "steps": {
-    "20000": 240,
-    "80000": 240
+    "20000": 320,
+    "80000": 320
    },
    "count": 4,
-   "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
-   "per": "library"
+   "boot_why": "a job's row as it is queued, now with the storage its file is on written beside it when the caller knows it (jobs 24), so the claim passes over a full storage without reading the file's row: one row, its family chosen by one probe of the parent; flat with the library. The start queues its own passes with it before the screens are ready"
   },
   "insert:merged_lines#6f85839f": {
    "stage": "db.write",
@@ -961,7 +968,7 @@
    "steps": {
     "80000": 1395280
    },
-   "count": 9,
+   "count": 8,
    "why": "a large share's owed counts folded a page of 500 files at a time: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 394,624 steps more over the walk's eight pages, about 99 a file"
   },
   "insert:visibility_was_list#452d337d": {
@@ -1203,7 +1210,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 66,
+   "count": 59,
    "why": "the Smart Search pane's waiting count builds its kept term a page at a time, the files given up on left out by a seek each: priced by the page"
   },
   "select:asset_locations#57cbdb82": {
@@ -1212,7 +1219,7 @@
     "20000": 7024,
     "80000": 7024
    },
-   "count": 66,
+   "count": 58,
    "why": "a kept count being built behind Smart Search's status: the count's terms worked out for 500 files a write (kernel/content/backlog.py _build), in a task behind the answer; flat a page, and the pages are the library's, once for a count nobody had asked for"
   },
   "select:asset_locations#63c0aa2f": {
@@ -1757,6 +1764,14 @@
    },
    "count": 11
   },
+  "select:benchmark_numbers_settled#266cfaf9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "count": 1
+  },
   "select:collections#1f89853e": {
    "stage": "db.read",
    "steps": {
@@ -2194,21 +2209,13 @@
    },
    "count": 1
   },
-  "select:job_family_tallies#3d334679": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 43424,
-    "80000": 173456
-   },
-   "count": 1
-  },
   "select:job_holds#239cefa7": {
    "stage": "db.read",
    "steps": {
     "20000": 0,
     "80000": 0
    },
-   "count": 1
+   "count": 2
   },
   "select:job_tallies#1989728c": {
    "stage": "db.read",
@@ -3880,7 +3887,7 @@
    "steps": {
     "80000": 0
    },
-   "count": 12,
+   "count": 11,
    "why": "whether any file taken from a User still has sort keys or words to clear: the first row of a table that is empty but for the minutes after a large move"
   },
   "select:viewer_stats#ba7cef47": {
@@ -4195,7 +4202,7 @@
     "20000": 0,
     "80000": 0
    },
-   "count": 12,
+   "count": 11,
    "why": "rounds O2 and O3: the rediscovered read counts its gap in local days; a recap keeps the usual figures its voice compares against; the sharing press sets and clears its may-defer flag around its writes and reads whether a widening is still being filed, one row each; a write marks what it left owed and sums it once before it commits (the hook reads the owed rows, sums each press thing and subject again, and clears them: flat per row at any size, its table check and pragma once per write), so a new act adds its share by key and a merge marks its moved subjects per row; a default cover is a picture only, so the hide trigger and the merge read the kind of the file"
   },
   "select:visibility_filing#c95046d4": {
@@ -4240,7 +4247,7 @@
     "20000": 0,
     "80000": 1504
    },
-   "count": 12,
+   "count": 11,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "select:visibility_owed#ae3d2ee6": {
@@ -4278,7 +4285,7 @@
     "20000": 64,
     "80000": 64
    },
-   "count": 1801,
+   "count": 1858,
    "why": "whether any background page is owed, now also asking whether a file taken from a User has keys or words to clear: the first row of one more table"
   },
   "select:visibility_refill#bb2e9832": {
@@ -4286,7 +4293,7 @@
    "steps": {
     "80000": 16
    },
-   "count": 12,
+   "count": 11,
    "why": "the next User whose counts refill: one row"
   },
   "select:visibility_undecided#4dc2c78d": {
@@ -4465,7 +4472,7 @@
     "20000": 16,
     "80000": 16
    },
-   "count": 38
+   "count": 43
   },
   "settings.user_value": {
    "stage": "db.read",
@@ -4951,7 +4958,7 @@
     "20000": 16,
     "80000": 21520
    },
-   "count": 12,
+   "count": 11,
    "why": "the fold that moves a write's counts once costs by the files that write touched; a large share's owed counts are folded after its press a page of 500 files at a time, the largest page, which the walk holds fixed so the figure does not depend on timing; a page costs by its own size (at 20,000 files the walk's share moves fewer than 1,000 pairs and is counted in its own write)"
   },
   "update:visibility_owed#a2591d60": {
@@ -5052,6 +5059,14 @@
    "why": "a folder question's odd files out, a page of them: priced by the files under the page's folders, each gathered once and tested as the viewer is shown it. A debt on the record, not a decision",
    "per": "folder"
   },
+  "with:jobs#1777b643": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2480,
+    "80000": 2480
+   },
+   "count": 1
+  },
   "with:jobs#2952c2b5": {
    "stage": "db.read",
    "steps": {
@@ -5061,16 +5076,6 @@
    "count": 1,
    "why": "a task's place in line counts one more stretch of the line for each change of priority among the tasks listed, and the start's check for changes now waits at the catch-up priority, apart from the passes; flat with the library"
   },
-  "with:jobs#899056bd": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 4576,
-    "80000": 4576
-   },
-   "count": 1,
-   "why": "the claim itself, over the queue the walk makes for it: 12 waiting types, one row fallen due, one on a storage that gave way. It costs about 160 steps for each type with a row waiting and none for more rows of a type",
-   "per": "page"
-  },
   "with:jobs#8b4e6367": {
    "stage": "db.read",
    "steps": {
@@ -5079,6 +5084,16 @@
    },
    "count": 1,
    "why": "The Downloads list now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
+  },
+  "with:jobs#e5060d25": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 4992,
+    "80000": 4992
+   },
+   "count": 1,
+   "why": "the claim itself, over the queue the walk makes for it: the storages with waiting rows are found by a seek each, a full storage's rows of the types that read their file are passed over unread, and on the background's turn each kind's first background row is sought as well. It costs about 160 steps for each type with a row waiting and none for more rows of a type",
+   "per": "page"
   },
   "with:json_each#008cd32c": {
    "stage": "db.read",
