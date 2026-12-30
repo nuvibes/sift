@@ -185,7 +185,7 @@ def had_sift(by: str, asked: Part, then: Part = None) -> Line:
 PRESSED_ACTS: Mapping[str, tuple[str, str]] = {
     **dict.fromkeys(("thumbnails", "thumbnail"), ("generate {what} for {file}", "a thumbnail")),
     **dict.fromkeys(("previews", "preview"), ("generate {what} for {file}", "a hover preview")),
-    **dict.fromkeys(("sprites", "sprite"), ("generate {what} for {file}", "a scrubbing strip")),
+    **dict.fromkeys(("sprites", "sprite"), ("generate {what} for {file}", "a scrubber strip")),
     "loop_thumbnail": ("generate {what} for {file}", "a Loop's still"),
     "remux": ("generate {what} for {file}", "a repacked copy"),
     **dict.fromkeys(

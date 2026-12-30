@@ -7,6 +7,7 @@ line the walk of its acts gives, so a line costs the acts held back from it and 
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -216,7 +217,7 @@ _STANDS = "(d.queue <> :ledger AND d.reversed_at IS NULL)"
 # The acts of the presses `:presses` the vault holds back from this admin, summed per press (part 0),
 # per thing done with (1) and per thing about (2), each beside its stored row; then the files a press
 # names that are in this admin's Hidden, which no line lists even where an act naming them is shown
-# (3), found from the acts that name them, all of which are in `near`.
+# (3), found from the acts that name them, all of which are in `near`; then those acts' ids (4).
 def _withheld_by(near: str) -> str:
     return splice(
         """
@@ -256,6 +257,9 @@ SELECT DISTINCT 3, n.press_id, 'asset', s.subject_id, 0, 0, 0,
        NULL, NULL, NULL, NULL, NULL, NULL, NULL
   FROM near n CROSS JOIN workbench_decision_subjects s ON s.decision_id = n.id AND s.kind = 'asset'
  WHERE {{FILE_HELD}}
+UNION ALL
+SELECT 4, press_id, NULL, NULL, 0, 0, 0, json_group_array(id), NULL, NULL, NULL, NULL, NULL, NULL
+  FROM held GROUP BY press_id
 """,
         NEAR=near,
         STANDS=_STANDS,
@@ -301,6 +305,10 @@ _WITHHELD_AMONG = _withheld_by(
     )
 )
 
+# An act of the presses asked about that this admin is told of: one not among those held back from
+# them (`:held`, a JSON list), so what follows asks nothing of the vault again.
+_TOLD = "AND d.id NOT IN (SELECT value FROM json_each(:held))"
+
 _WANTED = """
 WITH wanted AS (
   SELECT json_extract(value, '$[0]') AS press_id, json_extract(value, '$[1]') AS kind,
@@ -317,14 +325,14 @@ SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
        COALESCE((SELECT w.name WHERE EXISTS (
                    SELECT 1 FROM workbench_decisions d
                     WHERE d.press_id = w.press_id AND d.object_kind = w.kind
-                      AND d.object_id = w.thing AND d.object_name = w.name {{NOTHING_HIDDEN}})),
+                      AND d.object_id = w.thing AND d.object_name = w.name {{TOLD}})),
                 (SELECT MAX(d.object_name) FROM workbench_decisions d
                   WHERE d.press_id = w.press_id AND d.object_kind = w.kind
-                    AND d.object_id = w.thing {{NOTHING_HIDDEN}})) AS name
+                    AND d.object_id = w.thing {{TOLD}})) AS name
   FROM wanted w
 """,
     WANTED=_WANTED,
-    NOTHING_HIDDEN=NOTHING_HIDDEN,
+    TOLD=_TOLD,
 )
 
 # A thing about whose newest moment or largest name a held act carried: whether an act this admin is
@@ -337,16 +345,16 @@ SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing,
            WHERE d.press_id = w.press_id AND d.decided_at = w.at
              AND EXISTS (SELECT 1 FROM workbench_decision_subjects s
                           WHERE s.decision_id = d.id AND s.kind = w.kind AND s.subject_id = w.thing)
-             {{NOTHING_HIDDEN}}))
+             {{TOLD}}))
    AND (w.name IS NULL OR EXISTS (
           SELECT 1 FROM workbench_decision_subjects s
            CROSS JOIN workbench_decisions d ON d.id = s.decision_id
            WHERE s.kind = w.kind AND s.subject_id = w.thing AND s.name = w.name
-             AND d.press_id = w.press_id {{NOTHING_HIDDEN}})) AS kept
+             AND d.press_id = w.press_id {{TOLD}})) AS kept
   FROM wanted w
 """,
     WANTED=_WANTED,
-    NOTHING_HIDDEN=NOTHING_HIDDEN,
+    TOLD=_TOLD,
 )
 
 # A thing about whose newest act was held, or whose newest moment or largest name no act left
@@ -359,12 +367,36 @@ SELECT w.press_id AS press_id, w.kind AS kind, w.thing AS thing, MAX(s.name) AS 
   FROM wanted w
   CROSS JOIN workbench_decision_subjects s ON s.kind = w.kind AND s.subject_id = w.thing
   CROSS JOIN workbench_decisions d ON d.id = s.decision_id AND d.press_id = w.press_id
- WHERE 1 = 1 {{NOTHING_HIDDEN}}
+ WHERE 1 = 1 {{TOLD}}
  GROUP BY w.press_id, w.kind, w.thing
 """,
     WANTED=_WANTED,
-    NOTHING_HIDDEN=NOTHING_HIDDEN,
+    TOLD=_TOLD,
 )
+
+# The things of these presses summed again from the acts this admin is told of, each press walked
+# once: done with (part 0) and about (1).
+_AGAIN_BY_PRESS = splice(
+    """
+SELECT 0 AS part, d.press_id AS press_id, d.object_kind AS kind, d.object_id AS thing,
+       MAX(d.object_name) AS name, NULL AS at, NULL AS latest
+  FROM json_each(:presses) p CROSS JOIN workbench_decisions d ON d.press_id = p.value
+ WHERE d.object_id IS NOT NULL {{TOLD}}
+ GROUP BY d.press_id, d.object_kind, d.object_id
+UNION ALL
+SELECT 1, d.press_id, s.kind, s.subject_id, MAX(s.name), MAX(d.decided_at), MAX(d.id)
+  FROM json_each(:presses) p CROSS JOIN workbench_decisions d ON d.press_id = p.value
+ CROSS JOIN workbench_decision_subjects s ON s.decision_id = d.id
+ WHERE 1 = 1 {{TOLD}}
+ GROUP BY d.press_id, s.kind, s.subject_id
+""",
+    TOLD=_TOLD,
+)
+
+_ACTS_OF = """
+SELECT press_id, acts FROM workbench_press_totals
+ WHERE press_id IN (SELECT value FROM json_each(?))
+"""
 
 Key = tuple[str, str]
 
@@ -446,6 +478,7 @@ async def withheld(
     found: dict[str, Withheld] = {}
     asks = _Asks()
     unlisted: list[tuple[str, Key]] = []
+    held: list[str] = []
     for row in await database.fetch_all(statement, bound):
         one = found.setdefault(str(row["press_id"]), Withheld())
         part = int(row["part"])
@@ -459,17 +492,21 @@ async def withheld(
             _object_held(one, row, asks)
         elif part == 2:
             _subject_held(one, row, asks)
+        elif part == 4:
+            held += json.loads(str(row["name"]))
         else:
             unlisted.append((str(row["press_id"]), (str(row["kind"]), str(row["thing"]))))
-    await _named_again(database, values, asks.names, found)
+    told = json.dumps(held)
+    await _walked_again(database, told, asks, found)
+    await _named_again(database, told, asks.names, found)
     if asks.kept:
-        bound = {**values, "wanted": json.dumps(asks.kept)}
+        bound = {"wanted": json.dumps(asks.kept), "held": told}
         asks.again += [
             [str(row["press_id"]), str(row["kind"]), str(row["thing"])]
             for row in await database.fetch_all(_SUBJECTS_KEPT, bound)
             if not row["kept"]
         ]
-    await _summed_again(database, values, asks.again, found)
+    await _summed_again(database, told, asks.again, found)
     # A file in Hidden is listed by no line, whatever else names it.
     for press, key in unlisted:
         found[press].subjects[key] = None
@@ -504,37 +541,73 @@ def _subject_held(one: Withheld, row: Row, asks: _Asks) -> None:
         asks.kept.append([press, *key, name, at])
 
 
+#: The acts of a press read in the time one of its things is sought by the acts naming it.
+ACTS_A_THING = 100
+
+
+async def _walked_again(
+    database: Database, held: str, asks: _Asks, found: dict[str, Withheld]
+) -> None:
+    """The things asked about of each press that costs less walked once than sought thing by thing,
+    read again and taken off what is still to be asked."""
+    wanted = {(str(one[0]), str(one[1]), str(one[2])) for one in (*asks.kept, *asks.again)}
+    named = {(str(one[0]), str(one[1]), str(one[2])) for one in asks.names}
+    things = Counter(one[0] for one in (*wanted, *named))
+    if not things:
+        return
+    walked = [
+        str(row["press_id"])
+        for row in await database.fetch_all(_ACTS_OF, (json.dumps(list(things)),))
+        if int(row["acts"]) <= ACTS_A_THING * things[str(row["press_id"])]
+    ]
+    if not walked:
+        return
+    bound = {"presses": json.dumps(walked), "held": held}
+    for row in await database.fetch_all(_AGAIN_BY_PRESS, bound):
+        press, key = str(row["press_id"]), (str(row["kind"]), str(row["thing"]))
+        if row["part"] == 0 and (press, *key) in named:
+            _name_left(found[press], key, row)
+        elif row["part"] == 1 and (press, *key) in wanted:
+            _subject_left(found[press], key, row)
+    for left in (asks.names, asks.kept, asks.again):
+        left[:] = [one for one in left if one[0] not in walked]
+
+
+def _name_left(one: Withheld, key: Key, row: Row) -> None:
+    # Asked only of a thing with acts left.
+    left = cast(tuple[int, str | None], one.objects[key])
+    one.objects[key] = (left[0], None if row["name"] is None else str(row["name"]))
+
+
+def _subject_left(one: Withheld, key: Key, row: Row) -> None:
+    kept = cast(Subject, one.subjects[key])
+    name = None if row["name"] is None else str(row["name"])
+    one.subjects[key] = Subject(kept.acts, int(row["at"]), str(row["latest"]), name)
+
+
 async def _named_again(
     database: Database,
-    values: Mapping[str, object],
+    held: str,
     wanted: list[list[object]],
     found: dict[str, Withheld],
 ) -> None:
     if not wanted:
         return
-    for row in await database.fetch_all(_OBJECT_NAMES, {**values, "wanted": json.dumps(wanted)}):
-        one = found[str(row["press_id"])]
-        key = (str(row["kind"]), str(row["thing"]))
-        # Asked only of a thing with acts left.
-        left = cast(tuple[int, str | None], one.objects[key])
-        one.objects[key] = (left[0], None if row["name"] is None else str(row["name"]))
+    for row in await database.fetch_all(
+        _OBJECT_NAMES, {"wanted": json.dumps(wanted), "held": held}
+    ):
+        _name_left(found[str(row["press_id"])], (str(row["kind"]), str(row["thing"])), row)
 
 
 async def _summed_again(
     database: Database,
-    values: Mapping[str, object],
+    held: str,
     wanted: list[list[object]],
     found: dict[str, Withheld],
 ) -> None:
     if not wanted:
         return
-    for row in await database.fetch_all(_SUBJECTS_AGAIN, {**values, "wanted": json.dumps(wanted)}):
-        one = found[str(row["press_id"])]
-        key = (str(row["kind"]), str(row["thing"]))
-        kept = cast(Subject, one.subjects[key])
-        one.subjects[key] = Subject(
-            kept.acts,
-            int(row["at"]),
-            str(row["latest"]),
-            None if row["name"] is None else str(row["name"]),
-        )
+    for row in await database.fetch_all(
+        _SUBJECTS_AGAIN, {"wanted": json.dumps(wanted), "held": held}
+    ):
+        _subject_left(found[str(row["press_id"])], (str(row["kind"]), str(row["thing"])), row)

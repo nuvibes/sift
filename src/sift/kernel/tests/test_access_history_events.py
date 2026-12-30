@@ -452,7 +452,7 @@ async def test_an_admin_count_read_from_what_is_held_back_equals_the_vault_asked
                     assert read == asked, (reveal, narrowed, decisions)
                 seen.add(asked)
     assert len(seen) > 2, "the cases tell the counts apart"
-    # Hidden shut: the gone file's, the plain one's and the press of two; open: all but the file
-    # without a row.
-    assert (await presses_recent(temp_db, actors.admin))[1] == 3
-    assert (await presses_recent(temp_db, replace(actors.admin, show_hidden=True)))[1] == 6
+    # Hidden shut: the gone file's, the one in no place, the plain one's and the press of two; open:
+    # every one.
+    assert (await presses_recent(temp_db, actors.admin))[1] == 4
+    assert (await presses_recent(temp_db, replace(actors.admin, show_hidden=True)))[1] == 7

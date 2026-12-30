@@ -115,7 +115,7 @@ def downloaded(
 MADE_READY: Mapping[str, str] = {
     "thumb": "a thumbnail",
     "preview": "a hover preview",
-    "sprite": "a scrubbing strip",
+    "sprite": "a scrubber strip",
     "rendition": "a copy that plays in a browser",
     "remux": "a repacked copy",
 }
@@ -234,7 +234,7 @@ COULD_NOT: Mapping[str, str] = {
     "probe": "read the details of {file}",
     "thumbnails": "generate a thumbnail for {file}",
     "previews": "generate a hover preview for {file}",
-    "sprites": "generate a scrubbing strip for {file}",
+    "sprites": "generate a scrubber strip for {file}",
     "fingerprints": "generate fingerprints for {file}",
     "faces": "look for faces in {file}",
     "meaning": "index {file} for Smart Search",

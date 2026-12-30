@@ -327,6 +327,18 @@ SELECT 1, f.top, s.kind, s.subject_id, MAX(s.name), 0, 0, 0, MAX(f.at), MAX(f.id
     GONE=gone_file_said("s.subject_id"),
 )
 
+# The presses among `:presses` every act of which is about a thing of one kind: narrowed to it, such
+# a press is the line it is without the narrowing. Read from indexes alone, no act's row.
+_ALL_OF_KIND = """
+SELECT p.value AS press_id
+  FROM json_each(:presses) p
+ WHERE NOT EXISTS (
+         SELECT 1 FROM workbench_decisions d
+          WHERE d.press_id = p.value
+            AND NOT EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                             WHERE s.decision_id = d.id AND s.kind = :kind))
+"""
+
 # A folded line read from its press's stored totals (`history_press_totals`) less what the vault holds
 # back from this admin (`history_held`), where the press is summed whole; such a press is walked.
 _STORED_TOTALS = """
@@ -337,10 +349,10 @@ SELECT t.press_id AS press_id, t.acts AS acts, t.untold AS untold, t.standing AS
  WHERE t.whole = 1
 """
 
-# What those lines list, a page of each at most (`:shown`, more by as many as the vault took from a
-# line): the things done with most, the newest things of each kind it was about, and where its files
-# are paged, its first files by id. Each a seek on its own order, so a line costs its pages and never
-# the things it names.
+# What those lines list, a page of each at most (`:shown`): the things done with most, the newest
+# things of each kind it was about, and where its files are paged, its first files by id. Each a seek
+# on its own order, so a line costs its pages and never the things it names. The things the vault
+# took an act from (`:objects` and `:subjects`, each `press kind id`) are left out: `_stored` has them.
 _STORED_THINGS = """
 WITH kinds AS (
   SELECT json_extract(value, '$[0]') AS press_id, json_extract(value, '$[1]') AS kind,
@@ -350,10 +362,12 @@ WITH kinds AS (
 SELECT 0 AS part, o.press_id AS press_id, o.object_kind AS kind, o.object_id AS id,
        o.name AS name, o.acts AS acts, NULL AS at, NULL AS latest
   FROM json_each(:presses) j
-  CROSS JOIN workbench_press_objects o ON o.press_id = j.value
- WHERE o.rowid IN (SELECT x.rowid FROM workbench_press_objects x
+  CROSS JOIN workbench_press_objects o
+    ON o.rowid IN (SELECT x.rowid FROM workbench_press_objects x
                     WHERE x.press_id = j.value AND x.object_kind IS NOT NULL
                       AND x.object_id IS NOT NULL
+                      AND x.press_id || ' ' || x.object_kind || ' ' || x.object_id
+                          NOT IN (SELECT value FROM json_each(:objects))
                     ORDER BY x.acts DESC, x.object_kind, x.object_id LIMIT :shown)
 UNION ALL
 SELECT 1, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
@@ -362,6 +376,8 @@ SELECT 1, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
     ON s.press_id = k.press_id AND s.kind = k.kind
    AND s.subject_id IN (SELECT x.subject_id FROM workbench_press_subjects x
                          WHERE x.press_id = k.press_id AND x.kind = k.kind
+                           AND x.press_id || ' ' || x.kind || ' ' || x.subject_id
+                               NOT IN (SELECT value FROM json_each(:subjects))
                          ORDER BY x.at DESC, x.latest DESC, x.subject_id DESC LIMIT :shown)
  WHERE k.by_id = 0
 UNION ALL
@@ -371,6 +387,8 @@ SELECT 2, s.press_id, s.kind, s.subject_id, s.name, s.acts, s.at, s.latest
     ON s.press_id = k.press_id AND s.kind = k.kind
    AND s.subject_id IN (SELECT x.subject_id FROM workbench_press_subjects x
                          WHERE x.press_id = k.press_id AND x.kind = k.kind
+                           AND x.press_id || ' ' || x.kind || ' ' || x.subject_id
+                               NOT IN (SELECT value FROM json_each(:subjects))
                          ORDER BY x.subject_id LIMIT :shown)
  WHERE k.by_id = 1
 """
@@ -529,8 +547,9 @@ async def presses_recent(
         if (key := str(row["id"])) in firsts and key in events and firsts[key] in events
     ]
     held: dict[str, _Held] = {}
-    if viewer.is_admin and kind is None and not decisions and spans:
-        held = await _stored(database, values, spans, near=rows[0].get("near"))
+    if viewer.is_admin and not decisions and spans:
+        whole = spans if kind is None else await _all_of_kind(database, kind, spans)
+        held = await _stored(database, values, whole, near=rows[0].get("near"))
     held |= await _held(database, values, [one for one in spans if one[0] not in held])
     # A line of one act that is a receipt may have acts written under it.
     alone = [key for row in rows if (key := str(row["id"])) not in firsts and key in events]
@@ -558,6 +577,15 @@ async def presses_recent(
         )
     presses = await deletes_told(database, viewer, await _said_again(database, presses))
     return presses, int(rows[0]["total"])
+
+
+async def _all_of_kind(
+    database: Database, kind: str, spans: list[list[object]]
+) -> list[list[object]]:
+    """The folded lines among `spans` a narrowing to `kind` leaves whole."""
+    bound = {"presses": json.dumps([one[1] for one in spans]), "kind": kind}
+    whole = {str(row["press_id"]) for row in await database.fetch_all(_ALL_OF_KIND, bound)}
+    return [one for one in spans if str(one[1]) in whole]
 
 
 async def _said_again(database: Database, lines: Sequence[Press]) -> list[Press]:
@@ -655,6 +683,8 @@ async def _stored(
 ) -> dict[str, _Held]:
     """The folded lines among `spans` whose press is summed whole, read from its stored totals less
     what the vault holds back from this admin, by the line's newest act; the rest are walked."""
+    if not spans:
+        return {}
     tops = {str(one[1]): str(one[0]) for one in spans}
     totals = await database.fetch_all(_STORED_TOTALS, {"presses": json.dumps(list(tops))})
     if not totals:
@@ -664,7 +694,8 @@ async def _stored(
     taken = await withheld(database, values, presses, near, acts=acts)
     held: dict[str, _Held] = {}
     wanted: list[list[object]] = []
-    more = 0
+    objects: list[str] = []
+    subjects: list[str] = []
     for row in totals:
         press = str(row["press_id"])
         less = taken.get(press, Withheld())
@@ -680,48 +711,53 @@ async def _stored(
             objects_total=int(row["objects"]) - sum(one is None for one in less.objects.values()),
             counts=counts,
         )
-        more = max(more, len(less.objects), len(less.subjects))
-        wanted += [
-            [press, kind, int(kind == "asset" and n > FEED_FOLD_SHOWN)]
-            for kind, n in counts.items()
-        ]
+        paged = counts.get("asset", 0) > FEED_FOLD_SHOWN
+        wanted += [[press, kind, int(paged and kind == "asset")] for kind in counts]
+        objects += [f"{press} {kind} {thing}" for kind, thing in less.objects]
+        subjects += [f"{press} {kind} {thing}" for kind, thing in less.subjects]
+        _take_apart(held[press], less, paged=paged)
     found = await database.fetch_all(
         _STORED_THINGS,
         {
             "presses": json.dumps(list(held)),
             "kinds": json.dumps(wanted),
-            "shown": FEED_FOLD_SHOWN + more,
+            "objects": json.dumps(objects),
+            "subjects": json.dumps(subjects),
+            "shown": FEED_FOLD_SHOWN,
         },
     )
     for row in found:
-        _take(held[str(row["press_id"])], taken.get(str(row["press_id"]), Withheld()), row)
+        _take(held[str(row["press_id"])], row)
     return {tops[press]: parts for press, parts in held.items()}
 
 
-def _take(parts: _Held, less: Withheld, row: Row) -> None:
-    """One stored thing onto its line, as this admin is told of it, or not at all."""
-    key = (str(row["kind"]), str(row["id"]))
+def _take_apart(parts: _Held, less: Withheld, *, paged: bool) -> None:
+    """The things the vault took an act from, each as this admin is told of it, or not at all."""
+    for (kind, thing), left in less.objects.items():
+        if left is not None:
+            parts.objects.append(FoldedThing(kind=kind, id=thing, name=left[1], acts=left[0]))
+    for (kind, thing), told in less.subjects.items():
+        if told is None:
+            continue
+        one = Thing(kind=kind, id=thing, name=told.name)
+        if paged and kind == "asset":
+            parts.first_files.append(one)
+        else:
+            parts.subjects.append((told.at, told.latest, one))
+
+
+def _take(parts: _Held, row: Row) -> None:
+    """One stored thing onto its line."""
+    kind, thing = str(row["kind"]), str(row["id"])
     name = None if row["name"] is None else str(row["name"])
     if row["part"] == 0:
         acts = int(str(row["acts"]))
-        if key in less.objects:
-            kept = less.objects[key]
-            if kept is None:
-                return
-            acts, name = kept
-        parts.objects.append(FoldedThing(kind=key[0], id=key[1], name=name, acts=acts))
-        return
-    at, latest = int(str(row["at"])), str(row["latest"])
-    if key in less.subjects:
-        told = less.subjects[key]
-        if told is None:
-            return
-        at, latest, name = told.at, told.latest, told.name
-    thing = Thing(kind=key[0], id=key[1], name=name)
-    if row["part"] == 1:
-        parts.subjects.append((at, latest, thing))
+        parts.objects.append(FoldedThing(kind=kind, id=thing, name=name, acts=acts))
+    elif row["part"] == 1:
+        one = Thing(kind=kind, id=thing, name=name)
+        parts.subjects.append((int(str(row["at"])), str(row["latest"]), one))
     else:
-        parts.first_files.append(thing)
+        parts.first_files.append(Thing(kind=kind, id=thing, name=name))
 
 
 async def _held(

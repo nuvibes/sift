@@ -28,6 +28,8 @@ _FILE = _said("the file", "the files")
 _GROUP = _said("the group", "the groups")
 
 _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
+    # First, since phrases below open on "Undo".
+    (re.compile(r"\bTaking this back (?=[a-z])"), "Undo "),
     # --- faces: the two that name a file come before the ones that name a face
     (re.compile(r"\bThe face in (?P<w>it|them) is named as another person\b"), _FILE),
     (
@@ -36,14 +38,44 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
     ),
     (
         re.compile(
-            r"\bputs the name on (?:it|them) again, as it was, and lets Sift suggest it for"
-            r" (?:that face|those faces) again\b"
+            r"\bputs the name on (?:it|them) again, as it was, and lets Sift (?:suggest it for"
+            r" (?:that face|those faces) again|offer it there in future)(?![\w'])"
         ),
         "puts the name back and lets Sift suggest the name again",
     ),
     (
         re.compile(r"\bfrom every one and asks you about them again\b"),
         "from every face and asks you about every face again",
+    ),
+    (
+        re.compile(
+            r"^Sift added (?P<many>[\d,]+ faces?) it recognized as (?P<who>.+) to their"
+            r" reference pictures$"
+        ),
+        r"Sift added \g<many> to the reference pictures of \g<who>",
+    ),
+    (
+        re.compile(
+            r"^The Undo left no picture of (?P<who>.+), and (?P<many>[\d,]+ questions?) about"
+            r" them went back to nobody$"
+        ),
+        r"Sift stopped asking \g<many> about \g<who>, because Undo removed the last reference"
+        r" picture of \g<who>",
+    ),
+    (
+        re.compile(
+            r"^Sift keeps no more of its own picks of a person than the faces you confirmed of"
+            r" them\. The faces keep the name; no file is touched\."
+        ),
+        "Sift never learns from more recognized faces than reference pictures you added or"
+        " confirmed. The faces keep the name, and no file is touched.",
+    ),
+    (re.compile(r"\bputs (?=(?:it|them) back (?:there|under Needs your input)\b)"), "moves "),
+    (re.compile(r"\btakes it out of the reference\b"), "removes the face from the reference"),
+    (re.compile(r"\btakes them out of the reference\b"), "removes the faces from the reference"),
+    (
+        re.compile(r"\btakes the name off (?=(?:it|them|every one|all of them)\b)"),
+        "clears the name from ",
     ),
     (
         re.compile(r"\bclears the name from (?:every one|all of them)\b"),
@@ -83,10 +115,27 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
         "more recognized faces than faces you confirmed",
     ),
     (
-        re.compile(r"^(?P<many>[\d,]+ faces?) from that group won't be offered again\b"),
+        re.compile(
+            r"^(?P<many>[\d,]+ faces?) from that group (?:won't|will not) be offered again\b"
+        ),
         r"Sift won't offer the \g<many> again",
     ),
     # --- files
+    (
+        re.compile(r"\bwhich is identical to it on the fingerprint\b"),
+        "which has the same fingerprint as the file",
+    ),
+    (re.compile(r"\bputs this file back\b"), "puts the file back"),
+    (re.compile(r"(?:(?<= more was )|(?<= more were ))carried with it\b"), "copied too"),
+    (
+        re.compile(r"\btakes the name off this file and keeps it off\b"),
+        "removes the song's name from the file, and Sift won't add the name again",
+    ),
+    (
+        re.compile(r"\bputs every one of them back to the name it had\b"),
+        "puts every old name back",
+    ),
+    (re.compile(r"\bUndo puts them all back\b"), "Undo restores all of these"),
     (re.compile(r"\bsuggest them as duplicates\b"), "suggest the files as duplicates"),
     (re.compile(r"\b(?P<be>is|are) still here\b"), r"\g<be> still in your library"),
     (re.compile(r"\brecorded about it\b"), "recorded about the file"),
@@ -99,6 +148,10 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
     (re.compile(r"\bgives every file its old name back\b"), "puts every old name back"),
     (re.compile(r"\bgives the file its old name back\b"), "puts the old name back"),
     (re.compile(r"\bback to its old folder\b"), "back to the old folder"),
+    (
+        re.compile(r"\bwere kept, and these will not be raised again\b"),
+        "were kept, and Sift won't suggest the files as duplicates again",
+    ),
     # --- a task's run and the benchmark's settings
     (re.compile(r"\b(?P<on>[Oo])n its schedule\b"), r"\g<on>n schedule"),
     (re.compile(r"\(it was (?P<value>[^()]+)\)"), r"(\g<value> before)"),
@@ -115,17 +168,19 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
         re.compile(r"\bwhere nobody has changed it since\b"),
         "unless the setting was changed since",
     ),
-    (re.compile(r"\brestores the Site with its files\b"), "restores the Site with the files"),
+    (
+        re.compile(r"\b(?:puts the Site back|restores the Site) with its files\b"),
+        "restores the Site with the files",
+    ),
+    (re.compile(r"^Undo asks about it again\.$"), "Undo asks about the Site again."),
     (re.compile(r"\bfiled it under\b"), "added the file to"),
-    (re.compile(r"\bTaking this back (?=[a-z])"), "Undo "),
     (
         re.compile(r"\b(?:Learned|learned) this (?:username|account)'s\b"),
         "Sift learned the username's",
     ),
     (
         re.compile(
-            r"The files under this username are now theirs\. Taking this back takes the username"
-            r" and its files off this person, and the other name it gave them\."
+            r"The files under this username are now theirs\. Undo takes the username and its files off this person, and the other name it gave them\."
         ),
         "The files under the username are now the person's. Undo takes the username, the files"
         " and the added name off the person.",

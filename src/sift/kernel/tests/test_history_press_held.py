@@ -123,14 +123,16 @@ def _line(press: Press) -> tuple[object, ...]:
     )
 
 
-async def _walked(db: Database, viewer: Viewer) -> list[tuple[object, ...]]:
+async def _walked(
+    db: Database, viewer: Viewer, kind: str | None = None
+) -> list[tuple[object, ...]]:
     with pytest.MonkeyPatch.context() as patch:
 
         async def none(*_args: object, near: object = None) -> dict[str, object]:
             return {}
 
         patch.setattr(history_feed, "_stored", none)
-        return [_line(one) for one in (await presses_recent(db, viewer))[0]]
+        return [_line(one) for one in (await presses_recent(db, viewer, kind=kind))[0]]
 
 
 _SHOWN_PRESSES = splice(
@@ -164,6 +166,7 @@ async def _same_as_walked(db: Database) -> None:
 
                 patch.setattr(history_feed, "_asked_of_closings", asked)
                 patch.setattr(history_held, "ACTS_A_FILE", 10_000 if closings else -1)
+                patch.setattr(history_held, "ACTS_A_THING", 10_000 if closings else -1)
                 stored, total = await presses_recent(db, viewer)
                 way = (viewer.show_hidden, closings)
                 assert [_line(one) for one in stored] == await _walked(db, viewer), way
@@ -171,6 +174,7 @@ async def _same_as_walked(db: Database) -> None:
         for kind in KINDS[1:]:
             lines, total = await presses_recent(db, viewer, kind=kind)
             assert total == len(lines) == await _shown(db, viewer, kind), (viewer.show_hidden, kind)
+            assert [_line(one) for one in lines] == await _walked(db, viewer, kind), kind
 
 
 async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
@@ -299,8 +303,7 @@ async def test_a_press_held_back_in_one_way_alone_is_off_the_page(record: Databa
             (ADMIN.id,),
         ),
         (
-            "INSERT INTO root_user_state (root_id, user_id, hidden, updated_at)"
-            " VALUES ('r1', ?, 1, 0)",
+            "INSERT INTO gone_from_hidden (user_id, kind, thing_id) VALUES (?, 'folder', 'gone')",
             (ADMIN.id,),
         ),
         (
@@ -387,6 +390,50 @@ async def test_a_kind_costs_its_presses_and_never_their_acts(record: Database) -
 
     small, large = await steps(300), await steps(1_200)
     assert 0 < large <= small * 1.1, (small, large)
+
+
+async def _page_steps(db: Database, kind: str | None) -> int:
+    """The engine steps of every statement of one page."""
+    counted = Counted(db.path)
+    try:
+        await presses_recent(cast(Database, counted), ADMIN, kind=kind)
+        return sum(counted.each)
+    finally:
+        counted.connection.close()
+
+
+@pytest.mark.parametrize("kind", [None, "tag"])
+async def test_a_long_press_partly_in_hidden_costs_its_acts_once(
+    record: Database, kind: str | None
+) -> None:
+    """Every thing it was done with has an act in sight and one held back: each is read again from
+    one walk of the press, never a walk of the press for each."""
+
+    async def steps(acts: int) -> int:
+        await record.execute("DELETE FROM workbench_decisions")
+        async with record.write() as connection:
+            await connection.executemany(
+                "INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at,"
+                " verb, actor_kind, actor_id, object_kind, object_id, object_name)"
+                " VALUES (?1, 'faces', '', '', '{}', ?2, 'filed', 'sift', 'tagger', 'person',"
+                " 'q' || ?3, 'Wren ' || ?3)",
+                [(_id(n), AT + n, n % (acts // 2)) for n in range(acts)],
+            )
+            await connection.executemany(
+                "INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id, name)"
+                " VALUES (?1, 'tag', ?2, 'Dusk')",
+                [(_id(n), "t0" if n < acts // 2 else "t1") for n in range(acts)],
+            )
+        return await _page_steps(record, kind)
+
+    await record.execute(
+        "INSERT INTO tag_user_state (tag_id, user_id, hidden, updated_at) VALUES ('t0', ?, 1, 0)",
+        (ADMIN.id,),
+    )
+    few, many = await steps(400), await steps(1_600)
+    assert 0 < few < many < few * 6, (few, many)
+    ((line,), _total) = await presses_recent(record, ADMIN, kind=kind)
+    assert [_line(line)] == await _walked(record, ADMIN, kind)
 
 
 async def test_a_press_held_back_by_what_it_was_done_with_alone_is_off_the_page(

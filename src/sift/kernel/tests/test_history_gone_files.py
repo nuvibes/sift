@@ -253,3 +253,43 @@ async def test_a_file_in_hidden_is_not_sought_once_for_every_act_held_back(recor
         await connection.executemany(hide, [(record.admin.id, one) for one in files[ACTS:]])
     many = await _steps(record.db, record.admin, press)
     assert few > 0 and many - few < more * ACTS, (few, many)
+
+
+@pytest.mark.parametrize("snapshot", [True, False], ids=["named then", "no name kept"])
+@pytest.mark.parametrize("left", [1, 0], ids=["one deleted", "both deleted"])
+async def test_a_persons_line_that_counts_deleted_files_still_opens_to_each(
+    record: Record, left: int, snapshot: bool
+) -> None:
+    """A count is what the line opens to: a file deleted since stays in both, by the name it had
+    where one was kept, with nowhere to go."""
+    files = await some_files(record.db, 2)
+    # Each is in a folder and in sight, as a file still in the library is.
+    await record.db.execute("DELETE FROM placeless_assets")
+    async with record.db.write() as connection:
+        await connection.executemany(
+            "INSERT OR REPLACE INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, 0)",
+            [(record.admin.id, one) for one in files],
+        )
+        press = await record_press(
+            connection,
+            actor=Actor.user(record.admin.id),
+            verb="unlinked",
+            files=files,
+            object=Object(kind="person", id=record.person, name="Neve Alder"),
+        )
+    if not snapshot:
+        await record.db.execute(
+            "UPDATE workbench_decision_subjects SET name = NULL WHERE decision_id = ?", (press,)
+        )
+    for one in files[left:]:
+        await record.db.execute("DELETE FROM assets WHERE id = ?", (one,))
+
+    lines = await history_of_person(record.db, record.admin, record.person, access=record.access)
+
+    (line,) = [one for one in lines if one.press is not None and one.press[0] == press]
+    assert "2 files" in line.what
+    (shown,) = line.detail
+    assert {one.id: one.gone for one in shown.links} == {
+        one: at >= left for at, one in enumerate(files)
+    }
+    assert all(one.name and not (one.gone and one.href) for one in shown.links)

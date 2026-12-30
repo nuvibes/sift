@@ -23,6 +23,8 @@ from sift.kernel.access.history_person import history_of_person
 from sift.kernel.access.sentences_edited import _ran_line
 from sift.kernel.access.sentences_pieces import said, text_of
 from sift.kernel.access.sentences_retired import retired_words
+from sift.kernel.access.sentences_sources import COULD_NOT, MADE_READY
+from sift.kernel.access.sentences_who import PRESSED_ACTS
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
@@ -190,6 +192,60 @@ def _old_and_now() -> Iterator[tuple[str, str]]:
         "The files under the username now belong to the person. Undo removes the username, "
         "the username's files and the extra name from the person, who stays in your library.",
     )
+    # Faces a person or Sift named, and what Undo of each does.
+    yield (
+        "Sift learns from them. Taking this back takes the name off them, and removes the pictures.",
+        "Sift learns from the faces. Undo clears the name from the faces, and removes the pictures.",
+    )
+    yield (
+        "Until now it waited under Needs your input, and Undo puts it back there.",
+        "Until now the face waited under Needs your input, and Undo moves the face back there.",
+    )
+    yield (
+        "Undo takes the name off every one, takes them out of the reference pictures and asks you "
+        "about them under Needs your input.",
+        "Undo clears the name from every face, removes the faces from the reference pictures and "
+        "asks you about the faces under Needs your input.",
+    )
+    yield (
+        "The Undo left no picture of Wren Halloway, and 3 questions about them went back to nobody",
+        "Sift stopped asking 3 questions about Wren Halloway, because Undo removed the last "
+        "reference picture of Wren Halloway",
+    )
+    yield (
+        "Sift added 14 faces it recognized as Wren Halloway to their reference pictures",
+        "Sift added 14 faces to the reference pictures of Wren Halloway",
+    )
+    yield (
+        "The face in them is named as another person. Taking this back puts Wren Halloway on them "
+        "again.",
+        "The face in the files is named as another person. Undo puts Wren Halloway back.",
+    )
+    yield (
+        "It was Confirmed. Taking this back puts the name on it again, as it was, and lets Sift "
+        "offer it there in future.",
+        "The face was Confirmed. Undo puts the name back and lets Sift suggest the name again.",
+    )
+    # Details copied between copies, a song's name, a batch of renames, and a Site made a username.
+    yield (
+        "Carried from pier.mp4, which is identical to it on the fingerprint. Undo puts this file "
+        "back as it was and leaves the other copies alone. 2 more were carried with it.",
+        "Carried from pier.mp4, which has the same fingerprint as the file. Undo puts the file "
+        "back as before and leaves the other copies alone. 2 more were copied too.",
+    )
+    yield (
+        "pier.mp4 carries the same song. Undo takes the name off this file and keeps it off.",
+        "pier.mp4 carries the same song. Undo removes the song's name from the file, and Sift "
+        "won't add the name again.",
+    )
+    yield "Undo puts every one of them back to the name it had.", "Undo puts every old name back."
+    yield "Undo puts them all back.", "Undo restores all of these."
+    yield "Undo puts the Site back with its files.", "Undo restores the Site with the files."
+    yield "Undo asks about it again.", "Undo asks about the Site again."
+    yield (
+        "All 3 files were kept, and these will not be raised again.",
+        "All 3 files were kept, and Sift won't suggest the files as duplicates again.",
+    )
     # A task's run, and the settings a benchmark chose.
     yield "Saved library-2026.zip on its schedule.", "Saved library-2026.zip on schedule."
     yield (
@@ -288,3 +344,10 @@ async def test_a_file_with_no_title_or_original_name_is_said_by_its_name_on_disk
     ]
 
     assert any("solo.mp4" in one for one in lines), lines
+
+
+def test_a_file_s_strip_has_one_name() -> None:
+    """The Tasks screen's name for it, in the line of the pass, of a failure and of a press."""
+    said = (MADE_READY["sprite"], COULD_NOT["sprites"], PRESSED_ACTS["sprites"][1])
+
+    assert all("scrubber strip" in one for one in said), said
