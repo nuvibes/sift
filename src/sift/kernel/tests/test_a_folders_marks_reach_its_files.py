@@ -155,7 +155,7 @@ async def test_the_folder_arm_starts_from_the_marked_folders_and_seeks_the_rest(
     assert marked, (label, steps)
     assert all("USING COVERING INDEX ix_folders_kept_" in s for s in marked), (label, steps)
     assert any(s.startswith("SEARCH fan USING") for s in steps), (label, steps)
-    assert any(s.startswith("SEARCH fl USING") and "ix_loc_folder" in s for s in steps), (
+    assert any(s.startswith("SEARCH fl USING") and "ix_loc_folder_files" in s for s in steps), (
         label,
         steps,
     )

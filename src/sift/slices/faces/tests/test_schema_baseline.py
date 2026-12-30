@@ -244,3 +244,26 @@ async def test_a_library_before_58_gains_the_names_a_switch_took_off(temp_db: Da
 
         held = await connection.execute_fetchall("SELECT * FROM face_names_set_aside")
     assert list(held) == []
+
+
+async def test_a_library_before_59_counts_a_persons_pictures_from_an_index(
+    temp_db: Database,
+) -> None:
+    async with temp_db.write() as connection:
+        await _parents(connection)
+        await faces_schema.initialize(connection, on_disk=0)
+        new = await _indexes(connection)
+        await connection.execute("DROP INDEX ix_face_references_origin")
+        await connection.execute(
+            "CREATE INDEX ix_face_references_person ON face_references(person_id)"
+        )
+
+        await faces_schema.initialize(connection, on_disk=58)
+
+        assert await _indexes(connection) == new
+        plan = await connection.execute_fetchall(
+            "EXPLAIN QUERY PLAN SELECT person_id, origin, COUNT(*) FROM face_references"
+            " WHERE origin != 'seed' GROUP BY person_id, origin"
+        )
+        steps = [str(row["detail"]) for row in plan]
+    assert steps == ["SCAN face_references USING COVERING INDEX ix_face_references_origin"]

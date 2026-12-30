@@ -33,7 +33,7 @@ _FOLDERLESS = splice(
     FOLDER=FOLDER_OF_LOCATION,
 )
 
-# Keyset by rowid over `ix_loc_folder`, so each page reads only folderless rows.
+# Keyset by rowid over `ix_loc_folderless`, so each page reads only folderless rows.
 _FOLDERLESS_PAGE = """
 SELECT rowid FROM asset_locations
  WHERE folder_id IS NULL AND rowid > ?

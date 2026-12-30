@@ -14,7 +14,7 @@ LIBRARY_COMPONENT = "library"
 LIBRARY_VERSION = 7
 
 CONTENT_COMPONENT = "content"
-CONTENT_VERSION = 42
+CONTENT_VERSION = 43
 
 USER_STATE_COMPONENT = "user_state"
 USER_STATE_VERSION = 9
@@ -396,6 +396,13 @@ _TITLE_REBUILD = (
 )
 _TITLE_INDEX = (_CREATE_TITLE_ROWS, _CREATE_TITLE_INDEX, *_TITLE_TRIGGERS)
 
+#: A folder's files read from the index alone, and the few files in no folder row by rowid.
+FOLDER_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_loc_folder_files ON asset_locations(folder_id, asset_id)",
+    "CREATE INDEX IF NOT EXISTS ix_loc_folderless ON asset_locations(folder_id)"
+    " WHERE folder_id IS NULL",
+)
+
 _CONTENT_INDEXES = (
     # Near-duplicate search sorts on this.
     "CREATE INDEX IF NOT EXISTS ix_assets_phash ON assets(phash)",
@@ -412,8 +419,7 @@ _CONTENT_INDEXES = (
     " WHERE kind = 'preview'",
     # Every access check reads an asset's locations.
     "CREATE INDEX IF NOT EXISTS ix_loc_asset ON asset_locations(asset_id)",
-    # A folder's contents: the file browser.
-    "CREATE INDEX IF NOT EXISTS ix_loc_folder ON asset_locations(folder_id)",
+    *FOLDER_INDEXES,
     _INDEX_PRESENT_COPIES,
     _INDEX_MISSING_COPIES,
     # No index on `derivatives(asset_id)`: the UNIQUE index already leads with it.
@@ -632,6 +638,7 @@ _STEPS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (40, (_INDEX_MISSING_COPIES,)),
     (41, (_INDEX_COPIES,)),
     (42, (_OFFER_THE_UNREAD_AGAIN,)),
+    (43, ("DROP INDEX IF EXISTS ix_loc_folder", *FOLDER_INDEXES)),
 )
 
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The one step a library at the content baseline takes: the index nothing reads any more goes.
+"""Steps that change an index: a library made before each ends with what a new one is made with.
 
 `ix_assets_undepthed` held the files whose colour depth a finished sweep still had to read. The
 probe records the depth itself, so nothing reads the index, and every row written pays for it.
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from sift.kernel.content import files_in_folders
 from sift.kernel.content import schema as content_schema
 from sift.kernel.db import Connection, Database
 
@@ -66,3 +67,27 @@ async def test_a_library_at_the_baseline_loses_it(
         await content_schema.initialize_content(connection, on_disk=22)
 
         assert "ix_assets_undepthed" not in await _indexes(connection)
+
+
+async def test_a_library_before_43_reads_a_folders_files_from_an_index(temp_db: Database) -> None:
+    async with temp_db.write() as connection:
+        await _library(connection)
+        new = await _indexes(connection)
+        await connection.execute("DROP INDEX ix_loc_folder_files")
+        await connection.execute("DROP INDEX ix_loc_folderless")
+        await connection.execute("CREATE INDEX ix_loc_folder ON asset_locations(folder_id)")
+
+        await content_schema.initialize_content(connection, on_disk=42)
+
+        assert await _indexes(connection) == new
+        for asked, index in (
+            ("SELECT asset_id FROM asset_locations WHERE folder_id = ?", "ix_loc_folder_files"),
+            (files_in_folders._FOLDERLESS_PAGE, "ix_loc_folderless"),
+        ):
+            values = [None] * asked.count("?")
+            plan = await connection.execute_fetchall(
+                "EXPLAIN QUERY PLAN " + asked,  # nosemgrep: sift-no-string-built-sql
+                values,
+            )
+            steps = [str(row["detail"]) for row in plan]
+            assert len(steps) == 1 and f"USING COVERING INDEX {index} " in steps[0], steps

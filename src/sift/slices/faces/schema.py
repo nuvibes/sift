@@ -40,7 +40,7 @@ from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
 log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 58
+VERSION = 59
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -79,6 +79,10 @@ CREATE TABLE IF NOT EXISTS face_scans (
 # What a screen's mark and a rescan narrow by: stored values, not a join through the crops (v24).
 _INDEX_REFERENCE_TRACK = (
     "CREATE INDEX IF NOT EXISTS ix_face_references_track ON face_references(track_id)"
+)
+#: How many of each person's pictures came from where, read from the index alone.
+_INDEX_REFERENCE_ORIGIN = (
+    "CREATE INDEX IF NOT EXISTS ix_face_references_origin ON face_references(person_id, origin)"
 )
 _INDEX_REFERENCE_ASSET = (
     "CREATE INDEX IF NOT EXISTS ix_face_references_asset ON face_references(person_id, asset_id)"
@@ -457,7 +461,7 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_face_tracks_pile ON face_tracks(pile_id) "
     "WHERE pile_id IS NOT NULL",
     "CREATE INDEX IF NOT EXISTS ix_face_detections_track ON face_detections(track_id)",
-    "CREATE INDEX IF NOT EXISTS ix_face_references_person ON face_references(person_id)",
+    _INDEX_REFERENCE_ORIGIN,
     _INDEX_REFERENCE_TRACK,
     _INDEX_REFERENCE_ASSET,
     "CREATE INDEX IF NOT EXISTS ix_face_references_pack ON face_references(pack_id) "
@@ -806,6 +810,11 @@ _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
     (57, _to_version_57, False),
     # The names a switch of the recognition model took off, until History says which went.
     (58, _running(*SET_ASIDE_58), True),
+    (
+        59,
+        _running("DROP INDEX IF EXISTS ix_face_references_person", _INDEX_REFERENCE_ORIGIN),
+        False,
+    ),
 )
 
 

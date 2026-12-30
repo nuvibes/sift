@@ -32,7 +32,7 @@ _REAL = (
     ("asset_people", "ix_asset_people_person", "142314 201"),
     ("people", "sqlite_autoindex_people_1", "426 1"),
     ("asset_locations", "ix_loc_asset", "366212 2"),
-    ("asset_locations", "ix_loc_folder", "366212 267"),
+    ("asset_locations", "ix_loc_folder_files", "366212 267 2"),
     ("folders", "sqlite_autoindex_folders_1", "1014 1"),
     ("asset_usernames", "sqlite_autoindex_asset_usernames_1", "49562 1 1"),
     ("asset_usernames", "ix_asset_usernames_username", "49562 411"),
