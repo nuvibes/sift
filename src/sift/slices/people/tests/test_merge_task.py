@@ -458,9 +458,12 @@ def test_a_large_merge_of_sites_answers_with_its_task(
 def test_a_page_of_the_record_is_never_cut_to_an_act_or_two() -> None:
     """Every page sums its acts' presses again, so pages cut small cost a long press the most."""
     pacer = merge_paged._acts_pacer()
-    for _ in range(5):
-        pacer.held(400.0)
-    assert pacer.size == merge_paged.ACTS_LEAST == 100
+    sizes = []
+    for _ in range(6):
+        # Four milliseconds an act: a page of any size is over the target, and none is cut lower.
+        pacer.held(4.0 * pacer.size)
+        sizes.append(pacer.size)
+    assert min(sizes) == merge_paged.ACTS_LEAST == 100
     pacer.held(1.0)
     assert pacer.size > merge_paged.ACTS_LEAST
 
