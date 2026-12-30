@@ -4680,8 +4680,8 @@ export interface paths {
          * Retry Build
          * @description Forget what these products have given up on, so the next Build offers those files again.
          *
-         *     Forgetting is the whole of it: nothing is queued. The sheet re-reads and shows the files back
-         *     among what is lacking, and the person decides whether to run. A verdict that was right comes
+         *     Forgetting is the whole of it: nothing is queued. The sheet, Tasks and Activity read again and
+         *     count the files among what is lacking, and the person decides whether to run. A verdict that was right comes
          *     back on the first attempt, once, which is what a retry costs and what it is for.
          */
         post: operations["retry_build_api_importing_build_retry_post"];
@@ -27456,6 +27456,12 @@ export interface components {
          * @description What one press queued.
          */
         TaskStarted: {
+            /**
+             * Benchmark First
+             * @description Whether the benchmark runs before its files, once, because the computer running Sift was never measured.
+             * @default false
+             */
+            benchmark_first: boolean;
             /**
              * Dry
              * @description Whether what was queued is a dry run.

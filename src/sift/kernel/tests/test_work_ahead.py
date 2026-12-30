@@ -99,6 +99,48 @@ async def test_a_run_that_ends_sends_the_next_read_to_count_again() -> None:
     assert asked.times == 2, "nothing had ended, and the library was counted again anyway"
 
 
+async def test_a_press_that_changes_what_is_waiting_sends_the_next_read_to_count_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Try again puts files back among what is lacking with no job of its own: the count kept from
+    before it, and one that was already running, are both wrong, and the page is told to read
+    again once the count after it lands."""
+    told = _told(monkeypatch)
+    lacking, times = 680, 0
+    gate = asyncio.Event()
+    gate.set()
+
+    async def counted() -> int:
+        nonlocal times
+        times += 1
+        found = lacking
+        await gate.wait()
+        return found
+
+    ahead = WorkAhead(fresh_for=3600.0)
+    ahead.register("preview", counted)
+    assert await ahead.waiting() == {"preview": 680}
+
+    lacking = 686
+    ahead.moved_by_hand()
+    handed = await ahead.counted()
+    assert not handed.settled, "the old count was handed out as the answer"
+    await _turns()
+    assert await ahead.waiting() == {"preview": 686}
+    assert (times, told) == (2, ["jobs"])
+
+    gate.clear()
+    ahead.moved_by_hand()
+    await ahead.waiting()
+    await _turns()
+    lacking = 690
+    ahead.moved_by_hand()
+    gate.set()
+    await _turns()
+    await _turns()
+    assert await ahead.waiting() == {"preview": 690}, "a count from before the press was kept"
+
+
 async def test_a_run_shorter_than_the_gap_between_two_reads_still_counts_again() -> None:
     """Nothing was ever seen busy: the run began and ended between one read and the next. The
     finished tally moved all the same, and that is the signal."""

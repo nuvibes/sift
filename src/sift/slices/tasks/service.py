@@ -242,6 +242,7 @@ class TasksService:
         planners: Mapping[str, Planner] | None = None,
         folders: ReadFolders | None = None,
         viewer_for: ViewerFor | None = None,
+        measured: Callable[[], Awaitable[bool]] | None = None,
         now: Callable[[], float] = time.time,
     ) -> None:
         self._queue = queue
@@ -250,6 +251,7 @@ class TasksService:
         self._planners = dict(planners or {})
         self._folders = folders
         self._viewer_for = viewer_for
+        self._measured = measured
         self._products = {task_id: tuple(keys) for task_id, keys in (products or {}).items()}
         # Product-carrier types and library-walking types, named by the features that own them.
         self._carriers = frozenset(carriers)
@@ -777,6 +779,16 @@ class TasksService:
             # A plan that could not be worked out says why; asking again would say it again.
             max_attempts=1,
         )
+
+    async def benchmark_first(self, ids: Sequence[str]) -> bool:
+        """Whether what a press queued runs the benchmark before its files: a run that hands files
+        out, on a device never measured."""
+        if self._measured is None:
+            return False
+        rows = [await self._queue.get(job_id) for job_id in ids]
+        if not any(row is not None and row.type in self._carriers for row in rows):
+            return False
+        return not await self._measured()
 
     async def any_paused(self, ids: Sequence[str], pause: Pause) -> bool:
         """Whether any row a press landed on waits for somebody's Resume, answered from the rows: a

@@ -511,6 +511,7 @@ def _tasks_service(
         planners=planners,
         folders=folders,
         viewer_for=viewer_for,
+        measured=products.machine.answered,
         keep_awake=tasks.KeepAwake(),
         order=TASK_ORDER,
     )

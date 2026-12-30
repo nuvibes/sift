@@ -53,8 +53,6 @@ export const COPY = {
 		dryRunTicked: "Dry run of what's ticked",
 		dryStarted:
 			'Dry run started. Nothing is changed, and the report appears on this row when the dry run finishes.',
-		/* The lead of a sentence that ends in Activity, as a link. */
-		startedPart: (named: string) => `Started for ${named}. Follow the task in`,
 		lastDry: (when: string) => `Dry run ${when}`,
 		/* A dry run going now, on the In progress chip: the chip's word, saying which run. */
 		dryRunning: 'Dry run in progress',
@@ -81,7 +79,12 @@ export const COPY = {
 		/* The count says what it counts: "3 runs queued". */
 		waiting: (n: number, unit: string) => `${counted(n)} ${unit} queued`,
 		said: (exact: string, said: string) => `${exact}. ${said}`,
-		started: 'Started. Follow the task in',
+		/* The lead of a sentence that ends in Activity, as a link: what was started, and the benchmark
+		   where the computer running Sift was never measured. */
+		started: (named: string | null, benchmarkFirst: boolean) =>
+			`Started${named ? ` for ${named}` : ''}. ${
+				benchmarkFirst ? 'The benchmark runs first, once, and takes up to 10 minutes. ' : ''
+			}Follow the task in`,
 		/* A press on work somebody paused queues it, and it waits for their Resume: the lead of a
 		   sentence that ends in Activity, where Resume is. */
 		paused: 'Queued, but the task is paused. To start it, resume the task in',

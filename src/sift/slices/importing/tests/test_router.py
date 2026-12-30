@@ -17,6 +17,8 @@ preferences store and a real probed file stand behind them without a scan having
 
 from __future__ import annotations
 
+import asyncio
+import sys
 from collections.abc import Iterator
 from functools import partial
 from pathlib import Path
@@ -32,7 +34,7 @@ from sift.kernel.content import ContentStore, LibraryStore, VerdictProduct
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import Family, JobQueue
+from sift.kernel.jobs import Family, JobQueue, WorkAhead
 from sift.kernel.jobs.families import AGAIN
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.wiring import part_of_app
@@ -79,7 +81,7 @@ from sift.slices.importing.tests.test_policy import (
     policy_over,
 )
 from sift.testing.auth import establish_session
-from sift.testing.eventually import EVENTUALLY_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, until
 from sift.testing.fixtures import LibraryRoot
 
 pytestmark = pytest.mark.anyio
@@ -286,6 +288,7 @@ async def test_the_sheet_says_what_a_product_gave_up_on_and_can_be_told_to_forge
         body=RetryRequest(products=["pictures", "pictures"]),
         content=content_store,
         products=registry,
+        ahead=WorkAhead(),
         viewer=NOBODY,
     )
     assert forgotten.forgotten == {"pictures": 1}
@@ -710,22 +713,52 @@ async def test_a_request_that_ticks_nothing_queues_nothing(
 
 
 async def test_try_again_forgets_what_a_product_gave_up_on_and_nothing_else(
-    library_root: LibraryRoot, content_store: ContentStore, settings: Settings
+    library_root: LibraryRoot,
+    content_store: ContentStore,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """`Try again` beside the failed files of a task: those files are offered to that product's
-    next run, and a verdict another product left stands."""
+    next run, Activity counts them and is told to read again, and a verdict another product left
+    stands."""
+    told: list[object] = []
+    monkeypatch.setattr(
+        sys.modules["sift.slices.importing.router"],
+        "announce_now",
+        lambda _audience, about: told.append(about),
+    )
+    ahead = WorkAhead(fresh_for=3600.0)
+
+    async def lacking() -> int:
+        return 0 if await content_store.verdict_of(one, "thumbnails") else 1
+
+    ahead.register("thumbnail", lacking)
     one = await a_probed_file(library_root, content_store, settings, "one.mp4")
     await content_store.record_verdict(one, "thumbnails", code="no_frame", reason="No frame.")
     await content_store.record_verdict(one, "faces", code="no_frame", reason="No frame.")
 
-    answer = await retry_build(
-        body=RetryRequest(products=["thumbnails"]),
-        content=content_store,
-        products=registry_of(Made("thumbnails", set())),
-        viewer=PRESSER,
-    )
+    assert await ahead.waiting() == {"thumbnail": 0}
 
-    assert answer.forgotten == {"thumbnails": 1}
+    async def press() -> dict[str, int]:
+        answer = await retry_build(
+            body=RetryRequest(products=["thumbnails"]),
+            content=content_store,
+            products=registry_of(Made("thumbnails", set())),
+            ahead=ahead,
+            viewer=PRESSER,
+        )
+        return answer.forgotten
+
+    assert await press() == {"thumbnails": 1}
+    assert told == ["jobs"]
+    assert not (await ahead.counted()).settled
+
+    async def settled() -> bool:
+        return (await ahead.counted()).settled
+
+    await until(settled)
+    assert await ahead.waiting() == {"thumbnail": 1}
+    assert await press() == {"thumbnails": 0} and told == ["jobs"], "nothing changed, nobody told"
     assert await content_store.verdict_of(one, "thumbnails") is None
     assert await content_store.verdict_of(one, "faces") is not None
 
@@ -738,6 +771,7 @@ async def test_forgetting_the_verdicts_of_a_product_nothing_knows_is_refused(
             body=RetryRequest(products=["sandwiches"]),
             content=content_store,
             products=registry_of(Made("pictures", set())),
+            ahead=WorkAhead(),
             viewer=NOBODY,
         )
     assert refused.value.status_code == 400
@@ -1460,7 +1494,6 @@ async def test_a_press_reads_no_file_and_never_waits_for_a_count_not_kept_yet(
     """The press answers from the kept counts or starts the run that weighs itself: no statement
     of its own reads `assets`, kept or not, and a count still being built behind it (held here for
     good) does not hold the answer back."""
-    import asyncio
     import re
 
     import sift.kernel.db as db_module

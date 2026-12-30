@@ -70,6 +70,18 @@ describe('the toast after Run now', () => {
 		]);
 	});
 
+	it('says the benchmark goes first on a computer never measured', async () => {
+		mocks.answer = { ...answered(true), benchmark_first: true };
+		await pressTask('generate', 'now');
+		mocks.answer = { ...answered(true), benchmark_first: true, named: 'Fingerprints' };
+		await pressTask('generate', 'now', { parts: ['fingerprints'] });
+		const first = 'The benchmark runs first, once, and takes up to 10 minutes.';
+		expect(mocks.shown.map(wordsOf)).toEqual([
+			`Started. ${first} Follow the task in Activity.`,
+			`Started for Fingerprints. ${first} Follow the task in Activity.`
+		]);
+	});
+
 	it("points at the task's own row for upkeep Activity does not list", async () => {
 		mocks.answer = answered(false);
 		await pressTask('backup', 'now');

@@ -248,6 +248,13 @@ class TaskStarted(Wire):
             "or every task): queued, and it starts at Resume."
         ),
     )
+    benchmark_first: bool = Field(
+        default=False,
+        description=(
+            "Whether the benchmark runs before its files, once, because the computer running Sift "
+            "was never measured."
+        ),
+    )
     on_activity: bool = Field(
         default=True,
         description=(
@@ -405,4 +412,5 @@ async def run_task(
         dry=body.dry,
         on_activity=task is None or task.job_type not in unlisted_job_types(),
         paused=await service.any_paused(ids, _pause(request)),
+        benchmark_first=await service.benchmark_first(ids),
     )

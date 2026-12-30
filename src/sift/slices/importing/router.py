@@ -22,8 +22,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sift.kernel import wiring
 from sift.kernel.access import AssetFilter, Repository, Viewer, Where
 from sift.kernel.access.sentences import and_then
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, announce_now
 from sift.kernel.content import ContentStore, LibraryStore, VerdictProduct
-from sift.kernel.jobs import PRESSED_FILE_PRIORITY, JobQueue
+from sift.kernel.jobs import PRESSED_FILE_PRIORITY, JobQueue, WorkAhead
 from sift.kernel.jobs.families import AGAIN, FAMILY_LABELS, Family
 from sift.kernel.jobs.ledger import PACE_OVER_ITEMS, Ledger, RunRecord
 from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
@@ -369,12 +371,13 @@ async def retry_build(
     body: RetryRequest,
     content: Annotated[ContentStore, Depends(wiring.content)],
     products: Annotated[ProductRegistry, Depends(_products)],
+    ahead: Annotated[WorkAhead, Depends(wiring.work_ahead)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> RetryResult:
     """Forget what these products have given up on, so the next Build offers those files again.
 
-    Forgetting is the whole of it: nothing is queued. The sheet re-reads and shows the files back
-    among what is lacking, and the person decides whether to run. A verdict that was right comes
+    Forgetting is the whole of it: nothing is queued. The sheet, Tasks and Activity read again and
+    count the files among what is lacking, and the person decides whether to run. A verdict that was right comes
     back on the first attempt, once, which is what a retry costs and what it is for.
     """
     keys = [key for key in dict.fromkeys(body.products) if products.get(key) is not None]
@@ -382,6 +385,9 @@ async def retry_build(
     if unknown:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"There's nothing called {unknown[0]}.")
     forgotten = {key: await content.clear_verdicts(key) for key in keys}
+    if any(forgotten.values()):
+        ahead.moved_by_hand()
+        announce_now(EVERY_ADMIN, About.JOBS)
     log.info("importing.verdicts_forgotten", forgotten=forgotten)
     return RetryResult(forgotten=forgotten)
 

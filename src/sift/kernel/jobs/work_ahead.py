@@ -207,6 +207,12 @@ class WorkAhead:
         self._busy_now = now_busy
         self._finished_now = dict(finished)
 
+    def moved_by_hand(self) -> None:
+        """What is waiting was changed by a press and not by a job, which `observe` cannot see: the
+        answer is wrong, and so is that of a count already running."""
+        self._asked_at = None
+        self._wrong += 1
+
     async def _ask(self, *, wait: bool = True) -> None:
         """Ensure an answer. Once there is one, a read never waits: an old answer is served while
         a count runs behind it, and one a run's end made wrong is served unsettled until the count

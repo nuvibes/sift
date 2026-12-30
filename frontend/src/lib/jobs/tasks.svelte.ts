@@ -202,16 +202,14 @@ async function press(id: string, at: At, only: Only): Promise<Said | null> {
 		/* A pause holds until its Resume, whatever presses Run now, so the press says where the run
 		   waits rather than "Started" over work that does not start. */
 		if (started.paused) return says(inActivity(COPY.when.paused), true);
-		if (started.named) return says(inActivity(COPY.when.startedPart(started.named)), true);
+		const lead = COPY.when.started(started.named ?? null, started.benchmark_first ?? false);
+		if (started.named) return says(inActivity(lead), true);
 		/* No hour for Run during quiet hours is the server saying the run it landed on is not
 		   waiting for the range (it was already running, or a Run now had pulled it forward), so
 		   it is the same answer as Run now's, and "Queued for quiet hours" over a walk under way
 		   would be false. */
 		if (at === 'now' || started.starts_at === null)
-			return says(
-				started.on_activity === false ? COPY.when.startedHere : inActivity(COPY.when.started),
-				true
-			);
+			return says(started.on_activity === false ? COPY.when.startedHere : inActivity(lead), true);
 		/* Whether it waits is the server's to say: its clock placed the run, and this browser's may
 		   be a minute away from it, and would read a run starting now as one starting "at 5:08:27 AM". */
 		if (started.waits) return says(COPY.when.startsAt(startSaid(started.starts_at)), true);

@@ -36,6 +36,7 @@ from sift.slices import (
 )
 from sift.slices.dedup import service as dedup_service
 from sift.slices.importing import JOBS_AT_ONCE
+from sift.slices.importing.products import AlreadyMeasured
 from sift.slices.swap import diff as swap_diff
 from sift.slices.swap import offer as swap_offer
 from sift.slices.swap import undo_task as swap_undo
@@ -64,6 +65,7 @@ class _Product:
 class _Products:
     def __init__(self, *products: _Product) -> None:
         self._by_key = {one.key: one for one in products}
+        self.machine = AlreadyMeasured()
 
     def get(self, key: str) -> _Product | None:
         return self._by_key.get(key)

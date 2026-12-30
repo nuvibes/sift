@@ -12,6 +12,7 @@ setting and really looking in the queue.
 from __future__ import annotations
 
 import json
+import sys
 import time
 from collections.abc import Iterator
 from functools import partial
@@ -551,3 +552,35 @@ def test_more_work_canceled_before_a_scans_run_closes_reads_canceled(client: Tes
     assert (stopped.status_code, stopped.json()["stopped"]) == (200, 1)
     row = task(client, "scan")
     assert row["last"]["outcome"] == "canceled"  # type: ignore[index]
+
+
+def test_a_press_says_the_benchmark_runs_first_on_a_device_never_measured(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The run of a task that hands files out waits for the benchmark where there never was one;
+    a task that walks no files does not, and neither does a dry run."""
+    sign_in(client, "admin")
+
+    async def not_counted_yet(*_a: object, **_kw: object) -> None:
+        return None
+
+    # What lacks is not known, so the press queues its run over a library with no files.
+    monkeypatch.setattr(
+        sys.modules["sift.slices.importing.router"], "count_lacking_kept", not_counted_yet
+    )
+
+    def says(task_id: str, **body: object) -> object:
+        answer = client.post(f"{TASKS}/{task_id}/run", json={"at": "now", **body})
+        assert answer.status_code == 200, answer.text
+        return answer.json()["benchmark_first"]
+
+    assert says("generate") is True
+    assert says("generate", parts=["fingerprints"]) is True
+    assert says("generate", dry=True) is False
+    assert says("backup") is False
+
+    async def measured() -> bool:
+        return True
+
+    monkeypatch.setattr(wiring.part_of_app(client.app, tasks.SERVICE), "_measured", measured)  # type: ignore[arg-type]
+    assert says("generate") is False

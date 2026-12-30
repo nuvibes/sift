@@ -34784,6 +34784,12 @@
       "TaskStarted": {
         "description": "What one press queued.",
         "properties": {
+          "benchmark_first": {
+            "default": false,
+            "description": "Whether the benchmark runs before its files, once, because the computer running Sift was never measured.",
+            "title": "Benchmark First",
+            "type": "boolean"
+          },
           "dry": {
             "default": false,
             "description": "Whether what was queued is a dry run.",
@@ -34848,6 +34854,7 @@
           "named",
           "dry",
           "paused",
+          "benchmark_first",
           "on_activity"
         ],
         "title": "TaskStarted",
@@ -49452,7 +49459,7 @@
     },
     "/api/importing/build/retry": {
       "post": {
-        "description": "Forget what these products have given up on, so the next Build offers those files again.\n\nForgetting is the whole of it: nothing is queued. The sheet re-reads and shows the files back\namong what is lacking, and the person decides whether to run. A verdict that was right comes\nback on the first attempt, once, which is what a retry costs and what it is for.",
+        "description": "Forget what these products have given up on, so the next Build offers those files again.\n\nForgetting is the whole of it: nothing is queued. The sheet, Tasks and Activity read again and\ncount the files among what is lacking, and the person decides whether to run. A verdict that was right comes\nback on the first attempt, once, which is what a retry costs and what it is for.",
         "operationId": "retry_build_api_importing_build_retry_post",
         "requestBody": {
           "content": {

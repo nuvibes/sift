@@ -26,7 +26,7 @@ from sift.kernel.db_damage import DamageWatch
 from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs import ledger_estimates, ledger_run, ledger_store, pacing, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
-from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger, priced, report_text
+from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger, Run, priced, report_text
 from sift.kernel.jobs.run_records import own_part
 from sift.testing.logs import uncached_log
 
@@ -890,6 +890,34 @@ async def test_a_runs_line_is_named_after_the_task_it_was_for(temp_db: Database)
     book.started("thumbnail")
     await book.settle({}, settings={})
     assert await named() == "Generate", "a run with no product recorded keeps its family"
+
+
+async def test_a_run_of_one_pass_of_a_task_is_named_that_pass(temp_db: Database) -> None:
+    """Generate's press makes pictures and fingerprints, two passes on Activity: a run of the
+    fingerprints alone is Fingerprint's line, and one of both is Generate's unless the press named
+    one."""
+    import sift.main  # noqa: F401 (every task declared, so the registry has their titles)
+    from sift.kernel.jobs.schedules import get_schedule
+
+    book = Ledger(temp_db, families_of={"generate_file": Family.GENERATE})
+    book.learn_tasks({"generate": ("thumbnails", "previews", "fingerprints"), "music": ("music",)})
+
+    def named(*made: str, pressed: tuple[str, ...] = ()) -> str:
+        run = Run(
+            id="r", family=Family.GENERATE, started_at=0, machine="m", profile="p", version="v"
+        )
+        run.made_for.update(made)
+        run.pressed_for.update(pressed)
+        return book.run_name(run)
+
+    assert named("fingerprints", pressed=("fingerprints",)) == "Fingerprint"
+    assert named("fingerprints") == "Fingerprint", "a schedule's run is named alike"
+    assert named("thumbnails", "previews") == "Generate"
+    assert named("thumbnails", "fingerprints") == "Generate"
+    assert named("thumbnails", "fingerprints", pressed=("fingerprints",)) == "Fingerprint"
+    music = get_schedule("music")
+    assert music is not None
+    assert named("music") == music.title, "a task of one pass keeps its own title"
 
 
 # --- priced by media kind ---------------------------------------------------------------------

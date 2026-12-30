@@ -29,7 +29,7 @@ from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
-from sift.kernel.jobs.families import FAMILY_LABELS, LONG_PASSES, Family
+from sift.kernel.jobs.families import FAMILY_LABELS, LONG_PASSES, PRODUCT_FAMILIES, Family
 from sift.kernel.jobs.ledger_counts import FileCount, StageCount
 from sift.kernel.jobs.ledger_estimates import Estimates
 from sift.kernel.jobs.ledger_report import report_text as report_text
@@ -193,7 +193,8 @@ class Ledger(RunReads, RowsSaid, Estimates):
 
     def run_name(self, run: Run) -> str:
         """What a run is called in its History line: the task whose products it was made for (a
-        press's, where it served several), else its family, so Music's run is not "Generate"."""
+        press's, where it served several), or that task's one pass it was for, else its family: a
+        run of music or of fingerprints alone is not "Generate"."""
         return self._name(run.family, run.made_for, run.pressed_for)
 
     def _name(self, family: Family, made_for: Iterable[str], pressed_for: Iterable[str]) -> str:
@@ -201,7 +202,20 @@ class Ledger(RunReads, RowsSaid, Estimates):
         if len(tasks) > 1:
             tasks = {self._task_of[one] for one in pressed_for if one in self._task_of}
         declared = get_schedule(next(iter(tasks))) if len(tasks) == 1 else None
-        return declared.title if declared is not None else FAMILY_LABELS[family]
+        if declared is None:
+            return FAMILY_LABELS[family]
+        # Generate's press makes fingerprints too, which Activity draws as a pass of their own.
+        if len(self._passes_of(one for one, its in self._task_of.items() if its in tasks)) > 1:
+            passes = self._passes_of(made_for)
+            if len(passes) > 1:
+                passes = self._passes_of(pressed_for)
+            if len(passes) == 1:
+                return FAMILY_LABELS[passes.pop()]
+        return declared.title
+
+    @staticmethod
+    def _passes_of(products: Iterable[str]) -> set[Family]:
+        return {PRODUCT_FAMILIES[one] for one in products if one in PRODUCT_FAMILIES}
 
     def started(
         self,
