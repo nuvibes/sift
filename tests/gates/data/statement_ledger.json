@@ -336,6 +336,13 @@
     "80000": 0
    }
   },
+  "delete:acl_grants#79a8b178": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 896,
+    "80000": 912
+   }
+  },
   "delete:acl_grants#af26916e": {
    "stage": "db.write",
    "steps": {
@@ -374,6 +381,13 @@
     "80000": 16
    },
    "why": "groups of guests: a share, a forgotten file or a merge also settles the rows a group gave, by the grant's own keys"
+  },
+  "delete:acl_group_grants#44248b73": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   }
   },
   "delete:asset_locations#1a61f8fb": {
    "stage": "db.write",
@@ -1311,7 +1325,7 @@
   "insert:acl_grants#2d9f0514": {
    "stage": "db.write",
    "steps": {
-    "20000": 649248,
+    "20000": 294336,
     "80000": 592
    },
    "why": "first asked by job a folder's row goes: before, the walk did not"
@@ -1345,10 +1359,10 @@
   "insert:asset_locations#e4b95cc5@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 36016,
-    "80000": 36640
+    "20000": 39616,
+    "80000": 40480
    },
-   "why": "scanning a folder: a page or a row at a time"
+   "why": "scanning a folder: a page or a row at a time; each copy written also asks which large moves wait for its file, about 1,800 of the 3,600 steps more; the rest came with the changes since the last record, not traced to one"
   },
   "insert:asset_tags#6687227f": {
    "stage": "db.write",
@@ -1398,13 +1412,23 @@
    },
    "why": "a rating on several files: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 896 steps more at 20,000 files and 896 at 80,000, so the added cost is by the files the write touches and not by the library; several large moves can wait together, and each row written now asks which wait for its files: 1,984 steps more"
   },
-  "insert:asset_user_state#d4daeb10": {
+  "insert:asset_user_state#b77ff6b6": {
    "stage": "db.write",
    "steps": {
-    "20000": 28000,
-    "80000": 24320
+    "20000": 13104,
+    "80000": 25584
    },
-   "why": "first asked by job a folder's row goes: before, the walk did not"
+   "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold",
+   "per": "library"
+  },
+  "insert:asset_user_state#b8a8dfb4": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 13616,
+    "80000": 32656
+   },
+   "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold",
+   "per": "library"
   },
   "insert:asset_user_state#e84558e3": {
    "stage": "db.write",
@@ -3553,6 +3577,14 @@
    },
    "why": "scanning a folder: a page or a row at a time"
   },
+  "select:folder_user_state#ae1b6ba6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold"
+  },
   "select:folder_user_state#cc72135a": {
    "stage": "db.read",
    "steps": {
@@ -4172,6 +4204,24 @@
    },
    "why": "first asked by GET /api/faces/groups: before, the walk did not"
   },
+  "select:json_each#3ac5bf13": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 5120,
+    "80000": 26864
+   },
+   "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold",
+   "per": "library"
+  },
+  "select:json_each#44852f12": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16704,
+    "80000": 32672
+   },
+   "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold",
+   "per": "library"
+  },
   "select:json_each#4799f1be": {
    "stage": "db.read",
    "steps": {
@@ -4197,13 +4247,14 @@
    },
    "why": "The last run of each asked product, now leaving out a run a stop of Sift interrupted: one sought row a product"
   },
-  "select:json_each#5dd530e5": {
-   "stage": "db.write",
+  "select:json_each#522d6bfe": {
+   "stage": "db.read",
    "steps": {
-    "20000": 22768,
-    "80000": 12224
+    "20000": 20784,
+    "80000": 88880
    },
-   "why": "first asked by job a folder's row goes: before, the walk did not"
+   "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold",
+   "per": "library"
   },
   "select:json_each#5fa58e5f": {
    "stage": "db.write",
