@@ -357,7 +357,7 @@ UPDATE jobs
    AND (? IS NULL OR heartbeat_at IS NULL OR heartbeat_at < ?)
    AND attempts >= max_attempts
    AND id NOT IN (SELECT value FROM json_each(?))
-RETURNING id, parent_id
+RETURNING id, parent_id, type, state
 """
 
 # Handing work back on an orderly shutdown without charging an attempt; a crash still charges one.
@@ -931,6 +931,11 @@ class Settling(HandOffs):
             )
         for row in exhausted:
             await self._tell_ended(str(row["id"]))
+        settled = [row for row in exhausted if row["state"] == "failed"]
+        if stale_after is None:
+            self._settled_at_start.extend(settled)
+        else:
+            await self._tell_settled(settled)
         if requeued:
             self._work_arrived_unknown()
         return [row["id"] for row in requeued], [row["id"] for row in exhausted]

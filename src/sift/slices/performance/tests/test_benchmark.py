@@ -1072,6 +1072,33 @@ async def test_the_scan_follows_the_settled_run_named_for_who_added_the_folder(
     assert scans == [("root-1", "admin-1")]
 
 
+@pytest.mark.parametrize("by", ["a restart", "the watchdog"])
+async def test_a_folder_is_read_after_a_run_that_was_cut_off(job_queue: JobQueue, by: str) -> None:
+    """The run has one try: a start and the watchdog fail it, and the folder still gets its scan."""
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
+    await job_queue.enqueue(
+        BENCHMARK, {"root_id": "root-1", "scan": True}, requested_by="admin-1", max_attempts=1
+    )
+    await job_queue.claim("worker-one")
+    scans: list[tuple[str, str | None]] = []
+
+    async def scan(root_id: str, by: str | None) -> None:
+        scans.append((root_id, by))
+
+    then = ThenScan(queue=job_queue, first=FirstBenchmark(), scan=scan)
+    if by == "a restart":
+        # A start settles what the last one left before anything listens.
+        await recover(job_queue)
+        job_queue.listen_for_settled(BENCHMARK, then)
+        await job_queue.tell_settled_at_start()
+        await job_queue.tell_settled_at_start()
+    else:
+        job_queue.listen_for_settled(BENCHMARK, then)
+        await job_queue.reclaim(stale_after=-60, error="nobody answered")
+
+    assert scans == [("root-1", "admin-1")]
+
+
 async def test_a_folder_added_without_a_scan_gets_none_after_the_run(
     job_queue: JobQueue,
 ) -> None:

@@ -14,7 +14,7 @@ from typing import Any, NamedTuple
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
-from sift.kernel.db import Connection, Database
+from sift.kernel.db import Connection, Database, Row
 from sift.kernel.jobs.queue_rows import WorkSummary
 from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 from sift.kernel.jobs.switchboard import QuietHold, Switchboard
@@ -126,6 +126,7 @@ class QueueCore:
         self._quiet_unrecorded: set[str] = set()
         #: Who is told that a job of a type has settled, and whether once (`listen_for_settled`).
         self._settled_listeners: dict[str, list[tuple[Callable[[str], Awaitable[None]], bool]]] = {}
+        self._settled_at_start: list[Row] = []
         #: Who is told, once a cancel, that work of a type was canceled (`listen_for_canceled`).
         self._canceled_listeners: dict[str, list[Callable[[], Awaitable[None]]]] = {}
         #: Finished jobs whose settle waits on a busy database: never reclaimed meanwhile.

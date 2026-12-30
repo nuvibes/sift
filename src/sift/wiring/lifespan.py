@@ -565,6 +565,7 @@ async def _after_ready(
     if store.database.damage.writing_stopped:
         log.error("boot.read_only", reason="damaged")
         return
+    await built.queue.tell_settled_at_start()
     try:
         with _step("catch_up"):
             await catch_up(

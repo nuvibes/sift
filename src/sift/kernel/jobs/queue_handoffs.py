@@ -157,6 +157,12 @@ class HandOffs(QueueCore):
                 except Exception:
                     log.exception("job.settled_listener_failed", job_type=row["type"])
 
+    async def tell_settled_at_start(self) -> None:
+        """Tell the listeners of the jobs the start itself failed: a restart was their last try, and
+        they settled before anything was listening. Once, before the workers start."""
+        settled, self._settled_at_start = self._settled_at_start, []
+        await self._tell_settled(settled)
+
     async def _record_runs(self, connection: Connection, rows: Sequence[Row], outcome: str) -> None:
         """The history line for each settled row that is a declared task's run. See `record_runs_of`."""
         if not self._runs_recorded:

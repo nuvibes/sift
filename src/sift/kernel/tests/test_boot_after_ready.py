@@ -39,6 +39,14 @@ class _Pool:
         self.said.append("pool.start")
 
 
+class _Queue:
+    def __init__(self, said: list[str]) -> None:
+        self.said = said
+
+    async def tell_settled_at_start(self) -> None:
+        self.said.append("tell_settled")
+
+
 class _Checked:
     """A library whose start-up check has found it sound."""
 
@@ -70,7 +78,7 @@ def _ready(bus: _Bus) -> FastAPI:
 
 def _parts(said: list[str]) -> dict[str, Any]:
     built = SimpleNamespace(
-        queue=None,
+        queue=_Queue(said),
         marks=None,
         downloads=SimpleNamespace(service=None),
         hub=None,
@@ -115,7 +123,7 @@ async def test_the_workers_start_after_the_catch_up_and_before_the_hardware_is_a
 ) -> None:
     await lifespan._after_ready(_ready(_Bus(None)), **_parts(said), hold=0.0)
 
-    assert said == ["catch_up", "pool.start", "probe_again"]
+    assert said == ["tell_settled", "catch_up", "pool.start", "probe_again"]
 
 
 @pytest.mark.unit
@@ -128,7 +136,7 @@ async def test_a_catch_up_that_fails_still_starts_the_workers(
     monkeypatch.setattr(lifespan, "catch_up", broken)
     await lifespan._after_ready(_ready(_Bus(None)), **_parts(said), hold=0.0)
 
-    assert said == ["pool.start", "probe_again"]
+    assert said == ["tell_settled", "pool.start", "probe_again"]
 
 
 @pytest.mark.unit
@@ -136,7 +144,7 @@ async def test_the_workers_wait_for_the_first_screen_and_no_longer(said: list[st
     bus = _Bus(opens_after=3)
     await lifespan._after_ready(_ready(bus), **_parts(said), hold=5.0)
 
-    assert said == ["catch_up", "pool.start", "probe_again"]
+    assert said == ["tell_settled", "catch_up", "pool.start", "probe_again"]
     assert bus.asked == 4
 
 
@@ -269,7 +277,7 @@ async def test_a_hardware_probe_that_fails_after_ready_is_logged_and_nothing_els
     monkeypatch.setattr(lifespan, "probe_again", broken)
     await lifespan._after_ready(_ready(_Bus(None)), **_parts(said), hold=0.0)
 
-    assert said == ["catch_up", "pool.start"]
+    assert said == ["tell_settled", "catch_up", "pool.start"]
 
 
 @pytest.mark.unit
@@ -415,7 +423,7 @@ async def test_a_stop_asked_before_the_workers_start_starts_none(
     """The stop waits on every worker it finds started, so none is started once it is asked."""
     await lifespan._after_ready(_ready(_Bus(None)), **_parts(said), hold=0.0)
 
-    assert said == ["catch_up"]
+    assert said == ["tell_settled", "catch_up"]
 
 
 @pytest.mark.unit
