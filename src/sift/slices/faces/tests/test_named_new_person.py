@@ -207,7 +207,7 @@ def test_a_hidden_persons_name_typed_for_a_face_makes_a_person_of_their_own(
     client: TestClient,  # noqa: F811
     scene: Scene,  # noqa: F811
 ) -> None:
-    """With Hidden locked the name is free: answered as a new name is, the hidden person untouched."""
+    """While Hidden is locked the name is free: answered as a new one, the hidden person untouched."""
     turn_on(client)
     sign_in(client)
     held = client.post("/api/people", json={"name": "Odo Venn"})

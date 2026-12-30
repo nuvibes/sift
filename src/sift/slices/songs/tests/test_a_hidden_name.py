@@ -22,7 +22,7 @@ from sift.testing.auth import TEST_PIN, hide_for_caller
 
 pytestmark = [pytest.mark.integration]
 
-HIDDEN, SHOWN, OTHER, FREE = "Harbour Lights", "Night Drive", "Second Tide", "Low Water"
+HIDDEN, SHOWN, OTHER, FREE = "Harbour Lights", "Night Drive", "Low Tide", "Lantern Hum"
 
 WALLS = {
     "song": "/api/songs",
