@@ -39,6 +39,8 @@ export const FACETS = [
 	{ key: 'rating', label: 'Rating', icon: 'star' },
 	/* Whether this account hearted the file: the heart's own glyph, as on the Favorites wall. */
 	{ key: 'fav', label: 'Favorites', icon: 'favorite' },
+	/* Beside the heart, as on every other wall. Left out for anybody else, whom the server refuses. */
+	{ key: 'sharing', label: 'Sharing status', icon: 'group', admin: true },
 	/* The O counter, one row per count, in ascending order (see `countsUp`). */
 	{ key: 'o_count', label: 'O count', icon: 'water_drop' },
 	/* "View status": a heading that is one of the answers reads as a filter for it. */
@@ -68,8 +70,6 @@ export const FACETS = [
 	/* Who made the file, in the column every wall carries; rows wear each maker's mark. */
 	{ key: 'created', label: 'Created by', icon: 'inventory_2' },
 	ADDED_FACET,
-	// Left out, not disabled: the server refuses it to anybody else.
-	{ key: 'sharing', label: 'Sharing status', icon: 'group', admin: true },
 	/*
 	 * The file's dates and network, then the person's facets asked through the people on it. The
 	 * `enrichment` rows (when asked) stay apart from `enriched` (who wrote), which would overlap.

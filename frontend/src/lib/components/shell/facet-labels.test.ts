@@ -332,6 +332,13 @@ describe('what a value reads as', () => {
 });
 
 describe('the columns belong to the noun', () => {
+	it('puts Sharing status beside the stars and the heart on files, as on every other wall', () => {
+		for (const wall of ['asset', 'person', 'site', 'tag', 'collection', 'photo_set'] as const) {
+			const keys = facetKeys(wall);
+			expect(keys.slice(keys.indexOf('fav')).slice(0, 2), wall).toEqual(['fav', 'sharing']);
+		}
+	});
+
 	it('gives each noun its own list, in the order that noun declares', () => {
 		expect(facetKeys('person').slice(0, 5)).toEqual([
 			'gender',
