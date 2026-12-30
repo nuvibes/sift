@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import socket
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 
@@ -47,7 +49,21 @@ def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
 
 
 @pytest.fixture
-def client(app: FastAPI) -> Iterator[TestClient]:
+def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The hosts the running application looked up: each is found nowhere, on this machine alone.
+    A press queues a job, and the application may carry it out before its test has ended."""
+    asked: list[str] = []
+
+    async def found_nowhere(_loop: object, host: str, port: int, **_: object) -> list[object]:
+        asked.append(host)
+        raise socket.gaierror(socket.EAI_NONAME, "no such host")
+
+    monkeypatch.setattr(asyncio.BaseEventLoop, "getaddrinfo", found_nowhere)
+    return asked
+
+
+@pytest.fixture
+def client(app: FastAPI, looked_up: list[str]) -> Iterator[TestClient]:
     with TestClient(app) as running:
         yield running
 
