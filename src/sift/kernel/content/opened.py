@@ -16,6 +16,7 @@ from pathlib import Path
 
 from sift.kernel import lanes
 from sift.kernel.content.identity_paths import _confine_to_root, _resolved_root
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import O_NONBLOCK
 from sift.kernel.threads import on_serving_thread
 
@@ -75,7 +76,7 @@ if sys.platform == "win32":
 
     def _descriptor_of_itself(path: Path) -> int:
         handle = kernel32().CreateFileW(
-            str(path),
+            system_path(path),
             _GENERIC_READ,
             _SHARE_READ_WRITE,
             None,
@@ -90,7 +91,7 @@ if sys.platform == "win32":
 else:  # pragma: no cover (the branch Windows does not take)
 
     def _descriptor_of_itself(path: Path) -> int:
-        return os.open(path, _READ_ONLY | os.O_NOFOLLOW)
+        return os.open(system_path(path), _READ_ONLY | os.O_NOFOLLOW)
 
 
 def _itself(path: Path) -> OpenedFile | None:
@@ -107,7 +108,7 @@ def _itself(path: Path) -> OpenedFile | None:
 
 def open_path(path: Path) -> OpenedFile:
     """The file at a path already checked. Blocking; `FileNotFoundError` for what is no file."""
-    opened = OpenedFile(path, os.open(path, _READ_ONLY))
+    opened = OpenedFile(path, os.open(system_path(path), _READ_ONLY))
     if not stat.S_ISREG(opened.stat.st_mode):
         opened.close()
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(path))

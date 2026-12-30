@@ -15,6 +15,7 @@ from pathlib import Path
 from sift.kernel import lanes
 from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.lanes import MAX_READS_AT_ONCE
+from sift.kernel.long_paths import system_path
 from sift.slices.performance import uncached
 from sift.slices.performance.clip import REPEATS
 
@@ -65,13 +66,13 @@ def _entry(entry: os.DirEntry[str], folder: Path) -> Seen | Path | None:
     """A listed file, or a folder to list next; None for a link or what cannot be read."""
     try:
         if entry.is_dir(follow_symlinks=False):
-            return Path(entry.path)
+            return folder / entry.name
         if not entry.is_file(follow_symlinks=False):
             return None
         size = entry.stat(follow_symlinks=False).st_size
     except OSError:
         return None
-    return Seen(Path(entry.path), size, Path(entry.name).suffix.lower(), str(folder))
+    return Seen(folder / entry.name, size, Path(entry.name).suffix.lower(), str(folder))
 
 
 def walk_folders(
@@ -95,7 +96,7 @@ def walk_folders(
         folder = pending.popleft()
         before = looked
         try:
-            with os.scandir(folder) as listing:
+            with os.scandir(system_path(folder)) as listing:
                 for taken, entry in enumerate(listing):
                     if taken >= per_folder or looked >= entries:
                         break
@@ -348,7 +349,7 @@ def _seek_and_read(path: Path, *, salt: int, uncached: bool = False) -> int:
     if uncached:
         return _read_uncached(path, salt)
     read = 0
-    with open(path, "rb", buffering=0) as handle:
+    with open(system_path(path), "rb", buffering=0) as handle:
         for place in _places(os.fstat(handle.fileno()).st_size, salt):
             handle.seek(place)
             read += len(handle.read(BYTES_PER_SEEK))
@@ -356,11 +357,11 @@ def _seek_and_read(path: Path, *, salt: int, uncached: bool = False) -> int:
 
 
 def _read_uncached(path: Path, salt: int) -> int:
-    return uncached.read(path, _places(path.stat().st_size, salt), BYTES_PER_SEEK)
+    return uncached.read(path, _places(os.stat(system_path(path)).st_size, salt), BYTES_PER_SEEK)
 
 
 def _whole_uncached(path: Path) -> int:
-    size = path.stat().st_size
+    size = os.stat(system_path(path)).st_size
     return min(size, uncached.read(path, [0], -(-size // uncached.ALIGN) * uncached.ALIGN))
 
 
@@ -370,7 +371,7 @@ def _read_whole(path: Path, *, salt: int = 0, uncached: bool = False) -> int:
     if uncached:
         return _whole_uncached(path)
     read = 0
-    with open(path, "rb", buffering=0) as handle:
+    with open(system_path(path), "rb", buffering=0) as handle:
         while chunk := handle.read(BYTES_PER_SEEK):
             read += len(chunk)
     return read

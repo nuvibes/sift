@@ -39,6 +39,7 @@ from sift.kernel.forgetting import forget_gone_folders
 from sift.kernel.ids import is_id, new_id
 from sift.kernel.ledger import ACTOR_USER, Actor, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import real_path, system_path
 from sift.kernel.paths import Making, Writability, is_writable, mount_is_readonly, writability
 from sift.kernel.text import clean_stored_text
 from sift.kernel.vocabulary import Subject
@@ -178,11 +179,11 @@ def resolve_directory(candidate: Path) -> Path:
             "its drive or share."
         )
     try:
-        resolved = candidate.resolve(strict=True)
+        resolved = real_path(candidate, strict=True)
     except OSError as exc:
         raise _unanswered(candidate, exc) from exc
 
-    if not resolved.is_dir():
+    if not os.path.isdir(system_path(resolved)):
         raise NotAFolder(
             f"'{candidate}' is a file, not a folder. Choose the folder that holds the file."
         )
@@ -208,11 +209,11 @@ def _unanswered(candidate: Path, exc: OSError) -> NotAFolder:
 def _may_list(folder: Path) -> bool:
     """Whether this account may list a folder and open what is in it; raises where the folder is
     gone. Blocking."""
-    if not os.access(folder, os.R_OK | os.X_OK):
+    if not os.access(system_path(folder), os.R_OK | os.X_OK):
         return False
     try:
         # `os.access` says yes for every folder on Windows. Opened, never read through.
-        os.scandir(folder).close()
+        os.scandir(system_path(folder)).close()
     except PermissionError:
         return False
     return True
@@ -226,7 +227,7 @@ def check_not_reserved(candidate: Path, settings: Settings) -> None:
 
 def _check_apart(candidate: Path, owned: Path) -> None:
     try:
-        resolved = owned.resolve()
+        resolved = real_path(owned)
     except OSError:
         # Unreachable is a startup problem; a missing directory overlaps nothing.
         return

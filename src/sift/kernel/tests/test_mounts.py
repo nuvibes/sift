@@ -21,7 +21,7 @@ def table(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-u
     parser is exercised on Windows too."""
     monkeypatch.setattr(mounts, "_WINDOWS", False)
     # On Windows `Path("/media").resolve()` answers `C:\\media`, which no `/proc` line matches.
-    monkeypatch.setattr(Path, "resolve", lambda self, *_a, **_k: self)
+    monkeypatch.setattr(mounts, "real_path", lambda self, *_a, **_k: self)
 
     def write(text: str) -> None:
         at = tmp_path / "mounts"
@@ -93,7 +93,7 @@ def test_a_path_that_cannot_be_resolved_reads_as_unknown(  # type: ignore[no-unt
     def refuse(self: Path, *_args: object, **_kwargs: object) -> Path:
         raise OSError("too many levels of symbolic links")
 
-    monkeypatch.setattr(Path, "resolve", refuse)
+    monkeypatch.setattr(mounts, "real_path", refuse)
 
     assert mounts.filesystem_of(Path("/anywhere")) is None
     assert mounts.is_remote(Path("/anywhere")) is False
@@ -140,7 +140,7 @@ def test_on_windows_a_path_that_cannot_be_resolved_reads_as_local(
     def refuse(self: Path, *_args: object, **_kwargs: object) -> Path:
         raise OSError("the volume has gone away")
 
-    monkeypatch.setattr(Path, "resolve", refuse)
+    monkeypatch.setattr(mounts, "real_path", refuse)
     assert mounts.is_remote(Path("Z:\\gone")) is False
 
 
@@ -227,7 +227,7 @@ def test_the_drive_type_is_asked_about_the_VOLUME_and_not_the_path(
 
     monkeypatch.setattr(mounts, "_WINDOWS", True)
     monkeypatch.setattr(ctypes, "WinDLL", lambda *_a, **_kw: Kernel32(), raising=False)
-    monkeypatch.setattr(Path, "resolve", lambda self, *_a, **_k: self)
+    monkeypatch.setattr(mounts, "real_path", lambda self, *_a, **_k: self)
 
     assert mounts.is_remote(Path("D:\\library")) is False
     assert asked, "nothing ever asked Windows which volume the path was on"
@@ -257,7 +257,7 @@ def test_on_windows_the_storage_is_the_volume_root_and_its_drive_type(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(mounts, "_WINDOWS", True)
-    monkeypatch.setattr(Path, "resolve", lambda self, *_a, **_k: self)
+    monkeypatch.setattr(mounts, "real_path", lambda self, *_a, **_k: self)
     monkeypatch.setattr(mounts, "_volume_root", lambda _path: "\\\\nas\\photos\\")
     monkeypatch.setattr(mounts, "_drive_type", lambda _path: mounts._DRIVE_REMOTE)
 
@@ -275,7 +275,7 @@ def test_on_windows_a_volume_windows_will_not_name_falls_back_to_the_drive_lette
     if not mounts._WINDOWS:
         pytest.skip("`splitdrive` finds no drive letter anywhere else")
     with pytest.MonkeyPatch.context() as monkeypatch:
-        monkeypatch.setattr(Path, "resolve", lambda self, *_a, **_k: self)
+        monkeypatch.setattr(mounts, "real_path", lambda self, *_a, **_k: self)
         monkeypatch.setattr(mounts, "_volume_root", lambda _path: None)
         monkeypatch.setattr(mounts, "_drive_type", lambda _path: pytest.fail("asked anyway"))
 
@@ -286,7 +286,7 @@ def test_on_windows_a_path_with_no_drive_at_all_is_the_bare_root(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(mounts, "_WINDOWS", True)
-    monkeypatch.setattr(Path, "resolve", lambda self, *_a, **_k: self)
+    monkeypatch.setattr(mounts, "real_path", lambda self, *_a, **_k: self)
     monkeypatch.setattr(mounts, "_volume_root", lambda _path: None)
     monkeypatch.setattr(mounts, "_drive_type", lambda _path: pytest.fail("asked anyway"))
 
@@ -307,7 +307,7 @@ def test_on_windows_a_path_that_cannot_be_resolved_is_placed_by_its_own_name(
         return "D:\\"
 
     monkeypatch.setattr(mounts, "_WINDOWS", True)
-    monkeypatch.setattr(Path, "resolve", refuse)
+    monkeypatch.setattr(mounts, "real_path", refuse)
     monkeypatch.setattr(mounts, "_volume_root", root)
     monkeypatch.setattr(mounts, "_drive_type", lambda _path: 3)  # DRIVE_FIXED
 

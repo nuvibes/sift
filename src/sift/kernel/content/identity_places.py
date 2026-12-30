@@ -27,6 +27,7 @@ from sift.kernel.db_judged import Run, in_one_trip
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.forgetting import forget_everywhere
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.paths import PathEscape
 from sift.kernel.threads import on_serving_thread
@@ -291,7 +292,7 @@ def _holds_anything(folder: Path) -> bool:
     """Whether a library folder is there and holds anything. Blocking. An empty one is how a
     drive that is not mounted looks."""
     try:
-        with os.scandir(folder) as entries:
+        with os.scandir(system_path(folder)) as entries:
             return next(entries, None) is not None
     except OSError:
         return False
@@ -823,7 +824,7 @@ class Places(LocalCopies):
             self._settings.cache_dir / self.ARCHIVE_CACHE / location.asset_id / Path(member).name
         )
         look = on_serving_thread if waited_on else asyncio.to_thread
-        if await look(destination.is_file):
+        if await look(partial(os.path.isfile, system_path(destination))):
             return _handed_out(destination)
 
         def pull(moved: lanes.Moved) -> int:
@@ -839,7 +840,7 @@ class Places(LocalCopies):
             except ArchiveRefused:
                 # A pass that pulled the same picture first may be reading it, which on Windows
                 # refuses the rename onto it.
-                if not await on_serving_thread(destination.is_file):
+                if not await on_serving_thread(partial(os.path.isfile, system_path(destination))):
                     raise
             _handed_out(destination)
             _later(self._keep(self.ARCHIVE_CACHE, self.ARCHIVE_CACHE_BUDGET, destination))

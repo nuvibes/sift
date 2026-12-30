@@ -11,6 +11,7 @@ from typing import Protocol
 
 from sift.kernel import lanes
 from sift.kernel.content.identity_models import Location
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import is_absence
 
 
@@ -26,7 +27,7 @@ def gone(path: Path, root_abs: Path) -> bool:
     """Whether the disk says there is no such file. Blocking. Never `Path.exists()`, which is False
     for a path it may not look at; a share that is off is told apart by its code (`is_absence`)."""
     try:
-        os.stat(path)
+        os.stat(system_path(path))
     except OSError as error:
         return is_absence(error, under=root_abs)
     return False
@@ -48,7 +49,7 @@ async def member_still_there(content: Places, location: Location, root_abs: Path
 
     def look() -> bool:
         try:
-            with zipfile.ZipFile(archive) as opened:
+            with zipfile.ZipFile(system_path(archive)) as opened:
                 opened.getinfo(location.member_path or "")
         except FileNotFoundError as error:
             return not is_absence(error, under=root_abs)

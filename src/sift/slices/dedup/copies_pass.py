@@ -27,6 +27,7 @@ from sift.kernel.content import Location, stored_twice
 from sift.kernel.content.hashing import FileStillChanging, whole_digest_of
 from sift.kernel.db import Database
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import Recorder
 from sift.slices.dedup.copies_reads import Copy, CopyReads, Places
@@ -520,7 +521,7 @@ def _new(copy: Copy, since: int) -> bool:
 async def _readable(path: Path, size_bytes: int | None) -> bool:
     """Whether the copy kept in another's place is a file there now, of the size Sift knew."""
     try:
-        found = await lanes.read(path, lambda: os.stat(path))
+        found = await lanes.read(path, lambda: os.stat(system_path(path)))
     except (OSError, lanes.StoppedAnswering):
         return False
     return stat.S_ISREG(found.st_mode) and found.st_size == size_bytes
@@ -532,7 +533,7 @@ async def _as_known(path: Path, location: Location) -> bool:
     if location.mtime is None:
         return False
     try:
-        found = await lanes.read(path, lambda: os.stat(path))
+        found = await lanes.read(path, lambda: os.stat(system_path(path)))
     except (OSError, lanes.StoppedAnswering):
         return False
     return (

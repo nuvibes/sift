@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from zipfile import BadZipFile
@@ -17,6 +19,7 @@ from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY, found_at
 from sift.kernel.jobs.queue_rows import JobFailedPermanently, JobHeld, NoLongerApplies
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 
 if TYPE_CHECKING:
     from sift.kernel.media_frames import ReadRates
@@ -143,11 +146,11 @@ async def _where(store: ContentStore, location: Location) -> Path | str:
         container = await store.container_path_of(location)
     else:
         container = await store.path_of(location)
-    if await _asked(container, container.is_file):
+    if await _asked(container, partial(os.path.isfile, system_path(container))):
         return container
     depth = len(PurePosixPath(location.archive_rel_path or location.rel_path).parts)
     root = container.parents[depth - 1] if 0 < depth <= len(container.parents) else None
-    if root is not None and await _asked(root / "any", root.is_dir):
+    if root is not None and await _asked(root / "any", partial(os.path.isdir, system_path(root))):
         return _GONE
     return _AWAY
 

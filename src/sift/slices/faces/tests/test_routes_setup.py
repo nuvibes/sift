@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import threading
 import time
 from collections.abc import Iterator, Sequence
@@ -1061,7 +1062,7 @@ def test_a_folder_that_never_answers_is_refused_in_bounded_time(
     turn_on(client)
     sign_in(client, "admin")
     disks = SilentDisk(monkeypatch, share=gallery.parent)
-    disks.hangs(Path, "is_dir", about=gallery)
+    disks.hangs(os.path, "isdir", about=gallery)
     try:
         began = time.monotonic()
         answer = client.post("/api/faces/references/folder/path", json={"path": str(gallery)})

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Sequence
 from functools import partial
 
@@ -23,6 +24,7 @@ from sift.kernel.db import Connection, IntegrityError
 from sift.kernel.db_judged import in_one_trip
 from sift.kernel.ingress import IngressResult, MediaType
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.text import clean_stored_text
 
 log = get_logger(__name__)
@@ -115,7 +117,7 @@ class Arrivals(StoreCore):
         digest = await identity_file(checked)
         # Both ways while a waiting old row could be these bytes: only its own digest finds it.
         whole = await hash_file(checked) if await self._legacy_could_be(checked.size) else None
-        stat = await lanes.ask(checked.path, checked.path.stat)
+        stat = await lanes.ask(checked.path, partial(os.stat, system_path(checked.path)))
         now = self._now()
         # A caller's `mtime` wins when the hashed file is a scratch copy (an archive member): its
         # own stamp would read "changed" on every scan. See `_unchanged_since_last_scan`.

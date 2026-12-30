@@ -251,7 +251,7 @@ def test_what_windows_itself_refuses_is_reached_through_the_seam(tmp_path: Path)
             open_whole(HeardPath(file, Waited()), "rb") as heard,
         ):
             assert reading.read() == heard.read() == b"moving picture"
-            assert isinstance(heard.raw, Heard)
+            assert isinstance(getattr(heard, "raw", None), Heard)
         found = [(path, entry.is_file()) for path, entry in listed(folder)]
     assert found == [(file, True)]
     assert long_paths.long_paths_on() is before, "the process reads long paths as it did"

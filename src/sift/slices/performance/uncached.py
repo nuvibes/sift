@@ -13,6 +13,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from sift.kernel.long_paths import system_path
+
 # Re-exported: the boundary an unbuffered read needs, and whether this system has one, are the
 # kernel's, shared with the read-back of a moved file.
 from sift.kernel.uncached import ALIGN as ALIGN
@@ -38,7 +40,7 @@ if sys.platform == "win32":
 
     def _read(path: Path, places: Sequence[int], buffer: mmap.mmap) -> int:
         kernel32 = _kernel32()
-        handle = kernel32.CreateFileW(str(path), *_OPEN)
+        handle = kernel32.CreateFileW(system_path(path), *_OPEN)
         if handle is None or handle == wintypes.HANDLE(-1).value:
             raise ctypes.WinError(ctypes.get_last_error())
         target = (ctypes.c_char * len(buffer)).from_buffer(buffer)
@@ -68,7 +70,7 @@ if sys.platform == "win32":
         if len(bare) != 2 or bare[1] != ":" or not bare[0].isalpha():
             return None
         kernel32 = _kernel32()
-        handle = kernel32.CreateFileW(f"\\\\.\\{bare}", 0, 3, None, 3, 0, None)
+        handle = kernel32.CreateFileW(system_path(f"\\\\.\\{bare}"), 0, 3, None, 3, 0, None)
         if handle is None or handle == wintypes.HANDLE(-1).value:
             return None
         counters = ctypes.create_string_buffer(_COUNTERS_SIZE)
@@ -91,7 +93,7 @@ else:  # pragma: no cover (the suite runs on Windows)
         return None
 
     def _read(path: Path, places: Sequence[int], buffer: mmap.mmap) -> int:
-        descriptor = os.open(path, os.O_RDONLY)
+        descriptor = os.open(system_path(path), os.O_RDONLY)
         try:
             read = 0
             for place in places:

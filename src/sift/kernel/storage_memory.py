@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sift.kernel.content.mounts import Storage, storage_of_known
+from sift.kernel.long_paths import system_path
 
 #: How long a folder's answer stands before the system is asked again.
 KEPT_SECONDS = 300.0
@@ -61,7 +62,7 @@ def _inherited(folder: Path, above: _Kept, now: float) -> _Kept | None:
     if above.storage.remote:
         return _Kept(above.storage, now, None, above.known)
     try:
-        found = os.lstat(folder)
+        found = os.lstat(system_path(folder))
     except OSError:
         return None
     if _LINKED(found.st_mode) or getattr(found, "st_file_attributes", 0) & _REPARSE_POINT:
@@ -81,7 +82,7 @@ def _learned(folder: str, now: float) -> _Kept:
             return _keep(folder, inherited)
     storage, known = storage_of_known(path)
     try:
-        device = None if storage.remote else os.lstat(path).st_dev
+        device = None if storage.remote else os.lstat(system_path(path)).st_dev
     except OSError:
         device = None
     return _keep(folder, _Kept(storage, now, device, known))

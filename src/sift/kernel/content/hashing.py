@@ -20,6 +20,7 @@ from sift.kernel.db import Database
 from sift.kernel.ingress import IngressResult
 from sift.kernel.landing import register_landing
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import O_NONBLOCK
 
 log = get_logger(__name__)
@@ -44,7 +45,7 @@ def _digest_settled(
     path: Path, expected_size: int, moved: Callable[[], object] = _unwatched
 ) -> str:
     """Hash a file, refusing a non-regular file or one that moved underneath the read."""
-    fd = os.open(path, os.O_RDONLY | O_NONBLOCK)
+    fd = os.open(system_path(path), os.O_RDONLY | O_NONBLOCK)
     before = os.fstat(fd)
 
     if not stat.S_ISREG(before.st_mode):
@@ -115,7 +116,7 @@ def _identity_settled(
     path: Path, expected_size: int, moved: Callable[[], object] = _unwatched
 ) -> str:
     """Digest a file's identity ranges, refusing a file that moved underneath the read."""
-    fd = os.open(path, os.O_RDONLY | O_NONBLOCK)
+    fd = os.open(system_path(path), os.O_RDONLY | O_NONBLOCK)
     before = os.fstat(fd)
 
     if not stat.S_ISREG(before.st_mode):
@@ -175,7 +176,7 @@ CACHE_DIGEST_CHARS = 16
 def _digest_cache_file(path: Path) -> str | None:
     """Hash a file in Sift's own cache, or None if nothing regular and readable is there."""
     try:
-        fd = os.open(path, os.O_RDONLY | O_NONBLOCK)
+        fd = os.open(system_path(path), os.O_RDONLY | O_NONBLOCK)
     except OSError:
         return None
 
@@ -219,7 +220,7 @@ def oshash(head: bytes, tail: bytes, size: int) -> str:
 
 def _read_both_ends(path: Path) -> str | None:
     """Hash both ends from one descriptor, measured there, as the length is part of the hash."""
-    with open(path, "rb") as handle:
+    with open(system_path(path), "rb") as handle:
         size = os.fstat(handle.fileno()).st_size
         if size <= 8:
             return None
@@ -258,7 +259,7 @@ _RECORD_WHOLE_DIGEST = (
 
 def _digest_of_whole(path: Path, moved: Callable[[], object]) -> str:
     """The digest of every byte of a file on disk, measuring the file first."""
-    return _digest_settled(path, os.stat(path).st_size, moved)
+    return _digest_settled(path, os.stat(system_path(path)).st_size, moved)
 
 
 async def record_whole_digest(database: Database, path: Path, identity: str) -> str:

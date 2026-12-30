@@ -608,8 +608,8 @@ async def test_a_drive_that_stops_answering_is_waited_for_not_hung_on(
     hung = threading.Event()
     asked: list[Path] = []
 
-    def is_file(self: Path) -> bool:
-        asked.append(self)
+    def is_file(path: str) -> bool:
+        asked.append(Path(path))
         return hung.wait(EVENTUALLY_SECONDS) and False
 
     store = _store(
@@ -618,7 +618,7 @@ async def test_a_drive_that_stops_answering_is_waited_for_not_hung_on(
         paths={"one": tmp_path / "x", "two": tmp_path / "y"},
     )
     monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", 0.2)
-    monkeypatch.setattr(Path, "is_file", is_file)
+    monkeypatch.setattr(os.path, "isfile", is_file)
     try:
         with pytest.raises(media_sources.CopiesAway):
             await media.resolve(store, "01HX0000000000000000000A01")

@@ -4,7 +4,8 @@
 Where the long-path setting of Windows is off, an ordinary path over the limit fails as if the
 file were not there. So in a HELD file a call that names a file is handed `system_path(...)`, or
 `system_tree(...)` for a walk, written in the call itself, on Sift's own files too: a path that
-fits keeps its form. Every other file that calls the disk is in `data/whole_paths.json`: `own`,
+fits keeps its form. Which are held is in `data/whole_paths.json` with organize's, and there is every other file
+that calls the disk: `own`,
 with why it is never given a library path, or `owed`, which only shrinks.
 """
 
@@ -30,13 +31,7 @@ RECORD = json.loads(
 #: Where the seam holds. A file joins the list with its calls routed, and never leaves it.
 HELD = (
     *sorted((SOURCE / "slices" / "organize").glob("*.py")),
-    *(
-        SOURCE / "kernel" / name
-        for name in (
-            *("library_write.py", "paths.py", "storage_waits.py", "subprocess_confine.py"),
-            "uncached.py",
-        )
-    ),
+    *(SOURCE / name for name in RECORD["held"]),
 )
 
 SEAM = frozenset({"system_path", "system_tree", "tool_path"})
@@ -77,6 +72,7 @@ _MODULES = {
 _WINDOWS_CALLS = frozenset(
     {
         *("CreateFileW", "FindFirstFileExW", "GetVolumePathNameW", "RtlDosPathNameToNtPathName_U"),
+        "SetNamedSecurityInfoW",
     }
 )
 
@@ -97,6 +93,11 @@ _PATH_METHODS = frozenset(
 _NOT_A_PATH = {
     ("batch.py", "self._organizer.rename"),
     ("changing.py", "self._changes.open"),
+    ("opened.py", "opened.stat"),
+    ("opened.py", "self.stat"),
+    # Files of Linux's own, never a library's.
+    ("mounts.py", "_MOUNTS.read_text"),
+    ("mounts.py", "rotational.read_text"),
     ("router.py", "organizer.rename"),
     ("transfer.py", "self._store.open"),
 }
@@ -134,7 +135,11 @@ def _paths_of(node: ast.expr) -> int | None:
 
 
 def _through_the_seam(node: ast.expr) -> bool:
-    return isinstance(node, ast.Call) and _dotted(node.func) in _WHOLE
+    if not isinstance(node, ast.Call):
+        return False
+    if _dotted(node.func).endswith("create_unicode_buffer") and node.args:
+        return _through_the_seam(node.args[0])
+    return _dotted(node.func) in _WHOLE
 
 
 def _declares(node: ast.Attribute, parents: dict[ast.AST, ast.AST]) -> bool:
@@ -160,7 +165,10 @@ def _asks_as_a_path(node: ast.Attribute, parent: ast.AST | None) -> bool:
 
 def _scratch_beside(node: ast.AST) -> Iterator[ast.expr]:
     """The folder a scratch file is made in, where the call names one."""
-    if isinstance(node, ast.Call) and _dotted(node.func).rpartition(".")[2] in _SCRATCH:
+    if not isinstance(node, ast.Call):
+        return
+    makes = node.args[0] if _dotted(node.func) in _HANDS_ON else node.func
+    if _dotted(makes).rpartition(".")[2] in _SCRATCH:
         yield from (one.value for one in node.keywords if one.arg == "dir")
 
 
@@ -272,7 +280,7 @@ def test_every_other_file_that_calls_the_disk_says_why_it_may() -> None:
     assert len(calls) > 80, "the walk that finds the files stopped finding them"
     listed = {*RECORD["own"], *RECORD["owed"]}
     assert not calls - held - listed, (
-        "These call the disk without the seam. Route the calls and add the file to HELD, or, if "
+        "These call the disk without the seam. Route the calls and add the file to `held`, or, if "
         "it is never given a library path, to `own` in data/whole_paths.json with why: "
         f"{sorted(calls - held - listed)}"
     )
@@ -296,11 +304,13 @@ def test_every_other_file_that_calls_the_disk_says_why_it_may() -> None:
         "shutil.disk_usage(folder)",
         "library.CreateFileW(str(path), 0)",
         "library().CreateFileW(str(path), 0)",
+        "adv.SetNamedSecurityInfoW(ctypes.create_unicode_buffer(str(path)), 1)",
         "path.open('rb')",
         "path.open()",
         "FileResponse(path, media_type=kind)",
         "zipfile.ZipFile(archive)",
         "tempfile.mkdtemp(dir=folder)",
+        "asyncio.to_thread(tempfile.mkdtemp, dir=folder)",
         "for one in os.scandir(system_path(folder)):\n    one.path",
         "with os.scandir(system_path(folder)) as found:\n    [one.path for one in found]",
     ],
@@ -313,6 +323,7 @@ def test_a_bare_call_is_seen(bare: str) -> None:
     "routed",
     [
         "os.stat(system_path(path))",
+        "adv.SetNamedSecurityInfoW(ctypes.create_unicode_buffer(system_path(path)), 1)",
         "os.rename(system_path(one), system_path(other))",
         "partial(os.path.lexists, system_path(path))",
         "asyncio.to_thread(os.mkdir, system_path(path))",

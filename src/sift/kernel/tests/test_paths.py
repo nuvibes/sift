@@ -358,10 +358,10 @@ def test_a_folder_the_disk_will_not_even_name_is_refused_as_kept_not_as_gone(
 ) -> None:
     """Windows refuses the first look at a folder whose read and open are both denied."""
 
-    def refuse(_self: Path, strict: bool = False) -> Path:
+    def refuse(_path: str, *, strict: bool = False) -> str:
         raise PermissionError(13, "Access is denied")
 
-    monkeypatch.setattr(Path, "resolve", refuse)
+    monkeypatch.setattr(os.path, "realpath", refuse)
     with pytest.raises(NotAFolder, match="isn't allowed to read"):
         resolve_directory(tmp_path)
 

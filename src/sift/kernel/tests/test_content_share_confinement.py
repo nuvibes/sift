@@ -32,18 +32,18 @@ def test_a_file_on_a_share_is_not_resolved(tmp_path: Path, monkeypatch: pytest.M
     (root / "a" / "clip.mp4").write_bytes(b"x")
     _on_a_share(monkeypatch, root)
     resolves: list[Path] = []
-    real = Path.resolve
+    real = os.path.realpath
 
-    def counted(self: Path, strict: bool = False) -> Path:
-        resolves.append(self)
-        return real(self, strict)
+    def counted(path: str, *, strict: bool = False) -> str:
+        resolves.append(Path(path))
+        return real(path, strict=strict)
 
-    monkeypatch.setattr(Path, "resolve", counted)
+    monkeypatch.setattr(os.path, "realpath", counted)
     first = _confine_to_root(root / "a" / "clip.mp4", root, "loc")
     second = _confine_to_root(root / "a" / "clip.mp4", root, "loc")
     assert first == second == root.resolve() / "a" / "clip.mp4"
     # The root once, for both; never the file.
-    assert [one for one in resolves if one != root] == [] and len(resolves) <= 1 + 1
+    assert [one for one in resolves if one != root] == [] and 1 <= len(resolves) <= 1 + 1
 
 
 def test_a_file_not_there_on_a_share_is_the_path_it_would_have(

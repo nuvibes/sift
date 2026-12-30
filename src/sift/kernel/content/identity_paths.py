@@ -16,6 +16,7 @@ from sift.kernel.content.hashing import fingerprint
 from sift.kernel.content.identity_models import DerivativeKind
 from sift.kernel.content.mounts import storage_of
 from sift.kernel.ids import is_id
+from sift.kernel.long_paths import real_path, system_path
 from sift.kernel.paths import PathEscape, confine
 
 
@@ -45,7 +46,7 @@ def check_rel_path(rel_path: str) -> str:
 def _resolved_root(root: str) -> tuple[Path, bool]:
     """A root's real path and whether it is on a share, once: a root does not move while Sift
     runs, and a share answers each resolve with round trips."""
-    real = Path(root).resolve()
+    real = real_path(Path(root))
     return real, storage_of(real).remote
 
 
@@ -64,7 +65,7 @@ def _confine_to_root(candidate: Path, root: Path, location_id: str) -> Path:
             raise ValueError(f"location {location_id} resolves outside its library root") from None
     inside = real_root.joinpath(*candidate.relative_to(root).parts)
     try:
-        found = os.lstat(inside)
+        found = os.lstat(system_path(inside))
     except OSError:
         return inside
     linked = stat.S_ISLNK(found.st_mode) or bool(
@@ -87,7 +88,7 @@ def _confined_cache_file(candidate: Path, cache_dir: Path) -> Path | None:
     """Confine the path AND answer whether the file is there, in ONE trip off the loop: the
     thread handoff costs more than the work, and both read the disk."""
     resolved = _confine_to_cache(candidate, cache_dir)
-    return resolved if resolved.is_file() else None
+    return resolved if os.path.isfile(system_path(resolved)) else None
 
 
 # Both separators, always: the string came from another machine. See `check_rel_path`.

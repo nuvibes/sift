@@ -8,6 +8,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from sift.kernel.long_paths import plain_path, real_path, system_path
+
 #: A name, as mypy calls a literal `sys.platform` comparison's other branch unreachable.
 _WINDOWS = sys.platform == "win32"
 
@@ -76,7 +78,7 @@ def _mount_table() -> list[Mount]:
 def _covering_mount(path: Path) -> Mount | None:
     """The mount row a resolved directory sits under, or None when there is no telling."""
     try:
-        target = path.resolve()
+        target = real_path(path)
     except OSError:
         return None
     as_text = str(target).replace(os.sep, "/")
@@ -99,9 +101,9 @@ def _volume_root(path: Path) -> str | None:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
 
         volume = ctypes.create_unicode_buffer(261)
-        if not kernel32.GetVolumePathNameW(str(path), volume, len(volume)):
+        if not kernel32.GetVolumePathNameW(system_path(path), volume, len(volume)):
             return None
-        return volume.value or None
+        return plain_path(volume.value) or None
     # `ctypes.ArgumentError` is not a ValueError, and a NUL in a path raises it.
     except (OSError, AttributeError, ValueError, ctypes.ArgumentError):
         return None
@@ -144,7 +146,7 @@ def storage_of_known(path: Path) -> tuple[Storage, bool]:
     """`storage_of`, and whether the system said so rather than it being assumed."""
     if _WINDOWS:
         try:
-            target = path.resolve()
+            target = real_path(path)
         except OSError:
             target = path
         root = _volume_root(target)
@@ -187,7 +189,9 @@ def _windows_seek_penalty(root: str) -> bool | None:
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
         kernel32.CreateFileW.restype = wintypes.HANDLE
         # No access asked: a query of the device's properties needs none, nor an admin.
-        handle = kernel32.CreateFileW(device, 0, _SHARE_READ_WRITE, None, _OPEN_EXISTING, 0, None)
+        handle = kernel32.CreateFileW(
+            system_path(device), 0, _SHARE_READ_WRITE, None, _OPEN_EXISTING, 0, None
+        )
         if handle in (None, wintypes.HANDLE(-1).value):
             return None
         try:
@@ -232,7 +236,7 @@ def is_remote(path: Path) -> bool:
     """Whether a directory is served from another machine; False when it cannot be told."""
     if _WINDOWS:
         try:
-            target = path.resolve()
+            target = real_path(path)
         except OSError:
             return False
         # Remote, or nothing: a folder wrongly called local is still watched.

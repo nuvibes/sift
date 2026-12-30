@@ -70,8 +70,8 @@ def _answers_again(disks: SilentDisk) -> None:
 
 #: Every way adding a folder asks its storage something, in the order it asks.
 QUESTIONS: dict[str, tuple[Any, str]] = {
-    "where the path leads": (Path, "resolve"),
-    "whether it is a folder": (Path, "is_dir"),
+    "where the path leads": (os.path, "realpath"),
+    "whether it is a folder": (os.path, "isdir"),
     "whether it may be read": (os, "access"),
     "whether it may be listed": (os, "scandir"),
 }
@@ -122,7 +122,7 @@ def test_giving_and_moving_a_folder_that_never_answers_are_refused_the_same_way(
     library = tmp_path / "library"
     library.mkdir()
     root = add_root(client, library)
-    disks.hangs(Path, "is_dir", about=share)
+    disks.hangs(os.path, "isdir", about=share)
     for route, body in (
         (GRANTS, {"path": str(share)}),
         (f"{ROOTS}/{root['id']}/moved", {"abs_path": str(share)}),
@@ -159,7 +159,7 @@ def test_changing_a_location_to_a_folder_that_never_answers_is_refused_the_same_
         "root_ids": [root["id"]],
     }
 
-    disks.hangs(Path, "is_dir", about=share)
+    disks.hangs(os.path, "isdir", about=share)
     began = time.monotonic()
     refused = client.post(f"{ROOTS}/change-location", json=asked)
     assert (refused.status_code, refused.json()["detail"]) == (409, NOT_ANSWERING)

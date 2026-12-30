@@ -294,16 +294,16 @@ def test_what_is_no_file_is_nothing_there(tmp_path: Path, monkeypatch: pytest.Mo
         open_path(clip)
 
 
-def _hidden_once(copy: Path) -> Callable[[Path], bool]:
-    """`Path.is_file` that has not seen `copy` the first time it is asked."""
+def _hidden_once(copy: Path) -> Callable[[str], bool]:
+    """`os.path.isfile` that has not seen `copy` the first time it is asked."""
     asked: list[Path] = []
-    look = Path.is_file
+    look = os.path.isfile
 
-    def looked(self: Path) -> bool:
-        if self == copy and not asked:
-            asked.append(self)
+    def looked(path: str) -> bool:
+        if Path(path) == copy and not asked:
+            asked.append(copy)
             return False
-        return look(self)
+        return look(path)
 
     return looked
 
@@ -359,7 +359,7 @@ async def test_a_picture_somebody_waits_for_is_pulled_past_a_full_lane_and_the_c
         assert shown.read(0, len(picture)) == picture
         assert not passing.done() and lane.active == lane.limit
         # A pass is reading the copy, so nothing can be put in its place: that copy is shown.
-        monkeypatch.setattr(Path, "is_file", _hidden_once(shown.path))
+        monkeypatch.setattr(os.path, "isfile", _hidden_once(shown.path))
         again = await content_store.open_to_watch(ingested.location)
         assert again.path == shown.path
         again.close()

@@ -20,6 +20,7 @@ from sift.kernel import lanes
 from sift.kernel.archives import PART_SUFFIX
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import listed, open_whole, plain_path, system_path
 
 log = get_logger(__name__)
 
@@ -122,7 +123,7 @@ class LocalCopies(StoreCore):
             else (self.LOCAL_COPIES, self.LOCAL_COPIES_BUDGET)
         )
         if self._at_its_ceiling(str(folder)):
-            await asyncio.to_thread(scratch.unlink, True)
+            await asyncio.to_thread(_let_go, scratch)
             self._not_kept = {**self._not_kept, str(folder): self._not_kept.get(str(folder), 0) + 1}
             return None
         destination = self._settings.cache_dir / folder / asset_id / scratch.name
@@ -149,8 +150,9 @@ class LocalCopies(StoreCore):
         handed out). None where it could not be kept: the readers read the share. A failed read
         leaves nothing behind."""
         incoming = self._settings.cache_dir / "incoming"
-        await asyncio.to_thread(incoming.mkdir, parents=True, exist_ok=True)
-        folder = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="spool-", dir=incoming))
+        await asyncio.to_thread(os.makedirs, system_path(incoming), exist_ok=True)
+        made = await asyncio.to_thread(tempfile.mkdtemp, prefix="spool-", dir=system_path(incoming))
+        folder = Path(plain_path(made))
         scratch = folder / path.name
         try:
             written = await lanes.read_moving(path, lambda moved: _copy_bytes(path, scratch, moved))
@@ -160,7 +162,7 @@ class LocalCopies(StoreCore):
             # Sift's own scratch folder under its cache, never a library file.
             await asyncio.to_thread(
                 shutil.rmtree,  # nosemgrep: sift-no-file-removal-outside-delete-trash
-                folder,
+                system_path(folder),
                 True,
             )
 
@@ -261,13 +263,13 @@ _SCRATCH_PREFIXES = ("copy-", "archive-", "spool-")
 def _tidy_scratch(incoming: Path) -> int:
     """Remove every take-in scratch folder directly under `incoming`. Blocking, for a thread."""
     try:
-        found = [one for one in incoming.iterdir() if one.name.startswith(_SCRATCH_PREFIXES)]
+        found = [one for one, _entry in listed(incoming) if one.name.startswith(_SCRATCH_PREFIXES)]
     except OSError:
         return 0
     for folder in found:
         # Sift's own scratch under its cache, never a library file.
         shutil.rmtree(  # nosemgrep: sift-no-file-removal-outside-delete-trash
-            folder, ignore_errors=True
+            system_path(folder), ignore_errors=True
         )
     return len(found)
 
@@ -301,9 +303,9 @@ def _lately_handed_out() -> frozenset[Path]:
 def _the_copy_in(folder: Path) -> Path | None:
     """The one whole file in an asset's copy folder, or None. Blocking."""
     try:
-        for entry in os.scandir(folder):
+        for path, entry in listed(folder):
             if entry.is_file() and not entry.name.endswith(PART_SUFFIX):
-                return Path(entry.path)
+                return path
     except OSError:
         return None
     return None
@@ -315,15 +317,15 @@ def _the_first_copy_in(folders: Sequence[Path]) -> Path | None:
 
 def _disk_of(folder: Path) -> tuple[int, int]:
     """The size and free bytes of the disk where `folder` is, or will be made. Blocking."""
-    while not folder.exists() and folder.parent != folder:
+    while not os.path.exists(system_path(folder)) and folder.parent != folder:
         folder = folder.parent
-    usage = shutil.disk_usage(folder)
+    usage = shutil.disk_usage(system_path(folder))
     return usage.total, usage.free
 
 
 def _copy_bytes(source: Path, scratch: Path, moved: Callable[[], object]) -> int:
     """Copy a file's bytes in one pass, telling `moved` of each block; how many. Blocking."""
-    with source.open("rb") as reading, scratch.open("wb") as writing:
+    with open_whole(source, "rb") as reading, open_whole(scratch, "wb") as writing:
         shutil.copyfileobj(_Telling(reading, moved), writing, 1 << 20)
         return writing.tell()
 
@@ -340,17 +342,24 @@ class _Telling:
         return self._reading.read(size)
 
 
+def _let_go(scratch: Path) -> None:
+    """Remove a scratch copy, where it is still there. Blocking."""
+    with suppress(FileNotFoundError):
+        os.unlink(system_path(scratch))  # nosemgrep: sift-no-file-removal-outside-delete-trash
+
+
 def _place_copy(scratch: Path, destination: Path) -> None:
     """Rename a scratch copy into its place; one already there is the same bytes, so it stays."""
     try:
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        if destination.is_file():
-            scratch.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        os.makedirs(system_path(destination.parent), exist_ok=True)
+        if os.path.isfile(system_path(destination)):
+            _let_go(scratch)
             return
         # The cache's own scratch file into its place, nobody's file.
-        os.replace(scratch, destination)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        # nosemgrep: sift-no-file-removal-outside-delete-trash
+        os.replace(system_path(scratch), system_path(destination))
     except OSError:
-        scratch.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        _let_go(scratch)
         raise
 
 
@@ -367,7 +376,7 @@ def _owed_ceiling(directory: Path, budget: int) -> int:
     """How far the copies owed work may take a cache: `OWED_CEILING_TIMES` its budget, and never
     past a share of the disk's free space. Blocking."""
     try:
-        free = shutil.disk_usage(directory).free
+        free = shutil.disk_usage(system_path(directory)).free
     except OSError:  # pragma: no cover (the cache's disk went away)
         return budget
     return max(budget, min(budget * OWED_CEILING_TIMES, free // OWED_CEILING_FREE_SHARE))
@@ -381,18 +390,17 @@ def _cached(directory: Path) -> list[tuple[float, int, Path]]:
     while pending:
         folder = pending.pop()
         try:
-            with os.scandir(folder) as entries:
-                for entry in entries:
-                    try:
-                        if entry.is_dir(follow_symlinks=False):
-                            pending.append(Path(entry.path))
-                        elif entry.is_file(follow_symlinks=False) and not entry.name.endswith(
-                            PART_SUFFIX
-                        ):
-                            stat = entry.stat(follow_symlinks=False)
-                            held.append((stat.st_atime, stat.st_size, Path(entry.path)))
-                    except OSError:  # pragma: no cover (it went away between listing and asking)
-                        continue
+            for path, entry in listed(folder):
+                try:
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(path)
+                    elif entry.is_file(follow_symlinks=False) and not entry.name.endswith(
+                        PART_SUFFIX
+                    ):
+                        stat = entry.stat(follow_symlinks=False)
+                        held.append((stat.st_atime, stat.st_size, path))
+                except OSError:  # pragma: no cover (it went away between listing and asking)
+                    continue
         except OSError:  # pragma: no cover (the directory was removed under us)
             continue
     return held
@@ -429,7 +437,7 @@ def _drop(
             if total <= limit:
                 break
             try:
-                path.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+                os.unlink(system_path(path))  # nosemgrep: sift-no-file-removal-outside-delete-trash
             except OSError:  # pragma: no cover (somebody else got there first)
                 continue
             total -= size
@@ -438,13 +446,14 @@ def _drop(
             owed_dropped += pool is still
             # Its directory holds only this picture, so it goes too.
             with suppress(OSError):
-                path.parent.rmdir()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+                # nosemgrep: sift-no-file-removal-outside-delete-trash
+                os.rmdir(system_path(path.parent))
     return dropped, owed_dropped, freed, nothing_free
 
 
 def _size_of(path: Path) -> int:
     try:
-        return path.stat().st_size
+        return os.stat(system_path(path)).st_size
     except OSError:  # pragma: no cover (gone between filing and asking)
         return 0
 

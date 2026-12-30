@@ -766,14 +766,14 @@ def test_a_managed_directory_that_cannot_be_resolved_is_stepped_over(
     startup problem, not a reason to refuse an unrelated root. It overlaps nothing, so the
     reserved-directory check steps over it rather than falling over on it."""
     unreachable = tmp_path / "unreachable"
-    real_resolve = Path.resolve
+    real_resolve = os.path.realpath
 
-    def resolve(self: Path, strict: bool = False) -> Path:
-        if self == unreachable:
+    def resolve(path: str, *, strict: bool = False) -> str:
+        if Path(path) == unreachable:
             raise OSError(40, "cannot resolve")
-        return real_resolve(self, strict)
+        return real_resolve(path, strict=strict)
 
-    monkeypatch.setattr(Path, "resolve", resolve)
+    monkeypatch.setattr(os.path, "realpath", resolve)
     monkeypatch.setattr(type(settings), "managed_dirs", property(lambda self: (unreachable,)))
 
     candidate = tmp_path / "media"
@@ -797,7 +797,7 @@ async def test_a_silent_folder_is_refused_and_a_silent_own_folder_holds_nothing_
     """The refusal names whose folder is silent, and only that folder's storage is held stuck."""
     settings.cache_dir.mkdir(parents=True, exist_ok=True)
     disks = SilentDisk(monkeypatch, media=library, cache=settings.cache_dir)
-    disks.hangs(Path, "resolve", about=settings.cache_dir)
+    disks.hangs(os.path, "realpath", about=settings.cache_dir)
     try:
         with pytest.raises(library_module.FolderNotAnswering) as refused:
             await library_store.create_root(name="Videos", abs_path=library)
@@ -806,7 +806,7 @@ async def test_a_silent_folder_is_refused_and_a_silent_own_folder_holds_nothing_
         await disks.answers()
 
         disks._released.clear()
-        disks.hangs(Path, "is_dir", about=library)
+        disks.hangs(os.path, "isdir", about=library)
         began = time.monotonic()
         with pytest.raises(library_module.FolderNotAnswering) as refused:
             await library_store.ensure_grant(library)

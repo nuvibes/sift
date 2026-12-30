@@ -655,10 +655,15 @@ def _set_security(path: Path, sddl: str, information: int) -> bool:
             described, ctypes.byref(present), ctypes.byref(listed), ctypes.byref(defaulted)
         ):
             return False
-        named = ctypes.create_unicode_buffer(system_path(path))
         dacl, sacl = (listed, None) if rights else (None, listed)
         status = adv.SetNamedSecurityInfoW(
-            named, _SE_FILE_OBJECT, information, None, None, dacl, sacl
+            ctypes.create_unicode_buffer(system_path(path)),
+            _SE_FILE_OBJECT,
+            information,
+            None,
+            None,
+            dacl,
+            sacl,
         )
         return bool(status == 0)
     finally:

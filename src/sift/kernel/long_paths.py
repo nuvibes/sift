@@ -10,7 +10,7 @@ import sys
 from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import BinaryIO, cast
 
 _WINDOWS = sys.platform == "win32"
 
@@ -55,11 +55,11 @@ def tool_path(path: str | os.PathLike[str]) -> str:
     return system_path(path)
 
 
-def open_whole(path: Path, mode: str) -> Any:
+def open_whole(path: Path, mode: str) -> BinaryIO:
     """`path` opened as bytes; a path with an `open` of its own (`HeardPath`) opens itself."""
     if type(path).open is not Path.open:
-        return path.open(mode)
-    return open(system_path(path), mode)
+        return cast("BinaryIO", path.open(mode))
+    return cast("BinaryIO", open(system_path(path), mode))
 
 
 def listed(folder: Path) -> Iterator[tuple[Path, os.DirEntry[str]]]:

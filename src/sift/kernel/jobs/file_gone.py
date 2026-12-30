@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from collections import Counter, deque
 from collections.abc import AsyncIterator, Iterable, Iterator, Sequence
@@ -31,6 +32,7 @@ from sift.kernel.jobs.queue_rows import (
 from sift.kernel.jobs.registry import folder_job_types, held_for, outliving_job_types
 from sift.kernel.lanes import GaveWay, StoppedAnswering
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 
 if TYPE_CHECKING:
     from sift.kernel.content import ContentStore, Location
@@ -202,7 +204,9 @@ async def _still_there(content: ContentStore, asset_id: str) -> bool:
     if not copies or asset_id not in _BEING_DELETED:
         return bool(copies)
     paths = [await content.container_path_of(one) for one in copies]
-    return any(await asyncio.to_thread(lambda: [path.exists() for path in paths]))
+    return any(
+        await asyncio.to_thread(lambda: [os.path.exists(system_path(path)) for path in paths])
+    )
 
 
 async def ended_with_its_file(

@@ -169,6 +169,17 @@ async def test_an_output_that_fits_is_staged_where_its_staging_does_not(
 
 
 @windows
+@with_vendored
+async def test_an_extended_output_whose_name_ends_in_a_dot_is_not_written(tmp_path: Path) -> None:
+    """Windows drops that dot from an ordinary path, so the file opened to the tool is another."""
+    folder = tmp_path / "out"
+    folder.mkdir()
+    done = await _draw(f"\\\\?\\{folder}\\still.jpg.", "-frames:v", "1", "-f", "mjpeg")
+    assert done.returncode != 0
+    assert _names(folder) == []
+
+
+@windows
 @in_each_form
 def test_a_deep_output_is_open_to_a_confined_tool_only_while_it_runs(
     form: Form, tmp_path: Path, state: confine._State, off: None
