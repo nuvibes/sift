@@ -4,13 +4,16 @@ them still opens for the delete itself, and gives them back if it ends without t
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any
 
 import pytest
 
 from sift.kernel.access import AssetFilter, Repository, Viewer, Where
+from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
-from sift.slices.delete import task
+from sift.kernel.selections import SelectionAsked, Selections, every_file, store
+from sift.slices.delete import task, whole_selection
 from sift.slices.delete.service import Deleter
 from sift.testing.fixtures import Actors, World
 
@@ -160,3 +163,45 @@ async def test_a_shuffled_wall_places_each_file_among_those_left(
     assert sorted(shuffled) == sorted([before[0], before[2]])
     for at, asset_id in enumerate(shuffled):
         assert await access.position_of(actors.admin, asset_id, sort="random", seed=7) == at
+
+
+@pytest.mark.parametrize("asset_filter", [_COUNTED, _STORED, AssetFilter()])
+async def test_a_delete_of_a_whole_selection_leaves_its_files_off_too_but_not_one_unticked(
+    access: Repository,
+    job_queue: JobQueue,
+    deleter: Deleter,
+    actors: Actors,
+    world: World,
+    temp_db: Database,
+    clean_handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+    asset_filter: AssetFilter,
+) -> None:
+    """The files are on the selection's own pages, one a page here, and not in the payload."""
+    monkeypatch.setattr(store, "PAGE_FILES", 1)
+    task.register(deleter=deleter, access=access)
+    selections = Selections(temp_db, access, job_queue)
+
+    async def lister(viewer: Viewer, _question: Mapping[str, Any]) -> Sequence[str]:
+        return await every_file(access, viewer, AssetFilter())
+
+    selections.listed_by(lister)
+    before = await _wall(access, actors.admin, _COUNTED)
+    # A selection no delete was handed takes nothing off.
+    await selections.make(actors.admin, {}, wall="", files=3)
+    assert await _wall(access, actors.admin, asset_filter) == before
+
+    kept = await selections.make(actors.admin, {}, wall="", files=3)
+    asked = SelectionAsked(id=kept.id, except_ids=[before[1]])
+    held = await whole_selection.start(
+        job_queue, selections, asked, mode="disk", actor=actors.admin
+    )
+    assert await _wall(access, actors.admin, asset_filter) == [before[1]]
+    assert await access.count_visible(actors.admin, asset_filter) == 1
+
+    # A second delete by ids takes the one the first spares.
+    await task.start(job_queue, [before[1]], mode="disk", actor=actors.admin)
+    assert await _wall(access, actors.admin, asset_filter) == []
+
+    await job_queue.cancel(held)
+    assert await _wall(access, actors.admin, asset_filter) == [before[0], before[2]]

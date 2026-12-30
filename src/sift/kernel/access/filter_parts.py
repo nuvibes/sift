@@ -44,7 +44,8 @@ KEPT_LOCAL_FILES = (
 #: Kept local by its own switch or by anything it is filed under.
 KEPT_LOCAL_HERE = "(a.keep_local = 1 OR a.id IN (" + KEPT_LOCAL_FILES + "))"
 
-#: The task whose files (`asset_ids`) leave every wall while it waits or runs: a delete.
+#: The task whose files (`asset_ids`, or those of a kept `selection`) leave every wall while it
+#: waits or runs: a delete.
 FILES_LEAVING_TASK = "delete_files"
 
 # Its rows that still take their files with nobody pressing: a person's pause or an end lists
@@ -57,13 +58,29 @@ _LEAVING_ROWS = (
 )
 FILES_LEAVING = "EXISTS (SELECT 1" + _LEAVING_FROM + _LEAVING_ROWS + ")"
 
+# The files unticked in each waiting delete of a whole selection, beside their task: one unticked
+# in one selection may be in another's. Read once, never for each file.
+_SPARED = (
+    "SELECT j.id || spared.value"
+    + _LEAVING_FROM
+    + " CROSS JOIN json_each(j.payload, '$.selection.except_ids') spared"
+    + _LEAVING_ROWS
+    + " AND spared.type = 'text'"
+)
 # Read once per statement; text only, as one NULL in a NOT IN list leaves every file out.
 _HELD_IDS = (
     "SELECT held.value"
     + _LEAVING_FROM
     + " CROSS JOIN json_each(j.payload, '$.asset_ids') held"
     + _LEAVING_ROWS
-    + " AND held.type = 'text'"
+    + " AND held.type = 'text' UNION ALL SELECT held.value"
+    + _LEAVING_FROM
+    + " CROSS JOIN selection_pages p ON p.selection_id = json_extract(j.payload, '$.selection.id')"
+    " CROSS JOIN json_each(p.files) held"
+    + _LEAVING_ROWS
+    + " AND held.type = 'text' AND j.id || held.value NOT IN ("
+    + _SPARED
+    + ")"
 )
 NOT_LEAVING = "a.id NOT IN (" + _HELD_IDS + ")"
 LEAVING = "a.id IN (" + _HELD_IDS + ")"
