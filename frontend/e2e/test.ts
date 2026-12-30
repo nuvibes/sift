@@ -1,4 +1,11 @@
-import { test as base, expect, type Page, type Request } from '@playwright/test';
+import {
+	test as base,
+	expect,
+	type LaunchOptions,
+	type Page,
+	type Request
+} from '@playwright/test';
+import { PORTS_IN_ORDER } from './launch';
 import { ORIGIN } from './own';
 
 export { expect };
@@ -15,7 +22,8 @@ function unanswered(request: Request, since: number): string {
 /** The page's own word on a failure: console errors, uncaught errors, requests that failed, were
     refused or were never answered. Attached beside the photograph only when the test did not end as expected, so
     a blank page on a runner says why. */
-export const test = base.extend<{ page: Page }>({
+export const test = base.extend<{ page: Page }, { launchOptions: LaunchOptions }>({
+	launchOptions: [PORTS_IN_ORDER, { scope: 'worker' }],
 	/* This worker's own Sift, in place of the one address the configuration names. */
 	baseURL: ORIGIN,
 	page: async ({ page }, use, testInfo) => {
