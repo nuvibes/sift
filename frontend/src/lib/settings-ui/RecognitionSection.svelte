@@ -149,18 +149,23 @@
 
 	onMount(() => {
 		void load();
-		void runsOn.read();
 	});
 
 	/* And again when a switch moves on its feature's pane, in a second window or by another admin. */
 	whenChanged(settingChanges, () => void load());
 
+	const checking = $derived(
+		(on(FACES_ENABLED_KEY) && faces?.device_checking === true) ||
+			(on(SEMANTIC_ENABLED_KEY) && semantic?.device_checking === true)
+	);
+	runsOn.readOnceKnown(() => checking);
+
 	/* And while the server is still working out what a line here says. */
 	askAgainWhile(
 		() =>
-			(on(FACES_ENABLED_KEY) && (faces?.device_checking || faces?.counted === false)) ||
-			(on(SEMANTIC_ENABLED_KEY) && (semantic?.device_checking || semantic?.counted === false)) ||
-			false,
+			checking ||
+			(on(FACES_ENABLED_KEY) && faces?.counted === false) ||
+			(on(SEMANTIC_ENABLED_KEY) && semantic?.counted === false),
 		async () => {
 			const [face, meaning] = await Promise.all([
 				faceSettings().catch(() => null),

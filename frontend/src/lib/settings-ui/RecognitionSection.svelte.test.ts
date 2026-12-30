@@ -214,6 +214,22 @@ it('wears no ready mark while it is still checking, and says where each runs by 
 	expect(marks()[1]).not.toBe(checking[1]);
 }, 15_000);
 
+it('asks what Automatic settled on again once the check lands', async () => {
+	let settled = 'CPU';
+	vi.spyOn(runsOn, 'read').mockImplementation(async () => {
+		runsOn.byFeature = { faces: settled };
+	});
+	await draw({ faces: true }, { faces: { device: 'auto', device_checking: true } });
+	expect(runsOn.byFeature, 'nothing is said of a device not known yet').toEqual({});
+
+	settled = 'GPU: harbor card';
+	mocks.faceSettings.mockResolvedValue(faces({ device: 'auto' }));
+	await vi.waitFor(
+		() => expect(host.textContent).toContain('Running on Automatic (GPU: harbor card).'),
+		{ timeout: 9000 }
+	);
+}, 15_000);
+
 it('says what Automatic settled on, as each pane does', async () => {
 	vi.spyOn(runsOn, 'read').mockImplementation(async () => {
 		runsOn.byFeature = { faces: 'GPU: harbor card', semantic: 'CPU' };

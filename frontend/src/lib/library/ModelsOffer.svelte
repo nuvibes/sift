@@ -114,6 +114,9 @@
 	]);
 	const total = $derived(size(lines.reduce((sum, bytes) => sum + asSaid(bytes), 0)));
 
+	/* No total while a piece may still join it: it would be the size of no download. */
+	const still = $derived(checking ? '' : `, ${total} still to download`);
+
 	async function press(): Promise<void> {
 		if (busy) return;
 		busy = true;
@@ -167,9 +170,9 @@
 	<p class="said">
 		{#if placed === 'browse'}
 			Faces, Smart Search and Watermarks each need a model, a file that recognizes what's in your
-			pictures, which Sift doesn't come with. Download every model together, {total} still to download:
+			pictures, which Sift doesn't come with. Download every model together{still}:
 		{:else}
-			Download every model Sift's features need together, {total} still to download:
+			Download every model Sift's features need together{still}:
 		{/if}
 	</p>
 	<ul class="pieces">
@@ -188,7 +191,8 @@
 	{#each missing.filter((one) => one.note) as piece (piece.key)}
 		<p class="note">{piece.note}</p>
 	{/each}
-	{#if checking}<p class="note">{STILL_CHECKING}</p>{/if}
+	<!-- In Settings the GPU block over this says it. -->
+	{#if checking && !running && placed === 'browse'}<p class="note">{STILL_CHECKING}</p>{/if}
 	{#if offer.gpu && !offer.gpu.available}
 		<p class="note">
 			GPU support for {offer.gpu.card} isn't available in this version of Sift, so the models run on the

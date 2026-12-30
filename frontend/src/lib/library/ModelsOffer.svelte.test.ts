@@ -123,13 +123,32 @@ it('greys the download while the GPU is still being checked, then names what it 
 	expect(words(host)).toContain(
 		'Sift is still checking whether the models run on the GPU or the CPU.'
 	);
+	expect(words(host).split('Sift is still checking').length - 1, 'said once').toBe(1);
+	// A total that grows when the answer lands was never the size of the download.
+	expect(words(host)).toContain('Download every model together:');
+	expect(words(host)).not.toContain('453 MB');
 	expect(press()?.disabled).toBe(true);
 
 	get.mockResolvedValue(offer());
 	await vi.waitFor(() => expect(press()?.disabled).toBe(false), { timeout: 9000 });
 	expect(words(host)).toContain('GPU support for AMD Radeon RX 7800 XT');
+	expect(words(host)).toContain('Download every model together, 453 MB still to download:');
 	expect(words(host)).not.toContain('still checking');
 }, 15_000);
+
+it('leaves the sentence to the GPU block over it in Settings, and gives it as the reason', async () => {
+	get.mockResolvedValue(offer({ gpu: null, device_checking: true }));
+	await draw({ placed: 'settings' });
+	const press = [...host.querySelectorAll('button')].find((one) => words(one).includes('Download'));
+	expect(press?.disabled).toBe(true);
+	expect(words(host)).toContain("Download every model Sift's features need together:");
+	expect(words(host)).not.toContain('still checking');
+	const over = press?.closest('[data-tooltip-trigger], .hint, span') ?? press?.parentElement;
+	over?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+	await vi.waitFor(() =>
+		expect(document.querySelector('[role="tooltip"]')?.textContent).toContain('still checking')
+	);
+});
 
 /* The lines and the total are what is still to come down, and the total is the lines as each
    is said: two 1.64 MB files read 1.6 MB each, so 3.2 MB in all, never 3.3. */

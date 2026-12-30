@@ -270,7 +270,7 @@
 	});
 
 	/* What Automatic settled on, for the status line. */
-	void runsOn.read();
+	runsOn.readOnceKnown(() => enabled && status?.device_checking === true);
 </script>
 
 <!-- Beside Describe again while files wait with no task for them. -->

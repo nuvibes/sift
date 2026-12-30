@@ -75,7 +75,9 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 	taskList: { row: () => undefined, pressing: {}, failed: false, ensure: async () => {} },
 	pressTask: vi.fn()
 }));
-vi.mock('./runs-on.svelte', () => ({ runsOn: { byFeature: {}, read: async () => {} } }));
+vi.mock('./runs-on.svelte', () => ({
+	runsOn: { byFeature: {}, readOnceKnown: () => {}, read: async () => {} }
+}));
 
 const ENABLED = 'semantic.enabled';
 const DEVICE = 'semantic.device';

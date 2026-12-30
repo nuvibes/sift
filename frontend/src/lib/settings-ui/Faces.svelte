@@ -268,7 +268,7 @@
 	);
 
 	/* What Automatic settled on, for the status line. */
-	void runsOn.read();
+	runsOn.readOnceKnown(() => enabled && feature?.device_checking === true);
 </script>
 
 <!-- More settings: for somebody tuning recognition. Every registered row is the setting's own. -->
