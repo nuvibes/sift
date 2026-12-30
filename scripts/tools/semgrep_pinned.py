@@ -19,9 +19,19 @@ After changing the version, run `uv lock --script scripts/tools/semgrep_pinned.p
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+#: What `semgrep --test` prints above each rule file it could not run, and then exits 0.
+UNRUN = "config files produced errors"
+
+
+def verdict(code: int, said: str) -> int:
+    """The exit code of a rule self-test: a rule file that never ran is a failure."""
+    return code or int(UNRUN in said)
 
 
 def main(argv: list[str]) -> int:
@@ -30,7 +40,21 @@ def main(argv: list[str]) -> int:
     command = Path(sys.executable).with_name(
         "semgrep.exe" if sys.platform == "win32" else "semgrep"
     )
-    return subprocess.run([str(command), *argv], check=False).returncode
+    with tempfile.TemporaryDirectory(prefix="sift-semgrep-") as own:
+        # Every run rewrites its settings file, so two sharing the one in the home folder collide.
+        settings = {**os.environ, "SEMGREP_SETTINGS_FILE": str(Path(own) / "settings.yml")}
+        if "--test" not in argv:
+            return subprocess.run([str(command), *argv], env=settings, check=False).returncode
+        tested = subprocess.run(
+            [str(command), *argv],
+            env=settings,
+            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+        )
+    sys.stdout.buffer.write(tested.stdout)
+    sys.stdout.flush()
+    return verdict(tested.returncode, tested.stdout.decode("utf-8", "replace"))
 
 
 if __name__ == "__main__":

@@ -111,6 +111,19 @@ def test_semgrep_rules_fire_and_do_not_overfire() -> None:
     assert "All tests passed" in result.stdout
 
 
+def test_a_rule_file_that_never_ran_fails_the_self_test() -> None:
+    """`semgrep --test` exits 0 with every test passed and one rule file not run at all."""
+    script = REPO / "scripts" / "tools" / "semgrep_pinned.py"
+    spec = importlib.util.spec_from_file_location("semgrep_pinned", script)
+    assert spec is not None and spec.loader is not None
+    pinned = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pinned)
+    said = "13/13: All tests passed\nThe following config files produced errors:\n\tci.yml: ..."
+    assert pinned.verdict(0, said) == 1
+    assert pinned.verdict(0, "14/14: All tests passed\n") == 0
+    assert pinned.verdict(2, "") == 2
+
+
 @pytest.mark.parametrize(
     ("rule", "filename", "source"),
     [
