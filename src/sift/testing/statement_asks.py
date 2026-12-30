@@ -50,6 +50,8 @@ _PLACES_ABOVE = "SQLite reads every folder to find the few above one"
 OWED: Mapping[str, str] = {
     "admin GET /api/sharing/sources folder": _PLACES_ABOVE,
     "admin GET /api/sharing/sources item": _PLACES_ABOVE,
+    "guest GET /api/assets/{id}/history": _PLACES_ABOVE,
+    "guest GET /api/assets/{id}/similar": "lists every file the guest is shown before it compares",
     **{
         f"{who} GET {label}": why
         for who in ("admin", "guest")
@@ -187,8 +189,27 @@ def search(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
     return [(who, label, path) for who in ("admin", "guest") for label, path in asked.items()]
 
 
+def assets(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
+    """A file's own page past its first reads: its History, its lookalikes and where it is."""
+    found = []
+    for who, one, video in (
+        ("admin", lib.asset, lib.video),
+        ("guest", lib.guest_asset, lib.guest_video),
+    ):
+        asked = {
+            "GET /api/assets/{id}/history": f"/api/assets/{one}/history?offset=0&limit=50",
+            "GET /api/assets/{id}/similar": f"/api/assets/{one}/similar",
+            "GET /api/assets/{id}/hls/master.m3u8": f"/api/assets/{video}/hls/master.m3u8",
+            "GET /api/assets/{id}/hls/index.m3u8": f"/api/assets/{video}/hls/index.m3u8",
+        }
+        if who == "admin":
+            asked["GET /api/assets/{id}/where"] = f"/api/assets/{one}/where"
+        found += [(who, label, path) for label, path in asked.items()]
+    return found
+
+
 #: The areas asked with the screens, before the presses.
-AREAS = (sharing, search)
+AREAS = (sharing, search, assets)
 
 
 def reads(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
