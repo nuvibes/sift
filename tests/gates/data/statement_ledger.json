@@ -4310,12 +4310,28 @@
     "80000": 0
    }
   },
+  "select:people_aliases#e0c278a6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/people/{id}/aliases: before, the walk did not"
+  },
   "select:people_links#9bf154b5": {
    "stage": "db.read",
    "steps": {
     "20000": 16,
     "80000": 16
    }
+  },
+  "select:people_links#b2978cb0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "first asked by GET /api/people/{id}/links: before, the walk did not"
   },
   "select:people_links#dcf2bb4f": {
    "stage": "db.read",
@@ -5078,6 +5094,14 @@
     "80000": 64
    },
    "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
+  },
+  "select:tags#6b21fdef": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 688,
+    "80000": 768
+   },
+   "why": "first asked by GET /api/people/{id}/tags: before, the walk did not"
   },
   "select:theater_sessions#20cf8a76": {
    "stage": "db.read",
@@ -7397,6 +7421,14 @@
    },
    "why": "a guest's filter counts under a search start from the files the guest is shown; the walk is chosen by how many those are, so this text is the smaller library's",
    "per": "library"
+  },
+  "with:json_each#6c6f9415": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 784,
+    "80000": 800
+   },
+   "why": "first asked by GET /api/people/facets sharing: before, the walk did not"
   },
   "with:json_each#70ae8bbe": {
    "stage": "db.read",

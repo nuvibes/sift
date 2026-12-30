@@ -230,7 +230,7 @@
   "kernel.access.repository.assets insert:asset_user_state": 1,
   "kernel.access.repository.assets select:asset_locations": 1,
   "kernel.access.repository.assets select:derivatives": 2,
-  "kernel.access.repository.entities with:json_each": 62,
+  "kernel.access.repository.entities with:json_each": 61,
   "kernel.access.repository.entities with:json_each walks asset_people": 23,
   "kernel.access.repository.entities with:json_each walks asset_tags": 12,
   "kernel.access.repository.entities with:json_each walks asset_usernames": 14,

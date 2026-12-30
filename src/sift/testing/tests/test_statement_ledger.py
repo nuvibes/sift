@@ -439,7 +439,7 @@ def test_every_read_of_an_area_is_answered(walked: ledger.Walk) -> None:
     """A refusal runs no statement worth a price, so a route that turns its ask away says so."""
     names: defaultdict[str, str] = defaultdict(lambda: "typed")
     asked = statement_asks.reads(walked.library, names)
-    assert len(asked) > 70
+    assert len(asked) > 80
     answered = {(who, label): walked.statuses[f"{who} {label}"] for who, label, _ in asked}
     assert {ask: status for ask, status in answered.items() if status != 200} == {}
 

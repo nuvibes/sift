@@ -42,6 +42,7 @@ VALUES (?, ?, 'asset', 'Fixture search', 'media:video', 0)
 _PAGE = "limit=50&offset=0"
 
 _EVERY_PERSON = "reads every person for one page's answer"
+_PERSONS_ROWS = "reads every row of the person's for one page of them"
 _PLACES_ABOVE = "SQLite reads every folder to find the few above one"
 
 #: Reads the walk would fail on growth or on a table read end to end, each with what it costs. A
@@ -60,6 +61,10 @@ OWED: Mapping[str, str] = {
             ("/api/search/suggest person", _EVERY_PERSON),
             ("/api/search/suggest tag", _EVERY_PERSON),
             ("/api/search/suggest people: typed", _EVERY_PERSON),
+            ("/api/people/facets tags", _EVERY_PERSON),
+            ("/api/people/facets rating", _EVERY_PERSON),
+            ("/api/people/facets fav", _EVERY_PERSON),
+            ("/api/people/{id}/history", _PERSONS_ROWS),
         )
     },
 }
@@ -208,8 +213,27 @@ def assets(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
     return found
 
 
+def people(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
+    """The People page's Filter panel, and a person's page past its first read."""
+    asked = {
+        **{
+            f"GET /api/people/facets {facet}": f"/api/people/facets?facet={facet}"
+            for facet in ("tags", "rating", "fav")
+        },
+        "GET /api/people/resolve": f"/api/people/resolve?term={names['person']}",
+        "GET /api/people/{id}/history": f"/api/people/{lib.person}/history?offset=0&limit=50",
+        **{
+            f"GET /api/people/{{id}}/{part}": f"/api/people/{lib.person}/{part}"
+            for part in ("aliases", "links", "notes", "recognition", "tags")
+        },
+    }
+    found = [(who, label, path) for who in ("admin", "guest") for label, path in asked.items()]
+    found.append(("admin", "GET /api/people/facets sharing", "/api/people/facets?facet=sharing"))
+    return found
+
+
 #: The areas asked with the screens, before the presses.
-AREAS = (sharing, search, assets)
+AREAS = (sharing, search, assets, people)
 
 
 def reads(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
