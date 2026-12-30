@@ -46,7 +46,8 @@
     "tunnels": 1,
     "viewer_orders": 2,
     "viewer_words": 3,
-    "watermarks": 9
+    "watermarks": 9,
+    "selections": 1
   },
   "tables": {
     "acl_grants": {
@@ -2377,6 +2378,33 @@
       "constraints": [],
       "options": ""
     },
+    "selection_pages": {
+      "columns": {
+        "selection_id": "text not null references selections ( id ) on delete cascade",
+        "page": "integer not null",
+        "files": "text not null"
+      },
+      "constraints": [
+        "primary key ( selection_id , page )"
+      ],
+      "options": ""
+    },
+    "selections": {
+      "columns": {
+        "id": "text primary key",
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "wall": "text not null",
+        "created_at": "integer not null",
+        "files": "integer not null",
+        "question": "text",
+        "show_hidden": "integer not null",
+        "concealment": "text not null",
+        "job_id": "text",
+        "dropped": "integer not null default 0"
+      },
+      "constraints": [],
+      "options": ""
+    },
     "semantic_counts": {
       "columns": {
         "revision": "text primary key",
@@ -4072,6 +4100,7 @@
     "ix_search_history_user": "create index ix_search_history_user on search_history ( user_id , created_at )",
     "ix_search_opens_event": "create index ix_search_opens_event on search_opens ( event_id )",
     "ix_search_opens_user": "create index ix_search_opens_user on search_opens ( user_id , at )",
+    "ix_selections_user": "create index ix_selections_user on selections ( user_id )",
     "ix_semantic_file_keys_revision": "create index ix_semantic_file_keys_revision on semantic_file_keys ( revision , file )",
     "ix_semantic_frame_keys_asset": "create index ix_semantic_frame_keys_asset on semantic_frame_keys ( asset_id )",
     "ix_semantic_frame_keys_revision": "create index ix_semantic_frame_keys_revision on semantic_frame_keys ( revision , frame )",

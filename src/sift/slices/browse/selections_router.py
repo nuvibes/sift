@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Selecting everything a wall matches: made here from the wall's own query, and kept by Sift."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+
+from sift.kernel import wiring
+from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.job_lines import lines_for
+from sift.kernel.access.sentences_pieces import text_of
+from sift.kernel.db import Database
+from sift.kernel.http import IN_WORDS
+from sift.kernel.jobs import TERMINAL_STATES
+from sift.kernel.seams import FilterEngine
+from sift.kernel.selections import SELECTIONS, Kept, Selections
+from sift.kernel.selections.acting import NAME
+from sift.kernel.selections.store import LIST_FILES, Lister
+from sift.kernel.wire import Wire
+from sift.kernel.wiring import FILTER_ENGINE, part_of
+from sift.slices.auth import csrf_protect, current_viewer
+from sift.slices.browse.service import SERVICE, BrowseService
+from sift.slices.browse.wall_question import WallQuestion, searches_by_meaning
+
+router = APIRouter(tags=["browse"])
+
+NOTHING_HERE = "There are no files here to select."
+
+#: The longest name of a wall: a page's address and what is open on it.
+WALL_LENGTH = 200
+
+
+class SelectionTask(Wire):
+    """The last task to act on a selection."""
+
+    job_id: str
+    title: str
+    state: str
+    progress: float
+    #: How far it is while it runs, and what it did once it has ended.
+    note: str | None = None
+
+
+class SelectionView(Wire):
+    """A selection Sift keeps: how many files are in it, and what is happening to them."""
+
+    id: str
+    files: int
+    #: `listing` while its files are still being written down: an action may be pressed and waits
+    #: for them. `failed` where they could not be listed: the files are selected again.
+    state: Literal["listing", "ready", "failed"]
+    task: SelectionTask | None = None
+
+
+def lister(service: BrowseService, engine: FilterEngine) -> Lister:
+    """What reads a kept question's files: the wall's own query, asked again for its viewer."""
+
+    async def listed(viewer: Viewer, question: Mapping[str, Any]) -> Sequence[str]:
+        asked = WallQuestion.kept(question)
+        asset_filter = await asked.filter_for(engine, viewer)
+        return await service.every_file(viewer, asset_filter, hidden_only=asked.hidden)
+
+    return listed
+
+
+def _selections(request: Request) -> Selections:
+    return part_of(request, SELECTIONS)
+
+
+def _service(request: Request) -> BrowseService:
+    return part_of(request, SERVICE)
+
+
+def _filters(request: Request) -> FilterEngine:
+    return part_of(request, FILTER_ENGINE)
+
+
+async def _view(
+    kept: Kept, selections: Selections, access: Repository, database: Database, viewer: Viewer
+) -> SelectionView:
+    job = await selections.task_of(kept)
+    task = None
+    if job is not None and job.type != LIST_FILES:
+        lines = (await lines_for(database, access, viewer, {job.id: job.payload})).get(job.id)
+        note = job.note
+        if lines is not None and lines.note and job.state in TERMINAL_STATES:
+            note = text_of(lines.note)
+        title = str(job.payload.get("title") or NAME)
+        task = SelectionTask(
+            job_id=job.id,
+            title=text_of(lines.title) if lines is not None and lines.title else title,
+            state=str(job.state),
+            progress=job.progress,
+            note=note or None,
+        )
+    state: Literal["listing", "ready", "failed"] = "ready" if kept.listed else "listing"
+    if await selections.couldnt_list(kept):
+        state = "failed"
+    return SelectionView(id=kept.id, files=kept.files, state=state, task=task)
+
+
+@router.post(
+    "/selections", status_code=status.HTTP_201_CREATED, dependencies=[Depends(csrf_protect)]
+)
+async def select_everything(
+    request: Request,
+    selections: Annotated[Selections, Depends(_selections)],
+    service: Annotated[BrowseService, Depends(_service)],
+    engine: Annotated[FilterEngine, Depends(_filters)],
+    access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+    #: Which wall this is, in the client's own words: one selection is kept a wall.
+    wall: Annotated[str, Query(max_length=WALL_LENGTH)] = "",
+    hidden: Annotated[bool, Query()] = False,
+    username: Annotated[str | None, Query()] = None,
+    sort: Annotated[str | None, Query()] = None,
+    meaning: Annotated[bool | None, Query()] = None,
+) -> SelectionView:
+    """Select every file the wall with this query shows, whichever page each is on. The query is
+    the one `GET /assets` takes; the page and the order in it change nothing."""
+    asked = WallQuestion(
+        query=request.url.query,
+        hidden=hidden,
+        username=username,
+        by_meaning=searches_by_meaning(meaning, sort),
+    )
+    page = await service.page(
+        viewer,
+        limit=1,
+        offset=0,
+        hidden_only=hidden,
+        asset_filter=await asked.filter_for(engine, viewer),
+    )
+    if page.total == 0:
+        raise HTTPException(status.HTTP_409_CONFLICT, NOTHING_HERE, headers=IN_WORDS)
+    kept = await selections.make(viewer, asked.as_kept(), wall=wall, files=page.total)
+    return await _view(kept, selections, access, database, viewer)
+
+
+@router.get("/selections/{selection_id}")
+async def read_selection(
+    selection_id: str,
+    selections: Annotated[Selections, Depends(_selections)],
+    access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+) -> SelectionView:
+    """A selection of this User's own, and how far the task acting on it is."""
+    kept = await selections.of(viewer, selection_id)
+    return await _view(kept, selections, access, database, viewer)
+
+
+@router.delete(
+    "/selections/{selection_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def clear_selection(
+    selection_id: str,
+    selections: Annotated[Selections, Depends(_selections)],
+    viewer: Annotated[Viewer, Depends(current_viewer)],
+) -> Response:
+    """Clear a selection of this User's own. A task already at it carries on to its end."""
+    await selections.drop(viewer, selection_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

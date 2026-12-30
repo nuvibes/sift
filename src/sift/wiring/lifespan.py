@@ -86,6 +86,7 @@ from sift.wiring.preferences import build_preferences
 from sift.wiring.products import build_products
 from sift.wiring.reactions import build_settings_reactions
 from sift.wiring.searching import build_search
+from sift.wiring.selecting import build_selections
 from sift.wiring.sign_in import build_auth, hasher_for, open_front_door
 from sift.wiring.staging import build_capture
 from sift.wiring.storage import build_storage, open_the_queue
@@ -313,6 +314,7 @@ async def _build_features(
     )
     build_work_ahead(app, store, queue, products, understanding)
     await build_search(app, store, queue)
+    build_selections(app, store, queue)
     return _Built(queue, marks, master_keys, hub, downloads, segment_cache, understanding)
 
 

@@ -242,6 +242,7 @@ def test_upkeep_nobody_times_is_on_no_pane_and_still_has_its_when() -> None:
         "messages-prune",
         "quarantine-prune",
         "search-records-prune",
+        "selections-prune",
         "unplayed-copies",
         "update-check",
     }

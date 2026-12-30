@@ -185,7 +185,8 @@ describe('the resolver behind every settings address', () => {
 		for (const [task, lands] of [
 			['unplayed-copies', { section: 'tasks', key: 'performance.repair_playback' }],
 			['face-subscriptions', { section: 'faces', key: 'faces.subscribe' }],
-			['messages-prune', { section: 'tasks', key: 'tasks.quiet-hours' }]
+			['messages-prune', { section: 'tasks', key: 'tasks.quiet-hours' }],
+			['selections-prune', { section: 'tasks', key: 'tasks.quiet-hours' }]
 		] as const) {
 			expect(resolveAddress('tasks', `tasks.${task}.when`), task).toEqual(lands);
 		}

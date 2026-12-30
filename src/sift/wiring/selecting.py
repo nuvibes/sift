@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Selections of everything a wall matches, and what may be done to a whole one."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+
+from sift.kernel import selections, wiring
+from sift.kernel.jobs import JobQueue
+from sift.kernel.wiring import provide
+from sift.slices import browse
+from sift.wiring.built import Storage
+
+
+def build_selections(app: FastAPI, store: Storage, queue: JobQueue) -> None:
+    """The kept selections, listed by the wall they are made on, and each feature's own actions
+    over a whole one. After the filter engine, which reads what a wall was asked."""
+    kept = selections.Selections(store.database, store.access, queue)
+    kept.listed_by(
+        browse.lister(
+            wiring.part_of_app(app, browse.SERVICE), wiring.part_of_app(app, wiring.FILTER_ENGINE)
+        )
+    )
+    provide(app, selections.SELECTIONS, kept)
+    actions = selections.Actions(store.database, store.access, queue, kept)
+    provide(app, selections.ACTIONS, actions)
+    selections.register_handlers(selections=kept, actions=actions)

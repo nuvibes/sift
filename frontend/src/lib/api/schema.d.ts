@@ -8134,6 +8134,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/selections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Select Everything
+         * @description Select every file the wall with this query shows, whichever page each is on. The query is
+         *     the one `GET /assets` takes; the page and the order in it change nothing.
+         */
+        post: operations["select_everything_api_selections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/selections/{selection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Selection
+         * @description A selection of this User's own, and how far the task acting on it is.
+         */
+        get: operations["read_selection_api_selections__selection_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear Selection
+         * @description Clear a selection of this User's own. A task already at it carries on to its end.
+         */
+        delete: operations["clear_selection_api_selections__selection_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/semantic/available": {
         parameters: {
             query?: never;
@@ -24581,6 +24626,38 @@ export interface components {
              * @default 0
              */
             size_bytes: number;
+        };
+        /**
+         * SelectionTask
+         * @description The last task to act on a selection.
+         */
+        SelectionTask: {
+            /** Job Id */
+            job_id: string;
+            /** Note */
+            note: string | null;
+            /** Progress */
+            progress: number;
+            /** State */
+            state: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * SelectionView
+         * @description A selection Sift keeps: how many files are in it, and what is happening to them.
+         */
+        SelectionView: {
+            /** Files */
+            files: number;
+            /** Id */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "listing" | "ready" | "failed";
+            task: components["schemas"]["SelectionTask"] | null;
         };
         /** SelfTestView */
         SelfTestView: {
@@ -41618,6 +41695,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Suggestions"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    select_everything_api_selections_post: {
+        parameters: {
+            query?: {
+                wall?: string;
+                hidden?: boolean;
+                username?: string | null;
+                sort?: string | null;
+                meaning?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_selection_api_selections__selection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                selection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelectionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_selection_api_selections__selection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                selection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

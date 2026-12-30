@@ -144,6 +144,7 @@ TASK_ORDER: tuple[str, ...] = (
     "unplayed-copies",
     "search-records-prune",
     "messages-prune",
+    "selections-prune",
     "face-subscriptions",
     "update-check",
 )

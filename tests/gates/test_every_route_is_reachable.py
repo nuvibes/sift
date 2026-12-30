@@ -49,6 +49,9 @@ NOT_CALLED_FROM_THE_CLIENT: dict[tuple[str, str], str] = {
         "POST",
         "/api/swap/tunnels/{tunnel_id}/probe/send",
     ): "the tunnel speed probe, sent by a script",
+    ("POST", "/api/selections"): (
+        "selecting everything a wall matches, which the selection bar is built on"
+    ),
     ("GET", "/health"): "a container probe and an uptime monitor, deliberately outside the API",
     ("GET", "/{path:path}"): "the client itself, and the pages of it: this is what serves them",
     ("GET", "/api/loops/{loop_id}/thumb"): (

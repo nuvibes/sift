@@ -33,6 +33,9 @@ BOUNDED: dict[str, str] = {
     "kernel/messages.py::tell_what_arrived::groupby(arrived, key=lambda one: (one[0], one[1]))": (
         "one message a guest and kind with something new, of six kinds, each a few statements"
     ),
+    "kernel/selections/store.py::_write::executemany rows": (
+        "one paced write of a selection's pages, each a row of many files' ids"
+    ),
     "slices/insights/rollup.py::split_stale_days::settled.items()": (
         "the days one pass settles, cut off at SETTLED_ROWS stored rows"
     ),

@@ -48,6 +48,7 @@
 9	coverage: folder attribution gate
 32	coverage: folder tree gate
 13	coverage: forgetting gate
+25	coverage: selections gate
 16	coverage: frame sampling gate
 80	coverage: front door gate
 62	coverage: hardware probe gate

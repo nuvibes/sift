@@ -772,6 +772,11 @@ _cov_kernel_tidy() { _cov src/sift/kernel/tests/test_tidy.py --cov=sift.kernel.t
 # The stores no foreign key reaches, and the registry the end of an asset walks. Small, and small
 # is exactly where a lost branch goes unnoticed longest.
 _cov_forgetting() { _cov src/sift/kernel/tests/test_forgetting.py --cov=sift.kernel.forgetting; }
+# A selection of everything a wall matches: whose it is, which files are in it, and the task that acts
+# on it after a stop. An untested branch is a file acted on for somebody who may not see it.
+_cov_selections() {
+  _cov src/sift/kernel/tests/test_selections.py --cov=sift.kernel.selections
+}
 _cov_chromaprint() { _cov src/sift/kernel/tests/test_chromaprint.py --cov=sift.kernel.chromaprint; }
 _cov_landing() { _cov src/sift/kernel/tests/test_landing.py --cov=sift.kernel.landing; }
 # Obtaining and loading the models. Two features run one of these and neither may import the other,
@@ -1138,6 +1143,7 @@ COV_LABELS=(
   "coverage: tidy slice gate"
   "coverage: tidy kernel gate"
   "coverage: forgetting gate"
+  "coverage: selections gate"
   "coverage: chromaprint gate"
   "coverage: landing gate"
   "coverage: model runtime gate"
@@ -1291,6 +1297,7 @@ COV_FNS=(
   _cov_tidy
   _cov_kernel_tidy
   _cov_forgetting
+  _cov_selections
   _cov_chromaprint
   _cov_landing
   _cov_ml

@@ -73,6 +73,9 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/assets/{asset_id}/sprite`: Get Sprite
 - `GET /api/assets/{asset_id}/thumb`: Get Thumb
 - `GET /api/save-log`: Save Log
+- `POST /api/selections`: Select Everything
+- `GET /api/selections/{selection_id}`: Read Selection
+- `DELETE /api/selections/{selection_id}`: Clear Selection
 
 ## Capture
 

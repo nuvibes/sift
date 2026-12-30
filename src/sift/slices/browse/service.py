@@ -52,6 +52,7 @@ from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.memo import MarkedMemo
 from sift.kernel.partial_write import UNCHANGED, Unchanged
+from sift.kernel.selections import every_file
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 
@@ -366,6 +367,18 @@ class BrowseService:
             words=await self._words(viewer, asset_filter),
             shuffle_width=shuffle_width,
             count_total=count_total,
+        )
+
+    async def every_file(
+        self, viewer: Viewer, asset_filter: AssetFilter, *, hidden_only: bool
+    ) -> list[str]:
+        """The ids of every file a wall shows this viewer, however many pages it is."""
+        return await every_file(
+            self._access,
+            viewer,
+            asset_filter,
+            hidden_only=hidden_only,
+            words=await self._words(viewer, asset_filter),
         )
 
     async def something_else(

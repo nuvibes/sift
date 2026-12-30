@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -22,9 +21,7 @@ from sift.kernel.access import (
     FACETS_RENAMED,
     SEEKABLE_SORTS,
     SHUFFLE_MODULUS,
-    SIMILARITY,
     SORT_KEYS,
-    AllOf,
     AssetFilter,
     AssetPage,
     AssetView,
@@ -32,7 +29,6 @@ from sift.kernel.access import (
     ObjectType,
     Repository,
     Viewer,
-    Where,
 )
 from sift.kernel.access.catalog import refused_for_swaps_among
 from sift.kernel.access.history import (
@@ -86,6 +82,7 @@ from sift.slices.browse.models import (
     summary,
 )
 from sift.slices.browse.service import MATCH_LENGTH, SERVICE, BrowseService, askable
+from sift.slices.browse.wall_question import narrowed, searches_by_meaning, to_username
 
 log = get_logger(__name__)
 
@@ -142,13 +139,18 @@ async def _narrowed(
     # `seed` says WHICH shuffle, and it is a parameter of its own for the same reason `sort` is: it
     # arranges the set rather than describing a member of it.
 
-    # How to SEARCH, which is not the same question as how to ARRANGE what is found.
-    by_meaning = meaning if meaning is not None else sort == SIMILARITY
-    # `need` is the last row of the page being asked for.
-    narrowed = await engine.narrow(viewer, request.query_params, by_meaning=by_meaning, need=need)
+    by_meaning = searches_by_meaning(meaning, sort)
+    found, asset_filter = await narrowed(
+        engine,
+        viewer,
+        request.query_params,
+        by_meaning=by_meaning,
+        username=username,
+        need=need,
+    )
 
     # The order, once it is known whether there are words to be close TO.
-    ordering = ordering_for(sort, narrowed.asset_filter, by_meaning=by_meaning)
+    ordering = ordering_for(sort, found.asset_filter, by_meaning=by_meaning)
 
     # `after` continues the page from the row named, on the sort's own index: one seek rather than a
     # walk past every row an offset counts.
@@ -159,21 +161,14 @@ async def _narrowed(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "this wall can't be continued from a row"
         )
 
-    return narrowed, _to_username(narrowed.asset_filter, username), ordering
-
-
-def _to_username(asset_filter: AssetFilter, username: str | None) -> AssetFilter:
-    """A wall's filter narrowed to the files of the Username `?username=` names, if any."""
-    if not username:
-        return asset_filter
-    return replace(asset_filter, where=AllOf((asset_filter.where, Where("usernames", (username,)))))
+    return found, asset_filter, ordering
 
 
 async def _wall_filter(
     request: Request, engine: FilterEngine, viewer: Viewer, username: str | None
 ) -> AssetFilter:
     """What a wall's counts and draws narrow by, without a model: the query and `?username=`."""
-    return _to_username(await engine.constrain(viewer, request.query_params), username)
+    return to_username(await engine.constrain(viewer, request.query_params), username)
 
 
 async def _page_response(
@@ -340,7 +335,7 @@ async def list_assets(
 ) -> AssetPageResponse:
     """A page of what this viewer may see, newest first; `counted` false: `total` is the rows read.
     **WARNING: one order cannot always resolve a deep anchor, and that order is asking by MEANING.**"""
-    narrowed, asset_filter, ordering = await _narrowed(
+    found, asset_filter, ordering = await _narrowed(
         request,
         engine,
         viewer,
@@ -382,9 +377,9 @@ async def list_assets(
         count_total=counted,
     )
     items = await _summaries(
-        request, service, access, content, database, viewer, result, narrowed.left_out
+        request, service, access, content, database, viewer, result, found.left_out
     )
-    return await _page_response(access, viewer, username, items, result, narrowed, limit, offset)
+    return await _page_response(access, viewer, username, items, result, found, limit, offset)
 
 
 @router.get("/assets/facets")

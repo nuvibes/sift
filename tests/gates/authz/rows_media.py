@@ -38,6 +38,15 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/assets/memberships"): Case(Policy.AUTHENTICATED, body={"asset_ids": [AN_ASSET]}),
     # Summed over the files the asker may see, a shut vault's left out: a guest's own total.
     ("POST", "/api/assets/sizes"): Case(Policy.AUTHENTICATED, body={"asset_ids": [AN_ASSET]}),
+    # Everything a wall shows the asker, and nobody else's: another User's is the 404 of one never
+    # made, so any id that is not the caller's own answers that.
+    ("POST", "/api/selections"): Case(Policy.AUTHENTICATED, answers_anyway=409),
+    ("GET", "/api/selections/{selection_id}"): Case(
+        Policy.AUTHENTICATED, params={"selection_id": "no-such-selection"}, answers_anyway=404
+    ),
+    ("DELETE", "/api/selections/{selection_id}"): Case(
+        Policy.AUTHENTICATED, params={"selection_id": "no-such-selection"}, answers_anyway=404
+    ),
     # The server chooses from what THAT user may see.
     ("GET", "/api/assets/random"): Case(Policy.AUTHENTICATED),
     ("GET", "/api/assets/{asset_id}"): Case(Policy.AUTHENTICATED, params={"asset_id": AN_ASSET}),

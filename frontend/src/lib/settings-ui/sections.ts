@@ -200,10 +200,11 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	'tasks.quarantine-prune.when': { section: 'maintenance', key: 'maintenance.quarantine' },
 	'tasks.search-records-prune.when': { section: 'privacy', key: 'search.keep_records_days' },
 	/* Upkeep drawn nowhere: the switch that makes the copies, the subscriptions it checks, and for
-	   old messages, which have no setting, the quiet hours their deleting waits for. */
+	   old messages and selections, which have no setting, the quiet hours their deleting waits for. */
 	'tasks.unplayed-copies.when': { section: 'tasks', key: 'performance.repair_playback' },
 	'tasks.face-subscriptions.when': { section: 'faces', key: 'faces.subscribe' },
 	'tasks.messages-prune.when': { section: 'tasks', key: 'tasks.quiet-hours' },
+	'tasks.selections-prune.when': { section: 'tasks', key: 'tasks.quiet-hours' },
 	'importing.identify': { section: 'schedule', key: 'tasks.identify.when' },
 	'importing.scan-now': { section: 'tasks', key: 'tasks.scan.when' },
 	'importing.generate-now': { section: 'tasks', key: 'tasks.generate.when' },

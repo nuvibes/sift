@@ -8,6 +8,8 @@ from sift.slices.browse import schema
 from sift.slices.browse.router import router
 from sift.slices.browse.saves_router import SAVE_TO_DEVICE_KEY
 from sift.slices.browse.saves_router import router as saves_router
+from sift.slices.browse.selections_router import lister
+from sift.slices.browse.selections_router import router as selections_router
 from sift.slices.browse.service import SERVICE, BrowseService
 from sift.slices.browse.sizes_router import router as sizes_router
 from sift.slices.browse.tile_marks import (
@@ -56,8 +58,10 @@ __all__ = [
     "TILE_MARKS",
     "TILE_MARK_KEYS",
     "BrowseService",
+    "lister",
     "router",
     "saves_router",
     "schema",
+    "selections_router",
     "sizes_router",
 ]

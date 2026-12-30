@@ -361,6 +361,17 @@ The computer is kept awake only while work set to run during quiet hours is wait
 - **Default**: On
 - **Who sets it**: an admin, for everyone on this Sift
 
+<a id="tasks.quiet-hours"></a>
+
+### Delete old selections
+
+Deletes the lists Sift keeps of files you selected, a day after you select them.
+
+- **Path**: [Settings > Tasks and Activity > Delete old selections](/settings/tasks#tasks.quiet-hours)
+- **Default**: During quiet hours
+- **Choices**: On a schedule, During quiet hours, Only when you press Run now
+- **Who sets it**: an admin, for everyone on this Sift
+
 <a id="suggestions.read_metadata"></a>
 
 ### Find usernames in photo details
