@@ -66,6 +66,7 @@ function offer(changes: Partial<ModelsOfferView> = {}): ModelsOfferView {
 			}
 		],
 		gpu: { card: 'AMD Radeon RX 7800 XT', download_bytes: 25_100_000, available: true },
+		device_checking: false,
 		missing_bytes: 453_100_000,
 		job_id: null,
 		running: false,
@@ -113,6 +114,22 @@ it('names every piece with its size and purpose, the total, and the licence', as
 	expect(said).toContain('non-commercial research only');
 	expect(said).toContain('Not now');
 });
+
+it('greys the download while the GPU is still being checked, then names what it needs', async () => {
+	get.mockResolvedValue(offer({ gpu: null, device_checking: true }));
+	await draw({ placed: 'browse' });
+	const press = () =>
+		[...host.querySelectorAll('button')].find((one) => words(one).includes('Download'));
+	expect(words(host)).toContain(
+		'Sift is still checking whether the models run on the GPU or the CPU.'
+	);
+	expect(press()?.disabled).toBe(true);
+
+	get.mockResolvedValue(offer());
+	await vi.waitFor(() => expect(press()?.disabled).toBe(false), { timeout: 9000 });
+	expect(words(host)).toContain('GPU support for AMD Radeon RX 7800 XT');
+	expect(words(host)).not.toContain('still checking');
+}, 15_000);
 
 /* The lines and the total are what is still to come down, and the total is the lines as each
    is said: two 1.64 MB files read 1.6 MB each, so 3.2 MB in all, never 3.3. */

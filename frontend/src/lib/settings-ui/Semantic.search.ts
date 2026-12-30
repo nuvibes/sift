@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The Smart Search pane's own words, and its search entries built from the same objects, so a
  * row on the pane and the result a search finds cannot say two different things. */
+import { STILL_CHECKING } from './still-checking';
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import { COUNTING_THE_LIBRARY } from '$lib/jobs/calculating';
@@ -24,7 +25,7 @@ export const COPY = {
 			'Turned off. The descriptions Sift created are kept, so you can turn Smart Search back on without waiting.',
 		notReady: "On, but the models aren't downloaded yet.",
 		ready: (device: string) => `Ready. Running on ${device}.`,
-		checking: 'Sift is still checking whether the models run on the GPU or the CPU.',
+		checking: STILL_CHECKING,
 		counts: (described: number, waiting: number, unread = 0) =>
 			`${described.toLocaleString()} ${described === 1 ? 'file' : 'files'} described, ${waiting.toLocaleString()} not described yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`
 	},

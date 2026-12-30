@@ -833,6 +833,10 @@ def runtime_wont_start(feature: str, why: str) -> str:
     )
 
 
+#: What a screen says while the runtime has not answered yet.
+STILL_CHECKING = "Sift is still checking whether the models run on the GPU or the CPU."
+
+
 def runtime_was_slow(feature: str) -> str:
     """What a screen says while a start that ran out of its wait is held against."""
     return (

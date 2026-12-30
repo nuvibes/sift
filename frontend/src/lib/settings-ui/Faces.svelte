@@ -12,6 +12,8 @@
 	} from '$lib/settings-ui/settings';
 	import { jobChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import SettingRow from './SettingRow.svelte';
+	import DeviceRow from './DeviceRow.svelte';
+	import { askAgainWhile } from './ask-again.svelte';
 	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import PaneLede from './PaneLede.svelte';
@@ -149,20 +151,10 @@
 	whenChanged(jobChanges, () => void reread());
 
 	/* What the server is still working out is told by nothing when it lands, so it is asked for. */
-	const awaited = $derived(
-		enabled && (feature?.counted === false || feature?.device_checking === true)
+	askAgainWhile(
+		() => enabled && (feature?.counted === false || feature?.device_checking === true),
+		reread
 	);
-	const ASKED_AGAIN_MS = 2000;
-	$effect(() => {
-		if (!awaited) return;
-		let out = false;
-		const again = setInterval(() => {
-			if (out) return;
-			out = true;
-			void reread().finally(() => (out = false));
-		}, ASKED_AGAIN_MS);
-		return () => clearInterval(again);
-	});
 
 	async function reread() {
 		const mine = generation;
@@ -286,11 +278,15 @@
 			{#each group.keys as key (key)}
 				{@const entry = entries.get(key)}
 				{#if entry}
-					<SettingRow
-						{entry}
-						value={entry.value}
-						onchange={(next: unknown) => void save(key, next)}
-					/>
+					{#if key === DEVICE_KEY}
+						<DeviceRow {entry} value={entry.value} onchange={(next) => save(key, next)} />
+					{:else}
+						<SettingRow
+							{entry}
+							value={entry.value}
+							onchange={(next: unknown) => void save(key, next)}
+						/>
+					{/if}
 				{/if}
 			{/each}
 		</SettingGroup>

@@ -21,6 +21,7 @@ import { GraphicsCardState } from './graphics-card-state.svelte';
 function card(installed: boolean) {
 	return {
 		already_capable: false,
+		device_checking: false,
 		card: null,
 		download_bytes: 1,
 		installed,

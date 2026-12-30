@@ -4,8 +4,10 @@
 	   Settings > Performance under Models. Nothing downloads until the press. */
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api/client';
-	import { Button, Drawer, Panel, Problem, ProgressBar } from '$lib/components/common';
+	import { Button, Drawer, Hint, Panel, Problem, ProgressBar } from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+	import { askAgainWhile } from '$lib/settings-ui/ask-again.svelte';
+	import { STILL_CHECKING } from '$lib/settings-ui/still-checking';
 	import { saveSettings } from '$lib/settings-ui/settings';
 	import { session } from '$lib/shell/session.svelte';
 	import { size } from '$lib/library/facts';
@@ -62,6 +64,18 @@
 	$effect(() => {
 		if (modelsWatch.outcome !== null) void read();
 	});
+
+	/* Whether the GPU needs support is still being checked: the press waits for the whole offer. */
+	const checking = $derived(offer?.device_checking === true);
+	askAgainWhile(
+		() => checking && !busy,
+		async () => {
+			const drawn = offer;
+			const read = await api.get<Offer>('/performance/models');
+			// A press meanwhile has its own, newer answer.
+			if (offer === drawn && !busy) offer = read;
+		}
+	);
 
 	const missing = $derived(offer ? offer.pieces.filter((one) => !one.installed) : []);
 	const gpu = $derived(offer?.gpu && offer.gpu.available ? offer.gpu : null);
@@ -174,6 +188,7 @@
 	{#each missing.filter((one) => one.note) as piece (piece.key)}
 		<p class="note">{piece.note}</p>
 	{/each}
+	{#if checking}<p class="note">{STILL_CHECKING}</p>{/if}
 	{#if offer.gpu && !offer.gpu.available}
 		<p class="note">
 			GPU support for {offer.gpu.card} isn't available in this version of Sift, so the models run on the
@@ -193,14 +208,16 @@
 
 	{#if !running}
 		<div class="answers">
-			<Button
-				tone="primary"
-				icon="download"
-				disabled={momentary(busy)}
-				onclick={() => void press()}
-			>
-				{failed ? 'Try again' : 'Download the models'}
-			</Button>
+			<Hint onlyWhy heading="Download the models" sentence={checking ? STILL_CHECKING : ''}>
+				<Button
+					tone="primary"
+					icon="download"
+					disabled={checking || momentary(busy)}
+					onclick={() => void press()}
+				>
+					{failed ? 'Try again' : 'Download the models'}
+				</Button>
+			</Hint>
 			{#if placed === 'browse'}
 				<Button disabled={momentary(busy)} onclick={() => void later()}>Not now</Button>
 			{/if}

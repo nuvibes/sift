@@ -4,14 +4,11 @@
 from __future__ import annotations
 
 from sift.kernel.jobs import Readiness
+from sift.kernel.ml.child import STILL_CHECKING
 from sift.slices import faces, semantic, watermarks
 from sift.slices.faces.service_base import FACES_SWITCHED_OFF
 
 SMART_SEARCH_OFF = "Smart Search is turned off. Turn it on in Settings > Smart Search."
-
-#: Said while the model runtime has not answered yet. Its files are held rather than handed out:
-#: on a runtime that cannot start, each one handed out would fail.
-STILL_CHECKING = "Sift is still checking whether the models run on the GPU or the CPU."
 
 
 async def meaning_cannot_run(meaning: semantic.SemanticService) -> str | None:
@@ -43,6 +40,7 @@ async def recognition_can_run(service: faces.FaceService) -> Readiness:
     if not await service.ready():
         return Readiness(ready=False, problem=faces.MODELS_NOT_INSTALLED)
     if checking:
+        # Held rather than handed out: on a runtime that cannot start, each file would fail.
         return Readiness(ready=False, problem=STILL_CHECKING)
     return Readiness(ready=True)
 

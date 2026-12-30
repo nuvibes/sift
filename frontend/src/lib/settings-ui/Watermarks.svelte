@@ -24,7 +24,7 @@
 		type WatermarkStatus
 	} from '$lib/library/watermarks.svelte';
 	import { modelFetch } from '$lib/jobs/watermarks-runs.svelte';
-	import SettingRow from './SettingRow.svelte';
+	import DeviceRow from './DeviceRow.svelte';
 	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
 	import { explainAbsentRows, NOTHING_TO_DELETE } from '$lib/settings-ui/settings-anchor.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -165,11 +165,7 @@
 		{#each FIELDS as key (key)}
 			{@const entry = entries.get(key)}
 			{#if entry}
-				<SettingRow
-					{entry}
-					value={entry.value}
-					onchange={(next: unknown) => void save(key, next)}
-				/>
+				<DeviceRow {entry} value={entry.value} onchange={(next) => save(key, next)} />
 			{/if}
 		{/each}
 	</SettingGroup>

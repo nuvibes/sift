@@ -302,6 +302,9 @@ class AcceleratorView(Wire):
     """The runtime this Sift can already import drives a card without any of this: somebody who
     installed it themselves, at a version they chose. Then there is nothing to offer, and offering
     anyway would spend a gigabyte replacing something that works."""
+    device_checking: bool = False
+    """The runtime has not said yet whether it drives the card, so `already_capable` is no answer
+    and nothing is offered: ask again."""
     supported: bool
     """Whether this machine could use it at all: an NVIDIA card, or an AMD card that isn't
     built into the processor."""
@@ -352,6 +355,9 @@ class ModelsOfferView(Wire):
     """Whether Browse shows the suggestion: not put off, and no model on this device yet."""
     pieces: list[ModelPieceView]
     gpu: GpuPieceView | None
+    device_checking: bool = False
+    """Whether a card here needs GPU support is still being checked, so `gpu` is no answer yet and
+    a press is refused: ask again."""
     missing_bytes: int
     """What a press would still download, the GPU support included where it is available."""
     job_id: str | None

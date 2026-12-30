@@ -37,6 +37,7 @@
 		watermarkStatus,
 		type WatermarkStatus
 	} from '$lib/library/watermarks.svelte';
+	import { askAgainWhile } from './ask-again.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import RecognitionNote from './RecognitionNote.svelte';
@@ -91,7 +92,7 @@
 				faces ? runningOn(entries.get(FACES_DEVICE_KEY), faces.device, runsOn.byFeature.faces) : ''
 			),
 			offered: true,
-			ready: facesReady,
+			ready: facesReady && !faces?.device_checking,
 			caution: facesOn && faces !== null && !facesReady,
 			missing:
 				facesOn && faces?.device_problem
@@ -116,7 +117,7 @@
 					: ''
 			),
 			offered: semantic?.supported !== false,
-			ready: semanticReady,
+			ready: semanticReady && !semantic?.device_checking,
 			caution: semantic?.supported === false || (semanticOn && semantic !== null && !semanticReady),
 			missing: semanticOn && semantic?.supported && !semantic.ready ? 'models' : null
 		};
@@ -153,6 +154,22 @@
 
 	/* And again when a switch moves on its feature's pane, in a second window or by another admin. */
 	whenChanged(settingChanges, () => void load());
+
+	/* And while the server is still working out what a line here says. */
+	askAgainWhile(
+		() =>
+			(on(FACES_ENABLED_KEY) && (faces?.device_checking || faces?.counted === false)) ||
+			(on(SEMANTIC_ENABLED_KEY) && (semantic?.device_checking || semantic?.counted === false)) ||
+			false,
+		async () => {
+			const [face, meaning] = await Promise.all([
+				faceSettings().catch(() => null),
+				semanticStatus().catch(() => null)
+			]);
+			faces = face ?? faces;
+			semantic = meaning ?? semantic;
+		}
+	);
 
 	async function load() {
 		try {

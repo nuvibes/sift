@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The GPU block on Performance: its words, and what somebody can type to find it. */
+import { STILL_CHECKING } from './still-checking';
 import type { Searchable } from './search';
 
 export const COPY = {
@@ -9,6 +10,7 @@ export const COPY = {
 		"Sift can't see a GPU it can use on the computer running Sift, so Smart Search and face recognition run on the CPU. Sift needs an NVIDIA or AMD GPU that isn't built into the CPU, with a working driver.",
 	alreadyCapable:
 		"The computer running Sift already has its own GPU support, which Sift doesn't replace, so there's nothing to download. Choose the GPU under Faces, Smart Search and Watermarks.",
+	checking: STILL_CHECKING,
 	ready:
 		'Ready. Choose the GPU under Faces, Smart Search and Watermarks, which each decide separately what to run on.',
 	missing:

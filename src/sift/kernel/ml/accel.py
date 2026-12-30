@@ -26,7 +26,7 @@ from sift.kernel.fetch import (
     fetch_resumable,
 )
 from sift.kernel.log import get_logger
-from sift.kernel.ml.child import devices_here, forget_devices
+from sift.kernel.ml.child import devices_here, devices_known, forget_devices
 from sift.kernel.ml.runtime import DeviceUnavailable, why_unusable
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.subprocess import SubprocessError
@@ -156,6 +156,17 @@ def already_capable() -> bool:
     except DeviceUnavailable:
         return False
     return why_unusable("nvidia", available) is None
+
+
+def capable_known() -> bool | None:
+    """`already_capable` for a screen: None while the runtime has not answered yet; never a wait."""
+    from sift.kernel.config import get_settings
+
+    try:
+        available = devices_known(get_settings())
+    except DeviceUnavailable:
+        return False
+    return None if available is None else why_unusable("nvidia", available) is None
 
 
 # Held for ever, as `add_dll_directory` undoes itself when its handle is collected.

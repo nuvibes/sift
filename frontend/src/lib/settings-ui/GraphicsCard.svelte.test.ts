@@ -114,6 +114,21 @@ describe('the graphics card panel', () => {
 		expect(host.querySelector('button')).toBeNull();
 	});
 
+	it('greys the download while it is still checking, saying so, and offers it once it knows', async () => {
+		get.mockResolvedValue(machine({ device_checking: true }));
+		expect(await draw()).toContain(
+			'Sift is still checking whether the models run on the GPU or the CPU.'
+		);
+		expect(host.querySelector('button')?.disabled).toBe(true);
+		expect(host.textContent).not.toContain("What's missing is GPU support");
+
+		get.mockResolvedValue(machine({ device_checking: false }));
+		await vi.waitFor(() => expect(host.querySelector('button')?.disabled).toBe(false), {
+			timeout: 9000
+		});
+		expect(host.textContent).toContain("What's missing is GPU support");
+	}, 15_000);
+
 	it('names the size BEFORE anybody agrees to the download', async () => {
 		/* Over a gigabyte is not a thing to start on somebody's connection and mention afterwards. */
 		get.mockResolvedValue(machine());

@@ -63,14 +63,17 @@ class Gpu:
     and said so, never fetched unchecked."""
 
 
-def gpu_wanted(settings: Settings, hardware: HardwareReport) -> Gpu | None:
+def gpu_wanted(
+    settings: Settings, hardware: HardwareReport, *, capable: bool | None = None
+) -> Gpu | None:
     """The GPU support this machine would use and does not have yet, or None.
 
     Only a card the probe found: a chip built into the processor is never a reason to download
     anything. Asking whether the runtime Sift carries already drives an NVIDIA card costs a model
-    process, so it is asked only where there is such a card."""
+    process, so it is asked only where there is such a card, and waited for only by the download
+    itself: a screen hands in the answer it knows (`capable`)."""
     if hardware.cuda:
-        if accel.installed(settings) or accel.already_capable():
+        if accel.installed(settings) or (accel.already_capable() if capable is None else capable):
             return None
         return Gpu("nvidia", hardware.gpu_name or "NVIDIA GPU", accel.TOTAL_BYTES, pinned=True)
     if hardware.dml_device is not None and not dml.installed(settings):

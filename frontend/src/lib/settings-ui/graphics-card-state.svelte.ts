@@ -37,6 +37,13 @@ export class GraphicsCardState {
 		}
 	}
 
+	/** Read it again behind what is drawn: a failed read leaves that, and a press's own answer wins. */
+	async reread(): Promise<void> {
+		const drawn = this.accel;
+		const read = await api.get<Accelerator>('/performance/accelerator');
+		if (this.accel === drawn) this.accel = read;
+	}
+
 	async install(): Promise<void> {
 		this.tested = null;
 		try {

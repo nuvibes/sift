@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The Faces pane's own words, and its search entries built from the same objects, so a heading
  * on the pane and the result a search finds cannot say two different things. */
+import { STILL_CHECKING } from './still-checking';
 import type { Searchable } from './search';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 import type { FaceSettings } from '$lib/people/faces.svelte';
@@ -64,7 +65,7 @@ export const COPY = {
 		notReady: "On, but the models aren't downloaded yet.",
 		notRunning: (problem: string) => `Not running. ${problem}`,
 		ready: (device: string) => `Ready. Running on ${device}.`,
-		checking: 'Sift is still checking whether the models run on the GPU or the CPU.',
+		checking: STILL_CHECKING,
 		never: (count: number, unread = 0) =>
 			`${count.toLocaleString()} ${count === 1 ? 'file' : 'files'} not scanned for faces yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`,
 		/* Files not read yet, in Importing's words for its Scan stage. */

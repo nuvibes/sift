@@ -24,7 +24,8 @@
 		WalkingPace,
 		whenChanged
 	} from '$lib/library/changes.svelte';
-	import SettingRow from './SettingRow.svelte';
+	import DeviceRow from './DeviceRow.svelte';
+	import { askAgainWhile } from './ask-again.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import ContextMenuItem from '$lib/components/common/ContextMenuItem.svelte';
 	import FeatureSwitch, { namesOf } from './FeatureSwitch.svelte';
@@ -114,18 +115,7 @@
 	whenChanged(jobChanges, new WalkingPace(readSwitch));
 
 	/* Which device the models run on is told by nothing when Sift knows it, so it is asked for. */
-	const checking = $derived(enabled && status?.device_checking === true);
-	const ASKED_AGAIN_MS = 2000;
-	$effect(() => {
-		if (!checking) return;
-		let out = false;
-		const again = setInterval(() => {
-			if (out) return;
-			out = true;
-			void reread().finally(() => (out = false));
-		}, ASKED_AGAIN_MS);
-		return () => clearInterval(again);
-	});
+	askAgainWhile(() => enabled && status?.device_checking === true, reread);
 
 	async function reread() {
 		const [mine, drawn] = [generation, status];
@@ -326,11 +316,7 @@
 		{#each FIELDS as key (key)}
 			{@const entry = entries.get(key)}
 			{#if entry}
-				<SettingRow
-					{entry}
-					value={entry.value}
-					onchange={(next: unknown) => void save(key, next)}
-				/>
+				<DeviceRow {entry} value={entry.value} onchange={(next) => save(key, next)} />
 			{/if}
 		{/each}
 	</SettingGroup>

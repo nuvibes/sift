@@ -9,6 +9,8 @@ to tell its four states apart.
 
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -16,10 +18,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel import lifecycle
-from sift.kernel.config import get_settings
+from sift.kernel.config import Settings, get_settings
 from sift.kernel.hardware import Card
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ml import accel
+from sift.kernel.ml import child as ml_child
 from sift.main import create_app
 from sift.slices.auth.crypto import derive_csrf_token
 from sift.slices.performance.jobs import ACCEL_INSTALL
@@ -102,7 +105,7 @@ def test_a_machine_that_already_has_a_runtime_is_offered_nothing(
     away from them without saying so.
     """
     _pretend_there_is_a_card(client, True)
-    monkeypatch.setattr(accel, "already_capable", lambda: True)
+    monkeypatch.setattr(accel, "capable_known", lambda: True)
     admin = _as(client, "admin")
 
     assert admin.get("/api/performance/accelerator").json()["already_capable"] is True
@@ -110,6 +113,48 @@ def test_a_machine_that_already_has_a_runtime_is_offered_nothing(
     refused = admin.post("/api/performance/accelerator")
     assert refused.status_code == 409
     assert "won't replace GPU support you installed yourself" in refused.json()["detail"]
+
+
+def test_no_screen_of_the_card_waits_for_a_runtime_that_does_not_answer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whether a card needs GPU support is known only once the runtime has answered: until then the
+    screens say it is being checked and offer nothing, and a press is refused in the same words."""
+    over = threading.Event()
+
+    def one_shot(_settings: Settings) -> tuple[str, ...]:
+        over.wait(20)
+        return ("CPUExecutionProvider",)
+
+    question = ml_child.DeviceQuestion(one_shot)
+    monkeypatch.setattr(ml_child, "DEVICES", question)
+    monkeypatch.setattr(ml_child, "_RUNNING", set())
+    _pretend_there_is_a_card(client, True)
+    admin = _as(client, "admin")
+    card, models = "/api/performance/accelerator", "/api/performance/models"
+    try:
+        waited: dict[str, float] = {}
+        answers = {}
+        for method, route in (("GET", card), ("GET", models), ("POST", card), ("POST", models)):
+            began = time.perf_counter()
+            answers[method, route] = admin.request(method, route)
+            waited[f"{method} {route}"] = time.perf_counter() - began
+        assert max(waited.values()) < 5, waited
+        for route in (card, models):
+            assert answers["GET", route].json()["device_checking"] is True
+            refused = answers["POST", route]
+            assert refused.status_code == 409
+            assert refused.json()["detail"] == (
+                "Sift is still checking whether the models run on the GPU or the CPU. "
+                "Try again in a moment."
+            )
+        assert answers["GET", models].json()["gpu"] is None
+    finally:
+        over.set()
+    question.ask(get_settings(), "Recognition")
+    assert admin.get(card).json()["device_checking"] is False
+    landed = admin.get(models).json()
+    assert (landed["device_checking"], landed["gpu"]["card"]) == (False, "NVIDIA Test Card")
 
 
 def test_a_disk_without_the_room_is_refused_the_download_and_told_the_figure(
@@ -123,7 +168,7 @@ def test_a_disk_without_the_room_is_refused_the_download_and_told_the_figure(
 
     _pretend_there_is_a_card(client, True)
     monkeypatch.setattr(accel, "installed", lambda _settings: False)
-    monkeypatch.setattr(accel, "already_capable", lambda: False)
+    monkeypatch.setattr(accel, "capable_known", lambda: False)
     router = importlib.import_module("sift.slices.performance.router")
     monkeypatch.setattr(
         router.shutil, "disk_usage", lambda _path: shutil._ntuple_diskusage(10, 9, 1_000_000)
@@ -161,6 +206,7 @@ def test_a_download_hands_back_the_job_doing_it(
 
     monkeypatch.setattr(accel, "install", stopped)
     _pretend_there_is_a_card(client, True)
+    monkeypatch.setattr(accel, "capable_known", lambda: False)
 
     body = _as(client, "admin").post("/api/performance/accelerator").json()
 

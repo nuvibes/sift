@@ -186,6 +186,34 @@ it('says whether each feature is on, links to its own pane, and says where it st
 	expect(host.textContent).toContain('Recognition');
 });
 
+it('wears no ready mark while it is still checking, and says where each runs by itself', async () => {
+	await draw(
+		{ faces: true, semantic: true },
+		{ faces: { device_checking: true }, semantic: { device_checking: true } }
+	);
+	const notes = () => [...host.querySelectorAll('.recognition-note')].slice(0, 2);
+	const marks = () => notes().map((one) => one.querySelector('[data-icon], .icon')?.outerHTML);
+	for (const one of notes())
+		expect(one.textContent).toContain(
+			'Sift is still checking whether the models run on the GPU or the CPU.'
+		);
+	const checking = marks();
+	expect(host.textContent).not.toContain('Download the models in');
+
+	mocks.faceSettings.mockResolvedValue(faces());
+	mocks.semanticStatus.mockResolvedValue(semantic());
+	await vi.waitFor(
+		() => {
+			for (const one of notes()) expect(one.textContent).toContain('Ready. Running on the CPU.');
+		},
+		{ timeout: 9000 }
+	);
+	flushSync();
+	expect(checking[0]).toBeTruthy();
+	expect(marks()[0], 'the mark says ready only with the sentence').not.toBe(checking[0]);
+	expect(marks()[1]).not.toBe(checking[1]);
+}, 15_000);
+
 it('says what Automatic settled on, as each pane does', async () => {
 	vi.spyOn(runsOn, 'read').mockImplementation(async () => {
 		runsOn.byFeature = { faces: 'GPU: harbor card', semantic: 'CPU' };

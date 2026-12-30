@@ -4,6 +4,7 @@
 	import { ProgressBar } from '$lib/components/common';
 	import { accelWatch } from '$lib/jobs/accelerator.svelte';
 	import { size } from '$lib/library/facts';
+	import { askAgainWhile } from './ask-again.svelte';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -28,6 +29,11 @@
 
 	const accel = $derived(card.accel);
 
+	askAgainWhile(
+		() => accel?.device_checking === true,
+		() => card.reread()
+	);
+
 	/** The number is the decision: over a gigabyte is not something to start on somebody's
 	 *  connection and mention afterwards. */
 	const download = $derived(size(accel?.download_bytes) ?? COPY.install.defaultSize);
@@ -44,6 +50,9 @@
 		if (accel === null) return undefined;
 		if (!accel.supported) {
 			return COPY.unsupported;
+		}
+		if (accel.device_checking) {
+			return COPY.checking;
 		}
 		if (accel.already_capable) {
 			return COPY.alreadyCapable;
@@ -91,6 +100,8 @@
 			action={COPY.install.action}
 			icon="download"
 			note={COPY.install.note(download, room)}
+			disabled={accel.device_checking}
+			why={accel.device_checking ? COPY.checking : ''}
 			onclick={() => void card.install()}
 		>
 			{#snippet disclosure()}

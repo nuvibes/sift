@@ -25,12 +25,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from sift.kernel import lanes, lifecycle
 from sift.kernel.access import Viewer
+from sift.kernel.config import Settings
+from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobState
 from sift.kernel.jobs.ledger import report_text
 from sift.kernel.jobs.run_files import told_of_run
 from sift.kernel.log import get_logger
 from sift.kernel.machine_acts import record_act
 from sift.kernel.ml import accel, dml
+from sift.kernel.ml.child import STILL_CHECKING
 from sift.kernel.ml.offers import offers
 from sift.kernel.wiring import (
     ACCESS,
@@ -371,6 +374,19 @@ async def hardware(
 # --- the graphics card ---------------------------------------------------------------------------
 
 
+def _capable(settings: Settings, hardware: HardwareReport) -> tuple[bool, bool]:
+    """Whether the runtime here already drives the NVIDIA card, and whether that is still being
+    checked. Asked only where there is a card and no GPU support Sift fetched; never a wait."""
+    if not hardware.cuda or accel.installed(settings):
+        return False, False
+    known = accel.capable_known()
+    return known is True, known is None
+
+
+def _refused_while_checking() -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, f"{STILL_CHECKING} Try again in a moment.")
+
+
 def _accelerator(request: Request, job_id: str | None = None) -> AcceleratorView:
     report = part_of(request, HARDWARE)
     settings = part_of(request, SETTINGS)
@@ -386,12 +402,12 @@ def _accelerator(request: Request, job_id: str | None = None) -> AcceleratorView
             version=dml.PIN,
             job_id=job_id,
         )
+    capable, checking = _capable(settings, report)
     return AcceleratorView(
         card=report.gpu_name,
         installed=accel.installed(settings),
-        # Asked only where there is a card, because the question costs an import of the inference
-        # runtime and a machine with no card has no use for the answer.
-        already_capable=report.cuda and not accel.installed(settings) and accel.already_capable(),
+        already_capable=capable,
+        device_checking=checking,
         supported=report.cuda,
         download_bytes=accel.TOTAL_BYTES,
         peak_bytes=accel.PEAK_BYTES,
@@ -438,7 +454,10 @@ async def install_accelerator(
     settings = part_of(request, SETTINGS)
     if accel.installed(settings):
         return _accelerator(request)
-    if accel.already_capable():
+    capable, checking = _capable(settings, report)
+    if checking:
+        raise _refused_while_checking()
+    if capable:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "The computer running Sift already has its own GPU support, so there's nothing to "
@@ -522,8 +541,8 @@ async def _models_offer(request: Request) -> ModelsOfferView:
     queue = part_of(request, QUEUE)
     newest = await queue.newest_of(models_offer.MODELS_ALL, limit=1)
     running = bool(await queue.unfinished_among([one.id for one in newest]))
-    # The press costs a model process to ask about an NVIDIA card; asked off the loop.
-    gpu = await asyncio.to_thread(models_offer.gpu_wanted, settings, report)
+    capable, checking = _capable(settings, report)
+    gpu = None if checking else models_offer.gpu_wanted(settings, report, capable=capable)
     from sift.kernel.ml.child import FELL_BACK
 
     pieces = []
@@ -547,6 +566,7 @@ async def _models_offer(request: Request) -> ModelsOfferView:
         gpu=None
         if gpu is None
         else GpuPieceView(card=gpu.card, download_bytes=gpu.download_bytes, available=gpu.pinned),
+        device_checking=checking,
         missing_bytes=models_offer.missing_bytes(settings, gpu),
         job_id=newest[0].id if newest else None,
         running=running,
@@ -575,7 +595,11 @@ async def fetch_every_model(
     newest = await queue.newest_of(models_offer.MODELS_ALL, limit=1)
     if not await queue.unfinished_among([one.id for one in newest]):
         settings = part_of(request, SETTINGS)
-        gpu = await asyncio.to_thread(models_offer.gpu_wanted, settings, part_of(request, HARDWARE))
+        hardware = part_of(request, HARDWARE)
+        capable, checking = _capable(settings, hardware)
+        if checking:
+            raise _refused_while_checking()
+        gpu = models_offer.gpu_wanted(settings, hardware, capable=capable)
         need = models_offer.missing_bytes(settings, gpu) + (
             accel.UNPACKED_BYTES if gpu is not None and gpu.kind == "nvidia" else 0
         )
