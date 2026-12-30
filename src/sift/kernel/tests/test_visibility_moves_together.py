@@ -41,7 +41,7 @@ _Facts = dict[str, frozenset[tuple[str, str]]]
 
 
 class Tree:
-    """Four Usernames on Sites under Sites, folders under folders and two people, each of enough
+    """Usernames on Sites under Sites, folders under folders and two people, each of enough
     files to wait, and many of the files in several of them."""
 
     def __init__(self, database: Database, users: tuple[str, ...]) -> None:
