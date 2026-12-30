@@ -52,9 +52,11 @@
 		grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
 	}
 
+	/* Its one column never grows past it, or a long name would push its views out of sight. */
 	.tile {
 		position: relative;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		overflow: hidden;
 		border-radius: var(--radius-md);
 		box-shadow: var(--elev-2);

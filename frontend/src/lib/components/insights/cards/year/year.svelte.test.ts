@@ -6,11 +6,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount, type Component } from 'svelte';
 
 import type { components } from '$lib/api/schema';
+import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import BeforeAfter from './BeforeAfter.svelte';
 import Closing from './Closing.svelte';
 import FirstLast from './FirstLast.svelte';
 import Heatmap from './Heatmap.svelte';
 import Mosaic from './Mosaic.svelte';
+import mosaicSource from './Mosaic.svelte?raw';
 import Race from './Race.svelte';
 import SessionPath from './SessionPath.svelte';
 import { brightest, pictureOf, podiums, weekOf } from './pictures';
@@ -26,6 +28,7 @@ afterEach(() => {
 	if (mounted) void unmount(mounted);
 	mounted = null;
 	host?.remove();
+	removeStyles();
 });
 
 function draw<P extends Record<string, unknown>>(component: Component<P>, props: P): HTMLElement {
@@ -85,6 +88,13 @@ describe('the five files', () => {
 		]);
 		expect(tiles[0].classList.contains('lead')).toBe(true);
 		expect(tiles[0].querySelector('a')?.getAttribute('href')).toBe('/asset/a');
+	});
+
+	it('keep a long name inside its tile, so the views beside it stay in sight', () => {
+		const drawn = draw(Mosaic, { rows: [row('a.mp4', 'a', 10), row('b.mp4', 'b', 9)] });
+		const tile = drawn.querySelectorAll<HTMLElement>('.tile')[1];
+		applyStyles(mosaicSource, tile);
+		expect(getComputedStyle(tile).gridTemplateColumns).toBe('minmax(0, 1fr)');
 	});
 
 	it('give a last file left alone the whole row', () => {
