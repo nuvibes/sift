@@ -71,13 +71,15 @@ SELECT type, behind, SUM(n) AS wanted FROM (
                      LIMIT :most))
        FROM gave_way AS lane, kinds AS kind
       WHERE lane.storage IS NOT NULL
-        AND lane.storage NOT IN (SELECT value FROM json_each(:full))
+        AND (lane.storage NOT IN (SELECT value FROM json_each(:full))
+             OR kind.type NOT IN (SELECT value FROM json_each(:reads)))
      UNION ALL
      SELECT due.type, due.priority >= :background, 1
        FROM jobs AS due INDEXED BY ix_jobs_queued_later
       WHERE due.state = 'queued' AND due.run_after IS NOT NULL AND due.run_after <= :now
         AND due.type IN (SELECT value FROM json_each(:types))
-        AND (due.storage IS NULL OR due.storage NOT IN (SELECT value FROM json_each(:full)))
+        AND (due.storage IS NULL OR due.storage NOT IN (SELECT value FROM json_each(:full))
+             OR due.type NOT IN (SELECT value FROM json_each(:reads)))
         AND (:open OR NOT (COALESCE(due.timing, '') = 'quiet'
                            OR (due.timing IS NULL
                                AND due.type IN (SELECT value FROM json_each(:quiet)))))
@@ -143,6 +145,7 @@ class SwitchboardReads(QueueCore):
                 "quiet": json.dumps(sorted(quiet.types)),
                 "products": json.dumps(sorted(pause.products)) if pause.products else None,
                 "full": json.dumps(sorted(full_storages())),
+                "reads": json.dumps(sorted(self.reads_its_file)),
                 "now": self._now(),
                 "most": most,
             },

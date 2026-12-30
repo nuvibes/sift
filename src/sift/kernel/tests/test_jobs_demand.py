@@ -83,6 +83,8 @@ async def test_the_rows_counted_are_the_rows_the_claim_takes(
     monkeypatch.setattr(queue_claim, "full_storages", lambda: full)
     monkeypatch.setattr(queue_switchboard, "full_storages", lambda: full)
     monkeypatch.setattr(job_queue, "_clock", time.time)
+    # One kind reads its file and the other does not: only the first waits for a full storage.
+    job_queue.reads_its_file = {"a"}
     async with job_queue._db.write() as connection:
         await connection.execute(_EVERY_WAIT)
 
@@ -161,6 +163,7 @@ async def test_the_count_never_walks_the_queue(job_queue: JobQueue, analysed: bo
             "quiet": "[]",
             "products": None,
             "full": "[]",
+            "reads": "[]",
             "now": 1,
             "most": 8,
         },
