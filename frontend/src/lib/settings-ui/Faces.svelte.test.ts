@@ -254,6 +254,22 @@ it('says where recognition stands in one line, every number from the server', as
 	);
 });
 
+it('says the figure once the library is counted, with no task and no setting changed', async () => {
+	await draw(true, { counted: false });
+	expect(line()).toContain('Calculating: counting the files in your library.');
+
+	// A read that fails on the way is not the end of asking.
+	mocks.faceSettings.mockRejectedValueOnce(new Error('gone'));
+	mocks.faceSettings.mockResolvedValue(feature({ counted: true, never_scanned: 7 }));
+	await vi.waitFor(() => expect(line()).toContain('7 files not scanned for faces yet.'), {
+		timeout: 9000
+	});
+
+	const asked = mocks.faceSettings.mock.calls.length;
+	await new Promise((done) => setTimeout(done, 2500));
+	expect(mocks.faceSettings, 'asked with nothing left to wait for').toHaveBeenCalledTimes(asked);
+}, 15_000);
+
 it('says the last scan was canceled rather than reading it as the last look at the library', async () => {
 	await draw(true, { last_run_at: 1_700_000_000_000, last_run_canceled: true });
 

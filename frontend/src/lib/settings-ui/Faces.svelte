@@ -146,12 +146,28 @@
 	/* How many files are scanned, waiting or failed is written per file by the scans, which the
 	   queue reports: the counts on this pane follow the jobs bell while it is open, rather than
 	   reading only when the pane opens. */
-	whenChanged(jobChanges, () => {
-		void faceSettings().then(
-			(state) => (feature = state),
-			() => undefined
-		);
+	whenChanged(jobChanges, () => void reread());
+
+	/* What the server is still working out is told by nothing when it lands, so it is asked for. */
+	const awaited = $derived(enabled && feature?.counted === false);
+	const ASKED_AGAIN_MS = 2000;
+	$effect(() => {
+		if (!awaited) return;
+		let out = false;
+		const again = setInterval(() => {
+			if (out) return;
+			out = true;
+			void reread().finally(() => (out = false));
+		}, ASKED_AGAIN_MS);
+		return () => clearInterval(again);
 	});
+
+	async function reread() {
+		const mine = generation;
+		const state = await faceSettings().catch(() => null);
+		// A press meanwhile has read its own, newer answer.
+		if (state !== null && mine === generation) feature = state;
+	}
 
 	/* The server's answer once a download has ended, drawn without asking again. */
 	$effect(() => {
