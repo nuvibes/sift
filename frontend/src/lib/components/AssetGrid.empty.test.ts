@@ -4,21 +4,23 @@
  * filters are what emptied it). A bare line of quiet ink between the bar and the foot reads as the
  * page having failed to draw.
  */
-import { flushSync, mount, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import { readFileSync } from 'node:fs';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import AssetGrid from './AssetGrid.svelte';
 import { screenBar } from './shell/screen-bar.svelte';
 
 const at = vi.hoisted(() => ({
 	url: new URL('http://localhost/browse?tags=x'),
-	problems: [] as unknown[]
+	problems: [] as unknown[],
+	fails: null as Error | null
 }));
 
 vi.mock('$lib/api/client', () => ({
 	api: {
 		get: vi.fn(async (path: string) => {
+			if (path === '/assets' && at.fails) throw at.fails;
 			if (path === '/assets')
 				return { items: [], total: 0, limit: 24, offset: 0, complete: true, problems: at.problems };
 			if (path === '/search/parse') return { text: '', clauses: [], terms: {}, problems: [] };
@@ -50,6 +52,7 @@ afterEach(() => {
 	host?.remove();
 	host = undefined;
 	at.problems = [];
+	at.fails = null;
 	screenBar.clearAll = null;
 });
 
@@ -119,4 +122,50 @@ it('names a search with too many filters, and offers Clear all in place of the e
 	);
 	press?.click();
 	expect(cleared).toHaveBeenCalledOnce();
+});
+
+describe('a screen that draws its own words where the files would stand', () => {
+	const handed: unknown[] = [];
+	const nothing = createRawSnippet<[failure?: unknown]>((failure) => ({
+		render: () => {
+			handed.push(failure?.());
+			return '<p class="own">Its own words</p>';
+		}
+	}));
+
+	async function open() {
+		handed.length = 0;
+		host = document.createElement('div');
+		document.body.append(host);
+		mounted = mount(AssetGrid, {
+			target: host,
+			props: { query: { tags: 'x' }, title: 'Files', nothing }
+		}) as Record<string, unknown>;
+		await settle();
+		await settle();
+		return host;
+	}
+
+	it('draws them for an empty answer, in place of the empty state', async () => {
+		const drawn = await open();
+		expect(drawn.querySelectorAll('.own')).toHaveLength(1);
+		expect(drawn.querySelector('.empty')).toBeNull();
+		expect(handed.at(-1)).toBeUndefined();
+	});
+
+	it('hands them what was caught when the files could not be read', async () => {
+		at.fails = new Error('no answer');
+		const drawn = await open();
+		expect(drawn.querySelectorAll('.own')).toHaveLength(1);
+		expect(drawn.textContent).not.toContain('no answer');
+		expect(handed.at(-1)).toBe(at.fails);
+	});
+
+	it('still names a search refused whole itself', async () => {
+		const reason = 'This search has more than 32 filters, so remove some filters to search again.';
+		at.problems = [{ field: '', value: '', reason, kind: 'too_many' }];
+		const drawn = await open();
+		expect(drawn.textContent).toContain(reason);
+		expect(drawn.querySelector('.own')).toBeNull();
+	});
 });

@@ -86,13 +86,11 @@
 	import NextFilesFailed from './NextFilesFailed.svelte';
 	import WallScrubber from './WallScrubber.svelte';
 
-	interface Props {
+	interface Wall {
 		/** What to ask the server for. Everything the screen means, and nothing about how it looks. */
 		query: Record<string, string>;
 		/** The screen's own heading. */
 		title: string;
-		/** What to say when the answer is empty: only the screen knows which fact that is. */
-		empty: string;
 		/** Something to offer under that sentence, for a screen whose empty state has an answer. */
 		emptyAction?: Snippet;
 		/** Anything else that belongs in the toolbar, for a screen with a control of its own. */
@@ -142,10 +140,24 @@
 		oncount?: (total: number) => void;
 	}
 
+	interface NoFiles {
+		/** What to say when the answer is empty: only the screen knows which fact that is. */
+		empty: string;
+		/** What stands where the files would when there are none to draw, for a screen that says more
+		 *  than one sentence: handed what was caught when they could not be read, and nothing where
+		 *  the answer was empty. A search refused whole is still the wall's to say. */
+		nothing: Snippet<[failure?: unknown]>;
+	}
+
+	/* A wall says one or draws the other, so neither is ever left out. */
+	type Props = Wall &
+		((Pick<NoFiles, 'empty'> & Partial<NoFiles>) | (Pick<NoFiles, 'nothing'> & Partial<NoFiles>));
+
 	let {
 		query,
 		title,
 		empty,
+		nothing,
 		emptyAction,
 		tools,
 		lede,
@@ -694,10 +706,14 @@
 				<Problem message={unreadSays(problem)} />
 			{/each}
 
-			{#if grid.failed}
+			{#if grid.failed && nothing}
+				{@render nothing(grid.failure)}
+			{:else if grid.failed}
 				<p class="note">{grid.failed}</p>
 			{:else if grid.refused && grid.nothingToDraw}
 				<SearchRefused reason={grid.refused} {icon} />
+			{:else if grid.nothingToDraw && handedOver.length === 0 && nothing}
+				{@render nothing()}
 			{:else if grid.nothingToDraw && handedOver.length === 0}
 				<!-- The wall IS the screen, so its empty state is a page's: the glyph, the sentence
 				     and the one action that ends it. -->
