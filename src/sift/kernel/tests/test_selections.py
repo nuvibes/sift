@@ -20,6 +20,8 @@ from sift.kernel.jobs import (
     STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
     STOP_TO_PAUSE,
+    Ended,
+    Ending,
     JobCanceled,
     JobContext,
     JobFailedPermanently,
@@ -560,6 +562,44 @@ async def test_files_out_of_reach_are_counted_and_an_action_on_none_says_so(
     assert job is not None and job.note == (
         f"No files changed. Sift couldn't reach {kept.files} files, so they were left as they were."
     )
+
+
+async def test_an_action_that_left_a_file_behind_ends_as_done_in_part(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    actions: Actions,
+    job_queue: JobQueue,
+) -> None:
+    await _library(temp_db, world, 3)
+    kept = await selections.make(actors.admin, EVERYTHING, wall="", files=3)
+    [listed] = await _pages_of(selections, SelectionAsked(id=kept.id))
+    await actions.start(actors.admin, SelectionAsked(id=kept.id), "mark", {})
+    await temp_db.execute("DELETE FROM assets WHERE id = ?", (listed[0],))
+
+    assert await actions.run(await _claimed(job_queue)) == Ended(Ending.PARTLY)
+
+
+@pytest.mark.parametrize(("unchanged", "ending"), [(200, Ending.NOTHING_TO_DO), (1, None)])
+async def test_an_action_that_changed_no_file_ends_as_nothing_to_do(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    actions: Actions,
+    marks: Marks,
+    job_queue: JobQueue,
+    unchanged: int,
+    ending: Ending | None,
+) -> None:
+    """One file changed among many that needed none is a whole one: it is done."""
+    await _library(temp_db, world, 3)
+    kept = await selections.make(actors.admin, EVERYTHING, wall="", files=3)
+    await actions.start(actors.admin, SelectionAsked(id=kept.id), "mark", {})
+    marks.unchanged = unchanged
+
+    assert await actions.run(await _claimed(job_queue)) == Ended(ending)
 
 
 async def test_an_action_for_admins_stops_for_one_who_is_an_admin_no_longer(

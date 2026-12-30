@@ -29,6 +29,8 @@ from sift.kernel.db_writer import (
 from sift.kernel.jobs import (
     STOP_TO_HAND_BACK,
     STOP_TO_PAUSE,
+    Ended,
+    Ending,
     JobContext,
     JobFailedPermanently,
     JobPaused,
@@ -124,6 +126,13 @@ class _SoFar:
     def reached(self) -> int:
         return self.changed + self.unchanged + self.left_out
 
+    @property
+    def ending(self) -> Ending | None:
+        """What a finished run's note says of it, in the row's one word; None is done."""
+        if self.left_out:
+            return Ending.PARTLY
+        return None if self.changed else Ending.NOTHING_TO_DO
+
 
 @dataclass(frozen=True, slots=True)
 class _Ended:
@@ -131,6 +140,7 @@ class _Ended:
 
     note: list[Run]
     names: Mapping[str, Any] = field(default_factory=dict)
+    ending: Ending | None = None
     more: bool = False
     refused: bool = False
 
@@ -176,7 +186,7 @@ class Actions:
 
         return await self._selections.hand_over(viewer, selection, queued)
 
-    async def run(self, context: JobContext) -> None:
+    async def run(self, context: JobContext) -> Ended:
         """Carry out the task: the page in hand is always finished, whoever asks it to stop."""
         called_off = asyncio.Event()
         stretch = asyncio.create_task(self._stretch(context, called_off))
@@ -195,6 +205,7 @@ class Actions:
         await context.set_note(plain(ended.note))
         if ended.more:
             raise JobPaused(plain(ended.note))
+        return Ended(ended.ending)
 
     async def _stretch(self, context: JobContext, called_off: asyncio.Event) -> _Ended:
         """One run at the selection, as far as a stop or its end."""
@@ -223,7 +234,7 @@ class Actions:
             await run.settle()
         log.info("selections.acted", action=action.name, files=run.so_far.reached, more=more)
         note = run.note(more=more)
-        return _Ended(note, run.names(note), more=more)
+        return _Ended(note, run.names(note), run.so_far.ending, more=more)
 
     async def _pages(self, run: _Run, called_off: asyncio.Event) -> bool:
         """The pages from where the run begins; whether a stop left some of them."""
