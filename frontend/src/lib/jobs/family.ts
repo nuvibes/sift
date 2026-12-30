@@ -31,8 +31,9 @@ const STEP_ORDER = ['done', 'failed', 'running', 'paused', 'blocked', 'queued', 
 
 /** A count that may have stopped at the server's cap: "1,000+" then. */
 function counted(value: number, steps: Steps): string {
-	const said = value.toLocaleString();
-	return steps.at_least && value >= steps.cap ? `${said}+` : said;
+	return steps.at_least && value >= steps.cap
+		? `${steps.cap.toLocaleString()}+`
+		: value.toLocaleString();
 }
 
 /** The folded row's line: "8 steps: 7 done, 1 running". */

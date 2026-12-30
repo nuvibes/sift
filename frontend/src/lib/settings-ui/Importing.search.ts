@@ -68,18 +68,21 @@ export const SEARCHABLE: Searchable[] = [
 		name: COPY.scan.pageTitle,
 		key: 'importing.scan-settings',
 		section: 'tasks',
+		page: COPY.scan.pageTitle,
 		keywords: 'scan settings edit'
 	},
 	{
 		name: COPY.generate.pageTitle,
 		key: 'importing.generate-settings',
 		section: 'tasks',
+		page: COPY.generate.pageTitle,
 		keywords: 'generate settings edit'
 	},
 	{
 		name: COPY.identify.pageTitle,
 		key: 'importing.identify-settings',
 		section: 'tasks',
+		page: COPY.identify.pageTitle,
 		keywords: 'identify settings edit'
 	}
 ];

@@ -266,7 +266,7 @@ it('says how far a run of steps is, and a floor where the count stopped', () => 
 	draw({ ...FAMILY, state: 'done', steps: { ...steps, by_state: { done: 197, queued: 911 } } });
 	expect(words(host.querySelector('.figure'))).toBe('197 of 1,108 steps');
 	host.innerHTML = '';
-	const many = { ...steps, count: 1000, at_least: true, by_state: { queued: 1000 } };
+	const many = { ...steps, count: 1001, at_least: true, by_state: { queued: 1000 } };
 	draw({ ...FAMILY, state: 'done', steps: many });
 	expect(words(host.querySelector('.figure'))).toBe('1,000+ steps');
 });

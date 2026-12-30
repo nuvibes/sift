@@ -49,7 +49,7 @@ describe('which rows there are', () => {
 
 	it('gives every task its sentence, its When and what its presses name', () => {
 		expect(row('generate')).toMatchObject({
-			...{ help: 'What Generate does.', when: 'As files are imported' },
+			...{ help: 'all about Generate', when: 'As files are imported' },
 			...{ which: [{ family: 'generate' }, { type: 'fingerprint_file' }] },
 			run: { task: 'generate', parts: null }
 		});
@@ -134,7 +134,7 @@ describe('the state of a row', () => {
 		const stage = row('identify');
 		expect(stage.chip?.word).toBe('Blocked');
 		expect(stage.count?.said).toBe('0 of 50 files');
-		expect(stage.reasons).toEqual(["The models aren't here."]);
+		expect(stage.reasons).toEqual(['Download the models first.']);
 		const working = withPass('identify', record({ state: 'working', running: 1, total: 50 }));
 		expect(row('identify', working).chip?.word).toBe('In progress');
 	});

@@ -143,11 +143,11 @@ describe('a row of the table', () => {
 
 	it('keeps what a task does behind the mark after its name, held up by a tap', async () => {
 		await open();
-		expect(words(host)).not.toContain('What Scan does.');
+		expect(words(host)).not.toContain('all about Scan');
 		press('About Scan').click();
 		await vi.waitFor(() => {
 			flushSync();
-			expect(words(document.body)).toContain('What Scan does.');
+			expect(words(document.body)).toContain('all about Scan');
 		});
 	});
 
@@ -159,7 +159,7 @@ describe('a row of the table', () => {
 		expect(opened('Generate')).toContain('When to run: As files are imported.');
 		expect(opened('Generate')).toContain('Last run: Never.');
 		expect(opened('Generate')).toContain('Files with a hover preview');
-		expect(opened('Identify')).toContain("The models aren't here.");
+		expect(opened('Identify')).toContain('Download the models first.');
 		press('Show less: the details of Identify').click();
 		flushSync();
 		expect(opened('Identify')).toBe('');
@@ -420,7 +420,7 @@ describe('the four presses over the page', () => {
 					ran('duplicates', 'Find duplicate files', 'started'),
 					ran('backup', 'Automatic backup', 'started'),
 					ran('music', 'Generate music fingerprints', 'up_to_date'),
-					ran('identify', 'Identify', 'refused', "The models aren't here.")
+					ran('identify', 'Identify', 'refused', 'Download the models first.')
 				]
 			}
 		};
@@ -434,7 +434,7 @@ describe('the four presses over the page', () => {
 		const box = words(host.querySelector('.ran'));
 		expect(box).toContain("Started 2 tasks. 1 had nothing to do. 2 couldn't start.");
 		expect(box).toContain('The benchmark runs first, once, and takes up to 10 minutes.');
-		expect(box).toMatch(/Identify\s+The models aren't here\./);
+		expect(box).toMatch(/Identify\s+Download the models first\./);
 		expect(box).toMatch(
 			/Name songs with AcoustID\s+Turned off\. Turn the feature on under\s+Music/
 		);

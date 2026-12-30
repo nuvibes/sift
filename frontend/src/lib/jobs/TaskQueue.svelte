@@ -402,7 +402,8 @@
 	}
 
 	.kind {
-		display: block;
+		display: flex;
+		justify-content: flex-end;
 		inline-size: calc(11 * var(--space-4));
 	}
 
@@ -440,6 +441,7 @@
 
 		.kind {
 			flex: 1;
+			justify-content: flex-start;
 			min-inline-size: 0;
 		}
 	}

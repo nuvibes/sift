@@ -17,7 +17,7 @@ const WHENS = [
 
 export function taskOf(id: string, title: string, over: Partial<TaskView> = {}): TaskView {
 	return {
-		...{ id, title, explain: `What ${title} does.`, when_help: '', press: 'Run now', reads: [] },
+		...{ id, title, explain: `all about ${title}`, when_help: '', press: 'Run now', reads: [] },
 		...{ when: 'work', when_key: `tasks.${id}.when`, whens: WHENS, on: true, cadence: '' },
 		...{ setting_keys: [], drawn_keys: [], set_in: '', last: null, next_run: null, rows: [] },
 		...{ record: null, types: [id], unit: 'file', units: 'files', off: null, parts: [] },
@@ -114,7 +114,7 @@ export const FAMILIES: Record<string, Schemas['PassView']> = {
 		'Describe files for Smart Search',
 		record({
 			state: 'cannot_run',
-			problem: "The models aren't here.",
+			problem: 'Download the models first.',
 			done: 0,
 			total: 50,
 			left: { on_request: 50 }

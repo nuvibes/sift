@@ -16,7 +16,7 @@
 	} from '$lib/library/changes.svelte';
 	import RecognitionSection from './RecognitionSection.svelte';
 	import SettingRow from './SettingRow.svelte';
-	import { drilldown } from './drilldown.svelte';
+	import { drilldown, filedUnder } from './drilldown.svelte';
 	import {
 		GENERATE_KEYS,
 		SCAN_KEYS,
@@ -25,18 +25,11 @@
 	} from '$lib/library/importing';
 	import { Note, SettingLink } from '$lib/components/common';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { COPY } from './Importing.search';
+	import { COPY, SEARCHABLE } from './Importing.search';
 
 	/* What is in a hover clip. Owned by the server's performance module, a question about the
 	   way in. */
 	const PREVIEW_SHAPE_KEY = 'performance.preview_shape';
-
-	/* Each page's own address, which its row's menu presses. */
-	const PAGES = {
-		scan: 'importing.scan-settings',
-		generate: 'importing.generate-settings',
-		identify: 'importing.identify-settings'
-	} as const;
 
 	let entries = $state<Map<string, SettingEntry>>(new Map());
 	/* Whether the benchmark has run. */
@@ -97,16 +90,28 @@
 	function openIdentify(): void {
 		drilldown.open(COPY.identify.pageTitle, identifyPage, COPY.edit);
 	}
-	$effect(() => drilldown.own([PAGES.scan, ...SCAN_KEYS], openScan));
-	$effect(() => drilldown.own([PAGES.generate, ...GENERATE_KEYS, PREVIEW_SHAPE_KEY], openGenerate));
+	$effect(() =>
+		drilldown.own([...filedUnder(SEARCHABLE, COPY.scan.pageTitle), ...SCAN_KEYS], openScan)
+	);
+	$effect(() =>
+		drilldown.own(
+			[...filedUnder(SEARCHABLE, COPY.generate.pageTitle), ...GENERATE_KEYS, PREVIEW_SHAPE_KEY],
+			openGenerate
+		)
+	);
 	/* Identify's page says where each recognition feature stands, as one group the search finds by
 	   name. Each switch is on its feature's own pane (`sections.ts` sends a link to one there). */
 	const RECOGNITION_GROUP = 'importing.recognition';
-	$effect(() => drilldown.own([PAGES.identify, RECOGNITION_GROUP], openIdentify));
+	$effect(() =>
+		drilldown.own(
+			[...filedUnder(SEARCHABLE, COPY.identify.pageTitle), RECOGNITION_GROUP],
+			openIdentify
+		)
+	);
 </script>
 
 {#snippet scanPage()}
-	<div id={PAGES.scan}>
+	<div id="importing.scan-settings">
 		{#each rowsFor([...SCAN_KEYS]) as entry (entry.key)}
 			<SettingRow {entry} value={entry.value} onchange={(value) => save(entry.key, value)} />
 		{/each}
@@ -114,7 +119,7 @@
 {/snippet}
 
 {#snippet generatePage()}
-	<div id={PAGES.generate}>
+	<div id="importing.generate-settings">
 		{#each rowsFor(GENERATE_KEYS) as entry (entry.key)}
 			<SettingRow {entry} value={entry.value} onchange={(value) => save(entry.key, value)} />
 		{/each}
@@ -128,7 +133,7 @@
 
 {#snippet identifyPage()}
 	<!-- recognition switches -->
-	<div id={PAGES.identify}><RecognitionSection /></div>
+	<div id="importing.identify-settings"><RecognitionSection /></div>
 {/snippet}
 
 {#if sheet?.measure_first}

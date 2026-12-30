@@ -114,8 +114,7 @@ export function countOf(job: Job, state: Job['state']): Count | null {
 	const { steps } = job;
 	if (steps && steps.count > 0) {
 		const left = stepsLeft(steps);
-		if (steps.at_least)
-			return { said: COPY.all.steps(steps.count, true), share: left ? null : 100 };
+		if (steps.at_least) return { said: COPY.all.steps(steps.cap, true), share: left ? null : 100 };
 		const done = steps.count - left;
 		if (left === 0) return { said: COPY.all.steps(steps.count) };
 		return {

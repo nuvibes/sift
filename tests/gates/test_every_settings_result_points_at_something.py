@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 import sift.main  # noqa: F401 (settings register when their slice is imported)
+from sift.kernel.jobs.schedules import registered_schedules
 from sift.kernel.settings_registry import registered_settings
 from tests.gates import client_source
 
@@ -32,6 +33,18 @@ DECLARED_KEY = re.compile(r"^\t\tkey: '([^']+)',$", re.M)
 WRITTEN_ID = re.compile(r"""\bid=["']([A-Za-z][\w.\-]*)["']""")
 #: `entry={{ key: 'some.key',`: a row handed its setting whole, which draws `id={entry.key}`.
 ENTRY_ID = re.compile(r"""\bentry=\{\{\s*key:\s*'([A-Za-z][\w.\-]*)'""")
+
+#: The table of tasks, whose rows are the server's own list: each wears `tasks.<id>.when`.
+TASK_TABLE = "TaskTable.svelte"
+TASK_ROW_ID = "`tasks.${task.id}.when`"
+
+
+def _rows_of_tasks(path: Path) -> set[str]:
+    """The ids the table of tasks draws, one for every task a screen shows."""
+    if path.name != TASK_TABLE:
+        return set()
+    assert TASK_ROW_ID in (path.parent / "task-table.ts").read_text(encoding="utf-8")
+    return {f"tasks.{one.id}.when" for one in registered_schedules().values() if one.shown}
 
 
 def _declared() -> dict[str, str]:
@@ -50,6 +63,7 @@ def _written() -> set[str]:
         source = path.read_text(encoding="utf-8")
         ids.update(WRITTEN_ID.findall(source))
         ids.update(ENTRY_ID.findall(source))
+        ids.update(_rows_of_tasks(path))
     return ids
 
 
@@ -139,6 +153,7 @@ def _pane_ids() -> dict[str, set[str]]:
             source = path.read_text(encoding="utf-8")
             written.update(WRITTEN_ID.findall(source))
             written.update(ENTRY_ID.findall(source))
+            written.update(_rows_of_tasks(path))
         ids[section] = written
     return ids
 

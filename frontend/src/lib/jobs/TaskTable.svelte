@@ -28,8 +28,6 @@
 
 	let { queue, groups, now, compact = false, onshowfailed }: Props = $props();
 
-	const ANCHORS = { import: 'tasks.stages', other: 'tasks.others' } as const;
-
 	/* The rows a person opened or folded; any other opens where somebody has to act on it. */
 	let said = $state<Record<string, boolean>>({});
 
@@ -121,9 +119,11 @@
 	{#each groups as group (group.id)}
 		<div class="group" role="row">
 			<div role="cell">
-				<SectionHeading id={ANCHORS[group.id]} ruled={false}>
-					{COPY.groups[group.id]}
-				</SectionHeading>
+				{#if group.id === 'import'}
+					<SectionHeading id="tasks.stages" ruled={false}>{COPY.groups.import}</SectionHeading>
+				{:else}
+					<SectionHeading id="tasks.others" ruled={false}>{COPY.groups.other}</SectionHeading>
+				{/if}
 			</div>
 		</div>
 		{#each group.rows as row (row.id)}
