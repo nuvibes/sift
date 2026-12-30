@@ -12,6 +12,7 @@ from sift.kernel.db import Connection
 from sift.kernel.sql_splice import splice
 from sift.slices.faces.models import GIVEN_BY_A_PERSON, Attribution, Origin
 from sift.slices.faces.store_models import ModelsStore
+from sift.slices.faces.store_tracks import TracksStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,28 +40,34 @@ _PICTURES = (
     "GROUP BY e.claimed_person_id"
 )
 
-#: Her faces in the files a viewer may see, by attribution, and the faces refused as her.
+#: Faces by attribution: every one, or one person's in the files a viewer may see.
 _FACES = (
     "SELECT person_id, attribution, COUNT(*) AS n FROM face_tracks "
     "WHERE person_id IS NOT NULL AND attribution IS NOT NULL {{WHO}}{{SEEN}}"
-    "GROUP BY person_id, attribution "
-    "UNION ALL SELECT j.person_id, 'no', COUNT(*) FROM face_rejections AS j "
-    "JOIN face_tracks AS t ON t.id = j.track_id WHERE 1 = 1 {{WHO_REFUSED}}{{SEEN_REFUSED}}"
-    "GROUP BY j.person_id"
+    "GROUP BY person_id, attribution"
+)
+
+#: The faces refused as somebody.
+_REFUSED = (
+    "SELECT j.person_id AS person_id, 'no' AS attribution, COUNT(*) AS n FROM face_rejections AS j "
+    "JOIN face_tracks AS t ON t.id = j.track_id WHERE 1 = 1 {{WHO}}{{SEEN}}GROUP BY j.person_id"
 )
 
 _ONE = "AND person_id = :person "
 _SEEN = splice("AND asset_id IN ({{VIEWER_FILES}}) ", VIEWER_FILES=VIEWER_FILES)
-_SEEN_REFUSED = splice("AND t.asset_id IN ({{VIEWER_FILES}}) ", VIEWER_FILES=VIEWER_FILES)
+#: By each refused face's own file: refusals are few beside a viewer's files.
+_SEEN_REFUSED = splice(
+    "AND EXISTS ({{VIEWER_FILES}} AND va.asset_id = t.asset_id) ", VIEWER_FILES=VIEWER_FILES
+)
 _PICTURES_ALL = splice(_PICTURES, WHO="", WHO_HELD="")
 _PICTURES_ONE = splice(_PICTURES, WHO=_ONE, WHO_HELD="AND e.claimed_person_id = :person ")
-_FACES_SHAPES = {
+_FACES_ALL = splice(_FACES, WHO="", SEEN="")
+_FACES_ONE = {seen: splice(_FACES, WHO=_ONE, SEEN=_SEEN if seen else "") for seen in (False, True)}
+_REFUSED_SHAPES = {
     (one, seen): splice(
-        _FACES,
-        WHO=_ONE if one else "",
-        WHO_REFUSED="AND j.person_id = :person " if one else "",
-        SEEN=_SEEN if seen else "",
-        SEEN_REFUSED=_SEEN_REFUSED if seen else "",
+        _REFUSED,
+        WHO="AND j.person_id = :person " if one else "",
+        SEEN=_SEEN_REFUSED if seen else "",
     )
     for one in (False, True)
     for seen in (False, True)
@@ -87,7 +94,7 @@ _ROOM = (
 )
 
 
-class StrengthStore(ModelsStore):
+class StrengthStore(ModelsStore, TracksStore):
     """The counts a person's strength rests on, and the cap on Sift's own picks of her."""
 
     async def strength_counts(
@@ -95,7 +102,8 @@ class StrengthStore(ModelsStore):
     ) -> dict[str, Counted]:
         """Everybody's numbers (or one person's), her faces counted in the files `viewer` may see.
 
-        Two statements whatever the number of people: the pictures, then the faces.
+        Three statements whatever the number of people: the pictures, the faces, the refusals.
+        A viewer's faces of everybody are the kept counts (`face_bands`), so no face is read.
         """
         among = None if viewer is None else await ranked_among(self._db, viewer)
         person = {} if person_id is None else {"person": person_id}
@@ -103,8 +111,21 @@ class StrengthStore(ModelsStore):
         pictures = _PICTURES_ALL if person_id is None else _PICTURES_ONE
         for row in await self._db.fetch_all(pictures, person):
             _add(found, row["person_id"], _BY_ORIGIN.get(str(row["origin"])), int(row["n"]))
-        faces = _FACES_SHAPES[(person_id is not None, among is not None)]
-        for row in await self._db.fetch_all(faces, {**person, **(among or {})}):
+        bound = {**person, **(among or {})}
+        seen = among is not None
+        if person_id is None and viewer is not None:
+            for who, bands in (
+                await self.face_bands(viewer.id, revealed=viewer.show_hidden)
+            ).items():
+                for band, n in bands.items():
+                    _add(found, who, _BY_ATTRIBUTION.get(band), n)
+        else:
+            faces = _FACES_ALL if person_id is None else _FACES_ONE[seen]
+            for row in await self._db.fetch_all(faces, bound):
+                _add(
+                    found, row["person_id"], _BY_ATTRIBUTION.get(str(row["attribution"])), row["n"]
+                )
+        for row in await self._db.fetch_all(_REFUSED_SHAPES[(person_id is not None, seen)], bound):
             _add(found, row["person_id"], _BY_ATTRIBUTION.get(str(row["attribution"])), row["n"])
         return {who: Counted(**numbers) for who, numbers in found.items()}
 

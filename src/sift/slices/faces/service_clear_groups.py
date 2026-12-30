@@ -59,6 +59,8 @@ class ClearGroupsMixin(MayBeMixin):
         # Their own pictures alone, so somebody known by starters has none.
         held = await self._references_for(configured.groups, configured.recognizer)
         known, alike = held.counts, held.gallery.look_alikes
+        # Their refusals are still moving, and the merge asks for a re-match when it is done.
+        merging = set(held.going.values())
         closest: dict[str, Near] = {}
         for one in await self._store.near_rows():
             best = closest.get(one.pile_id)
@@ -70,6 +72,7 @@ class ClearGroupsMixin(MayBeMixin):
             if one.likeness >= tuning.GROUP_NAME
             and known.get(one.person_id, 0) >= tuning.STRONG_REFERENCES
             and one.person_id not in alike
+            and one.person_id not in merging
         ]
         piles = [one.pile_id for one in clear]
         unnamed = await self._store.unnamed_of(piles)

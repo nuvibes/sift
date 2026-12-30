@@ -387,7 +387,7 @@ class MatchingMixin(RecheckingMixin):
         if len(gallery) == 0:
             return attached
         # Only these faces' refusals: the file's, never the library's.
-        rejections = await self._store.rejections_of(track_ids)
+        rejections = held.refused(await self._store.rejections_of(track_ids))
         # How well Sift knows each person decides the bar (`tuning.bar_for`), over the pictures
         # THIS model measured: counted from the very rows the gallery was built from.
         counts = held.counts
@@ -452,7 +452,7 @@ class MatchingMixin(RecheckingMixin):
         if len(gallery) == 0:
             return 0
 
-        rejections = await self._store.rejections()
+        rejections = held.refused(await self._store.rejections())
         ignored = await self._store.ignored_track_ids()
         # The bar belongs to the person a match lands on, counted over this model's pictures, as
         # `_attribute` reads it; once for the whole pass.

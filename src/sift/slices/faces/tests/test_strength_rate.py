@@ -5,10 +5,13 @@ than pictures people gave."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
+from typing import Any
 
 import pytest
 
 import sift.slices.workbench.schema  # noqa: F401 (the receipts' table)
+from sift.kernel.access import Repository, Role
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.kernel.workbench import DOER, Named, Recorded
@@ -26,6 +29,7 @@ from sift.slices.faces.tests.test_rematch_questions import (  # noqa: F401 (fixt
     picture,
 )
 from sift.slices.workbench.store import Store as WorkbenchStore
+from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.integration
 
@@ -105,6 +109,44 @@ async def test_her_reading_counts_her_pictures_by_origin_and_her_faces_by_outcom
     assert strength.rate == pytest.approx(2 / 3)
     assert strength.verdict == "fair"
     assert wall.counted == strength.counted
+
+
+async def test_a_viewers_counts_of_everybody_read_no_face_and_leave_out_what_the_vault_hides(
+    service: FaceService,
+    store: Store,
+    access: Repository,
+    person: str,
+    clip: Ingested,
+    other_clip: Ingested,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The numbers are the ones her own page counts face by face, from the kept counts."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    opened = replace(admin, show_hidden=True)
+    await _reference(store, person, FaceOrigin.ADDED, 0)
+    for asset in (clip.asset.id, other_clip.asset.id):
+        faces = await _appearances(store, asset, [[person_vector(0, n)] for n in range(10, 14)])
+        for face, state in zip(
+            faces, (Attribution.MATCHED, Attribution.SUGGESTED, Attribution.CONFIRMED), strict=False
+        ):
+            await store.attribute(face, person, confidence=0.9, attribution=state)
+        await store.reject(faces[3], person)
+    assert await access.set_asset_vault(opened, clip.asset.id, vault=True)
+    asked: list[str] = []
+    real = temp_db.fetch_all
+
+    async def heard(sql: Any, *args: Any, **kwargs: Any) -> Any:
+        asked.append(str(sql))
+        return await real(sql, *args, **kwargs)
+
+    for viewer, each in ((admin, 1), (opened, 2)):
+        page = (await service.recognition_of(person, viewer)).counted
+        with monkeypatch.context() as patched:
+            patched.setattr(temp_db, "fetch_all", heard)
+            wall = (await service.reference_strengths(viewer)).people[person].counted
+        assert wall == page == Counted(imported=1, matched=each, asked=each, yes=each, no=each)
+    assert not [one for one in asked if "FROM face_tracks" in one], asked
 
 
 async def test_sift_files_no_more_of_its_own_picks_than_people_gave(

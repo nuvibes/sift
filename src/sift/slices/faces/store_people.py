@@ -103,6 +103,9 @@ _GALLERY_VECTORS_OF = (
 _NEWEST_MOVE = "SELECT COALESCE(MAX(moved), 0) AS moved FROM face_reference_moves"
 _MOVED_SINCE = "SELECT person_id FROM face_reference_moves WHERE moved > ?"
 
+#: Who is being merged away, or deleted (into nobody), a page at a time.
+_PEOPLE_GOING = "SELECT losing_id, keeping_id FROM merging WHERE kind = 'person'"
+
 
 class PeopleStore(PicturesStore):
     """The people the face feature knows: the roster, the counts of their references, their aliases."""
@@ -167,6 +170,11 @@ class PeopleStore(PicturesStore):
         """Who had a reference added, changed or taken away after `stamp`."""
         rows = await self._db.fetch_all(_MOVED_SINCE, (stamp,))
         return [str(row["person_id"]) for row in rows]
+
+    async def people_going(self) -> dict[str, str]:
+        """Everybody whose merge or deletion is under way, to who keeps their rows, "" for nobody."""
+        rows = await self._db.fetch_all(_PEOPLE_GOING, ())
+        return {str(row["losing_id"]): str(row["keeping_id"]) for row in rows}
 
     async def reference_gallery(self, recognizer: str) -> dict[str, list[Reference]]:
         """Everybody's reference faces described by this model, by person: a gallery blending

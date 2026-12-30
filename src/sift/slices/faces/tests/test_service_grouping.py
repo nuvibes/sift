@@ -11,6 +11,7 @@ import pytest
 from sift.kernel.access import Role
 from sift.kernel.audience import EVERY_ADMIN, Audience
 from sift.kernel.changes import About
+from sift.kernel.config import Settings
 from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
@@ -46,6 +47,7 @@ from sift.slices.faces.tests.conftest import (
     noisy_frame,
     person_vector,
 )
+from sift.slices.faces.tests.test_groups_may_be import group, toward
 from sift.slices.faces.tests.test_service import (
     Scripted,
     _two_files_of_one_stranger,
@@ -97,6 +99,37 @@ async def test_two_groups_of_one_person_can_be_merged_into_one(
     assert [str(row["id"]) for row in left] == [keeping], "the emptied pile was not tidied away"
     assert len(await store.pile_tracks(keeping)) == 2
     assert int(left[0]["size"]) == 2, "the count on the pile was left saying what it used to hold"
+
+
+async def test_grouping_two_faces_of_three_leaves_the_third_in_the_group_it_was_in(
+    service: FaceService, store: Store, temp_db: Database, clip: Ingested, settings: Settings
+) -> None:
+    """The press makes one group; the group of one beside it is what is left of the old one."""
+    old, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.9), 3, settings)
+
+    made = await service.move_faces(faces[1:], None)
+    await service.regroup()
+
+    held = {
+        str(row["id"]): [one.id for one in await store.pile_tracks(str(row["id"]))]
+        for row in await store.piles(PileStatus.OPEN)
+    }
+    assert held == {made: faces[1:], old: faces[:1]}
+
+
+async def test_an_old_face_in_no_group_is_a_group_of_its_own_after_the_next_pass(
+    service: FaceService, store: Store, temp_db: Database, clip: Ingested, settings: Settings
+) -> None:
+    """A face whose name was taken back once its group had gone waits for a pass to place it."""
+    _gone, old = await group(temp_db, store, service, clip.asset.id, toward(a1=0.9), 1, settings)
+    await temp_db.execute("UPDATE face_tracks SET pile_id = NULL WHERE id = ?", (old[0],))
+    _pile, faces = await group(temp_db, store, service, clip.asset.id, toward(a0=0.9), 2, settings)
+
+    await service.move_faces(faces, None)
+    assert [int(row["size"]) for row in await store.piles(PileStatus.OPEN)] == [2]
+
+    await service.regroup()
+    assert sorted(int(row["size"]) for row in await store.piles(PileStatus.OPEN)) == [1, 2]
 
 
 async def test_a_merge_survives_the_next_regrouping(

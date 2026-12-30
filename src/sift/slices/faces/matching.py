@@ -130,6 +130,19 @@ def build_gallery_rows(
     )
 
 
+def folded(
+    rows: Sequence[tuple[str, str, bytes]], going: Mapping[str, str]
+) -> list[tuple[str, str, bytes]]:
+    """The gallery's rows as the merges under way will leave them: a person going counts as who
+    keeps them, whose starters then stand down beside a picture of either, and one being deleted
+    (kept by "") is nobody."""
+    if not going:
+        return list(rows)
+    kept = [(going.get(person, person), origin, blob) for person, origin, blob in rows]
+    known = {person for person, origin, _blob in kept if origin != Origin.SEED.value}
+    return [row for row in kept if row[0] and (row[1] != Origin.SEED.value or row[0] not in known)]
+
+
 @dataclass(frozen=True, slots=True)
 class PersonBlock:
     """One person's part of a gallery: her rows, whether starters alone describe her, and how

@@ -159,14 +159,34 @@ FACES_SWITCHED_OFF = "Face recognition is turned off. Turn it on in Settings > F
 @dataclass(frozen=True, slots=True)
 class _HeldGallery:
     """A gallery as built at `stamp` (`Store.reference_stamp`), with each person's part, and
-    each person's count of her own references in it."""
+    each person's count of her own references in it. `going` is the merges and deletions it was
+    built under (`Store.people_going`)."""
 
     stamp: int
+    going: dict[str, str]
     groups: int
     recognizer: str
     blocks: dict[str, matching.PersonBlock]
     gallery: matching.Gallery
     counts: dict[str, int]
+
+    def refused(self, rejections: Mapping[str, set[str]]) -> dict[str, set[str]]:
+        """Who each face was refused as, read as the gallery is: a No about somebody being merged
+        away is a No about who keeps their faces."""
+        return {
+            track_id: {self.going.get(person, person) for person in people}
+            for track_id, people in rejections.items()
+        }
+
+
+def _to_build_again(
+    moved: Sequence[str], before: Mapping[str, str], going: Mapping[str, str]
+) -> set[str]:
+    """Whose part of a held gallery is stale: who moved, who began or stopped going, and everybody
+    folded into the same part."""
+    stale = {*moved, *(one for pair in going.items() ^ before.items() for one in pair)}
+    parts = {going.get(person, person) for person in stale}
+    return stale | parts | {person for person, into in going.items() if into in parts}
 
 
 class FaceServiceBase:
@@ -277,22 +297,24 @@ class FaceServiceBase:
 
         When only some people's references moved, only they are read and built again: a pass
         that names somebody on every file adds a reference a file, and the gallery is thousands
-        of references.
+        of references. Somebody a merge under way is moving is read as who keeps them, or the
+        faces already moved would be judged without the pictures still to come.
         """
         stamp = await self._store.reference_stamp()
-        held = self._held_gallery(stamp, groups, recognizer)
+        going = await self._store.people_going()
+        held = self._held_gallery(stamp, going, groups, recognizer)
         if held is not None:
             return held
         async with self._building:
             # Built while this one waited: that answer is this one's too.
-            held = self._held_gallery(stamp, groups, recognizer)
+            held = self._held_gallery(stamp, going, groups, recognizer)
             if held is not None:
                 return held
             before = self._gallery
             if before is not None and (before.groups, before.recognizer) == (groups, recognizer):
                 moved = await self._store.references_moved_since(before.stamp)
-                rows = await self._store.reference_vectors_of(recognizer, moved)
-                again = set(moved)
+                again = _to_build_again(moved, before.going, going)
+                rows = await self._store.reference_vectors_of(recognizer, sorted(again))
                 blocks = {
                     person: block for person, block in before.blocks.items() if person not in again
                 }
@@ -300,15 +322,19 @@ class FaceServiceBase:
                 rows = await self._store.reference_vectors(recognizer)
                 blocks = {}
             # Off the loop: clustering references and comparing everybody is real arithmetic.
+            rows = matching.folded(rows, going)
             blocks.update(await asyncio.to_thread(matching.gallery_blocks, rows, groups=groups))
             gallery, counts = await asyncio.to_thread(matching.assembled, blocks)
-            self._gallery = _HeldGallery(stamp, groups, recognizer, blocks, gallery, counts)
+            self._gallery = _HeldGallery(stamp, going, groups, recognizer, blocks, gallery, counts)
             return self._gallery
 
-    def _held_gallery(self, stamp: int, groups: int, recognizer: str) -> _HeldGallery | None:
+    def _held_gallery(
+        self, stamp: int, going: Mapping[str, str], groups: int, recognizer: str
+    ) -> _HeldGallery | None:
         held = self._gallery
-        if held is not None and (held.stamp, held.groups, held.recognizer) == (
+        if held is not None and (held.stamp, held.going, held.groups, held.recognizer) == (
             stamp,
+            going,
             groups,
             recognizer,
         ):
