@@ -419,10 +419,7 @@ test('a mark on an entity wall opens the sharing panel it says it will', async (
 	await expect(panel.locator('.consequence')).toContainText(name);
 });
 
-// FAULT: ShareDialog clears its choices whenever the page behind it reads its record again.
-test.fixme('a sharing choice not yet applied outlives a change made elsewhere', async ({
-	page
-}) => {
+test('a sharing choice not yet applied outlives a change made elsewhere', async ({ page }) => {
 	await theGuest(page);
 	const person = await aPerson(page);
 	await page.goto(`/people/${person}`);
