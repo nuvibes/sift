@@ -6,6 +6,7 @@
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { WallWords, emptyWallSays, wordsIn } from '$lib/components/shell/wall-words';
 	import { Empty } from '$lib/components/common';
+	import { HIDDEN_REACH } from '$lib/library/sharing-marks';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import UnlockButton from '$lib/components/vault/UnlockButton.svelte';
@@ -78,6 +79,7 @@
 			{#snippet action()}
 				<UnlockButton />
 			{/snippet}
+			{#snippet note()}{HIDDEN_REACH}{/snippet}
 		</Empty>
 	</PageFrame>
 {/if}

@@ -29,6 +29,9 @@ const GUESTS_OFF_SENTENCE =
 export const HIDDEN_VERB = 'Hidden';
 export const HIDDEN_REST = 'shown to you only after you unlock Hidden with your PIN';
 export const HIDDEN_WORDS = `${HIDDEN_VERB}: ${HIDDEN_REST}`;
+/** What hiding reaches, said wherever Hidden is explained. */
+export const HIDDEN_REACH =
+	'Hiding something takes it off your own screens only. Other users still see what you share with them.';
 
 /** The same fact as a sentence that stands on its own. */
 export const HIDDEN_EXPLAINS = 'Shown to you only after you unlock Hidden with your PIN.';

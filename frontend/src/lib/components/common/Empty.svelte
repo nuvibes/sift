@@ -33,6 +33,8 @@
 		title?: string;
 		/** The one control that would end this state. Usually a `Button`. */
 		action?: Snippet;
+		/** A quieter line under the action: what the screen is about, never a second ask. */
+		note?: Snippet;
 		/** Whether the empty thing is the screen or a block inside one. See the head of the file. */
 		scope?: 'page' | 'block';
 		/** The older spelling of `scope="block"`; `check_empty_scope.js` refuses it in markup. */
@@ -48,6 +50,7 @@
 		icon = 'inbox',
 		title,
 		action,
+		note,
 		scope,
 		quiet = false,
 		busy = false
@@ -78,6 +81,7 @@
 	</p>
 
 	{#if action}<div class="act">{@render action()}</div>{/if}
+	{#if note}<p class="said note">{@render note()}</p>{/if}
 </div>
 
 <style>
@@ -130,6 +134,10 @@
 	}
 
 	.act {
+		margin-block-start: var(--space-2);
+	}
+
+	.note {
 		margin-block-start: var(--space-2);
 	}
 

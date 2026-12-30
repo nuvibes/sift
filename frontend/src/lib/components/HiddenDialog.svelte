@@ -6,7 +6,7 @@
 	import { Button, Modal, Problem } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';
-	import { HIDDEN_VERB } from '$lib/library/sharing-marks';
+	import { HIDDEN_REACH, HIDDEN_VERB } from '$lib/library/sharing-marks';
 	import { loadCounts } from '$lib/entity/related.svelte';
 	import {
 		NOUNS,
@@ -99,10 +99,7 @@
 <!-- `sheetClass` carries the wrap rule into the Modal. -->
 <Modal bind:open title="Hidden" description={target?.label ?? ''} sheetClass="hidden-sheet">
 	<!-- What hiding IS: the opposite of the common reading of the crossed-out eye. -->
-	<p class="what">
-		Hiding something takes it off your own screens only. Other users still see what you share with
-		them.
-	</p>
+	<p class="what">{HIDDEN_REACH}</p>
 
 	{#if includesSitesWithin(within)}
 		<p class="reaches">

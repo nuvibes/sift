@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import Page from './+page.svelte';
+import { HIDDEN_REACH } from '$lib/library/sharing-marks';
 import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 
 let host: HTMLElement | undefined;
@@ -60,5 +61,6 @@ describe('Hidden while it is locked', () => {
 		expect(page.querySelector('h1')?.textContent?.trim()).toContain('Hidden');
 		expect(page.querySelector('.empty .glyph')).not.toBeNull();
 		expect(page.textContent).toContain('Enter your PIN to view your hidden items.');
+		expect(page.textContent).toContain(HIDDEN_REACH);
 	});
 });
