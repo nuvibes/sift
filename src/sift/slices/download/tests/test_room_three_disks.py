@@ -22,6 +22,7 @@ from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.jobs import JobContext, JobHeld, JobQueue, Workspaces
 from sift.kernel.jobs.retrying import WaitingForSpace
+from sift.kernel.sizes import GIGABYTE
 from sift.slices.download import attempt, landing
 from sift.slices.download.jobs import download
 from sift.slices.download.service import DownloadService
@@ -43,7 +44,7 @@ from sift.slices.organize.service import Organizer
 pytestmark = pytest.mark.anyio
 
 CORPUS = Path(__file__).resolve().parents[3] / "kernel" / "tests" / "fixtures" / "ingress"
-GB = 1024**3
+GB = GIGABYTE
 
 
 class Disks:

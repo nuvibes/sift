@@ -19,7 +19,10 @@ from typing import Any, BinaryIO, Protocol, Self, cast
 from blake3 import blake3
 
 from sift.kernel import lanes, uncached
+from sift.kernel.log import get_logger
 from sift.kernel.long_paths import real_path, system_path
+
+log = get_logger(__name__)
 
 #: What a request that asked a storage and was not answered is refused with.
 NOT_ANSWERING = (
@@ -140,6 +143,20 @@ async def heard[T](
     """`work` on a thread, outside the lane, given up as `lanes.answer` gives up."""
     waited = Waited()
     return await lanes.answer(path, lambda: on(work, waited), waited)
+
+
+async def or_undone(path: Path, do: Callable[[], object], undo: Callable[[], object]) -> None:
+    """`do`, one change on the storage of `path`. One that finishes after it was given up on is
+    undone, since whoever asked was told nothing changed."""
+
+    def in_time(waited: Waited) -> None:
+        with waited:
+            do()
+        if waited.abandoned:
+            undo()
+            log.info("storage.late_change_undone")
+
+    await heard(path, in_time)
 
 
 async def between[T](source: Path, target: Path, work: Callable[[Waited, Waited], T]) -> T:

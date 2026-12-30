@@ -262,7 +262,7 @@ async def _copied_in(source: Path, destination: Destination) -> tuple[str, os.st
     nearest = partial(_nearest_folder, root_path, destination.rel_dir)
     try:
         folder = await lanes.ask(root_path / "any", nearest)
-        await lanes.answer(root_path / "any", partial(check_folder_may_change, folder))
+        await check_folder_may_change(folder)
     except LibraryWriteRefused as refusal:
         raise NoDestination(str(refusal)) from refusal
     copy = partial(_copy_into_folder, source, destination.root, destination.rel_dir)

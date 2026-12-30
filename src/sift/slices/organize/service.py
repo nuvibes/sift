@@ -937,7 +937,7 @@ class Organizer:
     async def _check_writable(self, directory: Path) -> None:
         """That the filesystem allows Sift to write in this folder, asked per folder."""
         try:
-            await answered(directory, partial(check_folder_may_change, directory))
+            await check_folder_may_change(directory)
         except LibraryWriteRefused as refusal:
             raise OrganizeRefused(str(refusal)) from refusal
 

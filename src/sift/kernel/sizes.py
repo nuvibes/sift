@@ -5,6 +5,9 @@ from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
 
+#: The sizes a setting is typed in, as the screen counts them.
+GIGABYTE = 1_000_000_000
+
 _UNITS = ("B", "kB", "MB", "GB", "TB")
 _WHOLE = Decimal(1)
 _TENTH = Decimal("0.1")

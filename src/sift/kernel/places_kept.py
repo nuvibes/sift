@@ -16,7 +16,7 @@ import threading
 import time
 from pathlib import Path
 
-from sift.kernel import places
+from sift.kernel import lanes, places
 from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
@@ -28,12 +28,28 @@ KEPT_MOST_BYTES = 8 * 1024 * 1024 * 1024
 #: A copy used this recently is not removed: it may be about to be opened by the answer that asked.
 _IN_USE_SECONDS = 10.0
 
-#: Copies made side by side each hold a file's worth of disk before the bound is applied.
-_MAKING_AT_ONCE = threading.BoundedSemaphore(2)
-
 _KEPT_PREFIX = "kept-"
-#: One maker at a time per version; versions that share a lock only wait for each other.
-_MAKING = tuple(threading.Lock() for _ in range(64))
+
+
+class _Making:
+    """The turns copies of one storage's files are made in. One set a storage, so a drive that
+    stops answering part way through a copy holds up nobody else's."""
+
+    __slots__ = ("at_once", "versions")
+
+    def __init__(self) -> None:
+        # Copies made side by side each hold a file's worth of disk before the bound is applied.
+        self.at_once = threading.BoundedSemaphore(2)
+        # One maker at a time per version; versions that share a lock only wait for each other.
+        self.versions = tuple(threading.Lock() for _ in range(64))
+
+
+_MAKING: dict[str, _Making] = {}
+
+
+def _making_from(source: Path) -> _Making:
+    # `setdefault` is one step under the interpreter's lock, so two askers get one set.
+    return _MAKING.setdefault(lanes.storage_for(source).key, _Making())
 
 
 def _version_of(source: Path) -> str:
@@ -50,11 +66,12 @@ def kept_copy(source: Path, scratch: Path) -> Path | None:
     version = _version_of(source)
     folder = scratch / f"{_KEPT_PREFIX}{version}"
     copy = folder / source.name
-    with _MAKING[int(version[:8], 16) % len(_MAKING)]:
+    making = _making_from(source)
+    with making.versions[int(version[:8], 16) % len(making.versions)]:
         if copy.is_file():
             os.utime(copy)
             return copy
-        with _MAKING_AT_ONCE:
+        with making.at_once:
             made = places.remove_places(source, scratch)
         if made is None:
             return None

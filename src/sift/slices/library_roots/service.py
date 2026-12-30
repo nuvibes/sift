@@ -32,7 +32,7 @@ from sift.kernel.ingress import IngressRejected
 from sift.kernel.ledger import Actor
 from sift.kernel.library_write import (
     LibraryWriteRefused,
-    check_folder_may_change,
+    check_may_change,
     create_directory,
     forget_folder,
     move_directory,
@@ -377,7 +377,7 @@ class LibraryService:
         there = await asyncio.to_thread(_folder_on_disk, Path(root.abs_path), rel_path)
         if there is None:
             return await self.create_folder(parent_id=parent_id, name=wanted)
-        await check_folder_may_change(there)
+        await check_may_change(there)
         folder = await self._library.upsert_folder(root.id, rel_path)
         log.info("library.folder_recorded", root_id=root.id, folder_id=folder.id)
         announce_now(EVERY_ADMIN, About.LIBRARY)

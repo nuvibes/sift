@@ -23,6 +23,8 @@ from pydantic import (
 )
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
+from sift.kernel.sizes import GIGABYTE
+
 
 def retired_variables_in_use() -> list[str]:
     """Retired names this machine still sets, returned for startup to report."""
@@ -223,7 +225,7 @@ class Settings(BaseSettings):
     """Derived files: thumbnails, previews, transcoded segments. Rebuildable, so it is
     deliberately disposable and is never mixed in with the originals."""
 
-    transcode_cache_max_bytes: int = Field(default=5 * 1024**3, gt=0)
+    transcode_cache_max_bytes: int = Field(default=5 * GIGABYTE, gt=0)
     """Ceiling for the transcode cache before the oldest segments are evicted."""
 
     # Optional overrides; unset, each derives from data_dir or cache_dir.

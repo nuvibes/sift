@@ -13,12 +13,14 @@ import asyncio
 import importlib
 import io
 import struct
+import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel import places, places_kept, places_served
+from sift.kernel.tests.silent_disk import SilentDisk
 from sift.kernel.tests.test_places import _FTYP, _XYZ, _box, _exif, _picture, _png, _text
 from sift.slices.player import tuning
 from sift.slices.player.router_common import _player
@@ -147,6 +149,27 @@ def test_a_doors_copy_removed_before_it_opens_is_not_found_and_made_again_when_n
     assert sent.status_code == 200
     assert 0 < len(sent.content) < len(data)
     assert _held(sent.content) == 0
+
+
+def test_a_doors_copy_whose_drive_stops_answering_is_given_up(
+    client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The copy is asked of its drive as a stream's reads are: refused, never waited for."""
+    asset_id, path = _the_file(library)
+    _placed(path, _png(_text("GPSPosition", b"48.8577 2.2945")))
+    _as_guest(client, asset_id)
+    disk = SilentDisk(monkeypatch, library=path.parent)
+    try:
+        disk.hangs(places, "remove_places", about=path)
+        began = time.monotonic()
+        refused = client.get(f"/api/assets/{asset_id}/stream")
+        assert (refused.status_code, refused.json()["detail"]) == (
+            404,
+            "Sift couldn't find this file.",
+        )
+        assert time.monotonic() - began < 4, "it was waited for"
+    finally:
+        client.portal.call(disk.answers)  # type: ignore[union-attr]
 
 
 def test_a_file_nobody_can_read_far_enough_is_refused_to_a_guest_and_not_to_an_admin(

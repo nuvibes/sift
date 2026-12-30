@@ -28,6 +28,7 @@ from sift.kernel.jobs import (
     JobPaused,
 )
 from sift.kernel.jobs.workspaces import Workspaces
+from sift.kernel.sizes import GIGABYTE
 from sift.slices.download import attempt
 from sift.slices.download.jobs import download
 from sift.slices.download.service import DownloadService
@@ -469,7 +470,7 @@ async def test_the_room_to_leave_on_the_disk_is_the_number_on_downloads(
         return floor_gb
 
     monkeypatch.setattr(attempt, "_DISK_CHECK_INTERVAL_SECONDS", 0.01)
-    monkeypatch.setattr(attempt, "_free_bytes", lambda _path: 6 * 1024**3)
+    monkeypatch.setattr(attempt, "_free_bytes", lambda _path: 6 * GIGABYTE)
 
     with contextlib.suppress(JobFailedPermanently):
         await download(

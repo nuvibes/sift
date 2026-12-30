@@ -44,7 +44,7 @@ from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_chan
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import real_path, system_path
 from sift.slices.organize import transfer
-from sift.slices.organize.asking import answered, ask
+from sift.slices.organize.asking import ask
 from sift.slices.organize.flight import Flight, Held
 from sift.slices.organize.moving import (
     FOLDER_CHANGE,
@@ -181,7 +181,7 @@ class FolderChanger:
             raise OrganizeRefused(NOT_EMPTY)
         if await ask(base, partial(os.path.isdir, system_path(source))):
             try:
-                await answered(base, partial(check_folder_may_change, Path(source)))
+                await check_folder_may_change(Path(source))
             except LibraryWriteRefused as refusal:
                 raise OrganizeRefused(str(refusal)) from refusal
         return Asked(folder, root, target)
@@ -382,7 +382,7 @@ class FolderChanger:
         """Move what has no row and remove the folders left empty, where Sift may write in the
         folder; whether it is gone."""
         try:
-            await answered(old, partial(check_folder_may_change, old))
+            await check_folder_may_change(old)
         except LibraryWriteRefused as refusal:
             tally.stayed.refused(refusal)
             return False

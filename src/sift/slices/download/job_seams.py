@@ -13,6 +13,7 @@ from sift.kernel.jobs import (
     JobContext,
 )
 from sift.kernel.seams import MakeRoom
+from sift.kernel.sizes import GIGABYTE
 from sift.kernel.tunnels import EgressRouter
 from sift.slices.download.site_options import SiteOptions
 from sift.slices.download.sources import progress
@@ -24,10 +25,7 @@ _NOTHING_SPECIAL = SiteOptions()
 
 #: The default free-space floor a running fetch may not take the download disk below: headroom for
 #: the database, which shares the disk, and never a size limit on the download itself.
-_MIN_FREE_DISK_BYTES = 5 * 1024 * 1024 * 1024
-
-#: One gigabyte in bytes: the setting is in gigabytes, the filesystem answers in bytes.
-GIGABYTE = 1024 * 1024 * 1024
+_MIN_FREE_DISK_BYTES = 5 * GIGABYTE
 
 #: Asks the job whether it has been told to stop, and why (`JobContext.stopping`).
 Stopping = Callable[[], str | None]

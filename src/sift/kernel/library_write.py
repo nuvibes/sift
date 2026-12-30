@@ -11,8 +11,10 @@ import os
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
+from sift.kernel import lanes
 from sift.kernel.access import ObjectType, Repository
 from sift.kernel.content.library import (
     LIBRARY_COST,
@@ -25,6 +27,7 @@ from sift.kernel.filenames import InvalidFilename, check_folder_name
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import refused_for_length, system_path, too_long
 from sift.kernel.paths import Making
+from sift.kernel.storage_waits import NOT_ANSWERING, or_undone
 
 log = get_logger(__name__)
 
@@ -129,16 +132,27 @@ async def require_root(library: LibraryStore, root_id: str) -> Root:
 async def check_folder_may_change(
     directory: Path, *, so: str = LIBRARY_COST, making: Making = "file"
 ) -> None:
-    """Refuse in a sentence unless Sift may write into this folder (never its parent) now."""
+    """Refuse in a sentence unless Sift may write into this folder (never its parent) now. A folder
+    that doesn't answer is `lanes.StoppedAnswering`, which a task waits out."""
+    asked = partial(check_folder_writable, directory, so=so, making=making)
     try:
-        await asyncio.to_thread(check_folder_writable, directory, so=so, making=making)
+        await lanes.ask(directory / "any", asked)
     except LibraryError as refusal:
         raise LibraryWriteRefused(str(refusal)) from refusal
 
 
-async def check_may_change(directory: Path) -> None:
-    """The ordinary way in, for a caller with one folder to write into."""
-    await check_folder_may_change(directory)
+async def check_may_change(
+    directory: Path, *, so: str = LIBRARY_COST, making: Making = "file"
+) -> None:
+    """The way in for a press, which is refused where the folder doesn't answer."""
+    await _refused_if_silent(check_folder_may_change(directory, so=so, making=making))
+
+
+async def _refused_if_silent[T](asked: Awaitable[T]) -> T:
+    try:
+        return await asked
+    except lanes.StoppedAnswering as stopped:
+        raise LibraryWriteRefused(NOT_ANSWERING) from stopped
 
 
 FOLDER_TOO_LONG = (
@@ -148,7 +162,7 @@ FOLDER_TOO_LONG = (
 
 async def create_directory(directory: Path, name: str) -> Path:
     """Make one folder inside a library, or refuse in a sentence somebody can act on."""
-    await check_folder_may_change(directory, making="folder")
+    await check_may_change(directory, making="folder")
     try:
         wanted = check_folder_name(name)
     except InvalidFilename as refusal:
@@ -158,18 +172,26 @@ async def create_directory(directory: Path, name: str) -> Path:
     if too_long(made):
         raise LibraryWriteRefused(FOLDER_TOO_LONG)
     # `mkdir` alone is race-safe; this check only gives a better sentence than the system's.
-    if await asyncio.to_thread(os.path.exists, system_path(made)):
+    if await _is_there(made):
         raise LibraryWriteRefused(
             f'A file or folder named "{wanted}" is already in that folder, so choose a different '
             "name."
         )
     try:
-        await asyncio.to_thread(os.mkdir, system_path(made))
+        await _refused_if_silent(
+            or_undone(
+                made, partial(os.mkdir, system_path(made)), partial(os.rmdir, system_path(made))
+            )
+        )
     except OSError as failure:
         raise LibraryWriteRefused(
             f'Sift couldn\'t create a folder called "{wanted}" there{because(failure)}.'
         ) from failure
     return made
+
+
+async def _is_there(path: Path) -> bool:
+    return await _refused_if_silent(lanes.ask(path, partial(os.path.exists, system_path(path))))
 
 
 #: Windows' sharing and lock violations: a program has the file open.
@@ -212,11 +234,13 @@ async def until_free(
 async def _rename_once_free(source: Path, destination: Path) -> None:
     """Rename a folder, trying again for a moment while something in it is open."""
     refused: list[OSError] = []
+    # Not `os.replace`: on Windows it replaces a file with a directory without complaint.
+    rename = partial(os.rename, system_path(source), system_path(destination))
+    back = partial(os.rename, system_path(destination), system_path(source))
 
     async def renamed() -> bool:
         try:
-            # Not `os.replace`: on Windows it replaces a file with a directory without complaint.
-            await asyncio.to_thread(os.rename, system_path(source), system_path(destination))
+            await _refused_if_silent(or_undone(destination, rename, back))
         except OSError as failure:
             if not held_open(failure) and getattr(failure, "winerror", None) != _ACCESS_DENIED:
                 raise
@@ -230,14 +254,14 @@ async def _rename_once_free(source: Path, destination: Path) -> None:
 
 async def move_directory(source: Path, destination: Path) -> None:
     """Rename or move a folder inside a library, refusing a move into itself."""
-    await check_folder_may_change(source.parent)
-    await check_folder_may_change(destination.parent)
+    await check_may_change(source.parent)
+    await check_may_change(destination.parent)
 
     if source == destination:
         return
     if source in destination.parents:
         raise LibraryWriteRefused("You can't move a folder inside itself.")
-    if await asyncio.to_thread(os.path.exists, system_path(destination)):
+    if await _is_there(destination):
         raise LibraryWriteRefused(
             f'A file or folder named "{destination.name}" is already in that folder, so rename '
             "one of the two or choose another folder."

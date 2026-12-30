@@ -25,6 +25,7 @@ from sift.kernel.content import lacks_derivative, lacks_fingerprint
 from sift.kernel.db import DatabaseError
 from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.jobs.quiet_hours import next_opening
+from sift.kernel.sizes import GIGABYTE
 from sift.slices import (
     faces,
     importing,
@@ -109,7 +110,7 @@ async def test_the_beat_pushes_the_stored_cap_onto_the_running_cache(
 
     await _beat(cache)
 
-    assert cache.caps == [4 * 1024**3]
+    assert cache.caps == [4 * GIGABYTE]
     assert applied[0]["detailed"] is False
     assert applied[0]["hide_personal"] is False, "the log is written whole unless asked"
     # PER FILE, not the total: the setting says what the WHOLE log may take and there are
@@ -133,7 +134,7 @@ async def test_a_beat_that_lands_while_the_database_is_swapped_is_skipped_not_fa
 
     await _beat(cache, beats=2, answers=answers)
 
-    assert cache.caps == [4 * 1024**3], "the second beat applied; the first was skipped"
+    assert cache.caps == [4 * GIGABYTE], "the second beat applied; the first was skipped"
     assert len(applied) == 1
 
 
@@ -212,7 +213,7 @@ async def test_a_read_that_fails_is_skipped_rather_than_ending_the_task(
     await _beat(cache, beats=2, answers=answers)
 
     # The first beat applied nothing and did not end the task; the second one applied everything.
-    assert cache.caps == [2 * 1024**3]
+    assert cache.caps == [2 * GIGABYTE]
     assert applied and applied[-1]["detailed"] is True
     assert applied[-1]["hide_personal"] is True
 

@@ -27,6 +27,7 @@ from sift.kernel.jobs import (
     JobFailedPermanently,
 )
 from sift.kernel.photo_sets import MIN_PICTURES
+from sift.kernel.sizes import GIGABYTE, size_said
 from sift.kernel.tunnels import EgressRouter, ListenPorts, TunnelProcess, TunnelSpec
 from sift.kernel.tunnels import client as tunnel_client
 from sift.slices.capture.pipeline import import_file
@@ -486,9 +487,11 @@ async def test_a_fetch_with_room_to_spare_is_checked_and_left_alone(
 
 
 def test_the_stored_floor_is_read_in_gigabytes() -> None:
-    """The setting is a number of gigabytes, and the check underneath counts bytes."""
-    assert jobs.floor_bytes(3) == 3 * jobs.GIGABYTE
-    assert jobs.floor_bytes("3") == 3 * jobs.GIGABYTE
+    """The setting is a number of gigabytes, as the screen counts them: the number typed is the
+    one a file's size is read against."""
+    assert size_said(jobs.floor_bytes(30)) == "30 GB"
+    assert jobs.floor_bytes("3") == jobs.floor_bytes(3) == 3 * GIGABYTE
+    assert size_said(jobs._MIN_FREE_DISK_BYTES) == "5.0 GB"
 
 
 def test_a_floor_that_is_not_a_number_falls_back_rather_than_becoming_no_guard() -> None:

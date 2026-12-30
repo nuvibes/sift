@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
 from sift.kernel import places, places_kept
+from sift.kernel.tests.silent_disk import SilentDisk
 from sift.kernel.tests.test_places import _png, _text
 
 pytestmark = pytest.mark.unit
@@ -93,3 +95,26 @@ def test_a_copy_that_would_not_go_still_counts_against_the_bound(
     monkeypatch.setattr(places_kept, "_remove", asked.append)
     places_kept.keep_within(scratch, most=0)
     assert len(asked) == 2
+
+
+def test_a_drive_that_stops_answering_holds_up_no_other_drives_copies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As many copies as are made at one time hang on one drive; another drive's is still made."""
+    disks = SilentDisk(monkeypatch, silent=tmp_path / "silent", well=tmp_path / "well")
+    monkeypatch.setattr(places_kept, "_MAKING", {})
+    for name in ("silent", "well"):
+        (tmp_path / name).mkdir()
+    disks.hangs(places, "remove_places", about=tmp_path / "silent")
+    scratch = tmp_path / "outgoing"
+    quiet = [_placed(tmp_path / "silent", f"{n}.png") for n in range(2)]
+    with ThreadPoolExecutor(3) as pool:
+        stuck = [pool.submit(places_kept.kept_copy, one, scratch) for one in quiet]
+        try:
+            well = _placed(tmp_path / "well", "a.png")
+            made = pool.submit(places_kept.kept_copy, well, scratch).result(timeout=3)
+            assert made is not None
+            assert not any(one.done() for one in stuck)
+        finally:
+            disks.release()
+        assert all(one.result(timeout=10) is not None for one in stuck)

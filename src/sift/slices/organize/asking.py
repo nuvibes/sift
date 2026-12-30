@@ -13,10 +13,7 @@ from functools import partial
 from pathlib import Path
 
 from sift.kernel import lanes
-from sift.kernel.log import get_logger
-from sift.kernel.storage_waits import Waited, heard
-
-log = get_logger(__name__)
+from sift.kernel.storage_waits import or_undone
 
 
 async def ask[T](folder: Path, question: Callable[[], T]) -> T:
@@ -38,15 +35,7 @@ async def rename(
     """`move` within one disk. One that finishes after it was given up on is undone (moved back,
     or by `undo`), since whoever asked was told nothing changed."""
     back = undo or partial(move, destination, source)
-    await heard(destination, partial(_moved_in_time, partial(move, source, destination), back))
-
-
-def _moved_in_time(move: Callable[[], None], undo: Callable[[], None], waited: Waited) -> None:
-    with waited:
-        move()
-    if waited.abandoned:
-        undo()
-        log.info("organize.late_rename_undone")
+    await or_undone(destination, partial(move, source, destination), back)
 
 
 async def clear(scratch: Path, remove: Callable[[Path], None]) -> None:

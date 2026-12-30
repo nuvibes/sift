@@ -55,7 +55,6 @@ from sift.slices.download.endings import _transient_message as _transient_messag
 from sift.slices.download.endings import _truncated_message as _truncated_message
 from sift.slices.download.job_seams import _MIN_FREE_DISK_BYTES as _MIN_FREE_DISK_BYTES
 from sift.slices.download.job_seams import _NOTHING_SPECIAL as _NOTHING_SPECIAL
-from sift.slices.download.job_seams import GIGABYTE as GIGABYTE
 from sift.slices.download.job_seams import (
     ArtKeeper,
     CreatorReader,

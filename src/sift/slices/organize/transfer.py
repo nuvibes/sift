@@ -526,7 +526,7 @@ class Transferer:
         if source is None:
             return False
         try:
-            await lanes.answer(source, partial(check_folder_may_change, source.parent))
+            await check_folder_may_change(source.parent)
             await lanes.ask(source, partial(_unlink_quietly, source))
         except (LibraryWriteRefused, OSError, lanes.StoppedAnswering) as kept:
             log.warning(

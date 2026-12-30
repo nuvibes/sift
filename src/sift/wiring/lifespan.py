@@ -47,6 +47,7 @@ from sift.kernel.log import (
     set_stage_sink,
 )
 from sift.kernel.public_net import TOOL_PROXY
+from sift.kernel.sizes import GIGABYTE
 from sift.kernel.threads import close_serving_pool, close_shared_pool
 from sift.kernel.wiring import part_of_app, provide
 from sift.slices import (
@@ -150,7 +151,7 @@ async def keep_the_settings_applied(
             return
         try:
             gigabytes = int(await get_app(player.CACHE_MAX_GB_KEY))
-            if segment_cache.resize(gigabytes * 1024**3):
+            if segment_cache.resize(gigabytes * GIGABYTE):
                 log.info("player.cache.resized", gigabytes=gigabytes)
             apply_log_preferences(
                 detailed=log_settings.detailed_from(await get_app(log_settings.DETAIL_KEY)),

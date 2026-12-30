@@ -15,7 +15,7 @@ from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.content import LibraryStore
 from sift.kernel.ledger import Actor
-from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
+from sift.kernel.library_write import LibraryWriteRefused, check_may_change
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.download import naming
@@ -149,7 +149,7 @@ async def _check_downloads_can_land_there(library: LibraryStore, folder_id: str)
             status.HTTP_400_BAD_REQUEST, "Sift couldn't find that folder. Choose another folder."
         )
     try:
-        await check_folder_may_change(
+        await check_may_change(
             Path(root.abs_path) / folder.rel_path, so="it can't save downloads in it"
         )
     except LibraryWriteRefused as refusal:

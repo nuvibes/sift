@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 import time
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -479,10 +479,10 @@ async def local_file(
 
     # A file that says where it was made is never dragged as it is: the shell fetches `outgoing`.
     try:
-        unplaced = await on_serving_thread(places.size_without_places, located)
+        unplaced = await _heard(located, places.size_without_places)
     except places.CannotRemovePlaces as refusal:
         raise _cannot_take_the_place_out() from refusal
-    except OSError:
+    except (OSError, lanes.StoppedAnswering):
         raise _missing() from None
     if unplaced is not None:
         return LocalFile(
@@ -537,17 +537,23 @@ async def outgoing(
     asset = await _open(access, viewer, asset_id)
     await _may_take_it_out(request, viewer)
     path = await access.locate(viewer, asset.id)
-    if path is None or not await on_serving_thread(path.is_file):
-        raise _missing()
-    media_type = asset.mime or "application/octet-stream"
-    if request.method == "HEAD":
-        try:
-            await on_serving_thread(places.places_in, path)
-        except places.CannotRemovePlaces as refusal:
-            raise _cannot_take_the_place_out() from refusal
-        return FileResponse(path, media_type=media_type, headers=dict(_CACHE_PRIVATE))
-    unplaced = await _the_copy(request, path)
+    try:
+        if path is None or not await _heard(path, os.path.isfile):
+            raise _missing()
+        media_type = asset.mime or "application/octet-stream"
+        if request.method == "HEAD":
+            await _heard(path, places.places_in)
+    except places.CannotRemovePlaces as refusal:
+        raise _cannot_take_the_place_out() from refusal
+    except lanes.StoppedAnswering:
+        raise _missing() from None
+    unplaced = None if request.method == "HEAD" else await _the_copy(request, path)
     return FileResponse(unplaced or path, media_type=media_type, headers=dict(_CACHE_PRIVATE))
+
+
+async def _heard[T](path: Path, work: Callable[[Path], T]) -> T:
+    """`work` on a file, on a serving thread, given up when the file's storage stops answering."""
+    return await heard(path, lambda waited: work(HeardPath(path, waited)), on=on_serving_thread)
 
 
 @router.head("/assets/{asset_id}/outgoing", include_in_schema=False)
@@ -700,12 +706,13 @@ async def _unplaced(
 
 async def _the_copy(request: Request, path: Path) -> Path | None:
     """The door's kept copy of a file with its places taken out; None when it holds none."""
+    folder = wiring.settings(request).cache_dir / places.OUTGOING_FOLDER
     try:
-        return await on_serving_thread(
-            places_kept.kept_copy, path, wiring.settings(request).cache_dir / places.OUTGOING_FOLDER
-        )
+        return await _heard(path, lambda asked: places_kept.kept_copy(asked, folder))
     except places.CannotRemovePlaces as refusal:
         raise _cannot_take_the_place_out() from refusal
+    except lanes.StoppedAnswering:
+        raise _missing() from None
 
 
 async def _while_allowed(
