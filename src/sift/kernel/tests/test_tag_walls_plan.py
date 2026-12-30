@@ -54,8 +54,9 @@ async def test_a_tags_wall_seeks_the_files_by_the_tag(
     }[wall]
     await listed(actors.admin, asset_filter=AssetFilter(where=Where("tags", (world.tag,))))
     ((sql, params),) = sent
-    async with temp_db.read() as reader:
-        rows = await reader.execute_fetchall(
+    # On the connection that was told: another keeps the statistics it opened with.
+    async with temp_db.write() as connection:
+        rows = await connection.execute_fetchall(
             "EXPLAIN QUERY PLAN " + sql,  # nosemgrep: sift-no-string-built-sql
             params,
         )

@@ -44,8 +44,8 @@ async def _plan(temp_db: Database, sql: str, params: dict[str, object]) -> list[
             "INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES (?, ?, ?)", _TOLD
         )
         await connection.execute("ANALYZE sqlite_schema")
-    async with temp_db.read() as reader:
-        rows = await reader.execute_fetchall(
+        # On the connection that was told: another keeps the statistics it opened with.
+        rows = await connection.execute_fetchall(
             "EXPLAIN QUERY PLAN " + sql,  # nosemgrep: sift-no-string-built-sql
             params,
         )
