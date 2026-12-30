@@ -1396,10 +1396,10 @@
   "insert:asset_tags#6687227f": {
    "stage": "db.write",
    "steps": {
-    "20000": 7424,
+    "20000": 8400,
     "80000": 7520
    },
-   "why": "a tag put on a file: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 1,136 steps more at 20,000 files and 1,008 at 80,000, so the added cost is by the files the write touches and not by the library"
+   "why": "a tag put on a file: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 1,136 steps more at 20,000 files and 1,008 at 80,000, so the added cost is by the files the write touches and not by the library; several large moves can wait together, and each row written now asks which wait for its files: 976 steps more"
   },
   "insert:asset_tags#6687227f@pass": {
    "stage": "db.write",
@@ -1639,15 +1639,7 @@
    "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold",
    "per": "library"
   },
-  "insert:held_paths#33efdd00": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 32,
-    "80000": 32
-   },
-   "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold"
-  },
-  "insert:held_paths#5504be09": {
+  "insert:held_paths#21b693fd": {
    "stage": "db.write",
    "steps": {
     "20000": 16,
@@ -1655,7 +1647,15 @@
    },
    "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold"
   },
-  "insert:held_paths#8ac1b978": {
+  "insert:held_paths#6be9e98b": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold"
+  },
+  "insert:held_paths#8239d785": {
    "stage": "db.write",
    "steps": {
     "20000": 96,
@@ -1663,7 +1663,7 @@
    },
    "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold"
   },
-  "insert:held_paths#93d6ff09": {
+  "insert:held_paths#d586767b": {
    "stage": "db.write",
    "steps": {
     "20000": 16,
@@ -3315,8 +3315,8 @@
   "select:face_references#390f2f94": {
    "stage": "db.read",
    "steps": {
-    "20000": 29488,
-    "80000": 115408
+    "20000": 17856,
+    "80000": 68944
    },
    "why": "everybody's pictures counted by where they came from: every picture is read, as no index holds a person's by origin: a debt, not a decision",
    "per": "library"
@@ -3349,7 +3349,7 @@
   "select:face_references#b1e2d8b5@pass": {
    "stage": "db.read",
    "steps": {
-    "20000": 6640,
+    "20000": 4992,
     "80000": 26560
    },
    "why": "matching faces again: the pass reads the whole library once",
@@ -3597,8 +3597,8 @@
   "select:folder_ancestry#a30f6be8@pass": {
    "stage": "db.read",
    "steps": {
-    "20000": 104256,
-    "80000": 143504
+    "20000": 90864,
+    "80000": 125408
    },
    "why": "looking for folder suggestions: a page or a row at a time"
   },
@@ -3689,18 +3689,6 @@
    },
    "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold"
   },
-  "select:folder_user_state#cc72135a": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 4080,
-    "80000": 17920
-   },
-   "scans": [
-    "folders"
-   ],
-   "why": "a folder's files listed for its wall, one row per child: priced per folder",
-   "per": "folder"
-  },
   "select:folder_user_state#dc382260": {
    "stage": "db.write",
    "steps": {
@@ -3708,6 +3696,18 @@
     "80000": 16
    },
    "why": "first asked by admin PUT /api/folders/{id}/vault: before, the walk did not"
+  },
+  "select:folder_user_state#f3c471ac": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 4096,
+    "80000": 17920
+   },
+   "scans": [
+    "folders"
+   ],
+   "why": "new to the record, or written again since: asked by admin GET /api/assets folder; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "select:folders#0e899d09": {
    "stage": "db.read",
@@ -3800,6 +3800,14 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:held_carried#775a4b63": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
   },
   "select:insight_days#6ccf1270": {
    "stage": "db.read",
@@ -3954,14 +3962,6 @@
    },
    "why": "round P wave 1, recorded together because the ledger takes every new statement in one run: the Tasks and Smart Search status reads count family tallies kept by triggers (jobs 17); a probe's children land in one insert; the done-lately, in-run and arrivals reads name their indexes, and the person's O count, the username filter and the facets by site and by rating drive from the files by CROSS JOIN, since the boot's fresh planner statistics had turned each round; every one bounded by the library or its window as before",
    "per": "library"
-  },
-  "select:job_tallies#cd569ba9": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 608,
-    "80000": 608
-   },
-   "why": "how many jobs wait or run, from the tallies kept by type and state, less the rows put off to later read through their own index; flat with the library"
   },
   "select:job_tallies#f71ab1e8": {
    "stage": "db.read",
@@ -4366,6 +4366,14 @@
    "why": "a guest's Photo Sets column read off the counts kept by set, in place of a walk of the guest's files",
    "per": "photo_set"
   },
+  "select:json_each#8552931a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 224,
+    "80000": 224
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/jobs"
+  },
   "select:json_each#8a9a79f7": {
    "stage": "db.read",
    "steps": {
@@ -4430,15 +4438,6 @@
     "80000": 160
    },
    "why": "the Resolution column for anybody but an admin, read from their own counts kept by band; flat with the library"
-  },
-  "select:json_each#b07e05e3": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 224,
-    "80000": 224
-   },
-   "why": "The place in line on Activity asks which pressed scan the claim takes next, a seek per reading type on ix_jobs_claim_heads and one on ix_jobs_by_type; 116 to 137 steps at 4,000 and at 80,000 waiting rows.",
-   "per": "page"
   },
   "select:json_each#db24ae6d": {
    "stage": "db.read",
@@ -6701,6 +6700,22 @@
    },
    "why": "deleting face data and scanning a folder: a page or a row at a time"
   },
+  "select:visibility_owing#e69f6bdc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "select:visibility_owing#e69f6bdc@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
   "select:visibility_refill#22d10eb2": {
    "stage": "db.write",
    "steps": {
@@ -7724,25 +7739,25 @@
    "why": "a merge re-points the decisions on the losing person: more steps on this schema, one more index on the table; flat with the library",
    "per": "library"
   },
-  "with:acl_grants#6290ce83": {
+  "with:acl_grants#1aca894c": {
    "stage": "db.read",
    "steps": {
-    "20000": 4064,
-    "80000": 7088
+    "20000": 4096,
+    "80000": 7120
    },
    "scans": [
     "folders"
    ],
-   "why": "a guest's files of one folder, read through that guest's own grants, which the synthetic library grows with its size",
-   "per": "viewer"
+   "why": "new to the record, or written again since: asked by guest GET /api/assets folder; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
-  "with:asset_locations#8b4c77b3": {
+  "with:asset_locations#834d416e": {
    "stage": "db.read",
    "steps": {
-    "20000": 68016,
-    "80000": 179888
+    "20000": 68032,
+    "80000": 179904
    },
-   "why": "who may see each copy the automatic pass could take, worked out once a folder: by the folders of the copies on a page: a debt, not a decision",
+   "why": "what each stored copy's place says of sharing and Hidden, so that no copy that differs is offered: by the copies: a debt, not a decision",
    "per": "library"
   },
   "with:asset_stash_box_matches#3ad6d9e8": {
@@ -7800,13 +7815,6 @@
    },
    "why": "looking for folder suggestions: a page or a row at a time"
   },
-  "with:jobs#1777b643": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 2480,
-    "80000": 2480
-   }
-  },
   "with:jobs#2952c2b5": {
    "stage": "db.read",
    "steps": {
@@ -7823,14 +7831,20 @@
    },
    "why": "The Downloads list now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
   },
-  "with:jobs#e5060d25": {
+  "with:jobs#f90b8777": {
    "stage": "db.write",
    "steps": {
-    "20000": 4992,
-    "80000": 4992
+    "20000": 4880,
+    "80000": 4880
    },
-   "why": "the claim itself, over the queue the walk makes for it: the storages with waiting rows are found by a seek each, a full storage's rows of the types that read their file are passed over unread, and on the background's turn each kind's first background row is sought as well. It costs about 160 steps for each type with a row waiting and none for more rows of a type",
-   "per": "page"
+   "why": "new to the record, or written again since: asked by job a weighed run's step"
+  },
+  "with:jobs#faf25d2a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2480,
+    "80000": 2480
+   }
   },
   "with:json_each#008cd32c": {
    "stage": "db.read",
@@ -7889,6 +7903,17 @@
    "why": "a guest's Photo Sets column searched by name under one person: a Photo Set being deleted is left out; walked from the files the guest is shown, as its earlier name was",
    "per": "library"
   },
+  "with:json_each#0dd56f8a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 33200,
+    "80000": 34320
+   },
+   "scans": [
+    "assets"
+   ],
+   "why": "new to the record, or written again since: asked by admin GET /api/assets shared"
+  },
   "with:json_each#1150b914": {
    "stage": "db.read",
    "steps": {
@@ -7921,6 +7946,14 @@
     "80000": 2976
    },
    "why": "which Sites on a page of stash-box suggestions this user may be shown, by id"
+  },
+  "with:json_each#1c3477d3": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 275520,
+    "80000": 297024
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/assets by name"
   },
   "with:json_each#1c5260be": {
    "stage": "db.read",
@@ -8099,21 +8132,25 @@
    "why": "The same read as with:json_each#c75e63f9 on the record (84,752 and 155,200 steps there, 84,800 and 155,248 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the Sites wall of one tag",
    "per": "library"
   },
-  "with:json_each#42c6b750": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 828048,
-    "80000": 2494976
-   },
-   "why": "The wall a sharing status opens: the files the tile's mark says it of, by any route, listed from the kept verdicts and the restricts; it follows how many files guests are shown.",
-   "per": "library"
-  },
   "with:json_each#43c832c8": {
    "stage": "db.read",
    "steps": {
     "20000": 13472,
     "80000": 13616
    }
+  },
+  "with:json_each#46f16873": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 68112,
+    "80000": 110064
+   },
+   "scans": [
+    "asset_tags",
+    "assets"
+   ],
+   "why": "one page of a wall narrowed to files not shared: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#4811708e": {
    "stage": "db.read",
@@ -8263,18 +8300,6 @@
    "why": "the Loops column for anybody but an admin: every file this viewer is shown is tested for a Loop they may see, read from their own files, never from a list of every Loop in the library; it grows with the files the guest is shown",
    "per": "library"
   },
-  "with:json_each#645ff1ad": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 32384,
-    "80000": 139648
-   },
-   "scans": [
-    "folders"
-   ],
-   "why": "the folder tree's marks, every folder as before: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 10% more steps for 127,712 before",
-   "per": "library"
-  },
   "with:json_each#647b5359": {
    "stage": "db.read",
    "steps": {
@@ -8299,6 +8324,15 @@
     "80000": 128
    },
    "why": "The Rating column offers Not rated. On a stored total it reads the files this user rated and takes them from the total."
+  },
+  "with:json_each#6704874e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 901728,
+    "80000": 4176544
+   },
+   "why": "how many files a wall narrowed to shared files holds: each file the viewer has is asked for a guest who has it: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#68b41907": {
    "stage": "db.read",
@@ -8407,15 +8441,6 @@
    "why": "a guest's page of one person reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
   },
-  "with:json_each#8140199e": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 754032,
-    "80000": 2103904
-   },
-   "why": "The wall a sharing status opens: the files the tile's mark says it of, by any route, listed from the kept verdicts and the restricts; it follows how many files guests are shown.",
-   "per": "library"
-  },
   "with:json_each#844bd44c": {
    "stage": "db.read",
    "steps": {
@@ -8433,14 +8458,6 @@
    },
    "why": "the Tags column searched under one person for a guest: a name two things share is counted by one walk of the guest's own files, not one for each thing, and reads no file they are not shown",
    "per": "person"
-  },
-  "with:json_each#888b709e": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 275520,
-    "80000": 296832
-   },
-   "why": "a page of files' marks: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 5% more steps for 282,320 before"
   },
   "with:json_each#88ecb15b": {
    "stage": "db.read",
@@ -8537,6 +8554,18 @@
    "why": "the People column searched by name under one kind of file: a person, Site, network or song being merged away is left out of the column; every person's row for the kinds asked is read and its name tested, so it grows with the people, not with the files; whether anything is being merged is asked once a statement",
    "per": "library"
   },
+  "with:json_each#9ce72dcd": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32400,
+    "80000": 139664
+   },
+   "scans": [
+    "folders"
+   ],
+   "why": "who each folder on the page is shared with: by the folders: a debt, not a decision",
+   "per": "library"
+  },
   "with:json_each#9da99bd8": {
    "stage": "db.read",
    "steps": {
@@ -8581,9 +8610,9 @@
    "stage": "db.read",
    "steps": {
     "20000": 321312,
-    "80000": 338064
+    "80000": 424448
    },
-   "why": "the folder column searched by name under another filter: walked from the matched folders to the files under them, each tested against the filter, so it costs the files under those folders and not the library",
+   "why": "the folder groups of a filtered wall: each file is asked whether the user may see it before its kind; more steps, the same 24 ms",
    "per": "folder"
   },
   "with:json_each#a541a7e3": {
@@ -8896,19 +8925,6 @@
    },
    "why": "new to the record, or written again since: asked by admin GET /api/loops of a file"
   },
-  "with:json_each#f585994a": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 458880,
-    "80000": 814688
-   },
-   "scans": [
-    "asset_tags",
-    "assets"
-   ],
-   "why": "The wall a sharing status opens: the files the tile's mark says it of, by any route, listed from the kept verdicts and the restricts; it follows how many files guests are shown.",
-   "per": "library"
-  },
   "with:json_each#f69cd69b": {
    "stage": "db.read",
    "steps": {
@@ -8956,17 +8972,17 @@
    "why": "a guest's page of one Username reads the files the guest is shown, never a list built over files hidden from them; the walk is chosen by how many those are, so this text is the larger library's, where the guest is shown more files",
    "per": "library"
   },
-  "with:json_each#ffac95d4": {
+  "with:json_each#fe3b4da5": {
    "stage": "db.read",
    "steps": {
-    "20000": 867712,
-    "80000": 2548912
+    "20000": 1018352,
+    "80000": 4634928
    },
    "scans": [
     "asset_tags",
     "assets"
    ],
-   "why": "The wall a sharing status opens: the files the tile's mark says it of, by any route, listed from the kept verdicts and the restricts; it follows how many files guests are shown.",
+   "why": "how many files a wall narrowed to files not shared holds: every file a share or an exclusion reaches is listed first: a debt, not a decision",
    "per": "library"
   },
   "with:json_each#fffededf": {
