@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from sift.kernel import attention
+from sift.kernel import attention, measured
 from sift.kernel.jobs import pace
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.tests.test_main_wiring import _Hub, _Importing, _pool_config
@@ -82,3 +82,26 @@ async def test_recognition_alone_has_every_worker_up_to_a_person_s_number(
     caught, _ = await _pool_config(monkeypatch, hub, queue=queue)
 
     assert caught["initial_limits"][importing.IDENTIFY_FILE] == alone
+
+
+async def test_recognition_on_automatic_has_an_even_share_whatever_the_benchmark_measured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(attention.ATTENTION, "_since_input", lambda: None)
+    measured.install({faces.CORE_SHARE_KEY: 12})
+    try:
+        hub = _Hub(
+            **{
+                performance.WORKER_COUNT_KEY: 8,
+                faces.ENABLED_KEY: True,
+                faces.BUDGET_KEY: "share",
+                faces.CORE_SHARE_KEY: 0,
+            }
+        )
+        queue = _Importing({importing.IDENTIFY_FILE: 99, media_jobs.PROBE: 99})
+        caught, _ = await _pool_config(monkeypatch, hub, queue=queue)
+    finally:
+        measured.install({})
+
+    limits = caught["initial_limits"]
+    assert limits[importing.IDENTIFY_FILE] == limits[media_jobs.PROBE] > 1

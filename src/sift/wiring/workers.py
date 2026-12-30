@@ -204,14 +204,17 @@ class _PoolConfig:
             limits[download.DOWNLOAD] = downloads_at_once
 
     async def _face_scans(self, concurrency: int, *, core_share: int = 0) -> int:
-        """Recognition's share: the typed number of files, else its automatic share, or the
-        `core_share` a person set."""
+        """Recognition's share: the typed number of files, or the `core_share` a person set; on
+        Automatic an even share with describing, which the division then moves by what it
+        measures. The benchmark's number is how many asks its model answers best, not how many
+        files may be read and prepared for it."""
         get_app = self._get_app
+        budget = str(await get_app(faces.BUDGET_KEY))
+        threads = int(await get_app(faces.THREAD_COUNT_KEY) or 0)
+        if core_share <= 0 and not (budget == "threads" and threads > 0):
+            return performance.resolve_describe_share(concurrency)
         return faces.scans_at_once(
-            budget=str(await get_app(faces.BUDGET_KEY)),
-            core_share=core_share,
-            threads=int(await get_app(faces.THREAD_COUNT_KEY) or 0),
-            workers=concurrency,
+            budget=budget, core_share=core_share, threads=threads, workers=concurrency
         )
 
     async def _ceilings(self, concurrency: int, faces_on: bool) -> dict[str, int]:

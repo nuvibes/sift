@@ -9,9 +9,11 @@ from typing import Any
 import pytest
 
 from sift.kernel import measured
+from sift.kernel.budget import Placed
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.jobs import pace
 from sift.kernel.lanes import NETWORK_READS_AT_A_TIME
-from sift.slices import faces, performance
+from sift.slices import faces, importing, performance
 from sift.slices.performance.rates import MachineRates
 from sift.slices.performance.selftest import Measurement, StorageCurve, StorageLevel
 from sift.wiring.in_force import NumbersInForce, automatic_numbers, in_force
@@ -42,8 +44,10 @@ UNTOUCHED: dict[str, Any] = {
 @pytest.fixture(autouse=True)
 def _nothing_measured() -> Iterator[None]:
     measured.install({})
+    pace.put_in_force({}, workers=0)
     yield
     measured.install({})
+    pace.put_in_force({}, workers=0)
 
 
 def test_before_a_benchmark_automatic_estimates_from_the_hardware() -> None:
@@ -62,11 +66,22 @@ def test_before_a_benchmark_automatic_estimates_from_the_hardware() -> None:
 def test_after_a_benchmark_automatic_is_what_it_measured() -> None:
     measured.install({WORKERS: 18, PREVIEWS: 8, SHARE: 12})
     found = automatic_numbers(UNTOUCHED, hardware=HARDWARE, shares=(4, 8, 4))
-    assert (found[WORKERS].number, found[PREVIEWS].number, found[SHARE].number) == (18, 8, 12)
+    assert (found[WORKERS].number, found[PREVIEWS].number) == (18, 8)
     assert (found[READS].number, found[READS].highest) == (4, 8)
     assert found[SCANS].number == 4, "a quarter of the measured tasks"
-    assert found[FIXED].number == 2, "12% of the measured tasks"
-    assert {key for key, one in found.items() if one.measured} == set(found) - {SCANS}
+    # The benchmark's share is how many asks the model answers best, not recognition's files.
+    assert (found[SHARE].number, found[FIXED].number) == (50, 9), "an even share to start from"
+    assert {key for key, one in found.items() if one.measured} == set(found) - {SCANS, SHARE, FIXED}
+
+
+def test_recognition_on_automatic_says_what_the_division_gives_it() -> None:
+    measured.install({WORKERS: 18, SHARE: 12})
+    pace.put_in_force({importing.IDENTIFY_FILE: Placed(5, 5, None, "pace")}, workers=18)
+    found = automatic_numbers(UNTOUCHED, hardware=HARDWARE, shares=())
+    assert (found[FIXED].number, found[SHARE].number) == (5, 27)
+    pace.put_in_force({faces.FACE_SCAN: Placed(40, 40, None, "rows")}, workers=18)
+    found = automatic_numbers(UNTOUCHED, hardware=HARDWARE, shares=())
+    assert (found[FIXED].number, found[SHARE].number) == (18, 100), "never past the tasks"
 
 
 def test_one_measured_share_or_several_alike_have_one_number() -> None:

@@ -8,9 +8,10 @@ from typing import Any
 
 from sift.kernel import measured
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.jobs import pace
 from sift.kernel.lanes import NETWORK_READS_AT_A_TIME
 from sift.kernel.measured import Automatic
-from sift.slices import faces, performance
+from sift.slices import faces, importing, performance
 
 #: The settings read to say it, as `automatic_numbers` takes them.
 READ_FOR_IT = (
@@ -33,8 +34,7 @@ def automatic_numbers(
     of the workers that decides them another way answers here."""
     workers = performance.resolve_worker_count(values.get(performance.WORKER_COUNT_KEY), hardware)
     auto = performance.AUTOMATIC
-    share = faces.resolve_core_share(performance.AUTOMATIC)
-    recognized = measured.number(faces.CORE_SHARE_KEY) is not None
+    scans = _recognition_places(workers)
     return {
         performance.WORKER_COUNT_KEY: Automatic(
             performance.resolve_worker_count(auto, hardware),
@@ -51,14 +51,20 @@ def automatic_numbers(
             highest=max(shares) if len(set(shares)) > 1 else None,
             measured=bool(shares),
         ),
-        faces.CORE_SHARE_KEY: Automatic(share, measured=recognized),
-        faces.THREAD_COUNT_KEY: Automatic(
-            faces.scans_at_once(
-                budget="share", core_share=performance.AUTOMATIC, threads=0, workers=workers
-            ),
-            measured=recognized,
-        ),
+        # Recognition on Automatic goes by the division of the workers, not by a measured share.
+        faces.CORE_SHARE_KEY: Automatic(max(1, min(100, scans * 100 // max(1, workers)))),
+        faces.THREAD_COUNT_KEY: Automatic(scans),
     }
+
+
+def _recognition_places(workers: int) -> int:
+    """The files recognition has at the same time on Automatic: what the division gives it now,
+    or the even share it starts from before the first division."""
+    placed = pace.in_force()
+    now = placed.get(importing.IDENTIFY_FILE) or placed.get(faces.FACE_SCAN)
+    if now is not None and now.places > 0:
+        return max(1, min(workers, now.places))
+    return performance.resolve_describe_share(workers)
 
 
 def in_force(values: Mapping[str, Any], automatic: Mapping[str, Automatic]) -> dict[str, int]:
