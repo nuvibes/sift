@@ -26,7 +26,8 @@
 		Empty,
 		Problem,
 		ShowMore,
-		Skeleton
+		Loading,
+		RowSkeleton
 	} from '$lib/components/common';
 	import type { ButtonTone } from '$lib/components/common';
 	import { hrefOfPiece } from '$lib/components/common/history';
@@ -85,7 +86,7 @@
 	{#if failed}
 		<Problem {failure} message="Couldn't load the list. Go back and open the list again." />
 	{:else if items === null}
-		<Skeleton lines={3} />
+		<Loading><RowSkeleton edges ends={['press']} /></Loading>
 	{:else if items.length === 0}
 		<Empty scope="block">Nothing is left on this list.</Empty>
 	{:else}

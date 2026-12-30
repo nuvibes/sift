@@ -14,7 +14,8 @@
 		Select,
 		Selection,
 		SharingMark,
-		Skeleton,
+		Loading,
+		RowSkeleton,
 		TileGesture,
 		Tree,
 		VerbButtons,
@@ -438,6 +439,9 @@
 		return verbs.map((verb) => ({ ...verb, disabled: library.busy }));
 	}
 
+	/* Read, and none added: the pane asks for the first one and nothing else about folders. */
+	const noFolders = $derived(!library.loading && library.roots.length === 0);
+
 	const topFolders = $derived(
 		new Map(
 			library.folders
@@ -514,10 +518,8 @@
 
 {#if library.failed}
 	<Problem message={library.failed} />
-{:else if library.loading}
-	<Skeleton lines={3} />
 {:else}
-	{#if library.canManage}
+	{#if library.canManage || (library.loading && session.isAdmin)}
 		<!-- While something is picked a press picks, so the rows' words are not selected under
 		     it; with nothing picked they select by a drag as ever. -->
 		<section
@@ -526,160 +528,179 @@
 			class:picking={selection.count > 0}
 			{@attach (node) => on(node, 'mousedown', keepTextStill)}
 		>
-			<!-- ONE LIST, whole: every library folder is on screen, however many there are. -->
-			<!-- A button, not a form. -->
-			<div class="add-folder">
-				<AddFolder {library} {grants} {picker} />
-			</div>
-			<DataRows items={library.roots} key={(root: Root) => root.id} label="Library folders" edges>
-				{#snippet row(root: Root)}
-					<!-- Picked with the folders inside it, as its top folder; a picked row's menu
-					     acts on everything picked and says how many. -->
-					{@const top = topFolders.get(root.id)}
-					{@const several = severalAt(root)}
-					{@const on = several && top ? targets(top.id) : [root.id]}
-					<DataRow
-						verbs={several ? pickedVerbs(on) : rootVerbs(root)}
-						ids={on}
-						menuLabel={several ? `More for ${foldersSaid(on.length)}` : `More for ${root.name}`}
-						menuHeading={several ? foldersSaid(on.length) : undefined}
-						selected={pickedNow(root)}
-						label={pickedNow(root) ? `${root.name}, selected` : root.name}
-						onpress={(event) => pressRoot(root, event)}
-						expanded={opened.has(root.id)}
-						ontoggle={() => openOut(root.id)}
-						toggleLabel="what is inside {root.name}"
+			{#if noFolders}
+				<!-- The pane is this one question until there is a folder. -->
+				<Empty scope="page" icon="folder" title="No folders yet">
+					Add a folder and Sift imports the photos and videos in it.
+					{#snippet action()}<AddFolder {library} {grants} {picker} offer />{/snippet}
+				</Empty>
+			{:else}
+				<!-- ONE LIST, whole: every library folder is on screen, however many there are. -->
+				<!-- A button, not a form. -->
+				<div class="add-folder">
+					<AddFolder {library} {grants} {picker} />
+				</div>
+				{#if library.loading}
+					<Loading scope="part">
+						<RowSkeleton rows={3} edges fine lead="mark" ends={['mark', 'press']} />
+					</Loading>
+				{:else}
+					<DataRows
+						items={library.roots}
+						key={(root: Root) => root.id}
+						label="Library folders"
+						edges
 					>
-						{#snippet expansion()}
-							{#if opened.has(root.id)}
-								<div class="inside">
-									{#if insideRoot(root.id).length === 0}
-										<Empty scope="block">{root.scanning ? STILL_SCANNING : NOTHING_INSIDE}</Empty>
-									{:else}
-										<!--
+						{#snippet row(root: Root)}
+							<!-- Picked with the folders inside it, as its top folder; a picked row's menu
+					     acts on everything picked and says how many. -->
+							{@const top = topFolders.get(root.id)}
+							{@const several = severalAt(root)}
+							{@const on = several && top ? targets(top.id) : [root.id]}
+							<DataRow
+								verbs={several ? pickedVerbs(on) : rootVerbs(root)}
+								ids={on}
+								menuLabel={several ? `More for ${foldersSaid(on.length)}` : `More for ${root.name}`}
+								menuHeading={several ? foldersSaid(on.length) : undefined}
+								selected={pickedNow(root)}
+								label={pickedNow(root) ? `${root.name}, selected` : root.name}
+								onpress={(event) => pressRoot(root, event)}
+								expanded={opened.has(root.id)}
+								ontoggle={() => openOut(root.id)}
+								toggleLabel="what is inside {root.name}"
+							>
+								{#snippet expansion()}
+									{#if opened.has(root.id)}
+										<div class="inside">
+											{#if insideRoot(root.id).length === 0}
+												<Empty scope="block">
+													{root.scanning ? STILL_SCANNING : NOTHING_INSIDE}
+												</Empty>
+											{:else}
+												<!--
 											No dragging here, deliberately. Dragging a folder here to
 											move the real files on the disk would be a gesture nobody
 											could find, on a screen nobody would look for it on.
 										-->
-										<Tree
-											nodes={insideRoot(root.id)}
-											label="Folders in {root.name}"
-											rowMenu={session.isAdmin ? folderMenu : undefined}
-											onsharing={session.isAdmin ? askToShare : undefined}
-											{selection}
-											{gesture}
-										/>
+												<Tree
+													nodes={insideRoot(root.id)}
+													label="Folders in {root.name}"
+													rowMenu={session.isAdmin ? folderMenu : undefined}
+													onsharing={session.isAdmin ? askToShare : undefined}
+													{selection}
+													{gesture}
+												/>
+											{/if}
+										</div>
 									{/if}
-								</div>
-							{/if}
-						{/snippet}
+								{/snippet}
 
-						<!--
+								<!--
 							Right-click a library folder and get the same two verbs its subfolders
 							have.
 						-->
-						<!-- What is inside, one press away, behind the row's arrow, which
+								<!-- What is inside, one press away, behind the row's arrow, which
 						     `DataRow` draws at the end of the row, pointing down, where every
 						     list that folds draws it. This is the folder tree, under the row it
 						     is about, rather than a second list further down the page. -->
-						<!-- A hold here picks the row, the touch way the walls have. -->
-						<span
-							class="subject"
-							data-tile-id={top?.id}
-							role="presentation"
-							onpointerdown={(event) => top && gesture.pressStart(top.id, event)}
-							onpointerup={() => gesture.pressEnd()}
-							onpointerleave={() => gesture.pressEnd()}
-							onpointercancel={() => gesture.pressEnd()}
-						>
-							<Icon name="folder" />
-							<span class="titles">
-								<span class="name">
-									<span class="name-words">{root.name}</span>
-									<!--
+								<!-- A hold here picks the row, the touch way the walls have. -->
+								<span
+									class="subject"
+									data-tile-id={top?.id}
+									role="presentation"
+									onpointerdown={(event) => top && gesture.pressStart(top.id, event)}
+									onpointerup={() => gesture.pressEnd()}
+									onpointerleave={() => gesture.pressEnd()}
+									onpointercancel={() => gesture.pressEnd()}
+								>
+									<Icon name="folder" />
+									<span class="titles">
+										<span class="name">
+											<span class="name-words">{root.name}</span>
+											<!--
 										The same mark the tree draws one level down, on the same
 										folder.
 									-->
-									<SharingMark
-										shared={root.shared}
-										restricted={root.restricted}
-										shared_here={root.shared_here}
-										restricted_here={root.restricted_here}
-										guests_off={root.guests_off}
-										hidden={root.vault}
-										refused={topFolders.has(root.id)
-											? refusedOf(topFolders.get(root.id)!)
-											: undefined}
-										onopen={session.isAdmin && topFolders.has(root.id)
-											? () => askToShare(topFolders.get(root.id)!.id, root.name)
-											: undefined}
-									/>
-								</span>
-								<span class="kind"><PathText path={root.path} /></span>
-							</span>
-						</span>
-
-						{#snippet trailing()}
-							<span class="marks">
-								{#if root.cannot_write}
-									<Tooltip label={root.cannot_write}>
-										<span class="badge down" role="img" aria-label={root.cannot_write}>
-											<Icon name="warning" size={14} />
+											<SharingMark
+												shared={root.shared}
+												restricted={root.restricted}
+												shared_here={root.shared_here}
+												restricted_here={root.restricted_here}
+												guests_off={root.guests_off}
+												hidden={root.vault}
+												refused={topFolders.has(root.id)
+													? refusedOf(topFolders.get(root.id)!)
+													: undefined}
+												onopen={session.isAdmin && topFolders.has(root.id)
+													? () => askToShare(topFolders.get(root.id)!.id, root.name)
+													: undefined}
+											/>
 										</span>
-									</Tooltip>
-								{/if}
-								{#if root.kind === 'nas'}
-									<!--
+										<span class="kind"><PathText path={root.path} /></span>
+									</span>
+								</span>
+
+								{#snippet trailing()}
+									<span class="marks">
+										{#if root.cannot_write}
+											<Tooltip label={root.cannot_write}>
+												<span class="badge down" role="img" aria-label={root.cannot_write}>
+													<Icon name="warning" size={14} />
+												</span>
+											</Tooltip>
+										{/if}
+										{#if root.kind === 'nas'}
+											<!--
 										Two states, because the server proves two: the folder answers,
 										or it does not.
 									-->
-									<Tooltip label={nasSays(root)}>
-										<span
-											class="badge"
-											class:local={root.reachable == null}
-											class:down={root.reachable === false}
-											role="img"
-											aria-label={nasSays(root)}
-										>
-											<Icon name="lan" size={14} />
-										</span>
-									</Tooltip>
-								{:else if root.reachable === false}
-									<Tooltip label="Sift can't see this folder. Check that its drive is connected.">
-										<span
-											class="badge down"
-											role="img"
-											aria-label="Sift can't see this folder. Check that its drive is connected."
-										>
-											<Icon name="warning" size={14} />
-										</span>
-									</Tooltip>
-								{:else}
-									<!--
+											<Tooltip label={nasSays(root)}>
+												<span
+													class="badge"
+													class:local={root.reachable == null}
+													class:down={root.reachable === false}
+													role="img"
+													aria-label={nasSays(root)}
+												>
+													<Icon name="lan" size={14} />
+												</span>
+											</Tooltip>
+										{:else if root.reachable === false}
+											<Tooltip
+												label="Sift can't see this folder. Check that its drive is connected."
+											>
+												<span
+													class="badge down"
+													role="img"
+													aria-label="Sift can't see this folder. Check that its drive is connected."
+												>
+													<Icon name="warning" size={14} />
+												</span>
+											</Tooltip>
+										{:else}
+											<!--
 										WHICH disk in this computer, where the machine will say, and
 										that it is one of them where it will not.
 									-->
-									<Tooltip label={localLabel(root.machine)}>
-										<span class="badge local" role="img" aria-label={localLabel(root.machine)}>
-											<Icon name="hard_disk" size={14} />
-										</span>
-									</Tooltip>
-								{/if}
-							</span>
+											<Tooltip label={localLabel(root.machine)}>
+												<span class="badge local" role="img" aria-label={localLabel(root.machine)}>
+													<Icon name="hard_disk" size={14} />
+												</span>
+											</Tooltip>
+										{/if}
+									</span>
+								{/snippet}
+							</DataRow>
 						{/snippet}
-					</DataRow>
-				{/snippet}
-			</DataRows>
-
-			{#if library.roots.length === 0}
-				<Empty scope="block">
-					No folders yet. Add a folder and Sift imports the photos and videos in it.
-				</Empty>
+					</DataRows>
+				{/if}
 			{/if}
 		</section>
-		<!-- Where each folder's files go once Sift has finished with them. -->
-		<MoveRules />
-		<ImportingFolders bind:this={importing} />
+		{#if !noFolders}
+			<!-- Where each folder's files go once Sift has finished with them. -->
+			<MoveRules />
+			<ImportingFolders bind:this={importing} />
+		{/if}
 	{/if}
 
 	<!--

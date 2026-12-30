@@ -5,7 +5,8 @@
 		Panel,
 		Problem,
 		SectionHeading,
-		Skeleton,
+		Loading,
+		RowSkeleton,
 		Switch
 	} from '$lib/components/common';
 	import { bridge, type UpdateOutcome } from '$lib/bridge';
@@ -264,7 +265,7 @@
 {#if !session.isAdmin}
 	<!-- Nothing more above the foot: the check is an admin's, and the foot is everybody's. -->
 {:else if !updates.loaded}
-	<Skeleton lines={3} />
+	<Loading scope="part"><RowSkeleton look="setting" rows={3} /></Loading>
 {:else if current}
 	<section class="versions" id="updates.version">
 		{#if split}

@@ -9,7 +9,8 @@
 		MoreAbout,
 		Problem,
 		SectionHeading,
-		Skeleton,
+		Loading,
+		RowSkeleton,
 		Hint
 	} from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
@@ -265,7 +266,7 @@
 	<!-- -------------------------------------------------------------------- scheduled -->
 	<SectionHeading id="backup.automatic">{COPY.automatic}</SectionHeading>
 	{#if view.loading}
-		<Skeleton lines={3} />
+		<Loading scope="part"><RowSkeleton look="setting" rows={3} /></Loading>
 	{:else if !view.loaded}
 		<!-- Deliberately not "automatic backups are off". -->
 		<Problem failure={view.failure} message={COPY.notLoaded} />

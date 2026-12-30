@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* What the editor produces, and how big a smaller copy is made. */
 	import { onMount } from 'svelte';
-	import { Problem, Skeleton } from '$lib/components/common';
+	import { Problem, Loading, RowSkeleton } from '$lib/components/common';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import PaneLede from './PaneLede.svelte';
@@ -33,7 +33,7 @@
 <PaneLede text={COPY.lede} />
 
 {#if panel.loading}
-	<Skeleton lines={3} />
+	<Loading><RowSkeleton look="setting" rows={12} /></Loading>
 {:else if panel.failed}
 	<Problem failure={panel.failure} message={COPY.cannotLoad} />
 {:else}

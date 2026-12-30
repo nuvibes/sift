@@ -9,7 +9,7 @@
 	} from '$lib/settings-ui/settings';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { Problem, Skeleton } from '$lib/components/common';
+	import { Problem, Loading, RowSkeleton } from '$lib/components/common';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
 	import PresetGroup from './PresetGroup.svelte';
@@ -214,7 +214,7 @@
 
 <section aria-label="Stash-box settings">
 	{#if loading}
-		<Skeleton lines={3} />
+		<Loading><RowSkeleton look="setting" rows={12} /></Loading>
 	{:else if loadFailed}
 		<Problem {failure} message="These settings couldn't be loaded. Reload the page to try again." />
 	{:else}

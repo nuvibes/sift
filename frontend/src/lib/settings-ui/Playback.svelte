@@ -2,7 +2,15 @@
 	/* Playback: what happens when you open a video, and what this device will do to make it
 	 * play, and, as a group of its own, what a Theater wall starts as. */
 	import { onMount } from 'svelte';
-	import { LabelledRow, Problem, Select, Skeleton, Switch, Hint } from '$lib/components/common';
+	import {
+		LabelledRow,
+		Problem,
+		Select,
+		Loading,
+		RowSkeleton,
+		Switch,
+		Hint
+	} from '$lib/components/common';
 	import { Destinations } from '$lib/library/destinations.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import {
@@ -105,7 +113,7 @@
 <PaneLede text={COPY.lede} />
 
 {#if panel.loading}
-	<Skeleton lines={3} />
+	<Loading><RowSkeleton look="setting" rows={12} /></Loading>
 {:else if panel.failed}
 	<Problem failure={panel.failure} message={COPY.cannotLoad} />
 {:else}

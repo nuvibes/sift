@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Button, Empty, Pressable, Skeleton, TextInput, Hint } from '$lib/components/common';
+	import { Button, Empty, Pressable, TextInput, Hint } from '$lib/components/common';
+	import { Loading, RowSkeleton } from '$lib/components/common';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	/* The file explorer: Browse, taken out of tiles and into folders. */
 	import { onMount, untrack } from 'svelte';
@@ -580,7 +581,7 @@
 		{#if failed}
 			<Problem {failure} message="Sift couldn't read your folders." />
 		{:else if !loaded}
-			<Skeleton lines={3} />
+			<Loading scope="part"><RowSkeleton rows={6} lines={1} lead="mark" /></Loading>
 		{:else if children.length === 0 && here === null}
 			<!-- Only at the TOP is an empty answer worth a sentence: no folders at all. -->
 			<Empty scope="block">

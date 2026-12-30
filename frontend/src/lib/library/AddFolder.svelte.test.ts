@@ -201,28 +201,17 @@ describe('in a browser', () => {
 	});
 });
 
-/* The empty Browse wall draws this under the glyph and the sentence `Empty` centres, so there it
-   is one centred column (the name, the sentence, the button) and never a pane's two-column row,
-   which stretches across the wall and puts the button a screen's width from its words. */
+/* A page with no folders says its own sentence (`Empty`), so there this is the press alone. */
 describe('where it stands', () => {
-	it('is one column on the empty wall: the name, the sentence, then the button', () => {
+	it('is the press and no words of its own on a page with no folders', () => {
 		render(true, true);
 		expect(host.querySelector('.row'), 'a pane row on the wall').toBeNull();
-		const offer = host.querySelector('.offer');
-		expect(offer).not.toBeNull();
-		const parts = [...(offer?.children ?? [])].map((one) =>
-			one.tagName === 'BUTTON' ? 'button' : one.textContent?.trim()
-		);
-		expect(parts).toEqual([
-			'Add a folder',
-			"Import a folder of photos and videos, and every new file that's added to the folder later.",
-			'button'
-		]);
+		expect(host.textContent?.trim()).toMatch(/^\W*Add a folder$/);
+		expect(host.querySelectorAll('button')).toHaveLength(1);
 	});
 
 	it('is a pane row in Settings, the name beside the button', () => {
 		render(true);
-		expect(host.querySelector('.offer')).toBeNull();
 		expect(host.querySelector('#library\\.add.row')).not.toBeNull();
 	});
 });

@@ -9,7 +9,8 @@
 		HistorySentence,
 		Problem,
 		ProgressBar,
-		Skeleton
+		Loading,
+		RowSkeleton
 	} from '$lib/components/common';
 	import { pieceOf } from '$lib/components/common/toast-pieces';
 	import { splitHelp } from './help-split';
@@ -239,7 +240,7 @@
 		<Problem message={tidy.problem} />
 
 		{#if tidy.loading && !tidy.loaded}
-			<Skeleton lines={3} />
+			<Loading scope="part"><RowSkeleton look="setting" rows={4} /></Loading>
 		{:else if !tidy.loaded}
 			<Problem failure={tidy.failure} message={COPY.cannotCheck} />
 		{:else}

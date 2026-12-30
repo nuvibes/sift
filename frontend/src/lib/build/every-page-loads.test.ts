@@ -81,8 +81,6 @@ const NEEDS_NONE: Record<string, string> = {
 
 /** Drawn the older way so far; a file leaves this list with the change that gives it its own. */
 const NOT_YET: readonly string[] = [
-	...DRAWN_BY.remote,
-	...DRAWN_BY['settings/[[section]]'],
 	...DRAWN_BY.swap,
 	...DRAWN_BY['organize/[queue]/[id]'],
 	...DRAWN_BY.organize,

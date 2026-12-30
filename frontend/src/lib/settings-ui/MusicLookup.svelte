@@ -7,7 +7,8 @@
 		FormCard,
 		Problem,
 		Select,
-		Skeleton,
+		Loading,
+		RowSkeleton,
 		TextInput,
 		Hint
 	} from '$lib/components/common';
@@ -88,7 +89,7 @@
 		<Problem failure={lookup.failure} message={COPY.loadFailed} />
 	</SettingGroup>
 {:else if !current || !switchEntry}
-	<Skeleton lines={3} />
+	<Loading scope="part"><RowSkeleton look="setting" rows={2} /></Loading>
 {:else}
 	<!-- The switch first, and where it stands in the shaded box under it, as every Recognition
 	     feature's is. What it sends off this device is the box's second line, never folded away. -->

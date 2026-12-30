@@ -21,8 +21,8 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { GREYED, momentary } from '$lib/tips/greyed';
 
-	/* `offer` is where it stands. In Settings it is one row of a pane: the name and its sentence
-	 * on the left, the button at the far edge. */
+	/* In Settings it is one row of a pane: the name, its sentence and the press. `offer` is the
+	 * press alone, under the sentence of a page with no folders. */
 	let {
 		library,
 		grants,
@@ -162,15 +162,13 @@
 </script>
 
 {#snippet press()}
-	<Button tone="secondary" icon="add" onclick={() => void openAdd()}>Add a folder</Button>
+	<Button tone={offer ? 'primary' : 'secondary'} icon="add" onclick={() => void openAdd()}>
+		{NAME}
+	</Button>
 {/snippet}
 
 {#if offer}
-	<div class="offer">
-		<p class="offer-name">{NAME}</p>
-		<p class="offer-said">{SAID}</p>
-		{@render press()}
-	</div>
+	{@render press()}
 {:else}
 	<LabelledRow id="library.add" label={NAME} help={SAID}>
 		{@render press()}
@@ -328,29 +326,6 @@
 {/snippet}
 
 <style>
-	/* The wall's act: one column, centred under the sentence above it, the way `Empty` stacks
-	   its own glyph and sentence. */
-	.offer {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-1);
-		text-align: center;
-	}
-
-	.offer-name {
-		margin: 0;
-		font: var(--text-label);
-		color: var(--sift-ink);
-	}
-
-	.offer-said {
-		margin: 0 0 var(--space-2);
-		max-inline-size: 46ch;
-		font: var(--text-body-sm);
-		color: var(--sift-ink-3);
-	}
-
 	/* One size, whatever is inside it: tall enough for the rule's step whole, where the window is. */
 	:global(.add-sheet) {
 		display: flex;

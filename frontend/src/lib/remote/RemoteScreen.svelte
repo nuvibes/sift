@@ -73,7 +73,8 @@
 		Problem,
 		SectionHeading,
 		Select,
-		Skeleton,
+		Loading,
+		RowSkeleton,
 		Slider,
 		Tooltip
 	} from '$lib/components/common';
@@ -265,7 +266,7 @@
 
 <div class="remote">
 	{#if !remoteList.read && remoteList.problem === null}
-		<Skeleton lines={3} />
+		<Loading><RowSkeleton lines={1} ends={['press']} /></Loading>
 	{:else if screen === null}
 		{#if remoteList.problem !== null}<Problem message={remoteList.problem} />{/if}
 		<!-- A browser holding its screens back is WHY there is nothing to control, so its sentence

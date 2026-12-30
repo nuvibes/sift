@@ -353,9 +353,13 @@ describe('the screen as a whole', () => {
 		serving([], []);
 		await open();
 
-		expect(host.textContent).toContain(
-			'No folders yet. Add a folder and Sift imports the photos and videos in it.'
+		const empty = host.querySelector('.empty');
+		expect(empty?.textContent).toContain('No folders yet');
+		expect(empty?.textContent).toContain(
+			'Add a folder and Sift imports the photos and videos in it.'
 		);
+		expect(empty?.querySelectorAll('button')).toHaveLength(1);
+		expect(host.textContent).not.toContain('Move finished files');
 	});
 
 	it("says the server's reason when the folders cannot be read", async () => {
