@@ -257,6 +257,11 @@
 	/* Who to offer as "maybe this is another name for them": only names close to what was typed. */
 	const candidates = $derived(term.trim() ? nearNames(people.items, term) : []);
 
+	/* The panel under an empty search is drawn only with a question in it. */
+	const askingAlias = $derived(
+		matches?.length === 0 && session.isAdmin && (aliasTarget !== null || candidates.length > 0)
+	);
+
 	/* Enter runs the search that has already run, never a different one. */
 	async function search(event: SubmitEvent) {
 		event.preventDefault();
@@ -544,7 +549,7 @@
 </EntityGrid>
 
 <!-- The prompt that grows the alias list, and the reason the search box is worth having. -->
-{#if matches !== null && matches.length === 0 && session.isAdmin && people.items.length > 0}
+{#if askingAlias}
 	<div class="prompt">
 		<Panel corner="md">
 			<div class="inside">
@@ -558,7 +563,7 @@
 						</Button>
 						<Button onclick={() => (aliasTarget = null)}>No</Button>
 					</div>
-				{:else if candidates.length > 0}
+				{:else}
 					<p class="hint">Is "{searched}" another name for someone already here?</p>
 					<ul class="candidates">
 						{#each candidates as person (person.id)}

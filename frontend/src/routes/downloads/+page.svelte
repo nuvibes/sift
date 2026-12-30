@@ -14,7 +14,8 @@
 		DataRows,
 		Empty,
 		NarrowBox,
-		Problem
+		Problem,
+		Skeleton
 	} from '$lib/components/common';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import Tabs from '$lib/components/common/Tabs.svelte';
@@ -620,7 +621,12 @@
 		</div>
 	{/if}
 
-	{#if queue.total === 0}
+	{#if !queue.loaded}
+		<!-- A read that failed is the Problem's to say. -->
+		{#if !queue.problem}
+			<div role="status" aria-busy="true" aria-label="Loading"><Skeleton lines={3} /></div>
+		{/if}
+	{:else if queue.total === 0}
 		<Empty scope="page" icon="download" title="Nothing downloading">
 			Paste a link, and Sift downloads the file and adds it to the Username that posted it.
 			{#if familiar.length > 0 && alsoWorks > 0}

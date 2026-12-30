@@ -176,6 +176,8 @@ function describe(error: unknown): string {
 export class DownloadQueue {
 	items = $state<DownloadItem[]>([]);
 	total = $state(0);
+	/** Whether the list has answered: until it has, an empty one says nothing. */
+	loaded = $state(false);
 	summary = $state<QueueSummary | null | undefined>(null);
 	/** Kept, not thrown: a read that fails leaves the last good list on screen and says why. */
 	problem = $state<string | null>(null);
@@ -316,6 +318,7 @@ export class DownloadQueue {
 			});
 			if (asked !== this.#asked) return;
 			this.items = page.downloads;
+			this.loaded = true;
 			this.total = page.total;
 			this.summary = page.summary;
 			this.matched = page.matched ?? page.total;

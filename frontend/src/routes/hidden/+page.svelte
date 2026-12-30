@@ -1,11 +1,11 @@
 <script lang="ts">
 	/* Hidden: everything the vault is concealing, and the only place to look at it as a set. */
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { WallWords, emptyWallSays, wordsIn } from '$lib/components/shell/wall-words';
-	import { Empty } from '$lib/components/common';
+	import { Empty, Problem } from '$lib/components/common';
 	import { HIDDEN_REACH } from '$lib/library/sharing-marks';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
@@ -15,6 +15,12 @@
 	/* Arriving here with no PIN asks for one immediately. */
 	$effect(() => {
 		if (vault.loaded && !vault.pinSet) vaultPrompt.ask();
+	});
+
+	/* Whether there is a PIN could not be read, so the page says that instead of loading for ever. */
+	let unread = $state(false);
+	onMount(() => {
+		if (!vault.loaded) vault.load().catch(() => (unread = true));
 	});
 
 	/* Constant, like Favorites and for the same reason: this screen IS the query. */
@@ -69,17 +75,23 @@
 		{#snippet header()}
 			<PageHeader title="Hidden" icon="visibility_off" />
 		{/snippet}
-		<Empty scope="page" icon="lock">
-			{#if vault.loaded && !vault.pinSet}
-				Hidden keeps files off your screens until you enter your PIN. Create a PIN to start hiding
-				files.
-			{:else}
-				Enter your PIN to view your hidden items.
-			{/if}
-			{#snippet action()}
-				<UnlockButton />
-			{/snippet}
-			{#snippet note()}{HIDDEN_REACH}{/snippet}
-		</Empty>
+		{#if vault.loaded}
+			<Empty scope="page" icon="lock">
+				{#if vault.pinSet}
+					Enter your PIN to view your hidden items.
+				{:else}
+					Hidden keeps files off your screens until you enter your PIN. Create a PIN to start hiding
+					files.
+				{/if}
+				{#snippet action()}
+					<UnlockButton />
+				{/snippet}
+				{#snippet note()}{HIDDEN_REACH}{/snippet}
+			</Empty>
+		{:else if unread}
+			<Problem message="Hidden couldn't be loaded. Reload the page to try again." />
+		{:else}
+			<Empty scope="page" busy>Loading Hidden</Empty>
+		{/if}
 	</PageFrame>
 {/if}

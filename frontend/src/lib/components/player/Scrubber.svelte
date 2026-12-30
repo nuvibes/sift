@@ -287,6 +287,16 @@
 		border-end-start-radius: 0;
 	}
 
+	/* A finger's reach on a phone, by a ring never drawn (`Pager`'s). */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.marker::after {
+			content: '';
+			position: absolute;
+			inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+			inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
+		}
+	}
+
 	.marker:focus-visible {
 		outline: none;
 		box-shadow: var(--focus-ring);

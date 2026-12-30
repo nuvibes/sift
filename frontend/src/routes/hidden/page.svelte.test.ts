@@ -1,6 +1,6 @@
 /* Hidden, for somebody with no PIN yet. */
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import Page from './+page.svelte';
@@ -18,6 +18,7 @@ afterEach(() => {
 	vaultPrompt.asking = false;
 	vault.loaded = false;
 	vault.pinSet = false;
+	vi.restoreAllMocks();
 });
 
 function render(): HTMLElement {
@@ -62,5 +63,37 @@ describe('Hidden while it is locked', () => {
 		expect(page.querySelector('.empty .glyph')).not.toBeNull();
 		expect(page.textContent).toContain('Enter your PIN to view your hidden items.');
 		expect(page.textContent).toContain(HIDDEN_REACH);
+	});
+});
+
+describe('Hidden before it is known whether there is a PIN', () => {
+	it('says it is loading and names no PIN, then says what is true', async () => {
+		let answer!: () => void;
+		vi.spyOn(vault, 'load').mockReturnValue(new Promise((yes) => (answer = yes)));
+
+		const page = render();
+		expect(page.textContent).not.toContain('PIN');
+		expect(page.querySelector('.empty[aria-busy="true"]')).not.toBeNull();
+		expect(page.querySelector('.empty button')).toBeNull();
+
+		vault.loaded = true;
+		answer();
+		await Promise.resolve();
+		flushSync();
+		expect(page.textContent).toContain('Create a PIN to start hiding');
+		expect(page.textContent).not.toContain('Enter your PIN to view');
+	});
+
+	it('says so when it could not be read, rather than loading for ever', async () => {
+		vi.spyOn(vault, 'load').mockRejectedValue(new Error('gone'));
+
+		const page = render();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(page.querySelector('[role="alert"]')?.textContent).toContain(
+				"Hidden couldn't be loaded."
+			);
+		});
+		expect(page.querySelector('[aria-busy="true"]')).toBeNull();
 	});
 });

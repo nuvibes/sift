@@ -5,6 +5,7 @@ import { flushSync, mount, unmount } from 'svelte';
 
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { api } from '$lib/api/client';
 import { session } from '$lib/shell/session.svelte';
 import Page from './+page.svelte';
 import { DownloadQueue } from './queue.svelte';
@@ -50,6 +51,52 @@ describe('a download moving', () => {
 		downloadChanges.changed();
 		flushSync();
 		expect(read).toHaveBeenCalledTimes(opened + 2);
+	});
+});
+
+describe('the list before it has answered', () => {
+	const NOTHING = 'Nothing downloading';
+	const waiting = () => host!.querySelector('[role="status"][aria-busy="true"]');
+
+	function open(): void {
+		host = document.createElement('div');
+		document.body.append(host);
+		mounted = mount(Page, { target: host });
+		flushSync();
+	}
+
+	it('is drawn as loading, and says nothing is downloading only once it answers empty', async () => {
+		let land!: (answer: unknown) => void;
+		const real = api.get.bind(api);
+		vi.spyOn(api, 'get').mockImplementation(((path: string, options?: never) =>
+			path === '/downloads'
+				? new Promise((yes) => (land = yes))
+				: real(path as never, options)) as never);
+		open();
+		expect(host!.textContent).not.toContain(NOTHING);
+		expect(waiting()).not.toBeNull();
+
+		land({ downloads: [], total: 0, matched: 0, counts: {}, summary: null });
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host!.textContent).toContain(NOTHING);
+		});
+		expect(waiting()).toBeNull();
+	});
+
+	it('says only what went wrong when it could not be read', async () => {
+		const real = api.get.bind(api);
+		vi.spyOn(api, 'get').mockImplementation(((path: string, options?: never) =>
+			path === '/downloads'
+				? Promise.reject(new Error('gone'))
+				: real(path as never, options)) as never);
+		open();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host!.querySelector('[role="alert"]')).not.toBeNull();
+		});
+		expect(host!.textContent).not.toContain(NOTHING);
+		expect(waiting()).toBeNull();
 	});
 });
 

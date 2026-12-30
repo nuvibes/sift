@@ -871,8 +871,9 @@
 		transition: var(--carry-glide, none);
 	}
 
-	/* The player's controls are a finger's width on a phone, like everything else on the screen. */
-	.swipe.fills :global(.player-bar button) {
+	/* The player's controls are a finger's width on a phone, like everything else on the screen; a loop
+	   mark keeps its size and reaches a finger's by its own ring. */
+	.swipe.fills :global(.player-bar button:not(.marker)) {
 		min-inline-size: var(--touch-target);
 		min-block-size: var(--touch-target);
 	}

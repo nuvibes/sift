@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* ONE FIRST PAGE on the People wall. */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Wall from './+page.svelte';
 import { PEOPLE_PER_PAGE, people } from '$lib/people/people.svelte';
 import { MEASURED, SHORT, wallHarness } from '$lib/design/testing-walls';
+import { session } from '$lib/shell/session.svelte';
 import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 
 /* The cold link names row 8 of the 17: the first request, at the unmeasured size, answers rows 8
@@ -19,7 +20,7 @@ vi.mock('$lib/api/client', () => ({
 	api: {
 		get: vi.fn(async (path: string, options?: { query?: Record<string, unknown> }) => {
 			const query = options?.query ?? {};
-			if (path !== '/people') return { items: [], total: 0, limit: 50, offset: 0 };
+			if (path !== '/people' || query.prefix) return { items: [], total: 0, limit: 50, offset: 0 };
 			server.asks.push(query);
 			if (server.held) return new Promise(() => {});
 			// The server resolves a row into its position in the scoped, ordered list.
@@ -139,5 +140,27 @@ describe('the People wall while its first page is coming', () => {
 		const host = await wall('/people');
 		expect(host.querySelector('.where'), 'no pager drawn').not.toBeNull();
 		expect(host.querySelector('.where')?.textContent?.trim()).toBe('');
+	});
+});
+
+describe('the People wall when a search finds nobody', () => {
+	afterEach(() => (session.viewer = undefined));
+
+	async function searchedFor(words: string) {
+		session.viewer = { id: 'u1', role: 'admin' } as typeof session.viewer;
+		server.whole = SHORT;
+		const host = await wall(`/people?q=${words}`);
+		await vi.waitFor(() => expect(host.textContent).toContain('No name here contains'));
+		return host;
+	}
+
+	it('draws no strip at its foot when no name is close', async () => {
+		const host = await searchedFor('zzqqnothing');
+		expect(host.querySelector('.prompt')).toBeNull();
+	});
+
+	it('asks whether it is another name when one is close', async () => {
+		const host = await searchedFor('Modle');
+		expect(host.querySelector('.prompt')?.textContent).toContain('another name for someone');
 	});
 });

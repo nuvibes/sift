@@ -38,6 +38,8 @@ import backButton from './BackButton.svelte?raw';
 import narrowBox from './NarrowBox.svelte?raw';
 import passwordInput from './PasswordInput.svelte?raw';
 import slider from './Slider.svelte?raw';
+import scrubber from '$lib/components/player/Scrubber.svelte?raw';
+import assetView from '$lib/components/AssetView.svelte?raw';
 import pickDialog from './PickDialog.svelte?raw';
 import ratingChoices from './RatingChoices.svelte?raw';
 import formCard from './FormCard.svelte?raw';
@@ -284,6 +286,7 @@ describe("a small press's reach at a phone width", () => {
 		['SectionHeading', sectionHeading, '.heading-link::after'],
 		['Tabs', tabs, '.tab::after'],
 		['Pager', pager, '.where::after'],
+		['a loop mark', scrubber, '.marker::after'],
 		['a link that is words', appCss, '.word-link::after']
 	];
 
@@ -301,6 +304,16 @@ describe("a small press's reach at a phone width", () => {
 			expect(rule).toContain(`inset-block: ${RING}`);
 		}
 		expect(rule).toContain(`inset-inline: ${RING}`);
+	});
+
+	it("leaves a loop mark its own size in the player's bar, where every other press is a finger's", () => {
+		expect(assetView).toMatch(
+			/:global\(\.player-bar button:not\(\.marker\)\) \{\s*min-inline-size: var\(--touch-target\);/
+		);
+		expect(assetView).not.toMatch(/\.player-bar button\)/);
+		expect(scrubber).toMatch(
+			/\n\t\.marker \{[^}]*inline-size: var\(--space-2\);\s*block-size: 18px;/
+		);
 	});
 
 	it('keeps the pager presses a finger each, at the one press height', () => {
