@@ -3,6 +3,7 @@ import type { BadgeState } from '$lib/components/common/Badge.svelte';
 import type { HistoryPiece } from '$lib/components/common/history';
 import { pieceOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { stepsLeft, subjectPiece, type Job } from './family';
+import { startsIn } from './labels';
 
 /* The words on a row of the queue. */
 
@@ -95,6 +96,11 @@ const LATER: Record<components['schemas']['LaterFor'], string> = {
 	settling: 'Waiting for changes',
 	put_off: 'Put off'
 };
+
+/** When a waiting row starts, where that is an hour that stays, or else what it waits for. */
+export function startsSaid(later: components['schemas']['Later'], now: number): string | null {
+	return later.why === 'schedule' ? startsIn(later.at, now) : later.said.replace(/\.$/, '');
+}
 
 /** The chip a row wears: its state, how a finished run ended, or what a queued one waits for. */
 export function chipOf(job: Job, state: Job['state']): { state: BadgeState; label?: string } {

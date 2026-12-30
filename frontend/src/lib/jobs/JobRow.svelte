@@ -5,14 +5,14 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { shownState, stepsLine, type Job } from './family';
-	import { canCancel, canRetry, startsIn } from './labels';
+	import { canCancel, canRetry } from './labels';
 	import { COPY } from './JobsScreen.search';
 	import UnlockField from '$lib/settings-ui/UnlockField.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { exactly, sayAgo } from '$lib/shell/when';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import type { Queue } from './queue.svelte';
-	import { chipOf, doingOf, doingPieces, fileOf, subjectOf, whyOf } from './row-words';
+	import { chipOf, doingOf, doingPieces, fileOf, startsSaid, subjectOf, whyOf } from './row-words';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import FileName from '$lib/components/organize/FileName.svelte';
 	import JobRow from './JobRow.svelte';
@@ -184,16 +184,11 @@
 {/snippet}
 <!-- EACH COLUMN HOLDS WHAT ITS HEAD SAYS. -->
 {#snippet startsAt()}
-	{#if job.later && job.later.why !== 'schedule'}
-		<!-- What it waits for, and no countdown: its moment moves while the library changes. -->
+	{#if job.later}
+		<!-- A moment that moves while the library changes is not counted down to: the row says what
+		     it waits for. The whole moment is on the hover. -->
 		<Tooltip label={exactly(job.later.at)}>
-			<span class="scheduled">{job.later.said.replace(/\.$/, '')}</span>
-		</Tooltip>
-	{:else if startsIn(job.run_after, now)}
-		<!-- The moment it starts on the hover: a live list says how far away, and the whole
-		     moment is one gesture off (`$lib/shell/when`). -->
-		<Tooltip label={exactly(job.run_after ?? 0)}>
-			<span class="scheduled">{startsIn(job.run_after, now)}</span>
+			<span class="scheduled">{startsSaid(job.later, now)}</span>
 		</Tooltip>
 	{/if}
 {/snippet}

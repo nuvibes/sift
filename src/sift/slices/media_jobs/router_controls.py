@@ -107,9 +107,9 @@ def held_views(views: list[JobView], jobs: Sequence[Job], pool: WorkerPool | Non
         )
         if held and one.steps is not None and one.steps.state is JobState.QUEUED:
             steps = one.steps.model_copy(update={"state": JobState.PAUSED})
-            one = one.model_copy(update={"steps": steps})
+            one = one.model_copy(update={"steps": steps, "later": None})
         elif held and one.steps is None and one.state is JobState.QUEUED:
-            one = one.model_copy(update={"state": JobState.PAUSED, "position": None})
+            one = one.model_copy(update={"state": JobState.PAUSED, "position": None, "later": None})
         shown.append(one)
     return shown
 

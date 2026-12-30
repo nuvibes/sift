@@ -254,6 +254,12 @@ describe('how a run ended, and what a waiting one waits for', () => {
 		]);
 	});
 
+	it('gives a canceled run no start, whatever hour it had', () => {
+		draw(job('one', { state: 'canceled', run_after: 1_700_000_100 + 6 * 3600 }));
+		expect(chip()).toBe('Canceled');
+		expect(host.querySelector('.scheduled')).toBeNull();
+	});
+
 	it('says what a run put off waits for, with no countdown to a moment that moves', () => {
 		const said = 'Waiting for changes to the library to finish.';
 		const at = 1_700_000_160;

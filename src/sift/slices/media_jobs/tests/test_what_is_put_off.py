@@ -88,6 +88,10 @@ def test_the_page_says_when_scheduled_and_put_off_work_starts_and_why(
     assert rows["dedup_scan"] == duplicates["later"]
     assert rows["stash_box_scan"]["said"] == "Waiting for the stash-box."
 
+    assert client.post("/api/jobs/pause", json={}).is_success
+    paused = client.get("/api/jobs", params={"type": "backup_run"}).json()["jobs"]
+    assert [(one["state"], one["later"]) for one in paused] == [("paused", None)]
+
 
 class _Queue:
     async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
