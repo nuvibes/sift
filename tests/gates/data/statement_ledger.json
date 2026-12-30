@@ -468,27 +468,6 @@
    },
    "why": "rebuilding the search index and scanning a folder: a page or a row at a time"
   },
-  "delete:backlog_counts#053e288e": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 0
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
-  },
-  "delete:backlog_files#1b678fc3": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 0
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
-  },
-  "delete:backlog_terms#5c260a2c": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 0
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
-  },
   "delete:dedup_blocks#ebfda712@pass": {
    "stage": "db.write",
    "steps": {
@@ -2147,14 +2126,6 @@
     "80000": 0
    }
   },
-  "select:acl_grants#1bb0f8ad": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 1043136,
-    "80000": 1204096
-   },
-   "why": "who may see each copy the automatic pass could take, before it is counted: a million steps for three files stored twice: a debt, not a decision"
-  },
   "select:acl_grants#5fbb1707": {
    "stage": "db.read",
    "steps": {
@@ -2625,34 +2596,6 @@
     "20000": 0,
     "80000": 0
    }
-  },
-  "select:asset_stash_box_matches#9820a0a7": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 16000,
-    "80000": 63392
-   },
-   "scans": [
-    "asset_usernames",
-    "assets",
-    "folders"
-   ],
-   "why": "first asked by admin GET /api/workbench: before, the walk did not; it grows with the library: a debt, not a decision",
-   "per": "library"
-  },
-  "select:asset_stash_box_matches#cb2b7dc5": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 11072,
-    "80000": 44064
-   },
-   "scans": [
-    "asset_usernames",
-    "assets",
-    "folders"
-   ],
-   "why": "first asked by admin GET /api/workbench: before, the walk did not; it grows with the library: a debt, not a decision",
-   "per": "library"
   },
   "select:asset_stash_box_matches#cc67c50b": {
    "stage": "db.read",
@@ -5036,6 +4979,14 @@
     "80000": 16
    }
   },
+  "select:pragma_table_info#5e8c1075": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "whether the library has a table, asked of the schema the connection holds"
+  },
   "select:pragma_table_info#6672bb7b": {
    "stage": "db.write",
    "steps": {
@@ -5205,6 +5156,14 @@
    },
    "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
+  "select:selections#0a387f79": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "what a new selection takes the place of: one a wall, and the newest few of all"
+  },
   "select:selections#49c7f75c": {
    "stage": "db.read",
    "steps": {
@@ -5236,6 +5195,14 @@
     "80000": 16
    },
    "why": "a tag put on a whole selection, a page of files at a time and listing a large selection: a page or a row at a time"
+  },
+  "select:selections#ede71193@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "the selections past their time, with the task each was given to"
   },
   "select:semantic_counts#236f36fa": {
    "stage": "db.read",
@@ -7093,13 +7060,6 @@
    },
    "why": "reading files' kinds again: a page or a row at a time"
   },
-  "update:backlog_files#bfb14810": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 16
-   },
-   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
-  },
   "update:backlog_terms#db96fd1a": {
    "stage": "db.write",
    "steps": {
@@ -7553,22 +7513,6 @@
    },
    "why": "first asked by DELETE /api/selections/{id}: before, the walk did not"
   },
-  "update:selections#388c19ac": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 96,
-    "80000": 96
-   },
-   "why": "first asked by POST /api/selections: before, the walk did not"
-  },
-  "update:selections#38bc5395@pass": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 48,
-    "80000": 48
-   },
-   "why": "letting old selections go: a page or a row at a time"
-  },
   "update:selections#862129b0": {
    "stage": "db.write",
    "steps": {
@@ -7576,6 +7520,14 @@
     "80000": 32
    },
    "why": "first asked by POST /api/assets/tags a selection: before, the walk did not"
+  },
+  "update:selections#a6349d93@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "the selections past their time, let go by name"
   },
   "update:sessions#668493db": {
    "stage": "db.write",
@@ -7784,6 +7736,29 @@
    "why": "a guest's files of one folder, read through that guest's own grants, which the synthetic library grows with its size",
    "per": "viewer"
   },
+  "with:asset_locations#8b4c77b3": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 68016,
+    "80000": 179888
+   },
+   "why": "who may see each copy the automatic pass could take, worked out once a folder: by the folders of the copies on a page: a debt, not a decision",
+   "per": "library"
+  },
+  "with:asset_stash_box_matches#3ad6d9e8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 20224,
+    "80000": 79616
+   },
+   "scans": [
+    "asset_usernames",
+    "assets",
+    "folders"
+   ],
+   "why": "a page of the stash-box matches to review and their total, in one read: by the matches waiting: a debt, not a decision",
+   "per": "library"
+  },
   "with:downloads#0460ad15": {
    "stage": "db.read",
    "steps": {
@@ -7938,6 +7913,14 @@
     "80000": 14528
    },
    "why": "The same read as with:json_each#3fbdd82e on the record (14,448 and 14,448 steps there, 14,528 and 14,528 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the Sites wall by largest"
+  },
+  "with:json_each#17fad0d4": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2976,
+    "80000": 2976
+   },
+   "why": "which Sites on a page of stash-box suggestions this user may be shown, by id"
   },
   "with:json_each#1c5260be": {
    "stage": "db.read",
@@ -8209,8 +8192,8 @@
   "with:json_each#566836d3": {
    "stage": "db.read",
    "steps": {
-    "20000": 5536,
-    "80000": 5584
+    "20000": 944,
+    "80000": 944
    },
    "why": "the names on a page, with the stash-box links of each now that the made library has some"
   },
@@ -8345,6 +8328,15 @@
     "20000": 384672
    },
    "why": "a guest's filter counts under a search start from the files the guest is shown; the walk is chosen by how many those are, so this text is the smaller library's",
+   "per": "library"
+  },
+  "with:json_each#6c426765": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2336,
+    "80000": 8608
+   },
+   "why": "which people a stash-box list may name to this user, by id: by the people waiting in it: a debt, not a decision",
    "per": "library"
   },
   "with:json_each#6c6f9415": {
@@ -8518,10 +8510,11 @@
   "with:json_each#93a95706": {
    "stage": "db.read",
    "steps": {
-    "20000": 144,
-    "80000": 144
+    "20000": 3040,
+    "80000": 9888
    },
-   "why": "the hidden page driven by the concealed files' own index: priced by the page"
+   "why": "the hidden page, driven by the concealed files' own index: a selection made with Hidden unlocked reads every file its user has hidden: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#96f7ad78": {
    "stage": "db.read",
@@ -8547,8 +8540,8 @@
   "with:json_each#9da99bd8": {
    "stage": "db.read",
    "steps": {
-    "20000": 6640,
-    "80000": 6640
+    "20000": 2688,
+    "80000": 2688
    },
    "why": "the names a search shows, with the stash-box links of each now that the made library has some"
   },
@@ -8742,6 +8735,14 @@
    ],
    "why": "the Photo Sets wall of one tag: a Photo Set being deleted is left out; the sets holding the tag's files, as its earlier name was",
    "per": "library"
+  },
+  "with:json_each#c25022e0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1216,
+    "80000": 1232
+   },
+   "why": "which tags on a page of stash-box suggestions this user may be shown, by id"
   },
   "with:json_each#c27d15ef": {
    "stage": "db.read",
@@ -9010,13 +9011,13 @@
    },
    "why": "new to the record, or written again since: asked by admin GET /api/ledger"
   },
-  "with:sites#32be2066": {
+  "with:sites#b238aac2": {
    "stage": "db.read",
    "steps": {
-    "20000": 310192,
-    "80000": 1170896
+    "20000": 137200,
+    "80000": 255056
    },
-   "why": "the counts on a page of cards, with the Loops of each now that the made library has some: a debt, not a decision",
+   "why": "the pairs on a page of Site cards, their usernames and labels included: by the pairs under those Sites: a debt, not a decision",
    "per": "library"
   },
   "with:viewer_entity_counts#034c9667": {
