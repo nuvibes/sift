@@ -20,7 +20,11 @@ from sift.kernel.db_judged import statement_name
 from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
 from sift.slices.auth.service import _TOUCH_SESSION
 from sift.testing import statement_ledger as ledger
-from sift.testing import statement_plans, statement_steps
+from sift.testing import (
+    statement_passes,
+    statement_plans,
+    statement_steps,
+)
 from sift.testing.fixture_library import fixture_library, questions
 
 SMALL, LARGE = ledger.SIZES
@@ -389,3 +393,25 @@ async def _newest_page(tmp_path: Path, lib: object) -> StatementRun:
         return heard[-1]
     finally:
         await database.close()
+
+
+def test_a_walk_runs_every_pass_whole_and_prices_it_apart(walked: ledger.Walk) -> None:
+    """A job nobody ran is a job nobody priced; `run` refuses one that does not end done."""
+    ran = {during for one in walked.seen.values() for during in one.requests}
+    kinds = {kind for kind, _ in statement_passes.passes(walked.library, "")}
+    assert {f"pass {kind}" for kind in kinds} <= ran
+    for name, one in walked.seen.items():
+        assert {during.startswith("pass ") for during in one.requests} == {
+            name.endswith(ledger.IN_A_PASS)
+        }
+
+
+def test_a_pass_does_not_raise_what_a_screen_may_cost() -> None:
+    def ran(steps: int) -> StatementRun:
+        return StatementRun("db.read", "select:t#1", steps, "SELECT 1", ())
+
+    seen = ledger._tallied([("admin GET /api/t", ran(16)), ("pass scan", ran(9_000))])
+    assert {name: one.steps for name, one in seen.items()} == {
+        "select:t#1": 16,
+        "select:t#1@pass": 9_000,
+    }

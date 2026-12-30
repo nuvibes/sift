@@ -126,7 +126,7 @@ def test_a_write_that_walks_a_library_sized_table_is_priced_or_known(
 ) -> None:
     writes, tables = _writes()
     assert len(writes) > 1_000, "the source no longer holds its writes where this looks"
-    priced = {name for record in ledger.read_record().values() for name in record}
+    priced = ledger.priced()
     for one in tables:
         table_for(library, one)
     walking = {

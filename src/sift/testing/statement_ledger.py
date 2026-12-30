@@ -3,7 +3,7 @@
 
 The synthetic library is built at two sizes and the real application is booted over each. Every
 screen's reads on open and every press on a handful of files are asked as the admin and as a
-guest, with the budget hearing every statement (`StatementBudget.heard`), so each one comes back
+guest, and the main passes run after them (`statement_passes`), with the budget hearing every statement (`StatementBudget.heard`), so each one comes back
 with SQLite's own count of its work: the same on any machine and under any load, the queue's
 claim included once it reads over a made queue (`_a_made_queue`). The record
 (`tests/gates/data/statement_ledger.json`) keeps, per SQLite version, each statement's steps at
@@ -19,7 +19,7 @@ import sqlite3
 import tempfile
 import time
 from collections.abc import Awaitable, Callable, Iterator, MutableMapping
-from contextlib import AsyncExitStack, contextmanager
+from contextlib import AbstractContextManager, AsyncExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -42,7 +42,7 @@ from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.auth.tuning import SESSION_TOUCH_INTERVAL_SECONDS
 from sift.slices.messages.jobs import ASKING_TASK
-from sift.testing import statement_steps
+from sift.testing import statement_passes, statement_steps
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
 from sift.testing.fixture_library import FixtureLibrary, fixture_library, questions
@@ -549,7 +549,8 @@ def walk(
     files: int, seed: int = SEED, directory: Path | None = None, viewer_rows: float = 1.0
 ) -> Walk:
     """Build the library, boot the application over it, ask every request of the walk, and plan
-    each statement it ran with the values it bound. `viewer_rows` (`fixture_library`)."""
+    each statement it ran with the values it bound. `viewer_rows` (`fixture_library`): the walk
+    that raises them prices what a viewer asks, so it runs no pass."""
     with tempfile.TemporaryDirectory(prefix="sift-ledger-", ignore_cleanup_errors=True) as scratch:
         where = directory or Path(scratch)
         db_path = where / "data" / DATABASE_FILENAME
@@ -577,27 +578,47 @@ def walk(
                 who = _sign_in(db_path, lib)
                 client.portal.call(_seen_an_interval_ago, app)
                 give_pin(db_path, lib.admin)
-                statuses: dict[str, int] = {}
-                for ask in screens(lib, names):
-                    cookie, csrf = who[ask.who]
-                    headers = {
-                        _LABEL_HEADER: f"{ask.who} {ask.label}",
-                        "cookie": f"{SESSION_COOKIE_NAME}={cookie}",
-                        CSRF_HEADER_NAME: csrf,
-                    }
-                    answer = client.request(ask.method, ask.path, json=ask.body, headers=headers)
-                    statuses[f"{ask.who} {ask.label}"] = answer.status_code
-                    client.portal.call(_behind_done)
+                statuses = _answered(client, who, screens(lib, names))
                 client.portal.call(statement_steps.a_weighed_run, app, _asked_for)
                 client.portal.call(
                     statement_steps.what_no_ask_reaches, app, lib, where / "data", _asked_for
                 )
-            asyncio.run(_ask_the_probe(where, lib))
+                # Before the passes, which leave the library changed.
+                asyncio.run(_ask_the_probe(where, lib))
+                if viewer_rows == 1.0:
+                    statement_passes.faces_can_run(app, patch)
+                    client.portal.call(
+                        statement_passes.run, app, lib, where / "library", _in_a_pass
+                    )
+                client.portal.call(_behind_done)
         seen = _tallied(heard.by_request)
         planned = walked_by(db_path, [(one.sql, one.params) for one in seen.values()])
         for one, tables in zip(seen.values(), planned, strict=True):
             one.scans = tables
         return Walk(seen, statuses, lib)
+
+
+def _answer(client: TestClient, who: dict[str, tuple[str, str]], ask: Ask) -> Any:
+    cookie, csrf = who[ask.who]
+    headers = {
+        _LABEL_HEADER: f"{ask.who} {ask.label}",
+        "cookie": f"{SESSION_COOKIE_NAME}={cookie}",
+        CSRF_HEADER_NAME: csrf,
+    }
+    return client.request(ask.method, ask.path, json=ask.body, headers=headers)
+
+
+def _answered(
+    client: TestClient, who: dict[str, tuple[str, str]], asks: list[Ask]
+) -> dict[str, int]:
+    """Ask each in turn, the work it leaves behind finished before the next, and say how each was
+    answered."""
+    assert client.portal is not None
+    statuses = {}
+    for ask in asks:
+        statuses[f"{ask.who} {ask.label}"] = _answer(client, who, ask).status_code
+        client.portal.call(_behind_done)
+    return statuses
 
 
 #: The work started behind `boot.ready` (`wiring.lifespan`): the statistics refresh, the catch-up.
@@ -660,6 +681,16 @@ def _asked_for(label: str) -> Iterator[None]:
         _DURING.reset(token)
 
 
+#: What a pass runs is priced apart, under the statement's name and this: a pass hands a statement
+#: far more rows than a screen does, and one price for both would let the screen's rise unseen.
+IN_A_PASS = "@pass"
+_A_PASS = "pass "
+
+
+def _in_a_pass(kind: str) -> AbstractContextManager[None]:
+    return _asked_for(_A_PASS + kind)
+
+
 async def _ask_the_probe(where: Path, lib: FixtureLibrary) -> None:
     """The scale probe's questions, each once, so its size holding is judged in steps here."""
     database = Database(lib.path, readers=1)
@@ -701,11 +732,12 @@ def _tallied(runs: list[tuple[str, StatementRun]]) -> dict[str, Seen]:
     seen: dict[str, Seen] = {}
     per_request: dict[tuple[str, str], int] = {}
     for during, run in runs:
-        one = seen.setdefault(run.name, Seen(stage=run.stage))
+        name = run.name + IN_A_PASS if during.startswith(_A_PASS) else run.name
+        one = seen.setdefault(name, Seen(stage=run.stage))
         one.requests.add(during)
         if run.steps >= one.steps:
             one.steps, one.sql, one.params = run.steps, run.sql, run.params
-        key = (during, run.name)
+        key = (during, name)
         per_request[key] = per_request.get(key, 0) + 1
         one.count = max(one.count, per_request[key])
     return seen
@@ -723,6 +755,11 @@ def read_record(path: Path = RECORD) -> dict[str, Any]:
         return {}
     loaded: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     return loaded
+
+
+def priced() -> set[str]:
+    """Every statement some walk ran, on a request or in a pass, for any version of SQLite."""
+    return {name.removesuffix(IN_A_PASS) for block in read_record().values() for name in block}
 
 
 def write_record(record: dict[str, Any], path: Path = RECORD) -> None:
