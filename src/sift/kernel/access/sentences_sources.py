@@ -263,6 +263,11 @@ def hidden_here(file: Piece) -> Line:
     return said("You hid ", file)
 
 
+def kept_hidden(file: Piece) -> Line:
+    """Nobody hid the file: it left a folder that hid it, and the hide was given to the file."""
+    return said("Sift kept ", file, " hidden when it left a hidden folder")
+
+
 def kept_mine(
     by: str | None,
     thing: Piece,

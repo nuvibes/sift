@@ -147,7 +147,7 @@ from sift.kernel.access.history_line import (
     ordered,
     piece_of,
 )
-from sift.kernel.access.history_passes import _unread_sources
+from sift.kernel.access.history_passes import _unread_sources, carried_at, given
 from sift.kernel.access.history_reads import _TABLES, _seconds
 from sift.kernel.access.history_receipts import (
     _decision_events,
@@ -768,8 +768,22 @@ async def _share_events(pane: _Pane) -> list[Event]:
     if viewer.is_admin:
         granted = list(await database.fetch_all(_GRANTS, {"file": asset_id}))
         makers = await share_makers(database, viewer, "asset", asset_id, granted)
+        carried = await carried_at(database, asset_id, "restricted")
         for row, (maker, maker_name) in zip(granted, makers, strict=True):
             shared = str(row["effect"]) == "share"
+            mine = None if row["to_group"] else carried.get(str(row["user_id"]))
+            if not shared and given(mine, row["created_at"]):
+                # Given to the file as it left a folder kept from the guest: nobody's act.
+                events.append(
+                    Event(
+                        at=int(row["created_at"]),
+                        actor=Actor.SIFT,
+                        actor_name=SIFT,
+                        kind="shared",
+                        pieces=say.kept_private(granted_to(row), pane.file),
+                    )
+                )
+                continue
             events.append(
                 Event(
                     at=int(row["created_at"]),

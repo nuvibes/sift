@@ -525,6 +525,22 @@ async def _faces_off_events(database: Database, file: Piece, here: set[str]) -> 
     return events
 
 
+_CARRIED = point_read(
+    "history.carried", "SELECT user_id, at FROM held_carried WHERE asset_id = ? AND held = ?"
+)
+
+
+async def carried_at(database: Database, file: str, held: str) -> dict[str, int]:
+    """Whom a hide or a restrict of this file was given for as it left a folder, and when."""
+    rows = await database.fetch_all(_CARRIED, (file, held))
+    return {str(row["user_id"]): int(row["at"]) for row in rows}
+
+
+def given(carried: int | None, written: object) -> bool:
+    """Whether the row written at `written` is the one that was carried: the two are one write."""
+    return carried is not None and written is not None and abs(int(str(written)) - carried) <= 2
+
+
 async def _hidden_events(
     database: Database, viewer: Viewer, file: Piece, hides_recorded: bool
 ) -> list[Event]:
@@ -534,8 +550,23 @@ async def _hidden_events(
     # cleared when it is shown again, so it can date an act that is over. The ledger records the
     # hiding AND the showing again, each with its own moment, so this line is drawn only for a
     # concealment the ledger never saw.
+    rows = await database.fetch_all(_HIDDEN, (file.id, viewer.id))
+    carried = await carried_at(database, file.id or "", "hidden")
+    for row in rows:
+        # Given to the file as it left a folder that hid it: nobody's act, whatever the ledger holds.
+        if int(row["hidden"]) and given(carried.get(viewer.id), row["hidden_at"]):
+            events.append(
+                Event(
+                    at=int(row["hidden_at"]),
+                    actor=Actor.SIFT,
+                    actor_name=SIFT,
+                    kind="hidden",
+                    pieces=say.kept_hidden(file),
+                )
+            )
+            return events
     if not hides_recorded:
-        for row in await database.fetch_all(_HIDDEN, (file.id, viewer.id)):
+        for row in rows:
             if int(row["hidden"]) and row["hidden_at"] is not None:
                 events.append(
                     Event(

@@ -451,6 +451,18 @@ def copied_into(by: str | None, operation: object, file: Piece, made: Piece) -> 
     )
 
 
+def kept_private(guest: Part, what: Part) -> Line:
+    """Nobody restricted the file: it left a folder that was, and the restrict
+    was given to the file."""
+    return said(
+        "Sift kept ",
+        what,
+        " private from guest ",
+        guest,
+        " when it left a folder kept private from them",
+    )
+
+
 def shared_with(
     by: str | None, guest: Part, what: Part, *, share: bool = True, group: bool = False
 ) -> Line:
