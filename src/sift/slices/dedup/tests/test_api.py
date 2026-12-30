@@ -24,6 +24,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from sift.kernel.access import Role, Viewer
 from sift.kernel.access.catalog import MADE_BY_A_PERSON, attribute_assets_on, create_person_on
 from sift.kernel.config import get_settings
 from sift.kernel.content.duplicates import DuplicateReads
@@ -32,6 +33,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.ids import new_id
 from sift.kernel.settings_registry import get_registered
 from sift.main import create_app
+from sift.slices.auth import current_viewer
 from sift.slices.dedup import MAX_DURATION_GAP_KEY
 from sift.slices.dedup.service import DedupService, NotAllowed
 from sift.testing.auth import establish_session, hide_for_caller
@@ -1139,6 +1141,53 @@ def test_a_vaulted_redundancy_is_absent_from_reclaim_while_the_vault_is_shut(
     assert body["concealed"] == 1
     assert body["total"] == 1
     assert body["total_reclaimable_bytes"] > 0
+
+
+def _open_hidden(client: TestClient, user_id: str) -> None:
+    client.app.dependency_overrides[current_viewer] = lambda: Viewer(  # type: ignore[attr-defined]
+        id=user_id, role=Role.ADMIN, show_hidden=True
+    )
+
+
+def test_a_file_in_hidden_has_its_row_of_copies_once_hidden_is_unlocked(
+    client: TestClient,
+) -> None:
+    asset_id = seed_exact_duplicate(client)
+    admin = sign_in(client, "admin")
+    hide_for_caller(client, "asset", asset_id)
+    _open_hidden(client, admin)
+
+    body = client.get("/api/reclaim").json()
+
+    (row,) = body["assets"]
+    assert row["asset_id"] == asset_id and len(row["copies"]) == 2
+    assert all(copy["path"] for copy in row["copies"])
+    assert body["concealed"] == 0
+
+
+def test_a_group_with_a_file_in_hidden_is_drawn_and_settled_once_hidden_is_unlocked(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """The near duplicates follow the same rule: named and settled as any other group is."""
+    first, second = seed_near_duplicate(client)
+    on_disk = put_on_disk(client, tmp_path)
+    admin = sign_in(client, "admin")
+    scan(client)
+    hide_for_caller(client, "asset", first)
+    _open_hidden(client, admin)
+
+    body = client.get("/api/dedup/groups").json()
+    (group,) = body["groups"]
+    assert body["concealed"] == 0
+    assert not any(one["concealed"] for one in group["files"])
+    assert all(one["original_filename"] and one["size_bytes"] for one in group["files"])
+
+    done = client.post(
+        "/api/dedup/groups/confirm",
+        json={"groups": [{"ids": [first, second], "keep": first}]},
+    ).json()
+    assert (done["removed"], done["unknown"]) == (1, 0)
+    assert on_disk() == {"first", "third", "fourth"}
 
 
 def test_a_vaulted_redundancy_is_absent_from_reclaim_where_hidden_leaves_a_locked_tile(

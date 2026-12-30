@@ -11,7 +11,7 @@ from typing import Annotated, Any, Protocol, cast
 from fastapi import APIRouter, Depends, Query, Request
 
 from sift.kernel import wiring
-from sift.kernel.access import Viewer
+from sift.kernel.access import AssetView, Viewer
 from sift.kernel.settings_registry import get_registered
 from sift.kernel.wiring import Part, part_of
 from sift.slices.auth import csrf_protect, require_admin
@@ -42,6 +42,12 @@ class SettingsWriter(Protocol):
     async def get_app(self, key: str) -> Any: ...
 
     async def apply(self, viewer: Viewer, updates: dict[str, Any]) -> None: ...
+
+
+def locked(view: AssetView, viewer: Viewer) -> bool:
+    """Whether a file in this viewer's Hidden is to be kept off these pages: not once they have
+    unlocked it, as on every wall. `concealed` alone says only that it is in there."""
+    return view.concealed and not viewer.show_hidden
 
 
 def _copies(request: Request) -> ExtraCopies:
@@ -106,7 +112,7 @@ async def extra_copies_now(
                 path=said.of(one.root_id, one.rel_path, one.archive_rel_path),
             )
             for one in left
-            if one.asset_id in views and not views[one.asset_id].concealed
+            if one.asset_id in views and not locked(views[one.asset_id], admin)
         ],
         left_total=total,
     )

@@ -19,7 +19,7 @@ from sift.kernel.seams import SettingsSeam
 from sift.kernel.settings_registry import get_registered
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.dedup.copies_router import copies_router
+from sift.slices.dedup.copies_router import copies_router, locked
 from sift.slices.dedup.grouping import Group
 from sift.slices.dedup.models import (
     CarryResult,
@@ -105,21 +105,22 @@ async def _facts_of(
             if place is not None
             else None
         )
+        shut = locked(view, admin)
         found[asset_id] = FileView(
             id=asset_id,
             media_type=asset.media_type,
-            concealed=view.concealed,
-            # Nothing about a concealed file is printed: not its name and not where it sits.
-            original_filename=None if view.concealed else names.get(("asset", asset_id)),
-            where=None if view.concealed else where,
-            copies=1 if view.concealed or place is None else place.copies,
-            size_bytes=None if view.concealed else asset.size_bytes,
-            width=None if view.concealed else asset.width,
-            height=None if view.concealed else asset.height,
-            duration_ms=None if view.concealed else asset.duration_ms,
-            container=None if view.concealed else asset.container,
-            added_at=None if view.concealed else asset.added_at,
-            art=None if view.concealed else view.art_version,
+            concealed=shut,
+            # Nothing about a file in a locked Hidden is printed: not its name and not where it sits.
+            original_filename=None if shut else names.get(("asset", asset_id)),
+            where=None if shut else where,
+            copies=1 if shut or place is None else place.copies,
+            size_bytes=None if shut else asset.size_bytes,
+            width=None if shut else asset.width,
+            height=None if shut else asset.height,
+            duration_ms=None if shut else asset.duration_ms,
+            container=None if shut else asset.container,
+            added_at=None if shut else asset.added_at,
+            art=None if shut else view.art_version,
         )
     return found
 
@@ -289,7 +290,7 @@ async def _acting_on(
     access = wiring.access(request)
     wanted = sorted({one for group, _ in matched for one in group.ids})
     views = await access.assets_of(admin, wanted)
-    allowed = {one for one, view in views.items() if not view.concealed}
+    allowed = {one for one, view in views.items() if not locked(view, admin)}
     kept = [pair for pair in matched if all(one in allowed for one in pair[0].ids)]
     return kept, len(asked.groups) - len(kept)
 
@@ -389,7 +390,9 @@ async def reclaim_space(
     rows = await access.assets_of(admin, [entry.asset_id for entry in entries])
     # A locked tile is dropped too: every row prints its copies' paths.
     shown = [
-        entry for entry in entries if entry.asset_id in rows and not rows[entry.asset_id].concealed
+        entry
+        for entry in entries
+        if entry.asset_id in rows and not locked(rows[entry.asset_id], admin)
     ]
     # The whole path: two copies usually differ only by library folder.
     said = await wiring.whereabouts(request, admin)
@@ -472,7 +475,7 @@ async def _offers_for(request: Request, admin: Viewer, settings: SettingsSeam) -
     access = wiring.access(request)
     wanted = sorted({one for offer in offers for one in offer.ids})
     views = await access.assets_of(admin, wanted)
-    allowed = {one for one, view in views.items() if not view.concealed}
+    allowed = {one for one, view in views.items() if not locked(view, admin)}
     return [offer for offer in offers if all(one in allowed for one in offer.ids)]
 
 
