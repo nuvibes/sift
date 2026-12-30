@@ -1,16 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The record of what a test run reaches past this machine. No test here reaches past it."""
+"""A test that reaches past this machine is refused and fails. No test here reaches past it."""
 
 from __future__ import annotations
 
 import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from sift.testing.leaving_the_machine import FOLDER, Record, leaves
+from sift.testing.leaving_the_machine import FOLDER, Door, LeftTheMachine, Record, leaves
 
 pytestmark = pytest.mark.unit
 
@@ -47,15 +48,16 @@ def _lines(record: Record) -> list[list[str]]:
     return [one.split("\t") for one in record.path.read_text(encoding="utf-8").splitlines()]
 
 
-def test_each_way_out_is_written_down_once_with_its_test(tmp_path: Path) -> None:
+def test_each_way_out_is_refused_and_written_down_once_with_its_test(tmp_path: Path) -> None:
     record = Record(tmp_path / "record")
+    door = Door(record)
     for _ in range(2):
-        record.heard("socket.getaddrinfo", ("example.com", 443, 0, 0, 0))
-        record.heard("socket.connect", (None, (NOBODY, 443)))
-        record.heard(
-            "subprocess.Popen", ("/bin/curl", ["curl", "https://example.com/a"], None, None)
-        )
-        record.heard("subprocess.Popen", (None, "tool http://example.com:80/b", None, None))
+        with pytest.raises(LeftTheMachine, match=r"lookup example\.com"):
+            door.heard("socket.getaddrinfo", (b"example.com", 443, 0, 0, 0))
+        with pytest.raises(LeftTheMachine, match="connection"):
+            door.heard("socket.connect", (None, (NOBODY, 443)))
+        door.heard("subprocess.Popen", ("/bin/curl", ["curl", "https://example.com/a"], None, None))
+        door.heard("subprocess.Popen", (None, "tool http://example.com:80/b", None, None))
 
     said = _lines(record)
 
@@ -67,38 +69,48 @@ def test_each_way_out_is_written_down_once_with_its_test(tmp_path: Path) -> None
     ]
     assert {one[0] for one in said} == {
         "src/sift/testing/tests/test_leaving_the_machine.py"
-        "::test_each_way_out_is_written_down_once_with_its_test"
+        "::test_each_way_out_is_refused_and_written_down_once_with_its_test"
     }
+    assert door.ended() == [f"connection {NOBODY}:443", "lookup example.com"]
+    assert door.ended() == [], "one test's reach is not the next one's"
 
 
-def test_what_stays_on_the_machine_is_not_written_down(tmp_path: Path) -> None:
+def test_what_stays_on_the_machine_is_let_by(tmp_path: Path) -> None:
     record = Record(tmp_path / "record")
-    record.heard("socket.getaddrinfo", ("localhost", 80, 0, 0, 0))
-    record.heard("socket.connect", (None, ("127.0.0.1", 80)))
-    record.heard("socket.connect", (None, "/run/a.sock"))
-    record.heard("subprocess.Popen", ("git", ["git", b"status"], None, None))
-    record.heard("subprocess.Popen", ("tool", Path("tool"), None, None))
-    record.heard("open", ("a", "r", 0))
+    door = Door(record)
+    door.heard("socket.getaddrinfo", ("localhost", 80, 0, 0, 0))
+    door.heard("socket.getaddrinfo", (NOBODY, 80, 0, 0, 0))
+    door.heard("socket.connect", (None, ("127.0.0.1", 80)))
+    door.heard("socket.connect", (None, "/run/a.sock"))
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as asking:
+        door.heard("socket.connect", (asking, (NOBODY, 9)))
+    door.heard("subprocess.Popen", ("git", ["git", b"status"], None, None))
+    door.heard("subprocess.Popen", ("tool", Path("tool"), None, None))
+    door.heard("open", ("a", "r", 0))
 
     assert _lines(record) == []
+    assert door.ended() == []
 
 
-#: Tests of a run of their own. Each way out is announced or called as a connection would, with
-#: nothing behind it, so nothing is sent.
+#: Tests of a run of their own. Each is refused before anything is sent.
 _REACHING = f'''
-import socket, sys
+import contextlib, socket, sys
 import pytest
 
 def test_by_a_socket():
-    sys.audit("socket.connect", None, ("{NOBODY}", 443))
+    with socket.socket() as one:
+        one.connect(("{NOBODY}", 443))
+
+def test_that_makes_nothing_of_the_refusal():
+    with contextlib.suppress(OSError):
+        socket.create_connection(("no-such-host.example", 443))
 
 def test_by_asyncio():
     if sys.platform != "win32":
         sys.audit("socket.connect", None, ("{NOBODY}", 443))
         return
     from asyncio.windows_events import IocpProactor
-    with pytest.raises(AttributeError):
-        IocpProactor.connect(None, None, ("{NOBODY}", 443))
+    IocpProactor.connect(None, None, ("{NOBODY}", 443))
 
 def test_at_home():
     with socket.socket() as one:
@@ -109,9 +121,7 @@ def test_at_home():
 
 
 @pytest.mark.parametrize("asked", [True, False])
-def test_a_run_asked_to_record_names_the_tests_that_reached_out(
-    tmp_path: Path, asked: bool
-) -> None:
+def test_a_run_fails_the_tests_that_reached_out_and_no_other(tmp_path: Path, asked: bool) -> None:
     (tmp_path / "test_reaching.py").write_text(_REACHING, encoding="utf-8")
     folder = tmp_path / "record"
     env = {key: value for key, value in os.environ.items() if key != FOLDER}
@@ -132,12 +142,16 @@ def test_a_run_asked_to_record_names_the_tests_that_reached_out(
         check=False,
     )
 
-    assert ran.returncode == 0, ran.stdout + ran.stderr
+    # The one that swallowed the refusal passed its own body, and fails at its end.
+    assert "2 failed, 2 passed, 3 errors" in ran.stdout, ran.stdout + ran.stderr
+    assert "lookup no-such-host.example" in ran.stdout
+    assert "test_at_home" not in ran.stdout
     if not asked:
         assert not folder.exists()
         return
     [written] = folder.iterdir()
     assert written.read_text(encoding="utf-8").splitlines() == [
         f"test_reaching.py::test_by_a_socket\tconnection\t{NOBODY}:443",
+        "test_reaching.py::test_that_makes_nothing_of_the_refusal\tlookup\tno-such-host.example",
         f"test_reaching.py::test_by_asyncio\tconnection\t{NOBODY}:443",
     ]

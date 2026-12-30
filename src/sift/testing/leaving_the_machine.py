@@ -1,16 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which tests reach past this machine: each lookup and connection written down, none refused.
-
-Off unless `TESTS_NETWORK_RECORD` names a folder. Each process of the run then adds a file there,
-one line for each new thing a test did: the test, what it did, and where to. An empty folder is a
-run that never left the machine.
-
-    TESTS_NETWORK_RECORD=/some/folder python -m pytest
+"""A test that reaches past this machine fails: the lookup or connection is refused where it is
+made, and the test is failed at its end, whatever its own code made of the refusal.
 
 Python announces its own lookups and connections (audit events), whatever library makes them. On
 Windows an asyncio connection to a bare address is not announced, so that one call is wrapped. A
-program a test starts makes connections of its own that are not seen here: one started with a web
-address among its arguments is written down instead.
+program a test starts makes connections of its own that are not seen here.
+
+`TESTS_NETWORK_RECORD` names a folder to have each written down there as well, one line for each new
+thing a test did, with each program started with a web address among its arguments.
 """
 
 from __future__ import annotations
@@ -20,6 +17,7 @@ import os
 import re
 import socket
 import sys
+from collections.abc import Generator
 from pathlib import Path
 from typing import Any, Final
 
@@ -31,20 +29,30 @@ _LOOKUPS: Final = frozenset({"socket.getaddrinfo", "socket.gethostbyname", "sock
 _WEB_ADDRESS: Final = re.compile(r"https?://(\[[^\]]+\]|[^/:?#\s]+)")
 
 
+class LeftTheMachine(OSError):
+    """What a test meets in place of the network."""
+
+
+def _text(host: object) -> str:
+    return host.decode("ascii", "replace") if isinstance(host, bytes) else str(host)
+
+
+def _address(host: object) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(_text(host).strip("[]").partition("%")[0])
+    except ValueError:
+        return None
+
+
 def leaves(host: object) -> bool:
     """Whether reaching this host is reaching past the machine."""
-    if isinstance(host, bytes):
-        host = host.decode("ascii", "replace")
-    if not isinstance(host, str):
+    if not isinstance(host, str | bytes):
         return False
-    name = host.strip("[]").partition("%")[0].lower().rstrip(".")
+    name = _text(host).strip("[]").partition("%")[0].lower().rstrip(".")
     if name in ("", "localhost", socket.gethostname().lower()) or name.endswith(".localhost"):
         return False
-    try:
-        address = ipaddress.ip_address(name)
-    except ValueError:
-        return True
-    return not (address.is_loopback or address.is_unspecified)
+    address = _address(name)
+    return address is None or not (address.is_loopback or address.is_unspecified)
 
 
 class Record:
@@ -65,22 +73,45 @@ class Record:
         with self.path.open("a", encoding="utf-8") as out:
             out.write(line)
 
+
+class Door:
+    """Every way out of the machine: written down where asked, then refused."""
+
+    def __init__(self, record: Record | None = None) -> None:
+        self.record = record
+        self._reached: list[str] = []
+
     def heard(self, event: str, args: tuple[Any, ...]) -> None:
         """One audit event: a lookup, a connection or a program started."""
         if event in _LOOKUPS:
-            if leaves(args[0]):
-                self.add("lookup", str(args[0]))
+            # An address already in figures is looked up nowhere.
+            if leaves(args[0]) and _address(args[0]) is None:
+                self._refuse("lookup", _text(args[0]))
         elif event == "socket.connect":
-            self.connecting(args[1])
-        elif event == "subprocess.Popen":
+            self.connecting(args[0], args[1])
+        elif event == "subprocess.Popen" and self.record is not None:
             for host in _WEB_ADDRESS.findall(_words(args[1])):
                 if leaves(host):
-                    self.add("program", f"{Path(str(args[0] or 'a program')).name} {host}")
+                    self.record.add("program", f"{Path(str(args[0] or 'a program')).name} {host}")
 
-    def connecting(self, address: object) -> None:
+    def connecting(self, sock: Any, address: object) -> None:
+        # Connecting a datagram socket sends nothing: it asks which way out the machine has.
+        if getattr(sock, "type", None) == socket.SOCK_DGRAM:
+            return
         # Any other shape is a socket of the machine's own (a path, a Bluetooth address).
         if isinstance(address, tuple) and len(address) >= 2 and leaves(address[0]):
-            self.add("connection", f"{address[0]}:{address[1]}")
+            self._refuse("connection", f"{_text(address[0])}:{address[1]}")
+
+    def _refuse(self, what: str, where: str) -> None:
+        if self.record is not None:
+            self.record.add(what, where)
+        self._reached.append(f"{what} {where}")
+        raise LeftTheMachine(f"a test may not leave this machine: {what} {where}")
+
+    def ended(self) -> list[str]:
+        """What was reached for since this was last asked, each thing once."""
+        reached, self._reached = sorted(set(self._reached)), []
+        return reached
 
 
 def _words(command: object) -> str:
@@ -90,25 +121,43 @@ def _words(command: object) -> str:
     return os.fsdecode(command) if isinstance(command, (str, bytes)) else ""
 
 
-def _wrap_asyncio(record: Record) -> None:
+def _wrap_asyncio(door: Door) -> None:
     if sys.platform != "win32":
         return
     from asyncio.windows_events import IocpProactor
 
     connect = IocpProactor.connect
 
-    def noted(self: Any, conn: Any, address: Any) -> Any:
-        record.connecting(address)
+    def asked(self: Any, conn: Any, address: Any) -> Any:
+        door.connecting(conn, address)
         return connect(self, conn, address)
 
-    IocpProactor.connect = noted  # type: ignore[method-assign]
+    IocpProactor.connect = asked  # type: ignore[method-assign]
+
+
+_DOOR: Final = Door()
 
 
 def pytest_configure(config: pytest.Config) -> None:
     folder = os.environ.get(FOLDER)
-    if not folder:
-        return
-    record = Record(Path(folder))
-    # Never taken off: an audit hook lasts as long as its process, as this record does.
-    sys.addaudithook(record.heard)
-    _wrap_asyncio(record)
+    _DOOR.record = Record(Path(folder)) if folder else None
+    # Never taken off: an audit hook lasts as long as its process.
+    sys.addaudithook(_DOOR.heard)
+    _wrap_asyncio(_DOOR)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_teardown(item: pytest.Item) -> Generator[None]:
+    """Fail the test that reached out, once its own fixtures are put away."""
+    try:
+        yield
+    except BaseException:
+        # Failed already, and what it reached for is not the next test's.
+        _DOOR.ended()
+        raise
+    if reached := _DOOR.ended():
+        pytest.fail(
+            f"{item.nodeid} reached past this machine: {', '.join(reached)}."
+            " Answer it inside the test (httpx.MockTransport, a server on 127.0.0.1).",
+            pytrace=False,
+        )
