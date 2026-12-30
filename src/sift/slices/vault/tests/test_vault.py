@@ -282,11 +282,24 @@ def test_what_another_user_still_has_hidden_is_not_counted(
 def test_a_library_folder_brought_back_says_how_many_files_that_left_it_stay_hidden(
     client: TestClient, library: Library
 ) -> None:
-    """A folder removed from a hidden library folder leaves its files a hide of their own."""
+    """A copy that leaves a hidden library folder leaves its file a hide of its own."""
     sign_in_with_pin(client)
     change = f"/api/library/roots/{library.root}"
     assert client.patch(change, json={"vault": True}).json()["still_hidden"] == 0
-    write(db_path(client), [("DELETE FROM folders WHERE id = ?", (library.clips,))])
+    placed = (
+        "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+        " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)"
+    )
+    write(
+        db_path(client),
+        [
+            *(
+                (placed, (new_id(), one, library.root, library.other, f"other/{one}.mp4", "a.mp4"))
+                for one in library.in_clips
+            ),
+            ("DELETE FROM asset_locations WHERE folder_id = ?", (library.clips,)),
+        ],
+    )
     assert unlock(client) == 200
 
     assert client.patch(change, json={"vault": False}).json()["still_hidden"] == 2

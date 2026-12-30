@@ -193,7 +193,8 @@ _AFTER: Final = (
 
 
 async def _keep_the_row_that_went(connection: Connection) -> None:
-    """The version 2 step: the table made again with the id of the row that went, its rows kept."""
+    """The version 2 step, safe on a table just made: the table made again with the id of the row
+    that went, its rows kept."""
     for statement in (*_BEFORE, CREATE, *_AFTER):
         # nosemgrep: sift-no-string-built-sql (module constants)
         await connection.execute(statement)
@@ -202,9 +203,8 @@ async def _keep_the_row_that_went(connection: Connection) -> None:
 async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(CREATE)
-    elif on_disk < 2:
-        await _keep_the_row_that_went(connection)
     if on_disk < 2:
+        await _keep_the_row_that_went(connection)
         for trigger in TRIGGERS:
             await connection.execute(trigger)
 
