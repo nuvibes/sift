@@ -8,7 +8,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sift.kernel.db import in_clause
-from sift.kernel.jobs.queue_claim import _WALK_NEXT, reading_types
+from sift.kernel.jobs.queue_claim import _WALK_NEXT, reading_types, walk_giving_types
 from sift.kernel.jobs.queue_core import QueueCore
 from sift.kernel.jobs.queue_rows import (
     _FOLDED,
@@ -357,7 +357,9 @@ class Pages(QueueCore):
             return {}
         now = int(self._now())
         # The pressed walk that goes next is taken ahead of its place by urgency and age.
-        walk = await self._db.fetch_one(_WALK_NEXT, {"reading": json.dumps(reading_types())})
+        walk = await self._db.fetch_one(
+            _WALK_NEXT, {"reading": json.dumps(reading_types()), "every": walk_giving_types()}
+        )
         asked = wanted if walk is None else [*dict.fromkeys((*wanted, str(walk["id"])))]
         sql, params = in_clause(_POSITIONS, asked)
         rows = await self._db.fetch_all(sql, (now, *params, now))

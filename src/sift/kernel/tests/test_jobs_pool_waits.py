@@ -33,8 +33,8 @@ async def test_work_that_arrives_before_the_kept_worker_waits_ends_its_wait_once
     waking, stop = Waking(), asyncio.Event()
     waking.work_arrived()
     async with asyncio.timeout(EVENTUALLY_SECONDS):
-        await waking.idle_watching((stop,), HELD_SECONDS)
-    waiting = asyncio.create_task(waking.idle_watching((stop,), HELD_SECONDS))
+        await waking.idle_kept("watched work", (stop,), HELD_SECONDS)
+    waiting = asyncio.create_task(waking.idle_kept("watched work", (stop,), HELD_SECONDS))
     for _ in range(50):
         await asyncio.sleep(0)
     assert not waiting.done()

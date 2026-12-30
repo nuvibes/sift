@@ -2,10 +2,8 @@
 """What somebody paused: some job types, or the whole queue.
 
 Held by the worker pool and kept in the queue's `job_holds`, so a restart starts as paused as it
-stopped and the Tasks screen still says Paused. A paused type is claimed under a cap of zero, which
-the claim already reads as paused, so no waiting row changes and Resume is exact. What runs is asked
-to stop where it can (`JobQueue.follow_the_pause`) and waits like the rest; what cannot stop part way
-finishes.
+stopped. A paused type is claimed under a cap of zero, so no waiting row changes and Resume is exact.
+What runs is asked to stop where it can (`JobQueue.follow_the_pause`) and waits like the rest.
 """
 
 from __future__ import annotations
@@ -28,15 +26,21 @@ class Pause:
     products: frozenset[str] = frozenset()
 
     def holds(self, job_type: str, products: Collection[str] = ()) -> bool:
-        """Whether a waiting job of this type, making these products, is held: the whole queue
-        (but work a person is watching), its type, or every product it makes paused."""
+        """Whether a job of this type, making these products, is held: by a pause of everything (but
+        work a person is watching), of its type, or of every product it makes (`by_products`)."""
         from sift.kernel.jobs.registry import watched_job_types
 
-        return (
-            (self.everything and job_type not in watched_job_types())
-            or job_type in self.types
-            or (bool(products) and set(products) <= self.products)
-        )
+        if self.everything and job_type not in watched_job_types():
+            return True
+        if products and (set(products) <= self.products or job_type in self.by_products()):
+            return set(products) <= self.products
+        return job_type in self.types
+
+    def by_products(self) -> frozenset[str]:
+        """The paused types whose tasks carry several passes' products, and are held by those."""
+        from sift.kernel.jobs.registry import registered_product_carriers
+
+        return self.types & registered_product_carriers() if self.products else frozenset()
 
     def covers(
         self,
@@ -109,8 +113,9 @@ class Holding:
         self._on_release()
 
     def caps(self, limits: Mapping[str, int]) -> Mapping[str, int]:
-        """The caps a claim is handed: `limits`, with every held type at zero."""
-        return {**limits, **dict.fromkeys(self.held, 0)} if self.held else limits
+        """The caps a claim is handed: `limits`, with every type held whole at zero."""
+        whole = self.held - self.pause.by_products()
+        return {**limits, **dict.fromkeys(whole, 0)} if whole else limits
 
     def _changed(self) -> None:
         self._writing = asyncio.get_running_loop().create_task(self._write(self._writing))

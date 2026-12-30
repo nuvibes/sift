@@ -92,7 +92,7 @@ async def test_the_rows_counted_are_the_rows_the_claim_takes(
 
     taken: tuple[dict[str, int], dict[str, int]] = ({}, {})
     limits = dict.fromkeys(pause.types, 0)
-    while job := await job_queue.claim(WORKER, limits=limits, held_products=pause.products):
+    while job := await job_queue.claim(WORKER, limits=limits, pause=pause):
         behind = taken[job.priority >= 200]
         behind[job.type] = behind.get(job.type, 0) + 1
     assert taken[0] and taken[1]
@@ -162,6 +162,7 @@ async def test_the_count_never_walks_the_queue(job_queue: JobQueue, analysed: bo
             "open": True,
             "quiet": "[]",
             "products": None,
+            "unnamed": "[]",
             "full": "[]",
             "reads": "[]",
             "now": 1,

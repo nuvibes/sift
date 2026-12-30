@@ -16,7 +16,6 @@ from typing import Any
 
 import structlog
 
-from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.file_gone import ended_with_its_file
 from sift.kernel.jobs.giving_way import keep_storages
@@ -27,6 +26,12 @@ from sift.kernel.jobs.job_context import (
     SystemSecrets,
 )
 from sift.kernel.jobs.job_line import stored, summary
+from sift.kernel.jobs.kept_workers import (
+    HELD_WALK_AGAIN_SECONDS,
+    SMALL_WALKS,
+    WATCHED_WORK,
+    take_kept,
+)
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger
 from sift.kernel.jobs.queue import (
     STOP_TO_CANCEL,
@@ -46,6 +51,7 @@ from sift.kernel.jobs.queue import (
     NoLongerApplies,
 )
 from sift.kernel.jobs.queue_core import ASKED_AT, StoragesOf
+from sift.kernel.jobs.recovery import unless_refused
 from sift.kernel.jobs.registry import (
     _ALONE,
     _BY_ITSELF,
@@ -55,8 +61,10 @@ from sift.kernel.jobs.registry import (
     _FAMILIES,
     _FOLLOWS,
     _HANDLERS,
+    _HANDS_OUT_WALKS,
     _HOLDS,
     _KEEPS_URGENCY,
+    _KEPT_FOR,
     _NAMES,
     _NOT_GATED,
     _OUTLIVES_ITS_FILE,
@@ -129,8 +137,10 @@ __all__ = [
     "_FAMILIES",
     "_FOLLOWS",
     "_HANDLERS",
+    "_HANDS_OUT_WALKS",
     "_HOLDS",
     "_KEEPS_URGENCY",
+    "_KEPT_FOR",
     "_NAMES",
     "_NOT_GATED",
     "_NO_HANDLER",
@@ -245,8 +255,9 @@ class WorkerPool:
         self._waking = Waking(woken_by)
         #: Changed only by synchronous code, so never under an await and never locked.
         self._workers: list[_Worker] = []
-        #: One worker beyond the count, taking only work a person is watching.
-        self._watching: _Worker | None = None
+        #: The workers beyond the count: one for work a person is watching, and one for a walk of
+        #: named files or the count of a folder, which long work would else keep waiting.
+        self._kept: list[_Worker] = []
         #: Workers draining a last job, held so shutdown can wait for them.
         self._retiring: list[_Worker] = []
         self._watchdog_task: asyncio.Task[None] | None = None
@@ -321,7 +332,7 @@ class WorkerPool:
         self._unroom = on_room(lambda _storage: self._waking.work_arrived())
         for _ in range(self._concurrency):
             self._spawn_worker()
-        self._watching = self._a_worker(watched_only=True)
+        self._kept = [self._a_worker(kept_for=one) for one in (WATCHED_WORK, SMALL_WALKS)]
         if self._watchdog:
             self._watchdog_task = asyncio.create_task(
                 run_watchdog(
@@ -369,11 +380,10 @@ class WorkerPool:
         # A pause pressed a moment before the stop is kept for the next start.
         await self.holding.kept()
         # Before the wait: a stop cut short by its grace or a watchdog still charges nothing.
-        await _unless_refused(self._queue.mark_stopping)
+        await unless_refused(self._queue.mark_stopping)
         tasks = [worker.task for worker in (*self._workers, *self._retiring)]
-        if self._watching is not None:
-            tasks.append(self._watching.task)
-            self._watching = None
+        tasks += [worker.task for worker in self._kept]
+        self._kept = []
         if self._watchdog_task is not None:
             tasks.append(self._watchdog_task)
         if self._storages_task is not None:
@@ -395,7 +405,7 @@ class WorkerPool:
         await asyncio.gather(*tasks, return_exceptions=True)
         self._stop_listening()
         # After the gather, so only what the shutdown interrupted is still running.
-        await _unless_refused(self._queue.release_running)
+        await unless_refused(self._queue.release_running)
         await self.minute.say(self._concurrency, self._queue)
         log.info("jobs.pool.stop")
 
@@ -459,11 +469,13 @@ class WorkerPool:
     def _spawn_worker(self) -> None:
         self._workers.append(self._a_worker())
 
-    def _a_worker(self, *, watched_only: bool = False) -> _Worker:
+    def _a_worker(self, *, kept_for: str | None = None) -> _Worker:
         stop = asyncio.Event()
         worker_id = new_id()
         task = asyncio.create_task(
-            self._work(worker_id, stop, watched_only=watched_only),
+            self._work(worker_id, stop)
+            if kept_for is None
+            else self._work_kept(worker_id, stop, kept_for),
             name=f"jobs.worker.{worker_id}",
         )
         return _Worker(task=task, stop=stop)
@@ -493,41 +505,49 @@ class WorkerPool:
 
     # --- The loop --------------------------------------------------------------------------
 
-    async def _work(
-        self, worker_id: str, own_stop: asyncio.Event, *, watched_only: bool = False
-    ) -> None:
-        """Claim, run, settle, repeat: an error escaping here would lose the worker for good.
+    async def _work_kept(self, worker_id: str, own_stop: asyncio.Event, kept_for: str) -> None:
+        """A kept worker's loop: the same, taking nothing but what it is kept for."""
+        stops = (self._stop, own_stop)
+        while not self._stop.is_set() and not own_stop.is_set():
+            try:
+                waits, job = await take_kept(
+                    self._queue, self.holding, self._limits, worker_id, kept_for
+                )
+                if job is not None:
+                    await self._run_in_hand(job, worker_id)
+                    continue
+                if waits and kept_for == SMALL_WALKS:
+                    # It waits for a place: files arrive meanwhile by the hundred.
+                    await first_of(stops, HELD_WALK_AGAIN_SECONDS)
+                await self._waking.idle_kept(kept_for, stops, self._poll_interval)
+            except Exception:
+                log.exception("jobs.worker_failed", worker_id=worker_id)
+                await self._idle(own_stop, FAILED)
 
-        `watched_only` is the one worker kept for work a person started and is watching, so it
-        never waits behind the rest."""
+    async def _run_in_hand(self, job: Job, worker_id: str) -> None:
+        self._queue.in_hand[job.id, worker_id] = self._queue.now()
+        try:
+            await self._run(job, worker_id)
+        finally:
+            del self._queue.in_hand[job.id, worker_id]
+
+    async def _work(self, worker_id: str, own_stop: asyncio.Event) -> None:
+        """Claim, run, settle, repeat: an error escaping here would lose the worker for good."""
         while not self._stop.is_set() and not own_stop.is_set():
             try:
                 # Paused as a whole, only the work a person started and is watching is taken.
                 paused = self.holding.held_all
-                if watched_only and not await self._queue.any_waiting(watched_job_types()):
-                    # A read first: the kept worker never takes the writer to find nothing.
-                    await self._waking.idle_watching((self._stop, own_stop), self._poll_interval)
-                    continue
                 job = await self._queue.claim(
                     worker_id,
                     limits=self.holding.caps(self._limits),
-                    held_products=self.holding.products,
-                    only=watched_job_types() if paused or watched_only else None,
+                    pause=self.holding.pause,
+                    only=watched_job_types() if paused else None,
                 )
                 if job is None:
-                    if watched_only:
-                        await self._waking.idle_watching(
-                            (self._stop, own_stop), self._poll_interval
-                        )
-                        continue
                     self._found_nothing_at = time.monotonic()
                     await self._idle(own_stop, PAUSED if paused else NOTHING)
                     continue
-                self._queue.in_hand[job.id, worker_id] = self._queue.now()
-                try:
-                    await self._run(job, worker_id)
-                finally:
-                    del self._queue.in_hand[job.id, worker_id]
+                await self._run_in_hand(job, worker_id)
             except Exception:
                 log.exception("jobs.worker_failed", worker_id=worker_id)
                 await self._idle(own_stop, FAILED)
@@ -637,7 +657,7 @@ class WorkerPool:
 
         # Paused since the claim was asked for. Nothing waits from here until the job is among
         # those a pause asks (`follow_the_pause`), so none starts unasked.
-        if self.holding.pause.holds(job.type, _products_in(job)):
+        if self.holding.pause.holds(job.type, products or ()):
             await self._queue.put_back(job.id, worker_id)
             return None
         return handler, pressed_by, products
@@ -931,25 +951,6 @@ def _ended_as(answer: Ended | BaseException | None) -> Ended | None:
     if isinstance(answer, NoLongerApplies):
         return Ended(Ending.NO_LONGER_APPLIES, str(answer))
     return answer if isinstance(answer, Ended) else None
-
-
-async def _unless_refused(write: Callable[[], Awaitable[object]]) -> None:
-    """A stop's own write, let go where the database takes none now (damaged, held or full): the
-    workers are stopped either way."""
-    try:
-        await write()
-    except LibraryDamaged:
-        return
-    except Exception as error:
-        if not (is_database_busy(error) or is_disk_full(error)):
-            raise
-        log.warning("jobs.pool.stop_unwritten", error=stored(error))
-
-
-def _products_in(job: Job) -> list[str]:
-    """The products a job's payload names."""
-    named = job.payload.get("products")
-    return [str(one) for one in named] if isinstance(named, list) else []
 
 
 def _summarized(*args: Any, **kwargs: Any) -> dict[str, Any]:

@@ -683,11 +683,15 @@ class Settling(HandOffs):
     async def follow_the_pause(self, pause: Pause) -> None:
         """Ask every running job this pause holds to stop where it can, and withdraw that from every
         one it no longer holds. Safe to ask again: a row already asked is left."""
+        # Looked up as it is asked: the registry loads this package.
+        from sift.kernel.jobs.registry import made_by
+
         rows = await self._db.fetch_all(_RUNNING_NOW)
         to_ask: list[str] = []
         to_let_go: list[str] = []
         for row in rows:
-            held = pause.holds(str(row["type"]), _products_named(row["products"]))
+            kind = str(row["type"])
+            held = pause.holds(kind, await made_by(kind, _products_named(row["products"])))
             if held and row["stop_wanted"] in (None, PAUSE_WITHDRAWN):
                 to_ask.append(str(row["id"]))
             elif not held and row["stop_wanted"] == PAUSED_WITH_ITS_KIND:

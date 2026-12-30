@@ -24,6 +24,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import CHECKS, Family, products_of
 from sift.kernel.jobs.holding import Pause
+from sift.kernel.jobs.registry import made_by
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_or_none
@@ -97,19 +98,27 @@ def paused_parts(pause: Pause, parts: list[PartOfWork]) -> list[PartOfWork]:
     ]
 
 
-def held_views(views: list[JobView], jobs: Sequence[Job], pool: WorkerPool | None) -> list[JobView]:
+async def held_views(
+    views: list[JobView], jobs: Sequence[Job], pool: WorkerPool | None
+) -> list[JobView]:
     """A waiting row of paused work says Paused: it is not in the line while the pause holds. One
     still running says it is finishing."""
     if pool is None or not (pool.holding.held_all or pool.holding.held or pool.holding.products):
         return views
     pause = pool.holding.pause
-    made = {job.id: (job.payload or {}).get("products") for job in jobs}
+    named = {job.id: (job.payload or {}).get("products") for job in jobs}
+    # What a task naming no product would make, asked once a kind.
+    unnamed: dict[str, tuple[str, ...]] = {}
     shown: list[JobView] = []
     for one in views:
-        products = made.get(one.id)
-        held = pause.holds(
-            one.type, [str(it) for it in products] if isinstance(products, list) else []
-        )
+        products = named.get(one.id)
+        if isinstance(products, list) and products:
+            made = tuple(str(it) for it in products)
+        elif one.type in unnamed:
+            made = unnamed[one.type]
+        else:
+            made = unnamed[one.type] = await made_by(one.type, ())
+        held = pause.holds(one.type, made)
         if held and one.steps is not None and one.steps.state is JobState.QUEUED:
             steps = one.steps.model_copy(update={"state": JobState.PAUSED})
             one = one.model_copy(update={"steps": steps, "later": None})

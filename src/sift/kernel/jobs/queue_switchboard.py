@@ -51,7 +51,8 @@ SELECT type, behind, SUM(n) AS wanted FROM (
                        AND head.type = kind.type AND head.timing IS kind.timing
                        AND head.priority BETWEEN kind.best AND kind.worst
                        AND (:products IS NULL
-                            OR NOT EXISTS (SELECT 1 FROM json_each(head.payload, '$.products'))
+                            OR (head.type NOT IN (SELECT value FROM json_each(:unnamed))
+                                AND NOT EXISTS (SELECT 1 FROM json_each(head.payload, '$.products')))
                             OR EXISTS (SELECT 1 FROM json_each(head.payload, '$.products') AS made
                                         WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
                      LIMIT :most)) AS n
@@ -65,7 +66,8 @@ SELECT type, behind, SUM(n) AS wanted FROM (
                        AND gave.priority BETWEEN kind.best AND kind.worst
                        AND gave.run_after IS NULL
                        AND (:products IS NULL
-                            OR NOT EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products'))
+                            OR (gave.type NOT IN (SELECT value FROM json_each(:unnamed))
+                                AND NOT EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products')))
                             OR EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products') AS made
                                         WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
                      LIMIT :most))
@@ -84,7 +86,8 @@ SELECT type, behind, SUM(n) AS wanted FROM (
                            OR (due.timing IS NULL
                                AND due.type IN (SELECT value FROM json_each(:quiet)))))
         AND (:products IS NULL
-             OR NOT EXISTS (SELECT 1 FROM json_each(due.payload, '$.products'))
+             OR (due.type NOT IN (SELECT value FROM json_each(:unnamed))
+                                AND NOT EXISTS (SELECT 1 FROM json_each(due.payload, '$.products')))
              OR EXISTS (SELECT 1 FROM json_each(due.payload, '$.products') AS made
                          WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
      UNION ALL
@@ -126,10 +129,11 @@ class SwitchboardReads(QueueCore):
         self._quiet_seen = None
 
     async def demand_by_type(
-        self, kinds: Collection[str], *, most: int, pause: Pause
+        self, kinds: Collection[str], *, most: int, pause: Pause, unnamed: Collection[str] = ()
     ) -> tuple[dict[str, int], dict[str, int]]:
         """How many rows of these kinds the workers could be running now, counted no further than
-        `most` or so: the background's apart, second. See `_DEMAND_BY_TYPE`."""
+        `most` or so: the background's apart, second. Of the types in `unnamed`, a row that names
+        no product is held. See `_DEMAND_BY_TYPE`."""
         quiet = await self._held()
         not_ready = await self._not_ready_types()
         waiting = [kind for kind in kinds if kind not in not_ready and not pause.holds(kind)]
@@ -144,6 +148,7 @@ class SwitchboardReads(QueueCore):
                 "open": quiet.open,
                 "quiet": json.dumps(sorted(quiet.types)),
                 "products": json.dumps(sorted(pause.products)) if pause.products else None,
+                "unnamed": json.dumps(sorted(unnamed)),
                 "full": json.dumps(sorted(full_storages())),
                 "reads": json.dumps(sorted(self.reads_its_file)),
                 "now": self._now(),

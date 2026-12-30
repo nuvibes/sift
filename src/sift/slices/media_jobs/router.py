@@ -453,7 +453,7 @@ async def _page(
     quiet_hold = await queue.switchboard.quiet_hold()
     views = _views(page.jobs, subjects, assets, places, folded, lines, quiet_hold)
     return JobsPage(
-        jobs=held_views(views, page.jobs, pool),
+        jobs=await held_views(views, page.jobs, pool),
         total=page.total,
         counts=counts,
         tallies=tallies,

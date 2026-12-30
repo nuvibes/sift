@@ -29,8 +29,8 @@ class Waking:
         self._kept = 0
         #: Set by `retime`: every idle worker reads the next due moment again, claiming nothing.
         self._retimed = asyncio.Event()
-        #: Set by every arrival, for the worker kept for watched work.
-        self._watching = asyncio.Event()
+        #: Set by every arrival, one for each kept worker by what it is kept for.
+        self._kept_workers: dict[str, asyncio.Event] = {}
         self._woken_by = tuple(woken_by)
         self._unwake: list[Callable[[], None]] = []
 
@@ -54,7 +54,7 @@ class Waking:
 
     def work_arrived(self) -> None:
         """One job a worker could take now: one idle worker claims, not every one."""
-        self._watching.set()
+        self._wake_the_kept()
         if self._idle:
             self._idle.pop(0).set()
         else:
@@ -63,11 +63,15 @@ class Waking:
     def wake_all(self) -> None:
         """Work of no known kind may be claimable (a resume, a retry, a cap raised): every idle
         worker claims."""
-        self._watching.set()
+        self._wake_the_kept()
         for idle in self._idle:
             idle.set()
         self._idle = []
         self._kept = WAKES_KEPT
+
+    def _wake_the_kept(self) -> None:
+        for kept in self._kept_workers.values():
+            kept.set()
 
     def retime(self) -> None:
         """A row was put off to a moment of its own: the idle workers' waits are measured again."""
@@ -93,11 +97,16 @@ class Waking:
                 self._idle.remove(woken)
         return woken.is_set() or not retimed.is_set()
 
-    async def idle_watching(self, stops: Iterable[asyncio.Event], within: float) -> None:
-        """The kept worker's wait: any arrival ends it, and it takes no idle worker's wake."""
-        if not self._watching.is_set():
-            await first_of((*stops, self._watching, self._retimed), within)
-        self._watching.clear()
+    async def idle_kept(self, kept_for: str, stops: Iterable[asyncio.Event], within: float) -> None:
+        """A kept worker's wait: any arrival ends it, and it takes no idle worker's wake. Its first
+        is over immediately, as nothing said what arrived before it."""
+        woken = self._kept_workers.get(kept_for)
+        if woken is None:
+            woken = self._kept_workers[kept_for] = asyncio.Event()
+            return
+        if not woken.is_set():
+            await first_of((*stops, woken, self._retimed), within)
+        woken.clear()
 
 
 async def first_of(events: Iterable[asyncio.Event], within: float) -> None:

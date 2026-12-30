@@ -9,9 +9,10 @@ from typing import TypedDict
 
 from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.holding import Pause
+from sift.kernel.jobs.queue_by_product import NOTHING_BY_PRODUCT, ByProduct, HeldByProduct
 from sift.kernel.jobs.queue_rows import Job, _fetch, _to_job
 from sift.kernel.jobs.queue_settle import BACKGROUND_TURN, PAUSE_CHUNK, PAUSED_FOR_BENCHMARK
-from sift.kernel.jobs.queue_switchboard import SwitchboardReads
 from sift.kernel.jobs.switchboard import QuietHold
 from sift.kernel.jobs.tuning import (
     BACKGROUND_PRIORITY,
@@ -20,8 +21,12 @@ from sift.kernel.jobs.tuning import (
 )
 from sift.kernel.lanes import expect, full_storages, rows_wait
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 
 log = get_logger("sift.kernel.jobs.queue")
+
+_NOTHING_PAUSED = Pause()
+
 #: Whether a worker's next claim would be something a person pressed: anything queued and claimable
 #: at the waited-on urgency or better, one seek of `ix_jobs_claim_by_id`. Asked by the process's own
 #: loops before each piece of housekeeping, so nothing a person waits on shares the database.
@@ -49,7 +54,8 @@ SELECT EXISTS (SELECT 1 FROM jobs
 # while no pressed walk runs: one row that brings a folder in never waits out thousands of per-file
 # rows. At its type's cap it runs beside a walk nobody pressed (`:pressed`), unless that one walks
 # its root.
-# The pass over every folder names no root, only `scan_only`: it hands the walks out.
+# The pass over every folder names no root and hands the walks out: known by its type (`:every`).
+# The tasks a pause of products leaves free are given by id (`:free`, `queue_by_product`).
 _CLAIM = """
 WITH RECURSIVE stored(storage) AS (
      SELECT MIN(storage) FROM jobs INDEXED BY ix_jobs_given_way
@@ -79,7 +85,8 @@ UPDATE jobs
                          AND head.type = kind.type AND head.timing IS kind.timing
                          AND head.priority >= band.least
                          AND (:products IS NULL
-                              OR NOT EXISTS (SELECT 1 FROM json_each(head.payload, '$.products'))
+                              OR (head.type NOT IN (SELECT value FROM json_each(:unnamed))
+                                 AND NOT EXISTS (SELECT 1 FROM json_each(head.payload, '$.products')))
                               OR EXISTS (SELECT 1 FROM json_each(head.payload, '$.products') AS made
                                           WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
                        ORDER BY head.priority, head.id
@@ -101,7 +108,8 @@ UPDATE jobs
                          AND gave.priority >= band.least
                          AND gave.run_after IS NULL
                          AND (:products IS NULL
-                              OR NOT EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products'))
+                              OR (gave.type NOT IN (SELECT value FROM json_each(:unnamed))
+                                 AND NOT EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products')))
                               OR EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products') AS made
                                           WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
                        ORDER BY gave.priority, gave.id
@@ -130,9 +138,19 @@ UPDATE jobs
                                     OR (due.timing IS NULL
                                         AND due.type IN (SELECT value FROM json_each(:quiet)))))
                  AND (:products IS NULL
-                      OR NOT EXISTS (SELECT 1 FROM json_each(due.payload, '$.products'))
+                      OR (due.type NOT IN (SELECT value FROM json_each(:unnamed))
+                         AND NOT EXISTS (SELECT 1 FROM json_each(due.payload, '$.products')))
                       OR EXISTS (SELECT 1 FROM json_each(due.payload, '$.products') AS made
                                   WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
+              UNION ALL
+              SELECT freed.id FROM json_each(:free) AS look CROSS JOIN jobs AS freed ON freed.id = look.value
+               WHERE +freed.state = 'queued'
+                 AND (freed.run_after IS NULL OR freed.run_after <= :now)
+                 AND (freed.storage IS NULL OR freed.storage NOT IN (SELECT value FROM json_each(:full))
+                      OR freed.type NOT IN (SELECT value FROM json_each(:reads)))
+                 AND (:open OR NOT (COALESCE(freed.timing, '') = 'quiet'
+                                    OR (freed.timing IS NULL
+                                        AND freed.type IN (SELECT value FROM json_each(:quiet)))))
               UNION ALL
               SELECT (SELECT asked.id FROM jobs AS asked INDEXED BY ix_jobs_by_type
                        WHERE asked.state = 'queued' AND asked.run_after IS NULL
@@ -168,7 +186,7 @@ UPDATE jobs
         )
         ORDER BY CASE WHEN type IN (SELECT value FROM json_each(:walking)) AND timing IS 'now'
                        AND (json_type(payload, '$.root_id') = 'text'
-                            OR json_type(payload, '$.scan_only') IS NOT NULL)
+                            OR type IN (SELECT value FROM json_each(:every)))
                        AND json_type(payload, '$.asset_id') IS NULL
                       THEN MIN(priority, :urgent) - 0.5
                       WHEN :turn AND priority >= :background
@@ -187,6 +205,19 @@ def reading_types() -> list[str]:
     from sift.kernel.jobs.worker_pool import registered_families
 
     return sorted(kind for kind, family in registered_families().items() if family is Family.SCAN)
+
+
+def walk_giving_types() -> str:
+    """The types that hand out a walk of every folder, as `:every` takes them."""
+    from sift.kernel.jobs.registry import walk_giving_job_types
+
+    return json.dumps(sorted(walk_giving_job_types()))
+
+
+def _kept_types() -> frozenset[str]:
+    from sift.kernel.jobs.registry import kept_for_job_types
+
+    return kept_for_job_types()
 
 
 class _Beside(TypedDict):
@@ -209,21 +240,26 @@ def claim_parameters(
     walk_pressed: bool = False,
     reads: Collection[str] = (),
     turn: bool = False,
+    by_product: HeldByProduct = NOTHING_BY_PRODUCT,
 ) -> dict[str, object]:
     """`_CLAIM`'s parameters: the types at their cap, quiet hours (open, types), the held products,
     the walks at their cap whose one place beside it is free (`_ASKED_RUNNING`), the storages whose
     lane is full (`lanes.full_storages`), the walks at their cap a pressed one may run beside,
     whether a pressed walk runs already, so the next waits its turn, the types that read their file
-    and so wait for its storage, and whether the background has its turn (`BACKGROUND_TURN`)."""
+    and so wait for its storage, whether the background has its turn (`BACKGROUND_TURN`), and what
+    a pause of products holds and leaves free (`queue_by_product`)."""
     reading = reading_types()
     return {
         "reading": json.dumps(reading),
         "worker": worker_id,
         "now": now,
-        "capped": json.dumps(sorted(capped)),
+        "capped": json.dumps(sorted({*capped, *by_product.types})),
         "open": quiet[0],
         "quiet": quiet[1],
         "products": products,
+        "unnamed": json.dumps(by_product.unnamed),
+        "free": json.dumps([one for one, kind, _ in by_product.free if kind not in capped]),
+        "every": walk_giving_types(),
         "beside": json.dumps(sorted(beside)),
         "full": json.dumps(sorted(full)),
         "pressed": json.dumps(sorted(pressed)),
@@ -273,7 +309,7 @@ SELECT walk.id, walk.priority
         ORDER BY head.priority, head.id
         LIMIT 1)
  WHERE (json_type(walk.payload, '$.root_id') = 'text'
-        OR json_type(walk.payload, '$.scan_only') IS NOT NULL)
+        OR walk.type IN (SELECT value FROM json_each(:every)))
    AND json_type(walk.payload, '$.asset_id') IS NULL
    AND NOT EXISTS (
        SELECT 1 FROM jobs AS going INDEXED BY ix_jobs_by_type
@@ -332,6 +368,41 @@ UPDATE jobs
  )
 RETURNING *
 """
+
+# A walk of named files, of a kind of walk with a place for one, or work a worker is kept for.
+_SMALL_WALK = """state = 'queued' AND (run_after IS NULL OR run_after <= :now)
+   AND type IN (SELECT value FROM json_each(:types))
+   AND (type IN (SELECT value FROM json_each(:kept)) OR json_type(payload, '$.paths') IS NOT NULL)"""
+
+_SMALL_WALK_WAITS = splice(
+    "SELECT 1 FROM jobs INDEXED BY ix_jobs_by_type WHERE {{SMALL}} LIMIT 1", SMALL=_SMALL_WALK
+)
+
+_CLAIM_SMALL_WALK = splice(
+    """
+UPDATE jobs
+   SET state = 'running',
+       claimed_by = :worker,
+       heartbeat_at = :now,
+       attempts = attempts + 1,
+       error = NULL,
+       note = NULL,
+       stop_wanted = NULL,
+       updated_at = :now,
+       started_at = :now
+ WHERE id = (
+       SELECT id FROM jobs
+        WHERE {{SMALL}}
+          AND (storage IS NULL OR storage NOT IN (SELECT value FROM json_each(:full)))
+          AND (:open OR NOT (COALESCE(timing, '') = 'quiet'
+                             OR (timing IS NULL AND type IN (SELECT value FROM json_each(:quiet)))))
+        ORDER BY +priority, id
+        LIMIT 1
+ )
+RETURNING *
+""",
+    SMALL=_SMALL_WALK,
+)
 
 # What a benchmark holds back: every waiting row the claim would take now, but its own kind.
 _PAUSE_CLAIMABLE = """
@@ -406,7 +477,7 @@ def _capped(limits: Mapping[str, int] | None) -> dict[str, int]:
     return merged
 
 
-class Claiming(SwitchboardReads):
+class Claiming(ByProduct):
     """Taking work out of the queue."""
 
     async def somebody_waiting(self) -> bool:
@@ -420,12 +491,15 @@ class Claiming(SwitchboardReads):
         worker_id: str,
         *,
         limits: Mapping[str, int] | None = None,
-        held_products: Collection[str] = (),
+        pause: Pause = _NOTHING_PAUSED,
         only: Collection[str] | None = None,
+        small_walks: bool = False,
     ) -> Job | None:
-        """Take the next job, atomically. Returns None when there is nothing to take. A job whose
-        payload names products, every one of them in `held_products`, is passed over: paused. With
-        `only`, nothing but those types is taken, by the same caps, readiness and quiet hours.
+        """Take the next job, atomically. Returns None when there is nothing to take. What `pause`
+        holds by its products is passed over; what it holds by type is `limits`' to say
+        (`Holding.caps`). With `only`, nothing but those types is taken, and with `small_walks`
+        nothing but a walk of named files and the types a worker is kept for, by the same caps,
+        readiness and quiet hours.
 
         The count and the claim share one short `write()` block, so no other writer starts a capped
         type between them; readiness and quiet hours are asked BEFORE the lock.
@@ -443,7 +517,7 @@ class Claiming(SwitchboardReads):
         # QUIET HOURS, asked before the lock for the reason readiness is: it is a settings read.
         quiet = await self._held()
         hold = (quiet.open, json.dumps(sorted(quiet.types)))
-        products = json.dumps(sorted(held_products)) if held_products else None
+        by_product = await self.held_by_product(pause, held_back)
 
         from sift.kernel.jobs.worker_pool import exclusive_job_types
 
@@ -479,20 +553,82 @@ class Claiming(SwitchboardReads):
                     return None
                 return await _claim_only(connection, worker_id, now, wanted, hold)
             beside = await self._beside_the_cap(connection, at_capacity - held_back, limits)
-            asked = claim_parameters(
-                worker_id,
-                now,
-                at_capacity,
-                hold,
-                products,
-                full=full_storages(),
-                reads=self.reads_its_file,
-                turn=self._since_background >= BACKGROUND_TURN - 1,
-                **beside,
+            if small_walks:
+                return await self._claim_small(
+                    connection, worker_id, now, at_capacity, beside["beside"], hold
+                )
+            rows = await self._take_any(
+                connection, worker_id, now, at_capacity, hold, by_product, beside
             )
-            rows = await self._take(connection, asked)
 
         return _claimed(rows, worker_id)
+
+    async def _take_any(
+        self,
+        connection: Connection,
+        worker_id: str,
+        now: int,
+        at_capacity: Collection[str],
+        hold: tuple[bool, str],
+        by_product: HeldByProduct,
+        beside: _Beside,
+    ) -> list[Row]:
+        """The claim of any work, with what the queue knows of its storages and turns."""
+        asked = claim_parameters(
+            worker_id,
+            now,
+            at_capacity,
+            hold,
+            by_product.products,
+            full=full_storages(),
+            reads=self.reads_its_file,
+            turn=self._since_background >= BACKGROUND_TURN - 1,
+            by_product=by_product,
+            **beside,
+        )
+        return await self._take(connection, asked)
+
+    async def small_walk_waits(self) -> bool:
+        """Whether the worker kept for short walks has one to take: a read, for that worker."""
+        rows = await self._db.fetch_all(_WALKS_WAITING, (json.dumps(reading_types()),))
+        kept = _kept_types()
+        types = {str(row["type"]) for row in rows} | kept
+        if not types:
+            return False
+        asked = {
+            "now": self._now(),
+            "types": json.dumps(sorted(types)),
+            "kept": json.dumps(sorted(kept)),
+        }
+        return await self._db.fetch_one(_SMALL_WALK_WAITS, asked) is not None
+
+    async def _claim_small(
+        self,
+        connection: Connection,
+        worker_id: str,
+        now: int,
+        at_capacity: Collection[str],
+        beside: Collection[str],
+        hold: tuple[bool, str],
+    ) -> Job | None:
+        """`_CLAIM_SMALL_WALK`, of each kind with a place: under its cap, or beside it for a walk
+        of named files."""
+        waiting = await _fetch(connection, _WALKS_WAITING, (json.dumps(reading_types()),))
+        kept = _kept_types() - set(at_capacity)
+        walks = {str(row["type"]) for row in waiting}
+        types = kept | (walks - set(at_capacity)) | set(beside)
+        asked = {
+            "worker": worker_id,
+            "now": now,
+            "types": json.dumps(sorted(types)),
+            "kept": json.dumps(sorted(kept)),
+            "full": json.dumps(sorted(full_storages())),
+            "open": hold[0],
+            "quiet": hold[1],
+        }
+        return _claimed(
+            list(await connection.execute_fetchall(_CLAIM_SMALL_WALK, asked)), worker_id
+        )
 
     async def _take(self, connection: Connection, asked: Mapping[str, object]) -> list[Row]:
         """The row `_CLAIM` takes, counted towards the background's turn and its storage's places."""
@@ -500,6 +636,7 @@ class Claiming(SwitchboardReads):
         await self._note_the_full_lanes(connection, asked, took=bool(rows))
         for row in rows:
             self._count_the_turn(int(row["priority"]))
+            self._took_a_free_one(str(row["id"]))
             if row["storage"] is not None and row["type"] in self.reads_its_file:
                 expect(str(row["storage"]), str(row["id"]))
         return rows

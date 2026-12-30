@@ -13,6 +13,7 @@ import pytest
 from sift.kernel.jobs import JobContext, JobQueue, JobState, WorkerPool, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_claim import _CLAIM, claim_parameters
+from sift.kernel.jobs.registry import hands_out_walks
 from sift.kernel.jobs.tuning import DEFAULT_PRIORITY, JUST_CHANGED_PRIORITY, WAITED_ON_PRIORITY
 from sift.kernel.tests.jobs_helpers import OTHER_WORKER, WORKER, drain, wait_for_state
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
@@ -128,6 +129,7 @@ async def test_the_pass_over_every_folder_goes_before_older_pressed_files(
         "read", {"asset_id": "a", "scan_only": True}, requested_by=PRESSER
     )
     await job_queue.enqueue("read", {"asset_id": "b", "scan_only": True}, requested_by=PRESSER)
+    hands_out_walks("walk")
     every_folder = await job_queue.enqueue("walk", {"scan_only": True}, requested_by=PRESSER)
     assert [await _claimed(job_queue), await _claimed(job_queue)] == [every_folder, first]
 

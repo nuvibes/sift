@@ -35,6 +35,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.quiet_hours import AT_NOW
+from sift.kernel.jobs.registry import hands_out_walks, keep_a_worker_for
 from sift.kernel.jobs.tuning import CATCH_UP_PRIORITY
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam, SettingsSeam
@@ -686,12 +687,15 @@ def register_handlers(
         # One at a time: a walk holds a place on its share for as long as it lists.
         alone=True,
     )
+    # The count of a second folder never waits out the read of the first.
+    keep_a_worker_for(SCAN_COUNT)
     register_handler(
         LIBRARY_SCAN,
         scan_everything,
         name="Scanning every folder",
         family=Family.SCAN,
     )
+    hands_out_walks(LIBRARY_SCAN)
     register_handler(
         RECONCILE,
         partial(reconcile, service=service),

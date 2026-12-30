@@ -1479,9 +1479,9 @@ async def test_a_step_making_only_held_products_is_passed_over(job_queue: JobQue
     kind = noop_handler("carrying")
     music = await job_queue.enqueue(kind, {"asset_id": "A1", "products": ["music"]})
     both = await job_queue.enqueue(kind, {"asset_id": "A2", "products": ["thumbnails", "music"]})
-    taken = await job_queue.claim(WORKER, held_products={"music"})
+    taken = await job_queue.claim(WORKER, pause=Pause(products=frozenset({"music"})))
     assert taken is not None and taken.id == both
-    assert await job_queue.claim(WORKER, held_products={"music"}) is None
+    assert await job_queue.claim(WORKER, pause=Pause(products=frozenset({"music"}))) is None
     taken = await job_queue.claim(WORKER)
     assert taken is not None and taken.id == music
 

@@ -52,6 +52,12 @@ _EXCLUSIVE: set[str] = set()
 #: pressed after one started does not hold it. A pause naming the type still does.
 _WATCHED: set[str] = set()
 
+#: Short work that says what a walk will find, which the worker kept for it may take.
+_KEPT_FOR: set[str] = set()
+
+#: The job types that hand out a walk of every folder: pressed, one goes where a pressed walk does.
+_HANDS_OUT_WALKS: set[str] = set()
+
 #: The job types that go after every other piece of one file's work, declared or not.
 _TRAILS: set[str] = set()
 
@@ -275,6 +281,26 @@ def exclusive_job_types() -> frozenset[str]:
 def watched_job_types() -> frozenset[str]:
     """The job types a pause of every task does not hold. See `_WATCHED`."""
     return frozenset(_WATCHED)
+
+
+def keep_a_worker_for(job_type: str) -> None:
+    """Declare short work a worker is kept for, so it never waits out the long work before it."""
+    _KEPT_FOR.add(job_type)
+
+
+def kept_for_job_types() -> frozenset[str]:
+    """The job types a worker is kept for. See `_KEPT_FOR`."""
+    return frozenset(_KEPT_FOR)
+
+
+def hands_out_walks(job_type: str) -> None:
+    """Declare work that hands out a walk of every folder. See `_HANDS_OUT_WALKS`."""
+    _HANDS_OUT_WALKS.add(job_type)
+
+
+def walk_giving_job_types() -> frozenset[str]:
+    """The job types that hand out a walk of every folder, copied."""
+    return frozenset(_HANDS_OUT_WALKS)
 
 
 def outliving_job_types() -> frozenset[str]:

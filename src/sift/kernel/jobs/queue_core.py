@@ -117,6 +117,8 @@ class QueueCore:
         self.storages_of: StoragesOf | None = None
         #: The types seen to give way, whose rows wait for their file's storage; no other's do.
         self.reads_its_file: set[str] = set()
+        #: The last look for tasks a pause leaves free: when, for what, and those found.
+        self._free_seen: tuple[int, object, tuple[tuple[str, str, int], ...]] | None = None
         #: Claims since the background last had one (`BACKGROUND_TURN`).
         self._since_background = 0
         #: The types whose every run writes a history line, and their task (`record_runs_of`).
@@ -190,6 +192,7 @@ class QueueCore:
         """Tell every listener once per row queued that a worker could take now: one idle worker
         claims each, and a row that must wait wakes nobody. A listener that raises is logged."""
         arrived = list(arrivals)
+        self._look_again_for_free_ones()
         for _ in [arrival for arrival in arrived if self._claimable_now(arrival)]:
             _tell(self._work_listeners)
         if any(
@@ -200,7 +203,13 @@ class QueueCore:
     def _work_arrived_unknown(self) -> None:
         """Rows may have become claimable that no arrival names (a retry, a resume, a reclaim):
         every idle worker claims."""
+        self._look_again_for_free_ones()
         _tell(self._anything_listeners)
+
+    def _look_again_for_free_ones(self) -> None:
+        # Only where the last found none: each look walks the tasks a pause holds.
+        if self._free_seen is not None and not self._free_seen[2]:
+            self._free_seen = None
 
     def listen_for_anything(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Hear `_work_arrived_unknown`. Returns the call that stops it."""
