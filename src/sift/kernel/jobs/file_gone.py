@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The waiting tasks of files that left the library, let go with them."""
+"""The waiting tasks of files and folders that left the library, let go with them."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from collections.abc import Sequence
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Connection, Database, Row, in_clause
-from sift.kernel.forgetting import register_forgetting
+from sift.kernel.forgetting import register_folder_forgetting, register_forgetting
 from sift.kernel.jobs.queue_enqueue import _WEIGHT_LEFT, PRESS, _lighter
 from sift.kernel.jobs.queue_rows import _fetch
-from sift.kernel.jobs.registry import outliving_job_types
+from sift.kernel.jobs.registry import folder_job_types, outliving_job_types
 from sift.kernel.log import get_logger
 
 log = get_logger("sift.kernel.jobs.queue")
@@ -28,6 +28,16 @@ SELECT id FROM jobs INDEXED BY ix_jobs_live_asset
  WHERE json_extract(payload, '$.asset_id') IN (SELECT value FROM json_each(?))
    AND state IN ('queued', 'running', 'blocked', 'paused')
    AND type NOT IN (SELECT value FROM json_each(?))
+"""
+
+# The walks waiting for a library folder, and the folder inside it each names. One that began has a
+# plan and files it took in: it is left to end by itself, finding no folder.
+_WAITING_WALKS = """
+SELECT id, json_extract(payload, '$.root_id') AS root, json_extract(payload, '$.folder_id') AS folder
+  FROM jobs
+ WHERE type IN (SELECT value FROM json_each(?))
+   AND state IN ('queued', 'blocked', 'paused')
+   AND NOT EXISTS (SELECT 1 FROM job_plan p WHERE p.job_id = jobs.id)
 """
 
 # Removed rather than canceled: a canceled row says a person stopped it, and Retry brings it back.
@@ -63,17 +73,39 @@ class ForgetWaitingTasks:
         rows = await self._database.fetch_all(
             _WAITING_FOR, (json.dumps(list(asset_ids)), json.dumps(sorted(outliving_job_types())))
         )
-        waiting = [str(row["id"]) for row in rows]
-        gone = 0
-        for start in range(0, len(waiting), LET_GO_TOGETHER):
-            sql, params = in_clause(_LET_GO, waiting[start : start + LET_GO_TOGETHER])
-            async with telling(self._database, EVERY_ADMIN, About.JOBS) as connection:
-                taken = await _fetch(connection, sql, params)
-                await _lighten(connection, taken)
-            gone += len(taken)
+        gone = await _let_go(self._database, [str(row["id"]) for row in rows])
         if gone:
             log.info("job.let_go_with_files", job_count=gone, files=len(asset_ids))
         return gone
+
+
+async def let_walks_go(database: Database) -> int:
+    """Let go of the walks waiting for a folder that has left the library; how many."""
+    # Here, not at the top: the content store loads this package.
+    from sift.kernel.content.library import folders_still_here
+
+    types = json.dumps(sorted(folder_job_types()))
+    walks = {
+        str(row["id"]): {str(one) for one in (row["root"], row["folder"]) if one is not None}
+        for row in await database.fetch_all(_WAITING_WALKS, (types,))
+    }
+    here = await folders_still_here(database, set().union(*walks.values()))
+    gone = await _let_go(database, [walk for walk, names in walks.items() if names - here])
+    if gone:
+        log.info("job.let_go_with_folders", job_count=gone)
+    return gone
+
+
+async def _let_go(database: Database, waiting: Sequence[str]) -> int:
+    """Take these waiting tasks out of the queue, a few to a write; how many still waited."""
+    gone = 0
+    for start in range(0, len(waiting), LET_GO_TOGETHER):
+        sql, params = in_clause(_LET_GO, waiting[start : start + LET_GO_TOGETHER])
+        async with telling(database, EVERY_ADMIN, About.JOBS) as connection:
+            taken = await _fetch(connection, sql, params)
+            await _lighten(connection, taken)
+        gone += len(taken)
+    return gone
 
 
 async def _lighten(connection: Connection, taken: Sequence[Row]) -> None:
@@ -97,3 +129,4 @@ async def _lighten(connection: Connection, taken: Sequence[Row]) -> None:
 
 
 register_forgetting(ForgetWaitingTasks.name, ForgetWaitingTasks.tables, ForgetWaitingTasks)
+register_folder_forgetting("waiting-walks", let_walks_go)

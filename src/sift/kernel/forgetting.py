@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -75,6 +75,29 @@ def registered_forgettings() -> dict[str, Registered]:
 def declared_tables() -> dict[str, str]:
     """Every table somebody has taken responsibility for, and which store did."""
     return {table: name for name, entry in _REGISTERED.items() for table in entry.tables}
+
+
+#: Told that a library folder, or one inside it, has left the library, after the write.
+FolderGone = Callable[[Database], Awaitable[object]]
+
+_FOLDERS_GONE: dict[str, FolderGone] = {}
+
+
+def register_folder_forgetting(name: str, listener: FolderGone) -> None:
+    """Claim a name for what is let go once a folder has left; a repeated name is a bug."""
+    if name in _FOLDERS_GONE:
+        raise ValueError(f"a folder forgetting named {name!r} is already registered")
+    _FOLDERS_GONE[name] = listener
+
+
+async def forget_gone_folders(database: Database) -> None:
+    """Let go of what waits for a folder that is no longer in the library."""
+    for name, listener in _FOLDERS_GONE.items():
+        try:
+            await listener(database)
+        except Exception:
+            # The removal is durable, as in `forget_everywhere`.
+            log.exception("forgetting.failed", store=name)
 
 
 async def forget_everywhere(database: Database, asset_ids: Sequence[str]) -> dict[str, int]:

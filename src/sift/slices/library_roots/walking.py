@@ -28,6 +28,7 @@ from sift.kernel.ingress import (
 )
 from sift.kernel.jobs import (
     JobHeld,
+    NoLongerApplies,
 )
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine
@@ -50,12 +51,16 @@ _STILL_EXTENSIONS = frozenset(
 )
 
 
-class RootIsGone(Exception):
-    """The root a scan was queued for has been removed. Not a failure worth retrying."""
+class RootIsGone(NoLongerApplies):
+    """The root a scan was queued for has been removed."""
 
 
-class FolderIsGone(Exception):
+class FolderIsGone(NoLongerApplies):
     """The folder a scan was queued for is not there, or is not in this root."""
+
+
+ROOT_GONE = "The library folder was removed from the library, so there was nothing to scan."
+FOLDER_GONE = "The folder was removed from the library, so there was nothing to scan."
 
 
 @dataclass(frozen=True, slots=True)

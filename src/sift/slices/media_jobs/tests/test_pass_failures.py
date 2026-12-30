@@ -8,7 +8,7 @@ import sys
 import pytest
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobContext, JobQueue, JobState, register_handler
+from sift.kernel.jobs import Ending, JobContext, JobQueue, JobState, register_handler
 from sift.kernel.jobs.failure_words import in_plain_words
 from sift.kernel.jobs.families import Family
 from sift.slices.media_jobs.router import _failed_runs
@@ -62,6 +62,14 @@ async def test_a_failed_scan_stands_until_a_later_walk_of_its_folder_is_done(
 
     await _ran(queue, {"root_id": "shows"})
     assert await _failed_runs(queue) == {}
+
+
+async def test_a_walk_with_no_folder_left_makes_no_earlier_one_good(queue: JobQueue) -> None:
+    await _ran(queue, {"root_id": "shows"}, GONE)
+    job_id = await queue.enqueue(WALK, {"root_id": "shows", "folder_id": "gone"})
+    assert await queue.claim("worker") is not None
+    assert await queue.complete(job_id, "worker", ending=Ending.NO_LONGER_APPLIES)
+    assert await _failed_runs(queue) == {"scan": (1, in_plain_words(GONE))}
 
 
 async def test_a_pass_with_no_failed_run_says_nothing(queue: JobQueue) -> None:

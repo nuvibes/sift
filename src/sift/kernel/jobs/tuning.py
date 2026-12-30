@@ -62,3 +62,6 @@ PRIORITY_MIN = 0
 PRIORITY_MAX = 1000
 
 MAX_ERROR_CHARACTERS = 2000
+
+#: How a stored error whose start was cut off begins.
+CUT = "(truncated) ..."

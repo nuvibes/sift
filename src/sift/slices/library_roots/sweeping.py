@@ -26,7 +26,7 @@ from sift.kernel.jobs import (
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine, is_absence
 from sift.slices.library_roots.service import LibraryService
-from sift.slices.library_roots.walking import NO_MOVES, RootIsGone, _given_up
+from sift.slices.library_roots.walking import NO_MOVES, ROOT_GONE, RootIsGone, _given_up
 
 if TYPE_CHECKING:
     from sift.slices.library_roots.walking import FolderMoves, Walk, _Rows
@@ -110,7 +110,9 @@ async def _folder_for(
     if parent == ".":
         top = await context.library.root_folder(root_id)
         if top is None:
-            raise RootIsGone(f"library root {root_id} has no folder row")
+            if await context.library.get_root(root_id) is None:
+                raise RootIsGone(ROOT_GONE)
+            raise LookupError(f"library root {root_id} has no folder row")
         folder_id = top.id
     else:
         # A read first: the row usually exists, and an upsert of one is still a write.

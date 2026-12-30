@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterator, Sequence
 
 import pytest
+from structlog.testing import capture_logs
 
 # Imported for `workbench_decisions`, which this door writes to: `initialize_schema()` creates only
 # what is registered.
@@ -140,6 +141,30 @@ async def test_a_store_that_fails_does_not_stop_the_others(
 
     assert cleared == {"working": 2}, "the one that failed is absent, not zero: it did not answer"
     assert working.asked == [("gone",)]
+
+
+async def test_a_removed_folder_is_told_to_everything_that_asked_and_a_failure_stops_none(
+    monkeypatch: pytest.MonkeyPatch, temp_db: Database
+) -> None:
+    monkeypatch.setattr(forgetting, "_FOLDERS_GONE", {})
+    told: list[str] = []
+
+    async def fails(_database: Database) -> None:
+        raise RuntimeError("no")
+
+    async def hears(_database: Database) -> None:
+        told.append("heard")
+
+    forgetting.register_folder_forgetting("one", fails)
+    forgetting.register_folder_forgetting("two", hears)
+    with pytest.raises(ValueError, match="already registered"):
+        forgetting.register_folder_forgetting("two", hears)
+
+    with capture_logs() as logs:
+        await forgetting.forget_gone_folders(temp_db)
+
+    assert told == ["heard"]
+    assert [one["store"] for one in logs if one["event"] == "forgetting.failed"] == ["one"]
 
 
 async def test_nothing_is_asked_about_an_empty_set(own_registry: None, temp_db: Database) -> None:

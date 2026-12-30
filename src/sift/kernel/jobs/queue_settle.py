@@ -13,6 +13,7 @@ from sift.kernel.jobs.queue_rows import (
     PAUSE_WITHDRAWN,
     STOP_TO_PAUSE,
     Beat,
+    Ending,
     JobState,
     _check_payload,
     _fetch,
@@ -33,6 +34,8 @@ UPDATE jobs
        claimed_by = NULL,
        heartbeat_at = NULL,
        error = NULL,
+       note = COALESCE(?, note),
+       ending = ?,
        updated_at = ?
  WHERE id = ? AND state = 'running' AND claimed_by = ?
 RETURNING id, parent_id, type, started_at, note, requested_by
@@ -352,9 +355,16 @@ class Settling(HandOffs):
     """Everything a running job's worker writes, and how its row lands."""
 
     async def complete(
-        self, job_id: str, worker_id: str, *, pressed: Pressed | None = None
+        self,
+        job_id: str,
+        worker_id: str,
+        *,
+        pressed: Pressed | None = None,
+        ending: Ending | None = None,
+        said: str | None = None,
     ) -> bool:
-        """Mark a running job done. False means the job was no longer this worker's to finish.
+        """Mark a running job done, `ending` as it did with `said` for its note. False means the
+        job was no longer this worker's to finish.
 
         `pressed` is who pressed the pass this job ran over one file, written in the same
         transaction (`kernel.presses`): a job marked done whose press is not recorded, or the
@@ -362,14 +372,15 @@ class Settling(HandOffs):
         """
         async with self._writing() as connection:
             now = self._now()
-            rows = await _fetch(connection, _COMPLETE, (now, job_id, worker_id))
+            note = None if said is None else _for_the_record(said)
+            rows = await _fetch(connection, _COMPLETE, (note, ending, now, job_id, worker_id))
             if not rows:
                 return False
             await self._record_runs(connection, rows, "done")
             if pressed is not None:
                 await record_pressed(connection, pressed, finished_at=int(now))
 
-        log.info("job.done", job_id=job_id, worker_id=worker_id)
+        log.info("job.done", job_id=job_id, worker_id=worker_id, ending=ending)
         await self._tell_ended(job_id)
         await self._tell_settled(rows)
         return True

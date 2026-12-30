@@ -8,7 +8,7 @@
     "content": 42,
     "catalog": 101,
     "dedup": 9,
-    "jobs": 24,
+    "jobs": 25,
     "download": 41,
     "faces": 58,
     "file_moves": 5,
@@ -1584,7 +1584,8 @@
         "timing": "text",
         "root_id": "text",
         "to_read": "text",
-        "storage": "text"
+        "storage": "text",
+        "ending": "text"
       },
       "constraints": [],
       "options": ""

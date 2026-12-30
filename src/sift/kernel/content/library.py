@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
@@ -35,6 +35,7 @@ from sift.kernel.db import (
     after_commit,
     point_read,
 )
+from sift.kernel.forgetting import forget_gone_folders
 from sift.kernel.ids import is_id, new_id
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
@@ -373,6 +374,12 @@ _FOLDER_AT = "SELECT * FROM folders WHERE root_id = ? AND rel_path = ?"
 _FOLDER_IDS_IN_ROOT = "SELECT id FROM folders WHERE root_id = ? ORDER BY rel_path"
 _DELETE_FOLDER = "DELETE FROM folders WHERE id = ? RETURNING *"
 
+_STILL_HERE = """
+SELECT id FROM library_roots WHERE id IN (SELECT value FROM json_each(:ids))
+UNION ALL
+SELECT id FROM folders WHERE id IN (SELECT value FROM json_each(:ids))
+"""
+
 # Present only: a folder is recognised by what it still holds.
 _LOCATIONS_IN_FOLDER = """
 SELECT * FROM asset_locations
@@ -434,6 +441,12 @@ SELECT * FROM asset_locations
  ORDER BY id
  LIMIT ?
 """
+
+
+async def folders_still_here(database: Database, ids: Collection[str]) -> set[str]:
+    """Which of these library folders, and folders inside them, the library still has."""
+    rows = await database.fetch_all(_STILL_HERE, {"ids": json.dumps(sorted(ids))}) if ids else ()
+    return {str(row["id"]) for row in rows}
 
 
 class LibraryStore:
@@ -704,6 +717,7 @@ class LibraryStore:
         if located:
             await self._write(_STRAND, (int(time.time()), json.dumps(located)))
         log.info("library.root_removed", root_id=root_id, stranded=len(located))
+        await forget_gone_folders(self._db)
         # After the delete: a failure here keeps a grant and must not fail the removal.
         try:
             await self.release_unused_grants()
@@ -861,6 +875,7 @@ class LibraryStore:
         if not rows:
             return False
         log.info("library.folder_removed", folder_id=folder_id)
+        await forget_gone_folders(self._db)
         return True
 
     async def iter_locations_in_root(

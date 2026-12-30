@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, replace
 
+from sift.kernel.jobs.tuning import CUT
 from sift.kernel.subprocess_policy import DENIED, refused_format
 
 
@@ -54,6 +55,12 @@ KINDS: tuple[FailureKind, ...] = (
         "stopped-answering",
         r"stopped answering partway through",
         "A folder stopped answering partway through the scan. Scan it again once it's back.",
+    ),
+    # As a scan failed over it before a removed folder ended one quietly.
+    _kind(
+        "folder-removed",
+        r"was removed before its (?:scan|catch-up) ran|is not in library root",
+        "The folder was removed from the library before Sift scanned the folder.",
     ),
     # A read given up on (`lanes.StoppedAnswering`), ahead of the walk's own wait below.
     _kind(
@@ -203,8 +210,23 @@ _AN_EXCEPTION = re.compile(r"^[A-Za-z_][\w.]*: ")
 
 def written_for_a_person(error: str) -> bool:
     """Whether a stored error is the sentence a handler gave up with (`JobFailedPermanently`),
-    stored as written, rather than an exception's or a tool's text, stored under its kind's name."""
-    return bool(error.strip()) and _AN_EXCEPTION.match(error) is None
+    stored as written, rather than an exception's or a tool's text, stored under its kind's name:
+    one whose start was cut (`queue_rows._for_the_record`) was longer than any sentence."""
+    if error.startswith(CUT) or not error.strip():
+        return False
+    return _AN_EXCEPTION.match(error) is None
+
+
+#: One of Sift's own ids: 26 letters and digits a person can do nothing with.
+_AN_ID = re.compile(r"\b[0-7][0-9A-HJKMNP-TV-Z]{25}\b")
+
+
+def tools_words(error: str) -> str:
+    """A stored error as its row shows it in full: a handler's sentence as written, and a tool's or
+    an exception's own text without the name it is stored under or any id of Sift's."""
+    if written_for_a_person(error):
+        return error
+    return _AN_ID.sub("(id)", _AN_EXCEPTION.sub("", error, count=1))
 
 
 def in_plain_words(error: str) -> str:
@@ -221,13 +243,16 @@ ONE_LINE = 240
 
 
 def in_one_line(error: str) -> str:
-    """Why a row failed, in one line: the kind's words where Sift knows the kind, else the tool's
-    own last line, where tools put the reason."""
+    """Why a row failed, in one line: the kind's words where Sift knows the kind, else the last line
+    of what was written for a person or by a tool, where tools put the reason. Never an exception's
+    text, stored under its class's name."""
     found = kind_of(error)
     if found is not None:
         return found.words
     lines = [line.strip() for line in error.splitlines() if line.strip()]
     last = lines[-1] if lines else OTHERWISE
+    if not written_for_a_person(error) or not written_for_a_person(last):
+        return OTHERWISE
     return last if len(last) <= ONE_LINE else last[: ONE_LINE - 3] + "..."
 
 

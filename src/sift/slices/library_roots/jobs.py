@@ -56,9 +56,8 @@ from sift.slices.library_roots.sweeping import (
     _refusals_by_folder,
 )
 from sift.slices.library_roots.walking import (
-    WORTH_OPENING as WORTH_OPENING,
-)
-from sift.slices.library_roots.walking import (
+    FOLDER_GONE,
+    ROOT_GONE,
     FolderIsGone,
     FolderStoppedAnswering,
     RootIsGone,
@@ -66,6 +65,9 @@ from sift.slices.library_roots.walking import (
     _root_answer,
     _walk_confined,
     look_at,
+)
+from sift.slices.library_roots.walking import (
+    WORTH_OPENING as WORTH_OPENING,
 )
 from sift.slices.library_roots.whole_walks import one_at_a_time, walked_by
 
@@ -146,7 +148,7 @@ async def count_scan(context: JobContext, *, service: LibraryService) -> None:
     except (FolderIsGone, ValueError):
         under = None
     if root is None or under is None:
-        # The scan says why when it runs.
+        # The scan ends as nothing to do when it runs.
         log.info("library.count_not_needed", scan_id=scan_id)
         return
     counted = await count_to_read(context, service, root, under=under)
@@ -288,7 +290,7 @@ async def scan(
     await service.ready_to_read(root_id)
     root = await context.library.get_root(root_id)
     if root is None:
-        raise RootIsGone(f"library root {root_id} was removed before its scan ran")
+        raise RootIsGone(ROOT_GONE)
     under = await _scope(context, root_id, context.payload)
     root_abs = Path(root.abs_path)
     # The files a change notification named, relative to the root, or None for a whole walk.
@@ -474,7 +476,7 @@ async def _root_to_catch_up(context: JobContext, root_id: str) -> Path | None:
     """The root's folder, or None where there is nothing for a catch-up to do."""
     root = await context.library.get_root(root_id)
     if root is None:
-        raise RootIsGone(f"library root {root_id} was removed before its catch-up ran")
+        raise RootIsGone(ROOT_GONE)
 
     # A walk of the whole library already coming takes in every file this would name.
     if await _whole_walk_coming(context, root_id):
@@ -600,10 +602,10 @@ async def _scope(context: JobContext, root_id: str, payload: Mapping[str, object
 
     folder = await context.library.get_folder(folder_id)
     if folder is None:
-        raise FolderIsGone(f"folder {folder_id} was removed before its scan ran")
+        raise FolderIsGone(FOLDER_GONE)
     if folder.root_id != root_id:
         # Unchecked, the sweep would mark every file in this root missing.
-        raise FolderIsGone(f"folder {folder_id} is not in library root {root_id}")
+        raise FolderIsGone(FOLDER_GONE)
     return folder.rel_path
 
 
@@ -663,6 +665,7 @@ def register_handlers(
         ),
         name="Scanning folder",
         family=Family.SCAN,
+        goes_with_its_folder=True,
     )
     if content is not None:
         # A walk canceled waiting, as well as running, owes its files their probes.
@@ -685,6 +688,7 @@ def register_handlers(
         RECONCILE,
         partial(reconcile, service=service),
         name="Checking folders for changes",
+        goes_with_its_folder=True,
     )
     register_handler(
         QUARANTINE_PRUNE,

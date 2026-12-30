@@ -261,6 +261,19 @@ async def test_version_20_lets_a_stored_stash_box_key_go(job_queue: JobQueue) ->
 
 
 @pytest.mark.integration
+async def test_version_25_gives_a_library_how_its_runs_ended(job_queue: JobQueue) -> None:
+    """The rows it has are kept, each a run that did what it was asked, and a second run of the
+    step changes nothing."""
+    job_id = await job_queue.enqueue(noop_handler(), {"asset_id": "A"})
+    async with job_queue._db.write() as connection:
+        await connection.execute("ALTER TABLE jobs DROP COLUMN ending")
+        for _ in range(2):
+            await jobs_schema.initialize(connection, on_disk=24)
+    job = await job_queue.get(job_id)
+    assert job is not None and job.ending is None and job.payload == {"asset_id": "A"}
+
+
+@pytest.mark.integration
 async def test_version_22_keeps_the_pause_and_reads_it_back(job_queue: JobQueue) -> None:
     """A database from before the pause was kept gets its table; the queue writes a pause in
     place of the last and reads it back whole."""

@@ -22,7 +22,7 @@ from sift.kernel.migrations import column_exists
 log = get_logger(__name__)
 
 COMPONENT = "jobs"
-VERSION = 24
+VERSION = 25
 
 # The state list is repeated in `JobState`, since a CHECK takes no placeholder; a test holds the two
 # in step. `paused` is a state, not a flag, so nothing that asks of the state can claim it.
@@ -80,7 +80,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   -- The storage the file this job is about is read from, by its lane's key: written as the row is
   -- queued, kept true while it waits (`giving_way`), and corrected by a give-way. NULL where the job
   -- names no file or the storage is not known, and the claim passes no such row over. Version 23.
-  storage      TEXT
+  storage      TEXT,
+  -- How a done run ended (`queue_rows.Ending`), NULL for one that did what it was asked. Version 25.
+  ending       TEXT
 )
 """
 
@@ -403,6 +405,11 @@ async def _to_version_24(connection: Connection) -> None:
     await connection.execute(_STORED_HEADS)
 
 
+async def _to_version_25(connection: Connection) -> None:
+    if not await column_exists(connection, "jobs", "ending"):
+        await connection.execute("ALTER TABLE jobs ADD COLUMN ending TEXT")
+
+
 #: (version, the step to it, whether a fresh table needs it too): a fresh install runs the CREATE
 #: and then every step marked so, a database behind runs every step past its version.
 _STEPS: tuple[tuple[int, Callable[[Connection], Awaitable[None]], bool], ...] = (
@@ -418,6 +425,7 @@ _STEPS: tuple[tuple[int, Callable[[Connection], Awaitable[None]], bool], ...] = 
     (22, _to_version_22, True),
     (23, _to_version_23, True),
     (24, _to_version_24, True),
+    (25, _to_version_25, False),
 )
 
 

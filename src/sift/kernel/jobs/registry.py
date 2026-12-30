@@ -66,6 +66,11 @@ _BY_ITSELF: set[str] = set()
 _OUTLIVES_ITS_FILE: set[str] = set()
 
 
+#: The job types about a library folder (`root_id`, and `folder_id` for one inside it), which are
+#: let go while they wait once that folder has left the library.
+_GOES_WITH_ITS_FOLDER: set[str] = set()
+
+
 def register_handler(
     job_type: str,
     handler: Handler,
@@ -85,6 +90,7 @@ def register_handler(
     exclusive: bool = False,
     watched: bool = False,
     outlives_its_file: bool = False,
+    goes_with_its_folder: bool = False,
 ) -> None:
     """Claim a job type and its on-screen name; each flag is the registry of the same name above."""
     _refuse_registration(
@@ -104,6 +110,9 @@ def register_handler(
         watched=watched,
         outlives_its_file=outlives_its_file,
     )
+    _GOES_WITH_ITS_FOLDER.discard(job_type)
+    if goes_with_its_folder:
+        _GOES_WITH_ITS_FOLDER.add(job_type)
     _declare_listing(
         job_type,
         trails=trails,
@@ -259,6 +268,11 @@ def watched_job_types() -> frozenset[str]:
 def outliving_job_types() -> frozenset[str]:
     """The job types that wait on after their file has gone. See `_OUTLIVES_ITS_FILE`."""
     return frozenset(_OUTLIVES_ITS_FILE)
+
+
+def folder_job_types() -> frozenset[str]:
+    """The job types let go with the library folder they are about. See `_GOES_WITH_ITS_FOLDER`."""
+    return frozenset(_GOES_WITH_ITS_FOLDER)
 
 
 def registered_product_carriers() -> frozenset[str]:

@@ -1167,8 +1167,13 @@ async def test_a_scan_of_a_root_whose_folder_row_is_gone_says_so(
     await temp_db.execute("DELETE FROM folders WHERE root_id = ?", (root.id,))
     context = await context_for(jobs.SCAN, {"root_id": root.id})
 
-    with pytest.raises(walking.RootIsGone):
+    with pytest.raises(LookupError, match="has no folder row"):
         await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
+
+    # Removed while the scan ran, it is a library folder that has gone.
+    await temp_db.execute("DELETE FROM library_roots WHERE id = ?", (root.id,))
+    with pytest.raises(walking.RootIsGone):
+        await sweeping._folder_for(context, root.id, "orphan.mp4")
 
 
 async def test_a_file_that_could_not_be_opened_just_now_is_looked_at_again_next_pass(

@@ -42,7 +42,7 @@ from sift.kernel.jobs import (
     unlisted_job_types,
     waits_for_password,
 )
-from sift.kernel.jobs.failure_words import in_one_line, in_plain_words, kind_of
+from sift.kernel.jobs.failure_words import in_one_line, in_plain_words, kind_of, tools_words
 from sift.kernel.jobs.families import BACKGROUND, LONG_PASSES, Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_enqueue import PRESS
@@ -182,7 +182,7 @@ def _view(
         attempts=job.attempts,
         max_attempts=job.max_attempts,
         # Already scrubbed on the way in: the queue stores what the redactor let through.
-        error=error,
+        error=tools_words(error) if error else None,
         # Scrubbed on the way in, like the error beside it.
         note=(text_of(said.note) if said.note else job.note) or None,
         run_after=job.run_after,
@@ -360,6 +360,8 @@ async def _failed_runs(
     if not failed:
         return {}
     done = (await queue.list(state=JobState.DONE, among=sorted({one.type for one in failed}))).jobs
+    # A walk whose folder had gone walked nothing, so it makes no earlier one good.
+    done = [one for one in done if one.ending is None]
     ran = {_over(one): one.updated_at for one in reversed(done)}
     walked = {_over(one): one.updated_at for one in reversed(done) if "paths" not in one.payload}
     answer: dict[str, tuple[int, str]] = {}

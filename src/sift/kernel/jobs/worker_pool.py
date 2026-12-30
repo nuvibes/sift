@@ -31,6 +31,7 @@ from sift.kernel.jobs.queue import (
     STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
     TERMINAL_STATES,
+    Ending,
     Job,
     JobBlocked,
     JobCanceled,
@@ -38,6 +39,7 @@ from sift.kernel.jobs.queue import (
     JobPaused,
     JobQueue,
     JobState,
+    NoLongerApplies,
 )
 from sift.kernel.jobs.queue_core import ASKED_AT, StoragesOf
 from sift.kernel.jobs.registry import (
@@ -707,12 +709,14 @@ class WorkerPool:
             # The fence refused it: the job stopped being this worker's while it finished.
             await self._say_lost(job, worker_id, "fenced")
             return "lost"
-        # Paused, blocked and held attempts would drag every estimate of what work costs.
+        # Paused, blocked and held attempts would drag every estimate of what work costs, and so
+        # would a job with nothing left to be about.
         if (
             self._ledger is not None
             and not isinstance(error, JobBlocked)
             and not paused
             and not held
+            and not isinstance(error, NoLongerApplies)
         ):
             await self._account(
                 self._ledger,
@@ -753,6 +757,11 @@ class WorkerPool:
         elif error is None:
             # Finished work is done, whatever pause was asked meanwhile.
             landed = await self._queue.complete(job.id, worker_id, pressed=pressed)
+        elif isinstance(error, NoLongerApplies):
+            landed = await self._queue.complete(
+                job.id, worker_id, ending=Ending.NO_LONGER_APPLIES, said=str(error)
+            )
+            outcome = Ending.NO_LONGER_APPLIES.value
         elif isinstance(error, JobBlocked):
             landed = await self._queue.block(job.id, worker_id, str(error) or _WAITING_FOR_LOGIN)
             outcome = "blocked"

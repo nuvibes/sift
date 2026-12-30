@@ -11,7 +11,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from sift.kernel.db import Connection, Row
-from sift.kernel.jobs.tuning import MAX_ERROR_CHARACTERS
+from sift.kernel.jobs.tuning import CUT, MAX_ERROR_CHARACTERS
 from sift.kernel.log import redact
 from sift.kernel.paging import MAX_PAGE_SIZE as _MAX_PAGE_SIZE
 
@@ -26,14 +26,21 @@ class JobState(StrEnum):
     FAILED = "failed"
     CANCELED = "canceled"
 
-    # Not a failure: the job needs a stored login, whose key exists only while an admin is signed
-    # in, so it waits rather than burn a retry that no retry can fix.
+    # Waiting for a stored login, whose key exists only while an admin is signed in.
     BLOCKED = "blocked"
     # Stopped by somebody who means to start it again: it keeps everything, unlike a cancel.
     PAUSED = "paused"
 
 
 TERMINAL_STATES = frozenset({JobState.DONE, JobState.FAILED, JobState.CANCELED})
+
+
+class Ending(StrEnum):
+    """How a run that did not fail ended, where "done" would say too much (`jobs.ending`)."""
+
+    #: What it was about has left the library.
+    NO_LONGER_APPLIES = "no_longer_applies"
+
 
 #: States a job can be cancelled out of; `paused` is one, or a Stop would leave paused rows.
 CANCELABLE_STATES = frozenset(
@@ -43,17 +50,14 @@ CANCELABLE_STATES = frozenset(
 #: What a running job is ASKED to do (`JobContext.stopping()`): pause keeps, cancel throws away.
 STOP_TO_PAUSE = "pause"
 STOP_TO_CANCEL = "cancel"
-#: Told by the worker pool, never a heartbeat: Sift is stopping, so the job ends where it can and
-#: its row is handed back unchanged for the next start (`release_running`). See `called_off`.
+#: Told by the worker pool as Sift stops: the row is handed back unchanged (`release_running`).
 STOP_TO_HAND_BACK = "hand back"
-#: Not a request to stop: the mark left where a pause request WAS, when somebody resumed before
-#: the handler stopped. A heartbeat never hands it out as a stop word. See `_UNASK_PAUSE`.
+#: The mark left where a pause request was, when somebody resumed first (`_UNASK_PAUSE`).
 PAUSE_WITHDRAWN = "resume"
 
 
 class JobBlocked(Exception):
-    """Raised by a handler that needs a secret while nobody is signed in: the job waits in
-    `blocked`, costing no attempt, until someone signs in."""
+    """Raised by a handler that needs a secret while nobody is signed in: it costs no attempt."""
 
 
 #: How every wait for the password begins: one string for the row, the unlock bar and the handler.
@@ -61,8 +65,7 @@ UNLOCK_WAIT = "Waiting for your password to unlock "
 
 
 class WaitingForPassword(JobBlocked):
-    """Raised by a handler whose saved secret is sealed until somebody gives the password; `what`
-    is the thing sealed, as the sentence ends ("the stash-box keys")."""
+    """Its saved secret is sealed until the password is given; `what` is it ("the stash-box keys")."""
 
     def __init__(self, what: str) -> None:
         super().__init__(f"{UNLOCK_WAIT}{what}.")
@@ -74,9 +77,8 @@ def waits_for_password(error: str | None) -> bool:
 
 
 class JobHeld(Exception):
-    """Raised by a handler whose work this machine cannot do just now, for a reason that passes on
-    its own: the job goes back into the line with its attempt handed back, unclaimed for
-    `retry_in` seconds."""
+    """Raised by a handler whose work cannot be done just now, for a reason that passes on its own:
+    the job goes back into the line, its attempt handed back, for `retry_in` seconds."""
 
     def __init__(self, message: str, *, retry_in: float) -> None:
         super().__init__(message)
@@ -84,14 +86,19 @@ class JobHeld(Exception):
 
 
 class JobFailedPermanently(Exception):
-    """Raised by a handler for a failure no retry can fix (a folder not plugged in, a file that
-    does not decode): the job goes straight to `failed`, and its words are what the screen says."""
+    """Raised by a handler for a failure no retry can fix; its words are what the screen says."""
 
     #: An outcome the library already explains (its file is gone), not a fault: said at debug.
     expected = False
 
     #: The copies of a file this failure found gone from the disk, for the pool to mark missing.
     gone: Sequence[Location] = ()
+
+    for_a_person = True
+
+
+class NoLongerApplies(Exception):
+    """Raised where what the job is about has left the library: it ends, its words the row's note."""
 
     for_a_person = True
 
@@ -105,8 +112,7 @@ class JobCanceled(Exception):
 
 
 class JobPaused(Exception):
-    """Raised by a handler that has seen `stopping() == 'pause'` and wound itself up: the row goes
-    to `paused` with everything kept. A handler that returns normally has finished instead."""
+    """Raised by a handler that has seen `stopping() == 'pause'` and wound itself up."""
 
 
 class UnknownJobType(Exception):
@@ -143,12 +149,13 @@ class Job:
     requested_by: str | None = None
     #: `now` for a press that runs immediately, `quiet` for work held to quiet hours, None otherwise.
     timing: str | None = None
+    #: How a done run ended, or None for one that did what it was asked.
+    ending: Ending | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class TaskRun:
-    """One run of a scheduled task: the job row that heads it and every row under that head, since
-    a head that hands out work finishes long before its rows do (`_TASK_RUNS`)."""
+    """One run of a scheduled task: the row that heads it and every row under it (`_TASK_RUNS`)."""
 
     #: The job row that heads this run: what tells two runs apart, even two begun in one second.
     id: str
@@ -238,8 +245,7 @@ class PressedWork:
 
 @dataclass(frozen=True, slots=True)
 class Beat:
-    """What a heartbeat answers while the job is still the worker's (an object, since a tuple is
-    always true): `stop` is the word somebody has asked it to stop for, or None."""
+    """What a heartbeat answers while the job is still the worker's: the stop word, or None."""
 
     stop: str | None
 
@@ -324,24 +330,22 @@ def folded_state(own: JobState, steps: Mapping[str, int]) -> JobState:
 
 @dataclass(slots=True)
 class WorkKind:
-    """What one kind of job has to do in the current run, and how fast it is going: counted WITHIN
-    the run, so a bar describes the batch somebody is watching."""
+    """What one kind of job has to do in the current run, and how fast it is going."""
 
     done: int = 0
     outstanding: int = 0
     failed: int = 0
+    #: How many finished in the recent window, per minute; zero is "no estimate yet".
     per_minute: float = 0.0
     left_units: float = 0.0
     """How many files the outstanding jobs still have in front of them: each job's units times
-    the fraction it has not reported done. A kind's estimate is worked out from this where the
-    library cannot be asked, so a scan holding thousands of files weighs thousands and not one."""
-    """How many finished in the recent window, per minute; zero is "no estimate yet"."""
+    the fraction it has not reported done. A kind is priced from it where nothing counts it."""
 
 
 @dataclass(frozen=True, slots=True)
 class WorkSummary:
-    """Every number the dashboard draws its bars from, out of one pass over the table: `states`
-    by kind and state, `run` the current batch, `since` when it began (None when nothing is left)."""
+    """The dashboard's numbers: `states` by kind and state, `run` the current batch, `since` when it
+    began (None when nothing is left)."""
 
     states: dict[str, dict[str, int]]
     run: dict[str, WorkKind]
@@ -411,6 +415,7 @@ def _to_job(row: Row) -> Job:
         started_at=None if row["started_at"] is None else int(row["started_at"]),
         requested_by=row["requested_by"],
         timing=row["timing"],
+        ending=None if row["ending"] is None else Ending(row["ending"]),
     )
 
 
@@ -453,7 +458,7 @@ def _for_the_record(message: str) -> str:
     scrubbed = str(redact(message, always_personal=True))
     if len(scrubbed) <= MAX_ERROR_CHARACTERS:
         return scrubbed
-    return "(truncated) ..." + scrubbed[-MAX_ERROR_CHARACTERS:]
+    return CUT + scrubbed[-MAX_ERROR_CHARACTERS:]
 
 
 def _products_named(value: object) -> tuple[str, ...]:

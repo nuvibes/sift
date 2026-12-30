@@ -19,6 +19,7 @@ from sift.kernel.jobs.failure_words import (
     in_one_line,
     in_plain_words,
     kind_of,
+    tools_words,
     why_left_out,
 )
 from sift.kernel.jobs.recovery import _INTERRUPTED
@@ -268,6 +269,26 @@ def test_a_left_out_file_is_said_by_its_code_and_never_by_the_tools_text() -> No
         assert words[0].isupper()
         for token in ("ffmpeg", "Error", "[", "0x", "@", "_"):
             assert token not in words
+
+
+def test_an_exceptions_own_text_is_never_a_rows_one_line() -> None:
+    """Stored under its class's name it was written for whoever chases the fault, and it may hold
+    one of Sift's ids; so may a text too long to keep, whose start and that name were cut off."""
+    old = "FolderIsGone: folder 01HX00000000000000000000B3 was removed before its scan ran"
+    assert (kind_of(old) or KINDS[0]).name == "folder-removed"
+    for stored in (
+        "Unreadable: row 01HX00000000000000000000B3 has no name",
+        "sift.kernel.subprocess.ToolFailed: oops",
+        "the tool said\nKeyError: 'root_id'",
+        "(truncated) ...ows/a/b.mp4 in 01HX00000000000000000000B3",
+    ):
+        assert in_one_line(stored) == OTHERWISE == in_plain_words(stored.splitlines()[-1])
+
+
+def test_a_stored_error_in_full_leaves_out_its_name_and_every_id() -> None:
+    said = tools_words("Unreadable: row 01HX00000000000000000000B3 has no name")
+    assert said == "row (id) has no name"
+    assert tools_words("ffmpeg said\nexit code 69") == "ffmpeg said\nexit code 69"
 
 
 def test_a_rows_one_line_is_the_kinds_words_or_the_tools_last_line() -> None:
