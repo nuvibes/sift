@@ -8,12 +8,14 @@ import { songs } from '$lib/entity/songs.svelte';
 import { tags } from '$lib/entity/tags.svelte';
 import { overFiles, type FilesWritten } from '$lib/library/bulk';
 import { collections } from '$lib/library/collections.svelte';
+import { NO_PIN, UNDO_HIDING, wantsAPin } from '$lib/library/hiding';
 import type { Everything, Told } from '$lib/library/kept-selection.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
 import { setFilesPinned } from '$lib/library/pinning.svelte';
 import { ratingScale } from '$lib/library/rating.svelte';
 import type { components } from '$lib/api/schema';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 import type { DeleteMode } from './actions.svelte';
 import type { FileVerbHandlers } from './verbs';
 import { said, type WallPicks } from './wall-picks.svelte';
@@ -36,7 +38,10 @@ export class EverythingActions {
 			await whole.kept.act(send, whole.count, told);
 			return true;
 		} catch (failure) {
-			toasts.show(said(failure) ?? unsaid, { tone: 'error', failure });
+			toasts.show(wantsAPin(failure) ? NO_PIN : (said(failure) ?? unsaid), {
+				tone: 'error',
+				failure
+			});
 			void this.#picks.refused();
 			return false;
 		}
@@ -96,6 +101,42 @@ export class EverythingActions {
 				),
 			"Sift couldn't remove what you selected"
 		);
+	}
+
+	/** Hide them, or bring them back. The task's row never says which way, so its note is told here;
+	 * with Hidden locked the note counts nothing. An Undo only where the wall held none hidden
+	 * before, or none that was not: it would move those too. */
+	hide(whole: Everything, hide: boolean): Promise<void> {
+		const locked = !vault.unlocked;
+		const send = (vaulted: boolean) => () =>
+			overFiles(whole, (files) =>
+				api.post<FilesWritten>('/assets/vault', { body: { ...files, vault: vaulted } })
+			);
+		const wording = (hid: boolean) => (note: string) => {
+			// It changed none of them, and says so.
+			if (note && !/^Updated Hidden for/.test(note)) return note;
+			const did = hid ? 'Hid' : 'Unhid';
+			const what = note
+				? note.replace(/^Updated Hidden for/, did)
+				: `${did} the files you selected.`;
+			if (!hid) return what;
+			return vault.unlocked
+				? `${what} Still shown here because Hidden is unlocked.`
+				: `${what} Unlock Hidden to see what you hid.`;
+		};
+		const unsaid = (hid: boolean) =>
+			hid ? "Sift couldn't hide what you chose" : "Sift couldn't unhide what you chose";
+		const undo = async () => {
+			if (hide && !vault.unlocked && !(await vaultPrompt.opened(UNDO_HIDING))) {
+				toasts.show('The files stayed hidden, because Hidden is still locked', { icon: 'lock' });
+				return;
+			}
+			await this.#press(whole, send(!hide), unsaid(!hide), { wording: wording(!hide) });
+		};
+		return this.#last(whole, send(hide), unsaid(hide), {
+			wording: wording(hide),
+			...(locked || !hide ? { undo: () => void undo() } : {})
+		});
 	}
 
 	/* What every file of a selection is on, asked once a selection until something is written. */

@@ -5,6 +5,7 @@ import type { VerbPick } from '$lib/components/common/verbs';
 import { FOLLOWED_EVERY_MS } from '$lib/library/kept-selection.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 import { EverythingActions } from './everything-actions.svelte';
 import { Grid } from './grid.svelte';
 import { WallPicks } from './wall-picks.svelte';
@@ -40,7 +41,7 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 	};
 });
 
-const { api } = await import('$lib/api/client');
+const { api, ApiError } = await import('$lib/api/client');
 const LIST: VerbPick = {
 	kind: 'tag',
 	plural: 'tags',
@@ -143,6 +144,72 @@ describe('what each act sends', () => {
 		const { tag } = acts.handlers(all(), lists, true);
 		expect(await tag.pick([], { id: 'one', name: 'dunes' })).toBe('refused');
 		expect(said()?.message).toBe('Sift is still working on that selection');
+		expect(picks.count).toBe(4999);
+	});
+});
+
+describe('hiding everything', () => {
+	const done = (note: string | null) => ({
+		job_id: 'job',
+		title: 'Working on selected files',
+		state: 'done',
+		progress: 1,
+		note
+	});
+	afterEach(() => {
+		vault.unlocked = false;
+		vi.restoreAllMocks();
+	});
+
+	it('says so once the task has done it, and Undo asks for the PIN and brings them back', async () => {
+		await acts.hide(all(), true);
+		expect(vi.mocked(api.post).mock.calls).toEqual([
+			['/assets/vault', { body: { selection, vault: true } }]
+		]);
+		expect(picks.count).toBe(0);
+		expect(said()?.message).toBe('Working on the files you selected');
+		// With Hidden locked, the note leaves the files out of its count.
+		server.task = done(null);
+		await passes();
+		expect(said()?.message).toBe('Hid the files you selected. Unlock Hidden to see what you hid.');
+		expect(api.del).not.toHaveBeenCalled();
+
+		const asks = vi.spyOn(vaultPrompt, 'opened').mockResolvedValueOnce(false);
+		const undo = said()!.action!;
+		undo.run();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(said()?.message).toBe('The files stayed hidden, because Hidden is still locked');
+		expect(api.post).toHaveBeenCalledTimes(1);
+
+		asks.mockImplementationOnce(async () => (vault.unlocked = true));
+		undo.run();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(api.post).toHaveBeenLastCalledWith('/assets/vault', {
+			body: { selection, vault: false }
+		});
+		server.task = done('Updated Hidden for 4,999 files.');
+		await passes();
+		expect(said()?.message).toBe('Unhid 4,999 files');
+		expect(said()?.action).toBeUndefined();
+		expect(api.del).toHaveBeenCalled();
+	});
+
+	it('offers no Undo with Hidden open, when some were hidden before', async () => {
+		vault.unlocked = true;
+		await acts.hide(all(), true);
+		server.task = done('Updated Hidden for 4,999 files.');
+		await passes();
+		expect(said()).toMatchObject({
+			message: 'Hid 4,999 files. Still shown here because Hidden is unlocked.',
+			action: undefined
+		});
+		expect(api.del).toHaveBeenCalledTimes(1);
+	});
+
+	it('says where a PIN is made when there is none, and keeps the selection', async () => {
+		vi.mocked(api.post).mockRejectedValueOnce(new ApiError(409, 'Create a PIN'));
+		await acts.hide(all(), true);
+		expect(said()?.message).toContain('Create a PIN in ');
 		expect(picks.count).toBe(4999);
 	});
 });

@@ -25,6 +25,7 @@ export const TAKES: Readonly<Record<string, Takes>> = {
 	rate: 'everything',
 	move: 'everything',
 	delete: 'everything',
+	hide: 'everything',
 	play: upTo('play them'),
 	theater: upTo('open them in Theater'),
 	assign: upTo('add them to a person'),
@@ -38,8 +39,7 @@ export const TAKES: Readonly<Record<string, Takes>> = {
 	'keep-from-swaps': upTo('keep them out of swaps'),
 	'run-now': upTo('run a task on them'),
 	share: upTo('share them'),
-	ask: upTo('ask for them in a swap'),
-	hide: upTo('hide or unhide them')
+	ask: upTo('ask for them in a swap')
 };
 
 /** A verb with no line above is held to the most a selection by id can be. */

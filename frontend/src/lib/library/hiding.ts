@@ -34,7 +34,7 @@ interface HideOptions {
 }
 
 /** A PIN has to exist before anything can go in, and this is what a refusal looks like. */
-const NO_PIN = [
+export const NO_PIN = [
 	'Create a PIN in ',
 	place('Profile', '/settings/profile#profile.pin'),
 	' first. You need the PIN to see hidden files again.'
@@ -42,7 +42,7 @@ const NO_PIN = [
 
 /* What the PIN prompt says it is for when an Undo raised it: the act waiting on the PIN, rather
    than "Unlock Hidden", which is the prompt's own reason and reads wrong here. */
-const UNDO_HIDING = 'Undo hiding';
+export const UNDO_HIDING = 'Undo hiding';
 
 /** Hide, or unhide: the same action pointed the other way. */
 export async function setHidden(
@@ -114,12 +114,16 @@ function stillHidden(count: number, options: HideOptions): void {
 	);
 }
 
+/** Whether a hide was refused for want of a PIN. A selection of everything that is busy or gone is
+ * a 409 as well, and says so in the server's words. */
+export function wantsAPin(error: unknown): boolean {
+	return error instanceof ApiError && (error.status === 401 || error.status === 409) && !error.said;
+}
+
 /** The one failure worth its own sentence, and the flat one for everything else. */
 function refused(error: unknown, hide: boolean): void {
-	// 401 is "no PIN yet", 409 is "the vault is shut".
-	const status = error instanceof ApiError ? error.status : 0;
 	toasts.show(
-		status === 401 || status === 409
+		wantsAPin(error)
 			? NO_PIN
 			: hide
 				? "Sift couldn't hide what you chose"

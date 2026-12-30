@@ -751,6 +751,7 @@
 		return {
 			...overAll.handlers(whole, places, !onlyFavorites),
 			...(pinnable ? { pin: (_ids, pinned) => void overAll.pin(whole, pinned) } : {}),
+			hide: () => void overAll.hide(whole, !showingHidden),
 			move: () => void askToMove([], whole),
 			remove: () => askToDelete([], whole)
 		};
