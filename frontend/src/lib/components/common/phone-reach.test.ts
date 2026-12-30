@@ -266,7 +266,9 @@ describe("a row's press and a box, drawn a finger's size at a phone width", () =
 
 	it('a tooltip never shows for a finger', () => {
 		expect(tooltip).toMatch(/if \(event\.pointerType !== 'touch'\) show\(180\);/);
-		expect(tooltip).toMatch(/function onFocus\(event: FocusEvent\) \{\s*if \(fingerLast\) return;/);
+		expect(tooltip).toMatch(
+			/function onFocus\(event: FocusEvent\) \{\s*if \(fingerLast\b[^)]*\) return;/
+		);
 	});
 });
 
