@@ -42,8 +42,8 @@ def test_everything_goes_in_and_comes_out_again(client: TestClient, library: Lib
     held = item_ids(client, made)
     took = press_on_selection(client, f"/api/collections/{made}/items", selected, action="remove")
 
-    assert put == "Added to a Collection: 3 files."
-    assert took == "Removed from a Collection: 3 files."
+    assert put == "Added to the Collection dunes: 3 files."
+    assert took == "Removed from the Collection dunes: 3 files."
     assert set(held) == {library.first, library.second, library.third}
     assert item_ids(client, made) == []
     lines = read(
@@ -104,7 +104,7 @@ def test_a_guest_fills_only_their_own_with_only_what_they_may_see(
 
     said = press_on_selection(client, f"/api/collections/{made}/items", selected)
 
-    assert said == "Added to a Collection: 1 file."
+    assert said == "Added to the Collection mine: 1 file."
     assert item_ids(client, made) == [library.first]
     with pytest.raises(JobFailedPermanently, match="couldn't be found"):
         carry_out_a_page(

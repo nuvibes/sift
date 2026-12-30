@@ -36,8 +36,8 @@ def test_everything_goes_in_and_comes_out_again(client: TestClient, clips: Clips
     held = _on(client, made)
     took = press_on_selection(client, f"/api/songs/{made}/files?remove=true", selected)
 
-    assert put == "Added to a song: 3 files."
-    assert took == "Removed from a song: 3 files."
+    assert put == "Added to the song dunes: 3 files."
+    assert took == "Removed from the song dunes: 3 files."
     assert set(held) == {clips.first, clips.second, clips.third}
     assert _on(client, made) == []
     lines = read(

@@ -263,3 +263,58 @@ async def test_a_folder_in_a_shut_hidden_is_not_named(
         assert text_of(shut.title) == "Scan 1 folder"
     opened = await _read(temp_db, access, replace(actors.admin, show_hidden=True), payload)
     assert opened == named
+
+
+async def test_a_collection_and_a_song_are_named_to_who_may_see_them_and_to_nobody_else(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    shelf, own, song = (f"01HX00000000000000000009{n}" for n in (41, 42, 43))
+    made = (
+        "INSERT INTO collections (id, name, name_sort, owner_id, created_at) VALUES (?, ?, ?, ?, 0)"
+    )
+    await temp_db.execute(made, (shelf, "harbor", "harbor", actors.admin.id))
+    await temp_db.execute(made, (own, "orchard", "orchard", actors.guest.id))
+    await temp_db.execute(
+        "INSERT INTO songs (id, name, name_sort, created_at) VALUES (?, 'dunes', 'dunes', 0)",
+        (song,),
+    )
+    ours, theirs, played = (
+        kept(title=["Add to ", Kept(kind, key, otherwise)])
+        for kind, key, otherwise in (
+            ("collection", shelf, "a Collection"),
+            ("collection", own, "a Collection"),
+            ("song", song, "a song"),
+        )
+    )
+
+    async def said(viewer: Viewer, payload: object) -> str:
+        return text_of((await _read(temp_db, access, viewer, payload)).title)
+
+    assert await said(actors.admin, ours) == "Add to the Collection harbor"
+    assert await said(actors.admin, played) == "Add to the song dunes"
+    linked = (await _read(temp_db, access, actors.admin, ours)).title
+    assert [(one.kind, one.id) for one in linked if one.id] == [("collection", shelf)]
+    # A guest's own is told to the guest and not to an admin.
+    assert await said(actors.guest, theirs) == "Add to the Collection orchard"
+    assert await said(actors.admin, theirs) == "Add to a Collection"
+    assert await said(actors.guest, ours) == "Add to a Collection"
+    assert await said(actors.guest, played) == "Add to a song"
+
+    for kind, key in (("collection", shelf), ("song", song)):
+        await hide(temp_db, kind, key, actors.admin.id)
+    opened = replace(actors.admin, show_hidden=True)
+    for reader in (actors.admin, replace(actors.admin, concealment=Concealment.PLACEHOLDER)):
+        assert await said(reader, ours) == "Add to a Collection"
+        assert await said(reader, played) == "Add to a song"
+    assert await said(opened, ours) == "Add to the Collection harbor"
+
+
+async def test_a_guest_is_named_to_an_admin_and_to_no_guest(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    payload = kept(title=["Share with ", Kept("login", actors.guest.id, "a guest")])
+    [row] = await temp_db.fetch_all("SELECT username FROM users WHERE id = ?", (actors.guest.id,))
+    admin = await _read(temp_db, access, actors.admin, payload)
+    assert text_of(admin.title) == f"Share with guest {row['username']}"
+    guest = await _read(temp_db, access, actors.guest, payload)
+    assert text_of(guest.title) == "Share with a guest"

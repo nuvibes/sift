@@ -32,7 +32,7 @@ from sift.kernel.sql_splice import splice
 SAID: Final = "said"
 
 #: The kinds whose name alone does not say what it names.
-_KIND_SAID = frozenset({"login", "photo_set", "site", "tag"})
+_KIND_SAID = frozenset({"collection", "login", "photo_set", "site", "song", "tag"})
 
 #: The most things "Show which" keeps for one row.
 MOST_KEPT: Final = 100
@@ -67,9 +67,9 @@ _FILES_AT: Final = 3
 
 @dataclass(frozen=True, slots=True)
 class Kept:
-    """A file, a folder, a Photo Set, a person, a Site, a tag or a guest in a task's line;
-    `otherwise` is said where it may not be named. `files` are some of a folder's, for a task that deletes it: the
-    History line of each names the folder it went with."""
+    """A file, a folder, a Photo Set, a person, a Site, a tag, a Collection, a song or a guest in a
+    task's line; `otherwise` is said where it may not be named. `files` are some of a folder's, for
+    a task that deletes it: the History line of each names the folder it went with."""
 
     kind: str
     id: str
@@ -280,7 +280,7 @@ async def _named(
 async def _catalog_named(
     access: Repository, viewer: Viewer, things: Sequence[tuple[str, str]]
 ) -> dict[tuple[str, str], Piece]:
-    """The people, Sites and tags among these that this reader may be shown."""
+    """The people, Sites, tags, Collections and songs among these that this reader may be shown."""
     wanted: dict[str, list[str]] = {}
     for kind, key in things:
         wanted.setdefault(kind, []).append(key)
@@ -294,7 +294,25 @@ async def _catalog_named(
     if tags := wanted.get("tag"):
         for key, tag in (await access.visible_tags(viewer, tags)).items():
             found["tag", key] = tag.name
+    found.update(await _read_one_by_one(access, viewer, wanted))
     return {(kind, key): thing(kind, key, name) for (kind, key), name in found.items()}
+
+
+async def _read_one_by_one(
+    access: Repository, viewer: Viewer, wanted: dict[str, list[str]]
+) -> dict[tuple[str, str], str]:
+    """The Collections and songs among these, one read each: a row names one, a page a few."""
+    found: dict[tuple[str, str], str] = {}
+    for key in dict.fromkeys(wanted.get("collection", ())):
+        collection = await access.visible_collection(viewer, key)
+        # A guest's own Collection is nobody else's to be told of, an admin included.
+        if collection is not None and not collection.locked and collection.guest_owner is None:
+            found["collection", key] = collection.name
+    for key in dict.fromkeys(wanted.get("song", ())):
+        song = await access.visible_song(viewer, key)
+        if song is not None and not song.locked:
+            found["song", key] = song.name
+    return found
 
 
 async def _sets_named(
