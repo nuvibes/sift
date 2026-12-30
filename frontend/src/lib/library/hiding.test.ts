@@ -221,6 +221,50 @@ describe('a kind that can be hidden a selection at a time', () => {
 		expect(lastToast().message).toContain('2 files');
 	});
 
+	it.each([
+		[true, 'Hid 2 files. 1 file needed no change. Still shown here because Hidden is unlocked.'],
+		[false, 'Unhid 2 files. 1 file needed no change.']
+	])('says and undoes only the files that changed (hide: %s)', async (hide, said) => {
+		const setMany = vi.fn().mockResolvedValue({ ...answered, changed_ids: ['a', 'c'] });
+		const forget = vi.fn();
+		const restore = vi.fn();
+		const how = { noun: 'file', set: vi.fn(), setMany, restore };
+
+		const moved = await setHidden(['a', 'b', 'c'], hide, {
+			...how,
+			...(hide ? { stays: true } : { forget })
+		});
+
+		expect(moved).toEqual(['a', 'c']);
+		expect(lastToast().message).toBe(said);
+		// A row taken off at the press that did not go comes back.
+		expect(restore).toHaveBeenCalledTimes(hide ? 0 : 1);
+		setMany.mockClear();
+		lastToast().action?.run();
+		await vi.waitFor(() => expect(setMany).toHaveBeenCalledTimes(1));
+		expect(setMany.mock.calls).toEqual([[['a', 'c'], !hide]]);
+	});
+
+	it('names the one that changed, and offers no Undo where none did', async () => {
+		const setMany = vi.fn().mockResolvedValue({ ...answered, changed: 1, changed_ids: ['b'] });
+		const named = (id: string) => ({ text: `${id}.mp4`, kind: 'asset', id });
+		const how = { noun: 'file', set: vi.fn(), setMany };
+
+		await setHidden(['a', 'b', 'c'], false, { ...how, named });
+		expect(shown.mock.calls.at(-1)?.[0]).toEqual([
+			'Unhid ',
+			named('b'),
+			'. 2 files needed no change.'
+		]);
+		await setHidden(['a', 'b', 'c'], false, how);
+		expect(lastToast().message).toBe('Unhid 1 file. 2 files needed no change.');
+
+		setMany.mockResolvedValue({ ...answered, changed: 0, changed_ids: [] });
+		expect(await setHidden(['a'], false, how)).toEqual([]);
+		expect(lastToast().message).toBe('1 file needed no change.');
+		expect(lastToast().action).toBeUndefined();
+	});
+
 	it('undoes the selection the same way it was sent', async () => {
 		const setMany = vi.fn().mockResolvedValue(answered);
 		await setHidden(['a', 'b'], true, { noun: 'file', set: vi.fn(), setMany });

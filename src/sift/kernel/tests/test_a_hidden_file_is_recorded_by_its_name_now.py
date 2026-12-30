@@ -34,7 +34,9 @@ async def test_a_file_renamed_on_disk_is_recorded_by_its_present_name_alone_or_a
     assert await access.set_asset_vault(actors.admin, world.solo, vault=True) is True
     unlocked = replace(actors.admin, show_hidden=True)
     assert await access.set_asset_vault(unlocked, world.solo, vault=False) is True
-    among = await access.set_asset_vault_many(actors.admin, [world.solo, world.loose], vault=True)
+    among, _ = await access.set_asset_vault_many(
+        actors.admin, [world.solo, world.loose], vault=True
+    )
     assert set(among.allowed) == {world.solo, world.loose}
 
     names = [row["name"] for row in await temp_db.fetch_all(_RECORDED, (world.solo,))]

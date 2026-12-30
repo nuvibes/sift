@@ -28633,6 +28633,35 @@ export interface components {
             vault: boolean;
         };
         /**
+         * VaultManyWritten
+         * @description What came of hiding several files, or bringing them back.
+         */
+        VaultManyWritten: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /** Changed Ids */
+            changed_ids: string[];
+            /** Job Id */
+            job_id: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
+        };
+        /**
          * VaultSourceResponse
          * @description One thing the caller has hidden that is concealing this, and what to call it.
          */
@@ -29977,7 +30006,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteStarted"];
+                    "application/json": components["schemas"]["VaultManyWritten"];
                 };
             };
             /** @description Validation Error */

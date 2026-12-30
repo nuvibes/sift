@@ -161,40 +161,45 @@ class Repository(
 
     async def set_asset_vault_many(
         self, viewer: Viewer, asset_ids: Sequence[str], *, vault: bool
-    ) -> Actionable:
-        """Put a selection in the vault or take it back out. Answers what it was allowed to touch.
+    ) -> tuple[Actionable, list[str]]:
+        """Put a selection in the vault or take it back out. Answers what it was allowed to touch,
+        and the files it changed: one already so is neither written nor recorded.
 
         The list form of the write above, resolving the selection itself through `actionable_of`
         (the resolution IS the permission), so it allows exactly what the single write would. The
-        `Actionable` says why the rest were left out. One statement, one transaction, one cache
-        stamp; see `_write_for`.
+        `Actionable` says why the rest were left out.
         """
         actionable = await self.actionable_of(viewer, asset_ids)
         if not actionable.allowed:
-            return actionable
+            return actionable, []
         now = self._now()
-        await self._write_for(
-            viewer.id,
-            _SET_ASSET_VAULT_MANY,
-            {
-                "asset_ids": json.dumps(list(actionable.allowed)),
-                "viewer": viewer.id,
-                "hidden": 1 if vault else 0,
-                "hidden_at": now if vault else None,
-                "now": now,
-            },
-            # One event per file, since a file's own page asks when THIS file went out of sight. No
-            # names: reading the rows would undo the one round trip, and the files still exist.
-            events=[
-                Recording(
-                    user_id=viewer.id,
-                    verb="hidden" if vault else "revealed",
-                    subjects=(Named("asset", one),),
-                )
-                for one in actionable.allowed
-            ],
-        )
-        return actionable
+        async with self._db.write() as connection:
+            rows = await connection.execute_fetchall(
+                _SET_ASSET_VAULT_MANY,
+                {
+                    "asset_ids": json.dumps(list(actionable.allowed)),
+                    "viewer": viewer.id,
+                    "hidden": 1 if vault else 0,
+                    "hidden_at": now if vault else None,
+                    "now": now,
+                },
+            )
+            moved = {str(row["asset_id"]) for row in rows}
+            changed = [one for one in actionable.allowed if one in moved]
+            if changed:
+                # One event per file, since a file's own page asks when THIS file went out of
+                # sight. No names: the files still exist.
+                events = [
+                    Recording(
+                        user_id=viewer.id,
+                        verb="hidden" if vault else "revealed",
+                        subjects=(Named("asset", one),),
+                    )
+                    for one in changed
+                ]
+                await _record(connection, events)
+                announce(await bump_cache_stamp(connection, viewer.id), About.LIBRARY)
+        return actionable, changed
 
     async def set_folder_vault(self, viewer: Viewer, folder_id: str, *, vault: bool) -> bool:
         """The same, for a folder, which carries everything under it.

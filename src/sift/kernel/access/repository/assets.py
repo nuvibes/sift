@@ -1088,13 +1088,14 @@ ON CONFLICT(asset_id, user_id) DO UPDATE SET
   hidden = excluded.hidden, hidden_at = excluded.hidden_at, updated_at = excluded.updated_at
 """
 
-# The same write over a LIST of files, one statement in one `_write_for`: one turn of the write
-# lock and one cache stamp for them all. The ids bind as one JSON array, so the text is fixed.
-# `WHERE true` lets SQLite tell the upsert clause from a join hint; without it nothing parses.
+# The same write over a LIST of files, answering the ones it changed: a file already so is not
+# written, and keeps the time it was hidden. The ids bind as one JSON array, so the text is fixed.
 _SET_ASSET_VAULT_MANY = """
 INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)
 SELECT value, :viewer, :hidden, :hidden_at, :now FROM json_each(:asset_ids)
-WHERE true
+WHERE :hidden <> COALESCE(
+  (SELECT s.hidden FROM asset_user_state s WHERE s.asset_id = value AND s.user_id = :viewer), 0)
 ON CONFLICT(asset_id, user_id) DO UPDATE SET
   hidden = excluded.hidden, hidden_at = excluded.hidden_at, updated_at = excluded.updated_at
+RETURNING asset_id
 """

@@ -20,10 +20,10 @@ def register_actions(actions: Actions, *, access: Repository) -> None:
 
     async def hide(press: Press) -> Sequence[str]:
         # Each page is decided against this person's Hidden as it is now, as a press on a few is.
-        done = await access.set_asset_vault_many(
+        _, changed = await access.set_asset_vault_many(
             press.viewer, list(press.files), vault=press.asked["vault"]
         )
-        return list(done.allowed)
+        return changed
 
     actions.register(
         Action(

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from sift.kernel.reach import BulkWriteStarted
 from sift.kernel.selections import FilesAsked
 from sift.kernel.wire import Wire
 
@@ -48,6 +49,13 @@ class VaultMany(FilesAsked):
 
     asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
     vault: bool
+
+
+class VaultManyWritten(BulkWriteStarted):
+    """What came of hiding several files, or bringing them back."""
+
+    #: The files that changed, so an Undo moves no other; none for a whole selection, a task's.
+    changed_ids: list[str] = Field(default_factory=list)
 
 
 class VaultState(Wire):

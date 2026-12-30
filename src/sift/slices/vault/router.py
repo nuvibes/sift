@@ -12,7 +12,6 @@ from sift.kernel.access import Viewer
 from sift.kernel.access.held_follows import still_hidden_through
 from sift.kernel.db import Database
 from sift.kernel.log import security_event
-from sift.kernel.reach import BulkWriteStarted
 from sift.kernel.selections import Actions, actions_of
 from sift.kernel.wiring import part_of
 from sift.slices.auth import (
@@ -28,6 +27,7 @@ from sift.slices.vault.models import (
     FolderVaultWritten,
     UnlockRequest,
     VaultMany,
+    VaultManyWritten,
     VaultState,
     VaultWrite,
 )
@@ -127,7 +127,7 @@ async def set_assets_vault(
     request: Request,
     viewer: Annotated[Viewer, Depends(current_viewer)],
     actions: Annotated[Actions, Depends(actions_of)],
-) -> BulkWriteStarted:
+) -> VaultManyWritten:
     """Hide a selection, or bring it back, in one request; refused files are counted, not named.
     A whole selection is handed to a task: the PIN is asked here, at the press, and each file
     leaves the walls as the task reaches it."""
@@ -135,11 +135,12 @@ async def set_assets_vault(
         await require_vault_pin(request, viewer)
     if body.selection is not None:
         asked = {"vault": body.vault}
-        return BulkWriteStarted(job_id=await actions.start(viewer, body.selection, HIDDEN, asked))
-    actionable = await wiring.access(request).set_asset_vault_many(
+        return VaultManyWritten(job_id=await actions.start(viewer, body.selection, HIDDEN, asked))
+    actionable, changed = await wiring.access(request).set_asset_vault_many(
         viewer, body.asset_ids, vault=body.vault
     )
-    return BulkWriteStarted.after(actionable, len(actionable.allowed))
+    done = VaultManyWritten.after(actionable, len(changed))
+    return done.model_copy(update={"changed_ids": changed})
 
 
 @router.put("/folders/{folder_id}/vault", dependencies=[Depends(csrf_protect)])

@@ -18,7 +18,7 @@ import {
 } from '$lib/components/common/toast-pieces';
 import type { Choice } from '$lib/components/common/PickDialog.svelte';
 import { askedOf, settleTyped, type PickChoice } from '$lib/components/common/verbs';
-import { setHidden as applyHidden } from '$lib/library/hiding';
+import { setHidden as applyHidden, type FilesHidden } from '$lib/library/hiding';
 import { filesGone, filesLeaving, libraryChanges } from '$lib/library/changes.svelte';
 import { people } from '$lib/people/people.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
@@ -442,7 +442,7 @@ export class AssetActions<Item extends Actionable> {
 			set: (id, wanted) => api.put(`/assets/${id}/vault`, { body: { vault: wanted } }),
 			/* The whole selection in one request. */
 			setMany: (wanted, vault) =>
-				api.post<BulkWriteDone>('/assets/vault', { body: { asset_ids: wanted, vault } }),
+				api.post<FilesHidden>('/assets/vault', { body: { asset_ids: wanted, vault } }),
 			forget: leaves ? (id) => this.#around.forget?.(id) : undefined,
 			restore: () => this.#readBack(),
 			stays: !leaves

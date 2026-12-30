@@ -125,6 +125,34 @@ def test_what_was_hidden_is_brought_back_by_a_selection_of_hidden(
     assert {library.first, library.second} <= set(grid_ids(client))
 
 
+@pytest.mark.parametrize("vault", [True, False])
+def test_a_task_counts_only_the_files_it_changed(
+    client: TestClient, library: Library, vault: bool
+) -> None:
+    sign_in_with_pin(client, "admin")
+    assert unlock(client) == 200
+    everything = grid_ids(client)
+    if not vault:
+        client.post("/api/assets/vault", json={"asset_ids": everything, "vault": True})
+    client.post("/api/assets/vault", json={"asset_ids": [library.first], "vault": vault})
+    verb = "hidden" if vault else "revealed"
+
+    def lines() -> int:
+        told = _read(client, "SELECT verb FROM workbench_decisions")
+        return sum(row["verb"] == verb for row in told)
+
+    before = lines()
+    selected = _select(client)
+
+    answer = _press(client, selected, vault)
+    done = _done(client, selected["id"], answer.json()["job_id"])
+
+    moved = len(everything) - 1
+    # Not how many needed no change: that would count what somebody's Hidden held.
+    assert done["note"] == f"Updated Hidden for {moved} files."
+    assert lines() - before == moved
+
+
 def test_hiding_a_selection_asks_for_the_pin_at_the_press(
     client: TestClient, library: Library
 ) -> None:

@@ -7,9 +7,12 @@ everything is asked as an admin, because the vault conceals from admins too.
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.slices.auth.unlocks import VaultUnlockStore
 from sift.slices.vault.tests.conftest import (
@@ -640,6 +643,25 @@ def set_assets_vault(client: TestClient, asset_ids: list[str], vault: bool):  # 
     return client.post("/api/assets/vault", json={"asset_ids": asset_ids, "vault": vault})
 
 
+def _told(client: TestClient) -> list[tuple[str, str]]:
+    """Each hide and unhide History holds, with its file."""
+
+    async def run() -> list[tuple[str, str]]:
+        database = Database(db_path(client), readers=1)
+        await database.connect()
+        try:
+            rows = await database.fetch_all(
+                "SELECT d.verb, s.subject_id FROM workbench_decisions d"
+                " JOIN workbench_decision_subjects s ON s.decision_id = d.id"
+                " WHERE d.verb IN ('hidden', 'revealed') ORDER BY d.id"
+            )
+            return [(str(row["verb"]), str(row["subject_id"])) for row in rows]
+        finally:
+            await database.close()
+
+    return asyncio.run(run())
+
+
 def test_one_call_hides_a_whole_selection(client: TestClient, library: Library) -> None:
     sign_in_with_pin(client)
 
@@ -653,6 +675,7 @@ def test_one_call_hides_a_whole_selection(client: TestClient, library: Library) 
         "reason_many": None,
         "vault_locked": False,
         "job_id": None,
+        "changed_ids": library.in_clips,
     }
     assert grid_ids(client) == [library.elsewhere]
 
@@ -667,6 +690,33 @@ def test_one_call_brings_a_whole_selection_back(client: TestClient, library: Lib
 
     lock(client)
     assert sorted(grid_ids(client)) == sorted([library.first, library.second, library.elsewhere])
+
+
+@pytest.mark.parametrize("vault", [True, False])
+def test_a_selection_counts_and_names_only_the_files_it_changed(
+    client: TestClient, library: Library, vault: bool
+) -> None:
+    sign_in_with_pin(client)
+    unlock(client)
+    if not vault:
+        set_assets_vault(client, library.in_clips, True)
+    set_assets_vault(client, [library.first], vault)
+    told = _told(client)
+
+    done = set_assets_vault(client, library.in_clips, vault).json()
+
+    assert (done["changed"], done["skipped"]) == (1, 0)
+    assert done["changed_ids"] == [library.second]
+    # History has one line more, for the file that moved.
+    assert [one for one in _told(client) if one not in told] == [
+        ("hidden" if vault else "revealed", library.second)
+    ]
+
+    # The way back is of that file alone: the one that was so before the press stays so.
+    set_assets_vault(client, done["changed_ids"], not vault)
+    lock(client)
+    assert (library.first in grid_ids(client)) is not vault
+    assert (library.second in grid_ids(client)) is vault
 
 
 def test_a_selection_cannot_be_hidden_without_a_pin(client: TestClient, library: Library) -> None:

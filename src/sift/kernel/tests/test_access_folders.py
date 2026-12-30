@@ -242,20 +242,47 @@ async def test_vaulting_a_selection_writes_the_files_it_was_allowed_and_says_why
     """
     nowhere = new_id()
 
-    done = await access.set_asset_vault_many(
+    done, moved = await access.set_asset_vault_many(
         actors.admin, [world.solo, world.twin, nowhere], vault=True
     )
 
-    assert set(done.allowed) == {world.solo, world.twin}
+    assert set(done.allowed) == set(moved) == {world.solo, world.twin}
     assert done.refused == (nowhere,)
     assert {item.asset.id for item in (await access.visible_assets(actors.admin)).items} == {
         world.loose
     }
 
     unlocked = replace(actors.admin, show_hidden=True)
-    back = await access.set_asset_vault_many(unlocked, [world.solo, world.twin], vault=False)
-    assert set(back.allowed) == {world.solo, world.twin}
+    back, moved = await access.set_asset_vault_many(unlocked, [world.solo, world.twin], vault=False)
+    assert set(back.allowed) == set(moved) == {world.solo, world.twin}
     assert len((await access.visible_assets(actors.admin)).items) == 3
+
+
+@pytest.mark.parametrize("vault", [True, False])
+async def test_a_file_already_so_is_neither_written_nor_recorded(
+    access: Repository, actors: Actors, world: World, temp_db: Database, vault: bool
+) -> None:
+    unlocked = replace(actors.admin, show_hidden=True)
+    both = [world.solo, world.twin]
+    if not vault:
+        await access.set_asset_vault_many(unlocked, both, vault=True)
+    await access.set_asset_vault_many(unlocked, [world.solo], vault=vault)
+
+    async def standing() -> list[tuple[object, ...]]:
+        kept = (
+            "SELECT id FROM workbench_decisions ORDER BY id",
+            "SELECT * FROM asset_user_state ORDER BY asset_id",
+            "SELECT id, cache_stamp FROM users ORDER BY id",
+        )
+        return [tuple(row) for sql in kept for row in await temp_db.fetch_all(sql)]
+
+    done, moved = await access.set_asset_vault_many(unlocked, both, vault=vault)
+    assert (set(done.allowed), moved) == (set(both), [world.twin])
+
+    # Every one so already: no row, no line in History, no picture asked for again.
+    before = await standing()
+    assert (await access.set_asset_vault_many(unlocked, both, vault=vault))[1] == []
+    assert await standing() == before
 
 
 async def test_vaulting_a_selection_of_nothing_reachable_writes_nothing_at_all(
@@ -265,9 +292,11 @@ async def test_vaulting_a_selection_of_nothing_reachable_writes_nothing_at_all(
     reasons. A write of no ids would still be a transaction and a cache-stamp bump, and the bump
     is what puts every picture already in that user's browser out of reach, so buying one for a
     selection nothing was written to would empty a stranger's cache on their behalf."""
-    refused = await access.set_asset_vault_many(actors.guest, [world.solo, world.twin], vault=True)
+    refused, moved = await access.set_asset_vault_many(
+        actors.guest, [world.solo, world.twin], vault=True
+    )
 
-    assert refused.allowed == ()
+    assert (refused.allowed, moved) == ((), [])
     assert set(refused.refused) == {world.solo, world.twin}
     assert len((await access.visible_assets(actors.admin)).items) == 3
 

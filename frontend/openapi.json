@@ -37135,6 +37135,77 @@
         "title": "VaultMany",
         "type": "object"
       },
+      "VaultManyWritten": {
+        "description": "What came of hiding several files, or bringing them back.",
+        "properties": {
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "changed_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Ids",
+            "type": "array"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_many": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Many"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "vault_locked": {
+            "default": false,
+            "title": "Vault Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped",
+          "reason",
+          "reason_many",
+          "vault_locked",
+          "job_id",
+          "changed_ids"
+        ],
+        "title": "VaultManyWritten",
+        "type": "object"
+      },
       "VaultSourceResponse": {
         "description": "One thing the caller has hidden that is concealing this, and what to call it.",
         "properties": {
@@ -40076,7 +40147,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteStarted"
+                  "$ref": "#/components/schemas/VaultManyWritten"
                 }
               }
             },

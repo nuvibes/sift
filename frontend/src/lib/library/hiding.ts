@@ -16,6 +16,8 @@ import { vaultPrompt } from '$lib/shell/vault.svelte';
 
 /** What a folder's write answers: the files that left the folder and stay hidden by themselves. */
 export type StillHidden = components['schemas']['FolderVaultWritten'];
+/** What hiding several files answers: which of them changed. */
+export type FilesHidden = components['schemas']['VaultManyWritten'];
 type VaultSource = components['schemas']['VaultSourceResponse'];
 
 /** Hide a folder, or bring it back. */
@@ -30,7 +32,7 @@ type SetVault = (id: string, vault: boolean) => Promise<StillHidden | void>;
 type SetVaultMany = (
 	ids: string[],
 	vault: boolean
-) => Promise<BulkWriteDone & Partial<StillHidden>>;
+) => Promise<BulkWriteDone & Partial<StillHidden> & Partial<Pick<FilesHidden, 'changed_ids'>>>;
 
 interface HideOptions {
 	/** What these are, in a sentence: "file", "folder", "person", "collection". */
@@ -69,11 +71,13 @@ export async function setHidden(
 	options: HideOptions
 ): Promise<string[]> {
 	// Asked before the write: the press may take the row that holds the name off the screen.
-	const first = ids.length > 0 ? options.named?.(ids[0]) : undefined;
+	const names = new Map(ids.map((id) => [id, options.named?.(id)]));
 	const setMany = options.setMany;
 	if (setMany) {
-		const { sent, still } = await inOneRequest(ids, hide, setMany, options);
-		return sent.length === 0 ? sent : announce(sent, hide, options, first, still);
+		const { sent, still, unchanged } = await inOneRequest(ids, hide, setMany, options);
+		if (sent.length > 0) return announce(sent, hide, options, names.get(sent[0]), still, unchanged);
+		if (unchanged > 0) toasts.show(neededNoChange(unchanged, options), { tone: 'success' });
+		return sent;
 	}
 	const moved: string[] = [];
 	let still = 0;
@@ -88,7 +92,7 @@ export async function setHidden(
 		}
 	}
 	if (moved.length === 0) return moved;
-	return announce(moved, hide, options, first, still);
+	return announce(moved, hide, options, names.get(moved[0]), still);
 }
 
 /** The whole selection in ONE request, for a kind whose endpoint takes a list. */
@@ -97,8 +101,8 @@ async function inOneRequest(
 	hide: boolean,
 	setMany: SetVaultMany,
 	options: HideOptions
-): Promise<{ sent: string[]; still: number }> {
-	const none = { sent: [], still: 0 };
+): Promise<{ sent: string[]; still: number; unchanged: number }> {
+	const none = { sent: [], still: 0, unchanged: 0 };
 	// Off the screen at the press, as a delete; whatever did not go comes back with a re-read.
 	const forget = options.forget;
 	if (forget) for (const id of ids) forget(id);
@@ -110,7 +114,13 @@ async function inOneRequest(
 		refused(error, hide);
 		return none;
 	}
-	if (done.skipped === 0) return { sent: [...ids], still: done.still_hidden ?? 0 };
+	if (done.skipped === 0) {
+		const sent = done.changed_ids ?? [...ids];
+		const unchanged = ids.length - sent.length;
+		// A file that needed no change is where it was, so its row comes back.
+		if (forget && unchanged > 0) options.restore?.();
+		return { sent, still: done.still_hidden ?? 0, unchanged };
+	}
 	announceSkipped(done, options.noun);
 	// Some of it landed and this cannot say which, so the wall reads itself again.
 	if (forget) options.restore?.();
@@ -142,6 +152,11 @@ function whatOf(count: number, options: HideOptions): string {
 	return count === 1
 		? `this ${options.noun}`
 		: `${counted(count)} ${options.plural ?? `${options.noun}s`}`;
+}
+
+/** The rest of a selection, in the words a task's note uses. */
+function neededNoChange(count: number, options: HideOptions): string {
+	return `${count === 1 ? `1 ${options.noun}` : whatOf(count, options)} needed no change.`;
 }
 
 /** Undoing a hide made with the vault shut, when the PIN was asked for and not given. */
@@ -177,7 +192,8 @@ function announce(
 	hide: boolean,
 	options: HideOptions,
 	first?: ToastPiece,
-	still = 0
+	still = 0,
+	unchanged = 0
 ): string[] {
 	/* Never by name once Hidden is locked over it: the name is what was just hidden. */
 	const shown = !hide || options.stays;
@@ -188,8 +204,11 @@ function announce(
 			? ['Hid ', '. Still shown here because Hidden is unlocked.']
 			: ['Hid ', '. Unlock Hidden to see what you hid.'];
 	const left = one?.text ?? `the ${moved.length === 1 ? 'folder' : 'folders'}`;
-	const rest = still > 0 ? stillInHidden(still, left) : after ? [after] : [];
-	const words = [verb, one ?? whatOf(moved.length, options), ...rest];
+	const others = unchanged > 0 ? `. ${neededNoChange(unchanged, options)}` : '';
+	const tail = others + (others ? after.slice(1) : after);
+	const rest = still > 0 ? stillInHidden(still, left) : tail ? [tail] : [];
+	const alone = unchanged > 0 && moved.length === 1 ? `1 ${options.noun}` : undefined;
+	const words = [verb, one ?? alone ?? whatOf(moved.length, options), ...rest];
 	const done: ToastWords = one || still > 0 ? words : words.join('');
 	toasts.show(done, {
 		tone: 'success',
