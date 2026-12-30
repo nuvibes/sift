@@ -234,7 +234,9 @@ describe('moving to a folder', () => {
 		action?.run();
 		await vi.waitFor(() => expect(said().at(-1)).toBe("598 of 600 undone. 2 couldn't be undone"));
 		expect(
-			post.mock.calls.map(([, sent]) => (sent as { body: { move_ids: string[] } }).body.move_ids)
+			post.mock.calls.map(
+				(call: unknown[]) => (call[1] as { body: { move_ids: string[] } }).body.move_ids
+			)
 		).toEqual([ids.slice(100), ids.slice(0, 100)]);
 	});
 
