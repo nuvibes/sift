@@ -12545,6 +12545,11 @@ export interface components {
             already_capable: boolean;
             /** Card */
             card: string | null;
+            /**
+             * Device Checking
+             * @default false
+             */
+            device_checking: boolean;
             /** Download Bytes */
             download_bytes: number;
             /** Installed */
@@ -20226,6 +20231,11 @@ export interface components {
          * @description The press that downloads every model, as Browse suggests it and Settings keeps it.
          */
         ModelsOfferView: {
+            /**
+             * Device Checking
+             * @default false
+             */
+            device_checking: boolean;
             /** Fell Back */
             fell_back: string[];
             gpu: components["schemas"]["GpuPieceView"] | null;

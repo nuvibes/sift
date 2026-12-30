@@ -65,6 +65,11 @@
             ],
             "title": "Card"
           },
+          "device_checking": {
+            "default": false,
+            "title": "Device Checking",
+            "type": "boolean"
+          },
           "download_bytes": {
             "title": "Download Bytes",
             "type": "integer"
@@ -102,6 +107,7 @@
           "card",
           "installed",
           "already_capable",
+          "device_checking",
           "supported",
           "download_bytes",
           "peak_bytes",
@@ -17908,6 +17914,11 @@
       "ModelsOfferView": {
         "description": "The press that downloads every model, as Browse suggests it and Settings keeps it.",
         "properties": {
+          "device_checking": {
+            "default": false,
+            "title": "Device Checking",
+            "type": "boolean"
+          },
           "fell_back": {
             "items": {
               "type": "string"
@@ -17960,6 +17971,7 @@
           "suggested",
           "pieces",
           "gpu",
+          "device_checking",
           "missing_bytes",
           "job_id",
           "running",
