@@ -552,6 +552,7 @@ def test_one_call_hides_a_whole_selection(client: TestClient, library: Library) 
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
     }
     assert grid_ids(client) == [library.elsewhere]
 

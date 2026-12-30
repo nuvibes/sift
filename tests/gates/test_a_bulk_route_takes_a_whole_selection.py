@@ -39,7 +39,6 @@ IDS_ALONE: dict[str, str] = {
     "music.router.LookupFiles": "each file is a question to AcoustID, asked a few a second",
     "people.models.PeopleAssignment": "a removal answers with the receipts its Undo needs",
     "people.models.SiteAssignment": "a removal answers with the receipts its Undo needs",
-    "vault.models.VaultMany": "a file going into Hidden leaves every wall as the press answers",
 }
 
 

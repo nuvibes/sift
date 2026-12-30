@@ -2746,57 +2746,6 @@
         "title": "BulkRequest",
         "type": "object"
       },
-      "BulkWriteDone": {
-        "description": "How much a write over a selection changed, how many items it skipped, and one reason.",
-        "properties": {
-          "changed": {
-            "default": 0,
-            "title": "Changed",
-            "type": "integer"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "reason_many": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason Many"
-          },
-          "skipped": {
-            "default": 0,
-            "title": "Skipped",
-            "type": "integer"
-          },
-          "vault_locked": {
-            "default": false,
-            "title": "Vault Locked",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "changed",
-          "skipped",
-          "reason",
-          "reason_many",
-          "vault_locked"
-        ],
-        "title": "BulkWriteDone",
-        "type": "object"
-      },
       "BulkWriteStarted": {
         "description": "The reply of a write that takes a whole selection as well, which a task does.",
         "properties": {
@@ -36107,13 +36056,23 @@
         "description": "Put a selection in the vault, or take all of it back out.\n\n`vault` is one value for the whole set and not a toggle each, which is the rule every other\nwrite over a selection follows: flipping each file into whatever it was not leaves a mixed\nselection more mixed than it started, and there is no sentence that describes what happened.",
         "properties": {
           "asset_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "vault": {
             "title": "Vault",
@@ -36121,7 +36080,6 @@
           }
         },
         "required": [
-          "asset_ids",
           "vault"
         ],
         "title": "VaultMany",
@@ -38998,7 +38956,7 @@
     },
     "/api/assets/vault": {
       "post": {
-        "description": "Hide a selection, or bring it back, in one request; refused files are counted, not named.",
+        "description": "Hide a selection, or bring it back, in one request; refused files are counted, not named.\nA whole selection is handed to a task: the PIN is asked here, at the press, and each file\nleaves the walls as the task reaches it.",
         "operationId": "set_assets_vault_api_assets_vault_post",
         "requestBody": {
           "content": {
@@ -39015,7 +38973,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BulkWriteDone"
+                  "$ref": "#/components/schemas/BulkWriteStarted"
                 }
               }
             },

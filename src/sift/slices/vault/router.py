@@ -10,7 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
 from sift.kernel.log import security_event
-from sift.kernel.reach import BulkWriteDone
+from sift.kernel.reach import BulkWriteStarted
+from sift.kernel.selections import Actions, actions_of
 from sift.kernel.wiring import part_of
 from sift.slices.auth import (
     SERVICE,
@@ -22,6 +23,7 @@ from sift.slices.auth import (
     session_key,
 )
 from sift.slices.vault.models import UnlockRequest, VaultMany, VaultState, VaultWrite
+from sift.slices.vault.whole_selection import HIDDEN
 
 router = APIRouter(tags=["vault"])
 
@@ -116,14 +118,20 @@ async def set_assets_vault(
     body: VaultMany,
     request: Request,
     viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> BulkWriteDone:
-    """Hide a selection, or bring it back, in one request; refused files are counted, not named."""
+    actions: Annotated[Actions, Depends(actions_of)],
+) -> BulkWriteStarted:
+    """Hide a selection, or bring it back, in one request; refused files are counted, not named.
+    A whole selection is handed to a task: the PIN is asked here, at the press, and each file
+    leaves the walls as the task reaches it."""
     if body.vault:
         await require_vault_pin(request, viewer)
+    if body.selection is not None:
+        asked = {"vault": body.vault}
+        return BulkWriteStarted(job_id=await actions.start(viewer, body.selection, HIDDEN, asked))
     actionable = await wiring.access(request).set_asset_vault_many(
         viewer, body.asset_ids, vault=body.vault
     )
-    return BulkWriteDone.after(actionable, len(actionable.allowed))
+    return BulkWriteStarted.after(actionable, len(actionable.allowed))
 
 
 @router.put(

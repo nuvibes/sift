@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from sift.kernel.selections import FilesAsked
 from sift.kernel.wire import Wire
 
 
@@ -30,7 +31,7 @@ class VaultWrite(Wire):
 MAX_BULK_ASSETS = 500
 
 
-class VaultMany(Wire):
+class VaultMany(FilesAsked):
     """Put a selection in the vault, or take all of it back out.
 
     `vault` is one value for the whole set and not a toggle each, which is the rule every other
@@ -38,7 +39,7 @@ class VaultMany(Wire):
     selection more mixed than it started, and there is no sentence that describes what happened.
     """
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
     vault: bool
 
 

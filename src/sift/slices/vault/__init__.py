@@ -19,6 +19,7 @@ from sift.slices.vault.tuning import (
     LOCK_ON_LAUNCH_KEY,
     MAX_IDLE_MINUTES,
 )
+from sift.slices.vault.whole_selection import register_actions
 
 # Drawn in Privacy though auth owns the key. App-wide, so a guest cannot choose their own security.
 register_setting(
@@ -131,5 +132,6 @@ register_setting(
 __all__ = [
     # For the composition root: auth owns the lock and does not import this slice.
     "APP_LOCK_ENABLED_KEY",
+    "register_actions",
     "router",
 ]

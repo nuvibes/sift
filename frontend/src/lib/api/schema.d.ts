@@ -408,6 +408,8 @@ export interface paths {
         /**
          * Set Assets Vault
          * @description Hide a selection, or bring it back, in one request; refused files are counted, not named.
+         *     A whole selection is handed to a task: the PIN is asked here, at the press, and each file
+         *     leaves the walls as the task reaches it.
          */
         post: operations["set_assets_vault_api_assets_vault_post"];
         delete?: never;
@@ -13788,31 +13790,6 @@ export interface components {
             remember?: boolean | null;
             /** Url */
             url: string;
-        };
-        /**
-         * BulkWriteDone
-         * @description How much a write over a selection changed, how many items it skipped, and one reason.
-         */
-        BulkWriteDone: {
-            /**
-             * Changed
-             * @default 0
-             */
-            changed: number;
-            /** Reason */
-            reason: string | null;
-            /** Reason Many */
-            reason_many: string | null;
-            /**
-             * Skipped
-             * @default 0
-             */
-            skipped: number;
-            /**
-             * Vault Locked
-             * @default false
-             */
-            vault_locked: boolean;
         };
         /**
          * BulkWriteStarted
@@ -28068,8 +28045,12 @@ export interface components {
          *     selection more mixed than it started, and there is no sentence that describes what happened.
          */
         VaultMany: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
             /** Vault */
             vault: boolean;
         };
@@ -29384,7 +29365,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["BulkWriteStarted"];
                 };
             };
             /** @description Validation Error */
