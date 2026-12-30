@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import weakref
 from collections.abc import Iterator, Mapping, Sequence
 from contextvars import ContextVar
@@ -86,8 +87,12 @@ _HANDLE_LIST = 0x00020002
 _WAIT_TIMEOUT = 0x102
 _DRIVE_REMOTE = 4
 
-#: How long a proof start may take before it is judged to have failed.
+#: How long a program's first proof may take before it is given up, with nothing learned; each
+#: later one may take twice the last, up to the longest.
 PROOF_SECONDS = 10.0
+LONGEST_PROOF_SECONDS = 60.0
+#: How long a program whose proof settled nothing is left before it is asked again.
+ASKED_AGAIN_SECONDS = 30.0
 
 #: `CREATE_NO_WINDOW` and `CREATE_SUSPENDED`: a proof waits for its job before it runs.
 _PROOF_FLAGS = 0x08000000 | 0x4
@@ -97,10 +102,12 @@ class Proof(Enum):
     """What a program's proof said of how it can be started."""
 
     CONFINED = "confined"
-    #: It starts, but not with the confined token.
+    #: It fails with the confined token, twice, and starts without it.
     ORDINARY = "ordinary"
     #: It starts another process, which its job refuses.
     LAUNCHER = "launcher"
+    #: Nothing learned: it ran out of time, as any program can on a busy PC, or failed either way.
+    UNSETTLED = "unsettled"
 
 
 class StartsAnother(Exception):
@@ -113,6 +120,10 @@ class _State:
     token: int | None = None
     refused: bool = False
     proven: dict[str, Proof] = field(default_factory=dict)
+    #: Programs whose proof settled nothing: how many did not, and when to ask again.
+    unsettled: dict[str, tuple[int, float]] = field(default_factory=dict)
+    #: What Windows, or the program, last answered a confined proof that failed.
+    answered: dict[str, int] = field(default_factory=dict)
     #: The decoders each ffmpeg and ffprobe may open, asked of the program once.
     decoders: dict[str, str] = field(default_factory=dict)
     installed: bool = False
@@ -414,35 +425,60 @@ def _install() -> bool:
 
 def _proven(proof: Sequence[str], processes: int | None = None) -> Proof:
     """How the program `proof` starts can be started, with its job held to `processes`; asked once
-    per program and said once where it is not confined. Confined with no proof."""
+    per program and said once where it is not confined. Confined with no proof. One that settles
+    nothing is not kept: it is asked again later, with longer to answer."""
     if not proof:
         return Proof.CONFINED
     key = os.path.normcase(proof[0])
     with _STATE.lock:
         known = _STATE.proven.get(key)
+        tries, due = _STATE.unsettled.get(key, (0, 0.0))
     if known is not None:
         return known
-    found = _judged(proof, processes)
+    if tries and time.monotonic() < due:
+        return Proof.UNSETTLED
+    found = _judged(proof, processes, min(PROOF_SECONDS * 2**tries, LONGEST_PROOF_SECONDS))
+    if found is Proof.UNSETTLED:
+        with _STATE.lock:
+            _STATE.unsettled[key] = (tries + 1, time.monotonic() + ASKED_AGAIN_SECONDS)
+        log_once("subprocess.confinement_unsettled", program=Path(proof[0]).name)
+        return found
     with _STATE.lock:
         # Two starts together may each run the proof: the first in answers for both.
         first = key not in _STATE.proven
         found = _STATE.proven.setdefault(key, found)
     if first and found is Proof.LAUNCHER:
         _say_launcher(proof[0])
-    elif found is Proof.ORDINARY and token() is not None:
-        log_once("subprocess.confinement_refused", program=Path(proof[0]).name)
+    elif first and found is Proof.ORDINARY and token() is not None:
+        _say_refused(proof[0], _STATE.answered.get(key))
     return found
 
 
-def _judged(proof: Sequence[str], processes: int | None) -> Proof:
-    """The proof run confined, then with Sift's own rights if that failed for another reason."""
+def _judged(proof: Sequence[str], processes: int | None, seconds: float) -> Proof:
+    """The proof run confined. Only one that fails so, starts with Sift's own rights, and fails
+    confined again is `ORDINARY`: one failure can be a PC short of memory."""
     held = token()
-    if held is not None:
-        confined = _prove(proof, processes, held)
-        if confined is not Proof.ORDINARY:
-            return confined
-    ordinary = _prove(proof, processes, None)
-    return Proof.LAUNCHER if ordinary is Proof.LAUNCHER else Proof.ORDINARY
+    if held is None:
+        own = _prove(proof, processes, None, seconds)
+        return own if own in (Proof.LAUNCHER, Proof.UNSETTLED) else Proof.ORDINARY
+    confined = _prove(proof, processes, held, seconds)
+    if confined is not Proof.ORDINARY:
+        return confined
+    own = _prove(proof, processes, None, seconds)
+    if own is Proof.CONFINED:
+        return _prove(proof, processes, held, seconds)
+    return Proof.LAUNCHER if own is Proof.LAUNCHER else Proof.UNSETTLED
+
+
+def _say_refused(named: str, answered: int | None) -> None:
+    # Here, not at the top: this module is loaded by bare interpreters with no logging installed.
+    from sift.kernel.log import get_logger
+
+    get_logger(__name__).warning(
+        "subprocess.confinement_refused",
+        program=Path(named).name,
+        answered=None if answered is None else f"0x{answered & 0xFFFFFFFF:08X}",
+    )
 
 
 def _say_launcher(named: str) -> None:
@@ -458,9 +494,9 @@ def _say_launcher(named: str) -> None:
     get_logger(__name__).error("subprocess.tool_is_a_launcher", program=program.name, found=found)
 
 
-def _prove(proof: Sequence[str], processes: int | None, held: int | None) -> Proof:
-    """`proof` run once with the token `held`, or Sift's own, in a job of `processes`; `ORDINARY`
-    for any end but a clean one or a launcher's."""
+def _prove(proof: Sequence[str], processes: int | None, held: int | None, seconds: float) -> Proof:
+    """`proof` run once with the token `held`, or Sift's own, in a job of `processes`: `CONFINED`
+    for a clean end, `ORDINARY` for any other but a launcher's, `UNSETTLED` for none in time."""
     import ctypes
     from ctypes import wintypes as w
 
@@ -482,19 +518,23 @@ def _prove(proof: Sequence[str], processes: int | None, held: int | None) -> Pro
                 None,
                 subprocess.STARTUPINFO(),  # type: ignore[attr-defined, unused-ignore]
             )
-    except OSError:
+    except OSError as refused:
+        if held is not None:
+            _STATE.answered[os.path.normcase(proof[0])] = getattr(refused, "winerror", None) or 0
         return Proof.ORDINARY
     process, thread = started[:2]
     try:
         with _held_to(process, processes) as refused_another:
             _process_api().NtResumeProcess(process)
-            if kernel32.WaitForSingleObject(process, int(PROOF_SECONDS * 1000)) == _WAIT_TIMEOUT:
+            if kernel32.WaitForSingleObject(process, int(seconds * 1000)) == _WAIT_TIMEOUT:
                 kernel32.TerminateProcess(process, 1)
-                return Proof.ORDINARY
+                return Proof.LAUNCHER if refused_another() else Proof.UNSETTLED
             code = w.DWORD()
             kernel32.GetExitCodeProcess(process, ctypes.byref(code))
             if code.value == 0:
                 return Proof.CONFINED
+            if held is not None:
+                _STATE.answered[os.path.normcase(proof[0])] = code.value
             return Proof.LAUNCHER if refused_another() else Proof.ORDINARY
     finally:
         kernel32.CloseHandle(process)
@@ -509,7 +549,8 @@ def available(proof: Sequence[str] = (), processes: int | None = None) -> bool:
     found = _proven(proof, processes)
     if found is Proof.LAUNCHER:
         raise StartsAnother(proof[0])
-    return found is Proof.CONFINED and token() is not None
+    # Unsettled, it starts confined: at worst a run fails, and none gets Sift's own rights.
+    return found is not Proof.ORDINARY and token() is not None
 
 
 def refuse_launcher(program: str) -> None:
@@ -818,7 +859,8 @@ def decoders_of(program: str) -> str:
             [program, "-hide_banner", "-decoders"],
             stdin=subprocess.DEVNULL,
             capture_output=True,
-            timeout=PROOF_SECONDS,
+            # As long as may be: without the list, a file of an unusual codec fails.
+            timeout=LONGEST_PROOF_SECONDS,
             env=tool_environment(),
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             check=False,

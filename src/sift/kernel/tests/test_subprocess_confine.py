@@ -14,7 +14,7 @@ import threading
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from pathlib import Path
 from types import SimpleNamespace
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import pytest
 
@@ -36,6 +36,8 @@ VENDORED = Path(FFMPEG).is_absolute() and Path(FFPROBE).is_absolute()
 on_windows = pytest.mark.skipif(not WINDOWS, reason="confinement is a Windows token")
 with_vendored = pytest.mark.skipif(not VENDORED, reason="needs the shipped ffmpeg and ffprobe")
 
+
+PASSES, FAILS, SLOW = confine.Proof.CONFINED, confine.Proof.ORDINARY, confine.Proof.UNSETTLED
 
 # --- the arguments -------------------------------------------------------------------------------
 
@@ -350,9 +352,9 @@ async def test_a_launcher_is_refused_in_words_and_logged_once(
     proven: list[object] = []
     real = confine._prove
 
-    def counted(proof: Sequence[str], processes: int | None, token: int | None) -> confine.Proof:
+    def counted(proof: Sequence[str], *how: Any) -> confine.Proof:
         proven.append(proof)
-        return real(proof, processes, token)
+        return real(proof, *how)
 
     monkeypatch.setattr(confine, "_prove", counted)
     out = tmp_path / "out.jpg"
@@ -386,9 +388,10 @@ def test_a_launcher_may_start_its_program_where_the_job_allows_two(
 ) -> None:
     proof = (_launcher(tmp_path / "x"), "-h")
     held = confine.token()
-    assert confine._prove(proof, 1, held) is confine.Proof.LAUNCHER
-    assert confine._prove(proof, 2, held) is confine.Proof.CONFINED
-    assert confine._prove((proof[0], "--no-such-option"), 2, held) is confine.Proof.ORDINARY
+    assert confine._prove(proof, 1, held, 60) is confine.Proof.LAUNCHER
+    assert confine._prove(proof, 2, held, 60) is confine.Proof.CONFINED
+    failing = (proof[0], "--no-such-option")
+    assert confine._prove(failing, 2, held, 60) is confine.Proof.ORDINARY
 
 
 @on_windows
@@ -582,40 +585,128 @@ def test_the_launcher_is_put_in_once(monkeypatch: pytest.MonkeyPatch, fresh: obj
     assert not isinstance(stdlib._winapi._real, confine._Launcher)  # type: ignore[attr-defined]
 
 
+class _Proofs:
+    """Stands in for `_prove`: what each start answers, and what it was asked."""
+
+    def __init__(self, *answers: confine.Proof) -> None:
+        self.answers = list(answers)
+        self.asked: list[tuple[bool, float]] = []
+
+    def __call__(
+        self, proof: Sequence[str], processes: object, held: object, seconds: float
+    ) -> confine.Proof:
+        self.asked.append((held is not None, seconds))
+        return self.answers.pop(0)
+
+
 @on_windows
-def test_a_program_that_fails_its_proof_starts_unconfined_said_once(
-    monkeypatch: pytest.MonkeyPatch, fresh: confine._State
+def test_a_program_windows_refuses_confined_starts_unconfined_and_each_is_said(
+    monkeypatch: pytest.MonkeyPatch,
+    fresh: confine._State,
+    said: list[tuple[str, dict[str, object]]],
 ) -> None:
-    proofs: list[object] = []
-
-    def refuse(proof: object, processes: object, held: object) -> confine.Proof:
-        proofs.append(held)
-        return confine.Proof.ORDINARY
-
-    monkeypatch.setattr(confine, "_prove", refuse)
+    refusal = [FAILS, PASSES, FAILS]
+    proofs = _Proofs(*refusal, *refusal)
+    monkeypatch.setattr(confine, "_prove", proofs)
+    fresh.answered["tool"] = 0xC0000142
     assert not confine.available(("tool", "-version"))
     assert not confine.available(("TOOL", "-version"))
-    # With the token, then with Sift's own rights; the second start asks nothing.
-    assert len(proofs) == 2 and proofs[1] is None
-    assert "subprocess.confinement_refused" in fresh.logged
+    assert [confined for confined, _seconds in proofs.asked] == [True, False, True]
+    assert not confine.available(("other", "-version"))
+    refused = "subprocess.confinement_refused"
+    assert said == [
+        (refused, {"program": "tool", "answered": "0xC0000142"}),
+        (refused, {"program": "other", "answered": None}),
+    ]
 
 
 @on_windows
-def test_a_proof_that_cannot_run_or_hangs_fails(
+@pytest.mark.parametrize(
+    "answers",
+    [
+        [SLOW],
+        [FAILS, SLOW],
+        [FAILS, FAILS],
+        [FAILS, PASSES, SLOW],
+    ],
+    ids=["slow", "own rights slow", "fails either way", "slow the second time"],
+)
+def test_a_proof_that_settles_nothing_keeps_the_run_confined(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State, answers: list[confine.Proof]
+) -> None:
+    monkeypatch.setattr(confine, "_prove", _Proofs(*answers))
+    assert confine.available(("tool", "-version"))
+    assert fresh.proven == {}
+    assert "subprocess.confinement_unsettled" in fresh.logged
+
+
+@on_windows
+def test_a_program_that_failed_once_and_then_starts_confined_is_kept_so(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State
+) -> None:
+    monkeypatch.setattr(confine, "_prove", _Proofs(FAILS, PASSES, PASSES))
+    assert confine.available(("tool", "-version"))
+    assert fresh.proven == {"tool": PASSES}
+
+
+@on_windows
+def test_an_unsettled_program_is_asked_again_later_with_longer_to_answer(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State
+) -> None:
+    now = [100.0]
+    monkeypatch.setattr(confine, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    proofs = _Proofs(*[SLOW] * 4, PASSES)
+    monkeypatch.setattr(confine, "_prove", proofs)
+    for _ in range(5):
+        assert confine.available(("tool", "-version"))
+        asked = len(proofs.asked)
+        assert confine.available(("tool", "-version"))
+        assert len(proofs.asked) == asked, "asked again before its time"
+        now[0] += confine.ASKED_AGAIN_SECONDS
+    assert [seconds for _confined, seconds in proofs.asked] == [10, 20, 40, 60, 60]
+    assert fresh.proven == {"tool": PASSES}
+
+
+@on_windows
+def test_a_proof_that_cannot_run_fails_and_one_that_hangs_settles_nothing(
     monkeypatch: pytest.MonkeyPatch, fresh: object
 ) -> None:
     def refuse(*_args: object) -> object:
         raise OSError("refused")
 
     monkeypatch.setattr(confine, "_start_as", refuse)
-    assert confine._prove(("tool",), 1, 1) is confine.Proof.ORDINARY
+    assert confine._prove(("tool",), 1, 1, 10) is confine.Proof.ORDINARY
     monkeypatch.setattr(confine, "_start_as", lambda *_args: (1, 2, 3, 4))
     monkeypatch.setattr(confine, "_process_api", _Calls)
     monkeypatch.setattr(jobs, "_job_api", lambda: _Calls(CreateJobObjectW=0))
     hangs = _Calls(WaitForSingleObject=confine._WAIT_TIMEOUT)
     _stand_in(monkeypatch, hangs, _Calls())
-    assert confine._prove(("tool",), 1, 1) is confine.Proof.ORDINARY
+    assert confine._prove(("tool",), 1, 1, 10) is confine.Proof.UNSETTLED
     assert "TerminateProcess" in hangs.called
+
+
+@on_windows
+def test_with_no_token_a_proof_out_of_time_starts_nothing_confined(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State
+) -> None:
+    fresh.refused = True
+    monkeypatch.setattr(confine, "_prove", _Proofs(SLOW))
+    assert not confine.available(("tool", "-version"))
+    assert fresh.proven == {}
+
+
+@on_windows
+@with_vendored
+async def test_a_real_tool_too_slow_to_prove_itself_still_runs_confined(
+    monkeypatch: pytest.MonkeyPatch, fresh: confine._State, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(confine, "PROOF_SECONDS", 0.0)
+    out = tmp_path / "a.jpg"
+    source = ["-f", "lavfi", "-i", "testsrc=size=64x64:rate=5"]
+    done = await sp.run([FFMPEG, "-v", "error", *source, "-frames:v", "1", str(out)], time_limit=60)
+    assert done.returncode == 0, done.stderr
+    assert out.stat().st_size > 0
+    assert confine.readings() == {"lost": 0, "by_why": {}}
 
 
 @pytest.mark.parametrize(
