@@ -67,7 +67,7 @@ def _low_may_write(path: Path) -> bool:
     return done.returncode == 0
 
 
-async def _draw(to: str, *more: str) -> sp.ProcessResult:
+async def _draw(to: str, *more: str) -> sp.SubprocessResult:
     source = ["-f", "lavfi", "-i", "testsrc=size=64x64:rate=5", "-t", "1"]
     return await sp.run([FFMPEG, "-v", "error", *source, *more, to], time_limit=60)
 

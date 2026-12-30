@@ -17,6 +17,8 @@ from sift.kernel.content.library import FolderRow
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import (
+    Ended,
+    Ending,
     JobQueue,
 )
 from sift.kernel.ledger import Actor
@@ -968,12 +970,9 @@ async def test_a_folder_whose_scan_has_listed_nothing_yet_is_not_scanned_twice(
 
 async def test_a_library_with_no_folders_says_so_rather_than_finishing_silently(
     context_for: Context,
-    job_queue: JobQueue,
 ) -> None:
-    """A job that returns instantly and says nothing reads as broken. See `JobContext.set_note`."""
+    """A job that returns instantly and says nothing reads as broken."""
     context = await context_for(jobs.LIBRARY_SCAN, {})
-    await jobs.scan_everything(context)
+    ended = await jobs.scan_everything(context)
 
-    settled = await job_queue.get(context.job.id)
-    assert settled is not None
-    assert settled.note == "There are no library folders to scan."
+    assert ended == Ended(Ending.NOTHING_TO_DO, "There are no library folders to scan.")
