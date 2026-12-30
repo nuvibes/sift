@@ -75,7 +75,7 @@ from sift.kernel.jobs.registry import (
     in_claim_order,
     job_name,
     keeps_its_urgency,
-    products_named,
+    products_of_job,
     register_handler,
     registered_alone,
     registered_families,
@@ -153,7 +153,7 @@ __all__ = [
     "in_claim_order",
     "job_name",
     "keeps_its_urgency",
-    "products_named",
+    "products_of_job",
     "register_handler",
     "registered_alone",
     "registered_families",
@@ -578,7 +578,7 @@ class WorkerPool:
             self._ledger.started(
                 job.type,
                 requested_by=job.requested_by,
-                products=products_named(job.type, job.payload),
+                products=await products_of_job(job.type, job.payload),
             )
         began = time.monotonic()
         self.minute.began(job.type)
@@ -837,7 +837,7 @@ class WorkerPool:
             asset_id=asset_id if isinstance(asset_id, str) else None,
             noted=noted,
             made=made,
-            products=products_named(job.type, job.payload),
+            products=await products_of_job(job.type, job.payload),
         )
 
     async def _invoke(self, handler: Handler, context: JobContext) -> Ended | None:

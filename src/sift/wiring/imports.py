@@ -107,9 +107,12 @@ ON_ARRIVAL: tuple[tuple[str, str], ...] = (
 )
 
 
-async def arriving_products(policy: importing.ImportPolicy, asset_id: str) -> list[str]:
+async def arriving_products(
+    policy: importing.ImportPolicy, asset_id: str | None = None
+) -> list[str]:
     """What the import switches want made of this file as it lands, asked the arrival way (the
-    task starts on its own), so a folder's own answer counts."""
+    task starts on its own), so a folder's own answer counts; of no file in particular, what the
+    library's own answers want."""
     return [key for key, job_type in ON_ARRIVAL if await policy.allows(job_type, asset_id)]
 
 

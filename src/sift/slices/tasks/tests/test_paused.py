@@ -55,8 +55,13 @@ def _queue(client: TestClient, rows: list[Row], *, running: bool = False) -> Non
     for job_type, payload in rows:
         portal.call(partial(queue.enqueue, job_type, payload, at="now"))
     if running:
-        for _row in rows:
-            assert portal.call(queue.claim, "worker-1") is not None
+        # Written, not claimed: the app's own workers claim from the same queue.
+        portal.call(
+            database.execute,
+            "UPDATE jobs SET state = 'running', claimed_by = 'worker-1',"
+            " heartbeat_at = unixepoch(), started_at = unixepoch()",
+            (),
+        )
 
 
 def _said(client: TestClient) -> tuple[set[str], dict[str, Any]]:

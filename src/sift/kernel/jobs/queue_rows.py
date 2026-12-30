@@ -202,6 +202,8 @@ class LiveProducts:
     quiet: bool
     products: tuple[str, ...]
     count: int
+    #: Whether the rows name the products themselves, which is what a pause of a product holds.
+    named: bool = True
 
     @property
     def running(self) -> int:
@@ -244,6 +246,8 @@ class LiveWork:
     folders: bool = False
     #: How many of them run now.
     running: int = 0
+    #: As `LiveProducts.named`.
+    named: bool = True
 
 
 @dataclass(frozen=True, slots=True)

@@ -190,13 +190,25 @@ def _held_for_quiet(
     states: Mapping[str, Mapping[str, int]] | None,
     held_rows: Mapping[str, int],
 ) -> bool:
-    """Held for quiet hours: work outstanding, none of it running, none of it carried by a
-    coordinator (whose rows follow the press that made them), and every job of it held."""
+    """Held for quiet hours: work outstanding, none of it running, and every job of it held,
+    `carried` those of a coordinator's tasks (`_carried_and_held`)."""
     return (
         outstanding > 0
-        and carried == 0
         and not any((states or {}).get(one, {}).get(JobState.RUNNING.value, 0) for one in own)
-        and sum(int(held_rows.get(one, 0)) for one in own) >= outstanding
+        and carried + sum(int(held_rows.get(one, 0)) for one in own) >= outstanding
+    )
+
+
+def _carried_and_held(reads: _Reads, family: Family) -> int:
+    """This family's tasks of the carriers whose every live task quiet hours hold."""
+    live: dict[str, int] = {}
+    for line in reads.lines:
+        live[line.type] = live.get(line.type, 0) + line.count
+    return sum(
+        line.count
+        for line in reads.lines
+        if reads.held_rows.get(line.type, 0) >= live[line.type]
+        and any(PRODUCT_FAMILIES.get(key) is family for key in line.products)
     )
 
 
@@ -409,7 +421,7 @@ async def _family(
         _held_for_quiet,
         own,
         outstanding=outstanding,
-        carried=carried_outstanding.get(family, 0),
+        carried=_carried_and_held(reads, family),
         states=reads.states,
     )
     pause = Pause() if reads.pool is None else reads.pool.holding.pause
@@ -551,7 +563,7 @@ def _running(reads: _Reads, family: Family, types: Sequence[str]) -> int:
     )
     for line in reads.lines:
         known = {PRODUCT_FAMILIES[key] for key in line.products if key in PRODUCT_FAMILIES}
-        if family in known or (not known and line.type in types):
+        if family in known:
             running += line.running
     return running
 
@@ -567,7 +579,7 @@ def _live(reads: _Reads, family: Family, types: Sequence[str]) -> list[tuple[str
         and kind.outstanding > 0
     ]
     brought = [
-        (line.type, line.products)
+        (line.type, line.products if line.named else ())
         for line in reads.lines
         if any(PRODUCT_FAMILIES.get(key) is family for key in line.products)
     ]

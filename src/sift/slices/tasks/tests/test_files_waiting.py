@@ -12,9 +12,11 @@ import sift.main  # noqa: F401 (every task, and every schema, is declared by imp
 from sift.kernel.access import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs.queue_rows import WaitingFiles, WaitingWork
 from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 from sift.kernel.settings_registry import get_registered
 from sift.slices.tasks import EVERYTHING, KeepAwake, Selection, TasksService, TaskState
+from sift.slices.tasks.service import _work_of
 from sift.wiring.tasks import TASK_ORDER, rows_products
 
 pytestmark = [pytest.mark.anyio, pytest.mark.usefixtures("clean_handlers")]
@@ -123,3 +125,9 @@ async def test_a_file_nothing_is_queued_for_is_never_counted_as_waiting(temp_db:
 
     await queue.enqueue("preview", {"asset_id": "a-video"}, require_handler=False)
     assert (await _generate(service)).waiting == 1
+
+
+async def test_a_card_whose_every_file_waits_for_quiet_hours_says_when_they_open() -> None:
+    files = [WaitingFiles(2, (WaitingWork("file", True, ("faces",)),))]
+    work = _work_of((), ("faces",), live={}, held={}, held_waiting={}, carried=[], files=files)
+    assert (work.waiting, work.held, work.holding) == (2, 2, 2)

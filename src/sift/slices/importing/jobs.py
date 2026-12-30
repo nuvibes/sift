@@ -537,11 +537,13 @@ def register_handlers(
     products: ProductRegistry,
     pictures: OnePicture | None = None,
     arriving: Arriving | None = None,
+    arrivals_make: Callable[[], Awaitable[Sequence[str]]] | None = None,
     tools_that_run: Guard | None = None,
 ) -> None:
     """Claim both runs' job types, each under its own family; neither waits on readiness.
 
-    `arriving` answers a file's task handed out as it landed (`ARRIVED`). `tools_that_run` fails a
+    `arriving` answers a file's task handed out as it landed (`ARRIVED`), and `arrivals_make` whose
+    work such a task is while it waits, by the library's switches. `tools_that_run` fails a
     file's task in words before it starts where a media tool cannot be run, so no product marks
     the file for its tool's fault."""
     for family, (run_type, file_type) in RUNS.items():
@@ -582,4 +584,5 @@ def register_handlers(
             family=family,
             needs_ready=False,
             carries_products=True,
+            unnamed_make=arrivals_make if family is Family.IDENTIFY else None,
         )

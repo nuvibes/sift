@@ -491,7 +491,9 @@ class TasksService:
             if one not in self._carriers and any(live.get(one, {}).values())
         ]
         work += [
-            (line.type, line.products) for line in carried if products.intersection(line.products)
+            (line.type, line.products if line.named else ())
+            for line in carried
+            if products.intersection(line.products)
         ]
         if pause.covers(types, work, mine.runs):
             return True
@@ -820,7 +822,7 @@ def _work_of(
     carried: Sequence[LiveProducts],
     files: Sequence[WaitingFiles] | None = None,
 ) -> _Work:
-    """A task's live work: rows of its own types, and run rows naming any of its products. Where it
+    """A task's live work: rows of its own types, and run rows making any of its products. Where it
     counts `files`, what waits is each file once, however many rows wait for it."""
     waiting = sum(live.get(one, {}).get(state, 0) for one in types for state in _NOT_STARTED)
     running = any(live.get(one, {}).get(JobState.RUNNING.value, 0) for one in types)
@@ -840,6 +842,7 @@ def _work_of(
                 holding += line.count
     if files is not None:
         waiting, held_now = _files_of(types, wanted, files)
+        holding = max(holding, held_now)
     return _Work(waiting=waiting, held=held_now, holding=holding, running=running)
 
 

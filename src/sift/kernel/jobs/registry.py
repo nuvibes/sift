@@ -3,14 +3,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue import JobHeld
+from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
     from sift.kernel.jobs.worker_pool import Handler
+
+log = get_logger(__name__)
 
 # Process-global: which handlers exist is a property of the running code, not of a database.
 _HANDLERS: dict[str, Handler] = {}
@@ -71,6 +74,11 @@ _OUTLIVES_ITS_FILE: set[str] = set()
 _GOES_WITH_ITS_FOLDER: set[str] = set()
 
 
+#: For a carrier whose payload may name no products: what such a task makes, asked as it is read.
+#: The task asks the same switches when it runs, so an answer kept on the row would go stale.
+_UNNAMED_MAKE: dict[str, Callable[[], Awaitable[Sequence[str]]]] = {}
+
+
 def register_handler(
     job_type: str,
     handler: Handler,
@@ -91,6 +99,7 @@ def register_handler(
     watched: bool = False,
     outlives_its_file: bool = False,
     goes_with_its_folder: bool = False,
+    unnamed_make: Callable[[], Awaitable[Sequence[str]]] | None = None,
 ) -> None:
     """Claim a job type and its on-screen name; each flag is the registry of the same name above."""
     _refuse_registration(
@@ -110,6 +119,9 @@ def register_handler(
         watched=watched,
         outlives_its_file=outlives_its_file,
     )
+    _UNNAMED_MAKE.pop(job_type, None)
+    if unnamed_make is not None:
+        _UNNAMED_MAKE[job_type] = unnamed_make
     _GOES_WITH_ITS_FOLDER.discard(job_type)
     if goes_with_its_folder:
         _GOES_WITH_ITS_FOLDER.add(job_type)
@@ -280,12 +292,29 @@ def registered_product_carriers() -> frozenset[str]:
     return frozenset(_CARRIERS)
 
 
-def products_named(job_type: str, payload: Mapping[str, Any]) -> list[str] | None:
-    """The products a carrier's payload names, or None for a job that is not a carrier."""
+async def made_by(job_type: str, named: Sequence[str]) -> tuple[str, ...]:
+    """Whose work a row of this type is, by its products: those it names, else what a task of its
+    type makes with none named. Says whose it is and never decides what is made."""
+    unnamed = _UNNAMED_MAKE.get(job_type)
+    if named or unnamed is None:
+        return tuple(named)
+    # Here, not at the top: the switchboard is above the registry.
+    from sift.kernel.jobs.switchboard import one_reading
+
+    try:
+        async with one_reading():
+            return tuple(await unnamed())
+    except Exception:
+        log.exception("jobs.unnamed_products_unread", job_type=job_type)
+        return ()
+
+
+async def products_of_job(job_type: str, payload: Mapping[str, Any]) -> tuple[str, ...] | None:
+    """`made_by` for one job, or None for a job that is not a carrier."""
     if job_type not in _CARRIERS:
         return None
     named = payload.get("products")
-    return [str(one) for one in named] if isinstance(named, list) else []
+    return await made_by(job_type, [str(one) for one in named] if isinstance(named, list) else ())
 
 
 def registered_follows() -> dict[str, str]:

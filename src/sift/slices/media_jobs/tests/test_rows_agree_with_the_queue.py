@@ -127,7 +127,7 @@ async def test_a_task_making_two_passes_products_runs_for_both(temp_db: Database
     )
     live = [
         LiveWork("making", False, ("thumbnails", "fingerprints"), False, 9, 0, running=3),
-        LiveWork("making", False, (), False, 1, 0, running=1),
+        LiveWork("making", False, ("thumbnails",), False, 1, 0, running=1),
     ]
     rows = await _rows(temp_db, {"making": KindOfWork(done=0, outstanding=10, failed=0)}, {}, live)
     assert (rows["generate"].running, rows["fingerprint"].running) == (4, 3)

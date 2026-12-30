@@ -464,6 +464,7 @@ def build_products(
         products=products,
         pictures=OnePicture(store.content, settings=settings),
         arriving=partial(arriving_products, policy),
+        arrivals_make=partial(arriving_products, policy),
         tools_that_run=partial(with_tools_that_run, settings=settings),
     )
     return products

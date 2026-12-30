@@ -343,6 +343,13 @@ SELECT EXISTS(
 """
 
 
+async def made_by(job_type: str, named: Sequence[str]) -> tuple[str, ...]:
+    """`registry.made_by`, looked up as it is asked: the registry loads this package."""
+    from sift.kernel.jobs import registry
+
+    return await registry.made_by(str(job_type), named)
+
+
 class Reads(SwitchboardReads):
     """The queue read as a whole, by type, state and payload."""
 
@@ -413,8 +420,9 @@ class Reads(SwitchboardReads):
                 type=str(row["type"]),
                 state=JobState(row["state"]),
                 quiet=bool(row["quiet"]),
-                products=_products_named(row["products"]),
+                products=await made_by(row["type"], named := _products_named(row["products"])),
                 count=int(row["n"]),
+                named=bool(named),
             )
             for row in rows
         ]
@@ -434,8 +442,14 @@ class Reads(SwitchboardReads):
             WaitingFiles(
                 count=int(row["files"]),
                 work=tuple(
-                    WaitingWork(str(job_type), bool(held), _products_named(json.dumps(products)))
-                    for job_type, held, products in map(json.loads, json.loads(row["works"]))
+                    [
+                        WaitingWork(
+                            str(job_type),
+                            bool(held),
+                            await made_by(job_type, _products_named(json.dumps(products))),
+                        )
+                        for job_type, held, products in map(json.loads, json.loads(row["works"]))
+                    ]
                 ),
             )
             for row in rows
@@ -454,7 +468,8 @@ class Reads(SwitchboardReads):
             LiveWork(
                 type=str(row["type"]),
                 pressed=bool(row["pressed"]),
-                products=_products_named(row["products"]),
+                products=await made_by(row["type"], named := _products_named(row["products"])),
+                named=bool(named),
                 again=bool(row["again"]),
                 count=int(row["n"]),
                 since=int(row["since"]),
@@ -478,7 +493,7 @@ class Reads(SwitchboardReads):
             PressedWork(
                 type=str(row["type"]),
                 state=JobState(row["state"]),
-                products=_products_named(row["products"]),
+                products=await made_by(row["type"], _products_named(row["products"])),
                 again=bool(row["again"]),
                 count=int(row["n"]),
                 folders=bool(row["folders"]),
