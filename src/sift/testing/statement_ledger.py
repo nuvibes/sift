@@ -596,8 +596,10 @@ def walk(
                 )
                 # Before the passes, which leave the library changed.
                 asyncio.run(_ask_the_probe(where, lib))
+                statement_passes.faces_can_run(app, patch)
+                faces = _reads(statement_asks.faces(lib, _typed(names)))
+                statuses |= _answered(client, who, faces)
                 if viewer_rows == 1.0:
-                    statement_passes.faces_can_run(app, patch)
 
                     def ask(*asked: Any) -> Any:
                         return _answer(client, who, Ask(*asked))

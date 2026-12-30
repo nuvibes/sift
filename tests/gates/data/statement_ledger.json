@@ -2939,6 +2939,14 @@
    },
    "why": "How many rows of face_confirmations name the person going: asked once as a merge starts, so its task knows how many paced pages that table needs before the last write. One indexed count, no row read"
   },
+  "select:face_detections#20185ebc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "first asked by GET /api/faces/groups: before, the walk did not"
+  },
   "select:face_names_set_aside#9a3a8462@pass": {
    "stage": "db.sweep",
    "steps": {
@@ -2971,6 +2979,22 @@
    },
    "why": "matching faces again: a page or a row at a time"
   },
+  "select:face_pile_seen#fdfc691d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 80,
+    "80000": 80
+   },
+   "why": "first asked by GET /api/faces/groups: before, the walk did not"
+  },
+  "select:face_pile_sizes#0395ad91": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "first asked by GET /api/faces/groups: before, the walk did not"
+  },
   "select:face_piles#159d45d0@pass": {
    "stage": "db.write",
    "steps": {
@@ -2986,6 +3010,14 @@
     "80000": 48
    },
    "why": "grouping faces again: a page or a row at a time"
+  },
+  "select:face_piles#ce3aef0a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/faces/groups/{id}: before, the walk did not"
   },
   "select:face_piles#cfef9c93@pass": {
    "stage": "db.read",
@@ -3095,6 +3127,14 @@
     "80000": 6928
    },
    "why": "looking for folder suggestions: a page or a row at a time"
+  },
+  "select:face_tracks#33e1ec8a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "first asked by GET /api/faces/groups/{id}: before, the walk did not"
   },
   "select:face_tracks#966e6eb5@pass": {
    "stage": "db.sweep",
@@ -3764,6 +3804,14 @@
     "80000": 928
    }
   },
+  "select:jobs#935e4d74": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/faces/work-left: before, the walk did not"
+  },
   "select:jobs#9530b7b4": {
    "stage": "db.read",
    "steps": {
@@ -3807,6 +3855,14 @@
     "80000": 32
    },
    "why": "looking for near duplicates and finding files to scan for smaller faces: a page or a row at a time"
+  },
+  "select:jobs#ad6a2811": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/faces/work-left: before, the walk did not"
   },
   "select:jobs#b89e8578": {
    "stage": "db.read",
@@ -3905,6 +3961,14 @@
    },
    "why": "the Folder column for anybody but an admin, read off their own kept counts, led from them to each folder: one kept row per folder the viewer sees, the largest first",
    "per": "folder"
+  },
+  "select:json_each#3a9609f1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 112,
+    "80000": 112
+   },
+   "why": "first asked by GET /api/faces/groups: before, the walk did not"
   },
   "select:json_each#4799f1be": {
    "stage": "db.read",
@@ -4190,6 +4254,14 @@
     "80000": 48
    }
   },
+  "select:pack_entries#4820dd11": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "first asked by GET /api/faces/subscriptions: before, the walk did not"
+  },
   "select:pack_entries#4820dd11@pass": {
    "stage": "db.read",
    "steps": {
@@ -4197,6 +4269,14 @@
     "80000": 0
    },
    "why": "deleting face data: a page or a row at a time"
+  },
+  "select:pack_entries#9fd097e3": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "first asked by GET /api/faces/packs: before, the walk did not"
   },
   "select:people#00ad5f29": {
    "stage": "db.read",
@@ -4346,6 +4426,14 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:person_stash_box_links#bd48adc8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/faces/starters: before, the walk did not"
   },
   "select:person_tags#7abd077a": {
    "stage": "db.read",

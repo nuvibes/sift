@@ -42,6 +42,7 @@ VALUES (?, ?, 'asset', 'Fixture search', 'media:video', 0)
 _PAGE = "limit=50&offset=0"
 
 _EVERY_PERSON = "reads every person for one page's answer"
+_EVERY_REFERENCE = "reads every picture kept of everybody's face"
 _PERSONS_ROWS = "reads every row of the person's for one page of them"
 _PLACES_ABOVE = "SQLite reads every folder to find the few above one"
 
@@ -67,6 +68,12 @@ OWED: Mapping[str, str] = {
             ("/api/people/{id}/history", _PERSONS_ROWS),
         )
     },
+    "admin GET /api/faces/fingerprints/waiting": _EVERY_PERSON,
+    "admin GET /api/faces/identified/people/{id}": _PERSONS_ROWS,
+    "admin GET /api/faces/known": _EVERY_PERSON,
+    "admin GET /api/faces/known typed": _EVERY_PERSON,
+    "admin GET /api/faces/references/strength": "reads every face and every picture kept of one",
+    "admin GET /api/faces/settings": _EVERY_REFERENCE,
 }
 
 
@@ -243,3 +250,33 @@ def reads(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
 def _paid(asked: list[Read]) -> list[Read]:
     """What is asked today: everything but the reads owed a mend."""
     return [read for read in asked if f"{read[0]} {read[1]}" not in OWED]
+
+
+def faces(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
+    """The Faces pages, which answer only where recognition can run."""
+    pile = names["pile"]
+    page = "limit=24&offset=0"
+    asked = {
+        "GET /api/faces/fingerprints/offers": "/api/faces/fingerprints/offers",
+        "GET /api/faces/fingerprints/waiting": "/api/faces/fingerprints/waiting",
+        "GET /api/faces/groups": f"/api/faces/groups?status=open&{page}",
+        "GET /api/faces/groups/{id}": f"/api/faces/groups/{pile}?{page}",
+        "GET /api/faces/groups/{id}/tracks": f"/api/faces/groups/{pile}/tracks",
+        "GET /api/faces/identified/people/{id}": (
+            f"/api/faces/identified/people/{lib.person}?{page}"
+        ),
+        "GET /api/faces/known": f"/api/faces/known?{page}",
+        "GET /api/faces/known typed": f"/api/faces/known?q={names['person'][:4]}&{page}",
+        **{
+            f"GET /api/faces/{part}": f"/api/faces/{part}"
+            for part in (
+                "packs",
+                "references/strength",
+                "settings",
+                "starters",
+                "subscriptions",
+                "work-left",
+            )
+        },
+    }
+    return _paid([("admin", label, path) for label, path in asked.items()])

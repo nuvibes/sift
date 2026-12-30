@@ -438,8 +438,10 @@ def test_a_pass_does_not_raise_what_a_screen_may_cost() -> None:
 def test_every_read_of_an_area_is_answered(walked: ledger.Walk) -> None:
     """A refusal runs no statement worth a price, so a route that turns its ask away says so."""
     names: defaultdict[str, str] = defaultdict(lambda: "typed")
-    asked = statement_asks.reads(walked.library, names)
-    assert len(asked) > 80
+    asked = statement_asks.reads(walked.library, names) + statement_asks.faces(
+        walked.library, names
+    )
+    assert len(asked) > 100
     answered = {(who, label): walked.statuses[f"{who} {label}"] for who, label, _ in asked}
     assert {ask: status for ask, status in answered.items() if status != 200} == {}
 
@@ -450,6 +452,8 @@ def test_a_read_that_is_owed_is_one_an_area_would_ask(
     owed = set(statement_asks.OWED)
     monkeypatch.setattr(statement_asks, "OWED", {})
     names: defaultdict[str, str] = defaultdict(lambda: "typed")
-    every = statement_asks.reads(walked.library, names)
+    every = statement_asks.reads(walked.library, names) + statement_asks.faces(
+        walked.library, names
+    )
     assert owed <= {f"{who} {label}" for who, label, _ in every}
     assert not owed & set(walked.statuses)
