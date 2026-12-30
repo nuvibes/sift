@@ -70,6 +70,7 @@ from sift.slices.organize.asking import answered, ask
 from sift.slices.organize.batch import moves_of
 from sift.slices.organize.emptied import Emptied, Out
 from sift.slices.organize.flight import Flight, Held, Pace, pace_for
+from sift.slices.organize.left import WHEN_AGAIN, LeftBehind, Trip
 from sift.slices.organize.rules import Placed, Rule, RuleStore, Timing, nearest
 from sift.slices.organize.service import NotFound, Organizer, OrganizeRefused
 
@@ -147,6 +148,11 @@ class Ready:
     size: int
     archive: str | None = None
 
+    @property
+    def trip(self) -> Trip:
+        where = self.location
+        return Trip(where.id, where.asset_id, self.archive or where.rel_path, self.to_rel_path)
+
 
 #: The target cannot take files now, said in a sentence.
 _Wait = Held
@@ -183,6 +189,7 @@ class Mover:
         self.finished: Finished = finished or NothingOwed()
         self._touched = touched
         self._emptied = Emptied(database, library, access)
+        self._left = LeftBehind()
         #: Waits in a row per target library folder, for the Moves people pressed.
         self._waits: dict[str, int] = {}
         #: Folders changing location, run by the same task (`changing`); set by whoever built it.
@@ -203,30 +210,52 @@ class Mover:
 
     async def ready(self, placed: Placed, *, most: int | None = None) -> list[Ready]:
         """The finished files this rule moves, oldest first: never one a deeper rule moves, or one
-        with anything lacking or under way. An archive is one file, ready once every picture
-        indexed from it is."""
+        with anything lacking or under way, or one left for now (`left`). An archive is one file,
+        ready once every picture indexed from it is."""
         every = await self._rules.every_placed()
         ids = await self._tree.assets_present_under(placed.rule.folder_id)
+        self._left.keep_only(placed.rule.id, set(ids))
         busy = set(await self._queue.live_files())
         found: list[Ready] = []
         archives: set[tuple[str, str]] = set()
         for start in range(0, len(ids), PAGE):
             page = [one for one in ids[start : start + PAGE] if one not in busy]
             unfinished = await self.finished.unfinished_among(page) if page else set()
+            here: list[Ready] = []
             for asset_id, locations in (await self._content.locations_of(page)).items():
                 for location in _ruled(placed, every, locations):
                     if location.archive_rel_path is not None:
                         archives.add((location.root_id, location.archive_rel_path))
                     elif asset_id not in unfinished:
                         size = location.size_bytes or 0
-                        found.append(Ready(location, placed.destination(location.rel_path), size))
+                        here.append(Ready(location, placed.destination(location.rel_path), size))
+            found += await self._worth_trying(placed, here)
             if most is not None and len(found) >= most:
                 break
-        for root_id, archive in sorted(archives):
-            if (whole := await self._archive_ready(placed, root_id, archive, busy)) is not None:
-                found.append(whole)
+        whole = [
+            await self._archive_ready(placed, root_id, archive, busy)
+            for root_id, archive in sorted(archives)
+        ]
+        found += await self._worth_trying(placed, [one for one in whole if one is not None])
         found.sort(key=lambda one: (one.location.first_seen_at, one.location.id))
         return found if most is None else found[:most]
+
+    async def _worth_trying(self, placed: Placed, files: list[Ready]) -> list[Ready]:
+        bases = await self._bases(placed)
+        if not files or bases is None:
+            return files
+        trips = [one.trip for one in files]
+        now = self._organizer.now()
+        trying = await self._left.worth_trying(placed, bases, trips, now=now)
+        return [one for one in files if one.location.id in trying]
+
+    async def _bases(self, placed: Placed) -> tuple[Path, Path] | None:
+        """The two library folders of a rule on the disk, or None once either has left."""
+        source = await self._library.get_root(placed.source.root_id)
+        target = await self._library.get_root(placed.target.root_id)
+        if source is None or target is None:
+            return None
+        return Path(source.abs_path), Path(target.abs_path)
 
     async def _archive_ready(
         self, placed: Placed, root_id: str, archive: str, busy: set[str]
@@ -259,6 +288,8 @@ class Mover:
         """Move finished files now, for one rule or for every one: a task each, never two."""
         rules = await self._rules.all()
         chosen = [rule for rule in rules if rule_id is None or rule.id == rule_id]
+        for rule in chosen:
+            self._left.forget(rule.id)
         return [await self._queue_rule(rule, by=by) for rule in chosen]
 
     async def _queue_rule(self, rule: Rule, *, by: str | None) -> str:
@@ -277,6 +308,9 @@ class Mover:
             if await self.ready(placed, most=1):
                 await self._queue_rule(rule, by=None)
                 queued += 1
+            elif rule.said is not None and rule.said != (said := self._said(rule.id)):
+                # A file that was left has gone, so the row stops telling of it.
+                await self._rules.say(rule.id, said, now=now)
         return queued
 
     async def make_room(self, path: Path, wanted: int) -> Room | None:
@@ -395,10 +429,12 @@ class Mover:
             return Ended(Ending.NO_LONGER_APPLIES, RULE_GONE if rule is None else FOLDER_GONE)
         root = await self._library.get_root(placed.target.root_id)
         ready = await self.ready(placed)
+        left = self._left.stayed(rule_id)
         if not ready:
-            await self._rules.say(rule_id, None, now=self._organizer.now())
-            return Ended(Ending.NOTHING_TO_DO, NOTHING_READY)
+            await self._rules.say(rule_id, self._said(rule_id), now=self._organizer.now())
+            return Ended(Ending.NOTHING_TO_DO, left.words() or NOTHING_READY)
         tally = _Tally(context, total=sum(one.size for one in ready))
+        tally.stayed.add_all(left)
         await context.set_units(len(ready))
         started = self._organizer.now()
         try:
@@ -431,11 +467,19 @@ class Mover:
             await self._touched(tally.assets)
             raise
         await self._touched(tally.assets)
-        await self._rules.say(rule_id, tally.stayed.words(), now=self._organizer.now())
+        said = self._said(rule_id, tally.stayed)
+        await self._rules.say(rule_id, said, now=self._organizer.now())
         if not tally.stayed.files:
             ruled = {one.folder_id for one in await self._rules.all()}
             await self._emptied.remove(placed, ruled, tally.out)
         return tally.ended()
+
+    def _said(self, rule_id: str, stayed: transfer.Stayed | None = None) -> str | None:
+        """What a rule's run left, or what is left with no run, and when files it no longer tries
+        are tried again."""
+        left = self._left.stayed(rule_id)
+        words = (stayed or left).words()
+        return f"{words} {WHEN_AGAIN}" if words is not None and left.files else words
 
     async def _turn_over(self, rule: Rule, started: int) -> bool:
         """Whether this rule has had its turn while another move waits: it is queued again, behind
@@ -459,7 +503,11 @@ class Mover:
             if (why := await self._cannot_take(root, one.to_rel_path, 0)) is not None:
                 raise _Wait(why) from refused
             tally.stayed.refused(refused)
+            if (bases := await self._bases(placed)) is not None:
+                now = self._organizer.now()
+                await self._left.refused(placed, bases, one.trip, refused, now=now)
             return
+        self._left.moved(placed.rule.id, one.location.id)
         tally.out.append(Out(one.archive or one.location.rel_path, move_id))
         await tally.moved(moved, one.size)
 
