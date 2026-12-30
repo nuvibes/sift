@@ -1,6 +1,7 @@
 {
   "versions": {
     "held_follows": 2,
+    "held_paths": 1,
     "identity": 4,
     "workbench": 24,
     "access": 6,
@@ -1483,6 +1484,20 @@
       },
       "constraints": [
         "primary key ( asset_id , user_id , held )"
+      ],
+      "options": "without rowid"
+    },
+    "held_paths": {
+      "columns": {
+        "abs_path": "text not null",
+        "kind": "text not null check ( kind in ( 'root' , 'folder' ) )",
+        "rel_path": "text not null",
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "held": "text not null check ( held in ( 'hidden' , 'restricted' ) )",
+        "at": "integer not null"
+      },
+      "constraints": [
+        "primary key ( abs_path , kind , rel_path , user_id , held )"
       ],
       "options": "without rowid"
     },
@@ -4420,6 +4435,10 @@
     "held_copy_departs": "asset_locations",
     "held_folder_departs": "folders",
     "held_hide_shown": "asset_user_state",
+    "held_path_folder_back": "folders",
+    "held_path_folder_departs": "folders",
+    "held_path_root_back": "library_roots",
+    "held_path_root_departs": "library_roots",
     "held_restrict_lifted": "acl_grants",
     "held_root_departs": "library_roots",
     "insights_file_departs": "assets",

@@ -17,6 +17,7 @@ from sift.kernel.content import LibraryStore, Root
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
+from sift.kernel.library_write import forget_folder
 from sift.slices.library_roots.service import LibraryService
 from sift.testing.fixtures import create_user, hide
 from sift.testing.writes import some_files
@@ -149,3 +150,49 @@ async def test_a_grant_left_naming_a_place_that_is_gone_goes_at_the_next_start(
         "SELECT object_id FROM acl_grants WHERE object_type IN ('folder', 'root')"
     )
     assert [str(row["object_id"]) for row in rows] == [made.root.id]
+
+
+@pytest.mark.parametrize("held", ["hidden", "restricted"])
+@pytest.mark.parametrize("on", ["folder", "root"])
+async def test_a_folder_added_again_holds_what_is_put_in_it_afterwards(
+    library: tuple[Library, dict[str, str]], monkeypatch: pytest.MonkeyPatch, held: str, on: str
+) -> None:
+    """The folder's own hide and restrict are kept by its path: a file put in the folder that is
+    there again, which was never in the first, is out of the same sight."""
+    made, folders = library
+    place = folders["tide"] if on == "folder" else made.root.id
+    if held == "hidden":
+        await hide(made.db, on, place, made.admin.id)
+        kept_from = made.admin
+    else:
+        await made.db.execute(_GRANT, (new_id(), on, place, made.guest.id, "restrict"))
+        kept_from = made.guest
+
+    await made.removed_and_added_again(monkeypatch)
+
+    (later,) = await some_files(made.db, 1)
+    again = await made.db.fetch_one("SELECT id, root_id FROM folders WHERE rel_path = 'tide'")
+    assert again is not None and str(again["id"]) != folders["tide"]
+    await made.db.execute(
+        _PLACED,
+        (new_id(), later, str(again["root_id"]), str(again["id"]), "tide/later.jpg", "l.jpg"),
+    )
+    loaded = await made.access.load_viewer(kept_from.id)
+    assert loaded is not None
+    assert not await made.access.can_view(loaded, later)
+    assert not await made.db.fetch_all("SELECT 1 FROM held_paths"), "taken back, and kept no more"
+
+
+async def test_a_folder_gone_from_the_disk_and_back_is_hidden_again(
+    library: tuple[Library, dict[str, str]],
+) -> None:
+    made, folders = library
+    await hide(made.db, "folder", folders["cove"], made.admin.id)
+    assert await forget_folder(made.store, made.access, folders["cove"])
+    back = await made.store.upsert_folder(made.root.id, "cove")
+    assert back.id != folders["cove"]
+    state = await made.db.fetch_all(
+        "SELECT hidden FROM folder_user_state WHERE folder_id = ? AND user_id = ?",
+        (back.id, made.admin.id),
+    )
+    assert [int(row["hidden"]) for row in state] == [1]

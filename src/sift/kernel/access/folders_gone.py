@@ -15,7 +15,7 @@ import json
 import time
 from collections.abc import Sequence
 
-from sift.kernel.access import groups
+from sift.kernel.access import groups, held_paths
 from sift.kernel.access import held_follows as held_follows  # registers its triggers
 from sift.kernel.db import Connection, Database, register_schema_invariant
 from sift.kernel.db_writer import (
@@ -179,6 +179,9 @@ async def keep_held(
     if await database.fetch_one(_ANY_HELD) is None:
         return
     asked: dict[str, object] = {"folders": json.dumps(list(folder_ids)), "root": root_id}
+    # What the folders hold themselves is kept by their paths, for a folder made there again.
+    async with database.write() as connection:
+        await held_paths.keep(connection, str(asked["folders"]), root_id)
     files = [str(row["id"]) for row in await database.fetch_all(_FILES, asked)]
     asked["now"] = int(time.time())
     pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
