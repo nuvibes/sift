@@ -109,7 +109,8 @@ _NAMED_BY_A_PAGE = (
 # Nothing else shows this User a file, so none is left to count: every count kept for them goes
 # before the first page (`visibility_refill`), and no file taken is owed to one. Not more of them
 # than one write drops: about 7 microseconds each, so about 175 ms.
-_COUNTS_DROPPED = 25_000
+#: The most counts dropped in one write, at the press and by the pages behind it alike.
+COUNTS_DROPPED = 25_000
 _NOTHING_LEFT = (
     "INSERT INTO visibility_step_refill (user_id) SELECT u.id FROM users u WHERE u.id = :user"
     " AND u.role <> 'admin' AND NOT EXISTS (SELECT 1 FROM acl_grants g"
@@ -126,4 +127,4 @@ async def name_the_reader(connection: Connection, user: str, kind: str, thing: s
 
 async def drop_where_nothing_is_left(connection: Connection, user: str) -> None:
     """Before the first page of a share taken back: the counts of a guest no share is left for."""
-    await connection.execute(_NOTHING_LEFT, {"user": user, "most": _COUNTS_DROPPED})
+    await connection.execute(_NOTHING_LEFT, {"user": user, "most": COUNTS_DROPPED})

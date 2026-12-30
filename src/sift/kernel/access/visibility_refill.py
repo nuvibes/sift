@@ -30,6 +30,7 @@ from sift.kernel.access import viewer_leftover
 from sift.kernel.access import visibility_deferred as vd
 from sift.kernel.access import visibility_moving as vm
 from sift.kernel.access import visibility_newest as vn
+from sift.kernel.access import visibility_owing as vo
 from sift.kernel.access import visibility_settled as vs
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection, Row, after_commit, before_commit
@@ -116,9 +117,6 @@ async def refill_page(connection: Connection, limit: int = vs.OWED_FOLD_PAGE) ->
     return user
 
 
-#: The most counts dropped in one write, those of a User left with no file.
-COUNTS_DROPPED = 25_000
-
 _NOTHING_THEIRS = "NOT EXISTS (SELECT 1 FROM viewer_assets v WHERE v.user_id = <<WHO>>)"
 # Counts past the most are folded a page at a time until few enough are left.
 _EMPTIED = (
@@ -138,7 +136,7 @@ async def _drop_emptied(database: Database, paced: Paced) -> bool:
     from sift.kernel.changes import About, announce
 
     # nosemgrep: sift-no-string-built-sql (module constants)
-    emptied = await database.fetch_one(_EMPTIED, (COUNTS_DROPPED + 1, COUNTS_DROPPED + 1))
+    emptied = await database.fetch_one(_EMPTIED, (vo.COUNTS_DROPPED + 1, vo.COUNTS_DROPPED + 1))
     if emptied is None:
         return False
     user = str(emptied["user_id"])

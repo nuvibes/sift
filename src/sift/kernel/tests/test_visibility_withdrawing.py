@@ -34,6 +34,7 @@ from sift.kernel.access import (
     visibility_by_media,
     visibility_deferred,
     visibility_moving,
+    visibility_owing,
     visibility_refill,
     visibility_withdrawing,
 )
@@ -291,7 +292,7 @@ async def test_guests_a_move_leaves_nothing_have_their_counts_dropped_and_no_fil
         await visibility_refill.next_page(moving.database)
     # More counts than one write may drop: left to the pages that fold them.
     with monkeypatch.context() as patched:
-        patched.setattr(visibility_refill, "COUNTS_DROPPED", 0)
+        patched.setattr(visibility_owing, "COUNTS_DROPPED", 0)
         assert not await visibility_refill._drop_emptied(
             moving.database, visibility_refill.Paced.largest()
         )
