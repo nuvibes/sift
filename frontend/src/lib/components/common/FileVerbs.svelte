@@ -78,7 +78,7 @@
 	import { overEverything } from '$lib/grid/whole-verbs';
 	import type { WallPicks } from '$lib/grid/wall-picks.svelte';
 	import type { Everything } from '$lib/library/kept-selection.svelte';
-	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
+	import { announceSkipped, inChunks, type BulkWriteDone } from '$lib/library/bulk';
 	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { pickRow, type Drawable } from '$lib/entity/entity-picture';
 	import { personRow } from '$lib/people/person-row';
@@ -726,10 +726,16 @@
 			);
 			done(out);
 		},
-		/* Run the named pass on these files; the server's sentence is the toast. */
-		runNow: (ids: string[], run: string) => done(runNow(ids, run)),
+		/* Run the named pass on these files; the server's sentence of each request is a toast. */
+		runNow: (ids: string[], run: string) => done(runOnEach(ids, run)),
 		remove: (ids: string[]) => askToDelete(ids)
 	};
+
+	/** The files a request at a time, as many as one names, until one is refused. */
+	async function runOnEach(ids: string[], run: string): Promise<boolean> {
+		for (const some of inChunks(ids)) if (!(await runNow(some, run))) return false;
+		return true;
+	}
 
 	/* Spread in only where this surface pins, so no uncallable key exists. */
 	const pinHandler = $derived(

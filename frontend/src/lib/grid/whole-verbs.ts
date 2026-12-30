@@ -7,13 +7,10 @@ import { filesSaid } from '$lib/entity/entity-counts';
 import type { Everything } from '$lib/library/kept-selection.svelte';
 import { MOST_SELECTED } from './grid.svelte';
 
-/** The files one press of Compress or Run task names: the server's own most. */
-const MOST_A_PRESS = 500;
-
 /** Every file, or no more than so many, with what pressing it is `to` do. */
 type Takes = 'everything' | { most: number; to: string };
 
-const upTo = (to: string, most: number = MOST_SELECTED): Takes => ({ most, to });
+const upTo = (to: string): Takes => ({ most: MOST_SELECTED, to });
 
 /** Every verb a selection of files is offered (`fileVerbs`), by its id. A verb on one file alone
  * (`singleOnly`) is about the file it was opened on, so it is not here. */
@@ -34,12 +31,12 @@ export const TAKES: Readonly<Record<string, Takes>> = {
 	site: upTo('add them to a Site'),
 	save: upTo('save them to this device'),
 	rename: upTo('rename them'),
-	compress: upTo('compress them', MOST_A_PRESS),
+	compress: upTo('compress them'),
 	'auto-enrich': upTo('auto-enrich them'),
 	enrich: upTo('enrich them'),
 	'keep-local': upTo('keep them from being enriched'),
 	'keep-from-swaps': upTo('keep them out of swaps'),
-	'run-now': upTo('run a task on them', MOST_A_PRESS),
+	'run-now': upTo('run a task on them'),
 	share: upTo('share them'),
 	ask: upTo('ask for them in a swap'),
 	hide: upTo('hide or unhide them')

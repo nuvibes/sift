@@ -361,7 +361,7 @@ it('greys a verb that takes fewer, with how many it takes', async () => {
 	expect(words(share)).toContain('Select 1,000 files or fewer to share them.');
 	const rows = [...document.querySelectorAll('[role="menuitem"]')].map(words);
 	expect(rows.find((one) => one.startsWith('Compress'))).toContain(
-		'Select 500 files or fewer to compress them.'
+		'Select 1,000 files or fewer to compress them.'
 	);
 	share.click();
 	expect(server.posts.map((one) => one.path)).toEqual(['/selections']);

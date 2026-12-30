@@ -2,6 +2,7 @@
 
 import { api, fetchInSession } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { inChunks, type Stopped } from './bulk';
 
 /** The named targets. `custom` carries its number in the request instead of in a setting. */
 export type Preset = 'small' | 'standard' | 'large' | 'very_large' | 'custom';
@@ -15,12 +16,47 @@ export type Preflight = components['schemas']['Preflight'];
 
 export type CompressStarted = components['schemas']['CompressStarted'];
 
-export async function preflight(request: CompressRequest): Promise<Preflight> {
-	return api.post<Preflight>('/compress/preflight', { body: request });
+/** The request for the files of each chunk, as many as one may name. */
+function eachOf(request: CompressRequest): CompressRequest[] {
+	return inChunks(request.asset_ids).map((asset_ids) => ({ ...request, asset_ids }));
 }
 
-export async function start(request: CompressRequest): Promise<CompressStarted> {
-	return api.post<CompressStarted>('/compress', { body: request });
+export async function preflight(request: CompressRequest): Promise<Preflight> {
+	const answers: Preflight[] = [];
+	for (const body of eachOf(request))
+		answers.push(await api.post<Preflight>('/compress/preflight', { body }));
+	return answers.reduce((one, next) => ({
+		target_bytes: one.target_bytes,
+		files: [...one.files, ...next.files],
+		eligible_count: one.eligible_count + next.eligible_count,
+		unreachable_count: one.unreachable_count + next.unreachable_count,
+		copy_only_count: one.copy_only_count + next.copy_only_count,
+		audio_conversion_count: one.audio_conversion_count + next.audio_conversion_count,
+		// The smallest every file could meet: none where every file meets the target already.
+		suggested_target_bytes:
+			Math.max(one.suggested_target_bytes ?? 0, next.suggested_target_bytes ?? 0) || null
+	}));
+}
+
+/** Start on every file. A request refused after another went through is `failure`: the files before
+ * it are being compressed, and `unsent` of them are not. */
+export async function start(
+	request: CompressRequest
+): Promise<Omit<CompressStarted, 'job_ids'> & Stopped & { unsent: number }> {
+	const done = { started: 0, skipped: 0, unsent: 0 };
+	let sent = 0;
+	for (const body of eachOf(request)) {
+		try {
+			const answer = await api.post<CompressStarted>('/compress', { body });
+			done.started += answer.started;
+			done.skipped += answer.skipped;
+		} catch (failure) {
+			if (sent === 0) throw failure;
+			return { ...done, unsent: request.asset_ids.length - sent, failure };
+		}
+		sent += body.asset_ids.length;
+	}
+	return done;
 }
 
 export type SampleStarted = components['schemas']['SampleStarted'];

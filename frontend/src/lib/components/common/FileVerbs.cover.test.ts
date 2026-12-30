@@ -507,6 +507,20 @@ describe('the song lookup and the tasks', () => {
 		expect(said()).toEqual(['Creating thumbnails for 2 files']);
 		expect(selection.count).toBe(0);
 	});
+
+	it('runs it over more files than one request names, five hundred at a time', async () => {
+		writes['/assets/run'] = { said: 'Creating thumbnails' };
+		const many = Array.from({ length: 700 }, (_, at) => `f${at}`);
+		await press('run-now:pictures:thumbs', many);
+		expect(sent('/assets/run')).toEqual([
+			{ run: 'thumbs', asset_ids: many.slice(0, 500) },
+			{ run: 'thumbs', asset_ids: many.slice(500) }
+		]);
+
+		writes['/assets/run'] = new Error('down');
+		await press('run-now:pictures:thumbs', many);
+		expect(sent('/assets/run')).toHaveLength(3);
+	});
 });
 
 describe('the rows that hand over to something else', () => {

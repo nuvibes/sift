@@ -265,6 +265,11 @@
 		try {
 			const result = await startCompressing({ ...request, force });
 			const [first] = going;
+			if (result.unsent > 0)
+				toasts.show(`Sift couldn't start compressing ${counted(result.unsent)}`, {
+					tone: 'error',
+					failure: result.failure
+				});
 			toasts.show(
 				result.started === 0
 					? 'There was nothing to compress, so no task started'

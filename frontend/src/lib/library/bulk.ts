@@ -181,6 +181,14 @@ export function announceRefusal(caught: unknown, fallback = "Sift couldn't save 
  * repeated here so a client that would be refused never sends the request. */
 const MOST_PER_WRITE = 500;
 
+/** The ids as however many requests they take. */
+export function inChunks(ids: readonly string[]): string[][] {
+	const chunks: string[][] = [];
+	for (let at = 0; at < ids.length; at += MOST_PER_WRITE)
+		chunks.push(ids.slice(at, at + MOST_PER_WRITE));
+	return chunks;
+}
+
 /** What was caught where a request of the write failed outright, for the toast that says so. */
 export interface Stopped {
 	failure?: unknown;

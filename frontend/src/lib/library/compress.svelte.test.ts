@@ -39,6 +39,56 @@ describe('what is asked', () => {
 	});
 });
 
+describe('more files than one request names', () => {
+	const many = { ...REQUEST, asset_ids: Array.from({ length: 700 }, (_, at) => `f${at}`) };
+	const sizes = () =>
+		vi
+			.mocked(client.api.post)
+			.mock.calls.map(([, asked]) => (asked!.body as CompressRequest).asset_ids.length);
+
+	it('are asked about five hundred at a time, and the answers are one', async () => {
+		const answer = (files: number, suggested: number | null) => ({
+			target_bytes: 1000,
+			files: Array.from({ length: files }, () => ({})),
+			eligible_count: files,
+			unreachable_count: 1,
+			copy_only_count: 2,
+			audio_conversion_count: 3,
+			suggested_target_bytes: suggested
+		});
+		vi.mocked(client.api.post)
+			.mockResolvedValueOnce(answer(500, 4000) as never)
+			.mockResolvedValueOnce(answer(200, 9000) as never);
+
+		const said = await preflight(many);
+
+		expect(sizes()).toEqual([500, 200]);
+		expect(said.files).toHaveLength(700);
+		expect(said).toMatchObject({
+			target_bytes: 1000,
+			eligible_count: 700,
+			unreachable_count: 2,
+			copy_only_count: 4,
+			audio_conversion_count: 6,
+			suggested_target_bytes: 9000
+		});
+	});
+
+	it('are started five hundred at a time, and the ones refused after the first are counted', async () => {
+		const failure = new Error('no');
+		vi.mocked(client.api.post)
+			.mockResolvedValueOnce({ started: 490, skipped: 10 } as never)
+			.mockResolvedValueOnce({ started: 200, skipped: 0 } as never)
+			.mockResolvedValueOnce({ started: 490, skipped: 10 } as never)
+			.mockRejectedValue(failure);
+
+		expect(await start(many)).toEqual({ started: 690, skipped: 10, unsent: 0 });
+		expect(sizes()).toEqual([500, 200]);
+		expect(await start(many)).toEqual({ started: 490, skipped: 10, unsent: 200, failure });
+		await expect(start(many)).rejects.toBe(failure);
+	});
+});
+
 describe('waiting for the sample', () => {
 	it('keeps asking through a not-yet and a dropped request, one byte at a time', async () => {
 		vi.useFakeTimers();
