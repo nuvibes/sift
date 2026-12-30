@@ -125,11 +125,15 @@ describe('what the wall draws', () => {
 		expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
 	});
 
-	it('waits under placeholders of the one shape every card is', () => {
-		draw({ drawn: 0, loading: true });
-		expect(host.querySelector('.ghost-face')).not.toBeNull();
-		const shapes = [...gridSource.matchAll(/^\s*aspect-ratio:\s*([^;]+);/gm)].map((one) => one[1]);
-		expect(shapes).toEqual(['2 / 3']);
+	it('waits under whole cards on the wall of the cards to come, past the foot of the window', () => {
+		draw({ drawn: 0, loading: true, indexed: true });
+		const wall = host.querySelector('.loading .wall');
+		expect(wall?.classList.contains('indexed')).toBe(true);
+		const cards = [...host.querySelectorAll('.loading .card')];
+		expect(cards.length * 200).toBeGreaterThan(window.innerWidth * 2);
+		expect(cards.every((card) => card.querySelector('.face') && card.querySelector('.marks'))).toBe(
+			true
+		);
 	});
 
 	it('says what went wrong rather than saying there is nothing', () => {
@@ -192,7 +196,8 @@ describe("the wall at a phone's width", () => {
 
 	it('waits under rows where rows are coming', () => {
 		draw({ drawn: 0, loading: true, rows: true });
-		expect(host.querySelector('.wall.waiting')?.classList.contains('rows')).toBe(true);
+		expect(host.querySelector('.loading .wall')?.classList.contains('rows')).toBe(true);
+		expect(host.querySelector('.loading .line .round')).not.toBeNull();
 	});
 });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { Empty, Problem, Skeleton } from '$lib/components/common';
+	import { CardSkeleton, Empty, Loading, Problem } from '$lib/components/common';
+	import { cardsToFill, rowsToFill } from '$lib/components/common/to-fill';
 	/* The wall of cards and its toolbar: a plain CSS grid, since entities are dozens at one
 	   shape and need none of the media grid's virtualising. */
 	import type { Snippet } from 'svelte';
@@ -24,6 +25,8 @@
 		 * matched".
 		 */
 		empty: string;
+		/** The one press that ends an empty wall. */
+		emptyAction?: Snippet;
 		/** How many cards this page draws now; not the total, which lags a new row. */
 		drawn: number;
 		/** How many there are altogether, for the title's badge; defaults to `drawn`. */
@@ -78,6 +81,7 @@
 		above,
 		crumbs,
 		empty,
+		emptyAction,
 		drawn,
 		total,
 		loading = false,
@@ -103,6 +107,14 @@
 
 	/* The size slider's chosen width; null keeps the responsive floor and stretching. */
 	const chosenWidth = $derived(cardWidthForStep(gridSize.step));
+
+	/* Placeholders to the foot of the window: a card's floor and its shape, or a phone's row. */
+	const NARROWEST = 200;
+	const CARD_SHAPE = 3 / 2;
+	const ROW_HEIGHT = 64;
+	const waiting = $derived(
+		rows ? rowsToFill(ROW_HEIGHT) : cardsToFill(chosenWidth ?? NARROWEST, CARD_SHAPE)
+	);
 </script>
 
 <!-- The one page shape, from PageFrame. The wall eases in on each new answer; the pager goes
@@ -112,21 +124,23 @@ to the frame's footer, absent when the screen pages nothing. -->
 	{#if failed}
 		<Problem {failure} message={failed} />
 	{:else if loading && drawn === 0}
-		<!-- The cards' own footprint while loading: one busy region, the placeholders hidden. -->
-
-		<div class="wall waiting" class:rows role="status" aria-busy="true" aria-label="Loading">
-			{#each Array.from({ length: 12 }, (_, at) => at) as at (at)}
-				<div class="ghost">
-					<div class="ghost-face">
-						<Skeleton shape="block" />
-					</div>
-					<Skeleton shape="text" lines={2} />
-				</div>
-			{/each}
-		</div>
+		<!-- The cards' own boxes, on the wall's own tracks. -->
+		<Loading>
+			<div
+				class="wall"
+				class:rows
+				class:sized={chosenWidth !== null}
+				class:indexed
+				style:--card-width={chosenWidth === null ? undefined : `${chosenWidth}px`}
+			>
+				{#each Array.from({ length: waiting }, (_, at) => at) as at (at)}
+					<CardSkeleton shape={rows ? 'row' : 'card'} />
+				{/each}
+			</div>
+		</Loading>
 	{:else if drawn === 0}
 		<!-- The wall's own glyph, so an empty wall reads as this one's. -->
-		<Empty scope="page" {icon}>{empty}</Empty>
+		<Empty scope="page" {icon} action={emptyAction}>{empty}</Empty>
 	{:else}
 		<div
 			class="wall"
@@ -179,17 +193,6 @@ to the frame's footer, absent when the screen pages nothing. -->
 {/if}
 
 <style>
-	/* The placeholder: an EntityCard's 2:3 picture and two lines of words. */
-	.ghost {
-		display: grid;
-		gap: var(--space-2);
-		padding-block-end: var(--space-2);
-	}
-
-	.ghost-face {
-		aspect-ratio: 2 / 3;
-	}
-
 	/* auto-fill, so a lone card is not stretched to the window; min() so a column never
 	overflows the wall. */
 
@@ -207,11 +210,6 @@ to the frame's footer, absent when the screen pages nothing. -->
 	/* A chosen notch is a floor, so the cards fill the row with no hole at its end. */
 	.wall.sized {
 		grid-template-columns: repeat(auto-fill, minmax(min(var(--card-width), 100%), 1fr));
-	}
-
-	/* Quieter while loading, so it reads as filling in. */
-	.wall.waiting {
-		opacity: 0.6;
 	}
 
 	/* The held answer dims after a beat, so a quick answer swaps with no dimming. */
@@ -244,20 +242,6 @@ to the frame's footer, absent when the screen pages nothing. -->
 		.wall.rows {
 			grid-template-columns: minmax(0, 1fr);
 			gap: 0;
-		}
-
-		/* The placeholder of a row: its round and its two lines. */
-		.rows .ghost {
-			grid-template-columns: var(--touch-target) minmax(0, 1fr);
-			align-items: center;
-			gap: var(--space-3);
-			padding-block: var(--space-2);
-		}
-
-		.rows .ghost-face {
-			block-size: var(--touch-target);
-			border-radius: var(--radius-full);
-			overflow: hidden;
 		}
 	}
 	/* On its side a phone is wide and short, and two columns would each stand twice its height. */

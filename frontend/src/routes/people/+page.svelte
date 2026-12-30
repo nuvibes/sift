@@ -254,6 +254,13 @@
 		else void people.fill(paging, next);
 	}
 
+	const addPerson = () => void goto('/people/new');
+
+	/* Nobody added at all: the empty page holds the one Add person, so the head's steps aside. */
+	const nobodyYet = $derived(
+		session.isAdmin && matches === null && people.loaded && !people.failed && people.total === 0
+	);
+
 	/* Who to offer as "maybe this is another name for them": only names close to what was typed. */
 	const candidates = $derived(term.trim() ? nearNames(people.items, term) : []);
 
@@ -382,6 +389,10 @@
 
 <svelte:head><title>People</title></svelte:head>
 
+{#snippet addSomebody()}
+	<Button icon="add" onclick={addPerson}>Add person</Button>
+{/snippet}
+
 <EntityGrid
 	rows={look.rows}
 	icon="person"
@@ -394,8 +405,9 @@
 	empty={matches !== null
 		? `No name here contains "${searched}".`
 		: session.isAdmin
-			? "Add the people in your files to see every file each of them is on. Use Add person, then drag files onto that person's card."
+			? 'Add the people in your files to see every file each of them is on. Use Add person, then select files in Browse and add them to that person.'
 			: 'Nobody has shared a person with you yet.'}
+	emptyAction={nobodyYet ? addSomebody : undefined}
 	measure={matches !== null && phoneWidth.yes ? undefined : paging.cards}
 	joined={paging}
 	noun="people"
@@ -437,7 +449,7 @@
 			plural="people"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
-			onadd={session.isAdmin ? () => void goto('/people/new') : undefined}
+			onadd={session.isAdmin && !nobodyYet ? addPerson : undefined}
 		/>
 		<!-- No rename form here: Rename opens the registry's box (`EntityWallFlows`), the same
 		     one every wall and every tab uses, and Add opens the blank record at `/people/new`. -->
