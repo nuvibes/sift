@@ -12,6 +12,7 @@ two rules cannot hand files back and forth.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
@@ -23,6 +24,7 @@ from sift.kernel.content import LibraryStore
 from sift.kernel.db import Connection, Database, Row, register_schema_initializer
 from sift.kernel.ids import new_id
 from sift.kernel.lanes import StoppedAnswering
+from sift.kernel.long_paths import real_path, system_path
 from sift.kernel.migrations import column_exists
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.storage_waits import NOT_ANSWERING
@@ -205,7 +207,7 @@ class RuleStore:
                 base = Path(root.abs_path)
                 try:
                     inside = await ask(base, partial(confine, base, candidate))
-                    resolved = await ask(base, base.resolve)
+                    resolved = await ask(base, partial(real_path, base))
                 except PathEscape:
                     continue
                 except StoppedAnswering:
@@ -222,7 +224,7 @@ class RuleStore:
 
     async def _is_a_folder(self, candidate: Path) -> bool:
         try:
-            return await ask(candidate, candidate.is_dir)
+            return await ask(candidate, partial(os.path.isdir, system_path(candidate)))
         except StoppedAnswering as stopped:
             raise RuleRefused(NOT_ANSWERING) from stopped
 

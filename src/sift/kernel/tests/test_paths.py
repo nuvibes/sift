@@ -101,12 +101,8 @@ def test_a_resolve_that_gives_up_and_hands_the_link_back_is_refused(
     and the answer still being a symlink is the tell. Forced, whatever interpreter runs."""
     loop = tmp_path / "loop"
     os.symlink(loop, loop)
-    resolve = Path.resolve
-
-    def hands_it_back(self: Path, strict: bool = False) -> Path:
-        return loop if self == loop else resolve(self, strict=strict)
-
-    monkeypatch.setattr(Path, "resolve", hands_it_back)
+    real = paths.real_path
+    monkeypatch.setattr(paths, "real_path", lambda path: str(loop) if path == loop else real(path))
     with pytest.raises(PathEscape):
         confine(tmp_path, loop)
 
@@ -114,16 +110,10 @@ def test_a_resolve_that_gives_up_and_hands_the_link_back_is_refused(
 def test_a_resolve_that_hands_a_link_back_is_refused_on_any_platform(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The same guard where no link can be built (Windows needs a privilege for one): `resolve()`
-    never returns a symlink on success, so one coming back is refused whatever produced it."""
+    """The same guard where no link can be built (Windows needs a privilege for one): following
+    a path never returns a symlink on success, so one coming back is refused whatever produced it."""
     handed_back = tmp_path / "loop"
-    resolve = Path.resolve
-
-    def gives_up(self: Path, strict: bool = False) -> Path:
-        return handed_back if self == handed_back else resolve(self, strict=strict)
-
-    monkeypatch.setattr(Path, "resolve", gives_up)
-    monkeypatch.setattr(Path, "is_symlink", lambda self: self == handed_back)
+    monkeypatch.setattr(os.path, "islink", lambda path: Path(path) == handed_back)
 
     with pytest.raises(PathEscape):
         confine(tmp_path, handed_back)
@@ -627,14 +617,8 @@ def test_a_link_check_that_cannot_be_answered_does_not_refuse_the_path(
     """Failing to ask whether the resolved path is still a link is not an escape: a folder gone
     between the calls refuses the question, and "cannot tell" is not "a link"."""
     inside = tmp_path / "clips"
-    inside.mkdir()
 
-    def refuse(self: Path) -> bool:
-        raise OSError("stat failed")
-
-    monkeypatch.setattr(Path, "is_symlink", refuse)
-
-    assert confine(tmp_path, inside) == inside.resolve()
+    assert confine(tmp_path, inside) == tmp_path.resolve() / "clips"
 
 
 def test_two_folders_on_one_disk_are_one_filesystem(tmp_path: Path) -> None:
@@ -756,9 +740,11 @@ def test_a_path_that_will_not_resolve_at_all_is_refused(
     not parse. Refused, because a path that cannot be resolved cannot be proved to be inside."""
     inside = tmp_path / "inside"
     inside.mkdir()
-    monkeypatch.setattr(
-        type(inside), "resolve", lambda _self: (_ for _ in ()).throw(OSError("gave up"))
-    )
+
+    def gave_up(_path: Path) -> str:
+        raise OSError("gave up")
+
+    monkeypatch.setattr(paths, "real_path", gave_up)
 
     with pytest.raises(PathEscape, match="does not resolve"):
         confine(tmp_path, inside)
@@ -770,7 +756,7 @@ def test_a_resolve_that_gave_up_and_left_a_link_is_refused(
     """A link `resolve` stopped at is refused even inside the root by every text check."""
     inside = tmp_path / "inside"
     inside.mkdir()
-    monkeypatch.setattr(type(inside), "is_symlink", lambda _self: True)
+    monkeypatch.setattr(os.path, "islink", lambda _path: True)
 
     with pytest.raises(PathEscape, match="does not resolve"):
         confine(tmp_path, inside)

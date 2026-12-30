@@ -45,6 +45,7 @@ from sift.kernel.library_write import (
     require_root,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import PathEscape, confine, same_filesystem
 from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED, ConcealedByVault, conceals
 from sift.kernel.storage_waits import NOT_ANSWERING, HeardPath, heard
@@ -154,7 +155,7 @@ def claim_and_move(
     rename. `taken` is what a name already there is told as.
     """
     try:
-        handle = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        handle = os.open(system_path(destination), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exists:
         raise NameTaken(taken(destination.name), counted=SAME_NAME) from exists
     except OSError as failure:
@@ -165,11 +166,11 @@ def claim_and_move(
     os.close(handle)
 
     try:
-        os.replace(source, destination)
+        os.replace(system_path(source), system_path(destination))
     except OSError as failure:
         # Ours to remove: only this function ever held this path.
         with contextlib.suppress(OSError):
-            os.unlink(destination)
+            os.unlink(system_path(destination))
         raise OrganizeRefused(
             f"Sift couldn't move that file{because(failure)}. Check that it isn't open in "
             "another program and that Sift is allowed to write to this folder."
@@ -355,7 +356,9 @@ class Organizer:
         parent = _parent_rel_path(rel_path)
         if parent:
             await self._check_writable(root_path)
-            await ask(root_path, partial(destination.parent.mkdir, parents=True, exist_ok=True))
+            await ask(
+                root_path, partial(os.makedirs, system_path(destination.parent), exist_ok=True)
+            )
             return destination, (await self._library.upsert_folder(root.id, parent)).id
         top = await self._library.root_folder(root.id)
         return destination, None if top is None else top.id
@@ -407,7 +410,7 @@ class Organizer:
         rel_path: str,
         folder: str | None,
     ) -> None:
-        if await ask(destination.parent, partial(os.path.lexists, destination)):
+        if await ask(destination.parent, partial(os.path.lexists, system_path(destination))):
             raise OrganizeRefused(name_taken(destination.name), counted=SAME_NAME)
         try:
             await self._transfers.move_archive(
@@ -524,11 +527,11 @@ class Organizer:
         destination = await self._confined(root_path, root_path / back)
         if remake:
             await self._made_way(root, back)
-        if not await ask(root_path, destination.parent.is_dir):
+        if not await ask(root_path, partial(os.path.isdir, system_path(destination.parent))):
             raise OrganizeRefused(
                 "The folder the file came from is no longer there, so Sift can't move it back."
             )
-        if await ask(destination.parent, partial(os.path.lexists, destination)):
+        if await ask(destination.parent, partial(os.path.lexists, system_path(destination))):
             raise OrganizeRefused(
                 f'A file or folder named "{destination.name}" is where the file was, so move or '
                 "rename that one first."
@@ -669,7 +672,7 @@ class Organizer:
     ) -> bool:
         """Whether something is already called this beside that file: shown early, settled by `keep`."""
         destination = await self._beside(asset_id, filename, actor, location_id)
-        return await ask(destination.parent, destination.exists)
+        return await ask(destination.parent, partial(os.path.exists, system_path(destination)))
 
     async def _beside(
         self, asset_id: str, filename: str, actor: Viewer, location_id: str | None
@@ -701,7 +704,7 @@ class Organizer:
         rel_path = str(destination.relative_to(root_path).as_posix())
         await self._check_writable(destination.parent)
 
-        if await ask(destination.parent, destination.exists):
+        if await ask(destination.parent, partial(os.path.exists, system_path(destination))):
             raise NameTaken(_choose_another(name))
 
         working = await self._confined(root_path, destination.parent / working_name(name, new_id()))
@@ -828,7 +831,7 @@ class Organizer:
         folder: str | None,
     ) -> Location:
         """A move a rename cannot make: copied, checked, named, repointed, then removed."""
-        if await ask(destination.parent, partial(os.path.lexists, destination)):
+        if await ask(destination.parent, partial(os.path.lexists, system_path(destination))):
             raise OrganizeRefused(name_taken(destination.name), counted=SAME_NAME)
         try:
             return await self._transfers.move(
@@ -953,7 +956,7 @@ class Organizer:
 
     async def _reachable(self, root_path: Path) -> bool:
         try:
-            return await ask(root_path, root_path.is_dir)
+            return await ask(root_path, partial(os.path.isdir, system_path(root_path)))
         except StoppedAnswering:
             return False
 
@@ -978,7 +981,7 @@ SEVERAL_COPIES_EACH = (
 def _unlink_quietly(path: Path) -> None:
     """Remove a scratch file if it is there. Blocking, and called from a thread."""
     with contextlib.suppress(OSError):
-        os.unlink(path)
+        os.unlink(system_path(path))
 
 
 def _not_for_a_batch(locations: Sequence[Location]) -> str | None:

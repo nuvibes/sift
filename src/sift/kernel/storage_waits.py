@@ -19,6 +19,7 @@ from typing import Any, BinaryIO, Protocol, Self, cast
 from blake3 import blake3
 
 from sift.kernel import lanes, uncached
+from sift.kernel.long_paths import real_path, system_path
 
 #: What a request that asked a storage and was not answered is refused with.
 NOT_ANSWERING = (
@@ -109,21 +110,21 @@ class HeardPath(Path):
     def __fspath__(self) -> str:
         """Handed to the system: a question that ends at the next one, or with the work."""
         self._waited.__enter__()
-        return super().__fspath__()
+        return system_path(super().__fspath__())
 
     def stat(self, *, follow_symlinks: bool = True) -> os.stat_result:
         with self._waited:
-            return self._plain.stat(follow_symlinks=follow_symlinks)
+            return os.stat(system_path(self._plain), follow_symlinks=follow_symlinks)
 
     def resolve(self, strict: bool = False) -> Path:  # type: ignore[override]
         with self._waited:
-            return self._plain.resolve(strict=strict)
+            return Path(real_path(self._plain, strict=strict))
 
     def open(self, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
         if mode not in ("rb", "xb"):
             raise ValueError("a heard path is read or created as bytes")
         with self._waited:
-            opened = Heard(io.FileIO(self._plain, mode), self._waited)
+            opened = Heard(io.FileIO(system_path(self._plain), mode), self._waited)
         return io.BufferedReader(opened) if mode == "rb" else io.BufferedWriter(opened)
 
 

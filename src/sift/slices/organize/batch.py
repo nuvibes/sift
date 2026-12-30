@@ -45,6 +45,7 @@ from sift.kernel.jobs import STOP_TO_HAND_BACK, JobContext, JobQueue, register_h
 from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import extend_receipt
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.naming import MOST_COLLISIONS, Facts, fill, numbered, without_unsafe
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.vocabulary import RENAME_QUEUE, Subject
@@ -227,7 +228,7 @@ def _folded(name: str) -> str:
 def _listing(directory: Path) -> set[str]:
     """Every name in one folder, folded. Blocking, and called from a thread."""
     try:
-        with os.scandir(directory) as entries:
+        with os.scandir(system_path(directory)) as entries:
             return {_folded(entry.name) for entry in entries}
     except OSError:
         return set()

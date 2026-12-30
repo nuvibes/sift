@@ -42,6 +42,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs import Ended, JobContext, JobHeld, JobQueue
 from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import real_path, system_path
 from sift.slices.organize import transfer
 from sift.slices.organize.asking import answered, ask
 from sift.slices.organize.flight import Flight, Held
@@ -111,13 +112,13 @@ async def _asked_resolved(typed: str) -> Path:
     path = Path(typed.strip())
     if not typed.strip() or not path.is_absolute():
         raise OrganizeRefused(NOT_A_FULL_PATH)
-    return Path(await ask(path, partial(os.path.realpath, path)))
+    return Path(await ask(path, partial(real_path, path)))
 
 
 def _empty_or_absent(target: Path) -> bool:
-    if not os.path.lexists(target):
+    if not os.path.lexists(system_path(target)):
         return True
-    return target.is_dir() and not any(target.iterdir())
+    return os.path.isdir(system_path(target)) and not os.listdir(system_path(target))
 
 
 class FolderChanger:
@@ -165,7 +166,7 @@ class FolderChanger:
             raise OrganizeRefused(WHOLE_LIBRARY_FOLDER)
         target = await _asked_resolved(typed)
         base = Path(root.abs_path)
-        source = await ask(base, partial(os.path.realpath, base / folder.rel_path))
+        source = await ask(base, partial(real_path, base / folder.rel_path))
         if target == Path(source) or Path(source) in target.parents:
             raise OrganizeRefused(INSIDE_ITSELF)
         roots = [(one.name, one.abs_path) for one in await self._library.roots()]
@@ -178,7 +179,7 @@ class FolderChanger:
             raise OrganizeRefused(str(reserved)) from reserved
         if not await ask(target, partial(_empty_or_absent, target)):
             raise OrganizeRefused(NOT_EMPTY)
-        if await ask(base, partial(os.path.isdir, source)):
+        if await ask(base, partial(os.path.isdir, system_path(source))):
             try:
                 await answered(base, partial(check_folder_may_change, Path(source)))
             except LibraryWriteRefused as refusal:
@@ -230,10 +231,10 @@ class FolderChanger:
             return None
         if await self._scanning(change.from_root_id):
             raise JobHeld(SCAN_RUNNING, retry_in=waited(1))
-        if not await ask(asked.target, partial(os.path.lexists, asked.target)):
+        if not await ask(asked.target, partial(os.path.lexists, system_path(asked.target))):
             await self._changes.made_target(change.id, now=self._organizer.now())
             change = replace(change, made_target=True)
-        await ask(asked.target, partial(asked.target.mkdir, parents=True, exist_ok=True))
+        await ask(asked.target, partial(os.makedirs, system_path(asked.target), exist_ok=True))
         remote = await ask(asked.target, partial(is_remote, asked.target))
         try:
             await self._write_registration(change, asked, remote)
@@ -271,7 +272,7 @@ class FolderChanger:
         if change.made_target:
             with contextlib.suppress(OSError):
                 target = Path(change.to_abs_path)
-                await ask(target, partial(os.rmdir, target))
+                await ask(target, partial(os.rmdir, system_path(target)))
         await self._changes.finish(change.id)
         log.info("organize.folder_change_taken_back", change_id=change.id)
 
@@ -349,7 +350,7 @@ class FolderChanger:
         if source is None:  # pragma: no cover - its library folder is not removed while open
             return False
         base = Path(source.abs_path)
-        return await ask(base, partial(os.path.lexists, base / one.rel_path))
+        return await ask(base, partial(os.path.lexists, system_path(base / one.rel_path)))
 
     async def _repoint_only(self, one: Location, target: Root, to_rel_path: str) -> None:
         parent = to_rel_path.rpartition("/")[0]
@@ -401,7 +402,7 @@ class FolderChanger:
                 change.from_root_id, change.from_rel_path
             )
         }
-        if await ask(Path(source.abs_path), old.is_dir):
+        if await ask(Path(source.abs_path), partial(os.path.isdir, system_path(old))):
             gone = await self._carry_the_rest(old, change, kept, tally)
         else:
             gone = True

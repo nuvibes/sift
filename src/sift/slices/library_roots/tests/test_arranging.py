@@ -8,6 +8,7 @@ announces itself to the other browsers.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -704,9 +705,9 @@ async def test_a_folder_the_filesystem_will_not_make_is_reported_in_words(
     def refuses(*_args: object, **_kwargs: object) -> None:
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(Path, "mkdir", refuses)
+    monkeypatch.setattr(os, "mkdir", refuses)
 
-    with pytest.raises(LibraryWriteRefused, match="No space left on device"):
+    with pytest.raises(LibraryWriteRefused, match="because the disk is full"):
         await create_directory(Path(managed_root.abs_path), "Holidays")
 
 
@@ -721,23 +722,25 @@ async def test_a_folder_the_filesystem_will_not_move_is_reported_in_words(
     def refuses(*_args: object, **_kwargs: object) -> None:
         raise OSError(13, "Permission denied")
 
-    monkeypatch.setattr(Path, "rename", refuses)
+    monkeypatch.setattr(os, "rename", refuses)
 
-    with pytest.raises(LibraryWriteRefused, match=r"Permission denied.*and try again"):
+    with pytest.raises(
+        LibraryWriteRefused, match=r"another program is using the file\..*and try again"
+    ):
         await move_directory(base / "Holidays", base / "Trips")
 
 
-def _held(tries: list[Path], *, free_after: int | None) -> Callable[[Path, Path], Path]:
+def _held(tries: list[str], *, free_after: int | None) -> Callable[[str, str], None]:
     """A rename Windows refuses while a file in the folder is open, until `free_after` tries."""
-    real = Path.rename
+    real = os.rename
 
-    def rename(source: Path, destination: Path) -> Path:
+    def rename(source: str, destination: str) -> None:
         tries.append(source)
         if free_after is None or len(tries) <= free_after:
             refused = PermissionError(13, "Access is denied")
             refused.winerror = 5
             raise refused
-        return real(source, destination)
+        real(source, destination)
 
     return rename
 
@@ -748,8 +751,8 @@ async def test_a_folder_held_for_a_moment_is_moved_once_it_is_free(
     """Sift's own tasks open the files just imported, and Windows renames no folder meanwhile."""
     base = Path(managed_root.abs_path)
     (base / "Holidays").mkdir()
-    tries: list[Path] = []
-    monkeypatch.setattr(Path, "rename", _held(tries, free_after=2))
+    tries: list[str] = []
+    monkeypatch.setattr(os, "rename", _held(tries, free_after=2))
     monkeypatch.setattr(library_write, "HELD_TRY_SECONDS", 0.0)
 
     await move_directory(base / "Holidays", base / "Trips")
@@ -764,12 +767,14 @@ async def test_a_folder_still_held_after_the_wait_is_refused_with_what_to_do(
     """The wait ends: somebody else's program can hold a file for as long as it likes."""
     base = Path(managed_root.abs_path)
     (base / "Holidays").mkdir()
-    tries: list[Path] = []
-    monkeypatch.setattr(Path, "rename", _held(tries, free_after=None))
+    tries: list[str] = []
+    monkeypatch.setattr(os, "rename", _held(tries, free_after=None))
     monkeypatch.setattr(library_write, "HELD_WAIT_SECONDS", 0.05)
     monkeypatch.setattr(library_write, "HELD_TRY_SECONDS", 0.01)
 
-    with pytest.raises(LibraryWriteRefused, match=r"Access is denied.*and try again"):
+    with pytest.raises(
+        LibraryWriteRefused, match=r"another program is using the file\..*and try again"
+    ):
         await move_directory(base / "Holidays", base / "Trips")
 
     assert len(tries) > 1
@@ -794,15 +799,15 @@ async def test_a_move_refused_for_another_reason_is_not_tried_again(
 ) -> None:
     base = Path(managed_root.abs_path)
     (base / "Holidays").mkdir()
-    tries: list[Path] = []
+    tries: list[str] = []
 
-    def full(source: Path, _destination: Path) -> None:
+    def full(source: str, _destination: str) -> None:
         tries.append(source)
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(Path, "rename", full)
+    monkeypatch.setattr(os, "rename", full)
 
-    with pytest.raises(LibraryWriteRefused, match="No space left on device"):
+    with pytest.raises(LibraryWriteRefused, match="because the disk is full"):
         await move_directory(base / "Holidays", base / "Trips")
 
     assert len(tries) == 1

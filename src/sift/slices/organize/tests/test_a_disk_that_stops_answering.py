@@ -528,7 +528,7 @@ async def test_an_undo_into_a_library_folder_that_does_not_answer_is_refused_by_
     added = await add_file(first, "clip.mp4")
     top = await _top(library_store, second)
     done = await organizer.move(added.asset.id, folder_id=top, actor=admin)
-    disks.hangs(Path, "is_dir", about=first.path)
+    disks.hangs(os.path, "isdir", about=first.path)
 
     with pytest.raises(OrganizeRefused, match="can't reach the library folder 'Videos'"):
         await organizer.undo(done.move_id, actor=admin)

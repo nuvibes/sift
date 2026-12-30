@@ -977,7 +977,7 @@ _cov_ids() { _cov src/sift/kernel/tests/test_ids.py --cov=sift.kernel.ids; }
 _cov_lifecycle() { _cov src/sift/kernel/tests/test_lifecycle.py --cov=sift.kernel.lifecycle; }
 # Whether a path is inside the root it claims to be in. There is no second control: this is what
 # stands between a request and a file somewhere else on the disk.
-_cov_paths() { _cov src/sift/kernel/tests/test_paths.py --cov=sift.kernel.paths; }
+_cov_paths() { _cov src/sift/kernel/tests/test_paths.py src/sift/kernel/tests/test_long_paths.py --cov=sift.kernel.paths --cov=sift.kernel.long_paths; }
 # Getting a large file over HTTP: resuming it, reporting it, stopping it. Two features download
 # hundreds of megabytes through this, and every branch in it is about a transfer that went wrong
 # halfway: a dropped connection, a server that ignores a range, somebody pressing stop. None of
@@ -1021,7 +1021,7 @@ _cov_webp() { _cov src/sift/kernel/tests/test_webp.py --cov=sift.kernel.webp; }
 _cov_kernel_records() { _cov src/sift/kernel/tests/test_records.py src/sift/kernel/tests/test_wire_admin_reads.py --cov=sift.kernel.records --cov=sift.kernel.records_registry --cov=sift.kernel.records_found; }
 # where: the one place a file's location is put into words for an admin, a guest and the vault.
 _cov_kernel_where() { _cov src/sift/kernel/tests/test_where.py --cov=sift.kernel.where; }
-_cov_storage_waits() { _cov src/sift/kernel/tests/test_storage_waits.py --cov=sift.kernel.storage_waits; }
+_cov_storage_waits() { _cov src/sift/kernel/tests/test_storage_waits.py src/sift/kernel/tests/test_long_paths.py --cov=sift.kernel.storage_waits; }
 # Whether a folder is served from another machine, which decides whether it is watched or polled.
 # Wrong either way is quiet: a share treated as local simply never notices a new file.
 _cov_mounts() { _cov src/sift/kernel/tests/test_mounts.py --cov=sift.kernel.content.mounts; }

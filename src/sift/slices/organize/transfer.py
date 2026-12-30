@@ -33,6 +33,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs.retrying import is_disk_full
 from sift.kernel.library_write import LibraryWriteRefused, because, check_folder_may_change
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import plain_path, system_path, system_tree
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.storage_waits import (
     Waited,
@@ -168,23 +169,23 @@ def copy_checked(source: Path, staging: Path) -> tuple[int, str]:
     here, there = _sides()
     hasher = blake3()
     with here:
-        before = os.stat(source)
-        reading = open(source, "rb")  # noqa: SIM115 (closed by the `with` below)
+        before = os.stat(system_path(source))
+        reading = open(system_path(source), "rb")  # noqa: SIM115 (closed by the `with` below)
     with reading:
         with there:
-            writing = open(staging, "xb")  # noqa: SIM115
+            writing = open(system_path(staging), "xb")  # noqa: SIM115
         with writing:
             size = copy_bytes(reading, writing, here, there, hasher.update)
             written_out(writing, there)
     with here:
-        after = os.stat(source)
+        after = os.stat(system_path(source))
     if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns) or (
         size != after.st_size
     ):
         raise _Changed(source.name)
     # The same modified time, so a scan of the new place finds the file it already knows.
     with there:
-        os.utime(staging, ns=(after.st_atime_ns, after.st_mtime_ns))
+        os.utime(system_path(staging), ns=(after.st_atime_ns, after.st_mtime_ns))
     return size, hasher.hexdigest()
 
 
@@ -228,7 +229,7 @@ def copy_is_right(staging: Path, source: Path, size: int, digest: str, *, whole:
         got, head, tail, past_the_cache = uncached.ends(staging)
     if not past_the_cache:
         log.info("organize.read_back_cached", path_name=staging.name)
-    with here, open(source, "rb") as reading:
+    with here, open(system_path(source), "rb") as reading:
         first = reading.read(uncached.STRETCH)
         reading.seek(max(0, size - uncached.STRETCH))
         last = reading.read()
@@ -239,25 +240,27 @@ def place(staging: Path, destination: Path) -> None:
     """Give the checked copy its real name, refusing with `FileExistsError` where the name is
     taken. Windows' rename never replaces; elsewhere a hard link is the call that refuses."""
     if os.name == "nt":
-        os.rename(staging, destination)
+        os.rename(system_path(staging), system_path(destination))
         return
-    os.link(staging, destination)  # pragma: no cover - not reached on Windows
-    os.unlink(staging)  # pragma: no cover
+    os.link(
+        system_path(staging), system_path(destination)
+    )  # pragma: no cover - not reached on Windows
+    os.unlink(system_path(staging))  # pragma: no cover
 
 
 def room_for(directory: Path, size: int) -> bool:
     """Whether the disk holding `directory` has space for `size` more bytes. Blocking."""
-    return shutil.disk_usage(directory).free > size
+    return shutil.disk_usage(system_path(directory)).free > size
 
 
 def _unlink_quietly(path: Path) -> None:
     with contextlib.suppress(FileNotFoundError):
-        os.unlink(path)
+        os.unlink(system_path(path))
 
 
 def _size_of(path: Path) -> int | None:
     try:
-        return os.stat(path).st_size
+        return os.stat(system_path(path)).st_size
     except OSError:
         return None
 
@@ -479,7 +482,7 @@ class Transferer:
         if root is None:
             return None
         base = Path(root.abs_path)
-        if not await lanes.ask(base / "any", base.is_dir):
+        if not await lanes.ask(base / "any", partial(os.path.isdir, system_path(base))):
             return None
         try:
             return await lanes.ask(base / "any", partial(confine, base, base / rel_path))
@@ -529,7 +532,7 @@ class Transferer:
         # The rename may have happened before its step was written: the target says.
         if (
             transfer.step is Step.VERIFIED
-            and not await lanes.ask(staging, staging.exists)
+            and not await lanes.ask(staging, partial(os.path.exists, system_path(staging)))
             and await heard(target, partial(_whole, target, transfer))
         ):
             await self._store.placed(transfer.id, now=self._now())
@@ -591,16 +594,16 @@ def _carry_one(source: Path, destination: Path, token: str) -> None:
     here, there = _sides()
     staging = destination.parent / working_name(destination.name, token)
     with there:
-        destination.parent.mkdir(parents=True, exist_ok=True)
+        os.makedirs(system_path(destination.parent), exist_ok=True)
     try:
         with there:
-            taken = os.path.lexists(destination)
+            taken = os.path.lexists(system_path(destination))
             _unlink_quietly(staging)
         if taken:
             if digest_of(source, here) != digest_of(destination, there):
                 raise TransferRefused(name_taken(destination.name), counted=SAME_NAME)
             with here:
-                os.unlink(source)
+                os.unlink(system_path(source))
             return
         try:
             size, digested = copy_checked(source, staging)
@@ -613,7 +616,7 @@ def _carry_one(source: Path, destination: Path, token: str) -> None:
         finally:
             _unlink_quietly(staging)
         with here:
-            os.unlink(source)
+            os.unlink(system_path(source))
     except FileExistsError as taken_since:
         raise TransferRefused(name_taken(destination.name), counted=SAME_NAME) from taken_since
     except OSError as failure:
@@ -626,13 +629,13 @@ def _carry_one(source: Path, destination: Path, token: str) -> None:
 
 def _walked(directory: Path, side: Waited) -> Iterator[tuple[str, list[str]]]:
     """Each folder under `directory` and its files' names, each listing a question of its own."""
-    walk = os.walk(directory)
+    walk = os.walk(system_tree(directory))
     while True:
         with side:
             step = next(walk, None)
         if step is None:
             return
-        yield step[0], step[2]
+        yield plain_path(step[0]), step[2]
 
 
 def prune_empty(directory: Path, side: Waited | None = None) -> bool:
@@ -643,16 +646,16 @@ def prune_empty(directory: Path, side: Waited | None = None) -> bool:
         with side:
             remove_empty(Path(here))
     with side:
-        return not os.path.lexists(directory)
+        return not os.path.lexists(system_path(directory))
 
 
 def remove_empty(directory: Path) -> bool:
     """Remove one folder the disk says is empty; whether this removed it. A link to a folder stays:
     removing one never asks what is behind it. Blocking."""
-    if os.path.islink(directory) or os.path.isjunction(directory):
+    if os.path.islink(system_path(directory)) or os.path.isjunction(system_path(directory)):
         return False
     try:
-        os.rmdir(directory)
+        os.rmdir(system_path(directory))
     except OSError:
         return False
     return True

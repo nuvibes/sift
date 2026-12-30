@@ -48,6 +48,7 @@ from sift.kernel.jobs import (
 from sift.kernel.jobs.families import Family
 from sift.kernel.library_write import Room
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import same_filesystem
 from sift.kernel.selections import Kept, SelectionAsked, SelectionRefused, Selections, WithTask
 from sift.kernel.sizes import size_said
@@ -595,7 +596,7 @@ async def cannot_take(root: Root | None, rel_path: str, size: int) -> str | None
     if base is None:
         return AWAY
     try:
-        if not await ask(base, base.is_dir):
+        if not await ask(base, partial(os.path.isdir, system_path(base))):
             return AWAY
         directory = await ask(base, partial(_nearest_existing, base, base / rel_path))
         return None if await ask(directory, partial(transfer.room_for, directory, size)) else FULL
@@ -665,7 +666,7 @@ def _ruled(placed: Placed, every: list[Placed], locations: list[Location]) -> It
 def _size_or_none(path: Path) -> int | None:
     """The size of the file at `path`, or None where it cannot be read now. Blocking."""
     try:
-        return os.stat(path).st_size
+        return os.stat(system_path(path)).st_size
     except OSError:
         return None
 
@@ -673,7 +674,7 @@ def _size_or_none(path: Path) -> int | None:
 def _nearest_existing(base: Path, path: Path) -> Path:
     """The deepest folder on the way to `path` that is there, for asking its disk about room."""
     candidate = path.parent
-    while base in candidate.parents and not os.path.isdir(candidate):
+    while base in candidate.parents and not os.path.isdir(system_path(candidate)):
         candidate = candidate.parent
     return candidate
 

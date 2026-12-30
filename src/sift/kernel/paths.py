@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import real_path, system_path
 from sift.kernel.threads import waits_on_storage
 
 log = get_logger(__name__)
@@ -32,15 +33,11 @@ class PathEscape(Exception):
 def confine(root: Path, candidate: Path) -> Path:
     """`candidate` resolved and proved inside `root`, else `PathEscape`; a symlink loop escapes."""
     try:
-        resolved_root = root.resolve()
-        resolved = candidate.resolve()
+        resolved_root = Path(real_path(root))
+        resolved = Path(real_path(candidate))
     except (OSError, RuntimeError, ValueError) as exc:
         raise PathEscape(f"{candidate} does not resolve") from exc
-    try:
-        gave_up = resolved.is_symlink()
-    except OSError:
-        gave_up = False
-    if gave_up:
+    if os.path.islink(system_path(resolved)):
         raise PathEscape(f"{candidate} does not resolve")
     if resolved != resolved_root and resolved_root not in resolved.parents:
         raise PathEscape(f"{candidate} is not inside {root}")
@@ -59,7 +56,7 @@ def _volume_readonly(path: Path) -> bool | None:
         return _windows_volume_is_readonly(path)
     try:
         # `statvfs` is absent on Windows, so the ignore is needed there and unused in CI.
-        return bool(os.statvfs(path).f_flag & os.ST_RDONLY)  # type: ignore[attr-defined, unused-ignore]
+        return bool(os.statvfs(system_path(path)).f_flag & os.ST_RDONLY)  # type: ignore[attr-defined, unused-ignore]
     except OSError:
         return None
 
@@ -69,13 +66,13 @@ def _windows_volume_is_readonly(path: Path) -> bool | None:
     FILE_READ_ONLY_VOLUME = 0x0008_0000
     try:
         # Asked first, so a deleted folder is unanswered as on POSIX.
-        os.stat(path)
+        os.stat(system_path(path))
 
         # `WinDLL` is absent off Windows, so the ignore carries both codes for both hosts.
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined, unused-ignore]
 
-        volume = ctypes.create_unicode_buffer(261)
-        if not kernel32.GetVolumePathNameW(str(path), volume, len(volume)):
+        volume = ctypes.create_unicode_buffer(max(261, len(str(path)) + 16))
+        if not kernel32.GetVolumePathNameW(system_path(path), volume, len(volume)):
             return None
 
         flags = wintypes.DWORD()
@@ -111,7 +108,7 @@ def _may_create(path: Path, making: Making) -> bool:
     """Whether this account may create a file or a folder in here, asked without creating one."""
     if _WINDOWS:
         return _windows_may_create(path, making)
-    return os.access(path, os.W_OK)
+    return os.access(system_path(path), os.W_OK)
 
 
 #: NtCreateFile's two structures, made once: ctypes keeps every pointer type it is given.
@@ -159,7 +156,9 @@ def _windows_may_create(path: Path, making: Making) -> bool:
         ntdll.RtlNtStatusToDosError.restype = ulong
 
         name = _UnicodeString()
-        if not ntdll.RtlDosPathNameToNtPathName_U(str(path), ctypes.byref(name), None, None):
+        if not ntdll.RtlDosPathNameToNtPathName_U(
+            system_path(path), ctypes.byref(name), None, None
+        ):
             raise OSError("Windows cannot read this path")
         try:
             asked = _ObjectAttributes(
@@ -228,7 +227,7 @@ def writability(path: Path, *, making: Making = "file") -> Writability:
 def same_filesystem(one: Path, other: Path) -> bool:
     """Whether two paths share a filesystem, so a move is a rename; unanswerable reads as no."""
     try:
-        return os.stat(one).st_dev == os.stat(other).st_dev
+        return os.stat(system_path(one)).st_dev == os.stat(system_path(other)).st_dev
     except OSError:
         return False
 
@@ -262,7 +261,7 @@ def is_absence(error: OSError, *, under: Path | None = None) -> bool:
         if under is None:
             return False
         try:
-            os.stat(under)
+            os.stat(system_path(under))
         except OSError:
             return False
         return True
@@ -277,13 +276,13 @@ Presence = Literal["here", "silent", "missing"]
 def presence(path: Path) -> Presence:
     """Whether a folder is here, missing, or silent behind a drive that did not answer."""
     try:
-        found = os.stat(path)
+        found = os.stat(system_path(path))
     except OSError as error:
         if not is_absence(error, under=Path(path.anchor) if path.anchor else None):
             return "silent"
         if getattr(error, "winerror", None) is None:
             try:
-                os.stat(path.parent)
+                os.stat(system_path(path.parent))
             except OSError:
                 return "silent"
         return "missing"

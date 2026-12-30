@@ -17,6 +17,8 @@ from pathlib import Path
 
 from blake3 import blake3
 
+from sift.kernel.long_paths import system_path
+
 #: Places and sizes are on this boundary, which an unbuffered read needs.
 ALIGN = 4096
 
@@ -44,7 +46,7 @@ def digest(path: Path, *, stretch: int = STRETCH) -> tuple[int, str, bool]:
 def ends(path: Path, *, span: int = STRETCH) -> tuple[int, bytes, bytes, bool]:
     """The size of a file, its first and its last `span` bytes as its disk holds them (the
     whole file, twice, when it is shorter), and whether the reads went past the cache. Blocking."""
-    size = os.stat(path).st_size
+    size = os.stat(system_path(path)).st_size
     tail_from = max(0, size - span)
     aligned = tail_from - tail_from % ALIGN
     buffer = mmap.mmap(-1, span + ALIGN)  # page aligned, a whole number of ALIGN
@@ -55,7 +57,7 @@ def ends(path: Path, *, span: int = STRETCH) -> tuple[int, bytes, bytes, bool]:
         buffer.close()
     if head is not None and tail is not None:
         return size, head[: min(size, span)], tail[tail_from - aligned :], True
-    with open(path, "rb") as reading:
+    with open(system_path(path), "rb") as reading:
         first = reading.read(span)
         reading.seek(tail_from)
         return size, first, reading.read(), False
@@ -64,7 +66,7 @@ def ends(path: Path, *, span: int = STRETCH) -> tuple[int, bytes, bytes, bool]:
 def _ordinary(path: Path, stretch: int) -> tuple[int, str]:
     hasher = blake3()
     size = 0
-    with open(path, "rb") as reading:
+    with open(system_path(path), "rb") as reading:
         while chunk := reading.read(stretch):
             hasher.update(chunk)
             size += len(chunk)
@@ -121,7 +123,7 @@ if sys.platform == "win32":
     def _uncached(path: Path, buffer: mmap.mmap) -> tuple[int, str] | None:
         """None where the file cannot be opened unbuffered, which an ordinary read then answers."""
         library = kernel32()
-        handle = library.CreateFileW(str(path), *OPEN_UNBUFFERED)
+        handle = library.CreateFileW(system_path(path), *OPEN_UNBUFFERED)
         if handle is None or handle == wintypes.HANDLE(-1).value:
             return None
         target = (ctypes.c_char * len(buffer)).from_buffer(buffer)
@@ -147,7 +149,7 @@ if sys.platform == "win32":
         """Up to a buffer's worth from `offset`, on the boundary, past the cache; None where the
         file cannot be opened unbuffered."""
         library = kernel32()
-        handle = library.CreateFileW(str(path), *OPEN_UNBUFFERED)
+        handle = library.CreateFileW(system_path(path), *OPEN_UNBUFFERED)
         if handle is None or handle == wintypes.HANDLE(-1).value:
             return None
         target = (ctypes.c_char * len(buffer)).from_buffer(buffer)
@@ -169,7 +171,7 @@ else:  # pragma: no cover (the suite runs on Windows)
     def _range(path: Path, buffer: mmap.mmap, offset: int) -> bytes | None:
         if not hasattr(os, "posix_fadvise"):
             return None
-        descriptor = os.open(path, os.O_RDONLY)
+        descriptor = os.open(system_path(path), os.O_RDONLY)
         try:
             os.posix_fadvise(descriptor, offset, len(buffer), os.POSIX_FADV_DONTNEED)
             came = os.preadv(descriptor, [buffer], offset)
@@ -180,7 +182,7 @@ else:  # pragma: no cover (the suite runs on Windows)
     def _uncached(path: Path, buffer: mmap.mmap) -> tuple[int, str] | None:
         if not hasattr(os, "posix_fadvise"):
             return None
-        descriptor = os.open(path, os.O_RDONLY)
+        descriptor = os.open(system_path(path), os.O_RDONLY)
         try:
             hasher = blake3()
             size = 0

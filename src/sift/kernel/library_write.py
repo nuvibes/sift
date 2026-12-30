@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import errno
+import os
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ from sift.kernel.content.library import (
 )
 from sift.kernel.filenames import InvalidFilename, check_folder_name
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import Making
 
 log = get_logger(__name__)
@@ -140,13 +142,13 @@ async def create_directory(directory: Path, name: str) -> Path:
 
     made = directory / wanted
     # `mkdir` alone is race-safe; this check only gives a better sentence than the system's.
-    if await asyncio.to_thread(made.exists):
+    if await asyncio.to_thread(os.path.exists, system_path(made)):
         raise LibraryWriteRefused(
             f'A file or folder named "{wanted}" is already in that folder, so choose a different '
             "name."
         )
     try:
-        await asyncio.to_thread(made.mkdir)
+        await asyncio.to_thread(os.mkdir, system_path(made))
     except OSError as failure:
         raise LibraryWriteRefused(
             f'Sift couldn\'t create a folder called "{wanted}" there{because(failure)}.'
@@ -198,7 +200,7 @@ async def _rename_once_free(source: Path, destination: Path) -> None:
     async def renamed() -> bool:
         try:
             # Not `os.replace`: on Windows it replaces a file with a directory without complaint.
-            await asyncio.to_thread(source.rename, destination)
+            await asyncio.to_thread(os.rename, system_path(source), system_path(destination))
         except OSError as failure:
             if not held_open(failure) and getattr(failure, "winerror", None) != _ACCESS_DENIED:
                 raise
@@ -219,7 +221,7 @@ async def move_directory(source: Path, destination: Path) -> None:
         return
     if source in destination.parents:
         raise LibraryWriteRefused("You can't move a folder inside itself.")
-    if await asyncio.to_thread(destination.exists):
+    if await asyncio.to_thread(os.path.exists, system_path(destination)):
         raise LibraryWriteRefused(
             f'A file or folder named "{destination.name}" is already in that folder, so rename '
             "one of the two or choose another folder."

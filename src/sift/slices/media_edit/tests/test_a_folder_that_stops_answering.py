@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -39,7 +40,7 @@ def disks(monkeypatch: pytest.MonkeyPatch, managed: Library) -> Iterator[SilentD
     ("module", "name", "after"),
     [
         (shutil, "disk_usage", False),
-        (Path, "exists", False),
+        (os.path, "exists", False),
         (job_module, "verify_ingress", True),
     ],
     ids=["the room", "whether it was built", "the finished file"],

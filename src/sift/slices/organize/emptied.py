@@ -10,6 +10,7 @@ whose Undo moves that run's files back, each making its folder again."""
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
@@ -24,6 +25,7 @@ from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.ledger import Actor, Reversal, record_event
 from sift.kernel.library_write import forget_folder
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.vocabulary import MOVE_QUEUE, VIA_FOLDER, Subject
 from sift.kernel.workbench import DOER, Named, Recorded, Worded
 from sift.slices.organize import transfer
@@ -71,7 +73,7 @@ class Emptied:
         gone: list[FolderRow] = []
         try:
             # A drive that has gone away answers as an empty one would.
-            if await ask(base, base.is_dir):
+            if await ask(base, partial(os.path.isdir, system_path(base))):
                 for folder in await self._left(placed, out):
                     if folder.id in ruled or await self._access.grants_on(
                         ObjectType.FOLDER, folder.id
