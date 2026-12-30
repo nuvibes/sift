@@ -947,8 +947,17 @@ def test_the_question_which_devices_there_are_does_not_wait_behind_other_program
 ) -> None:
     """Below normal it took over 30 of its 60 seconds to start on a busy computer."""
     asked: list[Priority] = []
-    monkeypatch.setattr(ml_child, "launch_prefix", lambda one: asked.append(one) or [])
-    monkeypatch.setattr(ml_child, "creation_flags", lambda one: asked.append(one) or 0)
+
+    def prefix(one: Priority) -> list[str]:
+        asked.append(one)
+        return []
+
+    def flags(one: Priority) -> int:
+        asked.append(one)
+        return 0
+
+    monkeypatch.setattr(ml_child, "launch_prefix", prefix)
+    monkeypatch.setattr(ml_child, "creation_flags", flags)
 
     class Answered:
         returncode = 0
@@ -963,7 +972,7 @@ def test_the_question_which_devices_there_are_does_not_wait_behind_other_program
     monkeypatch.setattr(ml_child, "started_contained", started)
     monkeypatch.setattr(ml_child, "let_go", lambda _child: None)
     monkeypatch.setattr(ml_child, "receive", lambda _out: {"devices": [CPU]})
-    with patch.object(ml_child.subprocess, "Popen") as opened:
+    with patch.object(subprocess, "Popen") as opened:
         assert ml_child._one_shot(settings) == (CPU,)
     assert opened.called
     assert asked == [Priority.NORMAL, Priority.NORMAL]
