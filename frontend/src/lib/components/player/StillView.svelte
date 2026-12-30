@@ -60,6 +60,8 @@
 		compact?: boolean;
 		onprevious?: () => void;
 		onnext?: () => void;
+		/** Held by whatever draws it, over any pause of its own: a GIF stops, and a rest waits. */
+		held?: boolean;
 		/** The clip player's shape, so both panels word the facts alike. */
 		file?: FileFacts | null;
 		mayNotDraw?: boolean;
@@ -76,6 +78,7 @@
 		reachedByRun = false,
 		onopen,
 		onpicturesize,
+		held = false,
 		file = null,
 		mayNotDraw = false
 	}: Props = $props();
@@ -94,7 +97,7 @@
 	$effect(() => {
 		void id;
 		// Held: the run waits here, and gets its whole rest again when let go.
-		if (rest === null || held) return;
+		if (rest === null || stopped) return;
 		const timer = setTimeout(() => onplayedthrough?.(), rest);
 		return () => clearTimeout(timer);
 	});
@@ -130,12 +133,13 @@
 	let frozen = $state<HTMLCanvasElement | null>(null);
 	let running: Animation | null = null;
 	let animating: string | null = null;
-	let held = $state(false);
+	let paused = $state(false);
+	const stopped = $derived(held || paused);
 	let repeatPresses = $state(0);
 	let shufflePresses = $state(0);
 	$effect(() => {
 		void id;
-		held = false;
+		paused = false;
 		begun = false;
 	});
 	$effect(() => {
@@ -146,19 +150,24 @@
 		running = null;
 		animating = wanted;
 		if (wanted === null || canvas === null) return;
+		const heldAtStart = held;
 		void driveAnimation(`/api/assets/${wanted}/stream`, canvas, {
-			held,
+			held: stopped,
 			onsize: (size) => onpicturesize?.(size),
 			onfail: () => (unreachable = true)
 		}).then((made) => {
 			// The picture moved on during the fetch: closed, not left decoding.
 			if (made === null) return;
 			if (animating !== wanted) made.close();
-			else running = made;
+			else {
+				running = made;
+				// Held or let go while the file was being read.
+				if (held !== heldAtStart) (stopped ? made.pause : made.play)();
+			}
 		});
 	});
 	$effect(() => {
-		if (held) running?.pause();
+		if (stopped) running?.pause();
 		else running?.play();
 	});
 	onDestroy(() => {
@@ -166,16 +175,32 @@
 		running = null;
 	});
 	function toggleHeld(): void {
-		held = !held;
+		paused = !paused;
 	}
 
 	function pressPlay(): void {
 		if (waits) {
 			begun = true;
-			held = false;
+			paused = false;
 		} else toggleHeld();
 	}
-	const looksPlaying = $derived(!waits && (driven || rest !== null) && !held);
+	const looksPlaying = $derived(!waits && (driven || rest !== null) && !stopped);
+
+	/* A GIF this browser cannot drive, held from outside: the picture on screen is copied onto a canvas
+	   in its place. Again at each load, since one can arrive already held. */
+	const copies = $derived(held && mediaType === 'gif' && !driven);
+	let loads = $state(0);
+	let copyOf = $state<HTMLCanvasElement | null>(null);
+	let copied = $state(false);
+	$effect(() => {
+		void loads;
+		copied = false;
+		if (!copies || !copyOf || !img?.naturalWidth) return;
+		copyOf.width = img.naturalWidth;
+		copyOf.height = img.naturalHeight;
+		copyOf.getContext('2d')?.drawImage(img, 0, 0);
+		copied = true;
+	});
 
 	$effect(() => {
 		view.watch(driven ? frozen : img);
@@ -517,12 +542,14 @@
 	{:else}
 		<img
 			bind:this={img}
+			class:hidden={copied}
 			src={holding
 				? undefined
 				: fromCopy
 					? `/api/assets/${id}/rendition`
 					: `/api/assets/${id}/stream`}
 			onload={() => {
+				loads += 1;
 				const size = pictureSize();
 				if (size) onpicturesize?.(size);
 			}}
@@ -540,6 +567,9 @@
 			onpointerup={onPointerUp}
 			onpointercancel={onPointerUp}
 		/>
+		{#if copies}
+			<canvas class="picture" class:hidden={!copied} bind:this={copyOf}></canvas>
+		{/if}
 	{/if}
 {/if}
 
@@ -685,6 +715,11 @@
 	.picture {
 		display: block;
 		cursor: pointer;
+	}
+
+	/* The GIF or the copy of it, never both. */
+	.hidden {
+		display: none;
 	}
 
 	/* No transition on scale or translate: the wheel is a stream of steps. */

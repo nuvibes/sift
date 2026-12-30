@@ -77,6 +77,7 @@ function render(
 		compact?: boolean;
 		onprevious?: () => void;
 		onnext?: () => void;
+		held?: boolean;
 		mayNotDraw?: boolean;
 	} = {}
 ) {
@@ -735,6 +736,87 @@ describe('a GIF', () => {
 
 		expect(host.querySelector('[aria-label="Play"]')).toBeNull();
 		expect(driven).toHaveLength(0);
+	});
+});
+
+describe('a still held from outside', () => {
+	afterEach(() => {
+		driven.length = 0;
+		delete (globalThis as { ImageDecoder?: unknown }).ImageDecoder;
+	});
+
+	/* The view as a caller draws it, with the hold in the caller's hand. */
+	function held(id = 'gif-1', mediaType = 'gif') {
+		takeDown();
+		host = document.body.appendChild(document.createElement('div'));
+		const props = $state({ id, mediaType, compact: true, held: true });
+		mounted = mount(StillHarness, { target: host, props });
+		flushSync();
+		return props;
+	}
+
+	function arrives() {
+		const image = host.querySelector('img') as HTMLImageElement;
+		Object.defineProperty(image, 'naturalWidth', { value: 600, configurable: true });
+		Object.defineProperty(image, 'naturalHeight', { value: 800, configurable: true });
+		image.dispatchEvent(new Event('load'));
+		flushSync();
+		return image;
+	}
+
+	it('opens a driven GIF stopped, plays it when let go, and stops it again', async () => {
+		driven.length = 0;
+		(globalThis as { ImageDecoder?: unknown }).ImageDecoder = class {};
+		const props = held();
+		await vi.waitFor(() => expect(driven).toHaveLength(1));
+		await new Promise((done) => setTimeout(done));
+		expect(driven[0].held).toBe(true);
+
+		props.held = false;
+		flushSync();
+		expect(driven[0].played).toBe(1);
+		props.held = true;
+		flushSync();
+		expect(driven[0].paused).toBe(1);
+	});
+
+	it('takes a hold that changed while the file was being read', async () => {
+		driven.length = 0;
+		(globalThis as { ImageDecoder?: unknown }).ImageDecoder = class {};
+		const props = held();
+		props.held = false;
+		flushSync();
+		await vi.waitFor(() => expect(driven[0]?.played).toBe(1));
+	});
+
+	it('shows a copy of the frame in place of a GIF it cannot drive, for the next one too', () => {
+		const props = held();
+		const copy = host.querySelector('canvas') as HTMLCanvasElement;
+		expect(copy.classList.contains('hidden'), 'a copy of nothing is shown').toBe(true);
+		const image = arrives();
+		expect(image.classList.contains('hidden'), 'the moving picture is still shown').toBe(true);
+		expect(copy.classList.contains('hidden')).toBe(false);
+		expect([copy.width, copy.height]).toEqual([600, 800]);
+
+		props.id = 'gif-2';
+		flushSync();
+		copy.width = 1;
+		arrives();
+		expect(copy.width, 'the next one was never copied').toBe(600);
+
+		props.held = false;
+		flushSync();
+		expect(image.classList.contains('hidden')).toBe(false);
+		expect(host.querySelector('canvas')).toBeNull();
+	});
+
+	it('draws no copy of a photograph, or of a GIF nobody holds', () => {
+		held('photo-1', 'image');
+		arrives();
+		expect(host.querySelector('canvas')).toBeNull();
+		render('gif-1', { mediaType: 'gif', compact: true });
+		expect(arrives().classList.contains('hidden')).toBe(false);
+		expect(host.querySelector('canvas')).toBeNull();
 	});
 });
 

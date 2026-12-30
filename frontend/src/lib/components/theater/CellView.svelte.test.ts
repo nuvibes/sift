@@ -46,7 +46,7 @@ import { Cell, type Playable } from '$lib/theater/cell.svelte';
 import { Wall } from '$lib/theater/wall.svelte';
 import { fileFacts } from '$lib/design/testing.svelte';
 import { ASSUMED } from '$lib/theater/fit';
-import { PICTURE_SECONDS } from '$lib/player/dwell.svelte';
+import { PICTURE_SECONDS, restFor } from '$lib/player/dwell.svelte';
 import { STALL_MS, STALLED_WORDS } from '$lib/theater/stall';
 import { REPAIRED_WORDS } from '$lib/player/facts';
 import { CHOOSE_WORDS } from './CellSays.svelte';
@@ -962,75 +962,40 @@ describe('what a cell records about the picture it showed', () => {
 	});
 });
 
-describe('holding a GIF this browser cannot drive', () => {
-	/*
-	 * A wall opens held, so a GIF always arrives into a cell that is already stopped.
-	 *
-	 * The frame is copied onto a canvas and the canvas shown in its place, the only thing a page
-	 * can do about an animating `<img>`. What it needs is a picture with a size on it, and there is
-	 * none until the image has decoded; `naturalWidth` is not something the component watches, so
-	 * the copy has to run again when the picture arrives, or every GIF on a freshly opened wall
-	 * would animate on a wall that says it is stopped.
-	 *
-	 * jsdom never loads an image and never draws a canvas, so the size is stubbed and the event
-	 * dispatched by hand: what is under test is the effect running again, not the decoding.
-	 */
-	function pictureArrives(image: HTMLImageElement, wide: number, tall: number) {
-		Object.defineProperty(image, 'naturalWidth', { value: wide, configurable: true });
-		Object.defineProperty(image, 'naturalHeight', { value: tall, configurable: true });
-		image.dispatchEvent(new Event('load'));
-		flushSync();
-	}
-
-	it('freezes one that finishes loading while the wall is already held', () => {
+describe('a GIF on a cell', () => {
+	/* A wall opens held, so a GIF arrives into a cell that is already stopped. How it is stopped is the
+	   still view's, and tested there. */
+	it('stands still while the wall is paused, and moves when it is played', () => {
 		const { wall } = show('gif');
-		expect(wall.paused, 'a wall is supposed to open held').toBe(true);
-		const image = host.querySelector('img.picture') as HTMLImageElement;
-		const canvas = host.querySelector('canvas.picture') as HTMLCanvasElement;
-		expect(canvas.classList.contains('hidden'), 'there is nothing to show before it loads').toBe(
-			true
-		);
-
-		pictureArrives(image, 600, 800);
-
-		expect(
-			image.classList.contains('hidden'),
-			'the animating picture is still the one on screen'
-		).toBe(true);
-		expect(canvas.classList.contains('hidden'), 'the frozen frame was never shown').toBe(false);
-		expect([canvas.width, canvas.height], 'the canvas was never sized from the picture').toEqual([
-			600, 800
-		]);
-	});
-
-	it('freezes the next one too, at the same size as the last', () => {
-		/* The count is why this is a count. A held cell stepping from one GIF to another of
-		   exactly the same size moves no measurement at all, so anything watching the size would run
-		   once and never again. */
-		const { cell } = show('gif');
-		pictureArrives(host.querySelector('img.picture') as HTMLImageElement, 600, 800);
-
-		cell.playing = playable('b', 'gif');
-		flushSync();
-		const canvas = host.querySelector('canvas.picture') as HTMLCanvasElement;
-		canvas.width = 1;
-		canvas.height = 1;
-		pictureArrives(host.querySelector('img.picture') as HTMLImageElement, 600, 800);
-
-		expect([canvas.width, canvas.height], 'the second GIF was never copied').toEqual([600, 800]);
-	});
-
-	it('shows the picture again the moment the wall is let go', () => {
-		const { wall } = show('gif');
-		const image = host.querySelector('img.picture') as HTMLImageElement;
-		pictureArrives(image, 600, 800);
+		const image = () => host.querySelector('.still img') as HTMLImageElement;
+		pictureLoads();
+		expect(image().classList.contains('hidden'), 'it moves on a paused wall').toBe(true);
+		expect(host.querySelector('.still canvas:not(.hidden)')).not.toBeNull();
 
 		wall.togglePause();
 		flushSync();
+		expect(image().classList.contains('hidden')).toBe(false);
+		expect(host.querySelector('.still canvas')).toBeNull();
+	});
 
-		expect(image.classList.contains('hidden'), 'the picture was left behind the frozen frame').toBe(
-			false
-		);
+	it('ends after its own length, on a cell with a timer too, and never while its cell is paused', () => {
+		const length = restFor('gif', 1000, { pictures: false }) as number;
+		const { wall, cell } = show('gif');
+		const ended = vi.spyOn(cell, 'ended').mockResolvedValue(undefined);
+		cell.timerSeconds = 600;
+		wall.paused = false;
+		cell.paused = true;
+		flushSync();
+		pictureLoads();
+		vi.advanceTimersByTime(length * 5);
+		expect(ended).not.toHaveBeenCalled();
+
+		cell.paused = false;
+		flushSync();
+		vi.advanceTimersByTime(length - 1);
+		expect(ended).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(ended).toHaveBeenCalledTimes(1);
 	});
 });
 

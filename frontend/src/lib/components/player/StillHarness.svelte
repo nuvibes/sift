@@ -16,6 +16,7 @@
 		onnext,
 		onplayedthrough,
 		reachedByRun = false,
+		held,
 		mayNotDraw = false
 	}: {
 		id?: string;
@@ -30,6 +31,8 @@
 		onplayedthrough?: () => void;
 		/* Whether the run brought this picture up, rather than a press. */
 		reachedByRun?: boolean;
+		/* Held by what draws it, as a Theater cell holds one; absent, as everywhere else. */
+		held?: boolean;
 		/* A picture only some browsers draw, as the file's detail says. */
 		mayNotDraw?: boolean;
 	} = $props();
@@ -45,6 +48,7 @@
 			{onnext}
 			{onplayedthrough}
 			{reachedByRun}
+			{held}
 			{mayNotDraw}
 		/>
 	{/snippet}

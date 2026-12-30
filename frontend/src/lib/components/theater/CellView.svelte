@@ -18,13 +18,11 @@
 		type PlaybackPlan,
 		type Quality
 	} from '$lib/player/playback';
-	import { canDriveAnimations, driveAnimation, type Animation } from '$lib/player/animation';
 	import { restFor } from '$lib/player/dwell.svelte';
 	import { letGo, releaseVideo } from '$lib/player/let-go';
 	import { thumbUrl } from '$lib/entity/art';
 	import type { Cell, CellPicture } from '$lib/theater/cell.svelte';
 	import { settle } from '$lib/theater/element';
-	import { endsAfter } from '$lib/theater/rest';
 	import { STALLED_WORDS, stallLimit, watchForStalls } from '$lib/theater/stall';
 	import { ASSUMED } from '$lib/theater/fit';
 	import { countView, type CellStart, type Wall } from '$lib/theater/wall.svelte';
@@ -35,7 +33,7 @@
 	import { stage } from '$lib/components/shell/stage.svelte';
 	import CellMenu from './CellMenu.svelte';
 	import CellMarks from './CellMarks.svelte';
-	import CellPhoto from './CellPhoto.svelte';
+	import CellStill from './CellStill.svelte';
 	import CellSays from './CellSays.svelte';
 
 	interface Props {
@@ -92,18 +90,8 @@
 	/** Where the element last said it was, for the handoff. Plain rather than state: nothing draws
 	    it, and the element that said it may already be gone by the time it is read. */
 	let reached = 0;
-	/* The GIF on screen, and the canvas that holds still frame of it. See `heldStill`. */
-	let picture = $state<HTMLImageElement | null>(null);
-	/* The photograph on screen, which the player's own still view draws. */
-	let photograph = $state<ReturnType<typeof CellPhoto> | null>(null);
-	let frozen = $state<HTMLCanvasElement | null>(null);
-	/** The canvas an UNDRIVEN GIF is frozen onto. See `holdTheFrame`. */
-	let stillFrame = $state<HTMLCanvasElement | null>(null);
-	/** Whether that frozen frame is what is on screen right now. */
-	let showingFrame = $state(false);
-	/** How many pictures this cell has loaded, which reruns the frame-holding effect; a count,
-	   since two loads can leave one size. */
-	let pictureLoads = $state(0);
+	/* The photograph or GIF on screen, which the player's own still view draws. */
+	let picture = $state<ReturnType<typeof CellStill> | null>(null);
 	/* Written onto the cell, which the filled window's one bar reads (`Cell.position`). */
 	const position = $derived(cell.position);
 	const duration = $derived(cell.duration);
@@ -148,14 +136,6 @@
 	/** A GIF, which ends, several times a second, rather than never. See `restFor`. */
 	const animation = $derived(cell.playing?.media_type === 'gif');
 
-	/* Whether this GIF is ours to drive: decoded into a canvas a hold really stops, or, without
-	   WebCodecs (a secure context), a plain `<img>` (`$lib/player/animation`). */
-	const driven = $derived(animation && canDriveAnimations());
-	/** The GIF this cell is playing, while it is playing one. */
-	let running: Animation | null = null;
-	/** Which file the GIF was started for, so a re-render does not start it again. */
-	let animating: string | null = null;
-
 	/* The wall's answer (`Cell.shape`), so the cell and its row agree; `ASSUMED` as `fit.ts` does. */
 	const shape = $derived(`${cell.shape ?? ASSUMED}`);
 	/* What the player measured for the file on screen, for the facts panel. */
@@ -176,15 +156,17 @@
 		return () => (image.onload = null);
 	});
 
-	/* A GIF's own file, off the plan; its thumbnail is one frame. */
-	const pictureUrl = $derived(still ? (cell.plan?.url ?? null) : null);
-
 	/* Whether what has no end of its own is resting towards one. */
 	const holding = $derived(wall.paused || cell.paused || cell.state !== 'ready');
-	/* A photograph rests as long as the player rests on one, unless the cell has a timer. The
-	   setting that keeps photographs out of Repeat all is the player's: a cell plays what it holds. */
-	const photographRests = $derived(
-		cell.timerSeconds ? null : restFor('image', null, { pictures: true })
+	/* A GIF ends after its length (`restFor`). A photograph rests as long as the player rests on one,
+	   unless the cell has a timer; the setting that keeps photographs out of Repeat all is the
+	   player's, and a cell plays what it holds. */
+	const rests = $derived(
+		animation
+			? restFor('gif', cell.playing?.duration_ms ?? null, { pictures: false })
+			: cell.timerSeconds
+				? null
+				: restFor('image', null, { pictures: true })
 	);
 
 	/* The stall clock, and whether this file has had its one fresh request. Declared ahead of the
@@ -265,68 +247,6 @@
 		if (video) settle(video, { muted: muted(), volume: cell.volume / 100, rate: cell.rate });
 	});
 
-	/* Start the GIF this cell shows and let go of the last, keyed on the file and guarded by
-	   `animating` so a rerun never decodes it twice. */
-	$effect(() => {
-		const canvas = frozen;
-		const url = pictureUrl;
-		const id = driven ? (cell.playing?.id ?? null) : null;
-		if (id === animating) return;
-		running?.close();
-		running = null;
-		animating = id;
-		if (id === null || canvas === null || url === null) return;
-		void driveAnimation(url, canvas, {
-			held: wall.paused || cell.paused,
-			onsize: (size) => {
-				cell.measure(id, size.width, size.height);
-				/* Its first frame has been decoded into the canvas, which is when a driven GIF
-				   is on screen: the same moment `shown` is for one drawn as an ordinary picture. */
-				stillShown(id);
-			},
-			onfail: brokeDown
-		}).then((made) => {
-			// The cell may have moved on while the file was being fetched, and then this belongs to
-			// nothing: close it rather than leaving a decoder drawing into a canvas somebody else has.
-			if (made === null) return;
-			if (animating !== id) made.close();
-			else running = made;
-		});
-	});
-
-	/* Holding a GIF this browser will not let us drive: the frame on screen is copied onto a canvas
-	   in its place while the GIF runs on behind it. It waits for a decoded frame (`pictureLoads`
-	   reruns it), since a wall opens held. */
-	$effect(() => {
-		const held = wall.paused || cell.paused;
-		/* Read for the dependency, not for the number: this has to run again when a picture finishes
-		   loading, because that is the moment there is finally something to copy. */
-		void pictureLoads;
-		if (!animation || driven) {
-			showingFrame = false;
-			return;
-		}
-		if (!held) {
-			showingFrame = false;
-			return;
-		}
-		const canvas = stillFrame;
-		const image = picture;
-		if (canvas === null || image === null || image.naturalWidth === 0) return;
-		canvas.width = image.naturalWidth;
-		canvas.height = image.naturalHeight;
-		canvas.getContext('2d')?.drawImage(image, 0, 0);
-		showingFrame = true;
-	});
-
-	/* Held or running, from the same two holds every other kind of file on this wall obeys. */
-	$effect(() => {
-		const held = wall.paused || cell.paused;
-		if (running === null) return;
-		if (held) running.pause();
-		else running.play();
-	});
-
 	/* Playing or held, from the wall's control: held, not torn down. */
 	$effect(() => {
 		const element = video;
@@ -351,18 +271,8 @@
 		timer = setTimeout(() => void cell.advance(), seconds * 1000);
 	});
 
-	/* A GIF's end, its length twice through (`restFor`); `ended`, so Repeat one works. */
-	$effect(() => {
-		const playing = cell.playing;
-		if (holding || playing === null || playing.media_type !== 'gif') return;
-		const rest = restFor('gif', playing.duration_ms, { pictures: false });
-		if (rest !== null) return endsAfter(rest, () => cell.ended());
-	});
-
 	onDestroy(() => {
 		watch.stop();
-		running?.close();
-		running = null;
 		if (timer) clearTimeout(timer);
 		/* Where the clip had reached is the cell's, written back before the element goes, so a wall
 		   handed between the screen and the corner panel resumes each clip (see `known`). */
@@ -426,19 +336,12 @@
 
 	/* A photograph or a GIF is on screen, which is the moment its time starts (`onScreen`) and the
 	   next file is looked for, as a video's `playing` says it. */
-	function stillShown(id: string) {
-		cell.started();
-		onScreen(id);
-	}
-
-	/** The same as `known`, for a GIF in an `<img>`, which has no metadata event. */
-	function shown(event: Event) {
-		const image = event.currentTarget as HTMLImageElement;
-		pictureLoads += 1;
+	function shown({ width, height }: { width: number; height: number }) {
 		const id = cell.playing?.id;
 		if (id === undefined) return;
-		cell.measure(id, image.naturalWidth, image.naturalHeight);
-		stillShown(id);
+		cell.measure(id, width, height);
+		cell.started();
+		onScreen(id);
 	}
 
 	/* This file cannot be played here: one handler for the element's `error`, the picture's and a
@@ -598,8 +501,7 @@
 
 	/* What a screenshot is taken from: the video or the picture showing, and the cell's box. */
 	function pictured(): CellPicture {
-		const gif = driven ? frozen : showingFrame ? stillFrame : picture;
-		const still = video ? null : animation ? gif : (photograph?.image() ?? null);
+		const still = video ? null : (picture?.image() ?? null);
 		return { video, still, stage: frame };
 	}
 
@@ -684,7 +586,7 @@
 						onclick={pressed}
 						ondblclick={pressedTwice}
 					></video>
-				{:else if cell.playing && pictureUrl}
+				{:else if cell.playing && cell.plan}
 					<!-- A photograph or a GIF, each given an end (`endsAfter`). A button, so pressing a cell is reachable from
 					     a keyboard; named as the cell is, since what it holds is only a picture. -->
 					<Pressable
@@ -695,38 +597,16 @@
 						onclick={pressed}
 						ondblclick={pressedTwice}
 					>
-						<!-- A GIF is one of two, by what the BROWSER can do: one it can decode is played into a
-						     canvas so a hold really stops it; any other is an `<img>`. See `driven`. -->
-						{#if !animation}
-							<CellPhoto
-								bind:this={photograph}
-								id={cell.playing.id}
-								held={holding}
-								rest={photographRests}
-								onshown={(size) => {
-									const id = cell.playing?.id;
-									if (id === undefined) return;
-									cell.measure(id, size.width, size.height);
-									stillShown(id);
-								}}
-								onrested={() => cell.ended()}
-								onfailed={brokeDown}
-							/>
-						{:else if driven}
-							<canvas class="picture" bind:this={frozen}></canvas>
-						{:else}
-							<!-- Both mounted: copying the held frame needs the image. -->
-							<img
-								class="picture"
-								class:hidden={showingFrame}
-								bind:this={picture}
-								src={pictureUrl}
-								alt=""
-								onload={shown}
-								onerror={brokeDown}
-							/>
-							<canvas class="picture" class:hidden={!showingFrame} bind:this={stillFrame}></canvas>
-						{/if}
+						<CellStill
+							bind:this={picture}
+							id={cell.playing.id}
+							mediaType={cell.playing.media_type}
+							held={holding}
+							rest={rests}
+							onshown={shown}
+							onrested={() => cell.ended()}
+							onfailed={brokeDown}
+						/>
 					</Pressable>
 				{/if}
 
@@ -818,12 +698,6 @@
 	   what it is doing while this is on. See `known`. */
 	.picture.arriving {
 		visibility: hidden;
-	}
-
-	/* One of the pair is always out of the way. `display: none` rather than a transparent element:
-	   the hidden one must not take the pointer, and an `<img>` with no size takes no layout. */
-	.picture.hidden {
-		display: none;
 	}
 
 	/* The fit is the stage's one rule (`MediaStage`): fitted and centred, never cropped, so a file in
