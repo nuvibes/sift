@@ -176,6 +176,9 @@ def _put_there(client: TestClient, shelf: Shelf, folder: str, written: str) -> N
         _release(client, shelf.asset, folder)
     else:
         _stored(client, shelf.asset, f"{folder}/{COPY}")
+        # The copy the receipt says was deleted is off the record, as a delete leaves it.
+        gone = "DELETE FROM asset_locations WHERE asset_id = ? AND rel_path = ?"
+        write(db_path(client), [(gone, (shelf.asset, f"{folder}/{COPY}"))])
 
 
 @pytest.mark.parametrize("written", ["new", "stored"])

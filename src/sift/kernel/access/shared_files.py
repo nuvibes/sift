@@ -14,6 +14,11 @@ SHARED_FILES = (
     " WHERE gu.role <> 'admin'"
 )
 
+SHARED_FILE = (
+    "EXISTS (SELECT 1 FROM users gu CROSS JOIN viewer_assets gv"
+    " ON gv.user_id = gu.id AND gv.asset_id = a.id WHERE gu.role <> 'admin')"
+)
+
 _WITHHELD = (
     "SELECT object_id FROM acl_grants WHERE object_type = '{{KIND}}' AND effect = 'restrict'"
 )

@@ -51,7 +51,7 @@ from sift.kernel.access.query_words import fts_contains as fts_contains
 from sift.kernel.access.query_words import fts_match as fts_match
 from sift.kernel.access.query_words import fts_patterns
 from sift.kernel.access.query_words import like_anywhere as like_anywhere
-from sift.kernel.access.shared_files import RESTRICTED_FILES, SHARED_FILES
+from sift.kernel.access.shared_files import RESTRICTED_FILES, SHARED_FILE
 from sift.kernel.access.sites import SITE_CONCEALED, SITE_REACH
 from sift.kernel.access.tag_tree import TAG_REACHES, TAGS_UNDER
 from sift.kernel.content.user_state import RESUMING
@@ -419,7 +419,7 @@ PREDICATES: dict[str, str] = {
         " AND o.subject_kind = 'asset' AND o.kind = 'favorite' AND o.after = 1)"
     ),
     # By any route, as the tile's mark says it; an admin's question alone.
-    "shared": "a.id IN (" + SHARED_FILES + ")",
+    "shared": SHARED_FILE,
     "restricted": "a.id IN (" + RESTRICTED_FILES + ")",
     # Presence of a thing this viewer is shown. The negations are the curation queues.
     **{
