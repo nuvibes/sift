@@ -195,13 +195,16 @@ JOB_PASSED_OVER_SECONDS = 2.0
 class WriteTurn:
     """The writer's one turn. A request's write is taken before the jobs' writes already waiting,
     so a press waits out the write running now and not the line behind it; a job passed over for
-    `JOB_PASSED_OVER_SECONDS` goes first, so jobs are slowed and never stopped. The turn is handed
-    straight to the next waiter."""
+    `JOB_PASSED_OVER_SECONDS` goes first, so jobs are slowed and never stopped. One such job at
+    most between two requests: jobs writing back to back have all waited that long. The turn is
+    handed straight to the next waiter."""
 
     def __init__(self) -> None:
         self._held = False
         self._requests: deque[asyncio.Future[None]] = deque()
         self._jobs: deque[tuple[asyncio.Future[None], float]] = deque()
+        #: Whether the turn last given went to a job ahead of a request waiting then.
+        self._job_went_first = False
 
     def locked(self) -> bool:
         return self._held
@@ -231,15 +234,16 @@ class WriteTurn:
             self._requests.popleft()
         while self._jobs and self._jobs[0][0].done():
             self._jobs.popleft()
-        passed_over = (
-            bool(self._jobs) and time.monotonic() - self._jobs[0][1] >= JOB_PASSED_OVER_SECONDS
+        job_first = (
+            bool(self._requests and self._jobs)
+            and not self._job_went_first
+            and time.monotonic() - self._jobs[0][1] >= JOB_PASSED_OVER_SECONDS
         )
-        if self._requests and not passed_over:
+        self._job_went_first = job_first
+        if self._requests and not job_first:
             self._requests.popleft().set_result(None)
         elif self._jobs:
             self._jobs.popleft()[0].set_result(None)
-        elif self._requests:
-            self._requests.popleft().set_result(None)
         else:
             self._held = False
 
