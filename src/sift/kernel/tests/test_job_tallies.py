@@ -244,16 +244,7 @@ async def test_a_queue_from_before_the_family_tallies_is_counted_into_them(
     }
 
 
-# The pool's three reads as they were, over every row: the oracle the tallied reads must agree with.
-_DEMAND_OVER_ROWS = """
-SELECT type, COUNT(*) AS pending FROM jobs
- WHERE state IN ('queued', 'running', 'blocked')
-   AND NOT (state = 'queued' AND NOT ?
-            AND (COALESCE(timing, '') = 'quiet'
-                 OR (timing IS NULL AND type IN (SELECT value FROM json_each(?)))))
- GROUP BY type
-"""
-
+# What is due, over every row: the oracle the tallied read must agree with.
 _DUE_OVER_ROWS = """
 SELECT type, COUNT(*) AS pending FROM jobs
  WHERE state IN ('queued', 'running', 'blocked')
@@ -279,22 +270,14 @@ def _keyed(rows: list[Any], *key: str, value: str) -> dict[tuple[Any, ...], Any]
     return {tuple(row[name] for name in key): row[value] for row in rows}
 
 
-async def test_the_pools_reads_from_the_tallies_agree_with_a_count_of_every_row(
+async def test_what_is_due_from_the_tallies_agrees_with_a_count_of_every_row(
     job_queue: JobQueue,
 ) -> None:
-    from sift.kernel.jobs import queue_reads, queue_switchboard
+    from sift.kernel.jobs import queue_reads
 
     database = job_queue._db
     async with database.write() as connection:
         await connection.execute(_EVERY_SHAPE)
-    for quiet_open in (True, False):
-        for quiet_types in ("[]", '["a"]'):
-            args = (quiet_open, quiet_types)
-            tallied = await database.fetch_all(queue_switchboard._DEMAND_BY_TYPE, args)
-            counted = await database.fetch_all(_DEMAND_OVER_ROWS, args)
-            assert _keyed(tallied, "type", value="pending") == _keyed(
-                counted, "type", value="pending"
-            ), args
     for now in (0, 1000, 10_000):
         for everything, alone in ((True, "[]"), (False, '["c"]'), (False, "[]")):
             args2 = {"now": now, "everything": everything, "alone": alone}
@@ -306,13 +289,12 @@ async def test_the_pools_reads_from_the_tallies_agree_with_a_count_of_every_row(
 
 
 async def test_the_pools_reads_never_walk_the_queue(job_queue: JobQueue) -> None:
-    from sift.kernel.jobs import queue_reads, queue_switchboard
+    from sift.kernel.jobs import queue_reads
 
     async with job_queue._db.write() as connection:
         await connection.execute(_A_WEEK_SETTLED)
         await connection.execute("ANALYZE")
     for statement, params in (
-        (queue_switchboard._DEMAND_BY_TYPE, (False, '["a"]')),
         (queue_reads._DUE_BY_TYPE, {"now": 0, "everything": True, "alone": "[]"}),
         (queue_reads._UNFINISHED_BY_TYPE, ()),
         (queue_reads._LIVE_BY_TYPE, ()),

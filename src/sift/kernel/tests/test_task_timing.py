@@ -33,6 +33,7 @@ from sift.kernel.jobs import (
     schedules,
 )
 from sift.kernel.jobs.clock import TaskClock
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS, WHEN_QUIET, WHEN_WORK
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 from sift.kernel.jobs.switchboard import QuietHold
@@ -131,12 +132,15 @@ async def test_held_work_asks_for_none_of_the_machine(held_queue: tuple[JobQueue
     queue, hold = held_queue
     _noop("quiet_work")
     await queue.enqueue("quiet_work", {})
-    assert (await queue.demand_by_type()).get("quiet_work", 0) == 0
+    assert await queue.demand_by_type(["quiet_work"], most=8, pause=Pause()) == ({}, {})
     assert (await queue.unfinished_by_type())["quiet_work"] == 1
     assert (await queue.held_by_type())["quiet_work"] == 1
     hold.open = True
     queue.forget_quiet_hours()
-    assert (await queue.demand_by_type())["quiet_work"] == 1
+    assert await queue.demand_by_type(["quiet_work"], most=8, pause=Pause()) == (
+        {"quiet_work": 1},
+        {},
+    )
 
 
 # --- a press is never refused by a switch ---------------------------------------------------------

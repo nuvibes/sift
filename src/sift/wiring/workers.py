@@ -237,11 +237,11 @@ class _PoolConfig:
         }
 
     async def _divided(self, concurrency: int) -> dict[str, int]:
-        """The three long passes and the machine they share, divided by `kernel.budget`."""
+        """The long passes and the machine they share, divided by `kernel.budget`."""
         get_app = self._get_app
         faces_on = bool(await get_app(faces.ENABLED_KEY))
         entitlements = await self._entitlements(concurrency, faces_on)
-        # Divided on what can run: held work asks for nothing, and a typed limit is exact.
+        # Divided on what can run now: a typed limit is exact.
         fixed: set[str] = set()
         if performance.scan_limit_is_fixed(await get_app(performance.SCAN_LIMIT_KEY)):
             fixed.add(library_roots.SCAN)
@@ -251,10 +251,14 @@ class _PoolConfig:
             and int(await get_app(faces.THREAD_COUNT_KEY) or 0) > 0
         ):
             fixed |= {faces.FACE_SCAN, importing.IDENTIFY_FILE}
+        busy, background = await self._queue.demand_by_type(
+            entitlements, most=concurrency, pause=await self._queue.holds()
+        )
         return budget.divide(
             workers=concurrency,
             entitlements=entitlements,
-            busy=budget.unfinished_by_type(await self._queue.demand_by_type(), entitlements),
+            busy=busy,
+            background=background,
             fixed=fixed,
             waited_on={media_jobs.THUMBNAIL},
         )

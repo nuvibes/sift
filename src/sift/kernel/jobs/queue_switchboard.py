@@ -4,23 +4,95 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_core import QueueCore
 from sift.kernel.jobs.queue_rows import JobState
 from sift.kernel.jobs.switchboard import QuietHold
+from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY, PRIORITY_MAX, PRIORITY_MIN
+from sift.kernel.lanes import full_storages
 
 #: How long "can this family run here" stays true: the pool's own `RECONFIGURE_SECONDS`.
 READINESS_FRESH_FOR_SECONDS = 3
 
-# Unfinished work by type, less what quiet hours keep waiting: the family tallies, so a few rows
-# however long the queue.
+# What the workers could be running of these types: the rows a claim could take now, by its own terms
+# (`queue_claim._CLAIM`), and those running; `behind` marks the background's. Rows held, put off to
+# later, waiting for a password, or passed over while their storage's lane is full are not in it, or
+# work that cannot run would take room from work that can. Each count stops at `:most`, so it reads
+# at most that many rows per kind, timing, class and storage however long the queue; only while a
+# product is held does it read past the rows that make nothing else, as the claim does.
 _DEMAND_BY_TYPE = """
-SELECT type, SUM(n) AS pending FROM job_family_tallies
- WHERE state IN ('queued', 'running', 'blocked')
-   AND NOT (state = 'queued' AND NOT ?
-            AND (timing = 'quiet' OR (timing = '' AND type IN (SELECT value FROM json_each(?)))))
- GROUP BY type
- HAVING SUM(n) > 0
+WITH RECURSIVE gave_way(storage) AS (
+     SELECT MIN(storage) FROM jobs INDEXED BY ix_jobs_given_way
+      WHERE state = 'queued' AND storage IS NOT NULL AND run_after IS NULL
+     UNION ALL
+     SELECT (SELECT MIN(later.storage) FROM jobs AS later INDEXED BY ix_jobs_given_way
+              WHERE later.state = 'queued' AND later.storage IS NOT NULL
+                AND later.run_after IS NULL AND later.storage > gave_way.storage)
+       FROM gave_way WHERE gave_way.storage IS NOT NULL
+),
+kinds(type, timing, behind, best, worst) AS MATERIALIZED (
+     SELECT asked.value, timing.value, class.behind, class.best, class.worst
+       FROM json_each(:types) AS asked,
+            (SELECT NULL AS value UNION ALL SELECT 'now' UNION ALL SELECT 'quiet') AS timing,
+            (SELECT 0 AS behind, :highest AS best, :background - 1 AS worst
+              UNION ALL SELECT 1, :background, :lowest) AS class
+      WHERE :open OR NOT (timing.value IS 'quiet'
+                          OR (timing.value IS NULL
+                              AND asked.value IN (SELECT value FROM json_each(:quiet))))
+)
+SELECT type, behind, SUM(n) AS wanted FROM (
+     SELECT kind.type AS type, kind.behind AS behind,
+            (SELECT COUNT(*) FROM (
+                    SELECT 1 FROM jobs AS head INDEXED BY ix_jobs_claim_heads
+                     WHERE head.state = 'queued' AND head.run_after IS NULL
+                       AND head.storage IS NULL
+                       AND head.type = kind.type AND head.timing IS kind.timing
+                       AND head.priority BETWEEN kind.best AND kind.worst
+                       AND (:products IS NULL
+                            OR NOT EXISTS (SELECT 1 FROM json_each(head.payload, '$.products'))
+                            OR EXISTS (SELECT 1 FROM json_each(head.payload, '$.products') AS made
+                                        WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
+                     LIMIT :most)) AS n
+       FROM kinds AS kind
+     UNION ALL
+     SELECT kind.type, kind.behind,
+            (SELECT COUNT(*) FROM (
+                    SELECT 1 FROM jobs AS gave INDEXED BY ix_jobs_given_way
+                     WHERE gave.state = 'queued' AND gave.storage = lane.storage
+                       AND gave.type = kind.type AND gave.timing IS kind.timing
+                       AND gave.priority BETWEEN kind.best AND kind.worst
+                       AND gave.run_after IS NULL
+                       AND (:products IS NULL
+                            OR NOT EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products'))
+                            OR EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products') AS made
+                                        WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
+                     LIMIT :most))
+       FROM gave_way AS lane, kinds AS kind
+      WHERE lane.storage IS NOT NULL
+        AND lane.storage NOT IN (SELECT value FROM json_each(:full))
+     UNION ALL
+     SELECT due.type, due.priority >= :background, 1
+       FROM jobs AS due INDEXED BY ix_jobs_queued_later
+      WHERE due.state = 'queued' AND due.run_after IS NOT NULL AND due.run_after <= :now
+        AND due.type IN (SELECT value FROM json_each(:types))
+        AND (due.storage IS NULL OR due.storage NOT IN (SELECT value FROM json_each(:full)))
+        AND (:open OR NOT (COALESCE(due.timing, '') = 'quiet'
+                           OR (due.timing IS NULL
+                               AND due.type IN (SELECT value FROM json_each(:quiet)))))
+        AND (:products IS NULL
+             OR NOT EXISTS (SELECT 1 FROM json_each(due.payload, '$.products'))
+             OR EXISTS (SELECT 1 FROM json_each(due.payload, '$.products') AS made
+                         WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
+     UNION ALL
+     SELECT going.type, going.priority >= :background, 1
+       FROM json_each(:kinds) AS asked
+       CROSS JOIN jobs AS going INDEXED BY ix_jobs_by_type
+         ON going.type = asked.value AND going.state = 'running'
+)
+ GROUP BY type, behind
+HAVING SUM(n) > 0
 """
 
 # Quiet-hours work by type and state: what Tasks counts as held, and what keeps the device awake.
@@ -51,13 +123,35 @@ class SwitchboardReads(QueueCore):
         """Ask quiet hours again at the next claim: a saved When or range reaches the queue immediately."""
         self._quiet_seen = None
 
-    async def demand_by_type(self) -> dict[str, int]:
-        """`_DEMAND_BY_TYPE`."""
+    async def demand_by_type(
+        self, kinds: Collection[str], *, most: int, pause: Pause
+    ) -> tuple[dict[str, int], dict[str, int]]:
+        """How many rows of these kinds the workers could be running now, counted no further than
+        `most` or so: the background's apart, second. See `_DEMAND_BY_TYPE`."""
         quiet = await self._held()
+        not_ready = await self._not_ready_types()
+        waiting = [kind for kind in kinds if kind not in not_ready and not pause.holds(kind)]
         rows = await self._db.fetch_all(
-            _DEMAND_BY_TYPE, (quiet.open, json.dumps(sorted(quiet.types)))
+            _DEMAND_BY_TYPE,
+            {
+                "types": json.dumps(sorted(waiting)),
+                "kinds": json.dumps(sorted(kinds)),
+                "highest": PRIORITY_MIN,
+                "background": BACKGROUND_PRIORITY,
+                "lowest": PRIORITY_MAX,
+                "open": quiet.open,
+                "quiet": json.dumps(sorted(quiet.types)),
+                "products": json.dumps(sorted(pause.products)) if pause.products else None,
+                "full": json.dumps(sorted(full_storages())),
+                "now": self._now(),
+                "most": most,
+            },
         )
-        return {row["type"]: row["pending"] for row in rows}
+        first: dict[str, int] = {}
+        behind: dict[str, int] = {}
+        for row in rows:
+            (behind if row["behind"] else first)[row["type"]] = int(row["wanted"])
+        return first, behind
 
     async def held_by_type(
         self,

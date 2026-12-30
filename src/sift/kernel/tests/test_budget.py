@@ -4,6 +4,9 @@ nothing to do must not hold a share of the machine idle overnight."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from itertools import product
+
 import pytest
 
 from sift.kernel.budget import (
@@ -13,7 +16,6 @@ from sift.kernel.budget import (
     processor_rate,
     stepped_workers,
     tool_threads,
-    unfinished_by_type,
 )
 
 FACES = "face_scan"
@@ -108,18 +110,6 @@ def test_no_allowance_ever_exceeds_the_workers(workers: int) -> None:
     assert all(value <= workers for value in allowed.values())
 
 
-def test_a_kind_that_has_never_had_a_job_reads_as_idle_rather_than_missing() -> None:
-    """A kind never seen reads as idle: absent and zero decide opposite things."""
-    assert unfinished_by_type({FACES: 3}, EIGHT) == {FACES: 3, DESCRIBE: 0, SCAN: 0}
-
-
-def test_work_outside_the_budget_is_not_carried_into_it() -> None:
-    """Only the named kinds divide the machine: a queue of downloads shrinks nobody's share."""
-    narrowed = unfinished_by_type({"thumbnail": 900, "download": 40, FACES: 2}, EIGHT)
-
-    assert narrowed == {FACES: 2, DESCRIBE: 0, SCAN: 0}
-
-
 # --- a number an admin typed is a limit, not an entitlement: only a SHARE is redistributed
 
 
@@ -192,6 +182,162 @@ def test_work_a_person_waits_on_makes_room_and_is_never_capped() -> None:
 
     assert alone == {PROBE: 8}
     assert waiting == {PROBE: 4}
+
+
+# --- the background's rows divide what the others leave
+
+IDENTIFY = "identify_file"
+BESIDE = "semantic_describe_beside"
+FINGERPRINT = "fingerprint_file"
+COMPRESS = "compress"
+
+#: Eighteen workers, recognition at half of them and everything else at its default.
+EIGHTEEN = {
+    FACES: 9,
+    IDENTIFY: 9,
+    DESCRIBE: 9,
+    BESIDE: 9,
+    PROBE: 9,
+    THUMBNAIL: 9,
+    FINGERPRINT: 9,
+    SCAN: 4,
+    COMPRESS: 9,
+}
+MANY = 1000
+ARRIVING = {IDENTIFY: MANY, SCAN: MANY, PROBE: MANY, THUMBNAIL: MANY, FINGERPRINT: MANY}
+
+
+def _of_eighteen(
+    busy: Mapping[str, int],
+    background: Mapping[str, int],
+    entitled: Mapping[str, int] = EIGHTEEN,
+) -> dict[str, int]:
+    return divide(
+        workers=18,
+        entitlements=entitled,
+        busy=busy,
+        background=background,
+        waited_on={THUMBNAIL},
+    )
+
+
+@pytest.mark.parametrize(
+    ("busy", "identify", "others"),
+    [
+        ({IDENTIFY: MANY}, 18, {}),
+        # The thumbnails, never capped, have the four places the caps leave.
+        (ARRIVING, 4, {PROBE: 4, FINGERPRINT: 4, SCAN: 2}),
+        ({**ARRIVING, FACES: MANY}, 4, {FACES: 4, PROBE: 3, FINGERPRINT: 3, SCAN: 1}),
+        (
+            {**ARRIVING, FACES: MANY, COMPRESS: MANY},
+            3,
+            {FACES: 3, PROBE: 3, FINGERPRINT: 3, SCAN: 1, COMPRESS: 2},
+        ),
+    ],
+    ids=["alone", "an import", "with faces", "with compressing"],
+)
+def test_background_work_takes_no_room_from_better_work(
+    busy: dict[str, int], identify: int, others: dict[str, int]
+) -> None:
+    allowed = _of_eighteen(busy, {BESIDE: MANY})
+
+    assert allowed == {**_of_eighteen(busy, {}), BESIDE: 1}
+    assert allowed[IDENTIFY] == identify
+    assert {kind: allowed[kind] for kind in others} == others
+
+
+@pytest.mark.parametrize("workers", [16, 17, 18, 23, 64])
+def test_no_place_is_lost_to_rounding(workers: int) -> None:
+    shares = {PROBE: 9, FINGERPRINT: 9, IDENTIFY: 5, SCAN: 4, COMPRESS: 2}
+    allowed = divide(workers=workers, entitlements=shares, busy=dict.fromkeys(shares, MANY))
+
+    assert sum(allowed.values()) == workers
+
+
+def test_a_place_two_shares_tie_for_goes_to_the_longer_queue() -> None:
+    allowed = divide(workers=5, entitlements=EIGHT, busy={FACES: 12, DESCRIBE: 30})
+
+    assert allowed[FACES] == 2 and allowed[DESCRIBE] == 3
+
+
+def test_room_a_kind_has_no_rows_for_goes_to_one_that_has() -> None:
+    allowed = divide(workers=18, entitlements=EIGHTEEN, busy={IDENTIFY: MANY, SCAN: 1, PROBE: 3})
+
+    assert allowed[IDENTIFY] == 14
+    # A cap is not a reservation: rows that arrive before the next division find their share.
+    assert allowed[SCAN] == 4 and allowed[PROBE] == 8
+
+
+def test_background_work_has_what_better_work_leaves() -> None:
+    assert _of_eighteen({IDENTIFY: 2, SCAN: 1}, {BESIDE: MANY})[BESIDE] == 15
+    # Two background kinds divide it by their shares.
+    shared = _of_eighteen({IDENTIFY: 2, SCAN: 1}, {BESIDE: MANY, FINGERPRINT: MANY})
+    assert shared[BESIDE] + shared[FINGERPRINT] == 15
+    assert _of_eighteen({}, {BESIDE: MANY})[BESIDE] == 18
+
+
+def test_room_made_for_a_waiting_thumbnail_is_not_given_to_the_background() -> None:
+    assert _of_eighteen({THUMBNAIL: 1}, {BESIDE: MANY})[BESIDE] == 9
+
+
+def test_a_kind_with_better_and_background_rows_keeps_its_better_cap() -> None:
+    better = _of_eighteen(ARRIVING, {})
+    both = _of_eighteen(ARRIVING, {IDENTIFY: MANY, BESIDE: MANY})
+
+    assert both[IDENTIFY] == better[IDENTIFY]
+    # Its background rows ask in the background alone.
+    few = _of_eighteen({**ARRIVING, IDENTIFY: 1}, {IDENTIFY: MANY})
+    assert few[PROBE] == _of_eighteen({**ARRIVING, IDENTIFY: 1}, {})[PROBE]
+
+
+def test_a_stopped_kind_stays_stopped_and_takes_nothing_in_the_background() -> None:
+    stopped = _of_eighteen({}, {BESIDE: MANY, FINGERPRINT: MANY}, {**EIGHTEEN, BESIDE: 0})
+
+    assert stopped[BESIDE] == 0
+    assert stopped[FINGERPRINT] == 18
+
+
+def test_a_typed_limit_holds_in_the_background_and_takes_what_it_runs() -> None:
+    allowed = divide(
+        workers=18,
+        entitlements={**EIGHTEEN, FACES: 5},
+        busy={},
+        background={FACES: MANY, BESIDE: MANY},
+        fixed={FACES},
+    )
+
+    assert allowed[FACES] == 5 and allowed[BESIDE] == 13
+    one_row = divide(
+        workers=18,
+        entitlements={**EIGHTEEN, FACES: 5},
+        busy={FACES: 1, IDENTIFY: MANY},
+        fixed={FACES},
+    )
+    assert one_row[FACES] == 5 and one_row[IDENTIFY] == 17
+
+
+def test_better_work_never_has_less_than_a_plain_share_of_every_kind_waiting() -> None:
+    """The floor: a kind's part of its share against every kind with a row, rounded down, whatever
+    the rows and their urgency."""
+    kinds = (IDENTIFY, PROBE, THUMBNAIL, SCAN, FACES)
+    for workers, share, rows in product((1, 5, 18), (1, 4, 9), product((0, 1, 7, MANY), repeat=5)):
+        entitled = {kind: EIGHTEEN[kind] for kind in kinds} | {IDENTIFY: share, FACES: 3}
+        busy = dict(zip(kinds, rows, strict=True))
+        allowed = divide(
+            workers=workers,
+            entitlements=entitled,
+            busy=busy,
+            background={BESIDE: MANY},
+            fixed={FACES},
+            waited_on={THUMBNAIL},
+        )
+        left = max(1, workers - (min(3, workers) if busy[FACES] else 0))
+        for kind in (IDENTIFY, PROBE, SCAN):
+            against = sum(
+                entitled[one] for one in kinds if one != FACES and (busy[one] or one == kind)
+            )
+            assert allowed[kind] >= max(1, left * entitled[kind] // against), (workers, busy)
+        assert allowed[FACES] == min(3, workers)
 
 
 # --- the step back: a share of the device

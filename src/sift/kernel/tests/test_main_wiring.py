@@ -31,6 +31,7 @@ from sift.kernel.db_damage import DamageWatch
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import BACKGROUND_PRIORITY, worker_pool
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices import (
     auth,
@@ -1345,9 +1346,14 @@ class _PoolQueue:
         # No work waiting for a later moment.
         return await self.unfinished_by_type()
 
-    async def demand_by_type(self) -> dict[str, int]:
-        # No quiet-hours work.
-        return await self.unfinished_by_type()
+    async def holds(self) -> Pause:
+        return Pause()
+
+    async def demand_by_type(
+        self, _kinds: object, *, most: int, pause: Pause
+    ) -> tuple[dict[str, int], dict[str, int]]:
+        # No background work.
+        return await self.unfinished_by_type(), {}
 
 
 def _capture_pool_config(
@@ -1476,6 +1482,34 @@ async def test_the_read_makes_room_for_the_thumbnails_it_hands_out(
     )
     assert hashing["initial_limits"][media_jobs.FINGERPRINT_FILE] == workers
     assert both["initial_limits"][media_jobs.FINGERPRINT_FILE] == workers // 2
+
+
+async def test_the_pool_divides_on_what_the_queue_can_run_and_whose_rows_are_background(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The pause and the running count reach the queue's read, and background rows leave the
+    better work its room."""
+    asked: list[tuple[set[str], int, Pause]] = []
+    paused = Pause(types=frozenset({media_jobs.PROBE}))
+
+    class _Mixed(_PoolQueue):
+        async def holds(self) -> Pause:
+            return paused
+
+        async def demand_by_type(
+            self, kinds: Any, *, most: int, pause: Pause
+        ) -> tuple[dict[str, int], dict[str, int]]:
+            asked.append((set(kinds), most, pause))
+            return {importing.IDENTIFY_FILE: 99}, {semantic.SEMANTIC_DESCRIBE_BESIDE: 99}
+
+    caught, _ = await _pool_config(monkeypatch, _Hub(), queue=_Mixed())
+
+    workers = caught["initial_concurrency"]
+    assert caught["initial_limits"][importing.IDENTIFY_FILE] == workers
+    assert caught["initial_limits"][semantic.SEMANTIC_DESCRIBE_BESIDE] == 1
+    [(kinds, most, pause)] = asked
+    assert {importing.IDENTIFY_FILE, media_jobs.THUMBNAIL} < kinds
+    assert (most, pause) == (workers, paused)
 
 
 async def test_the_read_pool_size_follows_the_worker_count(
