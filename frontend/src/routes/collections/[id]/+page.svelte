@@ -34,7 +34,6 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { CollectionTags } from './chips.svelte';
 	import EmptyCollection from './EmptyCollection.svelte';
-	import PhoneFiles from './PhoneFiles.svelte';
 	import RemoveFiles from './RemoveFiles.svelte';
 	import { clearWallSays, emptyWallSays } from '$lib/components/shell/wall-words';
 	import { dropTarget } from '$lib/components/common/drag-assign.svelte';
@@ -498,27 +497,7 @@
 {:else}
 	<TabHold tab={shown} wallOf={wallOfTab}>
 		{#snippet surface(tab, arrived)}
-			{#if tab === 'files' && phoneWidth.yes}
-				<PhoneFiles
-					{id}
-					{collection}
-					{crumbs}
-					{identity}
-					tabs={tabStrip}
-					tools={fileTools}
-					empty={searched
-						? emptyWallSays('files', fileWords.asked, filtered, '')
-						: narrowed
-							? 'No file here matches everything you picked'
-							: 'Nothing in here yet'}
-					oncount={(total) => {
-						counted = { for: id, total };
-						arrived();
-					}}
-					oncover={(one) => void makeCover(one)}
-					onremove={askToRemoveFiles}
-				/>
-			{:else if tab === 'files'}
+			{#if tab === 'files'}
 				<!-- The whole tab takes a drop: the target is the collection, and a strip to aim at would
 				     be a second, smaller place to miss. -->
 				<div
@@ -603,6 +582,9 @@
 		<Empty scope="page" icon="box" title={emptyWallSays('files', fileWords.asked, filtered, '')}>
 			{clearWallSays(fileWords.asked, filtered)} to see the whole Collection.
 		</Empty>
+	{:else if phoneWidth.yes && !narrowed}
+		<!-- A finger drags no file here. -->
+		<Empty scope="page" icon="box">Nothing in here yet</Empty>
 	{:else}
 		<EmptyCollection {narrowed} />
 	{/if}

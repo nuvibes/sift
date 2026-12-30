@@ -187,6 +187,7 @@ describe('a Collection on a phone', () => {
 		server.files = [];
 		await open();
 		expect(host.textContent).toContain('Nothing in here yet');
+		expect(host.textContent, 'a finger drags no file here').not.toContain('Drag files');
 		unmount(drawn);
 		host.remove();
 		at.url = new URL('http://localhost/collections/c1?people=Ada');
