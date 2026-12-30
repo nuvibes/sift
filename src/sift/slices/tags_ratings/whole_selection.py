@@ -63,16 +63,16 @@ def register_actions(
         return list(dict.fromkeys(landed))
 
     async def rate(press: Press) -> Sequence[str]:
-        await user_state.set_rating_many(press.files, press.viewer.id, press.asked["rating"])
-        return press.files
+        rating = press.asked["rating"]
+        return await user_state.set_rating_many(press.files, press.viewer.id, rating)
 
     async def favorite(press: Press) -> Sequence[str]:
-        await user_state.set_favorite_many(press.files, press.viewer.id, press.asked["favorite"])
-        return press.files
+        wanted = press.asked["favorite"]
+        return await user_state.set_favorite_many(press.files, press.viewer.id, wanted)
 
     async def pin(press: Press) -> Sequence[str]:
-        await user_state.set_pinned_many(press.files, press.viewer.id, press.asked["pinned"])
-        return press.files
+        pinned = press.asked["pinned"]
+        return await user_state.set_pinned_many(press.files, press.viewer.id, pinned)
 
     actions.register(
         Action(

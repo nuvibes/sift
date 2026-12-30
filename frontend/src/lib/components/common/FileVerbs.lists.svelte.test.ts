@@ -234,9 +234,10 @@ describe('taking the files back off a list', () => {
 		});
 	}
 
-	it('names the file as a link, and not one of several it cannot tell apart', async () => {
+	it('names the file as a link, and the one of several the server names', async () => {
 		vi.spyOn(tags, 'assign')
 			.mockResolvedValueOnce(WROTE)
+			.mockResolvedValueOnce({ ...WROTE, only: { id: 'f-heron', name: 'f-heron.mp4' } })
 			.mockResolvedValueOnce({ ...WROTE, skipped: 1, reason: 'It is not tagged.' });
 		await list('tag').unpick?.([ONE], CHOICE);
 		expect(vi.mocked(toasts.show).mock.calls[0][0]).toContainEqual({
@@ -246,7 +247,11 @@ describe('taking the files back off a list', () => {
 		});
 
 		await list('tag').unpick?.([ONE, 'f-heron'], CHOICE);
-		expect(said()[1]).toBe('The file is no longer tagged Marram');
+		expect(said()[1]).toBe('f-heron.mp4 is no longer tagged Marram');
+
+		// Of two sent, one was tagged: an answer that names none is still counted as it was.
+		await list('tag').unpick?.([ONE, 'f-heron'], CHOICE);
+		expect(said()[2]).toBe('One file is no longer tagged Marram');
 	});
 
 	it('counts several files in the sentence', async () => {

@@ -1,6 +1,8 @@
 /** "RUN TASK" ON A FILE OR A SELECTION: the Importing pane's own presses, filtered to what was
  * picked. */
 import { ApiError, api } from '$lib/api/client';
+import { filesSaid } from '$lib/entity/entity-counts';
+import { MOST_SELECTED } from '$lib/grid/grid.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import type { components } from '$lib/api/schema';
 
@@ -35,8 +37,12 @@ export function loadRunNowGroups(): void {
 }
 
 /** Run one pass now (or a stage's every pass) for these files, say what happened, and answer
- * whether it started. */
+ * whether it started. One request, so one message: a range picked by hand can be longer. */
 export async function runNow(ids: string[], run: string): Promise<boolean> {
+	if (ids.length > MOST_SELECTED) {
+		toasts.show(`Select ${filesSaid(MOST_SELECTED)} or fewer to run a task on them`);
+		return false;
+	}
 	try {
 		const started = await api.post<RunNowStarted>('/assets/run', {
 			body: { run, asset_ids: ids }

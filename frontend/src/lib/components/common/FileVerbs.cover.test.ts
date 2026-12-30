@@ -508,18 +508,17 @@ describe('the song lookup and the tasks', () => {
 		expect(selection.count).toBe(0);
 	});
 
-	it('runs it over more files than one request names, five hundred at a time', async () => {
-		writes['/assets/run'] = { said: 'Creating thumbnails' };
-		const many = Array.from({ length: 700 }, (_, at) => `f${at}`);
-		await press('run-now:pictures:thumbs', many);
-		expect(sent('/assets/run')).toEqual([
-			{ run: 'thumbs', asset_ids: many.slice(0, 500) },
-			{ run: 'thumbs', asset_ids: many.slice(500) }
-		]);
+	it('runs it over a thousand files with one message, and says the most for more', async () => {
+		writes['/assets/run'] = { said: 'Creating thumbnails for 1,000 files' };
+		const many = Array.from({ length: 1001 }, (_, at) => `f${at}`);
+		await press('run-now:pictures:thumbs', many.slice(1));
+		expect(sent('/assets/run')).toEqual([{ run: 'thumbs', asset_ids: many.slice(1) }]);
+		expect(said()).toEqual(['Creating thumbnails for 1,000 files']);
 
-		writes['/assets/run'] = new Error('down');
 		await press('run-now:pictures:thumbs', many);
-		expect(sent('/assets/run')).toHaveLength(3);
+		expect(sent('/assets/run')).toHaveLength(1);
+		expect(said()[1]).toBe('Select 1,000 files or fewer to run a task on them');
+		expect(selection.count).toBe(1001);
 	});
 });
 

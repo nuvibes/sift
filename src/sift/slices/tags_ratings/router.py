@@ -713,7 +713,7 @@ async def assign_tags(
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
     done = BulkWriteDone.after(actionable, changed)
-    return await naming_the_one(database, done, landed if body.add else ())
+    return await naming_the_one(database, done, landed)
 
 
 @router.put("/assets/{asset_id}/rating", dependencies=[Depends(csrf_protect)])
@@ -779,9 +779,9 @@ async def set_rating_many(
     changed = (
         await user_state.set_rating_many(actionable.allowed, viewer.id, body.rating)
         if actionable.allowed
-        else 0
+        else []
     )
-    return BulkWriteStarted.after(actionable, changed)
+    return BulkWriteStarted.after(actionable, len(changed))
 
 
 @router.put("/assets/{asset_id}/pin", dependencies=[Depends(csrf_protect)])
@@ -821,9 +821,9 @@ async def set_asset_pinned_many(
     changed = (
         await user_state.set_pinned_many(actionable.allowed, viewer.id, body.pinned)
         if actionable.allowed
-        else 0
+        else []
     )
-    return BulkWriteStarted.after(actionable, changed)
+    return BulkWriteStarted.after(actionable, len(changed))
 
 
 @router.put("/assets/{asset_id}/favorite", dependencies=[Depends(csrf_protect)])
@@ -863,6 +863,6 @@ async def set_favorite_many(
     changed = (
         await user_state.set_favorite_many(actionable.allowed, viewer.id, body.favorite)
         if actionable.allowed
-        else 0
+        else []
     )
-    return BulkWriteStarted.after(actionable, changed)
+    return BulkWriteStarted.after(actionable, len(changed))

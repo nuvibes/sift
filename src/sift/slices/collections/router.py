@@ -653,7 +653,9 @@ async def edit_items(
             changed = (
                 await service.add(collection_id, wanted, actor=Actor.user(viewer.id), landed=landed)
                 if body.action == "add"
-                else await service.remove(collection_id, wanted, actor=Actor.user(viewer.id))
+                else await service.remove(
+                    collection_id, wanted, actor=Actor.user(viewer.id), gone=landed
+                )
             )
             # Rewritten now, as one call.
             await reindexer.touched_many(wanted)

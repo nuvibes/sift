@@ -718,7 +718,7 @@ async def edit_photo_set_items(
     landed: list[str] = []
     if wanted:
         changed = (
-            await service.remove(photo_set_id, wanted, actor=Actor.user(viewer.id))
+            await service.remove(photo_set_id, wanted, actor=Actor.user(viewer.id), gone=landed)
             if remove
             else await service.add(photo_set_id, wanted, actor=Actor.user(viewer.id), landed=landed)
         )

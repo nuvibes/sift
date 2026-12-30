@@ -221,7 +221,7 @@ def test_removing_an_item_leaves_the_rest(client: TestClient, library: Library) 
         "reason_many": None,
         "vault_locked": False,
         "job_id": None,
-        "only": None,
+        "only": {"id": library.second, "name": "second.mp4"},
     }
     assert item_ids(client, collection_id) == [library.third, library.first]
 

@@ -177,7 +177,7 @@ async def test_a_selection_is_hearted_once_per_file_however_often_it_was_named(
         [world.solo, world.twin, world.solo], actors.admin.id, True
     )
 
-    assert moved == 2, "the repeated id was written twice"
+    assert sorted(moved) == sorted([world.solo, world.twin]), "the repeated id was written twice"
     assert (await state.state_of(world.solo, actors.admin.id)).favorite is True
     assert (await state.state_of(world.twin, actors.admin.id)).favorite is True
     assert {opinion.asset_id for _, opinion in opinions} == {world.solo, world.twin}
@@ -185,7 +185,7 @@ async def test_a_selection_is_hearted_once_per_file_however_often_it_was_named(
     assert all(opinion.favorite for _, opinion in opinions)
 
     off = await state.set_favorite_many([world.solo, world.twin], actors.admin.id, False)
-    assert off == 2
+    assert len(off) == 2
     assert (await state.state_of(world.twin, actors.admin.id)).favorite is False
 
 
@@ -199,13 +199,18 @@ async def test_a_selection_is_pinned_and_unpinned_without_touching_the_hearts(
     await state.set_favorite_many([world.solo], actors.admin.id, True)
     opinions.clear()
 
-    assert await state.set_pinned_many([world.solo, world.twin], actors.admin.id, True) == 2
+    assert len(await state.set_pinned_many([world.solo, world.twin], actors.admin.id, True)) == 2
 
     both = await state.state_of(world.solo, actors.admin.id)
     assert (both.pinned, both.favorite) == (True, True)
     assert all(opinion.pinned for _, opinion in opinions)
 
-    assert await state.set_pinned_many([world.solo], actors.admin.id, False) == 1
+    pair = [world.solo, world.twin]
+    assert await state.set_pinned_many([world.solo], actors.admin.id, False) == [world.solo]
+    # One of the two is pinned already, and a file nobody pinned is not unpinned.
+    assert await state.set_pinned_many(pair, actors.admin.id, True) == [world.solo]
+    assert await state.set_favorite_many([world.twin], actors.admin.id, False) == []
+    assert await state.set_pinned_many([world.solo], actors.admin.id, False) == [world.solo]
     assert (await state.state_of(world.solo, actors.admin.id)).pinned is False
 
 
@@ -215,11 +220,12 @@ async def test_one_rating_goes_across_a_selection_and_can_be_cleared_across_it(
 ) -> None:
     """Three stars over a selection is one choice with one answer, not a nudge each, and
     clearing it is the same choice said with None, which has to reach every row the stars did."""
-    assert await state.set_rating_many([world.solo, world.twin], actors.admin.id, 6) == 2
+    assert len(await state.set_rating_many([world.solo, world.twin], actors.admin.id, 6)) == 2
+    assert await state.set_rating_many([world.solo, world.twin], actors.admin.id, 6) == []
     assert (await state.state_of(world.solo, actors.admin.id)).rating == 6
     assert {opinion.rating for _, opinion in opinions} == {6}
 
-    assert await state.set_rating_many([world.solo, world.twin], actors.admin.id, None) == 2
+    assert len(await state.set_rating_many([world.solo, world.twin], actors.admin.id, None)) == 2
     assert (await state.state_of(world.twin, actors.admin.id)).rating is None
 
 
@@ -245,9 +251,9 @@ async def test_a_selection_of_nothing_writes_nothing_and_is_not_news(
     """A transaction and a turn of the write lock bought to do nothing is the shape the bulk form
     exists to stop, so the empty selection has to stop before the statement rather than rely on
     `json_each` over an empty array being harmless."""
-    assert await state.set_favorite_many([], actors.admin.id, True) == 0
-    assert await state.set_pinned_many([], actors.admin.id, True) == 0
-    assert await state.set_rating_many([], actors.admin.id, 5) == 0
+    assert await state.set_favorite_many([], actors.admin.id, True) == []
+    assert await state.set_pinned_many([], actors.admin.id, True) == []
+    assert await state.set_rating_many([], actors.admin.id, 5) == []
 
     assert opinions == [], "an empty selection was announced to somebody"
     assert not await temp_db.fetch_all("SELECT 1 AS there FROM asset_user_state")

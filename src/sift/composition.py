@@ -311,9 +311,10 @@ class LibraryDropFiling:
         if name is None:
             return 0
         # The record names the user whose drop this was, not the job.
-        return await self._people.file_under_sites(
+        filed = await self._people.file_under_sites(
             list(asset_ids), [name], actor=Actor.user(for_user)
         )
+        return len(filed)
 
     async def _favorite(self, asset_ids: Sequence[str], for_user: str) -> int:
         # An opinion, so the user is carried this far; `target_id` names nothing here.

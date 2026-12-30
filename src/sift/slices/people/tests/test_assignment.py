@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -572,8 +573,6 @@ def test_filing_a_selection_under_a_site_moves_no_file(
 
     assert answer.status_code == 200, answer.text
     assert (answer.json()["changed"], answer.json()["only"]) == (2, None)
-    one = _file_under(client, [library.shared], [site]).json()
-    assert one["only"] == {"id": library.shared, "name": "shared.mp4"}
     assert library.path_of("shared").read_bytes() == before
     assert read(db_path(client), "SELECT * FROM asset_locations ORDER BY id") == locations
 
@@ -665,6 +664,30 @@ def test_the_count_is_files_rather_than_pairs(client: TestClient, library: Libra
     assert answer.json()["changed"] == 2
 
 
+def test_a_site_press_counts_and_names_only_what_it_changed(
+    client: TestClient, library: Library
+) -> None:
+    """A file on the Site already is not filed again, and one never on it is not taken off."""
+    sign_in(client)
+    site = _site_id(client, "Northlight")
+    both = [library.shared, library.private]
+    _file_under(client, [library.shared], [site])
+
+    filed = _file_under(client, both, [site]).json()
+    assert (filed["changed"], filed["skipped"], filed["only"]["id"]) == (1, 0, library.private)
+    again = _file_under(client, both, [site]).json()
+    assert (again["changed"], again["only"]) == (0, None)
+
+    def off(asset_ids: list[str]) -> dict[str, Any]:
+        body = {"asset_ids": asset_ids, "site_ids": [site], "add": False}
+        answer: dict[str, Any] = client.post("/api/assets/sites", json=body).json()
+        return answer
+
+    off([library.shared])
+    taken = off(both)
+    assert (taken["changed"], taken["only"]["id"]) == (1, library.private)
+
+
 async def _maker_of_site(database: Database, name: str) -> tuple[str, str | None, str | None]:
     row = await database.fetch_one(
         "SELECT created_by_kind, created_by_via, created_by_user_id FROM sites WHERE name = ?",
@@ -701,12 +724,12 @@ async def test_filing_nothing_under_nothing_opens_no_write(
     """
     service = PeopleService(temp_db, access)
 
-    assert await service.file_under_sites([], ["Northlight"], actor=Actor.sift("folder")) == 0
+    assert await service.file_under_sites([], ["Northlight"], actor=Actor.sift("folder")) == []
     assert (
         await service.file_under_sites(
             ["01HX0000000000000000000001"], [], actor=Actor.sift("folder")
         )
-        == 0
+        == []
     )
 
     # The other half of the pair, and the same guard for the same reason: the picker's tick can be
@@ -716,13 +739,13 @@ async def test_filing_nothing_under_nothing_opens_no_write(
         await service.unfile_from_sites(
             [], ["01HX0000000000000000000002"], actor=Actor.sift("folder")
         )
-        == 0
+        == []
     )
     assert (
         await service.unfile_from_sites(
             ["01HX0000000000000000000001"], [], actor=Actor.sift("folder")
         )
-        == 0
+        == []
     )
 
 
@@ -736,4 +759,4 @@ async def test_taking_a_file_off_a_site_that_is_gone_writes_nothing(
         ["01HX0000000000000000000001"], [gone], actor=Actor.sift("folder")
     )
     events = await temp_db.fetch_all("SELECT 1 FROM workbench_decisions")
-    assert (taken, len(events)) == (1, 0)
+    assert (taken, len(events)) == ([], 0)

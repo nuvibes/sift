@@ -94,18 +94,13 @@ def register_actions(
         }
         if not named:
             raise JobFailedPermanently(SITE_GONE)
-        landed: list[str] = []
         actor = Actor.user(press.viewer.id)
         acts = press.carried.setdefault("acts", {})
         if press.asked["add"]:
-            await service.file_under_sites(
-                press.files, list(named.values()), actor=actor, landed=landed, acts=acts
+            return await service.file_under_sites(
+                press.files, list(named.values()), actor=actor, acts=acts
             )
-        else:
-            await service.unfile_from_sites(
-                press.files, list(named), actor=actor, landed=landed, acts=acts
-            )
-        return list(dict.fromkeys(landed))
+        return await service.unfile_from_sites(press.files, list(named), actor=actor, acts=acts)
 
     for name, carry_out, words in ((PEOPLE, people, _people_words), (SITES, sites, _site_words)):
         actions.register(

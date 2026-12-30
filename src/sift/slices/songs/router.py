@@ -744,4 +744,4 @@ async def edit_song_files(
     if changed:
         await reindexer.touched_many(changed)
     done = BulkWriteDone.after(actionable, len(changed))
-    return await naming_the_one(database, done, () if remove else changed)
+    return await naming_the_one(database, done, changed)

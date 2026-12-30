@@ -196,6 +196,7 @@ describe('what a verb says when it lands', () => {
 	});
 
 	it('counts the files and names the Site', async () => {
+		store.people.filedUnder.mockResolvedValue({ ...done, changed: 2 });
 		const { actions } = around([file('a'), file('b')]);
 		await actions.site(['a', 'b'], [{ id: 's1', name: 'Discord' }]);
 		expect(lastToast()).toEqual({
@@ -206,6 +207,7 @@ describe('what a verb says when it lands', () => {
 	});
 
 	it('names a person bare, with no word in front of the name', async () => {
+		store.people.assign.mockResolvedValue({ ...done, changed: 4, faces: 0, decision_ids: [] });
 		const { actions } = around([file('a'), file('b'), file('c'), file('d')]);
 		await actions.assign(['a', 'b', 'c', 'd'], [{ id: 'p1', name: 'Ada' }]);
 		expect(lastToast()).toEqual({
@@ -226,6 +228,7 @@ describe('what a verb says when it lands', () => {
 	});
 
 	it('says files went INTO a collection, which is a place rather than a label', async () => {
+		store.collections.add.mockResolvedValue({ ...done, changed: 3 });
 		const { actions } = around([file('a'), file('b'), file('c')]);
 		await actions.collect(['a', 'b', 'c'], [{ id: 'c1', name: 'Best of' }]);
 		expect(lastToast()).toEqual({
@@ -236,6 +239,8 @@ describe('what a verb says when it lands', () => {
 	});
 
 	it('names and links each destination when several were picked', async () => {
+		// Each Photo Set took all three: a file on both is still one file.
+		store.photoSets.add.mockResolvedValue({ ...done, changed: 3 });
 		const { actions } = around([file('a'), file('b'), file('c')]);
 
 		await actions.photoSet(
@@ -297,6 +302,42 @@ describe('what a verb says when it lands', () => {
 			await actions[verb](['a', 'b'], [{ id: 'x1', name: 'Beach' }]);
 
 			expect(said.mock.calls[0][0][0]).toEqual(thing('asset', 'b', 'b.mp4'));
+		}
+	);
+
+	it.each([
+		['tag', 'Already tagged Beach'],
+		['assign', 'Already on Beach'],
+		['site', 'Already filed under the Site Beach'],
+		['collect', 'Already in the Collection Beach'],
+		['photoSet', 'Already in the Photo Set Beach'],
+		['song', 'Already on the song Beach']
+	] as const)(
+		'says what was there already, by the count the server changed (%s)',
+		async (verb, all) => {
+			const stores = [store.tags.assign, store.people.assign, store.people.filedUnder];
+			const more = [store.collections.add, store.photoSets.add, store.songs.add];
+			const answers = (answer: typeof done & { only?: { id: string; name: string } }) => {
+				for (const one of stores) one.mockResolvedValue(answer);
+				for (const one of more) one.mockResolvedValue(answer);
+			};
+			const { actions } = around(['a', 'b', 'c'].map((id) => file(id)));
+			const beach = [{ id: 'x1', name: 'Beach' }];
+
+			// Of three files picked, the server changed one, then two, then none, then could reach none.
+			answers({ ...done, changed: 1, only: { id: 'b', name: 'b.mp4' } });
+			await actions[verb](['a', 'b', 'c'], beach);
+			expect(said.mock.calls[0][0][0]).toEqual(thing('asset', 'b', 'b.mp4'));
+			answers({ ...done, changed: 2 });
+			await actions[verb](['a', 'b', 'c'], beach);
+			expect(wordsOf(said.mock.calls[1][0])).toMatch(/^2 files were /);
+			answers(done);
+			await actions[verb](['a', 'b', 'c'], beach);
+			expect(wordsOf(said.mock.calls[2][0])).toBe(all);
+			answers({ ...done, skipped: 3 });
+			await actions[verb](['a', 'b', 'c'], beach);
+			expect(said).toHaveBeenCalledTimes(4);
+			expect(wordsOf(said.mock.calls[3][0])).toMatch(/couldn't be included/);
 		}
 	);
 
@@ -413,6 +454,34 @@ describe('a rating set from the bar', () => {
 		// The third file was never named. A bulk action that reaches something outside the selection
 		// is worse than one that misses part of it: nothing on screen said it was included.
 		expect(mocked.put).not.toHaveBeenCalled();
+	});
+
+	it('counts the files the server changed, and names the one that was not so', async () => {
+		const { actions } = around([file('a', { favorite: true, rating: 4 }), file('b'), file('c')]);
+		const three = ['a', 'b', 'c'];
+
+		mocked.post.mockResolvedValue({ ...done, changed: 2 });
+		await actions.rate(three, 4);
+		expect(lastToast().message).toMatch(/2 files$/);
+
+		mocked.post.mockResolvedValue({ ...done, changed: 1 });
+		await actions.favorite(['a', 'b']);
+		expect(said.mock.calls[1][0]).toEqual(['Favorited ', thing('asset', 'b', 'b.mp4')]);
+
+		// Every one was so already: the tiles show it, as they do for a single file.
+		mocked.post.mockResolvedValue(done);
+		await actions.rate(three, 4);
+		expect(said).toHaveBeenCalledTimes(2);
+	});
+
+	it('names the one file a move took, where the others are named as left', async () => {
+		const left = [{ asset_id: 'a', name: 'a.mp4' }];
+		mocked.post.mockResolvedValue({ ...done, changed: 1, skipped: 1, queued: 0, left });
+		const { actions } = around([file('a'), file('b')]);
+
+		await actions.move(['a', 'b'], 'fo1', null, 'Holiday');
+
+		expect(said.mock.calls[0][0]).toContainEqual(thing('asset', 'b', 'b.mp4'));
 	});
 
 	it('says one star in the singular', async () => {

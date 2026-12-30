@@ -156,7 +156,7 @@ def test_a_file_put_on_a_song_by_hand_moves_from_its_other_song_and_comes_off_ag
     off = client.post(
         f"/api/songs/{blue}/files", params={"remove": "true"}, json={"asset_ids": [clips.second]}
     )
-    assert (off.json()["changed"], off.json()["only"]) == (1, None)
+    assert (off.json()["changed"], off.json()["only"]["name"]) == (1, "second.mp4")
     assert field_of(client, clips.second) is None
     lines = _history(client, blue)
     assert "You named the song Blue on second.mp4" in lines

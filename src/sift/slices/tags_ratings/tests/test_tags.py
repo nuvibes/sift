@@ -382,7 +382,7 @@ def test_a_tag_can_be_taken_off_again(client: TestClient, library: Library) -> N
         "reason_many": None,
         "vault_locked": False,
         "job_id": None,
-        "only": None,
+        "only": {"id": library.shared, "name": "shared.mp4"},
     }
 
     assert read(db_path(client), "SELECT * FROM asset_tags") == []

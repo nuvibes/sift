@@ -144,7 +144,7 @@ async def files_left(
 class FilesAdded(BulkWriteDone):
     """The reply of a press that puts files on or in one thing, or takes them off."""
 
-    #: The one file the press added, so a screen names it; None where it added none or several.
+    #: The one file the press added or took off, so a screen names it; None for none or several.
     only: FileNamed | None = None
 
 

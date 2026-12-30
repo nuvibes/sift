@@ -82,18 +82,19 @@ async def test_files_under_a_site_are_a_write_per_page_and_resume(
 
     writes.fail_at = 0
     writes.opened = 0
-    assert await service.file_under_sites(files, ["Elmfield"], actor=actor) == FILES
+    # The page written before the failure is on the Site already.
+    assert await service.file_under_sites(files, ["Elmfield"], actor=actor) == files[PAGE:]
     assert writes.opened == pages(FILES, PAGE)
     assert await count_of(temp_db, _FILED, ("Elmfield",)) == FILES
 
     row = await temp_db.fetch_one("SELECT id FROM sites WHERE name = ?", ("Elmfield",))
     assert row is not None
     writes.opened = 0
-    assert await service.unfile_from_sites(files, [str(row["id"])], actor=actor) == FILES
+    assert await service.unfile_from_sites(files, [str(row["id"])], actor=actor) == files
     assert writes.opened == pages(FILES, PAGE)
     assert await count_of(temp_db, _FILED, ("Elmfield",)) == 0
-    # The whole filing on its second press is one act naming every file; the unfiling one too.
-    assert await count_of(temp_db, _NAMED, ("filed",)) == PAGE + FILES
+    # A press is one act naming the files it changed, the filing and the unfiling alike.
+    assert await count_of(temp_db, _NAMED, ("filed",)) == FILES
     assert await count_of(temp_db, _ACTS, ("filed",)) == 2
     assert await count_of(temp_db, _NAMED, ("unlinked",)) == FILES
     assert await count_of(temp_db, _ACTS, ("unlinked",)) == 1

@@ -433,34 +433,35 @@ class UserStateStore:
 
     async def set_favorite_many(
         self, asset_ids: Sequence[str], user_id: str, favorite: bool
-    ) -> int:
-        """Heart or unheart a selection in one statement; the ids must already be access-checked."""
-        written = await self._write_many(
+    ) -> list[str]:
+        """Heart or unheart a selection in one statement; the ids must already be access-checked.
+        Answers the files it changed."""
+        return await self._write_many(
             _SET_FAVORITE_MANY,
             asset_ids,
             user_id,
             {"favorite": int(favorite)},
             records=OpinionKind.FAVORITE,
         )
-        return len(written)
 
-    async def set_pinned_many(self, asset_ids: Sequence[str], user_id: str, pinned: bool) -> int:
-        """Pin a whole selection, or take the pins off. Answers how many rows moved."""
-        written = await self._write_many(
+    async def set_pinned_many(
+        self, asset_ids: Sequence[str], user_id: str, pinned: bool
+    ) -> list[str]:
+        """Pin a whole selection, or take the pins off. Answers the files it changed."""
+        return await self._write_many(
             _SET_PINNED_MANY, asset_ids, user_id, {"pinned": int(pinned)}, records=OpinionKind.PIN
         )
-        return len(written)
 
     async def set_rating_many(
         self, asset_ids: Sequence[str], user_id: str, rating: int | None
-    ) -> int:
-        """Set one rating across a selection, or clear it with None; zero is refused."""
+    ) -> list[str]:
+        """Set one rating across a selection, or clear it with None; zero is refused. Answers the
+        files it changed."""
         if rating is not None and not MIN_RATING <= rating <= MAX_RATING:
             raise ValueError(f"a rating is {MIN_RATING} to {MAX_RATING}, or None to clear it")
-        written = await self._write_many(
+        return await self._write_many(
             _SET_RATING_MANY, asset_ids, user_id, {"rating": rating}, records=OpinionKind.RATING
         )
-        return len(written)
 
     async def record_view(
         self,
@@ -598,8 +599,9 @@ class UserStateStore:
         value: Mapping[str, object],
         *,
         records: OpinionKind,
-    ) -> list[AssetUserState]:
-        """`_write_state` over a de-duplicated list in one statement, one opinion per row."""
+    ) -> list[str]:
+        """`_write_state` over a de-duplicated list in one statement, one opinion per row. The files
+        whose value is another one now."""
         wanted = list(dict.fromkeys(asset_ids))
         for asset_id in wanted:
             _check_ids(asset_id, user_id)
@@ -623,15 +625,22 @@ class UserStateStore:
             rows = list(await connection.execute_fetchall(sql, params))
             written = [state_from_row(row) for row in rows]
             at = self._now()
+            moved: list[str] = []
             for row in rows:
+                asset_id = str(row["asset_id"])
+                before = _opinion_value(was.get(asset_id), records)
+                after = _opinion_value(row, records)
+                # No row yet is no heart, no pin and no stars.
+                if (before or 0) != (after or 0):
+                    moved.append(asset_id)
                 await record_opinion(
                     connection,
                     user_id=user_id,
                     subject_kind=SUBJECT_ASSET,
-                    subject_id=str(row["asset_id"]),
+                    subject_id=asset_id,
                     kind=records,
-                    before=_opinion_value(was.get(str(row["asset_id"])), records),
-                    after=_opinion_value(row, records),
+                    before=before,
+                    after=after,
                     at=at,
                 )
             for state in written:
@@ -646,7 +655,7 @@ class UserStateStore:
                         o_count=state.o_count,
                     ),
                 )
-        return written
+        return moved
 
 
 def _check_ids(asset_id: str, user_id: str) -> None:

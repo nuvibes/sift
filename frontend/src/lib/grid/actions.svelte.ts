@@ -300,46 +300,54 @@ export const deletes = new DeleteFollower();
 
 type LandedKind = 'tag' | 'collection' | 'person' | 'site' | 'photo_set' | 'song';
 
-/** A table of WORDING per kind; `lead` follows "was" and stops before the name, a link. */
+/** A table of WORDING per kind; `lead` follows "was" and stops before the name, a link, and
+ * `already` is a press that found every file there. */
 const LANDED: Record<
 	LandedKind,
 	{
 		wall: string;
 		lead: string;
 		many: string;
+		already: string;
 	}
 > = {
 	tag: {
 		wall: '/tags',
 		lead: 'tagged',
-		many: 'tagged with'
+		many: 'tagged with',
+		already: 'Already tagged'
 	},
 	collection: {
 		wall: '/collections',
 		lead: 'added to the Collection',
-		many: 'added to the Collections'
+		many: 'added to the Collections',
+		already: 'Already in the Collection'
 	},
 	person: {
 		wall: '/people',
 		// A person is named bare.
 		lead: 'added to',
-		many: 'added to'
+		many: 'added to',
+		already: 'Already on'
 	},
 	site: {
 		wall: '/sites',
 		lead: 'added to the Site',
-		many: 'added to the Sites'
+		many: 'added to the Sites',
+		already: 'Already filed under the Site'
 	},
 	photo_set: {
 		wall: '/photo-sets',
 		lead: 'added to the Photo Set',
-		many: 'added to the Photo Sets'
+		many: 'added to the Photo Sets',
+		already: 'Already in the Photo Set'
 	},
 	/* One song a file: the sentence says where it is now. */
 	song: {
 		wall: '/songs',
 		lead: 'added to the song',
-		many: 'added to the song'
+		many: 'added to the song',
+		already: 'Already on the song'
 	}
 };
 
@@ -417,7 +425,12 @@ export class AssetActions<Item extends Actionable> {
 		}
 		// Ordered by this, so re-read.
 		this.#around.refresh?.();
-		this.#done(ids, pinned ? 'Pinned' : 'Unpinned');
+		this.#done(
+			done.changed,
+			before,
+			(one) => !!one.pinned !== pinned,
+			pinned ? 'Pinned' : 'Unpinned'
+		);
 		this.#selection.clear();
 	}
 
@@ -456,15 +469,30 @@ export class AssetActions<Item extends Actionable> {
 		}
 		if (!this.#around.setState) this.#around.refresh?.();
 		// Said only for more than one file.
-		this.#done(ids, wanted ? 'Favorited' : 'Unfavorited');
+		this.#done(
+			done.changed,
+			before,
+			(one) => one.favorite !== wanted,
+			wanted ? 'Favorited' : 'Unfavorited'
+		);
 		// The action is over, so the selection is too.
 		this.#selection.clear();
 	}
 
-	/** Nothing for a single file, a sentence for a set. */
-	#done(ids: string[], verb: string): void {
-		if (ids.length < 2) return;
-		toasts.show(`${verb} ${counted(ids.length)} files`, { tone: 'success' });
+	/** Nothing for a single file, whose tile shows it; for a set, how many the server changed, the
+	 * one by its name where this screen held a single file that was not so before. */
+	#done(
+		changed: number,
+		before: readonly (Item | undefined)[],
+		differed: (one: Item) => boolean,
+		verb: string
+	): void {
+		if (before.length < 2 || changed === 0) return;
+		const others = before.filter((one) => one === undefined || differed(one));
+		const only = changed === 1 && others.length === 1 ? others[0] : undefined;
+		toasts.show(sayable([`${verb} `, this.#oneOf(only ? [only.id] : [], changed)]), {
+			tone: 'success'
+		});
 	}
 
 	/** Whether the file leaves depends on whether the vault is open. */
@@ -644,7 +672,12 @@ export class AssetActions<Item extends Actionable> {
 			);
 		}
 		if (!this.#around.setState) this.#around.refresh?.();
-		this.#done(ids, ratingScale.given(rating));
+		this.#done(
+			done.changed,
+			before,
+			(one) => (one.rating ?? null) !== rating,
+			ratingScale.given(rating)
+		);
 		this.#selection.clear();
 	}
 
@@ -653,15 +686,20 @@ export class AssetActions<Item extends Actionable> {
 	 * names come from the caller's picks; without one, the count.
 	 */
 	#landed(ids: string[], chosen: readonly Choice[], kind: LandedKind, done: FilesAdded): void {
-		/* What actually landed, not what was asked for. */
-		const landed = ids.length - done.skipped;
+		const one = LANDED[kind];
+		if (done.changed === 0) {
+			if (done.skipped < ids.length)
+				toasts.show([`${one.already} `, ...linksTo(one.wall, kind, chosen)], { tone: 'success' });
+			return;
+		}
+		/* What the server changed, not what was asked for; on several things a file is counted once. */
+		const landed = Math.min(done.changed, ids.length - done.skipped);
 		const single = landed === 1;
 		/* With more than one picked, which of them it was is the server's to say. */
 		const name = single && ids.length === 1 ? this.#nameOf(ids[0]) : null;
 		const which = name ? { id: ids[0], name } : single && ids.length > 1 ? done.only : null;
 		const several = ids.length === 1 ? 'The file' : 'One file';
 		const files = single ? several : `${counted(landed)} files`;
-		const one = LANDED[kind];
 		const does = ` ${single ? 'was' : 'were'} ${chosen.length === 1 ? one.lead : one.many} `;
 		toasts.show(
 			[
@@ -685,7 +723,7 @@ export class AssetActions<Item extends Actionable> {
 				chosen.map((one) => one.id)
 			);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'tag', done);
+			this.#landed(ids, chosen, 'tag', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -707,7 +745,7 @@ export class AssetActions<Item extends Actionable> {
 			for (const one of chosen) each.push(await collections.add(one.id, ids));
 			const done = mergeBulk(each);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'collection', done);
+			this.#landed(ids, chosen, 'collection', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -734,7 +772,7 @@ export class AssetActions<Item extends Actionable> {
 				chosen.map((one) => one.id)
 			);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'person', done);
+			this.#landed(ids, chosen, 'person', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -756,7 +794,7 @@ export class AssetActions<Item extends Actionable> {
 				chosen.map((one) => one.id)
 			);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'site', done);
+			this.#landed(ids, chosen, 'site', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -778,7 +816,7 @@ export class AssetActions<Item extends Actionable> {
 			for (const one of chosen) each.push(await photoSets.add(one.id, ids));
 			const done = mergeBulk(each);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'photo_set', done);
+			this.#landed(ids, chosen, 'photo_set', done);
 			announceSkipped(done, 'picture');
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -802,7 +840,7 @@ export class AssetActions<Item extends Actionable> {
 		try {
 			const done = await songs.add(one.id, ids);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, [one], 'song', done);
+			this.#landed(ids, [one], 'song', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -834,10 +872,13 @@ export class AssetActions<Item extends Actionable> {
 			return answer;
 		});
 		this.#selection.clear();
+		/* The files not named as left, which are those moved or handed to the task. */
+		const kept = new Set(left.map((one) => one.asset_id));
+		const went = ids.filter((id) => !kept.has(id));
 		if (done.changed > 0) {
 			libraryChanges.changed();
 			const to = folderName ? [' to ', thing('folder', folderId, folderName)] : [];
-			toasts.show(sayable(['Moved ', this.#oneOf(ids, done.changed), ...to]), {
+			toasts.show(sayable(['Moved ', this.#oneOf(went, done.changed), ...to]), {
 				tone: 'success'
 			});
 		}
@@ -845,7 +886,7 @@ export class AssetActions<Item extends Actionable> {
 			toasts.show(
 				sayable([
 					'Moving ',
-					this.#oneOf(ids, queued),
+					this.#oneOf(went, queued),
 					' to another drive. You can follow the move under Settings > Tasks and Activity.'
 				]),
 				{ tone: 'success' }
@@ -863,7 +904,7 @@ export class AssetActions<Item extends Actionable> {
 		}
 	}
 
-	/** The one file picked, by name and linked, or how many of them. */
+	/** The one file it could be, by name and linked, or how many of them. */
 	#oneOf(ids: readonly string[], count: number): string | ToastPiece {
 		if (count !== 1) return `${counted(count)} files`;
 		if (ids.length !== 1) return 'one file';

@@ -26519,7 +26519,7 @@
             "items": {
               "type": "string"
             },
-            "maxItems": 500,
+            "maxItems": 1000,
             "minItems": 1,
             "title": "Asset Ids",
             "type": "array"

@@ -111,8 +111,9 @@ class BuildStarted(Wire):
     starts_at: int | None = None
 
 
-#: How many files one "Run task" press may name: the bulk cap, since each file is one write.
-MAX_RUN_FILES = 500
+#: How many files one "Run task" press may name: a selection by hand holds no more, so one press is
+#: one request and one answer.
+MAX_RUN_FILES = 1_000
 
 
 class RunNowPass(Wire):

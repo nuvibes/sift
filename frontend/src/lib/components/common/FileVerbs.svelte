@@ -78,7 +78,8 @@
 	import { overEverything } from '$lib/grid/whole-verbs';
 	import type { WallPicks } from '$lib/grid/wall-picks.svelte';
 	import type { Everything } from '$lib/library/kept-selection.svelte';
-	import { announceSkipped, inChunks, type BulkWriteDone } from '$lib/library/bulk';
+	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
+	import type { FilesAdded } from '$lib/library/files-added';
 	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { pickRow, type Drawable } from '$lib/entity/entity-picture';
 	import { personRow } from '$lib/people/person-row';
@@ -363,19 +364,22 @@
 	};
 
 	/** Say what came off, as `AssetActions.#landed` does. */
-	function cameOff(ids: string[], choice: PickChoice, kind: string, done: BulkWriteDone): void {
+	function cameOff(ids: string[], choice: PickChoice, kind: string, done: FilesAdded): void {
 		membershipsMoved();
 		libraryChanges.changed();
-		const off = ids.length - done.skipped;
-		if (done.changed > 0 && off > 0) {
+		const off = done.changed;
+		if (off > 0) {
 			const one = TAKEN_OFF[kind];
 			const href = `${one.wall}/${encodeURIComponent(choice.id)}`;
-			/* One of several: the answer never says which, so it is named only where one was asked. */
-			const name = ids.length === 1 ? lookup(ids[0])?.original_filename : undefined;
-			const files = name ? '' : off === 1 ? 'The file' : `${grouped(off)} files`;
+			/* With more than one picked, which of them it was is the server's to say. */
+			const alone = ids.length === 1;
+			const name = alone ? lookup(ids[0])?.original_filename : done.only?.name;
+			const which = name ? [thing('asset', alone ? ids[0] : done.only!.id, name)] : [];
+			const single = alone ? 'The file' : 'One file';
+			const files = name ? '' : off === 1 ? single : `${grouped(off)} files`;
 			toasts.show(
 				[
-					...(name ? [thing('asset', ids[0], name)] : []),
+					...which,
 					`${one.lead(files, off === 1)} `,
 					{ text: choice.name, kind, id: choice.id, href }
 				],
@@ -726,16 +730,10 @@
 			);
 			done(out);
 		},
-		/* Run the named pass on these files; the server's sentence of each request is a toast. */
-		runNow: (ids: string[], run: string) => done(runOnEach(ids, run)),
+		/* Run the named pass on these files; the server's sentence is the toast. */
+		runNow: (ids: string[], run: string) => done(runNow(ids, run)),
 		remove: (ids: string[]) => askToDelete(ids)
 	};
-
-	/** The files a request at a time, as many as one names, until one is refused. */
-	async function runOnEach(ids: string[], run: string): Promise<boolean> {
-		for (const some of inChunks(ids)) if (!(await runNow(some, run))) return false;
-		return true;
-	}
 
 	/* Spread in only where this surface pins, so no uncallable key exists. */
 	const pinHandler = $derived(

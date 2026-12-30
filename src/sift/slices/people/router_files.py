@@ -243,7 +243,7 @@ async def file_under_sites(
         return FilesAddedStarted(job_id=await actions.start(viewer, body.selection, SITES, asked))
     actionable = await access.actionable_of(viewer, body.asset_ids)
 
-    changed = 0
+    changed: list[str] = []
     if actionable.allowed:
         changed = (
             await service.file_under_sites(
@@ -258,9 +258,8 @@ async def file_under_sites(
     # people assignment above gives, and over only what changed for the reason it gives too.
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
-    done = BulkWriteDone.after(actionable, changed)
-    # Every file sent is filed: there is no other answer to which one was.
-    return await naming_the_one(database, done, actionable.allowed if body.add else ())
+    done = BulkWriteDone.after(actionable, len(changed))
+    return await naming_the_one(database, done, changed)
 
 
 @router.get("/assets/{asset_id}/filings")
