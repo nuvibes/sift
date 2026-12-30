@@ -60,7 +60,6 @@ def register_actions(
             landed=landed,
             acts=press.carried.setdefault("acts", {}),
         )
-        await reindexer.touched_many(press.files)
         return list(dict.fromkeys(landed))
 
     async def rate(press: Press) -> Sequence[str]:
@@ -82,6 +81,7 @@ def register_actions(
             title=lambda asked: _tag_words(asked, "Add", "Remove", ""),
             done=lambda asked: _tag_words(asked, "Added", "Removed", "."),
             carry_out=tag,
+            settle=reindexer.touched_many,
         )
     )
     for name, carry_out, words in (

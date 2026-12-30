@@ -30,10 +30,7 @@ def register_actions(
             raise JobFailedPermanently(GONE)
         do = service.add if press.asked["add"] else service.remove
         acts = press.carried.setdefault("acts", {})
-        changed = await do(song_id, press.files, actor=Actor.user(press.viewer.id), acts=acts)
-        if changed:
-            await reindexer.touched_many(changed)
-        return changed
+        return await do(song_id, press.files, actor=Actor.user(press.viewer.id), acts=acts)
 
     def thing(song_id: str) -> Kept:
         return Kept("song", song_id, "a song")
@@ -45,5 +42,6 @@ def register_actions(
             title=lambda asked: words_of_one_thing(thing(asked["song_id"]), asked, done=False),
             done=lambda asked: words_of_one_thing(thing(asked["song_id"]), asked, done=True),
             carry_out=files,
+            settle=reindexer.touched_many,
         )
     )

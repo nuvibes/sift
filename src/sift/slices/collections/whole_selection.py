@@ -49,7 +49,6 @@ def register_actions(
             await service.add(collection_id, press.files, actor=actor, landed=changed, acts=acts)
         else:
             await service.remove(collection_id, press.files, actor=actor, gone=changed, acts=acts)
-        await reindexer.touched_many(press.files)
         return changed
 
     def thing(collection_id: str) -> Kept:
@@ -64,5 +63,6 @@ def register_actions(
             ),
             done=lambda asked: words_of_one_thing(thing(asked["collection_id"]), asked, done=True),
             carry_out=items,
+            settle=reindexer.touched_many,
         )
     )

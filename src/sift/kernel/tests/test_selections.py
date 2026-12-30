@@ -89,10 +89,17 @@ class Marks:
         self.pages: list[int] = []
         self.before: Callable[[], None] | None = None
         self.unchanged = 0
+        self.settled: list[list[str]] = []
+        self.fails_at: int | None = None
+
+    async def settle(self, files: Sequence[str]) -> None:
+        self.settled.append(list(files))
 
     async def carry_out(self, press: Press) -> Sequence[str]:
         if self.before is not None:
             self.before()
+        if self.fails_at == len(self.pages):
+            raise OSError("the power went")
         press.carried["pages"] = press.carried.get("pages", 0) + 1
         self.pages.append(press.carried["pages"])
         self.files += press.files
@@ -121,6 +128,7 @@ def actions(
                 title=lambda _asked: Words("Mark {n} file", "Mark {n} files"),
                 done=lambda _asked: Words("Marked {n} file.", "Marked {n} files."),
                 carry_out=marks.carry_out,
+                settle=marks.settle,
             )
         )
     register_handlers(selections=selections, actions=made)
@@ -467,6 +475,36 @@ async def test_a_stop_between_two_pages_goes_on_at_the_next_one(
     assert marks.pages == list(range(1, len(marks.pages) + 1))
     done = await job_queue.get(context.job.id)
     assert done is not None and done.note == f"Marked {kept.files} files."
+
+
+async def test_what_follows_from_the_files_follows_once_for_all_of_them(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    actions: Actions,
+    marks: Marks,
+    job_queue: JobQueue,
+    small_pages: None,
+) -> None:
+    """Not once a page, and never lost to a failure between two of them."""
+    await _library(temp_db, world, 5)
+    kept = await selections.make(actors.admin, EVERYTHING, wall="", files=5)
+    await actions.start(actors.admin, SelectionAsked(id=kept.id), "mark", {})
+    context = await _claimed(job_queue)
+    marks.fails_at = 2
+    with pytest.raises(OSError, match="the power went"):
+        await actions.run(context)
+    assert marks.settled == [marks.files]
+
+    marks.fails_at = None
+    job = await job_queue.get(context.job.id)
+    assert job is not None and job.payload["so_far"]["page"] == 2
+    await actions.run(JobContext(job=job, worker_id="worker", queue=job_queue))
+
+    # The last page written down had not said its files were settled, so they are again.
+    assert len(marks.settled) == 2 and marks.settled[1] == marks.files
+    assert len(marks.files) == kept.files
 
 
 async def test_a_cancel_finishes_the_page_in_hand_and_says_how_far_it_got(

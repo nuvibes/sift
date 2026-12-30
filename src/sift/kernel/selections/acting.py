@@ -101,14 +101,18 @@ class Action:
     done: Callable[[Mapping[str, Any]], Words]
     #: Do it to these files, through the service a press on a few calls; the files it changed.
     carry_out: Callable[[Press], Awaitable[Sequence[str]]]
+    #: What follows from it once for the files a run did, however many pages they were: the word
+    #: index is written in a few large writes, as each small one makes a later one merge them.
+    settle: Callable[[Sequence[str]], Awaitable[None]] | None = None
 
 
 @dataclass(slots=True)
 class _SoFar:
     """What an action has come to, as the task's payload carries it from one page to the next."""
 
-    #: The next page to do.
+    #: The next page to do, and the first page `Action.settle` has not had.
     page: int = 0
+    settled: int = 0
     changed: int = 0
     unchanged: int = 0
     left_out: int = 0
@@ -213,15 +217,30 @@ class Actions:
             self, context, action, viewer, selection, total, _SoFar(**payload.get("so_far", {}))
         )
         await run.titled()
-        more = False
-        while (page := await self._selections.page(viewer, selection, run.so_far.page)) is not None:
-            if called_off.is_set() or context.stopping() in (STOP_TO_HAND_BACK, STOP_TO_PAUSE):
-                more = True
-                break
-            await run.do(page.allowed, left_out=page.skipped)
+        try:
+            more = await self._pages(run, called_off)
+        finally:
+            await run.settle()
         log.info("selections.acted", action=action.name, files=run.so_far.reached, more=more)
         note = run.note(more=more)
         return _Ended(note, run.names(note), more=more)
+
+    async def _pages(self, run: _Run, called_off: asyncio.Event) -> bool:
+        """The pages from where the run begins; whether a stop left some of them."""
+        while (
+            page := await self._selections.page(run.viewer, run.selection, run.so_far.page)
+        ) is not None:
+            if called_off.is_set() or run.context.stopping() in (STOP_TO_HAND_BACK, STOP_TO_PAUSE):
+                return True
+            await run.do(page.allowed, left_out=page.skipped)
+        return False
+
+    async def files_between(self, selection: SelectionAsked, start: int, stop: int) -> list[str]:
+        """The files of some of a selection's pages."""
+        files: list[str] = []
+        for page in range(start, stop):
+            files += await self._selections.ids_on(selection, page) or []
+        return files
 
     async def held_in(self, selection: SelectionAsked) -> dict[str, int]:
         """How many of a selection's files each person's Hidden holds."""
@@ -292,6 +311,17 @@ class _Run:
         said = None if self.held else f"{so_far.reached:,} of {files_said(self.total)}"
         await self.context.report_progress(min(0.99, so_far.reached / max(self.total, 1)), said)
 
+    async def settle(self) -> None:
+        """What follows from the pages done since it last followed, a stretch cut short between
+        two of them included."""
+        so_far = self.so_far
+        if self.action.settle is None or so_far.settled == so_far.page:
+            return
+        await self.action.settle(
+            await self.actions.files_between(self.selection, so_far.settled, so_far.page)
+        )
+        so_far.settled = so_far.page
+
     def note(self, *, more: bool) -> list[Run]:
         """What it did, in a sentence or a few."""
         so_far = self.so_far
@@ -327,6 +357,7 @@ class _Run:
             "title": plain(title),
             "so_far": {
                 "page": so_far.page,
+                "settled": so_far.settled,
                 "changed": so_far.changed,
                 "unchanged": so_far.unchanged,
                 "left_out": so_far.left_out,
