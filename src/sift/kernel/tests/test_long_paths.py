@@ -104,7 +104,7 @@ def test_an_ordinary_path_is_plain_already() -> None:
 
 
 def test_a_path_is_confined_and_answered_in_the_ordinary_form(tmp_path: Path, deep: Path) -> None:
-    root = Path(real_path(tmp_path))
+    root = real_path(tmp_path)
     found = paths.confine(tmp_path, deep / "a.mp4")
     assert found == root / DEEP / DEEP / "a.mp4"
     assert not str(found).startswith("\\\\?\\")
@@ -132,7 +132,7 @@ def test_a_deep_file_is_read_every_way(deep: Path) -> None:
 
     assert heard.stat().st_size == 14
     assert os.stat(heard).st_size == 14
-    assert heard.resolve() == Path(real_path(file))
+    assert heard.resolve() == real_path(file)
     whole = digest(file, Waited())
     assert digest_past_cache(file, Waited())[:2] == whole
     assert uncached.digest(file)[:2] == whole

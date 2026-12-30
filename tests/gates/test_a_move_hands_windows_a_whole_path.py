@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Every file call a move, a rename or a folder removal makes goes through `long_paths`.
 
-With Windows' long-path setting off, an ordinary path over the limit fails as if the file were not
-there. So in the files listed here a call that names a file is handed `system_path(...)`, or
-`system_tree(...)` for a walk, written in the call itself. A path that skips it works until
-somebody's folders are deep enough, which no other test would notice.
+Where the long-path setting of Windows is off, an ordinary path over the limit fails as if the
+file were not there. So in the files listed here a call that names a file is handed
+`system_path(...)`, or `system_tree(...)` for a walk, written in the call itself. A path that skips
+it works until somebody's folders are deep enough, which no other test would notice.
 """
 
 from __future__ import annotations

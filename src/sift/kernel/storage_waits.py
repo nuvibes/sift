@@ -118,7 +118,7 @@ class HeardPath(Path):
 
     def resolve(self, strict: bool = False) -> Path:  # type: ignore[override]
         with self._waited:
-            return Path(real_path(self._plain, strict=strict))
+            return real_path(self._plain, strict=strict)
 
     def open(self, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
         if mode not in ("rb", "xb"):

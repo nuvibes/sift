@@ -37,9 +37,9 @@ def system_tree(path: str | os.PathLike[str]) -> str:
     return extended(text) if _WINDOWS else text
 
 
-def real_path(path: str | os.PathLike[str], *, strict: bool = False) -> str:
+def real_path(path: str | os.PathLike[str], *, strict: bool = False) -> Path:
     """The path with its links followed, in the ordinary form. Blocking."""
-    return plain_path(os.path.realpath(system_path(path), strict=strict))
+    return Path(plain_path(os.path.realpath(system_path(path), strict=strict)))
 
 
 def extended(text: str) -> str:

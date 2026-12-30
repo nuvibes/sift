@@ -33,8 +33,8 @@ class PathEscape(Exception):
 def confine(root: Path, candidate: Path) -> Path:
     """`candidate` resolved and proved inside `root`, else `PathEscape`; a symlink loop escapes."""
     try:
-        resolved_root = Path(real_path(root))
-        resolved = Path(real_path(candidate))
+        resolved_root = real_path(root)
+        resolved = real_path(candidate)
     except (OSError, RuntimeError, ValueError) as exc:
         raise PathEscape(f"{candidate} does not resolve") from exc
     if os.path.islink(system_path(resolved)):
