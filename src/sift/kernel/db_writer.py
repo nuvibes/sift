@@ -195,12 +195,19 @@ class WriterTime:
 JOB_PASSED_OVER_SECONDS = 2.0
 
 
+#: How long the turn is kept for a request after a request's write, where only jobs wait. A press
+#: writes several times with a moment between; a job that took each moment made the press wait out
+#: a write of the job's at every one of its own. Nought keeps it for nobody.
+REQUEST_NEXT_SECONDS = 0.01
+
+
 class WriteTurn:
     """The writer's one turn. A request's write is taken before the jobs' writes already waiting,
     so a press waits out the write running now and not the line behind it; a job passed over for
     `JOB_PASSED_OVER_SECONDS` goes first, so jobs are slowed and never stopped. One such job at
     most between two requests: jobs writing back to back have all waited that long. The turn is
-    handed straight to the next waiter."""
+    handed straight to the next waiter, but after a request's write it is kept from the jobs for
+    `REQUEST_NEXT_SECONDS`, for that press's next write."""
 
     def __init__(self) -> None:
         self._held = False
@@ -208,16 +215,26 @@ class WriteTurn:
         self._jobs: deque[tuple[asyncio.Future[None], float]] = deque()
         #: Whether the turn last given went to a job ahead of a request waiting then.
         self._job_went_first = False
+        #: Whether a request holds the turn, and the turn kept for the next one until this fires.
+        self._by_request = False
+        self._kept: asyncio.TimerHandle | None = None
 
     def locked(self) -> bool:
         return self._held
 
     async def __aenter__(self) -> None:
+        request = foreground.serving()
         if not self._held:
             self._held = True
+            self._by_request = request
+            return
+        if request and self._kept is not None:
+            self._kept.cancel()
+            self._kept = None
+            self._by_request = True
             return
         waiting: asyncio.Future[None] = asyncio.get_running_loop().create_future()
-        if foreground.serving():
+        if request:
             self._requests.append(waiting)
         else:
             self._jobs.append((waiting, time.monotonic()))
@@ -233,17 +250,41 @@ class WriteTurn:
         self._pass_on()
 
     def _pass_on(self) -> None:
+        self._forget_the_gone()
+        if (
+            self._by_request
+            and REQUEST_NEXT_SECONDS > 0
+            and self._jobs
+            and not self._requests
+            and time.monotonic() - self._jobs[0][1] < JOB_PASSED_OVER_SECONDS
+        ):
+            self._by_request = False
+            self._kept = asyncio.get_running_loop().call_later(
+                REQUEST_NEXT_SECONDS, self._kept_long_enough
+            )
+            return
+        self._give()
+
+    def _kept_long_enough(self) -> None:
+        self._kept = None
+        self._forget_the_gone()
+        self._give()
+
+    def _forget_the_gone(self) -> None:
         while self._requests and self._requests[0].done():
             self._requests.popleft()
         while self._jobs and self._jobs[0][0].done():
             self._jobs.popleft()
+
+    def _give(self) -> None:
         job_first = (
             bool(self._requests and self._jobs)
             and not self._job_went_first
             and time.monotonic() - self._jobs[0][1] >= JOB_PASSED_OVER_SECONDS
         )
         self._job_went_first = job_first
-        if self._requests and not job_first:
+        self._by_request = bool(self._requests) and not job_first
+        if self._by_request:
             self._requests.popleft().set_result(None)
         elif self._jobs:
             self._jobs.popleft()[0].set_result(None)

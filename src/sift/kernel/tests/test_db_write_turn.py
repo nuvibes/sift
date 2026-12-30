@@ -141,3 +141,95 @@ async def test_a_turn_handed_to_a_waiter_cancelled_in_that_moment_is_passed_on()
 
     assert order == ["second"]
     assert not turn.locked()
+
+
+async def _press_beside_a_job(writes: int) -> list[str]:
+    """A press of `writes` writes with a moment between each, beside a job that writes again and
+    again and is waiting for the turn at every one of them."""
+    turn = WriteTurn()
+    order: list[str] = []
+
+    async def job() -> None:
+        for _ in range(writes + 2):
+            async with turn:
+                order.append("job")
+                await asyncio.sleep(HOLD / 3)
+
+    async def press() -> None:
+        foreground.request_began()
+        try:
+            for _ in range(writes):
+                async with turn:
+                    order.append("press")
+                await asyncio.sleep(0)
+        finally:
+            foreground.request_ended()
+
+    going = asyncio.create_task(job())
+    await asyncio.sleep(HOLD / 10)
+    await asyncio.create_task(press())
+    await going
+    # From the press's first write on: how many of the job's ran before it depends on the clock.
+    return order[order.index("press") :]
+
+
+async def test_a_presss_writes_run_together_past_a_job_that_waits() -> None:
+    order = await _press_beside_a_job(4)
+    # All four before the job writes again.
+    assert order[:5] == ["press", "press", "press", "press", "job"], order
+
+
+async def test_without_the_turn_kept_a_job_takes_every_moment_between(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(db_writer, "REQUEST_NEXT_SECONDS", 0.0)
+    order = await _press_beside_a_job(4)
+    assert order[:4] == ["press", "job", "press", "job"], order
+
+
+async def test_a_turn_kept_for_a_request_goes_to_the_job_when_none_comes() -> None:
+    turn = WriteTurn()
+    order: list[str] = []
+
+    async def job() -> None:
+        async with turn:
+            order.append("job")
+
+    foreground.request_began()
+    try:
+        async with turn:
+            waiting = asyncio.create_task(job())
+            await asyncio.sleep(0)
+    finally:
+        foreground.request_ended()
+    assert order == [] and turn.locked()
+    await asyncio.wait_for(waiting, 1.0)
+    assert order == ["job"] and not turn.locked()
+
+
+async def test_a_job_passed_over_long_enough_is_not_kept_waiting_for_a_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(db_writer, "JOB_PASSED_OVER_SECONDS", 0.0)
+    monkeypatch.setattr(db_writer, "REQUEST_NEXT_SECONDS", 30.0)
+    order = await asyncio.wait_for(_press_beside_a_job(2), 5.0)
+    assert order[:3] == ["press", "job", "press"], order
+
+
+async def test_a_job_that_gives_up_while_the_turn_is_kept_leaves_it_free() -> None:
+    turn = WriteTurn()
+
+    async def job() -> None:
+        async with turn:
+            pass
+
+    foreground.request_began()
+    try:
+        async with turn:
+            waiting = asyncio.create_task(job())
+            await asyncio.sleep(0)
+    finally:
+        foreground.request_ended()
+    waiting.cancel()
+    await asyncio.sleep(3 * db_writer.REQUEST_NEXT_SECONDS + 0.05)
+    assert not turn.locked()
