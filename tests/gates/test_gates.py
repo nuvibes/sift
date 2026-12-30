@@ -18,6 +18,7 @@ import subprocess
 import sys
 import types
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -79,21 +80,41 @@ def throwaway_repo(tmp_path: Path) -> Path:
 # --- semgrep -----------------------------------------------------------------------
 
 
-def _semgrep() -> list[str]:
-    """semgrep by the route every runner of it takes: the pinned tool outside the lockfile, which
-    `scripts/venv_tool.py` runs through uv. Without uv this skips locally and fails in CI."""
-    script = REPO / "scripts" / "venv_tool.py"
-    spec = importlib.util.spec_from_file_location("venv_tool", script)
+def _venv_tool() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("venv_tool", REPO / "scripts" / "venv_tool.py")
     assert spec is not None and spec.loader is not None
     venv_tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(venv_tool)
+    return venv_tool
+
+
+def test_every_checkout_runs_the_one_copy_of_a_pinned_tool(tmp_path: Path) -> None:
+    """uv keeps an environment for each path a script is run from."""
+    one_copy = _venv_tool().one_copy
+    copies = []
+    for checkout, version in (("a", b"1"), ("b", b"1"), ("c", b"2")):
+        script = tmp_path / checkout / "tool.py"
+        script.parent.mkdir()
+        script.write_bytes(b"version " + version)
+        Path(f"{script}.lock").write_bytes(b"lock")
+        copies.append(one_copy(script, tmp_path / "home"))
+        assert one_copy(script, tmp_path / "home") == copies[-1], "a second run writes nothing new"
+    first, same, newer = copies
+    assert first == same != newer
+    assert newer.read_bytes() == b"version 2"
+    assert sorted(one.name for one in first.parent.iterdir()) == ["tool.py", "tool.py.lock"]
+
+
+def _semgrep() -> list[str]:
+    """semgrep by the route every runner of it takes: the pinned tool outside the lockfile, which
+    `scripts/venv_tool.py` runs through uv. Without uv this skips locally and fails in CI."""
     try:
-        venv_tool.find_uv()
+        _venv_tool().find_uv()
     except SystemExit:
         if os.environ.get("CI"):
             pytest.fail("uv is not installed in CI; the semgrep gates would not run")
         pytest.skip("uv not installed")
-    return [sys.executable, str(script), "semgrep"]
+    return [sys.executable, str(REPO / "scripts" / "venv_tool.py"), "semgrep"]
 
 
 def test_semgrep_rules_fire_and_do_not_overfire() -> None:

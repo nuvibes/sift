@@ -12,10 +12,12 @@ under `scripts/tools/` that names its version once, and every runner of it comes
 
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,9 +62,34 @@ def find_uv() -> str:
     )
 
 
+def one_copy(script: Path, home: Path | None = None) -> Path:
+    """The one copy of a locked script this machine runs, under a name taken from what it holds.
+
+    uv keeps an environment for each path a script is run from, so run from where it lies each
+    checkout, and each test's own folder, would leave one behind.
+    """
+    held = {one.name: one.read_bytes() for one in (Path(f"{script}.lock"), script)}
+    named = hashlib.sha256(b"\0".join(held.values())).hexdigest()[:16]
+    folder = (home or Path.home() / ".cache" / "sift-tools") / named
+    folder.mkdir(parents=True, exist_ok=True)
+    # The lock first: a script that is there has its lock beside it.
+    for name, content in held.items():
+        if (folder / name).exists():
+            continue
+        handle, half = tempfile.mkstemp(dir=folder)
+        with os.fdopen(handle, "wb") as out:
+            out.write(content)
+        try:
+            os.replace(half, folder / name)
+        except PermissionError:
+            # Windows, with the same file just put there by another run and open in it.
+            Path(half).unlink()
+    return folder / script.name
+
+
 def pinned_command(name: str, args: list[str]) -> list[str]:
     """`--locked` refuses a lock that no longer matches the version the script names."""
-    script = PINNED_TOOLS[name]
+    script = one_copy(PINNED_TOOLS[name])
     return [find_uv(), "run", "--quiet", "--locked", "--script", str(script), *args]
 
 

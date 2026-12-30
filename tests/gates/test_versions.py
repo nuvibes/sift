@@ -136,9 +136,11 @@ def test_semgrep_is_pinned_once_and_its_lock_agrees() -> None:
         assert not stray, f"{path.relative_to(REPO)} names a semgrep version of its own: {stray}"
 
 
-def test_venv_tool_runs_semgrep_from_the_locked_script(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`venv_tool` runs semgrep through uv from its locked script, `--locked`, never from the
-    project's environment."""
+def test_venv_tool_runs_semgrep_from_the_locked_script(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`venv_tool` runs semgrep through uv from the machine's copy of its locked script, `--locked`,
+    never from the project's environment."""
     spec = importlib.util.spec_from_file_location("venv_tool", REPO / "scripts" / "venv_tool.py")
     assert spec is not None and spec.loader is not None
     venv_tool = importlib.util.module_from_spec(spec)
@@ -150,12 +152,15 @@ def test_venv_tool_runs_semgrep_from_the_locked_script(monkeypatch: pytest.Monke
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(venv_tool, "find_uv", lambda: "uv")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setattr(venv_tool.subprocess, "run", run)
     assert venv_tool.main(["semgrep", "--version"]) == 0
 
-    assert ran == [
-        ["uv", "run", "--quiet", "--locked", "--script", str(SEMGREP_SCRIPT), "--version"]
-    ]
+    [[*start, script, version]] = ran
+    assert (start, version) == (["uv", "run", "--quiet", "--locked", "--script"], "--version")
+    assert Path(script).is_relative_to(tmp_path)
+    assert Path(script).read_bytes() == SEMGREP_SCRIPT.read_bytes()
+    assert Path(f"{script}.lock").read_bytes() == Path(f"{SEMGREP_SCRIPT}.lock").read_bytes()
 
 
 #: How each runner reaches semgrep: the hook's entry, a script line, a workflow step.
