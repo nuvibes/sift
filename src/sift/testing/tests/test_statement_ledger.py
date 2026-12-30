@@ -20,7 +20,7 @@ from sift.kernel.db_judged import statement_name
 from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
 from sift.slices.auth.service import _TOUCH_SESSION
 from sift.testing import statement_ledger as ledger
-from sift.testing import statement_plans
+from sift.testing import statement_plans, statement_steps
 from sift.testing.fixture_library import fixture_library, questions
 
 SMALL, LARGE = ledger.SIZES
@@ -267,12 +267,12 @@ async def test_work_that_never_ends_behind_an_answer_fails_the_walk_by_name(
 def test_a_running_steps_own_writes_are_priced(walked: ledger.Walk) -> None:
     """The pool never runs in the walk, so a step's weight write is priced by the walk's own."""
     weighed = walked.seen.get(statement_name(_ADD_TO_WEIGHT))
-    assert weighed is not None and weighed.requests == {ledger.STEP} and weighed.steps > 0
+    assert weighed is not None and weighed.requests == {statement_steps.STEP} and weighed.steps > 0
 
 
 def test_what_no_request_asks_is_priced(walked: ledger.Walk) -> None:
     asked = {request for one in walked.seen.values() for request in one.requests}
-    assert {ledger.LEFT_TO_ANOTHER, ledger.LET_GO, ledger.NAMED} <= asked
+    assert {statement_steps.LEFT_TO_ANOTHER, statement_steps.LET_GO, statement_steps.NAMED} <= asked
 
 
 def test_the_last_seen_stamp_is_priced_however_fast_the_walk_is(walked: ledger.Walk) -> None:
