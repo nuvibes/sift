@@ -2,6 +2,14 @@
    heads the page: the room is measured, since no stylesheet knows how far down it starts. */
 import { scrollParent } from '$lib/grid/cards.svelte';
 
+/** What every box between it and the one that scrolls keeps under its content. */
+function paddingUnder(node: HTMLElement, box: HTMLElement): number {
+	let sum = 0;
+	for (let one = node.parentElement; one && one !== box; one = one.parentElement)
+		sum += Number.parseFloat(getComputedStyle(one).paddingBlockEnd) || 0;
+	return sum;
+}
+
 /** Sets `--empty-room` (the height to fill) and `--empty-foot` (what balances the head above). */
 export function centred(node: HTMLElement): () => void {
 	const host = scrollParent(node);
@@ -12,9 +20,7 @@ export function centred(node: HTMLElement): () => void {
 		const room = box ? box.clientHeight : window.innerHeight;
 		const top = box ? box.getBoundingClientRect().top : 0;
 		const above = Math.max(0, node.getBoundingClientRect().top - top + (box?.scrollTop ?? 0));
-		const inset = box
-			? Number.parseFloat(getComputedStyle(node.parentElement ?? box).paddingBlockEnd) || 0
-			: 0;
+		const inset = box ? paddingUnder(node, box) : 0;
 		const left = Math.max(0, room - above - inset);
 		node.style.setProperty('--empty-room', `${left}px`);
 		// Balanced against what stands above, so the middle is the box's and not the remainder's.

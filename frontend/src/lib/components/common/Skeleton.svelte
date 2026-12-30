@@ -6,7 +6,7 @@
 		category: 'primitive',
 		role: 'the shape of something not yet loaded, with a moving highlight',
 		basis: 'own',
-		states: ['line', 'block', 'circle']
+		states: ['line', 'block', 'circle', 'filling its box']
 	} satisfies DesignEntry;
 
 	/** The shape stood in for: a line, a heading, a filled box or a face. */
@@ -25,14 +25,16 @@
 		shape?: SkeletonShape;
 		/** How many to stack. Only meaningful for `text`; the last one is drawn short. */
 		lines?: number;
+		/** Take the whole of the box it stands in, its height and its corners. */
+		fill?: boolean;
 	}
 
-	let { shape = 'text', lines = 1 }: Props = $props();
+	let { shape = 'text', lines = 1, fill = false }: Props = $props();
 
 	const rows = $derived(shape === 'text' ? Math.max(1, lines) : 1);
 </script>
 
-<span class="stack" aria-hidden="true">
+<span class="stack" class:fill aria-hidden="true">
 	{#each Array.from({ length: rows }, (_, at) => at) as at (at)}
 		<span
 			class="bone {shape}"
@@ -65,7 +67,7 @@
 		background: linear-gradient(
 			100deg,
 			transparent 20%,
-			var(--sift-surface-3) 50%,
+			var(--bone-light, var(--sift-surface-3)) 50%,
 			transparent 80%
 		);
 		translate: -100% 0;
@@ -98,6 +100,17 @@
 	.circle {
 		aspect-ratio: 1;
 		border-radius: var(--radius-full);
+	}
+
+	.fill {
+		block-size: 100%;
+		border-radius: inherit;
+	}
+
+	.fill .bone {
+		block-size: 100%;
+		min-block-size: 0;
+		border-radius: inherit;
 	}
 
 	/* The OS setting is honoured even where Sift's own preference has not been read yet. */

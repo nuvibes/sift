@@ -99,6 +99,12 @@ export { default as ShellBanner } from './ShellBanner.svelte';
 /* Every slider in the app. */
 export { default as Slider } from './Slider.svelte';
 export { default as Skeleton } from './Skeleton.svelte';
+/* A page on its way: the busy region, and the pieces that stand where its content will. */
+export { default as Loading } from './Loading.svelte';
+export { default as TileSkeleton } from './TileSkeleton.svelte';
+export { default as CardSkeleton } from './CardSkeleton.svelte';
+export { default as RowSkeleton } from './RowSkeleton.svelte';
+export { default as HeaderSkeleton } from './HeaderSkeleton.svelte';
 export type { SkeletonShape } from './Skeleton.svelte';
 export { default as SuggestInput } from './SuggestInput.svelte';
 export { default as Spinner } from './Spinner.svelte';
