@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.config import Settings
 from sift.kernel.jobs import Readiness
 from sift.kernel.ml import child as ml_child
+from sift.kernel.ml.child import STILL_CHECKING
 from sift.kernel.ml.runtime import DeviceUnavailable
 from sift.kernel.tests.test_child import CRASH, a_runtime
 from sift.slices.faces import FaceService
@@ -23,7 +24,7 @@ from sift.slices.faces.tests.test_routes import sign_in, turn_on
 from sift.slices.semantic import settings as semantic_settings
 from sift.slices.semantic.embed import Embedder
 from sift.testing.settings import set_app_setting
-from sift.wiring.readiness import STILL_CHECKING, recognition_can_run
+from sift.wiring.readiness import recognition_can_run
 
 pytestmark = pytest.mark.integration
 

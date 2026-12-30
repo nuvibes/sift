@@ -23,6 +23,7 @@ from sift.kernel.jobs import BACKGROUND_PRIORITY, JobQueue, register_handler
 from sift.kernel.jobs.switchboard import Readiness
 from sift.kernel.jobs.work_ahead import Split
 from sift.kernel.ledger import Actor
+from sift.kernel.ml.child import STILL_CHECKING
 from sift.kernel.tests.test_main_wiring import (
     _CatchUpContent,
     _ChosenShape,
@@ -422,7 +423,7 @@ async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> N
     asked_early = cast(Any, _Meaning(True, None, checking=True))
     assert await readiness.meaning_cannot_run(asked_early) is None
     assert await readiness.meaning_can_run(asked_early) == Readiness(
-        ready=False, problem=readiness.STILL_CHECKING
+        ready=False, problem=STILL_CHECKING
     )
 
     class _Marks:
@@ -472,7 +473,7 @@ async def test_recognition_names_the_first_thing_standing_in_its_way() -> None:
         ready=False, problem=faces.MODELS_NOT_INSTALLED
     )
     assert await asked(on=True, device=None, ready=True, checking=True) == Readiness(
-        ready=False, problem=readiness.STILL_CHECKING
+        ready=False, problem=STILL_CHECKING
     )
     assert await asked(on=True, device=None, ready=True) == Readiness(ready=True)
 
