@@ -15,6 +15,7 @@
 		type Frame
 	} from '$lib/entity/cover-frame';
 	import CoverFramer from '$lib/components/entity/CoverFramer.svelte';
+	import { bandAway } from '$lib/components/entity/band-away.svelte';
 	import EntityAbout from '$lib/components/entity/EntityAbout.svelte';
 	import EntityCover from '$lib/components/entity/EntityCover.svelte';
 	import { faceCoverUrl } from '$lib/people/faces.svelte';
@@ -297,11 +298,7 @@
 	/* Whether the band is put away so the tabs start at the top: its height comes off the wall
 	   while the page is open, so it is asked, and remembered per kind. The controls stay put while
 	   it is open. */
-	const shut = $derived(
-		phoneWidth.yes
-			? rememberedFlag(`sift.entity.phone.${kind}`, true)
-			: rememberedFlag(`sift.entity.compact.${kind}`, false)
-	);
+	const shut = $derived(bandAway(kind));
 
 	/* A phone's header with the band away: the picture small beside the name, its counts and the
 	   opinions. Shut there by default, and never while the form is up, which edits the picture. */

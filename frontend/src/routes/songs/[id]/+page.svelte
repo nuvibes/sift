@@ -13,13 +13,14 @@
 		ContextMenuGroup,
 		ContextMenuItem,
 		Empty,
-		Problem,
-		Skeleton
+		Problem
 	} from '$lib/components/common';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import PickPicture from '$lib/components/entity/PickPicture.svelte';
 	import MergeEntities from '$lib/components/entity/MergeEntities.svelte';
 	import { makerOf, type Maker } from '$lib/entity/enrich.svelte';
+	import HeaderSkeleton from '$lib/components/common/HeaderSkeleton.svelte';
+	import DetailLoading from '$lib/components/entity/DetailLoading.svelte';
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 	import { askForThing } from '$lib/swap/ask.svelte';
@@ -378,7 +379,7 @@
 {/if}
 
 {#if subject.settling}
-	<Skeleton lines={3} />
+	<DetailLoading kind="song" icon={MUSIC} {crumbs} />
 {:else if subject.unreadable}
 	<Problem
 		failure={subject.failure}
@@ -396,6 +397,8 @@
 				current={showingHistory ? HISTORY : shown}
 				label="What to show for {held.name}"
 			/>
+		{:else}
+			<HeaderSkeleton look="tabs" />
 		{/if}
 		<PickedFilter />
 	{/snippet}

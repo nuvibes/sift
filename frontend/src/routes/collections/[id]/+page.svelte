@@ -14,6 +14,8 @@
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
+	import HeaderSkeleton from '$lib/components/common/HeaderSkeleton.svelte';
+	import HeaderLoading from '$lib/components/entity/HeaderLoading.svelte';
 	import type { Verb } from '$lib/components/common/verbs';
 	import PickPicture from '$lib/components/entity/PickPicture.svelte';
 	import EntityTabs from '$lib/components/entity/EntityTabs.svelte';
@@ -432,6 +434,8 @@
 			current={showingHistory ? HISTORY : shown}
 			label="What to show for {collection?.name ?? 'this Collection'}"
 		/>
+	{:else}
+		<HeaderSkeleton look="tabs" />
 	{/if}
 	<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
 	     them. Draws nothing while nothing is picked. See `picks.ts`. -->
@@ -443,6 +447,12 @@
 	being shown OF it.
 -->
 {#snippet identity()}
+	{#if collection === null && !rowUnread}
+		<HeaderLoading kind="collection" icon={iconOf('collection')} />
+	{:else}{@render named()}{/if}
+{/snippet}
+
+{#snippet named()}
 	<EntityHeader
 		{options}
 		optionIds={[id]}

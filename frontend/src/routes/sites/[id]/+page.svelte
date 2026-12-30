@@ -23,14 +23,15 @@
 		DataRows,
 		Empty,
 		Field,
-		Problem,
-		Skeleton
+		Problem
 	} from '$lib/components/common';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 	import PageAbove from '$lib/components/shell/PageAbove.svelte';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import RecordForm from '$lib/components/record/RecordForm.svelte';
+	import HeaderSkeleton from '$lib/components/common/HeaderSkeleton.svelte';
+	import DetailLoading from '$lib/components/entity/DetailLoading.svelte';
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
 	import RecordSummary from '$lib/components/record/RecordSummary.svelte';
 	import RecordFacts from '$lib/components/entity/RecordFacts.svelte';
@@ -485,7 +486,7 @@
 
 <!-- ONE frame and one scrolling region: the grid's. -->
 {#if subject.settling}
-	<Skeleton lines={3} />
+	<DetailLoading kind="site" icon={iconOf('site')} {crumbs} />
 {:else if subject.unreadable}
 	<Problem
 		failure={subject.failure}
@@ -577,6 +578,8 @@
 				current={showingHistory ? HISTORY : shown}
 				label="What to show for {site.name}"
 			/>
+		{:else}
+			<HeaderSkeleton look="tabs" />
 		{/if}
 		<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
 		     them. Draws nothing while nothing is picked. See `picks.ts`. -->

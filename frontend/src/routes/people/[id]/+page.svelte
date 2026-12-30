@@ -17,14 +17,15 @@
 		ContextMenuItem,
 		Empty,
 		Field,
-		Problem,
-		Skeleton
+		Problem
 	} from '$lib/components/common';
 	import AssetGrid from '$lib/components/AssetGrid.svelte';
 	import WaitingForYou from '$lib/components/faces/WaitingForYou.svelte';
 	import HeldFaces from '$lib/swap/HeldFaces.svelte';
 	import Disagreements from '$lib/components/record/Disagreements.svelte';
 	import RecognitionStrength, { startersSay } from '$lib/components/RecognitionStrength.svelte';
+	import HeaderSkeleton from '$lib/components/common/HeaderSkeleton.svelte';
+	import DetailLoading from '$lib/components/entity/DetailLoading.svelte';
 	import EntityHeader from '$lib/components/entity/EntityHeader.svelte';
 	import EntityHistory from '$lib/components/entity/EntityHistory.svelte';
 	import { waitingText } from '$lib/entity/reconcile.svelte';
@@ -601,9 +602,13 @@
 		{ label: person?.name ?? '' }
 	]);
 
+	const UNREADABLE =
+		"That person couldn't be loaded, but nothing is deleted. Try again in a moment.";
+
 	/* What the header says under the name: how many files they are on. */
 	const countsLine = $derived.by(() => {
 		if (!person) return '';
+		if (person.asset_count === 0) return 'On no files';
 		return `On ${filesSized(person.asset_count, sizeOf(person))}`;
 	});
 </script>
@@ -619,12 +624,9 @@
 
 <!-- ONE frame and one scrolling region: the grid's. -->
 {#if subject.settling || !cover.ready}
-	<Skeleton lines={3} />
+	<DetailLoading kind="person" icon={iconOf('person')} {crumbs} under={session.isAdmin} />
 {:else if subject.unreadable}
-	<Problem
-		failure={subject.failure}
-		message="That person couldn't be loaded, but nothing is deleted. Try again in a moment."
-	/>
+	<Problem failure={subject.failure} message={UNREADABLE} />
 {:else if !person}
 	<Empty scope="page" icon="person" title="That person isn't here">
 		They may have been deleted, or merged into another person.
@@ -738,6 +740,20 @@
 		</EntityHeader>
 	{/snippet}
 
+	<!-- On no file yet: where files are added to them. -->
+	{#snippet noFiles(failure?: unknown)}
+		{#if failure}
+			<Problem {failure} message={UNREADABLE} />
+		{:else}
+			<Empty scope="page" icon="person" title="No files show this person yet">
+				Select files in Browse and add them to this person.
+				{#snippet action()}
+					<Button onclick={() => void goto('/browse')}>Open Browse</Button>
+				{/snippet}
+			</Empty>
+		{/if}
+	{/snippet}
+
 	{#snippet editing_form()}
 		<RecordForm
 			subject="person"
@@ -757,6 +773,8 @@
 				current={showingHistory ? HISTORY : shown}
 				label="What to show for {person.name}"
 			/>
+		{:else}
+			<HeaderSkeleton look="tabs" />
 		{/if}
 		<!-- The cards picked on the tabs, counted, and the press that filters the Files tab to
 		     them. Draws nothing while nothing is picked. See `picks.ts`. -->
@@ -820,6 +838,9 @@
 							false,
 							'No files show this person yet. Drop a link onto this page to download its file for this person.'
 						)}
+						nothing={session.isAdmin && person.asset_count === 0 && !fileWords.asked
+							? noFiles
+							: undefined}
 						pinnable
 					>
 						{#snippet tools()}
