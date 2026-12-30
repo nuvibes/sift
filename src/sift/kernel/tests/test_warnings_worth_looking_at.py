@@ -24,7 +24,7 @@ from sift.kernel.jobs import (
     register_handler,
 )
 from sift.kernel.log import configure_logging
-from sift.kernel.media_sources import CopiesGone, MissingAsset
+from sift.kernel.media_sources import CopiesGone
 from sift.kernel.tests.jobs_helpers import drain
 
 pytestmark = pytest.mark.usefixtures("clean_handlers")
@@ -49,16 +49,8 @@ async def _failed_with(job_queue: JobQueue, error: Exception) -> list[MutableMap
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize(
-    "error",
-    [
-        CopiesGone("none of the 2 known copies of this file is where it was"),
-        MissingAsset("asset 01 no longer exists"),
-    ],
-)
-async def test_a_job_whose_file_is_gone_is_said_at_debug(
-    job_queue: JobQueue, error: Exception
-) -> None:
+async def test_a_job_whose_file_is_gone_is_said_at_debug(job_queue: JobQueue) -> None:
+    error = CopiesGone("none of the 2 known copies of this file is where it was")
     (line,) = await _failed_with(job_queue, error)
     assert line["log_level"] == "debug", "its run's last line counts them"
     assert line["error"] == str(error)

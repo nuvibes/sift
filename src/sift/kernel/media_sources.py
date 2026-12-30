@@ -13,7 +13,7 @@ from sift.kernel import heif, lanes
 from sift.kernel.archives import ArchiveRefused
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, Location, LocationStatus
-from sift.kernel.jobs.queue_rows import JobFailedPermanently, JobHeld
+from sift.kernel.jobs.queue_rows import JobFailedPermanently, JobHeld, NoLongerApplies
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger
 
@@ -31,13 +31,15 @@ AWAY_WAIT = 600.0
 NOT_IN_THE_LIBRARY = "The file is no longer in your library, so this task had nothing to work on."
 
 
-class MissingAsset(JobFailedPermanently):
-    """The asset is not there any more: permanent, so not retried."""
-
-    expected = True
+class MissingAsset(NoLongerApplies):
+    """The file has left the library, itself or with its folder: its task ends, and did not fail."""
 
     def __init__(self, message: str = NOT_IN_THE_LIBRARY) -> None:
         super().__init__(message)
+
+
+class InNoFolder(MissingAsset):
+    """Every library folder the file was in has been removed. Its row is kept, for one added again."""
 
 
 class NoReadableCopy(Exception):
@@ -109,6 +111,9 @@ async def resolve(store: ContentStore, asset_id: str) -> Source:
             return Source(asset=asset, location=location, path=path, original=path)
         lost[_AWAY].append(location)
 
+    # In no library folder: its folder was removed, before this task or while it looked.
+    if not await store.locations(asset_id):
+        raise InNoFolder
     if lost[_AWAY]:
         raise CopiesAway(
             f"None of the {len(locations)} known copies of this file could be opened. The drive "

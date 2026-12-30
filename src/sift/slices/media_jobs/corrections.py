@@ -28,6 +28,7 @@ from sift.kernel.media import (
     NoReadableCopy,
     resolve,
 )
+from sift.kernel.media_sources import InNoFolder
 from sift.slices.media_jobs import tuning
 from sift.slices.media_jobs.job_types import PROBE, RECLASSIFY, REIDENTIFY
 
@@ -157,9 +158,7 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
     """
     try:
         source = await resolve(store, asset_id)
-    except MissingAsset:
-        return 0
-    except NoReadableCopy:
+    except (InNoFolder, NoReadableCopy):
         # Named: this row keeps an arriving file of its size read twice.
         log.info("identity.reidentify_no_copy", asset_id=asset_id)
         await store.record_verdict(
@@ -170,6 +169,8 @@ async def _reidentify_one(store: ContentStore, asset_id: str, *, settings: Setti
             transient=True,
         )
         return None
+    except MissingAsset:
+        return 0
     try:
         checked = await lanes.read(
             source.original,
