@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 import pytest
-from fastapi import FastAPI, Request, Response, WebSocket
+from fastapi import APIRouter, FastAPI, Request, Response, WebSocket
 from fastapi.testclient import TestClient
 from starlette.types import Message, Receive, Scope, Send
 from starlette.websockets import WebSocketDisconnect
@@ -361,6 +361,77 @@ def test_a_path_spelled_oddly_never_reaches_further(
     assert reach_of("POST", path) is not Reach.OPEN
 
 
+async def _write(app: FastAPI, path: str, *, method: str = "POST", away: bool = True) -> int:
+    """The status of a write to exactly this path, which a client would tidy before sending."""
+    headers = outside() if away else {"host": "localhost"}
+    said: list[int] = []
+
+    async def nothing() -> Message:
+        return {"type": "http.request", "body": b""}
+
+    async def told(message: Message) -> None:
+        if message["type"] == "http.response.start":
+            said.append(message["status"])
+
+    scope = {
+        "type": "http",
+        "method": method,
+        "path": path,
+        "scheme": "http",
+        "query_string": b"",
+        "client": (CALLER if away else "127.0.0.1", 1),
+        "headers": [(name.encode(), value.encode()) for name, value in headers.items()],
+    }
+    await app(scope, nothing, told)
+    return said[0]
+
+
+@pytest.fixture
+def routed() -> FastAPI:
+    """An application laid out as Sift's is: routers inside routers, and a page for every read."""
+    made, inner, outer = FastAPI(), APIRouter(prefix="/things"), APIRouter()
+
+    @inner.post("/{thing_id}/rate")
+    async def rate(thing_id: str) -> str:
+        return thing_id
+
+    @made.get("/{path:path}")
+    async def page(path: str) -> str:
+        return path
+
+    outer.include_router(inner)
+    made.include_router(outer, prefix="/api")
+    made.router.routes.append(made.router.routes.pop(0))
+    made.add_middleware(Guard)
+    provide(made, FRONT_DOOR, FrontDoor(host=HOST))
+    return made
+
+
+async def test_a_write_no_route_takes_is_refused_from_outside(routed: FastAPI) -> None:
+    assert await _write(routed, "/api/things/x/rate") == 200
+    assert await _write(routed, "/api/things/x/rate", method="PUT") == 403
+    for path in ("/api/things/x", "/api/Things/x/rate", "/api//things/x/rate", "/nothing"):
+        assert await _write(routed, path) == 403
+        assert await _write(routed, path, away=False) == 405
+
+
+async def test_a_route_added_later_is_known(routed: FastAPI) -> None:
+    assert await _write(routed, "/api/late") == 403
+
+    @routed.post("/api/late")
+    async def late() -> None: ...
+
+    assert await _write(routed, "/api/late") == 200
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+async def test_a_line_break_after_a_path_does_not_hide_it_from_the_lists(
+    app: FastAPI, door: FrontDoor, method: str
+) -> None:
+    assert await _write(app, "/api/logs\n", method=method) == 403
+    assert await _write(app, "/api/logs\n", method=method, away=False) != 403
+
+
 # --- how fast --------------------------------------------------------------------------------
 
 
@@ -603,3 +674,11 @@ def test_a_request_on_the_outside_listener_is_from_outside_whatever_it_says_of_i
         assert (refused.status_code, refused.json()["detail"]) == (403, front_door.HOME_ONLY)
     with _arriving_on(app, 5171) as client:
         assert client.get("/api/logs", headers=silent).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/api/logs\t", "/api/\x00logs", "/api/tags\r", "/\x1fapi/tags"])
+async def test_a_control_character_in_a_path_is_refused_from_outside(
+    app: FastAPI, door: FrontDoor, path: str
+) -> None:
+    assert await _write(app, path, method="GET") == 403
+    assert await _write(app, path, method="GET", away=False) != 403

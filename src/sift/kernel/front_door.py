@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 from starlette.exceptions import HTTPException
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse, RedirectResponse
+from starlette.routing import Match
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from sift.kernel.http import (
@@ -278,6 +279,14 @@ def reach_of(method: str, path: str) -> Reach:
     if _under(path, _ASKS_WRITES) or _ASKS_SHAPES.fullmatch(f"{path} {method}"):
         return Reach.ASKS
     return Reach.OPEN if _under(path, _OPEN_WRITES) else Reach.ASKS
+
+
+def _a_route_takes(connection: HTTPConnection, scope: Scope) -> bool:
+    """Whether a route answers this method at exactly this path, by the application's own routes
+    as they stand. The path is compared as it was sent: a spelling no route has is unknown."""
+    asked = dict(scope)  # Matching leaves notes in what it is handed.
+    routes = connection.app.router.routes
+    return any(route.matches(asked)[0] is Match.FULL for route in routes)
 
 
 def address_outside(connection: HTTPConnection) -> str:
@@ -539,6 +548,13 @@ class Guard:
         if reach_of(method, path) is Reach.HOME:
             security_event("door.home_only", caller=caller)
             return _plain(403, HOME_ONLY)
+        # A route's pattern also matches its path with a line break after it, which no list knows:
+        # no route's path holds a control character, so one is refused for any method.
+        if any(character < " " for character in path) or (
+            method not in SAFE_METHODS and not _a_route_takes(connection, scope)
+        ):
+            security_event("door.no_route", caller=caller)
+            return _plain(403, NOT_OPEN)
         return None
 
 
