@@ -99,7 +99,7 @@ async def test_a_minute_says_per_kind_what_finished_failed_and_where_the_time_we
     )
     minute.ended("probe", "failed", _summary(200, stages={"x": 2, "y": 1}))
     minute.began("faces")
-    minute.ended("faces", "retrying", _summary(100, step_wait_ms=9))
+    minute.ended("faces", "retrying", _summary(100, step_wait_ms=9, model_wait_ms=4, model_waits=2))
     minute.idled(NOTHING, 2.0)
     minute.idled(PAUSED, 1.5)
     minute.idled(NOTHING, -1.0)
@@ -123,6 +123,7 @@ async def test_a_minute_says_per_kind_what_finished_failed_and_where_the_time_we
     assert (probe["screens_waits"], probe["storage_waits"]) == (2, 0)
     faces = line["kinds"]["faces"]
     assert (faces["failed"], faces["step_wait_ms"]) == (1, 9)
+    assert (faces["model_wait_ms"], faces["model_waits"]) == (4, 2)
 
 
 async def test_the_minute_so_far_is_read_without_ending_it() -> None:
@@ -132,10 +133,14 @@ async def test_the_minute_so_far_is_read_without_ending_it() -> None:
     minute.began("probe")
     minute.ended("probe", "done", _summary(100, writer_wait_ms=5, screens_wait_ms=9))
     minute.began("probe")
-    minute.ended("probe", "gave_way", _summary(20, storage_wait_ms=7, step_wait_ms=3))
+    minute.ended(
+        "probe", "gave_way", _summary(20, storage_wait_ms=7, step_wait_ms=3, model_wait_ms=2)
+    )
     clock.now = 12
     # A kind still in its first job has nothing to read yet; the screens are not in it.
-    probe = rollup.KindSoFar(1, 120, 1, writer_wait_ms=5, storage_wait_ms=7, step_wait_ms=3)
+    probe = rollup.KindSoFar(
+        1, 120, 1, writer_wait_ms=5, storage_wait_ms=7, step_wait_ms=3, model_wait_ms=2
+    )
     assert minute.so_far() == minute.so_far() == rollup.SoFar(0.0, 12.0, {"probe": probe})
     await minute.say(2, Queue())
     assert minute.so_far() == rollup.SoFar(12.0, 0.0, {})

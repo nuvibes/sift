@@ -782,7 +782,7 @@ _cov_landing() { _cov src/sift/kernel/tests/test_landing.py --cov=sift.kernel.la
 # here is reported as untested code.
 _cov_ml() {
   # The device-wide model store is exercised by its own test file.
-  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_child_relay_wide_records.py src/sift/kernel/tests/test_step_workers_job.py src/sift/kernel/tests/test_step_workers_priority.py src/sift/kernel/tests/test_child_relay_text.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py src/sift/kernel/tests/test_gather.py src/sift/kernel/tests/test_tuned.py --cov=sift.kernel.ml
+  _cov src/sift/kernel/tests/test_ml.py src/sift/kernel/tests/test_child.py src/sift/kernel/tests/test_child_relay_wide_records.py src/sift/kernel/tests/test_step_workers_job.py src/sift/kernel/tests/test_step_workers_priority.py src/sift/kernel/tests/test_child_relay_text.py src/sift/kernel/tests/test_steps.py src/sift/kernel/tests/test_shared.py src/sift/kernel/tests/test_accel.py src/sift/kernel/tests/test_model_store.py src/sift/kernel/tests/test_gather.py src/sift/kernel/tests/test_model_waits.py src/sift/kernel/tests/test_tuned.py --cov=sift.kernel.ml
 }
 # Searching by meaning. The lines worth a gate are the ones that do nothing visible when they work:
 # the whole feature going dark rather than the application when an add-on cannot be loaded, and a

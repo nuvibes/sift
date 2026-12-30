@@ -35,11 +35,13 @@ SUMMED = (
     "storage_wait_ms",
     "screens_wait_ms",
     "step_wait_ms",
+    "model_wait_ms",
     "tool_ms",
     "tool_read_bytes",
     "opens",
     "screens_waits",
     "storage_waits",
+    "model_waits",
 )
 
 #: Times kept per job type for the median and the 95th percentile; past it the latest replace.
@@ -268,6 +270,7 @@ class Minute:
                     writer_wait_ms=kind.summed["writer_wait_ms"],
                     storage_wait_ms=kind.summed["storage_wait_ms"],
                     step_wait_ms=kind.summed["step_wait_ms"],
+                    model_wait_ms=kind.summed["model_wait_ms"],
                 )
                 for job_type, kind in self._kinds.items()
                 if kind.times
@@ -285,6 +288,7 @@ class KindSoFar:
     writer_wait_ms: int
     storage_wait_ms: int
     step_wait_ms: int
+    model_wait_ms: int
 
 
 @dataclass(frozen=True, slots=True)

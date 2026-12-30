@@ -2,8 +2,8 @@
 """What the last minutes measured of each kind of work, for `kernel.budget` to divide the workers by.
 
 Of the time a kind's jobs took, a part grows with how many of them run: the wait for a storage's
-lane, for a model's preparation process, and its own part of the wait for the writer, which every
-kind shares. A wait for the screens is not in it: it is the same however many run (`foreground`).
+lane, for a model and its preparation processes, and its own part of the wait for the writer, which
+every kind shares. A wait for the screens is not in it: it is the same however many run (`foreground`).
 
     grows = (storage + model + writer * its running / all running) / the jobs' whole time
     each  = grows / (1 - grows) / its running
@@ -118,7 +118,7 @@ def _figured(ran: Sequence[tuple[float, KindSoFar]], everything: float) -> Pace:
     )
     waits = {
         STORAGE: sum(figures.storage_wait_ms for _, figures in ran),
-        MODEL: sum(figures.step_wait_ms for _, figures in ran),
+        MODEL: sum(figures.step_wait_ms + figures.model_wait_ms for _, figures in ran),
         WRITER: sum(figures.writer_wait_ms for _, figures in ran)
         * min(1.0, running / max(everything, 0.001)),
     }

@@ -18,12 +18,13 @@ again at the smaller size, so no file fails for it. A card refusing one picture 
 from __future__ import annotations
 
 import asyncio
+import time
 from collections import deque
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from sift.kernel.log import get_logger
+from sift.kernel.log import JobCost, get_logger, job_cost, reading_for
 from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory
 
 log = get_logger(__name__)
@@ -40,6 +41,15 @@ class _Asked:
 
     pictures: list[Any]
     answer: asyncio.Future[list[Any]] = field(default_factory=lambda: _future())
+    #: The asking file's job, which the task that reads the queue is not.
+    cost: JobCost | None = field(default_factory=job_cost)
+    #: When it began to wait for the model, None while it does not.
+    since: float | None = None
+
+    def waited(self) -> None:
+        if self.since is not None and self.cost is not None:
+            self.cost.waited_for_model(self.since, time.perf_counter())
+        self.since = None
 
 
 def _future() -> asyncio.Future[list[Any]]:
@@ -82,11 +92,14 @@ class Gatherer:
         self._queue.append(asked)
         if self._draining is None or self._draining.done():
             self._draining = asyncio.create_task(self._drain())
+        else:
+            asked.since = time.perf_counter()
         try:
             return await asyncio.shield(asked.answer)
         finally:
             # A stopped job's pictures leave the queue; a run already under way finishes unread.
             if not asked.answer.done():
+                asked.waited()
                 asked.answer.cancel()
             if asked in self._queue:
                 self._queue.remove(asked)
@@ -116,15 +129,21 @@ class Gatherer:
             self._queue.clear()
             raise
 
+    async def _run_for(self, files: list[_Asked], pictures: list[Any]) -> list[Any]:
+        """One run of the model, for these files: their wait for it is over."""
+        for one in files:
+            one.waited()
+        with reading_for(one.cost for one in files):
+            return await asyncio.to_thread(self._run, pictures)
+
     async def _read(self, group: list[_Asked]) -> None:
         """One group: in one run, else file by file."""
         if self.most() == 1 or len(group) <= 1:
-            for one in group:
-                await self._each(one)
+            await self._apart(group)
             return
         pictures = [picture for one in group for picture in one.pictures]
         try:
-            answers = await asyncio.to_thread(self._run, pictures)
+            answers = await self._run_for(group, pictures)
         except DeviceUnavailable as failure:
             for one in group:
                 _fail(one, failure)
@@ -134,14 +153,21 @@ class Gatherer:
                 self._halve(len(pictures), failure)
             else:  # one file's picture, most likely: each file on its own
                 log.info("ml.group.read_apart", files=len(group), error=type(failure).__name__)
-            for one in group:
-                await self._each(one)
+            await self._apart(group)
             return
         at = 0
         for one in group:
             if not one.answer.done():
                 one.answer.set_result(answers[at : at + len(one.pictures)])
             at += len(one.pictures)
+
+    async def _apart(self, group: list[_Asked]) -> None:
+        """Each file on its own, the later ones waiting while the ones before them are read."""
+        for one in group[1:]:
+            one.waited()
+            one.since = time.perf_counter()
+        for one in group:
+            await self._each(one)
 
     async def _each(self, one: _Asked) -> None:
         """One file's pictures on their own, in runs of `most`; a refusal for memory halves it
@@ -153,7 +179,7 @@ class Gatherer:
             while len(answers) < len(one.pictures):
                 some = one.pictures[len(answers) : len(answers) + self.most()]
                 try:
-                    answers.extend(await asyncio.to_thread(self._run, some))
+                    answers.extend(await self._run_for([one], some))
                 except OutOfMemory as failure:
                     if len(some) == 1:
                         raise

@@ -1745,6 +1745,22 @@ def test_a_storage_wait_is_filed_to_the_job_it_was_for() -> None:
     assert cost.summary(ended=1.0)["storage_wait_ms"] == 250
 
 
+def test_a_wait_for_a_model_is_filed_to_every_job_it_held_up() -> None:
+    log_module.note_model_wait(0.0, 1.0)  # outside a job: nobody to tell
+    first, second, reader = (log_module.JobCost(began=0.0) for _ in range(3))
+    with log_module.costing(reader):
+        log_module.note_model_wait(0.0, 0.1)
+        # One run for two jobs' files and a request's: theirs, not the job's the run happens in.
+        with log_module.reading_for([first, None, second]):
+            log_module.note_model_wait(0.2, 0.5)
+        with log_module.reading_for([None]):
+            log_module.note_model_wait(0.5, 0.9)
+    said = [cost.summary(ended=1.0) for cost in (reader, first, second)]
+    assert [one["model_wait_ms"] for one in said] == [100, 300, 300]
+    assert [one["model_waits"] for one in said] == [1, 1, 1]
+    assert [one["covered_ms"] for one in said] == [100, 300, 300]
+
+
 def test_a_start_never_rolls_a_log_its_setting_would_keep(tmp_path: Path) -> None:
     """The start's own size is far below the library's setting, which is read seconds later: a
     long log rolled at the first line, and every older file trimmed to fit the start's size."""

@@ -41,7 +41,13 @@ import numpy as np
 from sift.kernel import device_load
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
-from sift.kernel.log import get_logger, level_name, redacts_personal, timing_hook
+from sift.kernel.log import (
+    get_logger,
+    level_name,
+    note_model_wait,
+    redacts_personal,
+    timing_hook,
+)
 from sift.kernel.long_lived import in_a_job, let_go, started_contained
 from sift.kernel.ml import tuned
 from sift.kernel.ml.runtime import (
@@ -402,10 +408,22 @@ class ChildRunner:
             return None
         return self._lost_why
 
+    @contextlib.contextmanager
+    def _free(self) -> Iterator[None]:
+        """`_lock` for one ask of the child, the wait for the asks ahead filed to its job."""
+        if not self._lock.acquire(blocking=False):
+            asked = time.perf_counter()
+            self._lock.acquire()
+            note_model_wait(asked, time.perf_counter())
+        try:
+            yield
+        finally:
+            self._lock.release()
+
     def load(self, weight: Weight) -> Loaded:
         """Load one model in the child, verifying the file first. Repeated calls hand back the same
         handle."""
-        with self._lock:
+        with self._free():
             held = self.broken
             if held is not None:
                 raise DeviceUnavailable(held)
@@ -473,7 +491,7 @@ class ChildRunner:
 
         made_with(f"{loaded.weight.id}@{self._runs_on}x{self.group_size(loaded.weight)}")
         # Timed with the wait for the child, which one model process serves one ask at a time.
-        with timing_hook("ml.run", level="debug", feature=self._feature) as timing, self._lock:
+        with timing_hook("ml.run", level="debug", feature=self._feature) as timing, self._free():
             timing.acquired()
             if loaded.weight.id not in self._loaded:
                 # The child that loaded it has gone (a lost device, a crash), and this handle
@@ -506,7 +524,7 @@ class ChildRunner:
         with (
             timing_hook("ml.step", level="debug", feature=self._feature) as timing,
             steps.placed(picture) as wire,
-            self._lock,
+            self._free(),
         ):
             timing.acquired()
             held = self.broken
@@ -526,7 +544,7 @@ class ChildRunner:
 
     def encode(self, weight: Weight, text: str) -> tuple[list[int], int]:
         """Text as the symbols of a vocabulary file, read in the child, and its end symbol."""
-        with self._lock:
+        with self._free():
             answer = self._ask({"op": "encode", "weight": weight, "text": text})
         return [int(one) for one in answer["ids"]], int(answer["eos"])
 

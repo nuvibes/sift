@@ -12,7 +12,7 @@ import queue
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator, MutableMapping
+from collections.abc import Callable, Iterable, Iterator, MutableMapping
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from logging.handlers import QueueHandler, QueueListener, RotatingFileHandler
@@ -648,16 +648,25 @@ def _union(spans: list[tuple[float, float]]) -> list[tuple[float, float]]:
 
 
 #: The figures of a job's summary that are times, beside its stages, each its own spans.
-_WRITER_WAIT, _WRITER_HELD, _READ, _STORAGE_WAIT, _TOOL, _SCREENS_WAIT, _STEP_WAIT = (
+_WRITER_WAIT, _WRITER_HELD, _READ, _STORAGE_WAIT, _TOOL, _SCREENS_WAIT = (
     "writer_wait_ms",
     "writer_held_ms",
     "read_ms",
     "storage_wait_ms",
     "tool_ms",
     "screens_wait_ms",
-    "step_wait_ms",
 )
-_TIMED = (_WRITER_WAIT, _WRITER_HELD, _READ, _STORAGE_WAIT, _TOOL, _SCREENS_WAIT, _STEP_WAIT)
+_STEP_WAIT, _MODEL_WAIT = "step_wait_ms", "model_wait_ms"
+_TIMED = (
+    _WRITER_WAIT,
+    _WRITER_HELD,
+    _READ,
+    _STORAGE_WAIT,
+    _TOOL,
+    _SCREENS_WAIT,
+    _STEP_WAIT,
+    _MODEL_WAIT,
+)
 
 
 class _Spent:
@@ -727,8 +736,9 @@ class JobCost:
         self.writes = 0
         #: Library files opened through the storage lanes (`lanes.reading`).
         self.opens = 0
-        #: How often the job gave way to a screen, and waited for a place in a storage's lane.
-        self.screens_waits = self.storage_waits = 0
+        #: How often the job gave way to a screen, and waited for a place in a storage's lane and
+        #: for a model.
+        self.screens_waits = self.storage_waits = self.model_waits = 0
         self.last_opened: str | None = None
         self.reads = 0
         self.launches = 0
@@ -782,6 +792,13 @@ class JobCost:
         """A wait for a free preparation process (`ml.steps.StepPool`)."""
         with self._lock:
             self.timed[_STEP_WAIT].add(start, end)
+            self._covered.add(start, end)
+
+    def waited_for_model(self, start: float, end: float) -> None:
+        """A wait for a model to be free (`note_model_wait`)."""
+        with self._lock:
+            self.model_waits += 1
+            self.timed[_MODEL_WAIT].add(start, end)
             self._covered.add(start, end)
 
     def opened(self, path: str | None = None) -> None:
@@ -840,6 +857,8 @@ class JobCost:
             "screens_waits": self.screens_waits,
             "storage_waits": self.storage_waits,
             "step_wait_ms": timed[_STEP_WAIT],
+            "model_wait_ms": timed[_MODEL_WAIT],
+            "model_waits": self.model_waits,
             "opens": self.opens,
             "launches": self.launches,
             "tool_ms": timed[_TOOL],
@@ -882,6 +901,32 @@ def note_step_wait(start: float, end: float) -> None:
     cost = _JOB_COST.get()
     if cost is not None:
         cost.waited_for_step(start, end)
+
+
+#: The jobs one run of a model is for, where it reads several files' pictures (`ml.gather`).
+_READING_FOR: ContextVar[tuple[JobCost, ...] | None] = ContextVar("sift_reading_for", default=None)
+
+
+@contextmanager
+def reading_for(costs: Iterable[JobCost | None]) -> Iterator[None]:
+    """Inside the block a wait for a model is each of these jobs' (None: a request's, nobody's),
+    and not that of the job the block happens to run in."""
+    token = _READING_FOR.set(tuple(cost for cost in costs if cost is not None))
+    try:
+        yield
+    finally:
+        _READING_FOR.reset(token)
+
+
+def note_model_wait(start: float, end: float) -> None:
+    """A wait for a model that was reading something else, `time.perf_counter` seconds, filed to
+    the job or jobs it held up. The model's own work on their pictures is not in it."""
+    costs = _READING_FOR.get()
+    if costs is None:
+        own = _JOB_COST.get()
+        costs = () if own is None else (own,)
+    for cost in costs:
+        cost.waited_for_model(start, end)
 
 
 def note_opened(path: object = None) -> None:
