@@ -76,6 +76,7 @@ from sift.slices.media_jobs.activity_wire import NamedTask as NamedTask
 from sift.slices.media_jobs.activity_wire import PartOfWork as PartOfWork
 from sift.slices.media_jobs.activity_wire import PassView as PassView
 from sift.slices.media_jobs.activity_wire import RowNames as RowNames
+from sift.slices.media_jobs.activity_wire import RunsLeft as RunsLeft
 from sift.slices.media_jobs.activity_wire import StepsOfJob as StepsOfJob
 from sift.slices.media_jobs.activity_wire import StepSummary as StepSummary
 from sift.slices.media_jobs.activity_wire import Stopped as Stopped
@@ -386,6 +387,33 @@ async def _one_failed(
     return next(iter(elsewhere.jobs), None)
 
 
+#: The states a run is not over in.
+_UNFINISHED = (JobState.RUNNING, JobState.PAUSED, JobState.BLOCKED, JobState.QUEUED)
+
+
+async def _runs_left(
+    queue: JobQueue, page: JobPage, pool: WorkerPool | None, *, fold: bool, narrowed: bool
+) -> RunsLeft | None:
+    """The runs still to finish and how many a pause holds, counted as the folded list counts them;
+    none on a read that neither folds nor names a kind."""
+    if not fold and not narrowed:
+        return None
+    upkeep = unlisted_job_types()
+    families = page.by_state
+    if not fold:
+        # The list is narrowed to one kind; the presses over the page still reach every run.
+        quiet = sorted((by_itself_job_types() | BACKGROUND) - upkeep)
+        listed = await queue.list(tops_only=True, leaving_out=sorted(upkeep), quiet=quiet, limit=1)
+        families = listed.by_state
+    unfinished = sum(families.get(state.value, 0) for state in _UNFINISHED)
+    if pool is None or unfinished == 0:
+        return RunsLeft(unfinished=unfinished, paused=0)
+    if pool.holding.held_all:
+        return RunsLeft(unfinished=unfinished, paused=unfinished)
+    held = await queue.held_runs(pool.holding.pause, sorted(upkeep))
+    return RunsLeft(unfinished=unfinished, paused=min(held, unfinished))
+
+
 def _stepping_back_now() -> dict[str, Any]:
     """Whether Sift is stepping back for other work right now, and for what."""
     return {
@@ -457,6 +485,7 @@ async def _page(
         total=page.total,
         counts=counts,
         tallies=tallies,
+        runs=await _runs_left(queue, page, pool, fold=fold, narrowed=job_type is not None or older),
         failed_task=await _timed("failed", failed),
         by_type=listed,
         names={kind: claimed[kind] for kind in listed if kind in claimed},

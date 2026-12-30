@@ -584,3 +584,37 @@ def test_a_press_says_the_benchmark_runs_first_on_a_device_never_measured(
 
     monkeypatch.setattr(wiring.part_of_app(client.app, tasks.SERVICE), "_measured", measured)  # type: ignore[arg-type]
     assert says("generate") is False
+
+
+def test_run_all_starts_what_can_start_and_says_why_the_rest_did_not(client: TestClient) -> None:
+    """One task that can't run stops none of the others, and each is answered for by its name."""
+    sign_in(client, "admin")
+    asked = ["enrichment", "duplicates", "generate", "suggestions", "duplicates"]
+    answer = client.post(f"{TASKS}/run-all", json={"tasks": asked})
+    assert answer.status_code == 200, answer.text
+    ran = {one["task"]: one for one in answer.json()["tasks"]}
+    assert list(ran) == ["enrichment", "duplicates", "generate", "suggestions"]
+    assert ran["enrichment"]["outcome"] == "refused" and ran["enrichment"]["said"]
+    assert ran["enrichment"]["title"] == "Look up new files on stash-boxes"
+    assert (ran["duplicates"]["outcome"], ran["duplicates"]["said"]) == ("started", None)
+    assert ran["suggestions"]["outcome"] == "started"
+    assert ran["generate"]["outcome"] == "started"
+    queued = client.get("/api/jobs", params={"type": "dedup_scan"}).json()["jobs"]
+    assert len(queued) == 1
+
+
+def test_run_all_says_what_a_pause_holds_and_refuses_a_task_no_screen_draws(
+    client: TestClient,
+) -> None:
+    sign_in(client, "admin")
+    assert client.post("/api/jobs/pause", json={"type": "dedup_scan"}).status_code == 200
+    ran = client.post(f"{TASKS}/run-all", json={"tasks": ["duplicates"]}).json()["tasks"]
+    assert [one["outcome"] for one in ran] == ["paused"]
+
+    before = client.get("/api/jobs").json()["total"]
+    for unknown in ("nothing", "update-check"):
+        refused = client.post(f"{TASKS}/run-all", json={"tasks": ["suggestions", unknown]})
+        assert refused.status_code == 404
+    assert client.get("/api/jobs").json()["total"] == before, "nothing started beside the refusal"
+    sign_in(client, "guest")
+    assert client.post(f"{TASKS}/run-all", json={"tasks": ["duplicates"]}).status_code == 403

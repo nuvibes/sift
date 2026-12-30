@@ -11,6 +11,7 @@ from typing import Any
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import floor_at
 from sift.kernel.jobs.families import AGAIN, PRODUCT_TYPES, Family
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_claim import _EXCLUSIVE_HELD
 from sift.kernel.jobs.queue_core import KEPT_FOR_COST
 from sift.kernel.jobs.queue_rows import (
@@ -65,6 +66,24 @@ _NEXT_SCHEDULED_OF = (
     " WHERE type IN (SELECT value FROM json_each(?)) AND state = 'queued' AND run_after IS NOT NULL"
     " GROUP BY type"
 )
+
+# The runs a pause holds some waiting work of, beside a pause of everything: a family with a row
+# queued of a held type, or of a carrier's whose every product is held (`Pause.holds`). Counted from
+# the family tallies; only a held carrier's own family is looked into, up to the first held row.
+_HELD_RUNS = """
+SELECT COUNT(DISTINCT family.root_id) AS runs FROM job_family_tallies AS family
+ WHERE family.state = 'queued' AND family.n > 0
+   AND family.type NOT IN (SELECT value FROM json_each(:leaving_out))
+   AND (family.type IN (SELECT value FROM json_each(:whole))
+        OR (family.type IN (SELECT value FROM json_each(:carriers))
+            AND EXISTS (SELECT 1 FROM jobs AS step
+                         WHERE step.root_id = family.root_id AND step.state = 'queued'
+                           AND step.type = family.type
+                           AND json_type(step.payload, '$.products') = 'array'
+                           AND NOT EXISTS (SELECT 1 FROM json_each(step.payload, '$.products') AS made
+                                            WHERE made.value NOT IN
+                                                  (SELECT value FROM json_each(:products))))))
+"""
 
 # When the current batch of work began: the oldest unfinished job that is DUE, so tomorrow's backup
 # or a paused row cannot pin "this run" to days ago. One live-state IN, so state indexes drive it.
@@ -674,6 +693,23 @@ class Reads(SwitchboardReads):
             {"now": int(self._now()), "leaving_out": json.dumps(sorted(set(leaving_out)))},
         )
         return 0 if row is None else int(row["working"])
+
+    async def held_runs(self, pause: Pause, leaving_out: Sequence[str]) -> int:
+        """How many runs wait for the Resume of a type or a product somebody paused (`_HELD_RUNS`);
+        `leaving_out` names the types no list shows."""
+        if not pause.types and not pause.products:
+            return 0
+        carriers = pause.by_products()
+        asked = {
+            "whole": json.dumps(sorted(pause.types - carriers)),
+            "carriers": json.dumps(sorted(carriers)),
+            "products": json.dumps(sorted(pause.products)),
+            "leaving_out": json.dumps(sorted(set(leaving_out))),
+        }
+        rows = await self._kept_read(
+            ("held_runs", *asked.values()), lambda: self._db.fetch_all(_HELD_RUNS, asked)
+        )
+        return int(rows[0]["runs"])
 
     async def due_by_type(self) -> dict[str, int]:
         """Unfinished work due now by kind (`_DUE_BY_TYPE`), for the ledger on the pool's timer."""

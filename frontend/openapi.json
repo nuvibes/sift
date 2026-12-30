@@ -13224,6 +13224,17 @@
             "title": "Paused",
             "type": "boolean"
           },
+          "runs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunsLeft"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The runs still to finish, whichever state or kind is asked for; null on a read that neither folds nor names a kind."
+          },
           "step_back_for": {
             "anyOf": [
               {
@@ -13305,6 +13316,7 @@
           "total",
           "counts",
           "tallies",
+          "runs",
           "failed_task",
           "by_type",
           "names",
@@ -22903,6 +22915,73 @@
         "title": "QuietHoursView",
         "type": "object"
       },
+      "RanAll": {
+        "description": "What Run all came to, task by task, in the order they were named.",
+        "properties": {
+          "benchmark_first": {
+            "description": "As on `TaskStarted`, for any of them.",
+            "title": "Benchmark First",
+            "type": "boolean"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/RanTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "benchmark_first"
+        ],
+        "title": "RanAll",
+        "type": "object"
+      },
+      "RanTask": {
+        "description": "What Run all came to for one task.",
+        "properties": {
+          "outcome": {
+            "description": "`started`: queued. `up_to_date`: it had nothing to do. `paused`: queued, and it starts at Resume. `refused`: it can't run now (`said`).",
+            "enum": [
+              "started",
+              "up_to_date",
+              "paused",
+              "refused"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was refused, in one sentence.",
+            "title": "Said"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "title",
+          "outcome",
+          "said"
+        ],
+        "title": "RanTask",
+        "type": "object"
+      },
       "RatingMany": {
         "description": "One rating across a selection, or null to clear it across all of them.",
         "properties": {
@@ -26554,6 +26633,26 @@
         "title": "RuleFolders",
         "type": "object"
       },
+      "RunAll": {
+        "additionalProperties": false,
+        "description": "The tasks one Run all presses, by id.",
+        "properties": {
+          "tasks": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "title": "RunAll",
+        "type": "object"
+      },
       "RunNowGroup": {
         "description": "One stage of the Importing pane, and the passes under it that can run for one file.",
         "properties": {
@@ -26980,6 +27079,27 @@
           "total"
         ],
         "title": "RunningSwaps",
+        "type": "object"
+      },
+      "RunsLeft": {
+        "description": "The runs that have not ended, which Pause all, Resume all and Cancel all count.",
+        "properties": {
+          "paused": {
+            "description": "Of them, the ones a pause holds some work of: what Resume all reaches.",
+            "title": "Paused",
+            "type": "integer"
+          },
+          "unfinished": {
+            "description": "Runs still to finish: what Cancel all reaches.",
+            "title": "Unfinished",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unfinished",
+          "paused"
+        ],
+        "title": "RunsLeft",
         "type": "object"
       },
       "SameMusic": {
@@ -50474,6 +50594,28 @@
         ]
       }
     },
+    "/api/jobs/resume-all": {
+      "post": {
+        "description": "Start again whatever a person paused: the whole queue, and each pass and sub-task paused on\nits own, which `resume` of the whole queue leaves as they were.",
+        "operationId": "resume_everything_api_jobs_resume_all_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Held"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Resume Everything",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/jobs/retry-canceled": {
       "post": {
         "description": "Start everything that was stopped, again: the other half of `cancel-all`.\n\nFailures are left alone; `retry-failed` is for them. Nothing to start is a success with a zero.",
@@ -71604,6 +71746,48 @@
           }
         },
         "summary": "Read Tasks",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/run-all": {
+      "post": {
+        "description": "Run each of these tasks now, as its own Run now does, and say what each came to: one that\ncan't run is answered for beside the ones that started, and stops none of them.",
+        "operationId": "run_all_tasks_api_tasks_run_all_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunAll"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RanAll"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run All Tasks",
         "tags": [
           "tasks"
         ]

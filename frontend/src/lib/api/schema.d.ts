@@ -5251,6 +5251,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/resume-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Everything
+         * @description Start again whatever a person paused: the whole queue, and each pass and sub-task paused on
+         *     its own, which `resume` of the whole queue leaves as they were.
+         */
+        post: operations["resume_everything_api_jobs_resume_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/retry-canceled": {
         parameters: {
             query?: never;
@@ -11982,6 +12003,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tasks/run-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run All Tasks
+         * @description Run each of these tasks now, as its own Run now does, and say what each came to: one that
+         *     can't run is answered for beside the ones that started, and stops none of them.
+         */
+        post: operations["run_all_tasks_api_tasks_run_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/{task_id}/run": {
         parameters: {
             query?: never;
@@ -18224,6 +18266,8 @@ export interface components {
              * @default false
              */
             paused: boolean;
+            /** @description The runs still to finish, whichever state or kind is asked for; null on a read that neither folds nor names a kind. */
+            runs: components["schemas"]["RunsLeft"] | null;
             /**
              * Step Back For
              * @description Why Sift is in eco mode while `stepping_back` or `turbo_mode` is true: somebody at this device (input), somebody using Sift on any device (using), a video playing in Sift on any device or a Theater wall open (playing), or other programs busy (others). The first that holds, in that order.
@@ -22571,6 +22615,40 @@ export interface components {
             starts: string;
         };
         /**
+         * RanAll
+         * @description What Run all came to, task by task, in the order they were named.
+         */
+        RanAll: {
+            /**
+             * Benchmark First
+             * @description As on `TaskStarted`, for any of them.
+             */
+            benchmark_first: boolean;
+            /** Tasks */
+            tasks: components["schemas"]["RanTask"][];
+        };
+        /**
+         * RanTask
+         * @description What Run all came to for one task.
+         */
+        RanTask: {
+            /**
+             * Outcome
+             * @description `started`: queued. `up_to_date`: it had nothing to do. `paused`: queued, and it starts at Resume. `refused`: it can't run now (`said`).
+             * @enum {string}
+             */
+            outcome: "started" | "up_to_date" | "paused" | "refused";
+            /**
+             * Said
+             * @description Why it was refused, in one sentence.
+             */
+            said: string | null;
+            /** Task */
+            task: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * RatingMany
          * @description One rating across a selection, or null to clear it across all of them.
          */
@@ -24042,6 +24120,14 @@ export interface components {
             target_path: string;
         };
         /**
+         * RunAll
+         * @description The tasks one Run all presses, by id.
+         */
+        RunAll: {
+            /** Tasks */
+            tasks: string[];
+        };
+        /**
          * RunNowGroup
          * @description One stage of the Importing pane, and the passes under it that can run for one file.
          */
@@ -24253,6 +24339,22 @@ export interface components {
             items: components["schemas"]["RunningSwap"][];
             /** Total */
             total: number;
+        };
+        /**
+         * RunsLeft
+         * @description The runs that have not ended, which Pause all, Resume all and Cancel all count.
+         */
+        RunsLeft: {
+            /**
+             * Paused
+             * @description Of them, the ones a pause holds some work of: what Resume all reaches.
+             */
+            paused: number;
+            /**
+             * Unfinished
+             * @description Runs still to finish: what Cancel all reaches.
+             */
+            unfinished: number;
         };
         /**
          * SameMusic
@@ -36735,6 +36837,26 @@ export interface operations {
             };
         };
     };
+    resume_everything_api_jobs_resume_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Held"];
+                };
+            };
+        };
+    };
     retry_canceled_jobs_api_jobs_retry_canceled_post: {
         parameters: {
             query?: never;
@@ -48464,6 +48586,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Tasks"];
+                };
+            };
+        };
+    };
+    run_all_tasks_api_tasks_run_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunAll"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RanAll"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

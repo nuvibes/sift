@@ -264,6 +264,33 @@ class TaskStarted(Wire):
     )
 
 
+class RunAll(Wire):
+    """The tasks one Run all presses, by id."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tasks: list[str] = Field(min_length=1, max_length=64)
+
+
+class RanTask(Wire):
+    """What Run all came to for one task."""
+
+    task: str
+    title: str
+    outcome: Literal["started", "up_to_date", "paused", "refused"] = Field(
+        description="`started`: queued. `up_to_date`: it had nothing to do. `paused`: queued, and "
+        "it starts at Resume. `refused`: it can't run now (`said`)."
+    )
+    said: str | None = Field(default=None, description="Why it was refused, in one sentence.")
+
+
+class RanAll(Wire):
+    """What Run all came to, task by task, in the order they were named."""
+
+    tasks: list[RanTask]
+    benchmark_first: bool = Field(description="As on `TaskStarted`, for any of them.")
+
+
 def _switched_off(state: TaskState) -> SwitchedOff | None:
     """Where the switch that turned a task's feature off is, or None while it is on."""
     declared = get_registered(state.task.switch) if state.switched_off else None
@@ -369,6 +396,40 @@ async def _tasks(viewer: Viewer, service: TasksService, pause: Pause) -> Tasks:
             PartView(key=one.key, label=one.label, path=one.path) for one in await service.folders()
         ],
     )
+
+
+@router.post("/run-all", response_model=RanAll, dependencies=[Depends(csrf_protect)])
+async def run_all_tasks(
+    body: RunAll,
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[TasksService, Depends(_service)],
+    request: Request,
+) -> RanAll:
+    """Run each of these tasks now, as its own Run now does, and say what each came to: one that
+    can't run is answered for beside the ones that started, and stops none of them."""
+    asked = list(dict.fromkeys(body.tasks))
+    declared = {one: get_schedule(one) for one in asked}
+    if any(task is None or not task.shown for task in declared.values()):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no task by that name.")
+    ran: list[RanTask] = []
+    queued: list[str] = []
+    for task_id, task in declared.items():
+        title = task.title if task is not None else task_id
+        try:
+            ids, _starts = await service.run(task_id, at="now", viewer=viewer)
+        except TaskRefused as exc:
+            ran.append(RanTask(task=task_id, title=title, outcome="refused", said=str(exc)))
+            continue
+        queued += ids
+        paused = await service.any_paused(ids, _pause(request))
+        ran.append(
+            RanTask(
+                task=task_id,
+                title=title,
+                outcome="paused" if paused else "started" if ids else "up_to_date",
+            )
+        )
+    return RanAll(tasks=ran, benchmark_first=await service.benchmark_first(queued))
 
 
 @router.post(

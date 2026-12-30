@@ -301,6 +301,15 @@ class Chore(Wire):
     )
 
 
+class RunsLeft(Wire):
+    """The runs that have not ended, which Pause all, Resume all and Cancel all count."""
+
+    unfinished: int = Field(description="Runs still to finish: what Cancel all reaches.")
+    paused: int = Field(
+        description="Of them, the ones a pause holds some work of: what Resume all reaches."
+    )
+
+
 class JobsPage(Wire):
     jobs: list[JobView]
     total: int
@@ -316,6 +325,11 @@ class JobsPage(Wire):
         "`older`) or of every kind. Never narrowed by `state`, so every tab reads one answer, and "
         "`all` is the states added together, so All is always their sum. Empty beside "
         "`parent_id`, whose rows no tally is drawn over.",
+    )
+    runs: RunsLeft | None = Field(
+        default=None,
+        description="The runs still to finish, whichever state or kind is asked for; null on a read "
+        "that neither folds nor names a kind.",
     )
     failed_task: NamedTask | None = Field(
         default=None,

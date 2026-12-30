@@ -304,6 +304,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/jobs/rebuild-thumbnails`: Count Rebuildable
 - `POST /api/jobs/rebuild-thumbnails`: Rebuild Thumbnails
 - `POST /api/jobs/resume`: Resume Work
+- `POST /api/jobs/resume-all`: Resume Everything
 - `POST /api/jobs/retry-canceled`: Retry Canceled Jobs
 - `POST /api/jobs/retry-failed`: Retry Failed Jobs
 - `POST /api/jobs/turbo-mode`: Press Turbo Mode
@@ -778,6 +779,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 ## Tasks
 
 - `GET /api/tasks`: Read Tasks
+- `POST /api/tasks/run-all`: Run All Tasks
 - `POST /api/tasks/{task_id}/run`: Run Task
 
 ## Theater

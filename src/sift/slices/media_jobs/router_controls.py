@@ -208,3 +208,16 @@ async def resume_work(
     named = types_of(which)
     pool.holding.release(*(named or (None,)))
     return Held(paused=pool.holding.held_all, types=sorted(pool.holding.held))
+
+
+@controls.post("/resume-all", dependencies=[Depends(csrf_protect)])
+async def resume_everything(
+    pool: Annotated[WorkerPool, Depends(_running_pool)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> Held:
+    """Start again whatever a person paused: the whole queue, and each pass and sub-task paused on
+    its own, which `resume` of the whole queue leaves as they were."""
+    held = pool.holding.pause
+    pool.holding.release(held.types, held.products)
+    pool.holding.release()
+    return Held(paused=pool.holding.held_all, types=sorted(pool.holding.held))

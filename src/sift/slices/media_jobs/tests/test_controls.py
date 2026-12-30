@@ -238,3 +238,52 @@ def test_a_task_still_running_under_a_pause_says_it_is_finishing(client: TestCli
     assert note() == FINISHING
     client.post("/api/jobs/resume", json={})
     assert note() != FINISHING
+
+
+def test_the_page_counts_the_runs_a_press_over_everything_reaches(client: TestClient) -> None:
+    """Pause all and Cancel all reach every run still to finish, and Resume all the ones a pause
+    holds some work of, whichever state or kind of run the list shows."""
+    from sift.testing.jobs import seed_job
+
+    db = client.app.state.database.path  # type: ignore[attr-defined]
+    seed(client, "01HX00000000000000000000E1", state="queued", job_type="dedup_scan")
+    seed(client, "01HX00000000000000000000E2", state="queued", job_type="scan")
+    seed(client, "01HX00000000000000000000E3", state="done", job_type="suggestion_scan")
+    for name, products in (("E4", ["previews"]), ("E5", ["previews", "faces"])):
+        seed_job(
+            db,
+            f"01HX00000000000000000000{name}",
+            state="queued",
+            job_type="generate_file",
+            payload={"asset_id": name, "products": products},
+        )
+    sign_in(client, "admin")
+
+    def runs(**asked: str) -> dict[str, int]:
+        found: dict[str, int] = client.get("/api/jobs", params={"fold": "true", **asked}).json()[
+            "runs"
+        ]
+        return found
+
+    assert client.get("/api/jobs").json()["runs"] is None, "the rail's read counts no runs"
+    whole = runs()
+    listed = client.get("/api/jobs", params={"fold": "true"}).json()["tallies"]
+    assert whole == {"unfinished": listed["queued"], "paused": 0}
+
+    client.post("/api/jobs/pause", json={"type": "dedup_scan"})
+    assert runs()["paused"] == 1
+    assert runs(state="done")["paused"] == 1
+    narrowed = client.get("/api/jobs", params={"type": "suggestion_scan"}).json()["runs"]
+    assert narrowed == {**whole, "paused": 1}
+    client.post("/api/jobs/pause", json={"type": "preview"})
+    client.post("/api/jobs/pause", json={"family": "generate"})
+    # The file whose previews and faces are both to come goes on with its faces.
+    assert runs()["paused"] == 2
+    client.post("/api/jobs/pause", json={})
+    assert runs()["paused"] == whole["unfinished"]
+
+    # The whole queue's own Resume leaves what was paused one by one; Resume all starts that too.
+    assert client.post("/api/jobs/resume", json={}).json()["types"] != []
+    assert runs()["paused"] == 2
+    assert client.post("/api/jobs/resume-all").json() == {"paused": False, "types": []}
+    assert runs()["paused"] == 0
