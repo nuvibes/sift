@@ -7,7 +7,8 @@ import type { BulkWriteDone } from './bulk';
 
 /** The server's answer to a press that puts files on or in one thing: `only` is the one file it
  * added, and absent where the press added none or several. */
-export type FilesAdded = BulkWriteDone & Partial<Pick<components['schemas']['FilesAdded'], 'only'>>;
+export type FilesAdded = BulkWriteDone &
+	Partial<Pick<components['schemas']['FilesAddedStarted'], 'only'>>;
 
 /** "a.mp4", linked, or "3 files"; `many` counts them in the wall's own noun. */
 export function addedFiles(
