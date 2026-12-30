@@ -407,22 +407,28 @@
 			return;
 		}
 		saving = true;
+		let task = false;
 		try {
 			for (const [groupId, desired] of Object.entries(groupStaged)) {
 				for (const [index, target] of targets.entries()) {
-					await putGroup(target, groupId, desired, groupRecorded[index] ?? []);
+					const handed = await putGroup(target, groupId, desired, groupRecorded[index] ?? []);
+					task = handed || task;
 				}
 			}
 			for (const [subjectUserId, desired] of Object.entries(staged)) {
-				if (targets.length === 1) await put(targets[0], subjectUserId, desired, direct[0] ?? []);
-				else await putAll(targets, subjectUserId, desired, direct);
+				const handed =
+					targets.length === 1
+						? await put(targets[0], subjectUserId, desired, direct[0] ?? [])
+						: await putAll(targets, subjectUserId, desired, direct);
+				task = handed || task;
 			}
 			// Tiles' badges and who sees what both move.
 			libraryChanges.changed();
-			const said = sharingSaid(targets, {
+			const who = {
 				groups: groups.filter((one) => one.id in groupStaged),
 				guests: users.filter((one) => one.id in staged)
-			});
+			};
+			const said = sharingSaid(targets, who, task);
 			staged = {};
 			groupStaged = {};
 			open = false;

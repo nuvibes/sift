@@ -8522,7 +8522,8 @@ export interface paths {
         get: operations["grants_on_object_api_sharing_get"];
         /**
          * Share
-         * @description Share this thing with somebody, or restrict it from them; answers the whole panel.
+         * @description Share this thing with somebody, or restrict it from them; answers the whole panel. The files
+         *     a large restrict takes are taken by a task.
          */
         put: operations["share_api_sharing_put"];
         post?: never;
@@ -8628,7 +8629,7 @@ export interface paths {
         put?: never;
         /**
          * Take Back From Group
-         * @description Take a thing back from a group, effective on each guest's very next request.
+         * @description Take a thing back from a group. Many files of the guests' are taken by a task.
          */
         post: operations["take_back_from_group_api_sharing_groups_grants_revoke_post"];
         delete?: never;
@@ -8674,7 +8675,8 @@ export interface paths {
         post?: never;
         /**
          * Remove Group
-         * @description Remove a group: each guest in it loses at once what only the group gave them.
+         * @description Remove a group: each guest in it loses what only the group gave them, many files by a
+         *     task.
          */
         delete: operations["remove_group_api_sharing_groups__group_id__delete"];
         options?: never;
@@ -8712,7 +8714,8 @@ export interface paths {
         get?: never;
         /**
          * Add To Group
-         * @description Put guests in a group: each sees what the group was given.
+         * @description Put guests in a group: each sees what the group was given, and no longer what is
+         *     restricted from it.
          */
         put: operations["add_to_group_api_sharing_groups__group_id__members_put"];
         post?: never;
@@ -8734,7 +8737,7 @@ export interface paths {
         post?: never;
         /**
          * Take Out Of Group
-         * @description Take a guest out of a group: what only it gave them is gone on their next request.
+         * @description Take a guest out of a group: what only it gave them goes, many files by a task.
          */
         delete: operations["take_out_of_group_api_sharing_groups__group_id__members__user_id__delete"];
         options?: never;
@@ -8793,7 +8796,7 @@ export interface paths {
         put?: never;
         /**
          * Revoke
-         * @description Take one grant back, effective on the subject's very next request.
+         * @description Take one grant back. The files of a large share are taken from the guest by a task.
          */
         post: operations["revoke_api_sharing_revoke_post"];
         delete?: never;
@@ -17220,6 +17223,16 @@ export interface components {
             items: components["schemas"]["GrantedThingResponse"][];
         };
         /**
+         * GrantsNow
+         * @description Who a thing is shared with, or restricted from, once a press on it is made.
+         */
+        GrantsNow: {
+            /** Grants */
+            grants: components["schemas"]["GrantResponse"][];
+            /** Job Id */
+            job_id: string | null;
+        };
+        /**
          * GrantsView
          * @description Every folder Sift has been given.
          */
@@ -17423,6 +17436,26 @@ export interface components {
             user_id: string;
             /** Username */
             username: string;
+        };
+        /**
+         * GroupMembersNow
+         * @description One group once a guest was put in it or taken out.
+         */
+        GroupMembersNow: {
+            /** Id */
+            id: string;
+            /** Job Id */
+            job_id: string | null;
+            /** Losing Guests */
+            losing_guests: number;
+            /** Losing Things */
+            losing_things: number;
+            /** Members */
+            members: components["schemas"]["GroupMemberResponse"][];
+            /** Name */
+            name: string;
+            /** Things */
+            things: number;
         };
         /** GroupMembersWrite */
         GroupMembersWrite: {
@@ -25565,6 +25598,18 @@ export interface components {
             grants: components["schemas"]["GrantResponse"][];
             /** Groups */
             groups: components["schemas"]["GroupGrantResponse"][];
+        };
+        /**
+         * SharePanelNow
+         * @description The panel once a press on a group is made.
+         */
+        SharePanelNow: {
+            /** Grants */
+            grants: components["schemas"]["GrantResponse"][];
+            /** Groups */
+            groups: components["schemas"]["GroupGrantResponse"][];
+            /** Job Id */
+            job_id: string | null;
         };
         /**
          * ShareableUserResponse
@@ -42755,7 +42800,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GrantResponse"][];
+                    "application/json": components["schemas"]["GrantsNow"];
                 };
             };
             /** @description Validation Error */
@@ -42907,7 +42952,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharePanel"];
+                    "application/json": components["schemas"]["SharePanelNow"];
                 };
             };
             /** @description Validation Error */
@@ -42940,7 +42985,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SharePanel"];
+                    "application/json": components["schemas"]["SharePanelNow"];
                 };
             };
             /** @description Validation Error */
@@ -43136,7 +43181,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GroupDetailResponse"];
+                    "application/json": components["schemas"]["GroupMembersNow"];
                 };
             };
             /** @description Validation Error */
@@ -43168,7 +43213,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GroupDetailResponse"];
+                    "application/json": components["schemas"]["GroupMembersNow"];
                 };
             };
             /** @description Validation Error */
@@ -43267,7 +43312,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GrantResponse"][];
+                    "application/json": components["schemas"]["GrantsNow"];
                 };
             };
             /** @description Validation Error */

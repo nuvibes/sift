@@ -20,6 +20,7 @@ from sift.kernel.access import (
     visibility_withdrawing,
 )
 from sift.kernel.access.granted import folder_of_root
+from sift.kernel.access.job_lines import Kept
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import NAME_NOW
 from sift.kernel.log import get_logger, security_event
@@ -287,8 +288,21 @@ class SharingService:
         guest = Named("login", subject_user_id, await self._username(subject_user_id))
         await self._selection.press(viewer, wanted, guest, effect, back=back)
 
+    async def finish_taking(self, users: Sequence[str]) -> None:
+        """For the task a large press is handed to: every file left to take, taken,
+        and these users told."""
+        await visibility_withdrawing.finish_taking(self._db, users)
+
+    async def task_name_of(self, object_type: ObjectType, object_id: str | None) -> str | Kept:
+        """What a press is about, as its task's row names it to whoever reads the row."""
+        named = await self._named(object_type, object_id)
+        if object_id is None or named.id is None:
+            return "the whole library"
+        return Kept(named.kind, named.id, f"a {_WORDS.get(object_type, 'folder')}")
+
     async def _fold_soon(self) -> None:
-        """What a large press left: a narrowing's files taken before it answers, then a widening's
+        """What a large press left: a narrowing's files taken before it answers, unless its caller
+        hands them to a task (`visibility_withdrawing.left_to_a_task`), then a widening's
         filed and the counts folded after it, a page at a time."""
         await visibility_withdrawing.finish_taking(self._db)
         if await self._db.fetch_one(visibility_refill.ANY_PAGE) is None:

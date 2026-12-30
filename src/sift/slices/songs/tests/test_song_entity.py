@@ -104,7 +104,7 @@ def test_a_song_shared_with_a_guest_hands_over_the_files_that_carry_it(
     body = {"object_type": "song", "object_id": song, "subject_user_id": guest, "effect": "share"}
     shared = client.put("/api/sharing", json=body)
     assert shared.status_code == 200, shared.text
-    assert [one["subject_user_id"] for one in shared.json()] == [guest]
+    assert [one["subject_user_id"] for one in shared.json()["grants"]] == [guest]
     # The sharing facet counts it, for an admin.
     facet = client.get("/api/songs/facets", params={"facet": "sharing"}).json()
     assert facet["values"] == [{"value": "shared", "count": 1, "label": None}]

@@ -7,7 +7,14 @@
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { counted } from '$lib/entity/entity-counts';
-import type { Effect, Grant, Reading, ShareTarget, Standing } from '$lib/library/sharing';
+import {
+	hasTask,
+	type Effect,
+	type Grant,
+	type Reading,
+	type ShareTarget,
+	type Standing
+} from '$lib/library/sharing';
 
 export type GuestGroup = components['schemas']['GroupResponse'];
 export type GroupDetail = components['schemas']['GroupDetailResponse'];
@@ -15,6 +22,7 @@ export type GroupGrant = components['schemas']['GroupGrantResponse'];
 export type GroupThing = components['schemas']['GroupThingResponse'];
 export type GroupThings = components['schemas']['GroupThingsResponse'];
 export type SharePanel = components['schemas']['SharePanel'];
+type SharePanelNow = components['schemas']['SharePanelNow'];
 
 /** The longest name a group may carry, as the server holds it. */
 export const GROUP_NAME_MAX = 60;
@@ -75,8 +83,8 @@ function write(path: '/sharing/groups/grants' | '/sharing/groups/grants/revoke')
 	return (target: ShareTarget, groupId: string, effect: Effect) => {
 		const body = { group_id: groupId, object_type: target.type, object_id: target.id, effect };
 		return path.endsWith('revoke')
-			? api.post<SharePanel>(path, { body })
-			: api.put<SharePanel>(path, { body });
+			? api.post<SharePanelNow>(path, { body })
+			: api.put<SharePanelNow>(path, { body });
 	};
 }
 
@@ -97,20 +105,22 @@ export function groupReadingOf(perTarget: GroupGrant[][], groupId: string): Read
 	return words.every((word) => word === first) ? first : 'mixed';
 }
 
-/** Make one group's standing on one thing what was asked for, and nothing else. */
+/** Make one group's standing on one thing what was asked for, and nothing else; whether a task
+ * finishes it. */
 export async function putGroup(
 	target: ShareTarget,
 	groupId: string,
 	desired: Standing,
 	current: GroupGrant[]
-): Promise<void> {
+): Promise<boolean> {
 	if (desired !== 'private') {
-		await give(target, groupId, desired === 'shared' ? 'share' : 'restrict');
-		return;
+		return hasTask(await give(target, groupId, desired === 'shared' ? 'share' : 'restrict'));
 	}
+	let task = false;
 	for (const one of current.filter((each) => each.group_id === groupId)) {
-		await takeBack(target, groupId, one.effect);
+		task = hasTask(await takeBack(target, groupId, one.effect)) || task;
 	}
+	return task;
 }
 
 /** Whether a grant was made to the guest themselves, and not only by a group they are in. */

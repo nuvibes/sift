@@ -1,6 +1,6 @@
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
-import { allNamed, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
+import { allNamed, place, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 import { setFolderVault, type StillHidden } from '$lib/library/hiding';
 
@@ -13,6 +13,9 @@ export type ShareableType = components['schemas']['ObjectType'];
 export type Effect = components['schemas']['Effect'];
 
 export type Grant = components['schemas']['GrantResponse'];
+
+/** Who a thing is shared with once a press is made, and the task a large one is finished by. */
+export type GrantsNow = components['schemas']['GrantsNow'];
 
 export type ShareableUser = components['schemas']['ShareableUserResponse'];
 
@@ -61,8 +64,9 @@ interface SharedWith {
 /** The most names the press after the first one opens onto in a toast. */
 const MOST_NAMED = 20;
 
-/** What Apply says: the thing by its link, and each group and guest the change was made for. */
-export function sharingSaid(targets: ShareTarget[], who: SharedWith): ToastPiece[] {
+/** What Apply says: the thing by its link, each group and guest the change was made for, and where a
+ * large change is followed. */
+export function sharingSaid(targets: ShareTarget[], who: SharedWith, task = false): ToastPiece[] {
 	return [
 		{ text: 'Sharing of ' },
 		...(targets.length === 1 ? [pieceFor(targets[0])] : [{ text: subjectOf(targets) }]),
@@ -79,7 +83,14 @@ export function sharingSaid(targets: ShareTarget[], who: SharedWith): ToastPiece
 				}))
 			],
 			MOST_NAMED
-		)
+		),
+		...(task
+			? [
+					{ text: '. ' },
+					place('Activity', '/settings/tasks?show=now'),
+					{ text: ' shows the task.' }
+				]
+			: [])
 	];
 }
 
@@ -251,13 +262,13 @@ export async function fetchGrants(target: ShareTarget): Promise<Grant[]> {
 	});
 }
 
-/** Make a grant. Returns the whole panel afterwards, not the row just written. */
+/** Make a grant. Answers the whole panel afterwards, not the row just written. */
 export async function grant(
 	target: ShareTarget,
 	subjectUserId: string,
 	effect: Effect
-): Promise<Grant[]> {
-	return api.put<Grant[]>('/sharing', {
+): Promise<GrantsNow> {
+	return api.put<GrantsNow>('/sharing', {
 		body: {
 			object_type: target.type,
 			object_id: target.id,
@@ -271,8 +282,8 @@ export async function revoke(
 	target: ShareTarget,
 	subjectUserId: string,
 	effect: Effect
-): Promise<Grant[]> {
-	return api.post<Grant[]>('/sharing/revoke', {
+): Promise<GrantsNow> {
+	return api.post<GrantsNow>('/sharing/revoke', {
 		body: {
 			object_type: target.type,
 			object_id: target.id,
@@ -296,35 +307,48 @@ export function readingOf(perTarget: Grant[][], subjectUserId: string): Reading 
 	return words.every((word) => word === first) ? first : 'mixed';
 }
 
-/** Make one user's standing on one thing what somebody asked for, and nothing else. */
+/** Whether a press was handed to a task, which goes on taking files once it has answered. */
+export function hasTask(answer: { job_id?: string | null } | null | undefined): boolean {
+	return Boolean(answer?.job_id);
+}
+
+/** Make one user's standing on one thing what somebody asked for, and nothing else; whether a task
+ * finishes it. */
 export async function put(
 	target: ShareTarget,
 	subjectUserId: string,
 	desired: Standing,
 	current: Grant[]
-): Promise<void> {
+): Promise<boolean> {
 	if (desired !== 'private') {
 		const effect: Effect = desired === 'shared' ? 'share' : 'restrict';
-		await grant(target, subjectUserId, effect);
-		return;
+		return hasTask(await grant(target, subjectUserId, effect));
 	}
+	let task = false;
 	for (const effect of ['share', 'restrict'] as const) {
-		if (holds(current, subjectUserId, effect)) await revoke(target, subjectUserId, effect);
+		if (holds(current, subjectUserId, effect)) {
+			task = hasTask(await revoke(target, subjectUserId, effect)) || task;
+		}
 	}
+	return task;
 }
 
 /** The most things one request may name, as the server holds it. */
 const MOST_AT_ONCE = 500;
 
-/** One request for a selection, or as many as its size needs. */
+type SelectionAnswer = components['schemas']['SelectionGrantStarted'];
+
+/** One request for a selection, or as many as its size needs; whether a task finishes any. */
 async function together(
 	targets: ShareTarget[],
-	send: (things: components['schemas']['SharedThing'][]) => Promise<void>
-): Promise<void> {
+	send: (things: components['schemas']['SharedThing'][]) => Promise<SelectionAnswer>
+): Promise<boolean> {
 	const things = targets.map(({ type, id }) => ({ object_type: type, object_id: id }));
+	let task = false;
 	for (let at = 0; at < things.length; at += MOST_AT_ONCE) {
-		await send(things.slice(at, at + MOST_AT_ONCE));
+		task = hasTask(await send(things.slice(at, at + MOST_AT_ONCE))) || task;
 	}
+	return task;
 }
 
 /** `put` for a selection, sent together. `current` is what each target holds, in the same order. */
@@ -333,24 +357,26 @@ export async function putAll(
 	subjectUserId: string,
 	desired: Standing,
 	current: Grant[][]
-): Promise<void> {
+): Promise<boolean> {
 	if (desired !== 'private') {
 		const effect: Effect = desired === 'shared' ? 'share' : 'restrict';
-		await together(targets, (things) =>
-			api.put<void>('/sharing/selection', {
+		return together(targets, (things) =>
+			api.put<SelectionAnswer>('/sharing/selection', {
 				body: { things, subject_user_id: subjectUserId, effect }
 			})
 		);
-		return;
 	}
+	let task = false;
 	for (const effect of ['share', 'restrict'] as const) {
 		const holding = targets.filter((_, at) => holds(current[at] ?? [], subjectUserId, effect));
-		await together(holding, (things) =>
-			api.post<void>('/sharing/selection/revoke', {
+		const sent = await together(holding, (things) =>
+			api.post<SelectionAnswer>('/sharing/selection/revoke', {
 				body: { things, subject_user_id: subjectUserId, effect }
 			})
 		);
+		task = sent || task;
 	}
+	return task;
 }
 
 /** Whether one specific row exists, which is a different question from the one above. */

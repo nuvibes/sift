@@ -11,8 +11,9 @@ sees less from the first page on, never more, and their screens are told once, b
 
 A large grant taken back, or a large restrict, goes the other way about (`pressed`): the grant's
 own write comes first, so every file decided from then on is decided without it and none comes
-back, and the pages take only what no other grant shows. The press answers after the last. A stop
-between pages is finished by the next start, before anything is served.
+back, and the pages take only what no other grant shows. The press answers after the last, or hands
+them to a task (`left_to_a_task`). A stop between pages is finished by the next start, before
+anything is served.
 """
 
 from __future__ import annotations
@@ -21,8 +22,10 @@ import asyncio
 import json
 import re
 import time
-from collections.abc import AsyncIterator, Sequence
-from contextlib import AbstractContextManager, asynccontextmanager
+from collections.abc import AsyncIterator, Iterable, Iterator, Sequence
+from contextlib import AbstractContextManager, asynccontextmanager, contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import (
@@ -33,7 +36,7 @@ from sift.kernel.access import (
     visibility_refill,
 )
 from sift.kernel.access import visibility_tables as vt
-from sift.kernel.audience import Audience
+from sift.kernel.audience import NOBODY, Audience
 from sift.kernel.changes import (
     About,
     announce_now,
@@ -237,15 +240,45 @@ async def pressed(database: Database, user_id: str) -> AsyncIterator[Connection]
         await finish_taking(database)
 
 
-async def finish_taking(database: Database) -> None:
+@dataclass
+class Left:
+    """Whom a press left files to take from (`left_to_a_task`)."""
+
+    users: frozenset[str] = frozenset()
+
+
+_LEFT: ContextVar[Left | None] = ContextVar("sift_taking_left", default=None)
+
+
+@contextmanager
+def left_to_a_task() -> Iterator[Left]:
+    """Around a press whose caller hands what it leaves to a task: it answers after its own write,
+    and `finish_taking` says whom files are left to take from instead of taking them."""
+    left = Left()
+    token = _LEFT.set(left)
+    try:
+        yield left
+    finally:
+        _LEFT.reset(token)
+
+
+async def finish_taking(database: Database, users: Iterable[str] = ()) -> None:
     """Return once no large narrowing has a file left to take: for the press that made one, or a
     task that carries out many. A caller given up part way leaves the rest to the background
-    pages, which its write woke."""
-    if await database.fetch_one(visibility_deferred.NEXT_TAKING) is None:
+    pages, which its write woke. `users` are told of the end wherever
+    the pages ran."""
+    if (left := _LEFT.get()) is not None:
+        theirs = Audience.of(await database.fetch_all(visibility_deferred.WHO_IS_TAKEN_FROM))
+        left.users |= theirs.users
+        return
+    told = NOBODY
+    for user_id in users:
+        told |= Audience.of_user(user_id)
+    if not told and await database.fetch_one(visibility_deferred.NEXT_TAKING) is None:
         return
     async with visibility_refill.no_page_runs(database):
         began, pages = time.monotonic(), 0
-        theirs = Audience.of(await database.fetch_all(visibility_deferred.WHO_IS_TAKEN_FROM))
+        theirs = told | Audience.of(await database.fetch_all(visibility_deferred.WHO_IS_TAKEN_FROM))
         paced = visibility_refill.Paced()
         with told_whole(theirs):
             while (filing := await database.fetch_one(visibility_deferred.NEXT_TAKING)) is not None:

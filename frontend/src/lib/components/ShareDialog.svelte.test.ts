@@ -19,6 +19,7 @@ import type { Grant, ShareableUser, ShareTarget } from '$lib/library/sharing';
 import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 import { ApiError } from '$lib/api/client';
 import { toasts } from '$lib/shell/toasts.svelte';
+import { wordsOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 
 const mocks = vi.hoisted(() => ({
 	fetchUsers: vi.fn(),
@@ -589,6 +590,23 @@ describe('pressing the controls', () => {
 
 		expect(mocks.put).toHaveBeenCalledTimes(1);
 		expect(mocks.put).toHaveBeenCalledWith(TARGET, 'u2', 'shared', []);
+	});
+
+	it('says where to follow a change a task finishes, and only then', async () => {
+		vi.mocked(toasts.show).mockClear();
+		for (const task of [true, false]) {
+			mocks.put.mockResolvedValueOnce(task);
+			await open([ADMIN, GUEST], [[]]);
+			await choose('Restricted');
+			await press('Apply');
+			await vi.waitFor(() => expect(panel()).toBeNull());
+		}
+
+		const said = vi.mocked(toasts.show).mock.calls.map(([one]) => wordsOf(one as ToastPiece[]));
+		expect(said).toEqual([
+			expect.stringMatching(/ changed for sam\. Activity shows the task\.$/),
+			expect.stringMatching(/ changed for sam$/)
+		]);
 	});
 
 	it("says the server's own sentence where a change is refused with one", async () => {

@@ -101,13 +101,13 @@ def test_a_direct_unshare_leaves_what_the_group_gives_and_the_panel_says_why(
     }
     assert client.put("/api/sharing", json=body).status_code == 200
     _give(client, group, "tag", library.tag)
-    (row,) = client.post("/api/sharing/revoke", json=body).json()
+    (row,) = client.post("/api/sharing/revoke", json=body).json()["grants"]
     assert (row["direct"], [one["name"] for one in row["through"]]) == (False, ["Zebrafinch"])
     assert _seen_by(client, "inside") == [library.first]
     # The true act: taken back from the group, it is gone.
     grant = {"group_id": group, "object_type": "tag", "object_id": library.tag, "effect": "share"}
     panel = client.post(f"{GROUPS}/grants/revoke", json=grant).json()
-    assert panel == {"grants": [], "groups": []}
+    assert panel == {"grants": [], "groups": [], "job_id": None}
     assert _seen_by(client, "inside") == []
 
 
@@ -361,7 +361,7 @@ def test_lifting_a_restrict_leaves_the_message_of_what_the_group_shares(
     assert added.status_code == 200, added.text
     assert _seen_by(client, "inside") == []
 
-    (left,) = client.post("/api/sharing/revoke", json=withheld).json()
+    (left,) = client.post("/api/sharing/revoke", json=withheld).json()["grants"]
 
     assert (left["effect"], left["direct"]) == ("share", False)
     assert _seen_by(client, "inside") == [library.first]

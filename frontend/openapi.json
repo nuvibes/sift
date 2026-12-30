@@ -10853,6 +10853,35 @@
         "title": "GrantedThings",
         "type": "object"
       },
+      "GrantsNow": {
+        "description": "Who a thing is shared with, or restricted from, once a press on it is made.",
+        "properties": {
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/GrantResponse"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "grants",
+          "job_id"
+        ],
+        "title": "GrantsNow",
+        "type": "object"
+      },
       "GrantsView": {
         "description": "Every folder Sift has been given.",
         "properties": {
@@ -11245,6 +11274,60 @@
           "username"
         ],
         "title": "GroupMemberResponse",
+        "type": "object"
+      },
+      "GroupMembersNow": {
+        "description": "One group once a guest was put in it or taken out.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "losing_guests": {
+            "title": "Losing Guests",
+            "type": "integer"
+          },
+          "losing_things": {
+            "title": "Losing Things",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMemberResponse"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "things": {
+            "title": "Things",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "things",
+          "members",
+          "losing_guests",
+          "losing_things",
+          "job_id"
+        ],
+        "title": "GroupMembersNow",
         "type": "object"
       },
       "GroupMembersWrite": {
@@ -29937,6 +30020,43 @@
           "groups"
         ],
         "title": "SharePanel",
+        "type": "object"
+      },
+      "SharePanelNow": {
+        "description": "The panel once a press on a group is made.",
+        "properties": {
+          "grants": {
+            "items": {
+              "$ref": "#/components/schemas/GrantResponse"
+            },
+            "title": "Grants",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupGrantResponse"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "grants",
+          "groups",
+          "job_id"
+        ],
+        "title": "SharePanelNow",
         "type": "object"
       },
       "ShareableUserResponse": {
@@ -60823,7 +60943,7 @@
         ]
       },
       "put": {
-        "description": "Share this thing with somebody, or restrict it from them; answers the whole panel.",
+        "description": "Share this thing with somebody, or restrict it from them; answers the whole panel. The files\na large restrict takes are taken by a task.",
         "operationId": "share_api_sharing_put",
         "requestBody": {
           "content": {
@@ -60840,11 +60960,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/GrantResponse"
-                  },
-                  "title": "Response Share Api Sharing Put",
-                  "type": "array"
+                  "$ref": "#/components/schemas/GrantsNow"
                 }
               }
             },
@@ -61081,7 +61197,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SharePanel"
+                  "$ref": "#/components/schemas/SharePanelNow"
                 }
               }
             },
@@ -61106,7 +61222,7 @@
     },
     "/api/sharing/groups/grants/revoke": {
       "post": {
-        "description": "Take a thing back from a group, effective on each guest's very next request.",
+        "description": "Take a thing back from a group. Many files of the guests' are taken by a task.",
         "operationId": "take_back_from_group_api_sharing_groups_grants_revoke_post",
         "requestBody": {
           "content": {
@@ -61123,7 +61239,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SharePanel"
+                  "$ref": "#/components/schemas/SharePanelNow"
                 }
               }
             },
@@ -61207,7 +61323,7 @@
     },
     "/api/sharing/groups/{group_id}": {
       "delete": {
-        "description": "Remove a group: each guest in it loses at once what only the group gave them.",
+        "description": "Remove a group: each guest in it loses what only the group gave them, many files by a\ntask.",
         "operationId": "remove_group_api_sharing_groups__group_id__delete",
         "parameters": [
           {
@@ -61408,7 +61524,7 @@
     },
     "/api/sharing/groups/{group_id}/members": {
       "put": {
-        "description": "Put guests in a group: each sees what the group was given.",
+        "description": "Put guests in a group: each sees what the group was given, and no longer what is\nrestricted from it.",
         "operationId": "add_to_group_api_sharing_groups__group_id__members_put",
         "parameters": [
           {
@@ -61438,7 +61554,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroupDetailResponse"
+                  "$ref": "#/components/schemas/GroupMembersNow"
                 }
               }
             },
@@ -61463,7 +61579,7 @@
     },
     "/api/sharing/groups/{group_id}/members/{user_id}": {
       "delete": {
-        "description": "Take a guest out of a group: what only it gave them is gone on their next request.",
+        "description": "Take a guest out of a group: what only it gave them goes, many files by a task.",
         "operationId": "take_out_of_group_api_sharing_groups__group_id__members__user_id__delete",
         "parameters": [
           {
@@ -61494,7 +61610,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GroupDetailResponse"
+                  "$ref": "#/components/schemas/GroupMembersNow"
                 }
               }
             },
@@ -61650,7 +61766,7 @@
     },
     "/api/sharing/revoke": {
       "post": {
-        "description": "Take one grant back, effective on the subject's very next request.",
+        "description": "Take one grant back. The files of a large share are taken from the guest by a task.",
         "operationId": "revoke_api_sharing_revoke_post",
         "requestBody": {
           "content": {
@@ -61667,11 +61783,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/GrantResponse"
-                  },
-                  "title": "Response Revoke Api Sharing Revoke Post",
-                  "type": "array"
+                  "$ref": "#/components/schemas/GrantsNow"
                 }
               }
             },

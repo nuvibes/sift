@@ -13,6 +13,7 @@ import {
 	fetchVaultSources,
 	hiddenLabel,
 	includesSitesWithin,
+	put,
 	putAll,
 	revoke,
 	sourceHref,
@@ -25,6 +26,7 @@ import {
 	type ShareTarget,
 	type VaultSource
 } from './sharing';
+import { putGroup } from './guest-groups';
 
 const target = (type: ShareableType, label: string, id: string | null = 'x1'): ShareTarget => ({
 	type,
@@ -222,5 +224,40 @@ describe('Unhide', () => {
 		await expect(unhide(hidden('tag', null))).rejects.toThrow();
 		await expect(unhide(hidden('global'))).rejects.toThrow();
 		expect(api.put).not.toHaveBeenCalled();
+	});
+});
+
+describe('a large change', () => {
+	const held = (effect: Grant['effect']): Grant => ({
+		subject_user_id: 'u1',
+		username: 'sam',
+		effect,
+		created_at: 0,
+		direct: true,
+		through: []
+	});
+	const folder = target('folder', 'dunes');
+
+	it('says a task finishes it, whichever request was handed to one', async () => {
+		const handed = { job_id: 'j1' } as never;
+		const done = { job_id: null } as never;
+		vi.mocked(api.post).mockResolvedValue(done).mockResolvedValueOnce(handed);
+		vi.mocked(api.put).mockResolvedValue(done).mockResolvedValueOnce(handed);
+		const both = [held('share'), held('restrict')];
+
+		expect(await put(folder, 'u1', 'private', both)).toBe(true);
+		expect(await put(folder, 'u1', 'private', both)).toBe(false);
+		expect(await put(folder, 'u1', 'restricted', [])).toBe(true);
+		expect(await put(folder, 'u1', 'restricted', [])).toBe(false);
+
+		vi.mocked(api.post).mockResolvedValueOnce(handed);
+		const each = [[held('share')], [held('restrict')]];
+		expect(await putAll([folder, folder], 'u1', 'private', each)).toBe(true);
+		expect(await putAll([folder, folder], 'u1', 'private', each)).toBe(false);
+
+		const group = { group_id: 'g1', name: 'Harbor crew', effect: 'share', members: 2 } as const;
+		vi.mocked(api.post).mockResolvedValueOnce(handed);
+		expect(await putGroup(folder, 'g1', 'private', [group])).toBe(true);
+		expect(await putGroup(folder, 'g1', 'restricted', [])).toBe(false);
 	});
 });

@@ -46,6 +46,12 @@ describe('what a changed sharing says', () => {
 		expect(wordsOf(said.at(-1)?.rest ?? [])).toBe(', sam and alex');
 	});
 
+	it('says where a large change is followed', () => {
+		const said = sharingSaid([FILE], { guests: [guest('sam')], groups: [] }, true);
+		expect(wordsOf(said)).toBe('Sharing of clip.mp4 changed for sam. Activity shows the task.');
+		expect(said.at(-2)).toMatchObject({ text: 'Activity', href: '/settings/tasks?show=now' });
+	});
+
 	it('gives a library folder no link: its id is not a folder id', () => {
 		const root: ShareTarget = { type: 'root', id: 'r1', label: 'Clips' };
 		expect(sharingSaid([root], { guests: [guest('sam')], groups: [] })[1]).toEqual({

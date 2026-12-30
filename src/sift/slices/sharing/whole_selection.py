@@ -8,35 +8,30 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from sift.kernel.access import Effect
-from sift.kernel.access.job_lines import Kept
 from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.selections import Action, Actions, Press, Words
+from sift.slices.sharing import taking_task
 from sift.slices.sharing.service import NoSuchSubject, SharingService, SubjectNotAGuest
+from sift.slices.sharing.taking_task import SAID, a_guest
 
 SHARE: Final = "share"
 
 GONE: Final = "That guest couldn't be found. The guest may have been deleted."
 
-#: Each press, by its effect and whether it takes one back: as its title says it, and once done.
-_SAID: Final[Mapping[tuple[str, bool], tuple[str, str]]] = {
-    ("share", False): ("Share with ", "Shared with "),
-    ("share", True): ("Stop sharing with ", "Stopped sharing with "),
-    ("restrict", False): ("Restrict from ", "Restricted from "),
-    ("restrict", True): ("Stop restricting from ", "Stopped restricting from "),
-}
-
 
 def _words(asked: Mapping[str, Any], *, done: bool) -> Words:
     stop = "." if done else ""
     before = (
-        _SAID[asked["effect"], asked["back"]][done],
-        Kept("login", asked["subject_user_id"], "a guest"),
+        SAID[asked["effect"], asked["back"]][done],
+        a_guest(asked["subject_user_id"]),
     )
     return Words(f": {{n}} file{stop}", f": {{n}} files{stop}", before)
 
 
 def register_actions(actions: Actions, *, service: SharingService) -> None:
-    """Declare what may be done to a whole selection here. Called once, at start."""
+    """Declare what may be done to a whole selection here, and claim the task a large press is
+    finished by. Called once, at start."""
+    taking_task.register(service)
 
     async def grant(press: Press) -> Sequence[str]:
         try:

@@ -10,7 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, sta
 from sift.kernel import wiring
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer, group_things
 from sift.kernel.access.granted import MOST_PER_PAGE, granted_things, granted_to
+from sift.kernel.access.visibility_withdrawing import Left, left_to_a_task
 from sift.kernel.db import Database
+from sift.kernel.jobs import JobQueue
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.selections import Actions, SelectionAsked, actions_of
 from sift.kernel.wiring import part_of
@@ -28,12 +30,14 @@ from sift.slices.sharing.models import (
     GrantedThingResponse,
     GrantedThings,
     GrantResponse,
+    GrantsNow,
     GrantSourceResponse,
     GrantWrite,
     GroupDetailResponse,
     GroupGrantResponse,
     GroupGrantWrite,
     GroupMemberResponse,
+    GroupMembersNow,
     GroupMembersWrite,
     GroupName,
     GroupResponse,
@@ -44,6 +48,7 @@ from sift.slices.sharing.models import (
     SelectionGrantWrite,
     ShareableUserResponse,
     SharePanel,
+    SharePanelNow,
     VaultSourceResponse,
 )
 from sift.slices.sharing.service import (
@@ -55,6 +60,7 @@ from sift.slices.sharing.service import (
     SharingService,
     SubjectNotAGuest,
 )
+from sift.slices.sharing.taking_task import A_GROUP, Pressed, a_guest, hand_over
 from sift.slices.sharing.whole_selection import SHARE
 
 router = APIRouter(tags=["sharing"])
@@ -245,20 +251,24 @@ async def share(
     body: GrantWrite,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
-) -> list[GrantResponse]:
-    """Share this thing with somebody, or restrict it from them; answers the whole panel."""
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+) -> GrantsNow:
+    """Share this thing with somebody, or restrict it from them; answers the whole panel. The files
+    a large restrict takes are taken by a task."""
     try:
-        return _grants(
-            await service.share(
+        with left_to_a_task() as left:
+            views = await service.share(
                 admin, body.object_type, body.object_id, body.subject_user_id, body.effect
             )
-        )
     except (NoSuchSubject, NoSuchObject) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except SubjectNotAGuest as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except InertGrant as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    thing = await service.task_name_of(body.object_type, body.object_id)
+    pressed = Pressed(body.effect, False, a_guest(body.subject_user_id), thing)
+    return GrantsNow(grants=_grants(views), job_id=await hand_over(queue, admin, left, pressed))
 
 
 @router.post("/sharing/revoke", dependencies=[Depends(csrf_protect)])
@@ -266,18 +276,21 @@ async def revoke(
     body: GrantWrite,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
-) -> list[GrantResponse]:
-    """Take one grant back, effective on the subject's very next request."""
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+) -> GrantsNow:
+    """Take one grant back. The files of a large share are taken from the guest by a task."""
     try:
-        return _grants(
-            await service.revoke(
+        with left_to_a_task() as left:
+            views = await service.revoke(
                 admin, body.object_type, body.object_id, body.subject_user_id, body.effect
             )
-        )
     except NoSuchObject as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except InertGrant as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    thing = await service.task_name_of(body.object_type, body.object_id)
+    pressed = Pressed(body.effect, True, a_guest(body.subject_user_id), thing)
+    return GrantsNow(grants=_grants(views), job_id=await hand_over(queue, admin, left, pressed))
 
 
 async def _started(
@@ -293,12 +306,25 @@ async def _started(
     return SelectionGrantStarted(job_id=await actions.start(admin, selection, SHARE, asked))
 
 
+async def _of_many(
+    service: SharingService,
+    things: list[tuple[ObjectType, str | None]],
+    body: SelectionGrantWrite,
+    *,
+    back: bool,
+) -> Pressed:
+    """A press on some things as a task's row says it: one is named, several are not."""
+    thing = await service.task_name_of(*things[0]) if len(things) == 1 else None
+    return Pressed(body.effect, back, a_guest(body.subject_user_id), thing)
+
+
 @router.put("/sharing/selection", dependencies=[Depends(csrf_protect)])
 async def share_selection(
     body: SelectionGrantWrite,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
     actions: Annotated[Actions, Depends(actions_of)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
 ) -> SelectionGrantStarted:
     """Share a selection with one guest, or restrict it from them; refused whole where one thing
     of it is not there. A whole selection of files is handed to a task, which leaves out a file
@@ -308,14 +334,16 @@ async def share_selection(
         if body.selection is not None:
             await service.require_guest(body.subject_user_id)
             return await _started(actions, admin, body.selection, body, back=False)
-        await service.share_many(admin, things, body.subject_user_id, body.effect)
+        with left_to_a_task() as left:
+            await service.share_many(admin, things, body.subject_user_id, body.effect)
     except (NoSuchSubject, NoSuchObject) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except SubjectNotAGuest as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except InertGrant as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return SelectionGrantStarted()
+    pressed = await _of_many(service, things, body, back=False)
+    return SelectionGrantStarted(job_id=await hand_over(queue, admin, left, pressed))
 
 
 @router.post("/sharing/selection/revoke", dependencies=[Depends(csrf_protect)])
@@ -324,6 +352,7 @@ async def revoke_selection(
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
     actions: Annotated[Actions, Depends(actions_of)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
 ) -> SelectionGrantStarted:
     """Take one grant back from each thing of a selection, effective on the subject's very next
     request; a whole selection of files is handed to a task."""
@@ -331,12 +360,14 @@ async def revoke_selection(
         return await _started(actions, admin, body.selection, body, back=True)
     things = [(one.object_type, one.object_id) for one in body.things]
     try:
-        await service.revoke_many(admin, things, body.subject_user_id, body.effect)
+        with left_to_a_task() as left:
+            await service.revoke_many(admin, things, body.subject_user_id, body.effect)
     except NoSuchObject as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except InertGrant as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    return SelectionGrantStarted()
+    pressed = await _of_many(service, things, body, back=True)
+    return SelectionGrantStarted(job_id=await hand_over(queue, admin, left, pressed))
 
 
 _NAME_TAKEN = "A group already has that name."
@@ -441,19 +472,24 @@ async def share_with_group(
     body: GroupGrantWrite,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
-) -> SharePanel:
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+) -> SharePanelNow:
     """Share this thing with every guest in a group, or keep it from them."""
     try:
-        await service.groups.share(
-            admin, body.group_id, body.object_type, body.object_id, body.effect
-        )
-        return await _panel(service, body.object_type, body.object_id)
+        with left_to_a_task() as left:
+            await service.groups.share(
+                admin, body.group_id, body.object_type, body.object_id, body.effect
+            )
+        panel = await _panel(service, body.object_type, body.object_id)
     except NoSuchGroup as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
     except NoSuchObject as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except (CannotBeGranted, InertGrant) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    thing = await service.task_name_of(body.object_type, body.object_id)
+    job_id = await hand_over(queue, admin, left, Pressed(body.effect, False, A_GROUP, thing))
+    return SharePanelNow(grants=panel.grants, groups=panel.groups, job_id=job_id)
 
 
 @router.post("/sharing/groups/grants/revoke", dependencies=[Depends(csrf_protect)])
@@ -461,17 +497,22 @@ async def take_back_from_group(
     body: GroupGrantWrite,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
-) -> SharePanel:
-    """Take a thing back from a group, effective on each guest's very next request."""
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+) -> SharePanelNow:
+    """Take a thing back from a group. Many files of the guests' are taken by a task."""
     try:
-        await service.groups.revoke(
-            admin, body.group_id, body.object_type, body.object_id, body.effect
-        )
-        return await _panel(service, body.object_type, body.object_id)
+        with left_to_a_task() as left:
+            await service.groups.revoke(
+                admin, body.group_id, body.object_type, body.object_id, body.effect
+            )
+        panel = await _panel(service, body.object_type, body.object_id)
     except NoSuchGroup as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
     except (CannotBeGranted, InertGrant) as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    thing = await service.task_name_of(body.object_type, body.object_id)
+    job_id = await hand_over(queue, admin, left, Pressed(body.effect, True, A_GROUP, thing))
+    return SharePanelNow(grants=panel.grants, groups=panel.groups, job_id=job_id)
 
 
 @router.get("/sharing/groups/{group_id}")
@@ -552,12 +593,23 @@ async def remove_group(
     group_id: _GroupId,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
 ) -> None:
-    """Remove a group: each guest in it loses at once what only the group gave them."""
+    """Remove a group: each guest in it loses what only the group gave them, many files by a
+    task."""
     try:
-        await service.groups.remove(admin, group_id)
+        with left_to_a_task() as left:
+            await service.groups.remove(admin, group_id)
     except NoSuchGroup as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+    await hand_over(queue, admin, left, Pressed(Effect.SHARE, True, A_GROUP))
+
+
+async def _members_now(
+    queue: JobQueue, admin: Viewer, left: Left, found: GroupDetail, pressed: Pressed
+) -> GroupMembersNow:
+    job_id = await hand_over(queue, admin, left, pressed)
+    return GroupMembersNow(**_detail(found).model_dump(), job_id=job_id)
 
 
 @router.put("/sharing/groups/{group_id}/members", dependencies=[Depends(csrf_protect)])
@@ -566,16 +618,21 @@ async def add_to_group(
     body: GroupMembersWrite,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
-) -> GroupDetailResponse:
-    """Put guests in a group: each sees what the group was given."""
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+) -> GroupMembersNow:
+    """Put guests in a group: each sees what the group was given, and no longer what is
+    restricted from it."""
     try:
-        return _detail(await service.groups.add(admin, group_id, body.user_ids))
+        with left_to_a_task() as left:
+            found = await service.groups.add(admin, group_id, body.user_ids)
     except NoSuchGroup as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
     except NotAGuest as exc:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Only a guest can be in a group. An admin sees everything."
         ) from exc
+    whom = a_guest(body.user_ids[0]) if len(set(body.user_ids)) == 1 else A_GROUP
+    return await _members_now(queue, admin, left, found, Pressed(Effect.RESTRICT, False, whom))
 
 
 @router.delete("/sharing/groups/{group_id}/members/{user_id}", dependencies=[Depends(csrf_protect)])
@@ -584,9 +641,13 @@ async def take_out_of_group(
     user_id: _GroupId,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
-) -> GroupDetailResponse:
-    """Take a guest out of a group: what only it gave them is gone on their next request."""
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+) -> GroupMembersNow:
+    """Take a guest out of a group: what only it gave them goes, many files by a task."""
     try:
-        return _detail(await service.groups.take_out(admin, group_id, user_id))
+        with left_to_a_task() as left:
+            found = await service.groups.take_out(admin, group_id, user_id)
     except NoSuchGroup as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_GROUP) from exc
+    pressed = Pressed(Effect.SHARE, True, a_guest(user_id))
+    return await _members_now(queue, admin, left, found, pressed)

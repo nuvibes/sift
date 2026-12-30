@@ -55,7 +55,8 @@ class SelectionGrantWrite(Wire):
 class SelectionGrantStarted(Wire):
     """The reply to a share or restrict of many things."""
 
-    #: The task a whole selection was handed to; None for a list, done before this answered.
+    #: The task a whole selection was handed to, or the files a large press left to take; None
+    #: where all was done before this answered.
     job_id: str | None = None
 
 
@@ -77,6 +78,14 @@ class GrantResponse(Wire):
     direct: bool
     #: Each group the user is in that gives it.
     through: list[GroupName]
+
+
+class GrantsNow(Wire):
+    """Who a thing is shared with, or restricted from, once a press on it is made."""
+
+    grants: list[GrantResponse]
+    #: The task taking what is left of the guest's files, where the press left many.
+    job_id: str | None = None
 
 
 class GroupThingResponse(Wire):
@@ -126,6 +135,13 @@ class GroupDetailResponse(Wire):
     losing_things: int
 
 
+class GroupMembersNow(GroupDetailResponse):
+    """One group once a guest was put in it or taken out."""
+
+    #: The task taking what is left of a guest's files, where the press left many.
+    job_id: str | None = None
+
+
 class GroupWrite(Wire):
     name: str = Field(min_length=1, max_length=60)
 
@@ -157,6 +173,13 @@ class SharePanel(Wire):
 
     grants: list[GrantResponse]
     groups: list[GroupGrantResponse]
+
+
+class SharePanelNow(SharePanel):
+    """The panel once a press on a group is made."""
+
+    #: The task taking what is left of the guests' files, where the press left many.
+    job_id: str | None = None
 
 
 class GrantSourceResponse(Wire):

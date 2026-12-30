@@ -187,7 +187,7 @@ def test_sharing_the_same_thing_twice_is_one_grant(client: TestClient, library: 
     second = client.put("/api/sharing", json=body)
 
     assert second.status_code == 200
-    assert len(second.json()) == 1
+    assert len(second.json()["grants"]) == 1
 
 
 def test_revoking_something_never_granted_is_not_an_error(
