@@ -42,6 +42,13 @@ describe('a screenshot', () => {
 		expect(mocks.show).toHaveBeenCalledWith('Screenshot copied', { tone: 'success' });
 	});
 
+	it('goes to the clipboard when the press says so, whatever a screenshot is set to', async () => {
+		await deliver(PICTURE, 'frame-0m05s.png', 'a1', true);
+		expect(mocks.copy).toHaveBeenCalledWith(PICTURE);
+		expect(mocks.request).not.toHaveBeenCalled();
+		expect(mocks.show).toHaveBeenCalledWith('Screenshot copied', { tone: 'success' });
+	});
+
 	it('the library refuses says why, and is not copied instead', async () => {
 		mocks.request.mockRejectedValueOnce(new ApiError(507, 'Full', 'The disk is full.'));
 		await deliver(PICTURE, 'screenshot-a.png');

@@ -13,6 +13,7 @@
 	import { heldOf } from '$lib/player/mini.svelte';
 	import { notGiven } from '$lib/player/not-given';
 	import { PageLink, type Around } from '$lib/player/popout-window';
+	import { takeShot } from '$lib/player/snapshot';
 	import { newSitting } from '$lib/player/sitting.svelte';
 	import { pressed, stepAsked } from '$lib/shell/shortcuts';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -165,7 +166,12 @@
 			keyed = what;
 			keyedPresses += 1;
 		},
-		flash
+		/* A skip or the sound key is echoed over the picture and leaves the controls down. */
+		flash: (after) => {
+			if (after === 'adjust') return;
+			flash();
+			if (!pointerOn) stopFlashing();
+		}
 	});
 
 	function onKeydown(event: KeyboardEvent) {
@@ -180,6 +186,7 @@
 	/* The controls come with the pointer and go a second after it leaves, as on the panel. */
 	const LINGER_MS = 1000;
 	let hideTimer: ReturnType<typeof setTimeout> | null = null;
+	let pointerOn = false;
 
 	function flash() {
 		if (hideTimer) clearTimeout(hideTimer);
@@ -195,6 +202,21 @@
 	onMount(() => () => {
 		if (hideTimer) clearTimeout(hideTimer);
 	});
+
+	/* A right-click on the picture copies the frame on screen: the flash, then a toast. */
+	function copyFrame(event: MouseEvent) {
+		event.preventDefault();
+		if (held === null || concealed || frameless) return;
+		const on = event.target instanceof Element ? event.target : null;
+		if (on?.closest('button, a, input') != null) return;
+		const frame = event.currentTarget as HTMLElement;
+		const video = clip ? frame.querySelector('video') : null;
+		const still = clip
+			? null
+			: frame.querySelector<HTMLImageElement | HTMLCanvasElement>('canvas, img');
+		if (video === null && still === null) return;
+		void takeShot('frame', { video, still, stage: null, of: held.id, copies: true });
+	}
 </script>
 
 <svelte:window onkeydown={onKeydown} />
@@ -203,11 +225,21 @@
      buttons carry the keyboard. -->
 <div
 	class="popout"
-	onpointerenter={flash}
-	onpointermove={flash}
-	onpointerleave={stopFlashing}
+	onpointerenter={() => {
+		pointerOn = true;
+		flash();
+	}}
+	onpointermove={() => {
+		pointerOn = true;
+		flash();
+	}}
+	onpointerleave={() => {
+		pointerOn = false;
+		stopFlashing();
+	}}
 	onfocusin={flash}
 	onfocusout={stopFlashing}
+	oncontextmenu={copyFrame}
 >
 	{#if held && concealed}
 		<div class="veiled">

@@ -35,8 +35,8 @@ interface PanelKeys {
 	expand(fill?: boolean): void;
 	/** Say in the corner what a key did. */
 	echo(what: Echo): void;
-	/** Wake the panel's chrome. */
-	flash(): void;
+	/** Wake the panel's chrome: after a key that only adjusts (a skip, the sound) or one that changes what is shown. */
+	flash(after: 'adjust' | 'change'): void;
 }
 
 /** The panel's table of keys. */
@@ -46,7 +46,7 @@ export function panelKeys(panel: PanelKeys): Actions<PlayerAction> {
 		if (key !== null) claim(key);
 		panel.player()?.jumpBy(by);
 		if (key !== null) panel.echo(skipEcho(by));
-		panel.flash();
+		panel.flash('adjust');
 		return true;
 	}
 
@@ -62,7 +62,7 @@ export function panelKeys(panel: PanelKeys): Actions<PlayerAction> {
 			const player = panel.player();
 			player?.togglePlayback();
 			if (key !== null && player) panel.echo(playEcho(player.isPaused()));
-			panel.flash();
+			panel.flash('change');
 			return true;
 		},
 		'player.save': ({ key }) => {
@@ -90,7 +90,7 @@ export function panelKeys(panel: PanelKeys): Actions<PlayerAction> {
 			if (key !== null) claim(key);
 			if (!key?.repeat) player.toggleSound();
 			if (key !== null && !key.repeat) panel.echo(muteEcho(player.isMuted()));
-			panel.flash();
+			panel.flash('adjust');
 			return true;
 		},
 		/* A: the panel down to the strip, the strip back up to the panel, or to full size from the
@@ -101,7 +101,7 @@ export function panelKeys(panel: PanelKeys): Actions<PlayerAction> {
 			if (!mini.bar && !panel.docked()) mini.toBar();
 			else if (panel.docked()) panel.expand();
 			else mini.toPanel();
-			panel.flash();
+			panel.flash('change');
 			return true;
 		},
 		/* F: back to full size, filling the screen as it arrives; the panel has no stage to fill. */

@@ -232,10 +232,17 @@ async function saveToLibrary(
 export async function deliver(
 	picture: Blob,
 	name: string,
-	of: string | null = null
+	of: string | null = null,
+	copies = false
 ): Promise<void> {
 	const { action, folder } = await asked();
-	if (action === 'save' && session.isAdmin && (await saveToLibrary(picture, name, folder, of)))
+	// `copies`: a press that says the clipboard is where it goes, whatever a screenshot is set to.
+	if (
+		!copies &&
+		action === 'save' &&
+		session.isAdmin &&
+		(await saveToLibrary(picture, name, folder, of))
+	)
 		return;
 	if (await copyPicture(picture)) {
 		toasts.show('Screenshot copied', { tone: 'success' });
@@ -264,12 +271,15 @@ export async function takeShot(
 		video,
 		stage,
 		still = null,
-		of = null
+		of = null,
+		copies = false
 	}: {
 		video: HTMLVideoElement | null;
 		stage: HTMLElement | null;
 		still?: HTMLImageElement | HTMLCanvasElement | null;
 		of?: string | null;
+		/** Always to the clipboard. */
+		copies?: boolean;
 	}
 ): Promise<void> {
 	const taken = await pictureOf(shot, video ?? still, stage);
@@ -278,7 +288,7 @@ export async function takeShot(
 		return;
 	}
 	shutter(shutterArea(shot, video ?? still, stage));
-	await deliver(taken.picture, taken.name, of);
+	await deliver(taken.picture, taken.name, of, copies);
 }
 
 /* WHAT THE SHUTTER COVERS IS WHAT WAS PHOTOGRAPHED; null is the whole screen. */

@@ -45,6 +45,8 @@ vi.mock('$lib/bridge', () => ({
 
 const saveToDevice = vi.hoisted(() => vi.fn<(file: { id: string }) => Promise<void>>());
 vi.mock('$lib/capture/copy-out', () => ({ saveToDevice, triggerDownload: vi.fn() }));
+const takeShot = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('$lib/player/snapshot', () => ({ takeShot }));
 
 /* The window's line to the page, stood in for: what it is told and what the page answers. */
 const line = vi.hoisted(() => ({
@@ -368,6 +370,39 @@ describe('a file that is gone', () => {
 	});
 });
 
+describe('a right-click on the picture', () => {
+	const rightClick = (on: Element) => {
+		const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+		on.dispatchEvent(event);
+		flushSync();
+		return event;
+	};
+
+	it('copies the frame on screen, with no menu', async () => {
+		await open();
+		takeShot.mockClear();
+
+		const event = rightClick(video());
+
+		expect(event.defaultPrevented).toBe(true);
+		expect(takeShot).toHaveBeenCalledTimes(1);
+		expect(takeShot).toHaveBeenCalledWith(
+			'frame',
+			expect.objectContaining({ video: video(), still: null, copies: true })
+		);
+	});
+
+	it('copies nothing from a control', async () => {
+		await open();
+		takeShot.mockClear();
+
+		const event = rightClick(host.querySelector('.tapped button')!);
+
+		expect(event.defaultPrevented).toBe(true);
+		expect(takeShot).not.toHaveBeenCalled();
+	});
+});
+
 describe('the controls', () => {
 	it('pause and play the clip from the middle of the picture', async () => {
 		await open();
@@ -407,6 +442,32 @@ describe('the controls', () => {
 		expect(up(), 'went while the pointer was still on it').toBe(true);
 
 		point('pointerleave');
+		vi.advanceTimersByTime(1000);
+		flushSync();
+		expect(up()).toBe(false);
+	});
+
+	it('stay down for a skip and for the sound key, which the picture echoes', async () => {
+		await open();
+		const up = () => host.querySelector('.tapped')!.classList.contains('showing');
+		expect(up()).toBe(false);
+
+		press('ArrowRight');
+		expect(echoed()).toBeTruthy();
+		expect(up(), 'a skip raised the controls').toBe(false);
+		press('ArrowLeft');
+		expect(up()).toBe(false);
+		press('m');
+		expect(up(), 'the sound key raised the controls').toBe(false);
+	});
+
+	it('come for a second with Space when the pointer is elsewhere', async () => {
+		await open();
+		vi.useFakeTimers();
+		const up = () => host.querySelector('.tapped')!.classList.contains('showing');
+
+		press(' ');
+		expect(up()).toBe(true);
 		vi.advanceTimersByTime(1000);
 		flushSync();
 		expect(up()).toBe(false);
