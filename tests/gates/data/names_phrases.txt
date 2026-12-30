@@ -578,8 +578,10 @@ Unlock Hidden
 Unlock Sift
 Unlocking Hidden
 Update Favorites
+Update Hidden
 Update Sift
 Updated Favorites
+Updated Hidden
 Use Theirs
 User Management
 Usernames Waiting
