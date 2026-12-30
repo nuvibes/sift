@@ -8,10 +8,18 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from sift.testing.leaving_the_machine import FOLDER, Door, LeftTheMachine, Record, leaves
+from sift.testing.leaving_the_machine import (
+    FOLDER,
+    Door,
+    LeftTheMachine,
+    Record,
+    leaves,
+    no_model_arrives,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -155,3 +163,24 @@ def test_a_run_fails_the_tests_that_reached_out_and_no_other(tmp_path: Path, ask
         "test_reaching.py::test_that_makes_nothing_of_the_refusal\tlookup\tno-such-host.example",
         f"test_reaching.py::test_by_asyncio\tconnection\t{NOBODY}:443",
     ]
+
+
+async def test_a_models_download_fails_unless_the_test_answers_it_itself(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.kernel.fetch import FetchFailed
+    from sift.kernel.ml import weights
+
+    given: list[object] = []
+
+    async def fetched(_url: str, _partial: Path, **options: object) -> bool:
+        given.append(options["session_factory"])
+        return True
+
+    monkeypatch.setattr(weights, "fetch_resumable", fetched)
+    no_model_arrives(monkeypatch)
+    with pytest.raises(FetchFailed):
+        await weights.fetch_resumable("https://example.com/a", tmp_path / "a.part")
+    own: Any = object()
+    assert await weights.fetch_resumable("https://example.com/a", tmp_path, session_factory=own)
+    assert given == [own]

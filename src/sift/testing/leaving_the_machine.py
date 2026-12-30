@@ -135,6 +135,22 @@ def _wrap_asyncio(door: Door) -> None:
     IocpProactor.connect = asked  # type: ignore[method-assign]
 
 
+def no_model_arrives(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A model's download fails as it does with no internet connection, asked of nobody: a running
+    app may start one by itself, whatever the test is about. One given its own session is let by."""
+    from sift.kernel.fetch import FetchFailed
+    from sift.kernel.ml import weights
+
+    fetch = weights.fetch_resumable
+
+    async def answered(*args: Any, session_factory: Any = None, **options: Any) -> bool:
+        if session_factory is None:
+            raise FetchFailed("No model is downloaded in a test.")
+        return await fetch(*args, session_factory=session_factory, **options)
+
+    monkeypatch.setattr(weights, "fetch_resumable", answered)
+
+
 _DOOR: Final = Door()
 
 
