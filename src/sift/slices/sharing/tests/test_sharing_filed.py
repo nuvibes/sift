@@ -134,6 +134,28 @@ async def test_a_guest_reads_only_what_is_filed_until_the_last_page(
         assert await visibility.differences(connection) == []
 
 
+async def test_a_selection_files_its_large_things_and_shares_the_rest_in_its_press(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lib, database, service, guest, root = library
+    monkeypatch.setattr(service._selection, "_fold_soon", lambda: _filing(database))
+    admin = Viewer(id=lib.admin, role=Role.ADMIN)
+    before = await _seen(database, guest, root)
+    things = [(ObjectType.ROOT, root), (ObjectType.PERSON, lib.small_person)]
+    await service.share_many(admin, things, guest, Effect.SHARE)
+    assert await _filing(database) == 1 and await _rows_wrong(database) == {"missing"}
+    assert await database.fetch_one("SELECT 1 FROM visibility_may_defer") is None
+
+    await _every_page(database)
+    assert await _seen(database, guest, root) > before
+    await service.revoke_many(admin, things, guest, Effect.SHARE)
+    assert await _rows_wrong(database) <= {"missing"}, "less than granted, never more"
+    await _every_page(database)
+    assert await _seen(database, guest, root) == before
+    async with database.write() as connection:
+        assert await visibility.differences(connection) == []
+
+
 async def test_a_large_narrowing_hides_in_its_press_and_files_the_rest_after_it(
     library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:

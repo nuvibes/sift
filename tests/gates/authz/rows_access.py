@@ -91,6 +91,8 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/sharing/hidden-by"): Case(Policy.AUTHENTICATED),
     ("PUT", "/api/sharing"): Case(Policy.ADMIN),
     ("POST", "/api/sharing/revoke"): Case(Policy.ADMIN),
+    ("PUT", "/api/sharing/selection"): Case(Policy.ADMIN),
+    ("POST", "/api/sharing/selection/revoke"): Case(Policy.ADMIN),
     # A group of guests, its name, its size and what it was given: other users' access, so every
     # route is an admin's and a guest learns of no group, their own included.
     ("GET", "/api/sharing/groups"): Case(Policy.ADMIN),

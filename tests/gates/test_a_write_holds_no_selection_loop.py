@@ -57,6 +57,10 @@ BOUNDED: dict[str, str] = {
     "kernel/access/repository/store.py::forget_items::(_DELETE_ITEM_GRANTS, groups.FORGET_ITEMS)": (
         "two statements"
     ),
+    "slices/sharing/selection.py::_page::left": (
+        "as many things as `PRESS_HOLD_TARGET_MS` allows and the rest in the next write, so it"
+        " holds the writer for that and one grant more"
+    ),
     "slices/sharing/groups.py::share::reached": "the guests of one group, a message each",
     "slices/sharing/groups.py::_tell_what_is_shared::owed[start:start + TOLD_PER_WRITE]": (
         "100 messages a write"

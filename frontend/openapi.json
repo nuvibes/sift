@@ -28007,6 +28007,36 @@
         "title": "SeekReport",
         "type": "object"
       },
+      "SelectionGrantWrite": {
+        "description": "One share or restrict of a whole selection, made or taken back.",
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/Effect"
+          },
+          "subject_user_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Subject User Id",
+            "type": "string"
+          },
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/SharedThing"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Things",
+            "type": "array"
+          }
+        },
+        "required": [
+          "things",
+          "subject_user_id",
+          "effect"
+        ],
+        "title": "SelectionGrantWrite",
+        "type": "object"
+      },
       "SelectionSize": {
         "description": "The bytes of the files asked about that the asker may see, and how many of them had a size.\n\nA file that is not there, not theirs, or held back by a shut vault adds nothing to either, so a\n`counted` below the number asked about says the total is not the whole selection's.",
         "properties": {
@@ -29221,6 +29251,31 @@
           "total"
         ],
         "title": "SharedFiles",
+        "type": "object"
+      },
+      "SharedThing": {
+        "description": "One thing of a selection, as a grant names it.",
+        "properties": {
+          "object_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object Id"
+          },
+          "object_type": {
+            "$ref": "#/components/schemas/ObjectType"
+          }
+        },
+        "required": [
+          "object_type"
+        ],
+        "title": "SharedThing",
         "type": "object"
       },
       "SharingChange": {
@@ -60290,6 +60345,76 @@
           }
         },
         "summary": "Revoke",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/selection": {
+      "put": {
+        "description": "Share a selection with one guest, or restrict it from them; refused whole where one thing\nof it is not there.",
+        "operationId": "share_selection_api_sharing_selection_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionGrantWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share Selection",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/selection/revoke": {
+      "post": {
+        "description": "Take one grant back from each thing of a selection, effective on the subject's very next\nrequest.",
+        "operationId": "revoke_selection_api_sharing_selection_revoke_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionGrantWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Selection",
         "tags": [
           "sharing"
         ]

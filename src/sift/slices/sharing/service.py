@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sift.kernel.access import (
@@ -24,6 +25,7 @@ from sift.kernel.log import get_logger, security_event
 from sift.kernel.messages import WHOLE_LIBRARY, Kind, Thing, take_back, tell
 from sift.kernel.wiring import Part
 from sift.slices.sharing.groups import GroupSharing, given, taken_back
+from sift.slices.sharing.selection import SelectionSharing, Shared
 
 log = get_logger(__name__)
 
@@ -51,9 +53,9 @@ class InertGrant(SharingError):
 _USER_ROLE = "SELECT role FROM users WHERE id = ?"
 
 #: A collection a guest made for themselves: nobody else's to be given, so no grant names one.
-_GUEST_SHELF = (
-    "SELECT 1 FROM collections c JOIN users u ON u.id = c.owner_id"
-    " WHERE c.id = ? AND u.role <> 'admin'"
+_GUEST_SHELVES = (
+    "SELECT c.id FROM collections c JOIN users u ON u.id = c.owner_id"
+    " WHERE c.id IN (?*) AND u.role <> 'admin'"
 )
 
 _WORDS: dict[ObjectType, str] = {
@@ -125,6 +127,9 @@ class SharingService:
             about=_about,
             named=self._named,
             fold_soon=self._fold_soon,
+        )
+        self._selection = SelectionSharing(
+            database, named=self._named, about=_about, fold_soon=self._fold_soon
         )
 
     async def users(self) -> list[ShareableUser]:
@@ -231,6 +236,40 @@ class SharingService:
         await self._fold_soon()
         return await self.grants_on(object_type, object_id)
 
+    async def share_many(
+        self, viewer: Viewer, things: Sequence[Shared], subject_user_id: str, effect: Effect
+    ) -> None:
+        """`share` for each of a selection, as one press: nothing is written where one of them
+        cannot be shared."""
+        await self._require_guest(subject_user_id)
+        await self._press_many(viewer, things, subject_user_id, effect, back=False)
+
+    async def revoke_many(
+        self, viewer: Viewer, things: Sequence[Shared], subject_user_id: str, effect: Effect
+    ) -> None:
+        """`revoke` for each of a selection, as one press."""
+        await self._press_many(viewer, things, subject_user_id, effect, back=True)
+
+    async def _press_many(
+        self,
+        viewer: Viewer,
+        things: Sequence[Shared],
+        subject_user_id: str,
+        effect: Effect,
+        *,
+        back: bool,
+    ) -> None:
+        wanted = list(dict.fromkeys(things))
+        for object_type, object_id in wanted:
+            if object_id is None or object_type is ObjectType.GLOBAL:
+                # A grant of a shape that can match nothing is refused by the read, as it is alone.
+                await self.grants_on(object_type, object_id)
+        missing = await self._missing(wanted, shareable=not back)
+        if missing is not None:
+            raise NoSuchObject(f"there's no such {_WORDS[missing[0]]}: {missing[1]}")
+        guest = Named("login", subject_user_id, await self._username(subject_user_id))
+        await self._selection.press(viewer, wanted, guest, effect, back=back)
+
     async def _fold_soon(self) -> None:
         """File a large widening's pairs, refill a large narrowing's counts and fold its counts
         after the press, a page at a time."""
@@ -286,21 +325,36 @@ class SharingService:
         row = await self._db.fetch_one(_USERNAME, (subject_user_id,))
         return None if row is None else str(row["username"])
 
+    async def _missing(self, things: Sequence[Shared], *, shareable: bool) -> Shared | None:
+        """The first of these that is not there, or none. A grant on a whole kind names nothing;
+        with `shareable`, a collection a guest created for themselves is not there either."""
+        asked: dict[ObjectType, list[str]] = {}
+        for object_type, object_id in things:
+            if object_id is not None and object_type in _SHARED_KINDS:
+                asked.setdefault(object_type, []).append(object_id)
+        there: set[Shared] = set()
+        for object_type, ids in asked.items():
+            found = await self._ids(NAME_NOW[_SHARED_KINDS[object_type]], ids)
+            if shareable and object_type is ObjectType.COLLECTION:
+                found -= await self._ids(_GUEST_SHELVES, ids)
+            there.update((object_type, one) for one in found)
+        return next(
+            (one for one in things if one[0] in asked and one[1] is not None and one not in there),
+            None,
+        )
+
+    async def _ids(self, statement: str, ids: Sequence[str]) -> set[str]:
+        sql, values = in_clause(statement, ids)
+        return {str(row["id"]) for row in await self._db.fetch_all(sql, values)}
+
     async def _require_object(self, object_type: ObjectType, object_id: str | None) -> None:
         """The thing a grant is about, proved to be there; a grant on a whole kind names nothing."""
-        kind = _SHARED_KINDS.get(object_type)
-        if object_id is None or kind is None:
-            return
-        asked, values = in_clause(NAME_NOW[kind], [object_id])
-        if await self._db.fetch_one(asked, values) is None:
+        if await self._missing([(object_type, object_id)], shareable=False) is not None:
             raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
 
     async def _require_shareable(self, object_type: ObjectType, object_id: str | None) -> None:
         """The thing is there, and is not a collection a guest created for themselves."""
-        await self._require_object(object_type, object_id)
-        if object_type is ObjectType.COLLECTION and (
-            await self._db.fetch_one(_GUEST_SHELF, (object_id,)) is not None
-        ):
+        if await self._missing([(object_type, object_id)], shareable=True) is not None:
             raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
 
     async def _require_guest(self, subject_user_id: str) -> None:

@@ -606,6 +606,8 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/sharing/groups/{group_id}/things`: Things Of A Group
 - `GET /api/sharing/hidden-by`: Vault Sources
 - `POST /api/sharing/revoke`: Revoke
+- `PUT /api/sharing/selection`: Share Selection
+- `POST /api/sharing/selection/revoke`: Revoke Selection
 - `GET /api/sharing/sources`: Grant Sources
 - `GET /api/sharing/users`: Shareable Users
 

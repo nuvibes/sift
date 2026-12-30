@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick } from 'svelte';
 import { reactiveProps } from '$lib/design/testing.svelte';
 import ShareDialog from './ShareDialog.svelte';
+import { api } from '$lib/api/client';
 import type { Grant, ShareableUser, ShareTarget } from '$lib/library/sharing';
 import { ONE_GUEST_EACH } from '$lib/library/sharing-marks';
 import { ApiError } from '$lib/api/client';
@@ -73,6 +74,7 @@ const GUEST: ShareableUser = { id: 'u2', username: 'sam', role: 'guest', disable
 
 const TARGET: ShareTarget = { type: 'item', id: 'a1', label: 'holiday.mp4' };
 const OTHER: ShareTarget = { type: 'item', id: 'a2', label: 'birthday.mp4' };
+const THIRD: ShareTarget = { type: 'item', id: 'a3', label: 'wedding.mp4' };
 
 let host: HTMLElement;
 
@@ -602,15 +604,29 @@ describe('pressing the controls', () => {
 		);
 	});
 
-	it('applies it to every one of them when it is open on several', async () => {
+	it('applies it to every one of them in one request when it is open on several', async () => {
 		/* A selection of six must share all six, not the one that happened to be clicked first
 		 * while the action bar says six. */
-		await open([ADMIN, GUEST], [[], []], [TARGET, OTHER]);
+		const sent = vi.spyOn(api, 'put').mockResolvedValue(undefined);
+		await open([ADMIN, GUEST], [[], [], []], [TARGET, OTHER, THIRD]);
 
 		await choose('Shared');
 		await press('Apply');
 
-		expect(mocks.put.mock.calls.map((call) => call[0])).toEqual([TARGET, OTHER]);
+		expect(sent.mock.calls).toEqual([
+			[
+				'/sharing/selection',
+				{
+					body: {
+						things: ['a1', 'a2', 'a3'].map((id) => ({ object_type: 'item', object_id: id })),
+						subject_user_id: 'u2',
+						effect: 'share'
+					}
+				}
+			]
+		]);
+		expect(mocks.put).not.toHaveBeenCalled();
+		sent.mockRestore();
 	});
 
 	it('lands on Private when the lit button is pressed again', async () => {

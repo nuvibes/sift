@@ -311,6 +311,46 @@ export async function put(
 	}
 }
 
+/** The most things one request may name, as the server holds it. */
+const MOST_AT_ONCE = 500;
+
+/** One request for a selection, or as many as its size needs. */
+async function together(
+	targets: ShareTarget[],
+	send: (things: components['schemas']['SharedThing'][]) => Promise<void>
+): Promise<void> {
+	const things = targets.map(({ type, id }) => ({ object_type: type, object_id: id }));
+	for (let at = 0; at < things.length; at += MOST_AT_ONCE) {
+		await send(things.slice(at, at + MOST_AT_ONCE));
+	}
+}
+
+/** `put` for a selection, sent together. `current` is what each target holds, in the same order. */
+export async function putAll(
+	targets: ShareTarget[],
+	subjectUserId: string,
+	desired: Standing,
+	current: Grant[][]
+): Promise<void> {
+	if (desired !== 'private') {
+		const effect: Effect = desired === 'shared' ? 'share' : 'restrict';
+		await together(targets, (things) =>
+			api.put<void>('/sharing/selection', {
+				body: { things, subject_user_id: subjectUserId, effect }
+			})
+		);
+		return;
+	}
+	for (const effect of ['share', 'restrict'] as const) {
+		const holding = targets.filter((_, at) => holds(current[at] ?? [], subjectUserId, effect));
+		await together(holding, (things) =>
+			api.post<void>('/sharing/selection/revoke', {
+				body: { things, subject_user_id: subjectUserId, effect }
+			})
+		);
+	}
+}
+
 /** Whether one specific row exists, which is a different question from the one above. */
 export function holds(grants: Grant[], subjectUserId: string, effect: Effect): boolean {
 	return grants.some((entry) => entry.subject_user_id === subjectUserId && entry.effect === effect);

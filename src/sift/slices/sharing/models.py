@@ -22,6 +22,25 @@ class GrantWrite(Wire):
     effect: Effect
 
 
+#: The most things one share may name; a larger selection is sent a page at a time.
+MAX_SHARED_AT_ONCE = 500
+
+
+class SharedThing(Wire):
+    """One thing of a selection, as a grant names it."""
+
+    object_type: ObjectType
+    object_id: str | None = _ObjectId
+
+
+class SelectionGrantWrite(Wire):
+    """One share or restrict of a whole selection, made or taken back."""
+
+    things: list[SharedThing] = Field(min_length=1, max_length=MAX_SHARED_AT_ONCE)
+    subject_user_id: str = _UserId
+    effect: Effect
+
+
 class GroupName(Wire):
     """A group of guests, as a grant names the one that gives it."""
 

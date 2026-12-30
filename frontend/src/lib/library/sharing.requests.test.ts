@@ -13,11 +13,13 @@ import {
 	fetchVaultSources,
 	hiddenLabel,
 	includesSitesWithin,
+	putAll,
 	revoke,
 	sourceHref,
 	sourceLabel,
 	subjectOf,
 	unhide,
+	type Grant,
 	type GrantSource,
 	type ShareableType,
 	type ShareTarget,
@@ -129,6 +131,65 @@ describe('what the panel asks', () => {
 		expect(api.post).toHaveBeenCalledWith('/sharing/revoke', {
 			body: { object_type: 'tag', object_id: 'x1', subject_user_id: 'u1', effect: 'restrict' }
 		});
+	});
+});
+
+describe('a selection', () => {
+	const many = (count: number) =>
+		Array.from({ length: count }, (_, at) => target('folder', `f${at}`, `f${at}`));
+	const held = (effect: Grant['effect']): Grant => ({
+		subject_user_id: 'u1',
+		username: 'sam',
+		effect,
+		created_at: 0,
+		direct: true,
+		through: []
+	});
+	const folder = (id: string) => ({ object_type: 'folder', object_id: id });
+
+	it('is restricted in one request, and in pages past what one may name', async () => {
+		await putAll(many(18), 'u1', 'restricted', []);
+		expect(vi.mocked(api.put).mock.calls).toEqual([
+			[
+				'/sharing/selection',
+				{
+					body: {
+						things: many(18).map((one) => folder(one.label)),
+						subject_user_id: 'u1',
+						effect: 'restrict'
+					}
+				}
+			]
+		]);
+
+		vi.mocked(api.put).mockClear();
+		await putAll(many(501), 'u1', 'shared', []);
+		const pages = vi.mocked(api.put).mock.calls.map(([, options]) => {
+			const { things, effect } = options?.body as { things: unknown[]; effect: string };
+			return [things.length, effect];
+		});
+		expect(pages).toEqual([
+			[500, 'share'],
+			[1, 'share']
+		]);
+	});
+
+	it('is taken back only from the things that hold it', async () => {
+		await putAll(many(4), 'u1', 'private', [[held('share')], [], [held('share')]]);
+		expect(vi.mocked(api.post).mock.calls).toEqual([
+			[
+				'/sharing/selection/revoke',
+				{ body: { things: [folder('f0'), folder('f2')], subject_user_id: 'u1', effect: 'share' } }
+			]
+		]);
+
+		vi.mocked(api.post).mockClear();
+		await putAll(many(2), 'u1', 'private', [[held('share')], [held('restrict')]]);
+		const sent = vi.mocked(api.post).mock.calls.map(([, options]) => options?.body);
+		expect(sent).toEqual([
+			{ things: [folder('f0')], subject_user_id: 'u1', effect: 'share' },
+			{ things: [folder('f1')], subject_user_id: 'u1', effect: 'restrict' }
+		]);
 	});
 });
 

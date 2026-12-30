@@ -8662,6 +8662,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sharing/selection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Share Selection
+         * @description Share a selection with one guest, or restrict it from them; refused whole where one thing
+         *     of it is not there.
+         */
+        put: operations["share_selection_api_sharing_selection_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/selection/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Selection
+         * @description Take one grant back from each thing of a selection, effective on the subject's very next
+         *     request.
+         */
+        post: operations["revoke_selection_api_sharing_selection_revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sharing/sources": {
         parameters: {
             query?: never;
@@ -24453,6 +24495,17 @@ export interface components {
             to_ms: number;
         };
         /**
+         * SelectionGrantWrite
+         * @description One share or restrict of a whole selection, made or taken back.
+         */
+        SelectionGrantWrite: {
+            effect: components["schemas"]["Effect"];
+            /** Subject User Id */
+            subject_user_id: string;
+            /** Things */
+            things: components["schemas"]["SharedThing"][];
+        };
+        /**
          * SelectionSize
          * @description The bytes of the files asked about that the asker may see, and how many of them had a size.
          *
@@ -25034,6 +25087,15 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /**
+         * SharedThing
+         * @description One thing of a selection, as a grant names it.
+         */
+        SharedThing: {
+            /** Object Id */
+            object_id?: string | null;
+            object_type: components["schemas"]["ObjectType"];
         };
         /**
          * SharingChange
@@ -42395,6 +42457,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GrantResponse"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_selection_api_sharing_selection_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectionGrantWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_selection_api_sharing_selection_revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SelectionGrantWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

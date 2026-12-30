@@ -28,6 +28,7 @@
 		hiddenLabel,
 		includesSitesWithin,
 		put,
+		putAll,
 		sharingSaid,
 		readingOf,
 		sourceHref,
@@ -412,10 +413,8 @@
 				}
 			}
 			for (const [subjectUserId, desired] of Object.entries(staged)) {
-				// One at a time, so a failure is not "some of it, in no order".
-				for (const [index, target] of targets.entries()) {
-					await put(target, subjectUserId, desired, direct[index] ?? []);
-				}
+				if (targets.length === 1) await put(targets[0], subjectUserId, desired, direct[0] ?? []);
+				else await putAll(targets, subjectUserId, desired, direct);
 			}
 			// Tiles' badges and who sees what both move.
 			libraryChanges.changed();

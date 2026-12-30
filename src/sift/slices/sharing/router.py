@@ -39,6 +39,7 @@ from sift.slices.sharing.models import (
     GroupThingResponse,
     GroupThingsResponse,
     GroupWrite,
+    SelectionGrantWrite,
     ShareableUserResponse,
     SharePanel,
     VaultSourceResponse,
@@ -270,6 +271,50 @@ async def revoke(
                 admin, body.object_type, body.object_id, body.subject_user_id, body.effect
             )
         )
+    except NoSuchObject as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except InertGrant as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.put(
+    "/sharing/selection",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def share_selection(
+    body: SelectionGrantWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> None:
+    """Share a selection with one guest, or restrict it from them; refused whole where one thing
+    of it is not there."""
+    things = [(one.object_type, one.object_id) for one in body.things]
+    try:
+        await service.share_many(admin, things, body.subject_user_id, body.effect)
+    except (NoSuchSubject, NoSuchObject) as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+    except SubjectNotAGuest as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except InertGrant as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.post(
+    "/sharing/selection/revoke",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(csrf_protect)],
+)
+async def revoke_selection(
+    body: SelectionGrantWrite,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> None:
+    """Take one grant back from each thing of a selection, effective on the subject's very next
+    request."""
+    things = [(one.object_type, one.object_id) for one in body.things]
+    try:
+        await service.revoke_many(admin, things, body.subject_user_id, body.effect)
     except NoSuchObject as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except InertGrant as exc:
