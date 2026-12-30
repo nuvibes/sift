@@ -1,7 +1,7 @@
 /* The songs a file's verbs and the merge sheet ask about, and the writes they make. */
 
 import { recorded } from '$lib/library/changes.svelte';
-import { overChunks, type BulkWriteDone } from '$lib/library/bulk';
+import { overFiles, type Files, type FilesWritten } from '$lib/library/bulk';
 import type { FilesAdded } from '$lib/library/files-added';
 import { api } from '$lib/api/client';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
@@ -37,10 +37,10 @@ class Songs {
 
 	/** Put files on one song. Returns how many the server actually changed: a file already on it
 	 *  is not written twice, and a file on another song moves to this one. */
-	async add(id: string, assetIds: string[]): Promise<FilesAdded> {
-		const done = await overChunks(assetIds, (chunk) =>
+	async add(id: string, files: Files): Promise<FilesWritten> {
+		const done = await overFiles(files, (asked) =>
 			api.post<FilesAdded>(`/songs/${encodeURIComponent(id)}/files`, {
-				body: { asset_ids: chunk }
+				body: asked
 			})
 		);
 		// A line in each file's history, which the server may tell nobody about (see `recorded`).
@@ -50,11 +50,11 @@ class Songs {
 
 	/** Take files off one song. The same route as `add`, told to remove: the file's own record
 	 *  uses it for the chip's cross, as the song's page does for its rows. */
-	async remove(id: string, assetIds: string[]): Promise<BulkWriteDone> {
-		const done = await overChunks(assetIds, (chunk) =>
-			api.post<BulkWriteDone>(`/songs/${encodeURIComponent(id)}/files`, {
+	async remove(id: string, files: Files): Promise<FilesWritten> {
+		const done = await overFiles(files, (asked) =>
+			api.post<FilesWritten>(`/songs/${encodeURIComponent(id)}/files`, {
 				query: { remove: true },
-				body: { asset_ids: chunk }
+				body: asked
 			})
 		);
 		recorded.changed();

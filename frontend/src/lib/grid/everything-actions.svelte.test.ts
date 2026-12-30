@@ -1,0 +1,184 @@
+/* Each act over everything a wall matches: what it sends in place of ids, and what its task's end
+ * says. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { VerbPick } from '$lib/components/common/verbs';
+import { FOLLOWED_EVERY_MS } from '$lib/library/kept-selection.svelte';
+import { session, type Viewer } from '$lib/shell/session.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
+import { EverythingActions } from './everything-actions.svelte';
+import { Grid } from './grid.svelte';
+import { WallPicks } from './wall-picks.svelte';
+
+const server = vi.hoisted(() => ({
+	task: null as Record<string, unknown> | null,
+	refused: null as string | null,
+	lost: false
+}));
+
+vi.mock('$lib/api/client', async (importOriginal) => {
+	const real = await importOriginal<typeof import('$lib/api/client')>();
+	return {
+		...real,
+		api: {
+			get: vi.fn(async (path: string) => {
+				if (!path.startsWith('/selections/')) return { items: [], total: 0 };
+				if (server.lost) throw new real.ApiError(404, 'gone');
+				return { id: 'sel', files: 5000, state: 'ready', task: server.task };
+			}),
+			post: vi.fn(async (path: string) => {
+				if (path === '/selections') return { id: 'sel', files: 5000, state: 'ready', task: null };
+				if (server.refused) {
+					const words = server.refused;
+					throw new real.ApiError(409, words, words, undefined, false, true);
+				}
+				return { changed: 0, skipped: 0, job_id: 'job' };
+			}),
+			del: vi.fn(async () => undefined)
+		}
+	};
+});
+
+const { api } = await import('$lib/api/client');
+const LIST: VerbPick = {
+	kind: 'tag',
+	plural: 'tags',
+	ask: async () => ({ choices: [], more: 0 }),
+	pick: async () => 'refused',
+	unpick: async () => 'landed',
+	already: async () => ({})
+};
+const lists = { tag: LIST, collect: LIST, photoSet: LIST, song: LIST };
+const selection = { id: 'sel', except_ids: ['a7'] };
+
+let picks: WallPicks;
+let acts: EverythingActions;
+
+beforeEach(async () => {
+	vi.useFakeTimers();
+	Object.assign(server, { task: null, refused: null, lost: false });
+	session.viewer = { role: 'admin' } as Viewer;
+	toasts.clear();
+	picks = new WallPicks({
+		grid: new Grid(),
+		query: () => ({}),
+		fileOf: (row) => row.id,
+		wall: '/browse'
+	});
+	acts = new EverythingActions(picks);
+	await picks.pickEverything();
+	picks.toggle('a7');
+	vi.clearAllMocks();
+});
+
+afterEach(() => {
+	session.viewer = undefined;
+	toasts.clear();
+	vi.useRealTimers();
+});
+
+const all = () => picks.everything!;
+const said = () => toasts.items.at(-1);
+const passes = () => vi.advanceTimersByTimeAsync(FOLLOWED_EVERY_MS);
+
+describe('what each act sends', () => {
+	it.each([
+		['a heart', () => acts.favorite(all(), true), '/assets/favorite', { favorite: true }],
+		['stars', () => acts.rate(all(), 4), '/assets/rating', { rating: 4 }],
+		['a pin', () => acts.pin(all(), true), '/assets/pin', { pinned: true }],
+		['a move', () => acts.move(all(), 'd-reeds'), '/assets/move', { folder_id: 'd-reeds' }],
+		['a delete', () => acts.remove(all(), 'disk'), '/assets/delete', { mode: 'disk' }]
+	])(
+		'%s is one request for all of them, and the last of the selection',
+		async (_, act, to, body) => {
+			await act();
+			expect(vi.mocked(api.post).mock.calls).toEqual([[to, { body: { selection, ...body } }]]);
+			expect(picks.count).toBe(0);
+		}
+	);
+
+	it.each([
+		['tag', '/assets/tags', { tag_ids: ['one'], add: true }],
+		['collect', '/collections/one/items', { action: 'add' }],
+		['photoSet', '/photo-sets/one/items', {}],
+		['song', '/songs/one/files', {}]
+	] as const)(
+		'a pick from the %s list keeps the selection for the next',
+		async (list, to, body) => {
+			const { pick, already, unpick } = acts.handlers(all(), lists, true)[list];
+			expect(await pick([], { id: 'one', name: 'dunes' })).toBe('landed');
+			expect(api.post).toHaveBeenCalledWith(to, { body: { selection, ...body } });
+			expect(already ?? unpick).toBeUndefined();
+			expect(picks.count).toBe(4999);
+		}
+	);
+
+	it('is said in the server\u2019s words where it is refused, and unticks the row', async () => {
+		server.refused = 'Sift is still working on that selection.';
+		const { tag } = acts.handlers(all(), lists, true);
+		expect(await tag.pick([], { id: 'one', name: 'dunes' })).toBe('refused');
+		expect(said()?.message).toBe('Sift is still working on that selection');
+		expect(picks.count).toBe(4999);
+	});
+});
+
+describe('its task', () => {
+	const task = (more: object) => ({
+		job_id: 'job',
+		title: 'Save the ratings of 4,999 files',
+		state: 'running',
+		progress: 0,
+		note: null,
+		...more
+	});
+
+	it('counts through the files and can be canceled by an admin alone', async () => {
+		await acts.rate(all(), 4);
+		server.task = task({ progress: 0.5 });
+		await passes();
+		expect(said()?.progress).toEqual({ value: 2500, max: 4999 });
+		said()!.close!.run();
+		expect(api.post).toHaveBeenLastCalledWith('/jobs/job/cancel');
+
+		toasts.clear();
+		session.viewer = { role: 'guest' } as Viewer;
+		await picks.pickEverything();
+		await acts.rate(all(), 4);
+		expect(said()?.close).toBeUndefined();
+	});
+
+	it.each([
+		['done', 'Saved the ratings of 4,999 files.', 'success', 'Saved the ratings of 4,999 files'],
+		['done', null, 'success', 'Save the ratings of 4,999 files'],
+		['failed', null, 'error', "The task didn't finish. Open Activity to see why."],
+		['canceled', null, 'info', 'Canceled']
+	])('that ends %s with the note %j says so once', async (state, note, tone, words) => {
+		await acts.rate(all(), 4);
+		server.task = task({ state, note });
+		await passes();
+		expect(said()).toMatchObject({ message: words, tone, progress: undefined });
+		expect(toasts.items).toHaveLength(1);
+		expect(api.del).toHaveBeenCalledTimes(1);
+	});
+
+	it('is said to go on where a newer selection of the wall took the place of its own', async () => {
+		await acts.rate(all(), 4);
+		server.lost = true;
+		await passes();
+		expect(said()?.message).toContain('Sift is still working on those files');
+	});
+
+	it('that failed is said though its toast was dismissed, and one that worked is not', async () => {
+		await acts.rate(all(), 4);
+		toasts.clear();
+		server.task = task({ state: 'failed' });
+		await passes();
+		expect(said()?.tone).toBe('error');
+
+		await picks.pickEverything();
+		await acts.rate(all(), 4);
+		toasts.clear();
+		server.task = task({ state: 'done' });
+		await passes();
+		expect(toasts.items).toEqual([]);
+	});
+});

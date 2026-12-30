@@ -29,7 +29,9 @@ const WRITES: { endpoint: string; pattern: RegExp; callers: Record<string, strin
 		endpoint: 'move a file',
 		pattern: /'\/assets\/move'/,
 		callers: {
-			'lib/grid/actions.svelte.ts': 'the shared actions, behind the move verb, for any surface'
+			'lib/grid/actions.svelte.ts': 'the shared actions, behind the move verb, for any surface',
+			'lib/grid/everything-actions.svelte.ts':
+				'the same verb over everything a wall matches, which names a kept selection and no files'
 		}
 	},
 	{

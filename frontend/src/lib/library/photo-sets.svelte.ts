@@ -1,7 +1,7 @@
 /* The photo-set list, and the two writes a file's verbs make against it. */
 
 import { recorded } from '$lib/library/changes.svelte';
-import { overChunks, type BulkWriteDone } from '$lib/library/bulk';
+import { overFiles, type Files, type FilesWritten } from '$lib/library/bulk';
 import type { FilesAdded } from '$lib/library/files-added';
 import { api } from '$lib/api/client';
 import { PICK_PAGE } from '$lib/search/frequent.svelte';
@@ -75,10 +75,10 @@ class PhotoSets {
 
 	/** Put pictures into one set. Returns how many rows the server actually wrote, which is not
 	 *  how many were asked for: a picture already in the set is not written twice. */
-	async add(id: string, assetIds: string[]): Promise<FilesAdded> {
-		const done = await overChunks(assetIds, (chunk) =>
+	async add(id: string, files: Files): Promise<FilesWritten> {
+		const done = await overFiles(files, (asked) =>
 			api.post<FilesAdded>(`/photo-sets/${encodeURIComponent(id)}/items`, {
-				body: { asset_ids: chunk }
+				body: asked
 			})
 		);
 		// A line in each file's history, which the server may tell nobody about (see `recorded`).
@@ -88,11 +88,11 @@ class PhotoSets {
 
 	/** Take pictures out of one set. The same route as `add`, told to remove: the file's own
 	 *  screen uses it for the chip's cross, as the set's page does for its rows. */
-	async remove(id: string, assetIds: string[]): Promise<BulkWriteDone> {
-		const done = await overChunks(assetIds, (chunk) =>
-			api.post<BulkWriteDone>(`/photo-sets/${encodeURIComponent(id)}/items`, {
+	async remove(id: string, files: Files): Promise<FilesWritten> {
+		const done = await overFiles(files, (asked) =>
+			api.post<FilesWritten>(`/photo-sets/${encodeURIComponent(id)}/items`, {
 				query: { remove: true },
-				body: { asset_ids: chunk }
+				body: asked
 			})
 		);
 		recorded.changed();

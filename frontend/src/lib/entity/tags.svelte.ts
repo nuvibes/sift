@@ -1,7 +1,7 @@
 /* The tag list, and the writes that change it. */
 
 import { coverBody, type CoverMore } from '$lib/entity/cover-frame';
-import { overChunks } from '$lib/library/bulk';
+import { overFiles, type Files, type FilesWritten } from '$lib/library/bulk';
 import type { FilesAdded } from '$lib/library/files-added';
 import { api } from '$lib/api/client';
 import { recorded } from '$lib/library/changes.svelte';
@@ -279,11 +279,11 @@ export class Tags {
 	}
 
 	/** Attach or detach, for one asset or a whole selection. Moves no file. */
-	async assign(assetIds: string[], tagIds: string[], add = true): Promise<FilesAdded> {
+	async assign(files: Files, tagIds: string[], add = true): Promise<FilesWritten> {
 		// The whole answer. See `Collections.#edit` for why the count alone is not enough.
-		const done = await overChunks(assetIds, (chunk) =>
+		const done = await overFiles(files, (asked) =>
 			api.post<FilesAdded>('/assets/tags', {
-				body: { asset_ids: chunk, tag_ids: tagIds, add }
+				body: { ...asked, tag_ids: tagIds, add }
 			})
 		);
 		// A line in each file's history, which the server may tell nobody about (see `recorded`).

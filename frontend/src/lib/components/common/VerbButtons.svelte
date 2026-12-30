@@ -84,7 +84,7 @@
 	{:else if verb.disabled && verb.why}
 		<!-- An offered verb that cannot be answered says why. -->
 
-		<Tooltip label={alone?.() ? `${verb.label}: ${verb.why}` : verb.why}>
+		<Tooltip label={alone?.() ? `${verb.label}: ${verb.why}` : verb.why} stretch={phoneWidth.yes}>
 			<button type="button" class="unanswerable {verb.destructive ? 'destructive' : ''}" disabled>
 				<Icon name={verb.icon} size={18} filled={verb.filled ?? false} />
 				<span class="label">{verb.label}</span>

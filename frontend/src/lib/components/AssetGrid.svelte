@@ -24,7 +24,6 @@
 		ContextMenu,
 		FileVerbs,
 		Problem,
-		Selection,
 		TILE_ID,
 		TileGesture,
 		Tooltip,
@@ -77,6 +76,7 @@
 	import { RANDOM } from '$lib/grid/sort-state.svelte';
 	import { WallWindow } from '$lib/grid/wall-window.svelte';
 	import { pickedSize } from '$lib/grid/picked-size.svelte';
+	import { WallPicks } from '$lib/grid/wall-picks.svelte';
 	import { asksWhyLeftOut } from '$lib/library/left-out';
 	import { WallOrder } from './wall-order.svelte';
 	import { WallMedia, fileArriving, stillFor, stillMissing } from './wall-media.svelte';
@@ -233,7 +233,7 @@
 	   hands the Theater the picked Loops, not the files they are cut from; a locked one stays out. */
 	function offered(all: Verb[], rows: string[]): Verb[] {
 		if (source.path !== LOOP_SOURCE.path) return withoutVerbs(all, hideVerbs);
-		const open = (row: string) => !(grid.byId.get(row) ?? filesBeyond.get(row))?.concealed;
+		const open = (row: string) => !(grid.byId.get(row) ?? selection.beyond(row))?.concealed;
 		const handing = handingLoops(
 			all,
 			() => selection.asPicked(rows).filter(open),
@@ -254,11 +254,16 @@
 
 	/* Picking several things: holding a tile starts a selection, and from then on a click adds and
 	   removes; Ctrl and Shift work from the first click. Clearing it is the way out. */
-	const selection = new Selection();
+	const selection = new WallPicks({
+		grid,
+		query: () => order.fullQuery,
+		fileOf,
+		wall: address.url.pathname
+	});
 	const selecting = $derived(selection.count > 0);
 	/* What the bar counts: a pick on the Loops wall is a Loop, and two can be cut from one file. */
 	const picks = $derived(source.path === LOOP_SOURCE.path ? 'Loop' : 'file');
-	const pickedBytes = pickedSize(() => picked([...selection.ids]));
+	const pickedBytes = pickedSize(() => selection.files([...selection.ids]));
 	/* The press-and-click rules every screen made of tiles shares, in one place. See TileGesture. */
 	const gesture = new TileGesture(selection, () => grid.items.map((each) => each.id));
 
@@ -266,7 +271,7 @@
 	/* The page's rows, and behind them the rows a whole-query pick read beyond it. */
 	const swapPicks = new SwapSelection(() => {
 		const onPage = new Set(grid.items.map((item) => item.id));
-		const beyond = [...filesBeyond.values()].filter((item) => !onPage.has(item.id));
+		const beyond = selection.rowsBeyond.filter((item) => !onPage.has(item.id));
 		return [...grid.items, ...beyond].map((item) => ({
 			id: item.id,
 			file: fileOf(item),
@@ -286,7 +291,9 @@
 	/* Files picked when the mode starts, or picked on the wall during it, are offered in the swap. */
 	$effect(() => {
 		if (!swapping || selection.count === 0) return;
+		const whole = selection.everything !== null;
 		untrack(() => {
+			if (whole) return void selection.forASwap();
 			const left = swapPicks.adopt(selection.ordered(grid.items.map((each) => each.id)));
 			selection.clear();
 			if (left.length > 0) toasts.show(swapIsFull(left), { tone: 'error' });
@@ -357,26 +364,6 @@
 		if (gesture.escaped(event)) event.stopPropagation();
 	}
 
-	/* The rows a whole-query pick reached beyond the page, for their files (a wall of moments sends
-	   file ids, never mark ids) and their media (Play). Filled before the pick moves the screen. */
-	let filesBeyond = new Map<string, GridItem>();
-
-	/* Pick every file the question matches, not just the loaded page, without moving the wall.
-	 * Through `pickWholeQuery`, so every reader knows the pick reaches past the screen. A failure
-	 * picks nothing and says so: half a library picked silently is the outcome to refuse. */
-	async function pickTheWholeQuery(): Promise<void> {
-		try {
-			const rows = await grid.everyRow(order.fullQuery);
-			filesBeyond = new Map(rows.map((each) => [each.id, each]));
-			selection.pickWholeQuery(rows.map((each) => each.id));
-		} catch (error) {
-			toasts.show("Sift couldn't read every file that matches, so no files were selected", {
-				tone: 'error',
-				failure: error
-			});
-		}
-	}
-
 	/* Forget anything that has left the grid, so a verb never acts on rows nobody can see. */
 	$effect(() => {
 		const ids = grid.items.map((each) => each.id);
@@ -390,6 +377,9 @@
 		fixedSort: () => fixedSort,
 		pinnable: () => pinnable
 	});
+
+	$effect(() => selection.asks(order.fullQuery));
+	$effect(() => () => selection.leave());
 
 	/* Keeping the page current in place, for whoever is looking at it, and what the tiles draw and
 	   play. See `WallCatchUp`, `Reader` and `WallMedia`. */
@@ -606,7 +596,7 @@
 	/** What this wall offers that the shared set does not, for ROWS (see `extraVerbs`), appended
 	 *  after `offered` so `hideVerbs` cannot reach them. */
 	function wallVerbs(rows: string[]): Verb[] {
-		const row = (id: string) => grid.byId.get(id) ?? filesBeyond.get(id);
+		const row = (id: string) => grid.byId.get(id) ?? selection.beyond(id);
 		return extraVerbs?.(rows, { forget: letGoOf, row }) ?? [];
 	}
 
@@ -614,21 +604,6 @@
 	function letGoOf(id: string): void {
 		grid.forget(id);
 		if (selection.beyondScreen && selection.has(id)) selection.clear();
-	}
-
-	/* The files a set of rows is about, in order and without repeats: two marks of one video must
-	   not ask the server to act on it twice. */
-	function picked(rows: string[]): string[] {
-		const files: string[] = [];
-		for (const row of rows) {
-			const known = grid.byId.get(row);
-			/* Off the page where it can, off the whole-query read where it cannot. */
-			const file = known
-				? fileOf(known)
-				: ((selection.beyondScreen ? filesBeyond.get(row) : undefined)?.asset_id ?? row);
-			if (!files.includes(file)) files.push(file);
-		}
-		return files;
 	}
 
 	/* Whether a row still answers this screen's question: only `fav`, the screen's own yes or no.
@@ -657,7 +632,8 @@
 	items={grid.items}
 	{showingHidden}
 	{pinnable}
-	mediaOf={(file) => [...filesBeyond.values()].find((one) => fileOf(one) === file)?.media_type}
+	picks={selection}
+	mediaOf={(file) => selection.rowsBeyond.find((one) => fileOf(one) === file)?.media_type}
 	around={{
 		lookup: (id) => rowFor(id),
 		selection,
@@ -746,7 +722,7 @@
 								style:width="{placed.width}px"
 								style:height="{placed.height}px"
 								style:transform="translate3d({placed.x}px, {placed.y}px, 0)"
-								draggable={!item.concealed}
+								draggable={!item.concealed && !selection.wholeAt(item.id)}
 								role="listitem"
 								ondragstart={(event) => {
 									/* A sweep is `TileGesture`'s and never reaches here; dragging a selection
@@ -761,7 +737,7 @@
 									startAssign(event, {
 										kind: 'asset',
 										// Everything picked, as files: two marks of one video tag it once.
-										ids: picked(targetRows(item.id))
+										ids: selection.files(targetRows(item.id))
 									});
 								}}
 								onpointerdown={(event) => pressStart(item.id, event)}
@@ -807,13 +783,17 @@
 										<!-- The declared verbs as menu rows, taken and picked once, with the wall's own
 										     verbs handed the ROWS. One file names a subject ("Remove from favorites"). -->
 										{@const rows = targetRows(item.id)}
-										{@const on = picked(rows)}
+										{@const on = selection.files(rows)}
+										{@const whole = selection.wholeAt(item.id)}
 										<VerbMenuItems
 											ids={on}
 											subjectId={fileOf(item)}
-											heading={filesSaid(on.length)}
+											heading={filesSaid(whole?.count ?? on.length)}
 											verbs={[
-												...offered(verbs.menu(on, on.length > 1 ? undefined : fileOf(item)), rows),
+												...offered(
+													verbs.menu(on, whole || on.length > 1 ? undefined : fileOf(item), whole),
+													rows
+												),
 												...wallVerbs(rows)
 											]}
 											extra={menuExtra && !item.concealed ? own : undefined}
@@ -921,16 +901,17 @@
 
 				<!-- Worked out once here: `barShape` splits the named presses from the door. -->
 				{@const rows = selection.ordered(grid.items.map((each) => each.id))}
-				{@const on = picked(rows)}
-				{@const shape = barShape([...offered(verbs.bar(on), rows), ...wallVerbs(rows)])}
+				{@const on = selection.files(rows)}
+				{@const all = verbs.bar(on, selection.everything)}
+				{@const shape = barShape([...offered(all, rows), ...wallVerbs(rows)])}
 
 				<ActionBar
 					count={selection.count}
 					noun={picks}
 					total={grid.total}
-					onselectall={pickTheWholeQuery}
 					onclear={() => selection.clear()}
 					{...pickedBytes.bar}
+					{...selection.bar}
 				>
 					{#snippet actions()}
 						<VerbButtons ids={on} verbs={shape.named} />

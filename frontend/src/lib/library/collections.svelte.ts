@@ -1,7 +1,7 @@
 /* The collection list, and the writes that change it. */
 
 import { coverBody, type CoverMore } from '$lib/entity/cover-frame';
-import { overChunks, type BulkWriteDone, type Stopped } from '$lib/library/bulk';
+import { overFiles, type Files, type FilesAsked, type FilesWritten } from '$lib/library/bulk';
 import type { FilesAdded } from '$lib/library/files-added';
 import { api } from '$lib/api/client';
 import { session } from '$lib/shell/session.svelte';
@@ -204,20 +204,20 @@ export class Collections {
 	}
 
 	/** Put items in. Moves no file. */
-	async add(id: string, assetIds: string[]): Promise<FilesAdded> {
-		return await overChunks(assetIds, (chunk) => this.#edit(id, chunk, 'add'));
+	async add(id: string, files: Files): Promise<FilesWritten> {
+		return await overFiles(files, (asked) => this.#edit(id, asked, 'add'));
 	}
 
-	async removeItems(id: string, assetIds: string[]): Promise<BulkWriteDone & Stopped> {
-		return await overChunks(assetIds, (chunk) => this.#edit(id, chunk, 'remove'));
+	async removeItems(id: string, files: Files): Promise<FilesWritten> {
+		return await overFiles(files, (asked) => this.#edit(id, asked, 'remove'));
 	}
 
-	async #edit(id: string, assetIds: string[], action: string): Promise<FilesAdded> {
+	async #edit(id: string, asked: FilesAsked, action: string): Promise<FilesAdded> {
 		/* The WHOLE answer, not `changed` off the front of it: the server says how many it
 		   skipped and why (a file left behind by a locked vault), and a store that reads one
 		   field throws the other two away before any screen can see them. */
 		const done = await api.post<FilesAdded>(`/collections/${id}/items`, {
-			body: { asset_ids: assetIds, action }
+			body: { ...asked, action }
 		});
 		// A line in each file's history, which the server may tell nobody about (see `recorded`).
 		recorded.changed();

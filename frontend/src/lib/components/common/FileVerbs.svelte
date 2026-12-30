@@ -74,6 +74,10 @@
 		type PickLanded,
 		type PickPage
 	} from '$lib/components/common/verbs';
+	import { EverythingActions } from '$lib/grid/everything-actions.svelte';
+	import { overEverything } from '$lib/grid/whole-verbs';
+	import type { WallPicks } from '$lib/grid/wall-picks.svelte';
+	import type { Everything } from '$lib/library/kept-selection.svelte';
 	import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 	import { libraryChanges, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 	import { pickRow, type Drawable } from '$lib/entity/entity-picture';
@@ -109,13 +113,15 @@
 		mediaOf?: (id: string) => string | undefined;
 		/** Whether the one file can be renamed or moved, where this surface has asked already. */
 		organizing?: OrganizeAsk;
+		/** Everything the wall matches, for a surface that can select it. */
+		picks?: WallPicks;
 		/** Drawn with the verbs: `bar` and `menu` (which words the heart for the file it was opened on),
 		 * and `named` for a surface drawing one verb as its own control. */
 		children: Snippet<
 			[
 				{
-					bar: (ids: string[]) => Verb[];
-					menu: (ids: string[], subjectId?: string) => Verb[];
+					bar: (ids: string[], whole?: Everything | null) => Verb[];
+					menu: (ids: string[], subjectId?: string, whole?: Everything | null) => Verb[];
 					named: (verb: VerbId, ids: string[], subjectId?: string) => Verb | undefined;
 					actions: AssetActions<Item>;
 				}
@@ -130,6 +136,7 @@
 		pinnable = false,
 		mediaOf,
 		organizing,
+		picks,
 		children
 	}: Props<Actionable> = $props();
 
@@ -180,6 +187,8 @@
 		showingHidden: () => around.showingHidden?.() ?? false
 	});
 
+	const overAll = $derived(picks && new EverythingActions(picks));
+
 	/* Whether Move can be offered (somewhere to move to), asked once, by an admin. */
 	$effect(() => {
 		if (session.isAdmin) void movable.ensure();
@@ -202,6 +211,8 @@
 
 	/* Move and Compress, each answered in a sheet first. */
 	let acting = $state<string[]>([]);
+	/* In their place, everything the wall matches. */
+	let actingWhole = $state.raw<Everything | null>(null);
 	/* Read at the press: the tile may leave while the question is still closing. */
 	let actingName = $state<string | null>(null);
 	let moveOpen = $state(false);
@@ -216,6 +227,7 @@
 	/* The file the editor is open on, fetched, since a tile lacks what the editor needs. */
 	let editing = $state<EditableAsset | null>(null);
 	let deleting = $state<string[]>([]);
+	let deletingWhole = $state.raw<Everything | null>(null);
 	let deletingName = $state<string | null>(null);
 	let deleteOpen = $state(false);
 	let sharing = $state<ShareTarget[]>([]);
@@ -507,9 +519,10 @@
 		return { id: made.id, name: made.name };
 	}
 
-	async function askToMove(ids: string[]) {
-		if (ids.length === 0) return;
+	async function askToMove(ids: string[], whole: Everything | null = null) {
+		if (ids.length === 0 && !whole) return;
 		acting = ids;
+		actingWhole = whole;
 		actingName = nameOfOne(ids);
 		await movable.ensure();
 		if (movable.foldersRead === 'failed') {
@@ -570,9 +583,10 @@
 		if (sharing.length > 0) shareOpen = true;
 	}
 
-	function askToDelete(ids: string[]) {
-		if (ids.length === 0) return;
+	function askToDelete(ids: string[], whole: Everything | null = null) {
+		if (ids.length === 0 && !whole) return;
 		deleting = ids;
+		deletingWhole = whole;
 		deletingName = nameOfOne(ids);
 		deleteOpen = true;
 	}
@@ -722,6 +736,20 @@
 		pinnable ? { pin: (ids: string[], pinned: boolean) => void actions.pin(ids, pinned) } : {}
 	);
 
+	/* Whether this wall shows favorites alone, which is all that is known of files not read. */
+	const onlyFavorites = $derived(around.stillBelongs?.({ favorite: false }) === false);
+
+	/* The same handlers over everything, where a verb takes it (`overEverything`). */
+	function wholeHandlers(whole: Everything): Partial<FileVerbHandlers> {
+		if (!overAll) return {};
+		return {
+			...overAll.handlers(whole, places, !onlyFavorites),
+			...(pinnable ? { pin: (_ids, pinned) => void overAll.pin(whole, pinned) } : {}),
+			move: () => void askToMove([], whole),
+			remove: () => askToDelete([], whole)
+		};
+	}
+
 	const saving = { label: saveActionLabel, icon: saveActionIcon };
 
 	/** Whether Hide would unhide these, read off the files, not the screen. */
@@ -750,7 +778,23 @@
 		return ids.every((id) => (lookup(id)?.rating ?? null) === first) ? first : null;
 	}
 
-	function built(ids: string[], subjectId?: string): Verb[] {
+	/* What the verbs are told of a pick beside its files. */
+	const factsOf = (ids: string[]) => ({
+		count: ids.length,
+		allFavorite: allFavorited(ids),
+		handlers: { ...handlers, ...pinHandler } as FileVerbHandlers
+	});
+
+	function builtOver(whole: Everything): Verb[] {
+		const facts = { ...factsOf([]), count: whole.count, allFavorite: onlyFavorites };
+		const verbs = built([], undefined, {
+			...facts,
+			handlers: { ...facts.handlers, ...wholeHandlers(whole) }
+		});
+		return picks ? overEverything(verbs, whole, () => picks.byId()) : verbs;
+	}
+
+	function built(ids: string[], subjectId?: string, facts = factsOf(ids)): Verb[] {
 		const subject = subjectId ? lookup(subjectId) : null;
 		askAboutEnrichment(ids.length === 1 ? ids[0] : undefined);
 		askAboutOrganizing(ids.length === 1 ? ids[0] : undefined);
@@ -763,6 +807,7 @@
 		if (session.isAdmin) loadRunNowGroups();
 		return fileVerbs(
 			{
+				...facts,
 				isAdmin: session.isAdmin,
 				canSave: session.canSave,
 				showingHidden,
@@ -782,16 +827,13 @@
 							concealed: subject.concealed
 						}
 					: null,
-				count: ids.length,
 				rating: sharedRating(ids),
 				allHidden: unhides(ids),
 				allLocked: allLocked(ids),
-				allFavorite: allFavorited(ids),
 				allPinned: allArePinned(ids),
 				canMove: movable.possible && !(ids.length === 1 && unorganizable[ids[0]]),
 				// Compressing needs a folder Sift may write to, which Move proves too.
-				canCompress: movable.possible,
-				handlers: { ...handlers, ...pinHandler }
+				canCompress: movable.possible
 			},
 			saving
 		);
@@ -808,8 +850,9 @@
 	 * written once. Flattening and pruning are the caller's, through `barShape`, because a wall
 	 * appends its own verbs to this list first.
 	 */
-	bar: (ids: string[]) => built(ids),
-	menu: (ids: string[], subjectId?: string) => menuVerbs(built(ids, subjectId)),
+	bar: (ids: string[], whole?: Everything | null) => (whole ? builtOver(whole) : built(ids)),
+	menu: (ids: string[], subjectId?: string, whole?: Everything | null) =>
+		menuVerbs(whole ? builtOver(whole) : built(ids, subjectId)),
 	named: (verb: VerbId, ids: string[], subjectId?: string) =>
 		built(ids, subjectId).find((one) => one.id === verb),
 	actions
@@ -818,17 +861,19 @@
 <!-- The one that moves files, which asks where to before it writes. -->
 <MoveDialog
 	bind:open={moveOpen}
-	count={acting.length}
+	count={actingWhole?.count ?? acting.length}
 	name={actingName}
 	folders={movable.folders}
 	assetId={acting.length === 1 ? acting[0] : undefined}
 	onconfirm={(folderId, locationId) =>
-		void actions.move(
-			acting,
-			folderId,
-			locationId,
-			movable.folders.find((one) => one.id === folderId)?.name
-		)}
+		void (actingWhole
+			? overAll?.move(actingWhole, folderId)
+			: actions.move(
+					acting,
+					folderId,
+					locationId,
+					movable.folders.find((one) => one.id === folderId)?.name
+				))}
 />
 
 <PersonOffFiles bind:this={personOff} />
@@ -855,12 +900,14 @@
 <!-- `canDeleteFromDisk` is the admin's half; the verb is admin only (verbs.test.ts). -->
 <DeleteDialog
 	bind:open={deleteOpen}
-	count={deleting.length}
+	count={deletingWhole?.count ?? deleting.length}
 	name={deletingName}
 	ids={deleting}
+	whole={deletingWhole}
 	canDeleteFromDisk={session.isAdmin}
 	unavailableReason="Only an admin can delete files from disk."
-	onconfirm={(mode: DeleteMode) => void actions.remove(deleting, mode)}
+	onconfirm={(mode: DeleteMode) =>
+		void (deletingWhole ? overAll?.remove(deletingWhole, mode) : actions.remove(deleting, mode))}
 />
 
 <ShareDialog bind:open={shareOpen} targets={sharing} onapplied={() => around.selection.clear()} />

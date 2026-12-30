@@ -210,7 +210,7 @@ async function pickFirst(page: Page, count: number) {
 			.nth(index)
 			.click({ modifiers: ['ControlOrMeta'] });
 	}
-	await expect(bar(page)).toContainText(`${count} files selected`);
+	await expect(bar(page)).toContainText(`${count} ${count === 1 ? 'file' : 'files'} selected`);
 }
 
 test('the sharing panel opens on every picked file, not on the first', async ({ page }) => {
@@ -369,7 +369,8 @@ for (const width of [2286, 1400, 1100, 960, 768]) {
 		/* By name, whatever the bar has room to draw of each. */
 		for (const name of ['Play', 'Remove', 'Add to', `More for ${ASSETS.length} files`])
 			await expect(bar(page).getByRole('button', { name, exact: true })).toBeVisible();
-		await expect(bar(page).getByRole('button', { name: 'Select 1,000 of 234,448' })).toBeVisible();
+		for (const name of ['Select 1,000 of 234,448', 'Select all 234,448'])
+			await expect(bar(page).getByRole('button', { name })).toBeVisible();
 
 		const drawn = await bar(page).evaluate((node) => {
 			const edge = node.getBoundingClientRect();
@@ -421,7 +422,7 @@ test('the bar gives way in order as it narrows: size, total, then words for glyp
 			screen.style.maxInlineSize = to === null ? '' : `${to}px`;
 		}, width);
 	const seen: string[] = [];
-	for (let width = 900; width >= 480; width -= 20) {
+	for (let width = 1200; width >= 480; width -= 20) {
 		await roomTo(width);
 		await page.evaluate(
 			() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)))
@@ -465,11 +466,11 @@ test('on a phone the bar stays inside the window', async ({ page }) => {
 	expect(box.x).toBe(393 - (box.x + box.width));
 });
 
-/* A phone's first line gives way in the bar's one order, the size and then the offer's total, each
- * whole or not there at all. */
-for (const { width, offer } of [
-	{ width: 393, offer: 'Select 1,000 of 234,448' },
-	{ width: 360, offer: 'Select 1,000' }
+/* A phone's lines give way in the bar's one order, the size and then the offers' totals, each whole
+ * or not there at all. */
+for (const { width, offer, sized } of [
+	{ width: 393, offer: 'Select 1,000 of 234,448', sized: true },
+	{ width: 360, offer: 'Select 1,000', sized: false }
 ]) {
 	test(`on a phone ${width} wide no word on the bar is cut short`, async ({ page }) => {
 		const many = Array.from({ length: 250 }, (_, at) => ({ ...ASSETS[0], id: `m${at}` }));
@@ -508,9 +509,10 @@ for (const { width, offer } of [
 					.map((one) => one.textContent?.trim())
 			);
 		await expect.poll(cut, 'words on the bar are cut short').toEqual([]);
-		await expect(bar(page).locator('.size')).toBeHidden();
+		await expect(bar(page).locator('.size')).toBeVisible({ visible: sized });
 		const drawn = await bar(page)
 			.locator('.all button')
+			.first()
 			.evaluate((node) =>
 				[...node.querySelectorAll('.of')].some((of) => getComputedStyle(of).clipPath !== 'none')
 					? 'Select 1,000'
@@ -745,3 +747,47 @@ test('Recently viewed offers the same verbs as the grid', async ({ page }) => {
 	// Not two bars agreeing on nothing.
 	expect(fromWatched.length).toBeGreaterThan(3);
 });
+
+/* Everything the question matches, kept by the server: the offer, the bar with it, and every tile. */
+for (const width of [2286, 420]) {
+	test(`every file that matches is picked by one press, at ${width}`, async ({ page }, info) => {
+		await openGrid(page);
+		await page.route('**/api/assets?*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ items: ASSETS, total: 234_448, limit: 50, offset: 0 })
+			})
+		);
+		await page.route('**/api/selections**', (route) =>
+			route.fulfill({
+				status: route.request().method() === 'DELETE' ? 204 : 200,
+				contentType: 'application/json',
+				body:
+					route.request().method() === 'DELETE'
+						? ''
+						: JSON.stringify({ id: 'sel', files: 234_448, state: 'ready', task: null })
+			})
+		);
+		await page.reload();
+		await expect(page.locator('.tile').first()).toBeVisible();
+		await pickFirst(page, 1);
+		await page.setViewportSize({ width, height: 900 });
+		await page.screenshot({ path: info.outputPath('offered.png') });
+
+		const fits = () => bar(page).evaluate((node) => node.scrollWidth <= node.clientWidth);
+		expect(await fits()).toBe(true);
+		await bar(page).getByRole('button', { name: 'Select all 234,448' }).click();
+		await expect(bar(page)).toContainText('234,448 files selected');
+		await expect(picked(page)).toHaveCount(ASSETS.length);
+		await expect(bar(page).locator('.all')).toHaveCount(0);
+		expect(await fits()).toBe(true);
+		await page.screenshot({ path: info.outputPath('picked.png') });
+
+		await page.locator('.tile').first().click();
+		await expect(bar(page)).toContainText('234,447 files selected');
+		await page.keyboard.press('Escape');
+		await expect(bar(page)).toBeHidden();
+		await expect(picked(page)).toHaveCount(0);
+	});
+}

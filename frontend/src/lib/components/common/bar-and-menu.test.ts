@@ -464,8 +464,12 @@ describe('one Add to menu, and no second one', () => {
 	it('hands the bar the same list the menu reads', () => {
 		// Both from `built`, so nothing can take the lists off one of them on the way out.
 		const host = read(FILE_HOST);
-		expect(host).toMatch(/\bbar: \(ids: string\[\]\) => built\(ids\),/);
-		expect(host).toMatch(/\bmenu: \(ids: string\[\], subjectId\?: string\) => menuVerbs\(built\(/);
+		expect(host).toMatch(
+			/\bbar: \(ids: string\[\][^)]*\) => \(whole \? builtOver\(whole\) : built\(ids\)\),/
+		);
+		expect(host).toMatch(
+			/\bmenu: \(ids: string\[\], subjectId\?: string[^)]*\) =>\s*menuVerbs\(whole \? builtOver\(whole\) : built\(/
+		);
 	});
 
 	for (const at of MENU_DOORS) {

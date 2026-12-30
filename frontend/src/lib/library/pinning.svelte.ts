@@ -2,7 +2,7 @@
  * collection, a tag, a photo set, and a file. */
 
 import { api, type ApiPath } from '$lib/api/client';
-import { announceRefusal, overChunks, type BulkWriteDone } from '$lib/library/bulk';
+import { announceRefusal, overFiles, type Files, type FilesWritten } from '$lib/library/bulk';
 import type { components } from '$lib/api/schema';
 
 /** The six walls a pin exists on, spelled as they are in the address. */
@@ -30,12 +30,9 @@ export async function setFilePinned(
 }
 
 /** Pin or unpin a whole SELECTION of files, in one request per five hundred of them. */
-export async function setFilesPinned(
-	ids: readonly string[],
-	pinned: boolean
-): Promise<BulkWriteDone> {
-	return await overChunks(ids, (chunk) =>
-		api.post<BulkWriteDone>('/assets/pin', { body: { asset_ids: chunk, pinned } })
+export async function setFilesPinned(files: Files, pinned: boolean): Promise<FilesWritten> {
+	return await overFiles(files, (asked) =>
+		api.post<FilesWritten>('/assets/pin', { body: { ...asked, pinned } })
 	);
 }
 

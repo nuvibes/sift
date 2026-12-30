@@ -9,6 +9,8 @@
 	import { api } from '$lib/api/client';
 	import { libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import type { components } from '$lib/api/schema';
+	import type { FilesAsked } from '$lib/library/bulk';
+	import type { Everything } from '$lib/library/kept-selection.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import {
 		Checkbox,
@@ -33,6 +35,8 @@
 		canDeleteFromDisk: boolean;
 		unavailableReason?: string;
 		ids?: string[];
+		/** Everything a wall matches, in the place of `ids`. */
+		whole?: Everything | null;
 		onconfirm: (mode: DeleteMode) => void;
 	}
 
@@ -45,8 +49,14 @@
 		canDeleteFromDisk,
 		unavailableReason,
 		ids = [],
+		whole = null,
 		onconfirm
 	}: Props = $props();
+
+	/** The files the check is asked about, or null where there are none. */
+	const about = $derived<FilesAsked | null>(
+		whole ? { selection: whole.asked } : ids.length > 0 ? { asset_ids: ids } : null
+	);
 
 	/** How many of the files a delete from disk leaves where they are. */
 	const keptBy = (answer: DeleteReach) => answer.inside_archives + (answer.unwritable ?? 0);
@@ -55,34 +65,34 @@
 	/** The check failed, so how many copies there are is not known. */
 	let uncounted = $state(false);
 	/* Until the check answers, a delete from disk would say fewer copies than it takes. */
-	const counting = $derived(canDeleteFromDisk && ids.length > 0 && !reach && !uncounted);
+	const counting = $derived(canDeleteFromDisk && about !== null && !reach && !uncounted);
 
 	/* Asked on every open; a late answer for another selection is dropped. */
 	$effect(() => {
-		if (!open || !canDeleteFromDisk || ids.length === 0) return;
-		const asked = ids;
+		if (!open || !canDeleteFromDisk || about === null) return;
+		const asked = about;
 		reach = null;
 		uncounted = false;
 		void api
-			.post<DeleteReach>('/assets/delete/check', { body: { asset_ids: asked } })
+			.post<DeleteReach>('/assets/delete/check', { body: asked })
 			.then((answer) => {
-				if (asked !== ids) return;
+				if (asked !== about) return;
 				reach = answer;
 				if (keptBy(answer) >= count) mode = 'sift';
 			})
 			.catch(() => {
 				// The card stays, the question says every copy goes, and the route says why if it refuses.
-				if (asked === ids) uncounted = reach === null;
+				if (asked === about) uncounted = reach === null;
 			});
 	});
 
 	whenChanged(libraryChanges, () => {
-		if (!open || !canDeleteFromDisk || ids.length === 0) return;
-		const asked = ids;
+		if (!open || !canDeleteFromDisk || about === null) return;
+		const asked = about;
 		void api
-			.post<DeleteReach>('/assets/delete/check', { body: { asset_ids: asked } })
+			.post<DeleteReach>('/assets/delete/check', { body: asked })
 			.then((answer) => {
-				if (asked !== ids || JSON.stringify(answer) === JSON.stringify(reach)) return;
+				if (asked !== about || JSON.stringify(answer) === JSON.stringify(reach)) return;
 				reach = answer;
 				uncounted = false;
 				if (keptBy(answer) >= count) mode = 'sift';

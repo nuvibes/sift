@@ -21,6 +21,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { arrive } from '$lib/shell/motion.svelte';
 	import { MOST_SELECTED } from '$lib/grid/grid.svelte';
+	import { MOST_UNTICKED } from '$lib/library/kept-selection.svelte';
 	import { GLYPHS_ALONE, OFFER_SHORT, giveGlyphsAlone, givesWay } from './bar-room';
 	import { phoneWidth } from './phone-width.svelte';
 	import { withSize } from '$lib/entity/entity-counts';
@@ -32,6 +33,13 @@
 		total?: number;
 		/** Pick every one of them, not just the loaded page; absent, not offered. */
 		onselectall?: () => Promise<void>;
+		/** Pick every one of them on every page, however many: offered beside `onselectall` where
+		 * that one stops short. */
+		onselecteverything?: () => Promise<void>;
+		/** The files picked are still being listed, so the verbs wait. */
+		listing?: boolean;
+		/** Pick everything again: present once no more can be unticked, which the bar then says. */
+		onstartagain?: () => Promise<void>;
 		/** What the things are, singular ("file"), pluralized here. */
 		noun?: string;
 		/** The plural, where adding an "s" is wrong ("person", "people"). */
@@ -53,6 +61,9 @@
 		plural,
 		total,
 		onselectall,
+		onselecteverything,
+		listing = false,
+		onstartagain,
 		onclear,
 		actions,
 		overflow,
@@ -62,7 +73,11 @@
 
 	const many = $derived(plural ?? `${noun}s`);
 	/* Grouped thousands, matching the offer beside it. */
-	const label = $derived(`${count.toLocaleString()} ${count === 1 ? noun : many} selected`);
+	const label = $derived(
+		listing
+			? `Listing ${count.toLocaleString()} ${many}\u2026`
+			: `${count.toLocaleString()} ${count === 1 ? noun : many} selected`
+	);
 
 	/* The size `withSize` puts after the count. Outside the live region, so a size that
 	 * changes is not a second announcement. While a newer answer is on its way the last one keeps
@@ -84,6 +99,12 @@
 			: { act: 'Select all', of: (total ?? 0).toLocaleString() }
 	);
 
+	const everything = $derived(
+		more && onselecteverything !== undefined && (total ?? 0) > MOST_SELECTED
+			? { act: 'Select all', of: (total ?? 0).toLocaleString() }
+			: null
+	);
+
 	/* How far the bar has given way to the room it has (`bar-room`). */
 	let step = $state(0);
 	giveGlyphsAlone(() => step === GLYPHS_ALONE);
@@ -91,18 +112,27 @@
 		givesWay(node, (now) => (step = now), last);
 
 	/* Disabled while reading, so a second press cannot run it twice. */
-	let picking = $state(false);
+	let picking = $state<(() => Promise<void>) | null>(null);
 
-	async function pickEverything(): Promise<void> {
-		if (picking || !onselectall) return;
-		picking = true;
+	async function pick(them: (() => Promise<void>) | undefined): Promise<void> {
+		if (picking || !them) return;
+		picking = them;
 		try {
-			await onselectall();
+			await them();
 		} finally {
-			picking = false;
+			picking = null;
 		}
 	}
 </script>
+
+{#snippet offered(one: { act: string; of: string }, them: (() => Promise<void>) | undefined)}
+	<Tooltip label={step > 1 ? `${one.act} ${one.of}` : ''}>
+		<Button tone="ghost" disabled={picking !== null} onclick={() => pick(them)}>
+			{#if picking !== null && picking === them}Selecting&hellip;{:else}{one.act}
+				<span class="of">{one.of}</span>{/if}
+		</Button>
+	</Tooltip>
+{/snippet}
 
 {#if count > 0}
 	<!--
@@ -110,6 +140,7 @@
 	-->
 	<div
 		class="bar"
+		class:widely={everything !== null || onstartagain !== undefined}
 		role="region"
 		aria-label="Selection"
 		data-gives-way={step}
@@ -135,11 +166,18 @@
 
 		{#if more}
 			<span class="all">
-				<Tooltip label={step > 1 ? `${offer.act} ${offer.of}` : ''}>
-					<Button tone="ghost" disabled={picking} onclick={pickEverything}>
-						{#if picking}Selecting&hellip;{:else}{offer.act} <span class="of">{offer.of}</span>{/if}
-					</Button>
-				</Tooltip>
+				{@render offered(offer, onselectall)}
+				{#if everything}{@render offered(everything, onselecteverything)}{/if}
+			</span>
+		{:else if onstartagain}
+			<span class="all">
+				<span class="full" role="status">
+					{MOST_UNTICKED.toLocaleString()}
+					{many} unticked is the most Sift can leave out.
+				</span>
+				<Button tone="ghost" disabled={picking !== null} onclick={() => pick(onstartagain)}>
+					Select all again
+				</Button>
 			</span>
 		{/if}
 
@@ -226,6 +264,7 @@
 	}
 
 	/* Quieter than the count it follows. */
+	.full,
 	.size {
 		font: var(--text-label);
 		color: var(--sift-ink-3);
@@ -313,6 +352,18 @@
 		display: contents;
 	}
 
+	/* With two offers and no room for them even beside glyphs, they go under the presses. */
+	.bar.widely[data-gives-way='3'] {
+		flex-wrap: wrap;
+	}
+
+	.bar.widely[data-gives-way='3'] .all {
+		display: flex;
+		order: 1;
+		justify-content: center;
+		inline-size: 100%;
+	}
+
 	/* At a phone's width: two lines, the selection and then five equal columns of verbs, above the
 	 * docked corner player (`foot-stack`). */
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
@@ -331,6 +382,24 @@
 			inline-size: auto;
 			max-inline-size: none;
 			padding: var(--space-1) var(--space-2) var(--space-2);
+		}
+
+		/* Two offers, or why no more can be unticked, take a line of their own. */
+		.bar.widely {
+			grid-template-areas:
+				'clear count count'
+				'all all all'
+				'verbs verbs verbs';
+		}
+
+		.widely .all {
+			justify-content: space-between;
+			min-inline-size: 0;
+		}
+
+		.widely .full {
+			flex: 1 1 0;
+			white-space: normal;
 		}
 
 		.clear {

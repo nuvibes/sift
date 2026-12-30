@@ -179,6 +179,27 @@ export interface Stopped {
 	failure?: unknown;
 }
 
+/** The files a write is over: some by id, or everything a wall matches (`Everything`). */
+export type Files =
+	readonly string[] | { readonly asked: Extract<FilesAsked, { selection: unknown }>['selection'] };
+
+/** How a request names its files: one or the other, never both. */
+export type FilesAsked =
+	{ asset_ids: string[] } | { selection: { id: string; except_ids: string[] } };
+
+/** What a write over `Files` came to, or the task that a selection of everything was handed to. */
+export type FilesWritten = FilesAdded & Stopped & { job_id?: string | null };
+
+/** One bulk write over files named either way: the one place a request is told which. A refusal of a
+ * selection of everything is thrown, since none of it was done. */
+export async function overFiles(
+	files: Files,
+	send: (files: FilesAsked) => Promise<FilesAdded>
+): Promise<FilesWritten> {
+	if ('asked' in files) return await send({ selection: files.asked });
+	return await overChunks(files, (chunk) => send({ asset_ids: chunk }));
+}
+
 /** Run one bulk write over a selection of any size, as however many requests it takes. */
 export async function overChunks(
 	ids: readonly string[],
