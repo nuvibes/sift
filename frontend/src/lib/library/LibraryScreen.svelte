@@ -739,6 +739,7 @@
 	bind:open={removeOpen}
 	title={removing ? `Remove ${removing.name} from Sift?` : 'Remove this folder?'}
 	consequence="Sift stops showing the folder's files, and your files stay on your disk. Add the folder back within thirty days to keep its tags, People and ratings."
+	more="What you hid or restricted in it is hidden or restricted again when you add it back. What you shared with guests isn't shared again until you share it."
 	confirmLabel="Remove"
 	destructive={false}
 	onconfirm={confirmRemove}

@@ -22,8 +22,8 @@
 			Files in a User's Hidden or restricted from {who} will show after they move, because the new folder
 			isn't hidden or restricted.
 		{:else if who}
-			Files restricted from {who} will show for {them} after they move, because the new folder is shared
-			with {them}.
+			Files restricted from {who} will show for {them} after they move, because the new folder isn't restricted
+			from {them}.
 		{:else if answer.yours}
 			Files in Hidden will show on Browse after they move, because the new folder isn't in Hidden.
 		{:else}

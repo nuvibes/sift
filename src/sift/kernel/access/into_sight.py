@@ -3,12 +3,15 @@
 the folder the files leave and not the one they go to.
 
 A folder's standing is the verdict's own (`visibility_verdict`), so the answer is what the move
-does. Another User's Hidden is said without a name, and so is the asker's while it is locked.
+does. Another User's Hidden is said without a name, and so is the asker's while it is locked. A
+guest sees a file by any share that reaches it, so the folder gone to need not be shared with them:
+a share of a tag, a person, a Collection or the file itself shows it wherever no restrict holds it.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -63,7 +66,7 @@ _STANDING = splice(
 asked AS MATERIALIZED (
   SELECT key AS n, value ->> 0 AS root_id, value ->> 1 AS folder_id FROM json_each(:places)),
 standing AS MATERIALIZED (
-  SELECT l.n, p.user_id, p.username, p.role,
+  SELECT l.n, l.root_id, l.folder_id, p.user_id, p.username, p.role,
          {{PLACE_RESTRICTED}} AS restricted, {{PLACE_SHARED}} AS shared, {{PLACE_VAULTED}} AS vaulted
     FROM asked l
     CROSS JOIN (SELECT id AS user_id, username, role FROM users WHERE disabled = 0) p{{REACHED}})""",
@@ -73,8 +76,29 @@ standing AS MATERIALIZED (
     REACHED=PLACE_REACHED_JOIN,
 )
 
-# Whether the User is let see what stands at a place.
-_LET_IN = "({{AT}}.role = 'admin' OR ({{AT}}.restricted = 0 AND {{AT}}.shared = 1))"
+# Whether nothing at a place keeps the User from what stands there. A guest must also be shown it:
+# by the place, or by a share that reaches the file itself.
+_NOT_KEPT = "({{AT}}.role = 'admin' OR {{AT}}.restricted = 0)"
+
+
+def _of(file: str, user: str, bits: str) -> str:
+    """The verdict's bits of the file `p` for the User `p`, asked of another file and User."""
+    return re.sub(
+        r"(?<![A-Za-z_])p\.user_id", user, re.sub(r"(?<![A-Za-z_])p\.asset_id", file, bits)
+    )
+
+
+# Whether a file under the folder left is shared with the guest by something of its own: asked only
+# of a guest the folder gone to is not shared with, and stopped at the first such file.
+_A_FILE_SHARED = splice(
+    """EXISTS (SELECT 1 FROM asset_locations fl
+         WHERE CASE WHEN a.folder_id IS NULL THEN fl.root_id = a.root_id
+                    ELSE fl.folder_id IN (SELECT d.folder_id FROM folder_ancestry d
+                                           WHERE d.ancestor_id = a.folder_id) END
+           AND (COALESCE({{LOGICAL_BITS}}, 0) & 1 OR COALESCE({{ITEM_BITS}}, 0) & 1))""",
+    LOGICAL_BITS=_of("fl.asset_id", "a.user_id", LOGICAL_BITS),
+    ITEM_BITS=_of("fl.asset_id", "a.user_id", ITEM_BITS),
+)
 
 # The places come in pairs: a folder left, then the one gone to.
 _BETWEEN = splice(
@@ -85,26 +109,30 @@ SELECT * FROM (
          MAX(a.vaulted = 1 AND b.vaulted = 0) AS unhidden,
          MAX(a.role <> 'admin' AND a.restricted = 1) AS unrestricted
     FROM standing a JOIN standing b ON b.n = a.n + 1 AND b.user_id = a.user_id
-   WHERE a.n % 2 = 0 AND {{LET_IN}}
+   WHERE a.n % 2 = 0 AND {{NOT_KEPT}}
+     AND (b.role = 'admin' OR b.shared = 1
+          OR ((a.restricted = 1 OR a.vaulted = 1) AND {{A_FILE_SHARED}}))
    GROUP BY a.user_id)
  WHERE unhidden = 1 OR unrestricted = 1 ORDER BY username""",
     STANDING=_STANDING,
-    LET_IN=splice(_LET_IN, AT="b"),
+    NOT_KEPT=splice(_NOT_KEPT, AT="b"),
+    A_FILE_SHARED=_A_FILE_SHARED,
 )
 
-# The Users let in at one place who have anything hidden or restricted by folder at all.
+# The Users nothing keeps from one place who have anything hidden or restricted by folder at all,
+# and whether the place is shared with each.
 _LET_IN_THERE = splice(
     """
 WITH {{STANDING}}
-SELECT b.user_id, b.vaulted FROM standing b
- WHERE {{LET_IN}}
+SELECT b.user_id, b.vaulted, b.shared FROM standing b
+ WHERE {{NOT_KEPT}}
    AND (EXISTS (SELECT 1 FROM folder_user_state h WHERE h.user_id = b.user_id AND h.hidden = 1)
         OR EXISTS (SELECT 1 FROM root_user_state h WHERE h.user_id = b.user_id AND h.hidden = 1)
         OR EXISTS (SELECT 1 FROM acl_grants g
                     WHERE g.subject_user_id = b.user_id AND g.effect = 'restrict'
                       AND g.object_type IN ('folder', 'root')))""",
     STANDING=_STANDING,
-    LET_IN=splice(_LET_IN, AT="b"),
+    NOT_KEPT=splice(_NOT_KEPT, AT="b"),
 )
 
 
@@ -123,7 +151,8 @@ def _other_copy(held: str) -> str:
 _FILES = splice(
     """
 WITH let_in AS MATERIALIZED (
-  SELECT value ->> 0 AS user_id, value ->> 1 AS vaulted FROM json_each(:let_in)),
+  SELECT value ->> 0 AS user_id, value ->> 1 AS vaulted, value ->> 2 AS shared
+    FROM json_each(:let_in)),
 moved AS MATERIALIZED (
   SELECT l.asset_id, l.id AS copy, l.root_id, l.folder_id
     FROM json_each(:files) f CROSS JOIN asset_locations l ON l.asset_id = f.value
@@ -134,10 +163,11 @@ moved AS MATERIALIZED (
               ELSE l.id = :copy END),
 held AS MATERIALIZED (
   SELECT l.root_id, l.folder_id, p.user_id, p.vaulted AS vaulted_there,
+         p.shared AS shared_there,
          {{PLACE_RESTRICTED}} AS restricted, {{PLACE_VAULTED}} AS vaulted
     FROM (SELECT DISTINCT root_id, folder_id FROM moved) l CROSS JOIN let_in p{{REACHED}}),
 p AS MATERIALIZED (
-  SELECT m.asset_id, m.copy, h.user_id, h.restricted,
+  SELECT m.asset_id, m.copy, h.user_id, h.restricted, h.shared_there,
          h.vaulted = 1 AND h.vaulted_there = 0 AS unhidden
     FROM held h JOIN moved m ON m.root_id = h.root_id AND m.folder_id IS h.folder_id
    WHERE h.restricted = 1 OR (h.vaulted = 1 AND h.vaulted_there = 0))
@@ -146,10 +176,12 @@ SELECT * FROM (
          MAX(p.unhidden = 1 AND NOT ({{ITSELF}}) AND NOT ({{BY_MEMBERSHIP}})
              AND NOT {{OTHER_VAULTED}}) AS unhidden,
          MAX(u.role <> 'admin' AND p.restricted = 1) AS unrestricted
-    FROM p JOIN users u ON u.id = p.user_id
+    FROM (SELECT p.*, COALESCE({{LOGICAL_BITS}}, 0) AS logical, COALESCE({{ITEM_BITS}}, 0) AS own
+            FROM p) p
+    JOIN users u ON u.id = p.user_id
    WHERE u.role = 'admin'
-      OR (COALESCE({{LOGICAL_BITS}}, 0) & 2 = 0 AND COALESCE({{ITEM_BITS}}, 0) & 2 = 0
-          AND NOT {{OTHER_RESTRICTED}})
+      OR (p.logical & 2 = 0 AND p.own & 2 = 0 AND NOT {{OTHER_RESTRICTED}}
+          AND (p.shared_there = 1 OR p.logical & 1 OR p.own & 1 OR {{OTHER_SHARED}}))
    GROUP BY p.user_id)
  WHERE unhidden = 1 OR unrestricted = 1 ORDER BY username""",
     PLACE_RESTRICTED=PLACE_RESTRICTED,
@@ -161,6 +193,7 @@ SELECT * FROM (
     ITEM_BITS=ITEM_BITS,
     OTHER_VAULTED=_other_copy(PLACE_VAULTED),
     OTHER_RESTRICTED=_other_copy(PLACE_RESTRICTED),
+    OTHER_SHARED=_other_copy(PLACE_SHARED),
 )
 
 _HELD_INSIDE = """
@@ -224,7 +257,8 @@ class FilesIntoSight:
     @classmethod
     async def to(cls, database: Database, viewer: Viewer, target: Place) -> FilesIntoSight:
         rows = await database.fetch_all(_LET_IN_THERE, {"places": _asked([target])})
-        return cls(database, viewer, json.dumps([[r["user_id"], r["vaulted"]] for r in rows]))
+        let_in = [[r["user_id"], r["vaulted"], r["shared"]] for r in rows]
+        return cls(database, viewer, json.dumps(let_in))
 
     async def page(self, files: Sequence[str], *, copy: str | None = None) -> None:
         """Add these files, which the viewer may be shown."""

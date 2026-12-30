@@ -43,4 +43,4 @@ Right-click a folder in the list to open its menu. These rows need more than the
 - **Change location**: tells Sift the new location after you copy a folder to another drive or NAS. Its files keep their People, tags and ratings.
 - **Auto-enrich this folder**: asks your stash-boxes about each file in the folder. Sift fills in an exact match immediately, and anything less certain waits in Organize.
 - **Don't enrich** or **Allow enrichment**: stops or allows looking up the folder's files anywhere outside the computer running Sift.
-- **Remove**: Sift stops showing the folder's files, and your files stay on your disk. Add the folder back within thirty days to keep its tags, People and ratings.
+- **Remove**: Sift stops showing the folder's files, and your files stay on your disk. Add the folder back within thirty days to keep its tags, People and ratings. What you hid or restricted in it is hidden or restricted again when you add it back. What you shared with guests isn't shared again until you share it.

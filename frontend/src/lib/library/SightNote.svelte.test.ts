@@ -37,11 +37,11 @@ it.each([
 	],
 	[
 		{ guests: ['maya'] },
-		'Files restricted from maya will show for maya after they move, because the new folder is shared with maya.'
+		"Files restricted from maya will show for maya after they move, because the new folder isn't restricted from maya."
 	],
 	[
 		{ guests: ['maya', 'tom', 'ada'] },
-		'Files restricted from 3 guests will show for those guests after they move, because the new folder is shared with those guests.'
+		"Files restricted from 3 guests will show for those guests after they move, because the new folder isn't restricted from those guests."
 	],
 	[
 		{ yours: true, guests: ['maya', 'tom'] },

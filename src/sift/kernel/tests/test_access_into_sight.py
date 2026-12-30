@@ -139,6 +139,71 @@ async def test_a_guest_restricted_is_named_where_the_other_folder_is_shared_with
     assert await _both(db, actors.admin, SHELF) == NOBODY
 
 
+#: Each way a share reaches a file but its own folder: the thing shared, and the rows that put the
+#: file `clip` under it.
+SHARED_BY = {
+    "folder": (ObjectType.FOLDER, "shelf", ()),
+    "library folder": (ObjectType.ROOT, "b", ()),
+    "file": (ObjectType.ITEM, "clip", ()),
+    "tag": (
+        ObjectType.TAG,
+        "sea",
+        (
+            "INSERT INTO tags (id, name, created_at) VALUES ('sea', 'sea', 0)",
+            "INSERT INTO asset_tags (asset_id, tag_id) VALUES ('clip', 'sea')",
+        ),
+    ),
+    "collection": (
+        ObjectType.COLLECTION,
+        "tides",
+        (
+            "INSERT INTO collections (id, name, created_at) VALUES ('tides', 'tides', 0)",
+            "INSERT INTO collection_items (collection_id, asset_id) VALUES ('tides', 'clip')",
+        ),
+    ),
+    "person": (
+        ObjectType.PERSON,
+        "keeper",
+        (
+            "INSERT INTO people (id, name, created_at) VALUES ('keeper', 'keeper', 0)",
+            "INSERT INTO asset_people (asset_id, person_id) VALUES ('clip', 'keeper')",
+        ),
+    ),
+    "site": (
+        ObjectType.SITE,
+        "pier",
+        (
+            "INSERT INTO sites (id, name) VALUES ('pier', 'pier.example')",
+            "INSERT INTO usernames (id, name, site_id, created_at)"
+            " VALUES ('gull', 'gull', 'pier', 0)",
+            "INSERT INTO asset_usernames (asset_id, username_id) VALUES ('clip', 'gull')",
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("by", sorted(SHARED_BY))
+async def test_a_guest_restricted_is_named_by_every_kind_of_share_that_shows_the_file(
+    by: str, db: Database, actors: Actors, access: Repository
+) -> None:
+    """The folder gone to need not be shared with them: any share that reaches the file is
+    enough, and a restrict on the folder gone to still holds it."""
+    guest = actors.guest
+    await access.grant(ObjectType.FOLDER, "kept", guest.id, Effect.RESTRICT)
+    assert await _both(db, actors.admin, SHELF) == NOBODY  # nothing shows them the file
+
+    kind, thing, rows = SHARED_BY[by]
+    async with db.write() as c:
+        for row in rows:
+            await c.execute(row)
+    await access.grant(kind, thing, guest.id, Effect.SHARE)
+    named = IntoSight(guests=(await _name(db, guest),))
+    assert await _both(db, actors.admin, SHELF) == named
+
+    await access.grant(ObjectType.FOLDER, "shelf", guest.id, Effect.RESTRICT)
+    assert await _both(db, actors.admin, SHELF) == NOBODY
+
+
 async def test_a_guests_hidden_counts_only_where_the_guest_may_see_the_other_folder(
     db: Database, actors: Actors, access: Repository
 ) -> None:
