@@ -2190,6 +2190,22 @@
    },
    "why": "first asked by GET /api/sharing/granted: before, the walk did not"
   },
+  "select:acl_grants#b8da0003": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/assets/tags"
+  },
+  "select:acl_grants#b8da0003@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass act_on_selection"
+  },
   "select:acl_grants#c11e1004": {
    "stage": "db.read",
    "steps": {
@@ -6522,6 +6538,14 @@
     "80000": 0
    },
    "why": "whether the counts kept under one thing are filled, one row by its key: flat"
+  },
+  "select:visibility_filing#01ec883f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/sharing/selection/revoke"
   },
   "select:visibility_filing#479e56c9": {
    "stage": "db.write",
