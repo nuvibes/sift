@@ -6,9 +6,11 @@ from __future__ import annotations
 
 import functools
 import json
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -149,6 +151,10 @@ def sift(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sift]:
     monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0)
+    # The reports are read to the word, and a run's length is one of them: a stall adds nothing.
+    now = time.time()
+    stopped = SimpleNamespace(time=lambda: now, monotonic=time.monotonic)
+    monkeypatch.setattr(ledger_module, "time", stopped)
 
     # The pool settles the ledger on a timer of its own, which would close a run before `scan` does.
     async def _no_workers(self: WorkerPool) -> None: ...
