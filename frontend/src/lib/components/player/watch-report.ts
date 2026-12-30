@@ -2,7 +2,8 @@
  * What the player tells the server about a sitting with one file: time watched, the replay curve,
  * moves by hand, speeds, time filling the screen, and plays through. Reported in pieces, each its
  * own share, so the server adds them up; facts only, the conclusions are the server's
- * (`record_view`). A piece that fails loses nothing: what was sent comes off only once it lands.
+ * (`record_view`). What a piece carries comes off as it is sent, so the piece behind it never says
+ * it again, and goes back on where it fails, so nothing is lost.
  */
 
 import type { components } from '$lib/api/schema';
@@ -62,7 +63,7 @@ export class WatchReport {
 	private watchedMs = 0;
 	private lastTick = 0;
 	private reported = false;
-	/** How much of this sitting the server has been told about; moves once a request lands. */
+	/** How much of the counted time is with the server or on its way there. */
 	private sentMs: number | null = null;
 	/** Whether the piece that earns the view has been issued, flagged the moment it is. */
 	private announced = false;
@@ -192,9 +193,10 @@ export class WatchReport {
 		const recorded = await this.send(false);
 		// A reply landing after the next file began belongs to the sitting it was counted for.
 		if (recorded === null || this.sitting !== sitting) return;
-		// Exactly what went, so time measured while the request was in the air survives.
-		this.watchedMs = Math.max(0, this.watchedMs - recorded);
-		this.sentMs = null;
+		// Exactly what went: time a later piece took, or an earlier one gave back, is not in it.
+		const sent = this.sentMs ?? 0;
+		this.watchedMs = Math.max(0, this.watchedMs - Math.min(recorded, sent));
+		this.sentMs = sent > recorded ? sent - recorded : null;
 		this.announced = false;
 	}
 
@@ -211,7 +213,8 @@ export class WatchReport {
 	private async send(final: boolean, after?: Promise<void>): Promise<number | null> {
 		// Clamped to the server's ceiling: repeat is unbounded, and a 422 would discard the whole view.
 		const total = Math.min(Math.round(this.watchedMs), MAX_WATCH_MS);
-		const piece = Math.max(0, total - (this.sentMs ?? 0));
+		const before = this.sentMs;
+		const piece = Math.max(0, total - (before ?? 0));
 		// Every time, zero included: "back at the beginning" is what clears a finished sitting.
 		const stoppedAt = Math.min(
 			Math.max(0, Math.round(this.watched.position() * 1000)),
@@ -219,7 +222,9 @@ export class WatchReport {
 		);
 		const map = this.heatToSend();
 		const jumps = this.seeks;
-		// This sitting's own counters, so what lands comes off them even after the next file began.
+		/* This sitting's own counters, so what fails goes back on them even after the next file
+		   began. Taken off now: another piece can be sent before this one is answered. */
+		const heat = this.heat;
 		const log = this.seekLog;
 		const moves = log.read();
 		const times = this.speedTimes;
@@ -229,11 +234,22 @@ export class WatchReport {
 		const counted = this.passes;
 		const completions = counted.count;
 		const sitting = this.sitting;
+		this.sentMs = total;
+		this.seeks = 0;
+		log.spend(moves.length);
+		times.spend(speeds);
+		clock.spend(fullscreen);
+		counted.count = 0;
+		for (const [bucket, spent] of Object.entries(map)) {
+			const left = (heat[Number(bucket)] ?? 0) - spent;
+			if (left > 0) heat[Number(bucket)] = left;
+			else delete heat[Number(bucket)];
+		}
 		try {
 			await this.watched.post(
 				{
 					watch_ms: piece,
-					already_reported_ms: this.sentMs,
+					already_reported_ms: before,
 					position_ms: stoppedAt,
 					ended: this.reachedTheEnd,
 					heat: map,
@@ -249,27 +265,28 @@ export class WatchReport {
 				final,
 				after
 			);
-			log.spend(moves.length);
-			times.spend(speeds);
-			clock.spend(fullscreen);
-			counted.count = Math.max(0, counted.count - completions);
-			/* The fields `restart` empties rather than replaces are the next sitting's once it has
-			   begun, so a reply landing late leaves them alone. */
-			if (this.sitting !== sitting) return total;
-			this.sentMs = total;
-			/* Subtracted rather than cleared: a tick can add while the request is in the air. */
-			this.seeks = Math.max(0, this.seeks - jumps);
-			for (const [bucket, spent] of Object.entries(map)) {
-				const key = Number(bucket);
-				const left = (this.heat[key] ?? 0) - spent;
-				if (left > 0) this.heat[key] = left;
-				else delete this.heat[key];
-			}
 			return total;
 		} catch {
-			// Nothing is lost: `sentMs` did not move, so this piece goes with the next one.
+			// Nothing is lost: all of it goes with the next piece.
+			log.back(moves);
+			for (const [rate, ms] of Object.entries(speeds)) times.add(Number(rate), ms);
+			clock.carry(fullscreen);
+			counted.count += completions;
+			for (const [bucket, spent] of Object.entries(map))
+				heat[Number(bucket)] = (heat[Number(bucket)] ?? 0) + spent;
+			/* These two are the next sitting's once it has begun. */
+			if (this.sitting !== sitting) return null;
+			this.seeks += jumps;
+			this.unsend(piece);
 			return null;
 		}
+	}
+
+	/** Time that did not reach the server, counted as not sent; its own pass may have closed since. */
+	private unsend(ms: number): void {
+		const sent = this.sentMs ?? 0;
+		this.watchedMs += Math.max(0, ms - sent);
+		this.sentMs = sent > ms ? sent - ms : null;
 	}
 
 	/*

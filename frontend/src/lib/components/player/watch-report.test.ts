@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LEAVING_WAIT_MS, WatchReport, type WatchPiece, type Watched } from './watch-report';
 
 /* A player whose post answers immediately, or, once `hold()` is called, only when `land()` says, so
@@ -133,5 +133,154 @@ describe('the last piece of a file left for the next one', () => {
 		const { watched, sent } = held();
 		void new WatchReport(watched, 10).report();
 		expect(sent[0]?.after).toBeUndefined();
+	});
+});
+
+describe('pieces of one sitting that are on their way together', () => {
+	/* Each post waits for its own answer; the clock stands still but for what `spend` adds. */
+	function slow(viewAt = 0) {
+		let now = 1000;
+		let at = 4;
+		vi.spyOn(performance, 'now').mockImplementation(() => now);
+		const pieces: WatchPiece[] = [];
+		const answers: { land: () => void; fail: () => void }[] = [];
+		const report = new WatchReport(
+			{
+				...player().watched,
+				position: () => at,
+				viewAt: () => viewAt,
+				post: (piece) => {
+					pieces.push(piece);
+					return new Promise<void>((land, fail) =>
+						answers.push({ land, fail: () => fail(new Error('gone')) })
+					);
+				}
+			},
+			10
+		);
+		/** `ms` of watching; `to` is where a move by hand left the playhead meanwhile. */
+		const spend = (ms: number, to = at) => {
+			report.begin();
+			now += ms;
+			at = to;
+			report.accumulate();
+		};
+		const sum = (of: (piece: WatchPiece) => number) =>
+			pieces.reduce((all, one) => all + of(one), 0);
+		return { report, pieces, answers, spend, sum };
+	}
+	const settled = () => new Promise((done) => setTimeout(done, 0));
+	const heatOf = (piece: WatchPiece) =>
+		Object.values(piece.heat ?? {}).reduce((all, one) => all + one, 0);
+
+	afterEach(() => vi.restoreAllMocks());
+
+	it('says each second once when the file is left before the first piece is answered', async () => {
+		const { report, pieces, answers, spend, sum } = slow(3000);
+		spend(5000);
+		report.tick();
+		spend(1000);
+		void report.report();
+		expect(pieces.map((one) => [one.watch_ms, one.already_reported_ms])).toEqual([
+			[5000, null],
+			[1000, 5000]
+		]);
+		expect(sum(heatOf)).toBe(6000);
+		expect(sum((one) => one.speeds?.['1'] ?? 0)).toBe(6000);
+		for (const one of answers) one.land();
+		await settled();
+	});
+
+	it('says each move and each play through once', async () => {
+		const { report, pieces, answers, spend, sum } = slow(3000);
+		spend(4000);
+		spend(1000, 60);
+		report.ended();
+		report.tick();
+		void report.report();
+		expect(sum((one) => one.seeks ?? 0)).toBe(1);
+		expect(pieces.flatMap((one) => one.seek_log ?? [])).toHaveLength(1);
+		expect(sum((one) => one.completions ?? 0)).toBe(1);
+		for (const one of answers) one.land();
+		await settled();
+	});
+
+	it('sends again what failed, and only that', async () => {
+		const { report, pieces, answers, spend } = slow(3000);
+		spend(4000);
+		spend(1000, 60);
+		report.ended();
+		report.tick();
+		answers[0].fail();
+		await settled();
+		spend(1000);
+		void report.report();
+		expect(pieces[1]).toMatchObject({
+			watch_ms: 6000,
+			already_reported_ms: null,
+			heat: { '0': 5000, '6': 1000 },
+			speeds: { '1': 6000 },
+			seeks: 1,
+			completions: 1
+		});
+		expect(pieces[1].seek_log).toEqual([{ from_ms: 4000, to_ms: 60_000 }]);
+	});
+
+	it('keeps in its pass what failed to close it', async () => {
+		const { report, pieces, answers, spend } = slow(3000);
+		spend(5000);
+		report.tick();
+		spend(1000);
+		const closing = report.closePass();
+		answers[1].fail();
+		await closing;
+		void report.report();
+		expect(pieces.map((one) => [one.watch_ms, one.already_reported_ms])).toEqual([
+			[5000, null],
+			[1000, 5000],
+			[1000, 5000]
+		]);
+	});
+
+	it.each([
+		['before', [0, 1]],
+		['after', [1, 0]]
+	])('keeps the time of a piece that fails %s its pass has closed', async (_when, order) => {
+		const { report, pieces, answers, spend } = slow(3000);
+		spend(5000);
+		report.tick();
+		spend(1000);
+		void report.closePass();
+		for (const at of order) {
+			if (at === 0) answers[0].fail();
+			else answers[1].land();
+			await settled();
+		}
+		spend(2000);
+		void report.report();
+		expect(pieces.map((one) => [one.watch_ms, one.already_reported_ms])).toEqual([
+			[5000, null],
+			[1000, 5000],
+			[7000, null]
+		]);
+	});
+
+	it('starts the next pass with what a later piece already took', async () => {
+		const { report, pieces, answers, spend } = slow();
+		spend(5000);
+		const closing = report.closePass();
+		spend(1000);
+		const second = report.closePass();
+		answers[0].land();
+		await closing;
+		answers[1].land();
+		await second;
+		spend(2000);
+		void report.report();
+		expect(pieces.map((one) => [one.watch_ms, one.already_reported_ms])).toEqual([
+			[5000, null],
+			[1000, 5000],
+			[2000, null]
+		]);
 	});
 });

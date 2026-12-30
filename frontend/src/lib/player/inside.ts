@@ -1,7 +1,7 @@
 /*
  * What happens INSIDE a sitting (seeks, speeds, the screen filled), carried on its report pieces.
- * Each count is taken off once a piece has LANDED, never before, as the time and the replay map
- * are.
+ * What a piece carries is taken off (`spend`), and put back where the piece fails, as the time and
+ * the replay map are.
  */
 
 import type { components } from '$lib/api/schema';
@@ -101,6 +101,11 @@ export class SeekLog {
 
 	spend(count: number): void {
 		this.#waiting.splice(0, count);
+	}
+
+	/** Moves of a piece that failed, ahead of those made since. */
+	back(moves: readonly Seek[]): void {
+		this.#waiting = [...moves, ...this.#waiting].slice(0, MOST_SEEKS);
 	}
 
 	clear(): void {
