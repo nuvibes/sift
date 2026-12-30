@@ -19,6 +19,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.front_door import on_sifts_own_device
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.kernel.wiring import HARDWARE, SETTINGS, part_of, part_or_none
 from sift.slices.auth import require_admin
 from sift.slices.diagnosis import kept
@@ -89,7 +90,7 @@ def sifts_own_device(report: HardwareReport) -> RecordedDevice:
 def _finisher(data_dir: Path) -> Any:
     async def finish(document: dict[str, Any]) -> dict[str, Any]:
         await asyncio.to_thread(kept.save, data_dir, document)
-        shown = await asyncio.to_thread(kept.detail, document)
+        shown = await in_turn(kept.detail, document)
         log.info(
             "diagnosis.recorded",
             recording=document["id"],
@@ -189,7 +190,7 @@ async def one(request: Request, recording_id: RecordingId, _admin: Admin) -> dic
     document = await asyncio.to_thread(kept.load, data_dir, recording_id)
     if document is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
-    return await asyncio.to_thread(kept.detail, document)
+    return await in_turn(kept.detail, document)
 
 
 @router.get(
@@ -203,7 +204,7 @@ async def export(request: Request, recording_id: RecordingId, _admin: Admin) -> 
     document = await asyncio.to_thread(kept.load, data_dir, recording_id)
     if document is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
-    body = await asyncio.to_thread(kept.exported, document)
+    body = await in_turn(kept.exported, document)
     return Response(
         body,
         media_type="application/json",

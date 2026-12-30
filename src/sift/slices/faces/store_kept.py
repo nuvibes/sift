@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -11,6 +10,7 @@ from dataclasses import dataclass
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.db import Row
+from sift.kernel.threads import in_turn
 from sift.slices.faces.models import AskedBy
 from sift.slices.faces.receipts import IDENTIFIED_QUEUE, NAMED_FROM_GROUPS, NAMED_GROUPS
 from sift.slices.faces.store_records import StoredTrack, _track
@@ -183,7 +183,7 @@ class KeptStore(TracksStore):
             _PILE_ASKED, {"pairs": json.dumps(asked), "each": -1 if each is None else each}
         )
         # On a worker thread, as `tracks_in_piles`: a group can hold thousands of faces.
-        for pair, track in await asyncio.to_thread(_by_pair, rows):
+        for pair, track in await in_turn(_by_pair, rows):
             found[asked[pair]].append(track)
         return found
 

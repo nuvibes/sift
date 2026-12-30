@@ -72,7 +72,7 @@ def _collect(
     """Each ask whose every moment came back whole. Blocking, for a thread."""
     frames = media.PreparedFrames()
     for r, request in enumerate(requests):
-        found: list[bytes | None] = []
+        found: list[media.Pixels | None] = []
         for moment in request.moments:
             made = _output_of(workspace, r, request.moments.index(moment), request)
             raw = made.read_bytes() if made.exists() else b""

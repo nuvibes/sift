@@ -48,6 +48,7 @@ from sift.kernel.ingress import NoDestination
 from sift.kernel.jobs import retrying
 from sift.kernel.log import get_logger
 from sift.kernel.storage_waits import HeardPath, heard
+from sift.kernel.threads import in_turn
 from sift.slices.swap import pieces, transfer
 from sift.slices.swap.diff import Reply
 from sift.slices.swap.frames import Chunk as Chunk
@@ -442,7 +443,7 @@ class _Receiving(_Figures):
                 await conn.send({"ack": frame.index, "file": index})
                 continue
             good = len(frame.data) == transfer.chunk_length(size, frame.index) and (
-                await asyncio.to_thread(transfer.chunk_digest, frame.data) == frame.digest
+                await in_turn(transfer.chunk_digest, frame.data) == frame.digest
             )
             if not good:
                 if await self._refused_again(conn, index, state, frame.index):

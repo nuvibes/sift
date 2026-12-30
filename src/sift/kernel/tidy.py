@@ -22,6 +22,7 @@ from sift.kernel.covers import CoverPictures
 from sift.kernel.db import Connection, Database, register_schema_initializer
 from sift.kernel.log import get_logger
 from sift.kernel.seams import SettingsSeam
+from sift.kernel.threads import in_turn
 
 log = get_logger(__name__)
 
@@ -490,7 +491,7 @@ class LeftoverDerivatives:
         known = await self._content.derivative_paths() | await self._covers.kept()
         files = await in_thread_files(self._settings.cache_dir)
         # The transcode cache has its own lifetime and no rows here; never swept from this.
-        return await asyncio.to_thread(
+        return await in_turn(
             unrecorded, files, self._settings.cache_dir, known, self._settings.transcode_cache_dir
         )
 

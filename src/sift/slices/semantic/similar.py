@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -15,6 +14,7 @@ from sift.kernel.content import perceptual
 from sift.kernel.content.duplicates import DuplicateReads, Fingerprint
 from sift.kernel.db import Database
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.slices.semantic.kept_files import prints_kept_for
 
 log = get_logger(__name__)
@@ -65,7 +65,7 @@ class SimilarFinder:
         if near is None:
             within = None if binds is None else (FINGERPRINTS_OF_VIEWER, binds)
             fingerprints = await self._reads.fingerprints(within=within)
-            found = await asyncio.to_thread(_nearest, fingerprints, asset_id, limit, None)
+            found = await in_turn(_nearest, fingerprints, asset_id, limit, None)
             return Similar(tier=Tier.MATCHES, neighbours=found)
         ranked = prints.nearest_first(near)
         if binds is None or self._database is None:
@@ -84,7 +84,7 @@ class SimilarFinder:
         near = await prints_kept_for(database).near(database, asset_id, theirs)
         if near is None:
             fingerprints = await self._reads.fingerprints(within=(FINGERPRINTS_OF_VIEWER, binds))
-            found = await asyncio.to_thread(_nearest, fingerprints, asset_id, limit, None)
+            found = await in_turn(_nearest, fingerprints, asset_id, limit, None)
             return Similar(tier=Tier.MATCHES, neighbours=found)
         from sift.slices.semantic import prints
 

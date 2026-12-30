@@ -21,6 +21,7 @@ from sift.kernel.config import Settings
 from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.log import get_logger
 from sift.kernel.text import clean_stored_text
+from sift.kernel.threads import waits_on_storage
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import frames, tuning
 from sift.slices.faces import quality as quality_module
@@ -184,6 +185,7 @@ class Auditor:
         picture = await frames.decode_picture_bytes(blob, self._settings)
         return await asyncio.to_thread(self._judge, label, picture)
 
+    @waits_on_storage
     def _judge(self, image: Path, picture: np.ndarray | None) -> Candidate:
         """The checks, over a picture already decoded (None when it could not be), on a thread."""
         if picture is None:
@@ -193,6 +195,7 @@ class Auditor:
             return found
         return self._judge_face(image, picture, found)
 
+    @waits_on_storage
     def _find(self, image: Path, picture: np.ndarray) -> Candidate | Detection:
         """The one face in a picture, or the refusal of a picture with none, or several."""
         found = self._detector.detect(picture)
@@ -206,6 +209,7 @@ class Auditor:
             )
         return found[0]
 
+    @waits_on_storage
     def _judge_face(self, image: Path, picture: np.ndarray, found: Detection) -> Candidate:
         """The checks on the one face, in the picture it is measured in, against the bar."""
         _, aligned, measured = self._detector.look_closer(picture, found, self._bar.values)

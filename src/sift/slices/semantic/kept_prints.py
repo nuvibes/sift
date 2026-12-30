@@ -22,6 +22,7 @@ from sift.kernel.content import perceptual
 from sift.kernel.db import Database, Row
 from sift.kernel.log import JobCost, costing, get_logger
 from sift.kernel.sizes import megabytes
+from sift.kernel.threads import in_turn
 from sift.slices.semantic import prints
 from sift.slices.semantic.kept import LOAD_BATCH, Allowance
 
@@ -264,7 +265,7 @@ class KeptPrints:
                 self.reset()
                 self._load(database)
                 return None
-        return await asyncio.to_thread(self._near, held, changes, asset_id, among)
+        return await in_turn(self._near, held, changes, asset_id, among)
 
     def _near(
         self,
@@ -348,7 +349,7 @@ class KeptPrints:
                 log.info("similar.kept.over_budget", files=len(names), room=room)
                 return None
             after = str(rows[-1]["id"])
-        return await asyncio.to_thread(_built, mark, names, values, self._stopping)
+        return await in_turn(_built, mark, names, values, self._stopping)
 
 
 #: How many files the build places between looks at whether it was stopped.

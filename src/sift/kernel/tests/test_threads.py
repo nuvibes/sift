@@ -5,14 +5,20 @@ that matters fills the ordinary pool and shows a serving read going through anyw
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import threading
-from collections.abc import Iterator
+import time
+from collections.abc import AsyncIterator, Coroutine, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
 
 import pytest
 
-from sift.kernel import threads
-from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
+from sift.kernel import foreground, threads
+from sift.kernel.jobs import JobContext, JobQueue, JobState, WorkerPool, register_handler
+from sift.kernel.tests.jobs_helpers import wait_for_state
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 
 
 @pytest.fixture(autouse=True)
@@ -163,3 +169,175 @@ async def test_a_serving_read_goes_through_while_the_ordinary_pool_is_full() -> 
     finally:
         release.set()
         await holding
+
+
+# --- turns at computing ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def one_turn() -> Iterator[None]:
+    threads.set_turns(1)
+    yield
+    threads.set_turns(None)
+
+
+class Held:
+    """A long piece of work on a thread, let go by hand."""
+
+    def __init__(self) -> None:
+        self.began = threading.Event()
+        self.let_go = threading.Event()
+
+    def __call__(self) -> str:
+        self.began.set()
+        self.let_go.wait(HELD_SECONDS)
+        return "done"
+
+
+@contextlib.asynccontextmanager
+async def _held() -> AsyncIterator[Held]:
+    """One turn held by a background piece until the end."""
+    piece = Held()
+    holding = asyncio.create_task(threads.in_turn(piece))
+    await until(piece.began.is_set, "the piece holding a turn began")
+    try:
+        yield piece
+    finally:
+        piece.let_go.set()
+        await asyncio.gather(holding, return_exceptions=True)
+
+
+async def _soon[T](work: asyncio.Task[T] | Coroutine[Any, Any, T]) -> T:
+    return await asyncio.wait_for(work, EVENTUALLY_SECONDS)
+
+
+async def _waits(work: asyncio.Task[Any]) -> None:
+    """Every step it could take without a turn is taken, and it is still waiting."""
+    for _ in range(5):
+        await asyncio.sleep(0)
+    line = threads._LINES[asyncio.get_running_loop()]
+    assert not work.done() and line.waiting
+
+
+async def test_background_pieces_compute_one_at_a_time_in_the_order_they_came(
+    one_turn: None,
+) -> None:
+    at_once = most = 0
+    order: list[int] = []
+
+    def piece(which: int) -> None:
+        nonlocal at_once, most
+        at_once += 1
+        most = max(most, at_once)
+        order.append(which)
+        time.sleep(0.005)
+        at_once -= 1
+
+    await asyncio.gather(*(threads.in_turn(piece, one) for one in range(8)))
+    assert most == 1 and order == list(range(8))
+
+
+async def test_without_a_limit_pieces_compute_together() -> None:
+    async with _held(), _held():
+        assert await _soon(threads.in_turn(len, "abc")) == 3
+
+
+async def test_a_request_passes_a_held_turn(one_turn: None) -> None:
+    async with _held():
+        with foreground.for_a_person():
+            assert await _soon(threads.in_turn(len, "abc")) == 3
+
+
+async def test_a_pressed_job_passes_a_held_turn(one_turn: None) -> None:
+    async with _held():
+        with threads.for_a_press(True):
+            assert await _soon(threads.in_turn(len, "abc")) == 3
+        with threads.for_a_press(False):
+            behind = asyncio.create_task(threads.in_turn(len, "abc"))
+        await _waits(behind)
+    assert await _soon(behind) == 3
+
+
+async def test_a_wait_on_storage_passes_a_held_turn(one_turn: None, tmp_path: Path) -> None:
+    async with _held():
+        assert await _soon(asyncio.to_thread(tmp_path.exists))
+
+
+async def test_leaving_eco_lets_a_waiting_piece_in_and_entering_it_holds_the_next(
+    one_turn: None,
+) -> None:
+    async with _held():
+        behind = asyncio.create_task(threads.in_turn(len, "abc"))
+        await _waits(behind)
+        assert threads.set_turns(None)
+        assert await _soon(behind) == 3
+
+        assert threads.set_turns(1)
+        behind = asyncio.create_task(threads.in_turn(len, "abc"))
+        await _waits(behind)
+    assert await _soon(behind) == 3
+
+
+async def test_a_piece_cancelled_while_it_waits_leaves_the_line(one_turn: None) -> None:
+    async with _held():
+        gone = asyncio.create_task(threads.in_turn(len, "a"))
+        behind = asyncio.create_task(threads.in_turn(len, "abc"))
+        await _waits(behind)
+        gone.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await _soon(gone)
+    assert await _soon(behind) == 3
+
+
+async def test_a_piece_cancelled_while_it_computes_keeps_its_turn_until_it_ends(
+    one_turn: None,
+) -> None:
+    piece = Held()
+    computing = asyncio.create_task(threads.in_turn(piece))
+    await until(piece.began.is_set, "the piece began")
+    computing.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await _soon(computing)
+    behind = asyncio.create_task(threads.in_turn(len, "abc"))
+    await _waits(behind)
+    piece.let_go.set()
+    assert await _soon(behind) == 3
+
+
+async def test_a_piece_that_fails_gives_its_turn_back(one_turn: None) -> None:
+    with pytest.raises(ZeroDivisionError):
+        await threads.in_turn(divmod, 1, 0)
+    assert await _soon(threads.in_turn(len, "abc")) == 3
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("clean_handlers")
+async def test_while_a_long_piece_holds_the_turn_the_workers_go_on(
+    one_turn: None, job_queue: JobQueue
+) -> None:
+    """A job somebody pressed for or is watching computes at once, other jobs are claimed, one that
+    waits is cancelled, and the pool stops."""
+
+    async def computes(context: JobContext) -> None:
+        await threads.in_turn(len, "abc")
+
+    register_handler("plain_kind", computes, name="Test job")
+    register_handler("watched_kind", computes, name="Test job", watched=True)
+    pool = WorkerPool(job_queue, concurrency=3, poll_interval=0.01, shutdown_grace=0.1)
+    async with _held():
+        await pool.start()
+        try:
+            behind = await job_queue.enqueue("plain_kind", {})
+            await wait_for_state(job_queue, behind, JobState.RUNNING)
+            pressed = await job_queue.enqueue("plain_kind", {"n": 2}, requested_by="somebody")
+            await wait_for_state(job_queue, pressed, JobState.DONE)
+            watched = await job_queue.enqueue("watched_kind", {})
+            await wait_for_state(job_queue, watched, JobState.DONE)
+
+            found = await job_queue.get(behind)
+            assert found is not None and found.state is JobState.RUNNING
+            await job_queue.cancel(behind)
+            await wait_for_state(job_queue, behind, JobState.CANCELED)
+            await job_queue.enqueue("plain_kind", {"n": 3})
+        finally:
+            await _soon(pool.stop())

@@ -89,7 +89,7 @@ class Stacked:
     layout: list[tuple[str, int, int]]
 
 
-def unstack(raw: bytes, width: int, height: int) -> Stacked | None:
+def unstack(raw: media.Pixels, width: int, height: int) -> Stacked | None:
     """The decoder's picture, without a copy, with its crops' places; a short read gives None.
     The crops are cut where they are read."""
     across, down = stacked_size(width, height)

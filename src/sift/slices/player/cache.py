@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sift.kernel.log import get_logger
+from sift.kernel.threads import waits_on_storage
 from sift.kernel.wiring import Part
 
 log = get_logger(__name__)
@@ -100,6 +101,7 @@ class SegmentCache:
         self._total_bytes += size_bytes
         return True
 
+    @waits_on_storage
     def reload(self) -> int:
         """Take over what is already in the directory at boot, oldest first, under the cap.
 

@@ -84,7 +84,7 @@ async def test_the_share_is_held_for_the_read_only_and_opened_once(
             yield
             events.append("share out" if on_share else "disk out")
 
-    async def capture(argv: list[str], **kwargs: Any) -> bytes:
+    async def capture(argv: list[str], **kwargs: Any) -> Any:
         events.append("tool")
         return await real_capture(argv, **kwargs)
 

@@ -20,6 +20,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.memo import PacedAnswer
 from sift.kernel.sampling import FACE_SAMPLING_VERSION
 from sift.kernel.seams import ReindexSeam
+from sift.kernel.threads import in_turn
 from sift.kernel.workbench import Recorder
 from sift.slices.faces import detect, frames, matching, tuning, weights
 from sift.slices.faces import settings as face_settings
@@ -323,8 +324,8 @@ class FaceServiceBase:
                 blocks = {}
             # Off the loop: clustering references and comparing everybody is real arithmetic.
             rows = matching.folded(rows, going)
-            blocks.update(await asyncio.to_thread(matching.gallery_blocks, rows, groups=groups))
-            gallery, counts = await asyncio.to_thread(matching.assembled, blocks)
+            blocks.update(await in_turn(matching.gallery_blocks, rows, groups=groups))
+            gallery, counts = await in_turn(matching.assembled, blocks)
             self._gallery = _HeldGallery(stamp, going, groups, recognizer, blocks, gallery, counts)
             return self._gallery
 

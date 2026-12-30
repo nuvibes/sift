@@ -11,7 +11,6 @@ another proposes the pair that `matcher`'s frame rule then decides."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -21,6 +20,7 @@ from typing import TYPE_CHECKING
 from sift.kernel.content.duplicates import FINGERPRINTS_WITHIN, DuplicateReads, Fingerprint
 from sift.kernel.db import Database, Row
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.slices.dedup import schema
 from sift.slices.dedup.matcher import (
     _BLOCK_BITS,
@@ -508,8 +508,8 @@ class KeptIndex:
         self, fingerprints: Sequence[Fingerprint], taken: Sequence[tuple[str, int]]
     ) -> None:
         """Build the index whole from these fingerprints, read after `taken` was."""
-        sets = await asyncio.to_thread(comparable, fingerprints)
-        files, buckets = await asyncio.to_thread(_whole, sets)
+        sets = await in_turn(comparable, fingerprints)
+        files, buckets = await in_turn(_whole, sets)
         await self._apply([(_UNKEPT, [()]), (_FORGET_FILES, [()]), (_FORGET_BLOCKS, [()])])
         for start in range(0, len(files), BUILT_PER_WRITE):
             await self._apply([(_PUT_FILE, files[start : start + BUILT_PER_WRITE])])
@@ -525,13 +525,13 @@ class KeptIndex:
         ids = json.dumps([one for one, _ in taken])
         now = await self._reads.fingerprints(within=(_FINGERPRINTS_OF, {"ids": ids}))
         was = await self._db.fetch_all(_FILES_OF_ASSETS, (ids,))
-        moved = await asyncio.to_thread(_moved, now, was, top)
+        moved = await in_turn(_moved, now, was, top)
         read: dict[tuple[str, int], Sequence[Row]] = {}
-        wanted = await asyncio.to_thread(_wanted, moved)
+        wanted = await in_turn(_wanted, moved)
         for (method, which), keys in wanted.items():
             read[method, which] = await self._db.fetch_all(_BUCKETS, (method, which, keys))
             self.rows_read += len(read[method, which])
-        compared = await asyncio.to_thread(_compare, moved, read)
+        compared = await in_turn(_compare, moved, read)
         self.measured += compared.measured
         compared.edits.taken.extend(taken)
         ids_of = {slot: one for one, slot in moved.slots.items()}
@@ -549,7 +549,7 @@ class KeptIndex:
             for row in await self._db.fetch_all(_FILES_OF_SLOTS, (json.dumps(unknown),)):
                 ids_of[int(row["slot"])] = str(row["asset_id"])
                 words_of[int(row["slot"])] = _words(row)
-        loops = await asyncio.to_thread(_loops, iter(sorted(compared.loops)), words_of)
+        loops = await in_turn(_loops, iter(sorted(compared.loops)), words_of)
         named = sorted({ids_of[slot] for slot in partners})
         prints = {}
         if named:

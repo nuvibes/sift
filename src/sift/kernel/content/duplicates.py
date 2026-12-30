@@ -5,7 +5,6 @@ Unscoped: reached only from an admin surface or a system job, the same as the de
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -16,6 +15,7 @@ from sift.kernel.content.perceptual import FINGERPRINT_VERSION
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
+from sift.kernel.threads import in_turn
 
 
 @dataclass(frozen=True, slots=True)
@@ -257,7 +257,7 @@ class DuplicateReads:
             statement, binds = within
             rows = await self._db.fetch_all(statement, binds)
         # On a thread: one object per fingerprinted file, a whole library's worth.
-        return await asyncio.to_thread(_fingerprints_of, rows)
+        return await in_turn(_fingerprints_of, rows)
 
     async def awaiting_fingerprint(self) -> int:
         """How many videos nothing has fingerprinted yet, so an empty queue can be read."""

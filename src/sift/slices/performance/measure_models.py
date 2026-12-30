@@ -24,6 +24,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.ml.runtime import DeviceUnavailable, Loaded
 from sift.kernel.ml.steps import Step, picture_frame
 from sift.kernel.ml.weights import Weight, WeightError
+from sift.kernel.threads import waits_on_storage
 from sift.slices.performance import choosing
 from sift.slices.performance.budget import GRACE_SECONDS, MODELS, Deadline
 from sift.slices.performance.choosing import Unfit
@@ -377,6 +378,7 @@ async def loaded(one: ModelPass, load: Callable[[ModelPass], _Ready] = _load) ->
         raise
 
 
+@waits_on_storage
 def _ask(ready: _Ready, one: ModelPass) -> None:
     rows = ready.rows or (1,) * len(one.asks)
     for ask, loaded, blob, group in zip(one.asks, ready.loaded, ready.blobs, rows, strict=True):

@@ -15,6 +15,7 @@ from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.ml import steps
 from sift.kernel.ml.child import ChildRunner
+from sift.kernel.threads import waits_on_storage
 from sift.slices.watermarks import weights
 from sift.slices.watermarks.frames import Stacked
 
@@ -63,6 +64,7 @@ class Reader:
             return []
         return await asyncio.to_thread(self._read_frame, stacked)
 
+    @waits_on_storage
     def _read_frame(self, stacked: Stacked) -> list[Line]:
         # Here, not at the top: loaded with the first frame read, not at start.
         from sift.slices.watermarks import spoken

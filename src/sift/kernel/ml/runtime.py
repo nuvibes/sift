@@ -18,6 +18,7 @@ from sift.kernel.budget import STEP_BACK_SHARE, WHOLE_DEVICE
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import get_logger
 from sift.kernel.ml.weights import Weight, WeightStore
+from sift.kernel.threads import waits_on_storage
 
 if TYPE_CHECKING:
     from sift.kernel.config import Settings
@@ -554,6 +555,7 @@ class Runner:
             self._groups[weight.id] = group
             return group
 
+    @waits_on_storage
     def unload(self) -> None:
         """Drop every session. Called when a feature is switched off, so the memory goes back."""
         with self._lock:

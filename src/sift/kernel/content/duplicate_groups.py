@@ -12,13 +12,13 @@ list that cannot say) answers None, and the caller groups again.
 
 from __future__ import annotations
 
-import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, NamedTuple, Protocol
 
 from sift.kernel.db import Database
+from sift.kernel.threads import in_turn
 
 #: How many sets of dials keep a grouping; the screen has one set at a time.
 KEPT_SETS = 4
@@ -155,7 +155,7 @@ class KeptGroupings:
         row = await self._db.fetch_one(_HELD, (dials,))
         if row is None:
             return None
-        decoded = await asyncio.to_thread(_decoded, str(row["groups"]))
+        decoded = await in_turn(_decoded, str(row["groups"]))
         if decoded is None:
             return None
         mark, kept = decoded
@@ -163,12 +163,12 @@ class KeptGroupings:
         if moved is None:
             return None
         found = pruned(kept, shown_now(kept, moved))
-        return None if found is None else await asyncio.to_thread(_built, found, build)
+        return None if found is None else await in_turn(_built, found, build)
 
     async def keep(self, dials: str, groups: Sequence[Grouped], mark: int) -> None:
         """Keep the grouping these dials made from the pairs as they stood at `mark`, in place of
         any kept before."""
-        text = await asyncio.to_thread(_encoded, groups, mark)
+        text = await in_turn(_encoded, groups, mark)
         async with self._db.write() as connection:
             await connection.execute(_KEEP, (dials, text, int(time.time() * 1000)))
             await connection.execute(_TRIM, {"dials": dials, "others": KEPT_SETS - 1})

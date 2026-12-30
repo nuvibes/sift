@@ -4,9 +4,22 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import os
-from collections.abc import Callable
+import threading
+import time
+from collections import deque
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass, field
+from functools import partial
+from weakref import WeakKeyDictionary
+
+from sift.kernel import foreground
+from sift.kernel.log import get_logger
+
+log = get_logger(__name__)
 
 #: Roughly how many people may watch together.
 MIN_SERVING_THREADS = 8
@@ -82,8 +95,126 @@ def close_shared_pool() -> None:
 
 
 def waits_on_storage[**P, T](work: Callable[P, T]) -> Callable[P, T]:
-    """Mark a function that waits on storage someone else owns, for the blocking-call gate."""
+    """Mark a function that waits on storage someone else owns, or on another process, so it is
+    never called on the loop and needs no turn (`in_turn`)."""
     return work
+
+
+# --- turns at computing in this process -----------------------------------------------------------
+# Python runs one thread at a time, and on Windows each of the others waiting for it takes a core
+# (`sift.GIL_SWITCH_SECONDS`), so in eco mode background work computes here one piece at a time.
+
+#: A turn held longer than this is logged: every other background piece waited for it.
+LONG_TURN_SECONDS = 1.0
+
+#: How many background pieces compute at once, or None for no limit.
+_turns: int | None = None
+
+#: True inside work a person pressed for, which waits for no turn.
+_PRESSED: contextvars.ContextVar[bool] = contextvars.ContextVar("sift_pressed", default=False)
+
+
+@dataclass
+class _Line:
+    """One event loop's turns: how many are held, and who waits, longest first."""
+
+    held: int = 0
+    waiting: deque[asyncio.Future[None]] = field(default_factory=deque)
+
+    def let_in(self) -> None:
+        """Hand a turn to each waiter there is room for."""
+        while self.waiting and (_turns is None or self.held < _turns):
+            waiter = self.waiting.popleft()
+            if not waiter.done():
+                self.held += 1
+                waiter.set_result(None)
+
+    def give_back(self) -> None:
+        self.held -= 1
+        self.let_in()
+
+    async def take(self) -> None:
+        if not self.waiting and (_turns is None or self.held < _turns):
+            self.held += 1
+            return
+        waiter = asyncio.get_running_loop().create_future()
+        self.waiting.append(waiter)
+        try:
+            await waiter
+        except asyncio.CancelledError:
+            if waiter.done() and not waiter.cancelled():
+                self.give_back()
+            raise
+
+
+_LINES: WeakKeyDictionary[asyncio.AbstractEventLoop, _Line] = WeakKeyDictionary()
+
+
+def set_turns(count: int | None) -> bool:
+    """How many background pieces may compute at once from now on, those waiting included; True
+    when it changed. Pieces already computing finish."""
+    global _turns
+    wanted = None if count is None else max(1, count)
+    if wanted == _turns:
+        return False
+    _turns = wanted
+    for loop, line in list(_LINES.items()):
+        with suppress(RuntimeError):
+            loop.call_soon_threadsafe(line.let_in)
+    return True
+
+
+@contextmanager
+def for_a_press(pressed: bool) -> Iterator[None]:
+    """Around a job: with `pressed`, a person asked for this very job, and it waits for no turn."""
+    token = _PRESSED.set(pressed)
+    try:
+        yield
+    finally:
+        _PRESSED.reset(token)
+
+
+async def in_turn[**P, T](work: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
+    """Compute on a thread, background work in its turn; a request or a pressed job goes at once.
+
+    For Python and array work alone: `work` waits on nothing, or it would hold the turn meanwhile.
+    A job cancelled while it computes leaves the thread to finish, and the turn is held until then.
+    """
+    if foreground.serving() or _PRESSED.get():
+        return await asyncio.to_thread(work, *args, **kwargs)
+    loop = asyncio.get_running_loop()
+    line = _LINES.setdefault(loop, _Line())
+    await line.take()
+    guard = threading.Lock()
+    begun = over = False
+
+    def compute() -> T:
+        nonlocal begun
+        with guard:
+            if over:
+                raise RuntimeError("the job was cancelled before its turn began")
+            begun = True
+        started = time.perf_counter()
+        try:
+            return work(*args, **kwargs)
+        finally:
+            took = time.perf_counter() - started
+            if took > LONG_TURN_SECONDS:
+                name = getattr(work, "__qualname__", type(work).__name__)
+                log.info("threads.long_turn", work=name, took_ms=round(took * 1000))
+            with suppress(RuntimeError):
+                loop.call_soon_threadsafe(line.give_back)
+
+    try:
+        context = contextvars.copy_context()
+        return await loop.run_in_executor(None, partial(context.run, compute))
+    except BaseException:
+        with guard:
+            over = True
+            never = not begun
+        if never:
+            line.give_back()
+        raise
 
 
 async def on_serving_thread[**P, T](work: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:

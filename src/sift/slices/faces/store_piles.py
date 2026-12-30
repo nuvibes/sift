@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -14,6 +13,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce, telling
 from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.ids import new_id
+from sift.kernel.threads import in_turn
 from sift.slices.faces import recognize, tracking
 from sift.slices.faces.models import (
     Attribution,
@@ -306,7 +306,7 @@ class PilesStore(PicturesStore):
             (),
         )
         # A row per group, so in a thread: the event loop answers requests meanwhile.
-        middles = await asyncio.to_thread(
+        middles = await in_turn(
             lambda: recognize.unpack_rows([bytes(row["centroid"]) for row in rows])
         )
         return [str(row["id"]) for row in rows], middles
@@ -498,7 +498,7 @@ class PilesStore(PicturesStore):
             )
             rows = await self._db.fetch_all(query, params)
             # Built on a worker thread: the largest groups hold thousands of faces each.
-            for pile_id, track in await asyncio.to_thread(_tracks_by_pile, rows):
+            for pile_id, track in await in_turn(_tracks_by_pile, rows):
                 found[pile_id].append(track)
         return found
 

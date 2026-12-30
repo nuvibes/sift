@@ -12,7 +12,6 @@ library match it, and then the faces decide who it is.
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
@@ -36,6 +35,7 @@ from sift.kernel.access.worded import kept_as
 from sift.kernel.changes import About, announce, who_may_see_this_thing
 from sift.kernel.db import Connection, Row
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.kernel.vocabulary import VIA_FACIAL_FINGERPRINTS, Subject
 from sift.kernel.workbench import DOER, Named, Preview, Recorded, Reversal, Worded
 from sift.slices.faces import matching, tuning
@@ -235,7 +235,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         if kept is not None and kept[0] == stamp and kept[1] == recognizer:
             return kept[2]
         rows = await self._store.fingerprints_held(recognizer)
-        held = await asyncio.to_thread(held_from, rows, bar=tuning.AUTO_APPLY_CONFIDENCE)
+        held = await in_turn(held_from, rows, bar=tuning.AUTO_APPLY_CONFIDENCE)
         self._held_fingerprints = (stamp, recognizer, held)
         return held
 
@@ -250,7 +250,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         if len(held) == 0:
             return False
         faces = await self._store.library_faces(configured.recognizer, asset_id)
-        return bool(await asyncio.to_thread(place, held, faces))
+        return bool(await in_turn(place, held, faces))
 
     async def _placements(self, recognizer: str) -> list[Placement]:
         held = await self._held(recognizer)
@@ -258,7 +258,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
             return []
         faces = await self._store.library_faces(recognizer)
         left_out = await self._store.ignored_track_ids()
-        return await asyncio.to_thread(place, held, faces, left_out=left_out)
+        return await in_turn(place, held, faces, left_out=left_out)
 
     async def recognize_from_fingerprints(self) -> FingerprintsRun:
         """Place every held entry the library's faces match.
@@ -338,7 +338,7 @@ class FingerprintsMixin(ReferencesMixin, MatchingMixin):
         entries = {str(row["entry_id"]): row for row in await self._store.waiting_entries()}
         offers: list[FingerprintOffer] = []
         taken: set[str] = set()
-        for entry_id, pile_id, likeness in await asyncio.to_thread(_closest_groups, held, groups):
+        for entry_id, pile_id, likeness in await in_turn(_closest_groups, held, groups):
             row = entries.get(entry_id)
             if entry_id in taken or row is None:
                 continue

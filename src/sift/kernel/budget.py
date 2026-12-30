@@ -68,6 +68,12 @@ def stepped_workers(full: int, percent: int) -> int:
     return max(1, min(full, math.ceil(full * share / WHOLE_DEVICE)))
 
 
+def turns(percent: int) -> int | None:
+    """How many background pieces may compute in this process at once: one while work keeps to a
+    share of the device, and no limit on the whole of it (None)."""
+    return 1 if percent < WHOLE_DEVICE else None
+
+
 def tool_threads(cores: int, *, running: int, percent: int) -> int:
     """Threads one background tool may use when `running` tools share `percent` of `cores`."""
     share = min(WHOLE_DEVICE, max(1, percent))

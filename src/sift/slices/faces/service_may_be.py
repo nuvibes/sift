@@ -17,6 +17,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.content import TreeReads
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.kernel.vocabulary import (
     FACE_SAID_NO,
     FACE_SAID_YES,
@@ -393,7 +394,7 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             if len(gallery)
             else []
         )
-        people, grid = await asyncio.to_thread(
+        people, grid = await in_turn(
             _closeness, gallery, [middle for _pile_id, middle, _unnamed in middles]
         )
         row_of = {pile_id: row for row, (pile_id, _middle, _unnamed) in enumerate(middles)}

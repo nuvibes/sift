@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -177,10 +178,10 @@ async def test_a_gif_gives_up_more_than_one_picture_from_a_single_read(
     reads = 0
     original = frames_module.subprocess_capture  # type: ignore[attr-defined]
 
-    async def counted(*args: object, **kwargs: object) -> bytes:
+    async def counted(*args: Any, **kwargs: Any) -> Any:
         nonlocal reads
         reads += 1
-        return await original(*args, **kwargs)  # type: ignore[arg-type]
+        return await original(*args, **kwargs)
 
     monkeypatch.setattr(frames_module, "subprocess_capture", counted)
     reader = Reader(settings)
@@ -439,14 +440,13 @@ async def test_a_video_is_read_a_run_of_moments_per_process(
     """Thirty moments are not thirty launches: thirty opens and seeks of one file, over a share
     for a NAS library. They come in runs, so a pass the time limit stops has read at most one run
     past it."""
-    from typing import Any
 
     from sift.kernel import subprocess as kernel_subprocess
 
     launches: list[list[str]] = []
     real_capture = kernel_subprocess.capture
 
-    async def counted(argv: list[str], **kwargs: Any) -> bytes:
+    async def counted(argv: list[str], **kwargs: Any) -> Any:
         launches.append(argv)
         return await real_capture(argv, **kwargs)
 
@@ -471,14 +471,13 @@ async def test_a_pass_that_stops_early_does_not_read_past_its_run(
     settings: Settings, clip: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The early stop is most of the saving on a long file; batching must not read past it."""
-    from typing import Any
 
     from sift.kernel import subprocess as kernel_subprocess
 
     launches: list[list[str]] = []
     real_capture = kernel_subprocess.capture
 
-    async def counted(argv: list[str], **kwargs: Any) -> bytes:
+    async def counted(argv: list[str], **kwargs: Any) -> Any:
         launches.append(argv)
         return await real_capture(argv, **kwargs)
 

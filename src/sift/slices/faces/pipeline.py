@@ -16,6 +16,7 @@ import numpy as np
 
 from sift.kernel.log import get_logger
 from sift.kernel.sampling import face_frames
+from sift.kernel.threads import waits_on_storage
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import frames as framing
 from sift.slices.faces import quality as quality_module
@@ -450,6 +451,7 @@ class Pipeline:
             looks.append(row)
         return looks
 
+    @waits_on_storage
     def _pick(self, looks: list[_Look], tally: _Tally) -> list[_Picked]:
         """Look closely at a run's chosen frames and keep those that clear the bar, to describe.
 

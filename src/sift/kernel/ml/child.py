@@ -552,12 +552,14 @@ class ChildRunner:
             answer = self._ask({"op": "encode", "weight": weight, "text": text})
         return [int(one) for one in answer["ids"]], int(answer["eos"])
 
+    @waits_on_storage
     def peak_memory(self) -> int | None:
         """The most memory the child there is now has committed, in bytes, from its job; None
         with no child or no job. Waits for the ask it is on."""
         with self._lock:
             return read_peak(self._child)
 
+    @waits_on_storage
     def unload(self) -> None:
         """Drop every session and end the child, so the memory goes back to the machine."""
         with self._lock:

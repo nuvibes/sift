@@ -323,7 +323,7 @@ async def _ask(step: Step, picture: steps.Picture, params: dict[str, Any]) -> di
         raise
 
 
-async def _hashes_of(frames: Sequence[bytes | None]) -> list[str | None]:
+async def _hashes_of(frames: Sequence[media.Pixels | None]) -> list[str | None]:
     """Each frame's fingerprint, None where there is no frame, from one ask: the frames cross as
     one block, the pure-Python arithmetic runs in a preparation process."""
     present = [frame for frame in frames if frame]
@@ -339,7 +339,7 @@ async def _hashes_of(frames: Sequence[bytes | None]) -> list[str | None]:
 
 async def _grey_frames(
     path: Path, timestamps: Sequence[int], *, settings: Settings
-) -> list[bytes | None]:
+) -> list[media.Pixels | None]:
     """The frames at these moments, each reduced to what the fingerprint reads, in order. None
     where there is nothing there (a seek past the last frame; see `media.raw_moments`); a read that
     failed raises."""
@@ -356,7 +356,7 @@ async def _grey_frames(
     )
 
 
-async def _grey_frame(path: Path, timestamp_ms: int, *, settings: Settings) -> bytes | None:
+async def _grey_frame(path: Path, timestamp_ms: int, *, settings: Settings) -> media.Pixels | None:
     """One frame, reduced to what the fingerprint reads. None if there is nothing there. The
     one-moment form of `_grey_frames`, for a still."""
     (frame,) = await _grey_frames(path, [timestamp_ms], settings=settings)

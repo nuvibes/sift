@@ -13,6 +13,7 @@ from typing import Any
 
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.sizes import size_said
+from sift.kernel.threads import waits_on_storage
 from sift.slices.backup.packing import DATABASE_MEMBER, MANIFEST_MEMBER
 from sift.slices.backup.refusals import NoRoomToUnpack, NotABackup
 
@@ -29,6 +30,7 @@ def is_backup_archive(path: Path) -> bool:
         return False
 
 
+@waits_on_storage
 def _manifest_of(archive_path: Path) -> dict[str, Any]:
     """The manifest inside an archive. Blocking. Refuses anything that is not a backup."""
     try:

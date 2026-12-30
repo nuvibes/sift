@@ -35,6 +35,7 @@ from sift.kernel.jobs import JobQueue, JobSwitchedOff
 from sift.kernel.jobs.tuning import CATCH_UP_PRIORITY, JUST_CHANGED_PRIORITY
 from sift.kernel.log import get_logger
 from sift.kernel.paths import is_absence
+from sift.kernel.threads import waits_on_storage
 from sift.kernel.wiring import Part
 from sift.slices.library_roots.jobs import (
     MOST_NAMED_PATHS,
@@ -464,6 +465,7 @@ class LibraryWatcher:
         except JobSwitchedOff:
             return
 
+    @waits_on_storage
     def _observe(
         self, root: Root, loop: asyncio.AbstractEventLoop
     ) -> tuple[BaseObserver, _Events] | None:
@@ -695,6 +697,7 @@ class LibraryWatcher:
             named=len(paths) if paths else None,
         )
 
+    @waits_on_storage
     def _stop_observers(self) -> None:
         """Let go of every observer, never waiting on one for ever: `Observer.stop()` can block
         without bound."""
@@ -728,6 +731,7 @@ class LibraryWatcher:
             await asyncio.to_thread(self._stop_observers)
 
 
+@waits_on_storage
 def _let_go(watching: list[BaseObserver], handlers: list[_Events]) -> None:
     """Let go of these observers, and never wait on one for ever. Blocking; call it on a thread."""
     if not watching:

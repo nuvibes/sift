@@ -3,12 +3,12 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Mapping, Sequence
 
 import numpy as np
 
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.slices.faces import clustering, regroup_asks, tuning
 from sift.slices.faces.service_base import Configured, FaceServiceBase
 
@@ -58,7 +58,7 @@ class GroupingMixin(FaceServiceBase):
         )
         unnamed = await self._store.unattributed_block(configured.recognizer)
         # A walk of every unnamed face, so in a thread, as the answer's unpacking is below.
-        rows = await asyncio.to_thread(
+        rows = await in_turn(
             lambda: [at for at, track_id in enumerate(unnamed.track_ids) if track_id not in kept]
         )
         if not rows:
@@ -74,9 +74,7 @@ class GroupingMixin(FaceServiceBase):
             {"previous": previous, "smallest": tuning.MIN_PILE_SIZE},
             rows=rows,
         )
-        made, kept_as = await asyncio.to_thread(
-            _piles_of, answer, unnamed.track_ids, rows, previous_ids
-        )
+        made, kept_as = await in_turn(_piles_of, answer, unnamed.track_ids, rows, previous_ids)
         await self._store.replace_piles(made, kept=kept_as)
         log.info("faces.regroup", piles=len(made), faces=len(rows), kept=len(kept_as))
         return len(made)
@@ -93,7 +91,7 @@ class GroupingMixin(FaceServiceBase):
             await self._store.drop_empty_piles()
             return 0
         vectors = [vector for _, _, vector in loose]
-        placed = await asyncio.to_thread(clustering.nearest_piles, vectors, centroids)
+        placed = await in_turn(clustering.nearest_piles, vectors, centroids)
         joined: dict[str, list[str]] = {}
         left: list[int] = []
         for position, at in enumerate(placed):

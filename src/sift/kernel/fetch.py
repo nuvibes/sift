@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 from sift.kernel.log import get_logger
+from sift.kernel.threads import waits_on_storage
 
 if TYPE_CHECKING:
     import aiohttp
@@ -63,6 +64,7 @@ class Untrusted(FetchFailed):
     """The certificate was refused: the same answer on the next ask, so not one to ask again."""
 
 
+@waits_on_storage
 def trust() -> ssl.SSLContext:
     """What a secure connection is checked against: this machine's roots as they are now, and the
     bundled set, which holds the roots a Windows install fetches only when a browser needs them.

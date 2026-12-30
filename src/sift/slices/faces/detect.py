@@ -25,6 +25,7 @@ import numpy as np
 
 from sift.kernel.ml import steps
 from sift.kernel.ml.steps import Step
+from sift.kernel.threads import waits_on_storage
 from sift.slices.faces import plain, tuning
 from sift.slices.faces.crop import Aligned, AlignmentError
 from sift.slices.faces.models import Box, Detection, Quality
@@ -120,6 +121,7 @@ class Detector(ABC):
             )
         ]
 
+    @waits_on_storage
     def find(
         self,
         frame: np.ndarray,

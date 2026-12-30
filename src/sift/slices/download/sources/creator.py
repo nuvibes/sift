@@ -5,11 +5,11 @@ Only a Person, never the site's own name, and best effort: no failure here costs
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import json
 from typing import Any
 
+from sift.kernel.threads import in_turn
 from sift.slices.download.sources import curl
 from sift.slices.download.sources.hosts import source_host
 from sift.slices.download.sources.page_tags import Tag, tags
@@ -140,4 +140,4 @@ async def creator_of(url: str, *, proxy: str | None = None) -> str | None:
         return None
     if fetched.status_code != 200:
         return None
-    return await asyncio.to_thread(creator_in_page, fetched.text, url=url)
+    return await in_turn(creator_in_page, fetched.text, url=url)

@@ -100,7 +100,7 @@ def all_frames_args(path: Path, *, settings: Settings, stream: int = 0) -> list[
     ]
 
 
-def split(raw: bytes) -> list[np.ndarray]:
+def split(raw: media.Pixels) -> list[np.ndarray]:
     """Cut a stream of raw colour bytes into whole pictures, dropping a trailing part."""
     stride = FRAME_SIZE * FRAME_SIZE * 3
     whole = len(raw) // stride

@@ -46,6 +46,8 @@ NUMERIC_THREADS_REPLACED = _hold_numeric_libraries_to_one_thread()
 #: gives the turn up once per ROW, so at the default a read of thousands of rows queues thousands of
 #: times behind busy threads. Half a millisecond cuts that latency by an order of magnitude for a
 #: small cost in CPU-bound throughput. A floor under the damage, not a licence to fetch rows.
+#: The price: Windows waits in whole milliseconds, so under one a waiting thread takes a core until
+#: its turn. At one or more those reads take seconds, so the threads are kept few (`in_turn`).
 GIL_SWITCH_SECONDS = 0.0005
 
 sys.setswitchinterval(GIL_SWITCH_SECONDS)

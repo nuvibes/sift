@@ -57,6 +57,7 @@ from sift.kernel.subprocess import (
     launch_prefix,
     step_aside,
 )
+from sift.kernel.threads import waits_on_storage
 
 log = get_logger(__name__)
 
@@ -482,6 +483,7 @@ class StepPool:
         with self._ready:
             return len(self._idle) + len(self._busy) + self._starting
 
+    @waits_on_storage
     def run(
         self,
         step: Step,

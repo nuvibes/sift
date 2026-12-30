@@ -10,13 +10,13 @@ across the streams. The receiver makes the same from its staged file and lands o
 
 from __future__ import annotations
 
-import asyncio
 import struct
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from blake3 import blake3
 
+from sift.kernel.threads import in_turn
 from sift.slices.swap.device import Device
 from sift.slices.swap.transfer import (
     CHUNK_SIZE,
@@ -63,6 +63,6 @@ async def pieces_of(ready: Prepared, known: Mapping[int, bytes]) -> str:
         piece = known.get(index)
         if piece is None:
             data = await read_ready_chunk(ready, index)
-            piece = await asyncio.to_thread(chunk_digest, data)
+            piece = await in_turn(chunk_digest, data)
         digests.append(piece)
     return pieces_digest(digests)

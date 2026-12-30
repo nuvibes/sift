@@ -197,6 +197,9 @@ def microseconds_of(text: str) -> int | None:
     return -value if negative else value
 
 
+#: One frame's pixels as they came: bytes, or a view of the buffer they were read into.
+Pixels = bytes | memoryview
+
 _RawKey = tuple[Path, str, str]
 
 #: How `media.moments_to_stills` writes a still and reads its grey levels.
@@ -211,10 +214,10 @@ _FilesKey = tuple[Path, str, str, tuple[str, ...]]
 class PreparedFrames:
     """What one decode produced, keyed the way each consumer asks; a file is handed out once."""
 
-    _raw: dict[_RawKey, dict[tuple[str, ...], bytes | None]] = field(default_factory=dict)
+    _raw: dict[_RawKey, dict[tuple[str, ...], Pixels | None]] = field(default_factory=dict)
     _files: dict[_FilesKey, dict[tuple[str, ...], Path | None]] = field(default_factory=dict)
 
-    def put_raw(self, source: Path, request: RawFrames, frames: Sequence[bytes | None]) -> None:
+    def put_raw(self, source: Path, request: RawFrames, frames: Sequence[Pixels | None]) -> None:
         held = self._raw.setdefault((source, request.filters, request.pixel_format), {})
         for moment, frame in zip(request.moments, frames, strict=True):
             held[moment.seek] = frame
@@ -228,7 +231,7 @@ class PreparedFrames:
 
     def raw(
         self, source: Path, moments: Sequence[Moment], *, filters: str, pixel_format: str
-    ) -> list[bytes | None] | None:
+    ) -> list[Pixels | None] | None:
         """The frames for these moments, or None where any of them was not prepared."""
         held = self._raw.get((source, filters, pixel_format))
         if held is None or any(moment.seek not in held for moment in moments):
@@ -258,7 +261,7 @@ class PreparedFrames:
         still_filters: str,
         still_output: Sequence[str],
         level_filters: str,
-    ) -> list[tuple[Path | None, bytes | None]] | None:
+    ) -> list[tuple[Path | None, Pixels | None]] | None:
         """Each moment's still and grey levels, as `media.moments_to_stills` cuts them, the stills
         taken out of the store; None where any was not prepared."""
         levels = self.raw(source, moments, filters=level_filters, pixel_format=STILL_LEVEL_FORMAT)

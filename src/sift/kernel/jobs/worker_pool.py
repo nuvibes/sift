@@ -122,6 +122,7 @@ from sift.kernel.jobs.workspaces import Workspaces
 from sift.kernel.lanes import GaveWay, StoppedAnswering, may_give_way, on_room
 from sift.kernel.log import JobCost, costing, get_logger, timing_hook
 from sift.kernel.presses import Pressed, pressed_job
+from sift.kernel.threads import for_a_press
 
 log = get_logger(__name__)
 
@@ -208,6 +209,11 @@ class _Worker:
 
     task: asyncio.Task[None]
     stop: asyncio.Event
+
+
+def _somebody_waits(job: Job) -> bool:
+    """Whether a person pressed for this very job, or is watching it."""
+    return job.requested_by is not None or job.type in watched_job_types()
 
 
 class WorkerPool:
@@ -595,7 +601,7 @@ class WorkerPool:
         self._running[job.id] = context
         # The runner's tasks and threads file their time to this job; the heartbeat's do not.
         cost = JobCost()
-        with costing(cost):
+        with costing(cost), for_a_press(_somebody_waits(job)):
             runner = asyncio.create_task(self._invoke(handler, context), name=f"job.{job.type}")
         beat = asyncio.create_task(self._beat(context, wake), name=f"job.beat.{job.id}")
 

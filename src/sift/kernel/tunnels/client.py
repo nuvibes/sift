@@ -14,6 +14,7 @@ from pathlib import Path
 
 from sift.kernel.config import vendor_folder
 from sift.kernel.log import get_logger
+from sift.kernel.threads import waits_on_storage
 
 log = get_logger(__name__)
 
@@ -62,6 +63,7 @@ class ClientCheck:
         self._said: str | None = None
         self._lock = threading.Lock()
 
+    @waits_on_storage
     def fault(self) -> str | None:
         """The sentence for what is wrong with the program, or None; blocking."""
         with self._lock:

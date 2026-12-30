@@ -30,7 +30,7 @@ from sift.kernel.jobs.queue_core import StoragesOf
 from sift.kernel.jobs.recovery import IN_HAND_FILENAME
 from sift.kernel.jobs.rollup import SoFar
 from sift.kernel.log import get_logger, set_stage_sink
-from sift.kernel.threads import size_shared_pool
+from sift.kernel.threads import set_turns, size_shared_pool
 from sift.kernel.version import app_version
 from sift.kernel.wiring import provide
 from sift.slices import (
@@ -165,6 +165,8 @@ class _PoolConfig:
                 workers=concurrency,
                 percent=attention.ATTENTION.share_now,
             )
+        if set_turns(budget.turns(attention.ATTENTION.share_now)):
+            log.info("threads.turns.changed", percent=attention.ATTENTION.share_now)
         # The shared thread pool follows the workers, or it becomes the unseen ceiling.
         if size_shared_pool(full):
             log.info("threads.shared.resized", workers=full)

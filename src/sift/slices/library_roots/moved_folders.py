@@ -8,7 +8,6 @@ wrong that way loses what Sift remembered; wrong the other way gives one folder'
 
 from __future__ import annotations
 
-import asyncio
 import os
 from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping, Sequence, Set
@@ -28,6 +27,7 @@ from sift.kernel.jobs import (
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.kernel.paths import is_absence
+from sift.kernel.threads import in_turn
 from sift.kernel.vocabulary import VIA_FOLDER
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.sweeping import (
@@ -259,7 +259,7 @@ async def _plan_folders(
         return None
 
     # On a thread, as the pairing below is: work the size of the library.
-    listed = await asyncio.to_thread(_filed_by_folder, walk.files, prefix)
+    listed = await in_turn(_filed_by_folder, walk.files, prefix)
 
     known = {
         row.rel_path: row
@@ -277,7 +277,7 @@ async def _plan_folders(
         if path not in on_disk
     }
     # Everything handed over is this pass's own, so nothing changes under the thread.
-    return await asyncio.to_thread(
+    return await in_turn(
         _planned,
         vanished,
         listed,

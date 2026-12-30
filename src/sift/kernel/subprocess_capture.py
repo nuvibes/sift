@@ -9,15 +9,53 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import subprocess
+import threading
 import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sift.kernel.media_buffers import read_into
+from sift.kernel.media_frames import Pixels
 from sift.kernel.subprocess_jobs import _OVER_MEMORY, _over_memory
 
 if TYPE_CHECKING:
     from sift.kernel.subprocess import Priority
+
+
+def _read_into(
+    process: subprocess.Popen[bytes], wanted: int, time_limit: float
+) -> tuple[Pixels, bytes]:
+    """What the tool wrote, `wanted` bytes of it (0: none) read into a buffer used before, and its
+    messages; `TimeoutExpired` past `time_limit`. Blocking, for a thread."""
+    if not wanted:
+        return process.communicate(timeout=time_limit)
+    output, words = process.stdout, process.stderr
+    if output is None or words is None:  # pragma: no cover (both are always pipes here)
+        raise ValueError("a captured tool is started with its pipes")
+    ends = time.monotonic() + time_limit
+    read: list[Pixels] = []
+    said: list[bytes] = []
+
+    def take() -> None:
+        pixels, came = read_into(output, wanted)
+        past = output.read() if came == wanted else b""
+        read.append(b"".join((pixels, past)) if past else pixels)
+
+    readers = [
+        threading.Thread(target=work, name="sift-tool-pipes", daemon=True)
+        for work in (take, lambda: said.append(words.read()))
+    ]
+    for one in readers:
+        one.start()
+    for one in readers:
+        one.join(max(0.0, ends - time.monotonic()))
+    if any(one.is_alive() for one in readers):
+        raise subprocess.TimeoutExpired(process.args, time_limit)
+    process.wait(max(0.0, ends - time.monotonic()))
+    output.close()
+    words.close()
+    return read[0] if read else b"", said[0] if said else b""
 
 
 async def capture_once(
@@ -27,7 +65,8 @@ async def capture_once(
     priority: Priority,
     confined: bool | None = None,
     writes: Sequence[Path] = (),
-) -> bytes:
+    wanted: int = 0,
+) -> Pixels:
     """`kernel.subprocess.capture`, run once."""
     from sift.kernel import lanes
     from sift.kernel import subprocess as tools
@@ -48,9 +87,9 @@ async def capture_once(
             raise
         return process
 
-    def talk(process: subprocess.Popen[bytes]) -> tuple[bytes, bytes]:
+    def talk(process: subprocess.Popen[bytes]) -> tuple[Pixels, bytes]:
         try:
-            return process.communicate(timeout=time_limit)
+            return _read_into(process, wanted, time_limit)
         except subprocess.TimeoutExpired as exc:
             # Reaped on the loop's side, bounded: a tool blocked in a read may outlive its kill.
             process.kill()
@@ -91,8 +130,8 @@ async def capture_once(
 
 
 def captured(
-    process: subprocess.Popen[bytes], argv: list[str], output: bytes | None, errors: bytes | None
-) -> bytes:
+    process: subprocess.Popen[bytes], argv: list[str], output: Pixels | None, errors: bytes | None
+) -> Pixels:
     """What `capture` hands back, or the failure its tool's exit says."""
     from sift.kernel import subprocess as tools
 

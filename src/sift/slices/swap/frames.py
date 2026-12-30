@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from sift.kernel.threads import in_turn
 from sift.slices.swap import transfer
 from sift.slices.swap.models import MAX_OFFER_FILES, MAX_OFFER_PICTURES
 from sift.slices.swap.transfer import CHUNK_SIZE
@@ -166,7 +167,7 @@ class Conn:
         if self.small and body[:1] != b"{":
             raise ProtocolError("a chunk before the code")
         if body[:1] == b"{" and length > _READ_ON_THE_LOOP:
-            return await asyncio.to_thread(_decode, body, CHUNK_SIZE)
+            return await in_turn(_decode, body, CHUNK_SIZE)
         return _decode(body, CHUNK_SIZE)
 
     async def read(self, within: float | None = None) -> dict[str, Any] | Chunk:
@@ -188,7 +189,7 @@ class Conn:
             if isinstance(nxt, Chunk):
                 raise ProtocolError("a chunk inside a message")
             frame = nxt
-        return await asyncio.to_thread(_object_of, parts)
+        return await in_turn(_object_of, parts)
 
     def _parts_in(self, frame: Mapping[str, Any]) -> int:
         """How many parts a message's first part says it comes in, or a refusal."""

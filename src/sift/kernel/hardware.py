@@ -22,6 +22,7 @@ from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
 from sift.kernel.subprocess import SubprocessError
 from sift.kernel.subprocess import run as run_tool
+from sift.kernel.threads import waits_on_storage
 
 # A flag, as mypy calls a literal platform test's other branch unreachable.
 _WINDOWS = sys.platform == "win32"
@@ -409,6 +410,7 @@ def _recorded_memory() -> dict[str, int]:
     return found
 
 
+@waits_on_storage
 def _cards_of(adapters: Sequence[Adapter]) -> list[Card]:
     """The adapters DXGI listed, as cards: the registry's memory, else what DXGI calls the card's
     own, which leaves out what the driver keeps for itself."""
@@ -684,6 +686,7 @@ def _dxcore_integrated(luids: Sequence[Any]) -> list[bool | None]:  # pragma: no
     return answers
 
 
+@waits_on_storage
 def _adapters() -> list[Adapter]:
     """The adapters on Windows; none elsewhere, where DirectML does not run."""
     if not _WINDOWS:

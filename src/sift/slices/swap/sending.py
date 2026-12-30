@@ -40,6 +40,7 @@ from pydantic import ValidationError
 from sift.kernel import lanes
 from sift.kernel.access import Viewer
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.slices.swap import pieces, transfer
 from sift.slices.swap.frames import Chunk as Chunk
 from sift.slices.swap.frames import Conn as Conn
@@ -441,7 +442,7 @@ class _Sending(_Figures):
                     self.untold.add(index)
                     raise
                 self.put.setdefault(index, {})[chunk] = len(data)
-                out.pieces[chunk] = await asyncio.to_thread(transfer.chunk_digest, data)
+                out.pieces[chunk] = await in_turn(transfer.chunk_digest, data)
                 await conn.send_chunk(index, chunk, data)
                 in_flight[chunk] = len(data)
             # A STREAM SILENT THIS LONG WITH A CHUNK IN FLIGHT IS DROPPED, and its share goes back

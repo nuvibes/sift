@@ -7,7 +7,6 @@ recorded with a way to take it back.
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -25,6 +24,7 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.kernel.vocabulary import VIA_FACES, Subject
 from sift.slices.faces import matching, regroup_asks, tuning
 from sift.slices.faces.models import KEPT_FOR_A_PERSON, AskedBy, Attribution, Match
@@ -466,7 +466,7 @@ class MatchingMixin(RecheckingMixin):
         questions = {one.track_id: one for one in await self._store.asked(configured.recognizer)}
         filed = await self._store.filed_by_a_pass(one.asset_id for one in questions.values())
         # Every question against everybody, so in a thread: requests are answered meanwhile.
-        rulings = await asyncio.to_thread(
+        rulings = await in_turn(
             partial(
                 _judge_questions,
                 list(questions.values()),

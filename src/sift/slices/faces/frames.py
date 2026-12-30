@@ -7,7 +7,6 @@ and runs the decoder as a separate process with an argument list, never inside t
 
 from __future__ import annotations
 
-import asyncio
 import re
 from collections.abc import AsyncGenerator, Sequence
 from dataclasses import dataclass
@@ -22,6 +21,7 @@ from sift.kernel.long_paths import tool_path
 from sift.kernel.ml import pictures
 from sift.kernel.subprocess import Priority, SubprocessError
 from sift.kernel.subprocess import capture as subprocess_capture
+from sift.kernel.threads import in_turn
 from sift.slices.faces import tuning
 from sift.slices.faces.models import Box
 
@@ -186,7 +186,7 @@ def all_frames_args(
     ]
 
 
-def split(raw: bytes, width: int, height: int) -> list[np.ndarray]:
+def split(raw: media.Pixels, width: int, height: int) -> list[np.ndarray]:
     """Cut a stream of raw colour bytes into equal pictures, dropping a trailing part-frame."""
     stride = width * height * 3
     if stride <= 0:
@@ -284,7 +284,7 @@ class Reader:
         if media_type == "image":
             whole = await self._single(path, 0, own_width, own_height)
             picture = whole[0].pixels if whole else None
-            return await asyncio.to_thread(pieces_of, picture, [box for _, box in wanted])
+            return await in_turn(pieces_of, picture, [box for _, box in wanted])
 
         work_width, work_height = output_size(width, height)
         per_read = max(1, MOMENTS_PER_READ * work_width * work_height * 3 // own_bytes)
@@ -307,7 +307,7 @@ class Reader:
                 picture = split_up[0] if split_up else None
                 if picture is None:
                     log.warning("faces.frame.unreadable_at_size", timestamp_ms=timestamp_ms)
-                answer[timestamp_ms] = await asyncio.to_thread(
+                answer[timestamp_ms] = await in_turn(
                     pieces_of, picture, [box for at, box in wanted if at == timestamp_ms]
                 )
         # Back into the order asked for.
@@ -412,7 +412,7 @@ async def decode_image(
     except media.FFmpegError as error:
         log.warning("faces.reference.unreadable", path=str(path), detail=str(error))
         return None
-    return await asyncio.to_thread(_ppm_picture, raw)
+    return await in_turn(_ppm_picture, raw)
 
 
 #: A binary PPM's header, which carries the size, so the in-memory decode needs no probe.
@@ -446,7 +446,7 @@ async def decode_picture_bytes(
     except media.FFmpegError as error:
         log.warning("faces.starter.unreadable", detail=str(error))
         return None
-    return await asyncio.to_thread(_ppm_picture, raw)
+    return await in_turn(_ppm_picture, raw)
 
 
 def _ppm_picture(raw: bytes) -> np.ndarray | None:

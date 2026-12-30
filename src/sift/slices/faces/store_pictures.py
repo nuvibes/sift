@@ -8,6 +8,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from sift.kernel.db import Database
+from sift.kernel.threads import waits_on_storage
 
 
 def _write_pictures(written: Sequence[tuple[Path, bytes]]) -> None:
@@ -84,6 +85,7 @@ class PicturesStore:
             raise ValueError("a stored face picture is not inside the face directory")
         return candidate
 
+    @waits_on_storage
     def _resolve_all(self, stored: Iterable[str]) -> list[Path]:
         """`resolve` over a list in one hop to a thread, skipping rows that name nothing."""
         return [self.resolve(path) for path in stored if path]

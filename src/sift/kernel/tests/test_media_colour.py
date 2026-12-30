@@ -147,7 +147,7 @@ async def test_a_well_tagged_file_is_read_untouched_and_once(
     launched: list[list[str]] = []
     real = tools._capture_once
 
-    async def counted(argv: list[str], **kwargs: Any) -> bytes:
+    async def counted(argv: list[str], **kwargs: Any) -> Any:
         launched.append(argv)
         return await real(argv, **kwargs)
 

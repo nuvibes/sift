@@ -36,7 +36,9 @@ import numpy as np
 from sift.kernel import lanes, media_share, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
-from sift.kernel.media_frames import PreparedFrames, RawFrames
+from sift.kernel.media_buffers import empty_buffers, read_into
+from sift.kernel.media_frames import Pixels, PreparedFrames, RawFrames
+from sift.kernel.threads import in_turn
 
 log = get_logger(__name__)
 
@@ -364,15 +366,15 @@ def _plan(requests: Sequence[RawFrames], shape: Shape) -> tuple[Ask, int] | None
     return Ask(stacked_graph(requests), stacked=True, reduced=0, picture=shape), total
 
 
-def _unstack(raw: bytes, requests: Sequence[RawFrames]) -> list[bytes]:
-    """Each ask's pixels out of the stacked picture: a piece as wide as the picture in one cut, a
-    narrower one row by row. Blocking, for a thread."""
+def _unstack(raw: memoryview, requests: Sequence[RawFrames]) -> list[Pixels]:
+    """Each ask's pixels out of the stacked picture: a piece as wide as the picture where it lies,
+    a narrower one copied row by row. For a thread."""
     if len(requests) == 1:
         return [raw]
     sizes = [one.size for one in requests if one.size is not None]
     widest = max(width for width, _ in sizes)
     rows = np.frombuffer(raw, dtype=np.uint8).reshape(-1, widest * 3)
-    pieces: list[bytes] = []
+    pieces: list[Pixels] = []
     top = 0
     for width, height in sizes:
         if width == widest:
@@ -422,17 +424,20 @@ class Decoder:
         self._said = bytearray()
         self._lock = threading.Lock()
         self._heard: Callable[[], None] | None = None
+        #: Set while a photo is read, and at the end: the times worth listening closely.
+        self._listening = threading.Event()
         threading.Thread(target=self._listen, name="sift-stills-said", daemon=True).start()
 
     def _listen(self) -> None:
-        """Collect whatever the decoder says, read only under the lock (see `said`), and close
-        its message pipe once it has ended."""
+        """Collect whatever the decoder says while it reads a photo, read only under the lock (see
+        `said`), and close its message pipe once it has ended."""
         handle = self._words.fileno()
         while True:
             try:
                 ready = _waiting(handle)
                 if not ready:
-                    time.sleep(_LISTEN_SECONDS)
+                    if self._listening.wait(IDLE_SECONDS):
+                        time.sleep(_LISTEN_SECONDS)
                     continue
                 with self._lock:
                     chunk = os.read(handle, min(ready, 1 << 16))
@@ -463,29 +468,32 @@ class Decoder:
     async def finish(self) -> None:
         """End the decoder and close the pipes it is fed and read by."""
         await subprocess.end(self.process)
+        self._listening.set()
         for pipe in (self._input, self._output):
             with contextlib.suppress(OSError, ValueError):
                 pipe.close()
 
-    def _hand_over(self, data: bytes, frame_bytes: int) -> bytes | None:
+    def _hand_over(self, data: bytes, frame_bytes: int) -> memoryview | None:
         """Write one photo and read its pixels. Blocking, for a thread; None where it fell short."""
         try:
             self._input.write(_PART % len(data))
             self._input.write(data)
             self._input.write(b"\r\n")
             self._input.flush()
-            # Read straight into one object of the size asked, never copied again.
-            pixels = self._output.read(frame_bytes)
+            # A buffer used before: the system zeroes a new one's pages as they are first written,
+            # which costs several times the reading.
+            pixels, came = read_into(self._output, frame_bytes)
         except (OSError, ValueError):
             return None
-        return pixels if len(pixels) == frame_bytes else None
+        return pixels if came == frame_bytes else None
 
-    async def open(self, data: bytes, frame_bytes: int, *, time_limit: float) -> bytes | None:
+    async def open(self, data: bytes, frame_bytes: int, *, time_limit: float) -> memoryview | None:
         """This photo's pixels, or None where the decoder said anything, fell short or overran;
         then it is no longer used."""
         loop = asyncio.get_running_loop()
         heard = asyncio.Event()
         self._heard = lambda: _call_soon(loop, heard.set)
+        self._listening.set()
         reading = loop.run_in_executor(_THREADS, self._hand_over, data, frame_bytes)
         listening = asyncio.ensure_future(heard.wait())
         try:
@@ -498,6 +506,8 @@ class Decoder:
             raise
         finally:
             self._heard = None
+            if not self.retired:
+                self._listening.clear()
         listening.cancel()
         self.photos += 1
         pixels = reading.result() if reading.done() else None
@@ -559,6 +569,8 @@ class _Pool:
             self._end(one)
         if self.idle:
             self.sweep = asyncio.get_running_loop().call_later(IDLE_SECONDS, self._sweep)
+        elif self.running == 0:
+            empty_buffers()
 
     def _end(self, decoder: Decoder) -> None:
         self.running -= 1
@@ -573,6 +585,7 @@ class _Pool:
             self._end(one)
         self.idle.clear()
         await asyncio.gather(*self.ending, return_exceptions=True)
+        empty_buffers()
 
 
 _POOLS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, _Pool] = weakref.WeakKeyDictionary()
@@ -631,7 +644,7 @@ async def open_still(
     if raw is None:
         log.info("media.stills.read_alone", photos=decoder.photos, said=bool(decoder.said()))
         return None
-    pieces = await asyncio.get_running_loop().run_in_executor(_THREADS, _unstack, raw, requests)
+    pieces = await in_turn(_unstack, raw, requests)
     frames = PreparedFrames()
     for request, pixels in zip(requests, pieces, strict=True):
         frames.put_raw(source, request, [pixels])

@@ -16,6 +16,7 @@ from sift.kernel.ml import gather, steps
 from sift.kernel.ml.child import ChildRunner, ChildStopped, runtime_wont_start
 from sift.kernel.ml.runtime import DeviceUnavailable, Loaded, Runner
 from sift.kernel.ml.steps import Step
+from sift.kernel.threads import waits_on_storage
 from sift.slices.semantic import weights
 
 FEATURE = "Smart Search"
@@ -150,10 +151,12 @@ class Embedder:
         """Load the word model now, off the event loop, so the first typed query finds it."""
         await asyncio.to_thread(self._load_words)
 
+    @waits_on_storage
     def _load_words(self) -> Loaded:
         _, words, _ = weights.working_set(self._family)
         return self._runner.load(words)
 
+    @waits_on_storage
     def _describe_words(self, text: str) -> list[float]:
         symbols = np.array([self._symbols(text)], dtype=np.int64)
         loaded = self._load_words()

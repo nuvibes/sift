@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import time
 from collections.abc import Iterable, Sequence
@@ -20,6 +19,7 @@ from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.sorting import sort_key
 from sift.kernel.sql_splice import splice
+from sift.kernel.threads import in_turn
 from sift.slices.faces.models import (
     Attribution,
     Reference,
@@ -338,7 +338,7 @@ class PeopleStore(PicturesStore):
     async def filed_by_a_pass(self, asset_ids: Iterable[str]) -> dict[str, frozenset[str]]:
         """Whom a pass filed each file under (`FILED_BY_A_PASS`); a file under nobody is absent.
         Read a bounded number of files a turn: the rows are gathered on the event loop."""
-        wanted = await asyncio.to_thread(lambda: list(dict.fromkeys(asset_ids)))
+        wanted = await in_turn(lambda: list(dict.fromkeys(asset_ids)))
         found: dict[str, set[str]] = {}
         for start in range(0, len(wanted), _FILES_A_TURN):
             page = json.dumps(wanted[start : start + _FILES_A_TURN])

@@ -30,6 +30,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.ml import tuned
 from sift.kernel.ml.runtime import AUTO, DeviceUnavailable, Loaded, OutOfMemory
 from sift.kernel.ml.weights import Weight, WeightError
+from sift.kernel.threads import in_turn, waits_on_storage
 from sift.slices.performance.choosing import (
     BUSY,
     DISTURBED,
@@ -286,6 +287,7 @@ class _Sizing:
             self.runner.unload()
             self.loaded.clear()
 
+    @waits_on_storage
     def run(self, rows: int) -> float:
         picked = [index % _DISTINCT for index in range(rows)]
         try:
@@ -435,6 +437,7 @@ def _single(one: ModelPass) -> list[Ask]:
     return list(seen.values())
 
 
+@waits_on_storage
 def one_file(
     runner: Runs,
     one: ModelPass,
@@ -637,7 +640,7 @@ class _PassTuning:
                 self.wrong.append(ask.weight.id)
                 self.said.append(f"{one.name}: the GPU's answers for words differ from the CPU's.")
         for ask in _single(one):
-            if not await asyncio.to_thread(answers_agree, on_card, on_cpu, ask):
+            if not await in_turn(answers_agree, on_card, on_cpu, ask):
                 self.wrong.append(ask.weight.id)
                 self.said.append(
                     f"{one.name}: the GPU's answers ({ask.weight.role}) differ from the CPU's."

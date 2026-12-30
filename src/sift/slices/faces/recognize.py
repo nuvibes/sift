@@ -11,6 +11,7 @@ import numpy as np
 
 from sift.kernel.ml import gather, steps
 from sift.kernel.ml.steps import Step
+from sift.kernel.threads import waits_on_storage
 from sift.slices.faces.models import Description, Vector
 from sift.slices.faces.runner import Loaded, RunnerLike
 
@@ -45,6 +46,7 @@ class Recognizer:
     def dimension(self) -> int:
         return self._loaded.weight.dimension
 
+    @waits_on_storage
     def embed(self, chip: np.ndarray) -> Description:
         """The numbers describing one aligned face, and how firmly the model answered."""
         return self.embed_many([chip])[0]
@@ -54,6 +56,7 @@ class Recognizer:
         model is free, so one file's single face does not take a run of its own."""
         return await self._gathered.ask(list(chips))
 
+    @waits_on_storage
     def embed_many(self, chips: Sequence[np.ndarray]) -> list[Description]:
         """Aligned faces, from one file or several, described in one run of the model."""
         if not chips:

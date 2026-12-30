@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from sift.kernel.log import get_logger
+from sift.kernel.threads import waits_on_storage
 
 log = get_logger(__name__)
 
@@ -29,6 +30,7 @@ class Workspaces:
         path.mkdir(parents=True, exist_ok=True)
         return path
 
+    @waits_on_storage
     def size_of(self, job_id: str) -> int | None:
         """Bytes in this job's directory, or None without one; a read that never makes it."""
         try:

@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from sift.kernel import media, media_share, media_stills
+from sift.kernel import media, media_buffers, media_share, media_stills
 from sift.kernel import subprocess as tools
 from sift.kernel.config import Settings
 from sift.kernel.ml import pictures
@@ -79,7 +79,7 @@ async def _alone(source: Path, ask: media.RawFrames, settings: Settings) -> byte
     return await tools.capture(argv, time_limit=60)
 
 
-def _got(frames: media.PreparedFrames, source: Path, ask: media.RawFrames) -> bytes | None:
+def _got(frames: media.PreparedFrames, source: Path, ask: media.RawFrames) -> media.Pixels | None:
     found = frames.raw(source, [pictures.STILL], filters=ask.filters, pixel_format="rgb24")
     return None if found is None else found[0]
 
@@ -301,7 +301,7 @@ async def test_a_cancelled_read_ends_its_decoder(tmp_path: Path, settings: Setti
     started: list[media_stills.Decoder] = []
     real = media_stills.Decoder._hand_over
 
-    def slow(self: media_stills.Decoder, data: bytes, frame_bytes: int) -> bytes | None:
+    def slow(self: media_stills.Decoder, data: bytes, frame_bytes: int) -> memoryview | None:
         started.append(self)
         import time
 
@@ -558,6 +558,7 @@ async def test_what_a_decoder_says_is_kept_with_nobody_listening_and_told_once_s
     words = os.fdopen(reading, "rb", buffering=0)
     process: Any = SimpleNamespace(stdin=io.BytesIO(), stdout=io.BytesIO(), stderr=words)
     decoder = media_stills.Decoder(None, process)  # type: ignore[arg-type]
+    decoder._listening.set()
     try:
         os.write(writing, b"first.")
         await until(lambda: b"first." in bytes(decoder._said) or None, "the first words kept")
@@ -570,3 +571,37 @@ async def test_what_a_decoder_says_is_kept_with_nobody_listening_and_told_once_s
     finally:
         os.close(writing)
     await until(lambda: words.closed or None, "the message pipe closed")
+
+
+async def test_a_decoder_between_photos_is_not_listened_to_closely(
+    tmp_path: Path, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    photo = _jpeg(tmp_path / "a.jpg", 96, 64)
+    looks: list[int] = []
+    real = media_stills._waiting
+
+    def counted(handle: int) -> int:
+        looks.append(handle)
+        return real(handle)
+
+    monkeypatch.setattr(media_stills, "_waiting", counted)
+    assert await media_stills.open_still(photo, [SQUARE], settings=settings) is not None
+    (decoder,) = media_stills._pool().idle
+    assert not decoder._listening.is_set()
+    await asyncio.sleep(0.1)
+    looks.clear()
+    await asyncio.sleep(0.5)
+    assert len(looks) <= 1, "each look is a wake-up, for every decoder kept"
+
+
+async def test_a_photos_pixels_are_read_into_a_buffer_used_before(
+    tmp_path: Path, settings: Settings
+) -> None:
+    ask = _ask("scale=800:600", 800, 600)
+    for seed in range(3):
+        photo = _jpeg(tmp_path / f"{seed}.jpg", 1600, 1200, seed=seed)
+        frames = await media_stills.open_still(photo, [ask], settings=settings)
+        assert frames is not None
+        assert _got(frames, photo, ask) == await _alone(photo, ask, settings)
+        del frames
+    assert len(media_buffers._BUFFERS) == 1

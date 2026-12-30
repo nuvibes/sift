@@ -24,6 +24,7 @@ from typing import Any, Literal
 from sift.kernel import subprocess as tools
 from sift.kernel.attention import ATTENTION_SECONDS
 from sift.kernel.log import get_logger
+from sift.kernel.threads import waits_on_storage
 
 log = get_logger(__name__)
 
@@ -585,6 +586,7 @@ class DeviceLoad:
         children = list(_CHILDREN)
         return await asyncio.to_thread(self._read, children)
 
+    @waits_on_storage
     def _read(self, children: list[subprocess.Popen[bytes]]) -> Load | None:
         api = self._api()
         if api is None:

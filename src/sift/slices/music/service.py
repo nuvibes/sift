@@ -4,7 +4,6 @@ twice."""
 
 from __future__ import annotations
 
-import asyncio
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 
@@ -15,6 +14,7 @@ from sift.kernel.jobs import JobContext
 from sift.kernel.log import get_logger
 from sift.kernel.media import MissingAsset, resolve_decodable
 from sift.kernel.media_sources import CopiesAway
+from sift.kernel.threads import in_turn
 from sift.kernel.wiring import Part
 from sift.slices.music.matching import Match, as_array, is_candidate, keys_of, pair
 from sift.slices.music.store import Candidate, Kept, MusicStore, Pair
@@ -162,7 +162,7 @@ class MusicService:
                 others[one.asset_id] = other.values
         if not others:
             return []
-        matches = await asyncio.to_thread(_compare_all, fingerprint.values, others)
+        matches = await in_turn(_compare_all, fingerprint.values, others)
         now = int(time.time())
         return [
             Pair.of(asset_id, other_id, match, now)

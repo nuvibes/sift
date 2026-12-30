@@ -139,7 +139,7 @@ async def _read(content: ContentStore, root: LibraryRoot, path: Path, settings: 
 def _refusing(monkeypatch: pytest.MonkeyPatch, error: Exception, *, times: int = 1000) -> None:
     real, left = tools.capture, [times]
 
-    async def capture(*args: Any, **kwargs: Any) -> bytes:
+    async def capture(*args: Any, **kwargs: Any) -> Any:
         if left[0]:
             left[0] -= 1
             raise error
@@ -338,7 +338,7 @@ async def test_one_chain_reads_a_failing_picture_once_and_still_asks_for_what_re
     read: list[str] = []
     real = fingerprints._grey_frame
 
-    async def one_fails(path: Any, *args: Any, **kwargs: Any) -> bytes | None:
+    async def one_fails(path: Any, *args: Any, **kwargs: Any) -> Any:
         read.append(path.name)
         if path.name == f"{ids.index(failing)}.jpg":
             raise FFmpegError("I/O error")

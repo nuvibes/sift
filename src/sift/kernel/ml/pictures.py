@@ -64,7 +64,7 @@ def held(
     filters: str,
     pixel_format: str,
     moment: media.Moment = STILL,
-) -> bytes | None:
+) -> media.Pixels | None:
     """The pixels prepared for this ask, or None to read them as usual.
 
     `FFmpegError` where the one decode of this still was refused as damaged: the same refusal its

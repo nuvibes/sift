@@ -21,6 +21,7 @@ from sift.kernel.archives import PART_SUFFIX
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.long_paths import listed, open_whole, plain_path, system_path
+from sift.kernel.threads import in_turn
 
 log = get_logger(__name__)
 
@@ -231,7 +232,7 @@ class LocalCopies(StoreCore):
                 }
                 return
             # Named in the thread: thousands of paths, and the loop is everybody's.
-            owed = await self._work_owed(await asyncio.to_thread(_assets_of, directory, held))
+            owed = await self._work_owed(await in_turn(_assets_of, directory, held))
             ceiling = await asyncio.to_thread(_owed_ceiling, directory, budget)
             dropped, owed_dropped, freed, nothing_free = await asyncio.to_thread(
                 _drop, directory, held, budget, keep, owed=owed, ceiling=ceiling

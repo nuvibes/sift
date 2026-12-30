@@ -4,7 +4,6 @@ Sift asks, and the counts the People pages draw."""
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import Collection, Sequence
 from typing import Any
@@ -15,6 +14,7 @@ from sift.kernel.db import Connection, Database, Row, in_clause, point_read
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
+from sift.kernel.threads import in_turn
 from sift.kernel.vocabulary import (
     Subject,
 )
@@ -736,7 +736,7 @@ class TracksStore(PicturesStore):
         a grouping or a re-match hands to a step, never unpacked face by face here."""
         rows = await self._db.sweep_all(UNATTRIBUTED, (recognizer,), what="facial fingerprints")
         # A row per unnamed face, so in a thread: the event loop answers requests meanwhile.
-        return await asyncio.to_thread(_unnamed_block, rows)
+        return await in_turn(_unnamed_block, rows)
 
     async def names_sift_gave(self, recognizer: str, *, after: str, most: int) -> SiftNamed:
         """The next `most` faces Sift named past face `after`, in id order, each with its clearest
@@ -746,7 +746,7 @@ class TracksStore(PicturesStore):
             (recognizer, recognizer, Attribution.MATCHED.value, after, most),
             what="names Sift gave",
         )
-        return await asyncio.to_thread(_sift_named, rows)
+        return await in_turn(_sift_named, rows)
 
     async def asked(self, recognizer: str) -> list[Asked]:
         """Every question standing, with the person proposed, its confidence, who asked and the
@@ -769,7 +769,7 @@ class TracksStore(PicturesStore):
             (recognizer, Attribution.SUGGESTED.value),
             what="face questions",
         )
-        return await asyncio.to_thread(_questions, rows)
+        return await in_turn(_questions, rows)
 
     async def restate(self, rulings: Sequence[Ruling]) -> set[str]:
         """Write a pass's rulings in ONE transaction, each only if its face is still where the pass

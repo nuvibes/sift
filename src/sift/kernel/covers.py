@@ -38,6 +38,7 @@ from sift.kernel.records import Subject
 from sift.kernel.serving import ART_KEY, CAREFUL, face_version, keeps, serve_file
 from sift.kernel.site_icons import token_of
 from sift.kernel.sizes import size_said
+from sift.kernel.threads import in_turn
 from sift.kernel.wire import HistoryDetail, HistoryEvent, HistoryLink, Wire, history_event
 
 if TYPE_CHECKING:  # pragma: no cover (an annotation, never imported at run time)
@@ -211,7 +212,7 @@ class CoverPictures:
         if svg_raster.looks_like_svg(bytes(raw)):
             # ffmpeg cannot read an SVG; drawn once in memory, its PNG takes the same re-encode.
             try:
-                raw = bytearray(await asyncio.to_thread(svg_raster.rasterise, bytes(raw)))
+                raw = bytearray(await in_turn(svg_raster.rasterise, bytes(raw)))
             except svg_raster.SvgRefused as refused:
                 log.info("cover.upload.refused", detail=f"svg: {refused}")
                 raise CoverPictureRefused(

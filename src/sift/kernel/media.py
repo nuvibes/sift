@@ -13,6 +13,7 @@ import shutil
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -20,6 +21,7 @@ from sift.kernel import lanes, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import tool_path
+from sift.kernel.media_buffers import file_pixels
 from sift.kernel.media_card import CARD_SMALLEST_SIDE as CARD_SMALLEST_SIDE
 from sift.kernel.media_card import ENCODER_PREFERENCE as ENCODER_PREFERENCE
 from sift.kernel.media_card import GIVE_UP_AFTER as GIVE_UP_AFTER
@@ -43,6 +45,7 @@ from sift.kernel.media_frames import FrameFiles as FrameFiles
 from sift.kernel.media_frames import FrameRequest as FrameRequest
 from sift.kernel.media_frames import Moment as Moment
 from sift.kernel.media_frames import Picture as Picture
+from sift.kernel.media_frames import Pixels as Pixels
 from sift.kernel.media_frames import PreparedFrames as PreparedFrames
 from sift.kernel.media_frames import RawFrames as RawFrames
 from sift.kernel.media_frames import ReadRates as ReadRates
@@ -510,7 +513,7 @@ async def raw_moments(
     time_limit: float,
     priority: subprocess.Priority = subprocess.Priority.BACKGROUND,
     raise_unread: bool = False,
-) -> list[bytes | None]:
+) -> list[Pixels | None]:
     """Every moment of `source` as raw pixels, in order; None where a moment read back nothing.
 
     Uncapped, on a thread: a capped read would drop good pictures silently. `raise_unread` is for
@@ -523,7 +526,7 @@ async def raw_moments(
         prepared = ready.raw(source, moments, filters=filters, pixel_format=pixel_format)
         if prepared is not None:
             return prepared
-    answer: list[bytes | None] = []
+    answer: list[Pixels | None] = []
     size = await moments_per_process(source, moments, settings=settings, priority=priority)
     stream = await moving_stream_of(source, settings=settings, priority=priority)
     for start in range(0, len(moments), size):
@@ -557,7 +560,8 @@ async def _raw_chunk(
     priority: subprocess.Priority,
     stream: int = 0,
     raise_unread: bool = False,
-) -> list[bytes | None]:
+) -> list[Pixels | None]:
+    capture = partial(subprocess.capture, time_limit=time_limit, priority=priority)
     if len(chunk) > 1:
         argv = raw_stream_args(
             source,
@@ -569,7 +573,7 @@ async def _raw_chunk(
         )
         try:
             async with lanes.reading(source):
-                raw = await subprocess.capture(argv, time_limit=time_limit, priority=priority)
+                raw = await capture(argv, wanted=len(chunk) * frame_bytes)
         except subprocess.ToolIsALauncher:
             # The tool, not this file: no moment of any file can be read until it is changed.
             raise
@@ -585,7 +589,7 @@ async def _raw_chunk(
                 got=len(raw) // frame_bytes,
             )
     # One process per moment, so a missing or refused moment keeps its place.
-    pictures: list[bytes | None] = []
+    pictures: list[Pixels | None] = []
     for moment in chunk:
         argv = raw_frame_args(
             source,
@@ -597,7 +601,7 @@ async def _raw_chunk(
         )
         try:
             async with lanes.reading(source):
-                raw = await subprocess.capture(argv, time_limit=time_limit, priority=priority)
+                raw = await capture(argv, wanted=frame_bytes)
         except subprocess.ToolIsALauncher:
             raise
         except subprocess.SubprocessError as error:
@@ -700,7 +704,7 @@ class CutStill:
     """One moment, cut: the still on disk and the grey pixels its brightness is read from."""
 
     still: Path
-    levels: bytes
+    levels: Pixels
 
 
 def moment_stills_args(
@@ -804,7 +808,7 @@ def _collected(
 
 
 def _cut_from(
-    prepared: Sequence[tuple[Path | None, bytes | None]], stills: Sequence[Path], level_bytes: int
+    prepared: Sequence[tuple[Path | None, Pixels | None]], stills: Sequence[Path], level_bytes: int
 ) -> list[CutStill | None]:
     """The prepared stills moved where the caller wanted them, as `moments_to_stills` answers."""
     made = _moved([still for still, _ in prepared], stills)
@@ -906,13 +910,7 @@ def _collect(source: Path, requests: Sequence[FrameRequest], workspace: Path) ->
             for m, moment in enumerate(request.moments)
         ]
         if isinstance(request, RawFrames):
-            raws: list[bytes | None] = []
-            for made in outputs:
-                if made is None or not made.exists():
-                    raws.append(None)
-                    continue
-                raw = made.read_bytes()
-                raws.append(raw if len(raw) == request.frame_bytes else None)
+            raws = [file_pixels(made, request.frame_bytes) for made in outputs]
             frames.put_raw(source, request, raws)
         else:
             frames.put_files(

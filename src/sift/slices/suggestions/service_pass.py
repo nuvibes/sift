@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Iterator, Mapping, Sequence
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.content import FolderNode
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.slices.suggestions.ladder import Evidence
 from sift.slices.suggestions.naming import (
     PARSER_VERSION,
@@ -139,7 +139,7 @@ class PassMixin(FolderRuleMixin, FilenameRuleMixin):
         refused = await self._store.folder_refusals()
 
         # The reading is pure work over strings, and there can be thousands of folders in one pass.
-        readings = await asyncio.to_thread(_read_all, moved, sites, known)
+        readings = await in_turn(_read_all, moved, sites, known)
         # One read for every folder in this pass, rather than one per folder inside the loop below.
         names_by_folder = await self._store.filenames_by_folder([folder.id for folder in moved])
 

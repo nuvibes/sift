@@ -20,11 +20,12 @@ from concurrent.futures import Executor, ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, overload
 
 from sift.kernel import subprocess_confine as confine
 from sift.kernel.long_lived import LongLivedChild as LongLivedChild
 from sift.kernel.long_lived import start_long_lived as start_long_lived
+from sift.kernel.media_frames import Pixels
 from sift.kernel.sizes import size_said
 from sift.kernel.subprocess_capture import capture_once as _capture_once
 from sift.kernel.subprocess_jobs import (
@@ -69,6 +70,7 @@ from sift.kernel.subprocess_priority import (
     step_aside,
 )
 from sift.kernel.subprocess_priority import PriorityHandle as PriorityHandle
+from sift.kernel.threads import waits_on_storage
 
 _READ_CHUNK = 1 << 16  # 64 KiB per read
 
@@ -621,6 +623,29 @@ async def _mended(argv: list[str], said: str) -> list[str] | None:
     return None
 
 
+@overload
+async def capture(
+    argv: list[str],
+    *,
+    time_limit: float,
+    priority: Priority = ...,
+    confined: bool | None = ...,
+    writes: Sequence[Path] = ...,
+) -> bytes: ...
+
+
+@overload
+async def capture(
+    argv: list[str],
+    *,
+    time_limit: float,
+    priority: Priority = ...,
+    confined: bool | None = ...,
+    writes: Sequence[Path] = ...,
+    wanted: int,
+) -> Pixels: ...
+
+
 async def capture(
     argv: list[str],
     *,
@@ -628,21 +653,32 @@ async def capture(
     priority: Priority = Priority.NORMAL,
     confined: bool | None = None,
     writes: Sequence[Path] = (),
-) -> bytes:
+    wanted: int = 0,
+) -> Pixels:
     """Run `argv` on threads and hand back all it wrote, uncapped; killed past `time_limit` or on
-    cancel. A non-zero exit raises `ToolFailed` with the end of what the tool said, unless a
+    cancel. With `wanted`, that many bytes are read into a buffer used before (`buffer_of`). A non-zero exit raises `ToolFailed` with the end of what the tool said, unless a
     mender rewrites the command and the rewrite succeeds (`mends_refusals`). `confined` and
     `writes` are as `run` takes them."""
     try:
         return await _capture_once(
-            argv, time_limit=time_limit, priority=priority, confined=confined, writes=writes
+            argv,
+            time_limit=time_limit,
+            priority=priority,
+            confined=confined,
+            writes=writes,
+            wanted=wanted,
         )
     except ToolFailed as refused:
         again = await _mended(argv, refused.said)
         if again is None:
             raise
     return await _capture_once(
-        again, time_limit=time_limit, priority=priority, confined=confined, writes=writes
+        again,
+        time_limit=time_limit,
+        priority=priority,
+        confined=confined,
+        writes=writes,
+        wanted=wanted,
     )
 
 
@@ -683,6 +719,7 @@ def _close_pipes(process: subprocess.Popen[bytes]) -> None:
                 pipe.close()
 
 
+@waits_on_storage
 def _close_when_read(threads: ThreadPoolExecutor, process: subprocess.Popen[bytes]) -> None:
     """Close the tool's pipes once the threads reading them have ended."""
     threads.shutdown(wait=True)

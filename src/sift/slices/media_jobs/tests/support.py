@@ -96,7 +96,7 @@ def watch_launches(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
         seen.append(argv)
         return await real_run(argv, **kwargs)
 
-    async def counted_capture(argv: list[str], **kwargs: Any) -> bytes:
+    async def counted_capture(argv: list[str], **kwargs: Any) -> Any:
         seen.append(argv)
         return await real_capture(argv, **kwargs)
 

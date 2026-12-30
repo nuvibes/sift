@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from sift.kernel.log import get_logger
 from sift.kernel.ml.child import devices_known
 from sift.kernel.settings_registry import get_registered
+from sift.kernel.threads import waits_on_storage
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import detect, recognize, weights
 from sift.slices.faces import settings as face_settings
@@ -146,6 +147,7 @@ class WeightsMixin(FaceServiceBase):
         async with self._loading:
             return await asyncio.to_thread(self._load_models, configured)
 
+    @waits_on_storage
     def _load_models(self, configured: Configured) -> tuple[detect.Detector, Recognizer]:
         """The pair for these settings, loaded now unless they already are, on the device chosen."""
         if (

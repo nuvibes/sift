@@ -28,6 +28,7 @@ from sift.kernel.content.mounts import is_remote
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
+from sift.kernel.threads import waits_on_storage
 from sift.slices.library_roots import relocation_owed as owed
 from sift.slices.library_roots.relocation_check import (
     Check,
@@ -101,6 +102,7 @@ def drive_named[P: PurePath](path: P, real: Callable[[str], str], seen: dict[str
     return seen[anchor] / path.relative_to(anchor)
 
 
+@waits_on_storage
 def plan(
     roots: Sequence[Root],
     old_start: str,

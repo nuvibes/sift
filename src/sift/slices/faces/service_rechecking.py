@@ -4,12 +4,12 @@ becomes a question, once; and what a switch of the recognition model took off is
 
 from __future__ import annotations
 
-import asyncio
 import time
 from collections.abc import Mapping
 
 from sift.kernel.access.sentences import counted_faces, the_faces
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.slices.faces import matching, recognize, tuning
 from sift.slices.faces.models import AskedBy, Attribution, NamedBy
 from sift.slices.faces.receipts import NO_LONGER_SURE, NOT_FOUND_AGAIN
@@ -196,9 +196,7 @@ class RecheckingMixin(TakingBackMixin):
             if not named.track_ids:
                 break
             after = named.track_ids[-1]
-            under = await asyncio.to_thread(
-                under_her_line, named, gallery, counts, configured.attach_above
-            )
+            under = await in_turn(under_her_line, named, gallery, counts, configured.attach_above)
             if not under:
                 continue
             filed = await self._store.filed_by_a_pass(named.asset_ids[at] for at, _own in under)

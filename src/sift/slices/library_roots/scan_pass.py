@@ -18,6 +18,7 @@ from sift.kernel.jobs import JobContext
 from sift.kernel.jobs.queue_plans import PLAN_WRITE_BATCH, PlanStep
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam
+from sift.kernel.threads import in_turn
 from sift.slices.library_roots.asking_for_probes import (
     PROBE,
     Unfinished,
@@ -311,7 +312,7 @@ class _ScanPass:
         # A file taken in before the restart is still one this walk read, whatever it reads as now.
         read_before = set(self.taken_before)
         # On a thread: one object per file of the walk. Nothing adds to `decided` meanwhile.
-        steps = await asyncio.to_thread(_steps_of, self.decided, self.base, read_before)
+        steps = await in_turn(_steps_of, self.decided, self.base, read_before)
         self.planned = await queue.write_plan(job.id, self.context.worker_id, steps)
         log.info("library.scan_planned", root_id=self.root_id, steps=len(steps), settled=self.base)
 

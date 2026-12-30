@@ -84,7 +84,7 @@ class StillLevels:
         return not (self.mean < FADE_DIM_BELOW and self.spread < FADE_FLAT_BELOW)
 
 
-def still_levels(frame: bytes) -> StillLevels:
+def still_levels(frame: media.Pixels) -> StillLevels:
     """The mean and the spread (standard deviation) of a grey frame's pixels."""
     if not frame:
         return StillLevels(mean=0.0, spread=0.0)

@@ -11,6 +11,7 @@ import numpy as np
 
 from sift.kernel.ml.runtime import Loaded
 from sift.kernel.ml.weights import Weight
+from sift.kernel.threads import waits_on_storage
 from sift.slices.performance.measure_models import Ask
 
 #: How close a card's answer must come to the processor's, each picture's answer against its own
@@ -86,6 +87,7 @@ def from_frames(frames: np.ndarray) -> np.ndarray:
     return prepared
 
 
+@waits_on_storage
 def expected_answers(
     runner: Runs,
     weight: Weight,

@@ -5,11 +5,11 @@ Best effort: a failure here never costs somebody a download that already succeed
 
 from __future__ import annotations
 
-import asyncio
 import json
 from typing import Any
 from urllib.parse import urlsplit
 
+from sift.kernel.threads import in_turn
 from sift.slices.download.sources import curl
 from sift.slices.download.sources.page_tags import attributes
 
@@ -126,4 +126,4 @@ async def music_of(url: str, *, proxy: str | None = None) -> str | None:
         return None
     if fetched.status_code != 200:
         return None
-    return await asyncio.to_thread(music_in_page, fetched.text, url=url)
+    return await in_turn(music_in_page, fetched.text, url=url)

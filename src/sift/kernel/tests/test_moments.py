@@ -587,7 +587,7 @@ async def test_a_moment_the_storage_failed_to_read_is_raised_to_a_caller_that_tr
         """,
     )
 
-    async def read(*, raise_unread: bool) -> list[bytes | None]:
+    async def read(*, raise_unread: bool) -> list[media.Pixels | None]:
         return await media.raw_moments(
             SOURCE,
             _moments(1),

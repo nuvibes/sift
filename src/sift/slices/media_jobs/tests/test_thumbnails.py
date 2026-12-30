@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -564,9 +565,9 @@ def _tools_started(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
         seen.append(argv)
         return await real_run(argv, **kwargs)  # type: ignore[arg-type]
 
-    async def counted_capture(argv: list[str], **kwargs: object) -> bytes:
+    async def counted_capture(argv: list[str], **kwargs: Any) -> Any:
         seen.append(argv)
-        return await real_capture(argv, **kwargs)  # type: ignore[arg-type]
+        return await real_capture(argv, **kwargs)
 
     monkeypatch.setattr(kernel_subprocess, "run", counted_run)
     monkeypatch.setattr(kernel_subprocess, "capture", counted_capture)

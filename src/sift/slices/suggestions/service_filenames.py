@@ -33,6 +33,7 @@ from sift.kernel.db import Connection
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ledger import Object as LedgerObject
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.kernel.vocabulary import VIA_FILENAME, VIA_METADATA, Subject
 from sift.slices.suggestions.metadata import FIELDS
 from sift.slices.suggestions.naming import (
@@ -176,7 +177,7 @@ class FilenameRuleMixin(MetadataRuleMixin):
             candidates = [one for one in candidates if one[0] not in refused]
             if not candidates:
                 return 0
-        found = await asyncio.to_thread(_posted_by_username, candidates)
+        found = await in_turn(_posted_by_username, candidates)
         filed = 0
         waiting: list[tuple[str, str, int]] = []
         # What the last pass could not name, and how many files each of those numbers had then.
@@ -452,9 +453,7 @@ class FilenameRuleMixin(MetadataRuleMixin):
         if not rows:
             return 0
         under = {asset_id: username_id for asset_id, username_id, _ in rows}
-        found = await asyncio.to_thread(
-            _posted_by_username, [(asset_id, name) for asset_id, _, name in rows]
-        )
+        found = await in_turn(_posted_by_username, [(asset_id, name) for asset_id, _, name in rows])
         made = 0
         for read, posts in found.items():
             # Named the same way the filing pass names one, and for the same two reasons: the set

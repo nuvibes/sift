@@ -35,6 +35,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.memo import MarkedMemo
 from sift.kernel.sizes import size_said
 from sift.kernel.sql_splice import splice
+from sift.kernel.threads import in_turn
 from sift.kernel.vocabulary import Subject
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import Recorder
@@ -377,11 +378,11 @@ class DedupService(CarryingMixin):
         matcher = Matcher()
         # On a thread, so the comparison does not hold the loop. Not a chunked fold: the block
         # search is complete only over the whole set.
-        pairs = await asyncio.to_thread(matcher.find, fingerprints)
+        pairs = await in_turn(matcher.find, fingerprints)
         # One read of what is recorded; `_file` still keeps a pair filed meanwhile as it is. The
         # filter is on a thread too: a library's worth of pairs is tens of milliseconds.
         recorded = await self._db.fetch_all(_RECORDED_PAIRS)
-        fresh = await asyncio.to_thread(_unrecorded, pairs, recorded)
+        fresh = await in_turn(_unrecorded, pairs, recorded)
         log.info(
             "dedup.scanned",
             assets=len(fingerprints),
@@ -473,7 +474,7 @@ class DedupService(CarryingMixin):
         facts = await self._reads.measures_of(wanted) if wanted else {}
         # Off the loop: the fold costs hundreds of milliseconds and somebody is waiting.
         # `group_pairs` is pure.
-        return await asyncio.to_thread(
+        return await in_turn(
             group_pairs, pairs, facts=facts, rule=dials.rule, cap=DEFAULT_MAX_GROUP
         )
 

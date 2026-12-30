@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from sift.kernel.config import Settings
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore
+from sift.kernel.threads import waits_on_storage
 
 __all__ = [
     "CATALOG",
@@ -160,6 +161,7 @@ def revision_of(family: str) -> str:
     return working_set(family)[0].revision
 
 
+@waits_on_storage
 def download_bytes(family: str, settings: Settings) -> int:
     """What fetching the files of one set not on this device yet would download."""
     held = store(settings)

@@ -28,6 +28,7 @@ from sift.kernel.db import Database
 from sift.kernel.db import Row as Read
 from sift.kernel.log import JobCost, costing, get_logger
 from sift.kernel.sizes import megabytes
+from sift.kernel.threads import in_turn
 
 log = get_logger(__name__)
 
@@ -406,7 +407,7 @@ class Kept:
         share = 1.0 if shown is None else min(1.0, shown / max(files, 1))
         if among is None or (share >= NARROW and not scoped):
             asked = deep if among is None else math.ceil(deep * MARGIN / share)
-            ranked = await asyncio.to_thread(self._rank, query, revision, asked, None)
+            ranked = await in_turn(self._rank, query, revision, asked, None)
             if ranked is None:
                 self._load(database, revision)
                 return None
@@ -417,7 +418,7 @@ class Kept:
             if len(found.near) >= deep or len(ranked.near) < asked:
                 return await self._settled(database, query, revision, found, want, deep)
         within = await among(None)
-        ranked = await asyncio.to_thread(self._rank, query, revision, deep, within)
+        ranked = await in_turn(self._rank, query, revision, deep, within)
         if ranked is None:
             self._load(database, revision)
             return None
@@ -440,7 +441,7 @@ class Kept:
         if not near:
             return []
         rows = await database.fetch_all(self.again, (json.dumps(sorted(near)), revision))
-        return await asyncio.to_thread(_exactly, query, near, rows, want)
+        return await in_turn(_exactly, query, near, rows, want)
 
     def _rank(
         self, query: npt.NDArray[np.float32], revision: str, want: int, within: set[str] | None
@@ -510,7 +511,7 @@ class Kept:
             with costing(JobCost()):
                 held = await self._gather(database, revision, generation)
             if held is not None:
-                await asyncio.to_thread(self._install, held)
+                await in_turn(self._install, held)
         except Exception as failure:
             # The table answers instead, as before the copy.
             log.warning("semantic.kept.unreadable", kind=self.kind, error=str(failure))
@@ -566,7 +567,7 @@ class Kept:
                 log.info("semantic.kept.over_budget", kind=self.kind, rows=held.size, room=room)
                 self._refused = (generation, revision)
                 return None
-            await asyncio.to_thread(_add_batch, held, rows)
+            await in_turn(_add_batch, held, rows)
             after = int(rows[-1]["key"])
             if wanted:
                 self._read_so_far = (revision, held.size / wanted)

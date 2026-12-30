@@ -11,6 +11,7 @@ from pathlib import Path
 
 from sift.kernel.log import get_logger
 from sift.kernel.ml.store import LIBRARY_MODELS
+from sift.kernel.threads import in_turn
 from sift.kernel.tidy import (
     Leftovers,
     Resources,
@@ -73,7 +74,7 @@ class LeftoverFacePictures:
             live = [str(row["id"]) for row in await connection.execute_fetchall(_LIVE_TRACKS, ())]
 
         files = await in_thread_files(self._store.root)
-        return await asyncio.to_thread(self._unnamed, files, named, live)
+        return await in_turn(self._unnamed, files, named, live)
 
     def _unnamed(self, files: list[Path], named: set[str], live: list[str]) -> list[Path]:
         """The pictures no row names. Blocking: there are as many as there are faces."""

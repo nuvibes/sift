@@ -481,7 +481,7 @@ async def test_a_short_video_gives_its_strip_and_fingerprints_from_one_decode(
         started.append(argv)
         return await real_run(argv, **kwargs)
 
-    async def counted_capture(argv: list[str], **kwargs: Any) -> bytes:
+    async def counted_capture(argv: list[str], **kwargs: Any) -> Any:
         started.append(argv)
         return await real_capture(argv, **kwargs)
 

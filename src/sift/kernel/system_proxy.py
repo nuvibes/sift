@@ -16,6 +16,8 @@ from urllib.request import (  # type: ignore[attr-defined]
     proxy_bypass_environment,
 )
 
+from sift.kernel.threads import waits_on_storage
+
 #: The only callers that go through the system's proxy, and so the only ones whose guard trusts it.
 FEED_CALLERS = frozenset({"update_check", "tools_feed"})
 
@@ -92,6 +94,7 @@ class WindowsProxy(Protocol):
         ...
 
 
+@waits_on_storage
 def system_proxy_for(
     caller: str, url: str, *, windows: WindowsProxy | None = None
 ) -> SystemProxy | None:

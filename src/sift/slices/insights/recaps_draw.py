@@ -53,6 +53,7 @@ from sift.kernel.access.viewer import Concealment
 from sift.kernel.content import ContentStore, DerivativeKind
 from sift.kernel.db import Database
 from sift.kernel.log import get_logger
+from sift.kernel.threads import in_turn
 from sift.kernel.wire import pieces_of
 from sift.slices.insights import statements, store
 from sift.slices.insights.metrics import WORK, split_file_key
@@ -366,7 +367,7 @@ async def still_hue(content: ContentStore, asset_id: str) -> int | None:
         still = await asyncio.to_thread(path.read_bytes)
     except OSError:
         return None
-    return await asyncio.to_thread(accent_hue, still)
+    return await in_turn(accent_hue, still)
 
 
 def accent_hue(still: bytes) -> int | None:
