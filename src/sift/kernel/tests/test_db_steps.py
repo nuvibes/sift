@@ -235,7 +235,8 @@ async def test_a_writes_steps_are_its_own_and_not_its_commits(
     steps = {run.sql: run.steps for run in hearing}
     assert steps[checks] > 500
     assert steps["DELETE FROM notes"] <= db_judged.STEP_EVERY
-    assert db_judged._STEPS_ENDED == db_judged._STEPS_FROM == {}
+    assert db_judged._STEPS_ENDED == {}
+    assert db_judged._STEPS_FROM == {}
 
 
 async def test_a_bigger_read_takes_more_steps(tmp_path: Path, hearing: list[StatementRun]) -> None:
