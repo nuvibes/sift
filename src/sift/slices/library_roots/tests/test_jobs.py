@@ -20,7 +20,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from sift.kernel.config import Settings
-from sift.kernel.content import ROOT_REL_PATH, ContentStore, LibraryStore, Root
+from sift.kernel.content import ROOT_REL_PATH, ContentStore, LibraryStore, Root, still_there
 from sift.kernel.content.library import FolderRow
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -799,7 +799,7 @@ async def test_a_folder_that_is_gone_is_asked_about_once_for_all_its_files(
         asked.append(about)
         return False
 
-    monkeypatch.setattr(sweeping.still_there, "still_there", each)
+    monkeypatch.setattr(still_there, "still_there", each)
     again = await context_for(jobs.SCAN, {"root_id": root.id})
     await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
 
