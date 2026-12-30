@@ -25,6 +25,7 @@ import pytest
 
 from sift.kernel import db as db_module
 from sift.kernel.access import Effect, ObjectType, Repository, Role, Viewer
+from sift.kernel.access.files_under import FILES_UNDER_FOLDERS, under_folders
 from sift.kernel.attribution import OddFilesOut
 from sift.kernel.config import Settings
 from sift.kernel.db import Database, statement_name
@@ -32,11 +33,13 @@ from sift.slices.faces import settings as face_settings
 from sift.slices.faces.evidence import FaceEvidence
 from sift.slices.faces.jobs import FACE_REMATCH
 from sift.slices.faces.models import Attribution
+from sift.slices.faces.odd_files import odd_files_out
 from sift.slices.faces.service_decisions import RunAnswered
 from sift.slices.faces.store import Store
 from sift.slices.faces.store_showing_others import ShowingOthers
 from sift.slices.faces.tests.conftest import FakePreferences
 from sift.testing.fixtures import create_user
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
@@ -417,6 +420,27 @@ async def test_a_folder_says_how_many_of_its_files_were_looked_at(
     found = await evidence.odd_files_out(admin, [HERS, EMPTY], limit=10)
 
     assert found == {HERS: OddFilesOut(looked_at=2), EMPTY: OddFilesOut()}
+
+
+async def test_the_odd_files_walk_a_folders_files_once(
+    evidence: FaceEvidence, temp_db: Database
+) -> None:
+    """The walk is nearly all this read costs where most files hold no face: two and a half
+    times one walk with the counts beside it, and near six with a walk for each count."""
+    admin = await create_user(temp_db, Role.ADMIN)
+    for index in range(120):
+        await _file(temp_db, f"a{index}", f"Her/{index}.mp4", HERS)
+        await _looked(temp_db, f"a{index}", "no_faces" if index > 3 else "none_identified")
+    for index in range(3):
+        await _track(temp_db, f"t{index}", f"a{index}", pile_id=OTHER_PILE if index == 2 else PILE)
+    await temp_db.after_boot_settled()
+    walk, read = Counted(temp_db.path), Counted(temp_db.path)
+
+    held = await walk.fetch_all(FILES_UNDER_FOLDERS, under_folders(admin, [HERS]))
+    found = (await odd_files_out(read, admin, [HERS], limit=10))[HERS]  # type: ignore[arg-type]
+
+    assert (found.looked_at, found.files, found.leading) == (len(held), ["a2"], PILE)
+    assert read.steps < 4 * walk.steps
 
 
 async def test_a_folder_with_no_group_has_no_odd_files(
