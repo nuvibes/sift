@@ -45,7 +45,7 @@ def test_a_receipt_title_names_three_files_and_counts_the_rest() -> None:
     assert dedup_service._named(("a", "b"), names) == "a.mp4 and b.mp4"
     assert dedup_service._named(("a", "b", "c"), names) == "a.mp4, b.mp4 and c.mp4"
     assert dedup_service._named(tuple("abcde"), names) == "a.mp4, b.mp4, c.mp4 and 2 more"
-    assert dedup_service._named(("gone",), names) == "a file"
+    assert dedup_service._named(("gone",), names) == "an unnamed file"
     assert dedup_service._named((), names) == ""
 
 

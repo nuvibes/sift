@@ -842,7 +842,7 @@ def deleted_from_group(files: int, gone: int, copies: int = 0) -> str:
 
 def _named(ids: Sequence[str], names: Mapping[str, str]) -> str:
     """Files as a title says them: "a.mp4", "a.mp4 and b.mp4", "a.mp4, b.mp4, c.mp4 and 2 more"."""
-    said = [names.get(one, "a file") for one in ids]
+    said = [names.get(one, "an unnamed file") for one in ids]
     if len(said) > NAMED_IN_A_TITLE:
         rest = len(said) - NAMED_IN_A_TITLE
         said = [*said[:NAMED_IN_A_TITLE], f"{rest} more"]
