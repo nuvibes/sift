@@ -215,6 +215,8 @@ async def test_a_folder_added_again_and_removed_again_keeps_what_was_true_last(m
     # The hide on the folder that went is the file's own now, until a person shows the file.
     assert await library.named(library.admin) == [SHARED, PLAIN]
     await hide(library.db, "asset", library.files[HELD], library.admin.id, hidden=False)
+    # And its folder, hidden again on the row made at the same place.
+    await hide(library.db, "folder", library.folders[HELD], library.admin.id, hidden=False)
     assert await library.named(library.admin) == list(NAMES)
     await hide(library.db, "asset", library.files[PLAIN], library.admin.id)
     await library.removed(again)
