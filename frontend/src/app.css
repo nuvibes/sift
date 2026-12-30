@@ -1279,6 +1279,8 @@
 	--tile-text-hero-lone: 760 clamp(2rem, min(44cqb, 20cqi), 7rem) / 0.92 var(--font-display);
 	--tile-text-hero-lone-far: 760 clamp(1.5rem, min(30cqb, 13cqi), 5rem) / 0.95 var(--font-display);
 	--tile-text-headline: 650 clamp(1.0625rem, 10cqb, 2rem) / 1.12 var(--font-display);
+	/* The one sentence of a small tile: a label, a step smaller in squares up to 92 px wide. */
+	--tile-text-quiet: 500 clamp(0.625rem, 12cqi, 0.71875rem) / 1.35 var(--font-sans);
 	--tile-face: clamp(2rem, 22cqb, 6rem);
 	--tile-face-small: clamp(1.25rem, 12cqb, 2.5rem);
 	/* The height a tile's card has under its heading: less its padding, the heading and the gap. */

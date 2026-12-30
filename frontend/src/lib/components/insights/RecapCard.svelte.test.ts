@@ -269,6 +269,18 @@ it('sets a figure whose lines have no room by the smallest size', () => {
 	);
 });
 
+it('gives the one sentence of the smallest square its room, and smaller words where it is least', () => {
+	expect(source).toMatch(
+		/height < 120px\) \{\s*\.tile\[data-shape='1x1'\] > \.inside:has\(\.words\.quiet\) \{\s*padding: var\(--space-2\);/
+	);
+	expect(source).toMatch(
+		/height < 200px\) \{\s*\.tile \.words\.quiet \.said \{\s*font: var\(--tile-text-quiet\);/
+	);
+	expect(readFileSync(resolve('src/app.css'), 'utf8')).toMatch(
+		/--tile-text-quiet: 500 clamp\([\d.]+rem, [\d.]+cqi, [\d.]+rem\)/
+	);
+});
+
 it('gives the label of the smallest square two lines', () => {
 	expect(source).toMatch(
 		/\.tile\[data-shape='1x1'\] \.number :global\(\.label\) \{[^}]*white-space: normal;[^}]*-webkit-line-clamp: 2;/

@@ -97,10 +97,13 @@
 	}
 
 	li {
+		--before: 0px;
 		position: relative;
 		display: flex;
+		flex-wrap: wrap;
+		align-content: center;
 		align-items: center;
-		gap: var(--space-2);
+		gap: 0 var(--space-2);
 		min-inline-size: 0;
 		padding: var(--space-1) var(--space-2);
 		font: var(--text-body-sm);
@@ -193,6 +196,31 @@
 		color: var(--sift-ink);
 	}
 
+	/* A ranked name takes a second line before it is cut, and keeps the room of its longest word:
+	   a figure that leaves less goes under it. It never wraps below the row's picture or rank. */
+	li > .name {
+		display: -webkit-box;
+		flex: 1 1 min-content;
+		max-inline-size: calc(100% - var(--before));
+		overflow-wrap: break-word;
+		white-space: normal;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+
+	li:has(> .cover) {
+		--before: calc(var(--list-cover) + var(--space-2));
+	}
+
+	li:has(> .rank) {
+		--before: calc(var(--space-4) + var(--space-2));
+	}
+
+	li:has(> .rank):has(> .cover) {
+		--before: calc(var(--space-4) + var(--list-cover) + 2 * var(--space-2));
+	}
+
 	/* The name's link reads as the name: full ink, the link colour and its underline under the
 	   pointer only. */
 	.name :global(a) {
@@ -241,6 +269,7 @@
 
 	.figure {
 		flex: none;
+		margin-inline-start: auto;
 		font-variant-numeric: tabular-nums;
 		color: var(--sift-ink-2);
 	}

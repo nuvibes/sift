@@ -951,8 +951,15 @@
 
 	@container tile (height < 200px) {
 		.tile .words.quiet .said {
-			font: var(--text-label);
+			font: var(--tile-text-quiet);
 			letter-spacing: normal;
+		}
+	}
+
+	/* The smallest square saying one sentence says all of it: up to 108 px. */
+	@container tile (height < 120px) {
+		.tile[data-shape='1x1'] > .inside:has(.words.quiet) {
+			padding: var(--space-2);
 		}
 	}
 
@@ -967,14 +974,6 @@
 	.tile[data-design='picture'] .art {
 		position: absolute;
 		inset: 0;
-	}
-
-	.tile[data-design='picture'] .picture,
-	.tile[data-design='picture'] .fit {
-		inline-size: 100%;
-		block-size: 100%;
-		max-inline-size: none;
-		aspect-ratio: auto;
 	}
 
 	.tile[data-design='picture'] .framed {

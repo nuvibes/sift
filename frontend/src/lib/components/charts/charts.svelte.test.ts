@@ -311,6 +311,18 @@ describe('a ranked list', () => {
 		const link = item.querySelector('.name a') as HTMLElement;
 		expect(getComputedStyle(link).color).toBe('var(--sift-ink)');
 	});
+
+	it('gives a name its longest word and a second line, the figure under it where it must', () => {
+		const list = draw(RankedPeople, { title: 'People', rows, name });
+		const item = list.querySelector('li') as HTMLElement;
+		applyStyles(rankedSource, item);
+		expect(getComputedStyle(item).flexWrap).toBe('wrap');
+		const said = getComputedStyle(item.querySelector('.name') as HTMLElement);
+		expect(said.whiteSpace).not.toBe('nowrap');
+		expect(rankedSource).toMatch(
+			/\n\tli > \.name \{[^}]*flex: 1 1 min-content;[^}]*line-clamp: 2;/
+		);
+	});
 });
 
 describe('a heat-map', () => {

@@ -3,7 +3,12 @@
 	import { faultOr } from '$lib/api/fault';
 	import { onMount } from 'svelte';
 	import { fetchSettings, saveSettings } from '$lib/settings-ui/settings';
-	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import {
+		jobChanges,
+		settingChanges,
+		WalkingPace,
+		whenChanged
+	} from '$lib/library/changes.svelte';
 	import GraphicsCard from './GraphicsCard.svelte';
 	import ModelsOffer from '$lib/library/ModelsOffer.svelte';
 	import GraphicsCardRemove from './GraphicsCardRemove.svelte';
@@ -159,6 +164,22 @@
 			selfTest = null; // not an admin, or the server did not answer. The panel simply stays away.
 		}
 	});
+
+	/* And again when the queue moves: a first folder added while this screen is open starts a run
+	   no press here did. Only where the server answered before; a run being followed is `watch`'s. */
+	whenChanged(
+		jobChanges,
+		new WalkingPace(async () => {
+			if (testing || selfTest === null) return;
+			const heard = await fetchSelfTest();
+			if (testing) return;
+			selfTest = heard;
+			if (!heard.running) return;
+			canceled = null;
+			testProblem = undefined;
+			void watch();
+		})
+	);
 
 	async function measure() {
 		testProblem = undefined;

@@ -10,6 +10,7 @@ import { dayOf } from '$lib/shell/when';
 import { drilldown } from './drilldown.svelte';
 import { readFileSync } from 'node:fs';
 import { api } from '$lib/api/client';
+import { jobChanges } from '$lib/library/changes.svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 
 /* The Performance screen: the device, the benchmark, whether Sift is keeping up, and the figures
@@ -721,6 +722,34 @@ describe('testing this machine', () => {
 	});
 
 	/* A RUN IN FLIGHT HAS TO LOOK LIKE ONE, for all of its two to four minutes. */
+	it('hears a run that starts while the screen is open, and follows it to its end', async () => {
+		// A first folder added anywhere starts one: the queue's own bell says so.
+		await withTest({ ...MEASURED, measured: false, finished: false, measurement: null });
+		const left = () => panel()?.querySelector('[data-testid="benchmark-left"]')?.textContent;
+		expect(left()).toBeUndefined();
+
+		const going = { ...MEASURED, measurement: null, running: true, job_id: 'job-7' };
+		fetchSelfTest.mockResolvedValue({ ...going, step: 'encoding', seconds_left: 590 });
+		jobChanges.changed();
+		flushSync();
+		await vi.waitFor(() => expect(left()?.trim()).toBe('Up to 10 minutes left.'));
+
+		// The run is asked for by its own watch from here, and its end is seen.
+		fetchSelfTest.mockResolvedValue(MEASURED);
+		await vi.waitFor(() => expect(left()).toBeUndefined());
+		expect(panel()?.querySelector('[data-testid="self-test-running"]')).toBeNull();
+	});
+
+	it('stays away at a bell where the server would not answer the first time', async () => {
+		await withTest(null);
+		fetchSelfTest.mockResolvedValue({ ...MEASURED, running: true, job_id: 'job-7' });
+		jobChanges.changed();
+		flushSync();
+		await new Promise((done) => setTimeout(done, 20));
+		flushSync();
+		expect(panel()).toBeNull();
+	});
+
 	it('and says how far through it is, from what the server has already measured', async () => {
 		await withTest({
 			stands_from: null,

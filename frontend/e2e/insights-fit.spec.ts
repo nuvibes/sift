@@ -11,7 +11,9 @@ import { ANSWERS } from './insights-fit-answers';
  * A text box is a line of a text node, as tall as its line rather than its glyphs. A box a
  * truncating element (an ellipsis or a line clamp) cuts across is drawn as cut on purpose; any
  * other edge it reaches is a cut. A letter drawn in place of a missing picture is a picture. A
- * sentence that is all its tile says is cut only where the tile has no room for one more line.
+ * sentence that is all its tile says is drawn whole; one naming something, which can be of any
+ * length, is cut only where the tile has no room for one more line. A listed name is cut only
+ * where neither its row nor its list has room for one more line.
  * On a phone such a tile is that sentence and no card: a line, whole, inside its tile.
  */
 
@@ -188,8 +190,31 @@ function faultsOnTheBoard(): { faults: Fault[]; board: number } {
 			const spare = [alone.closest('.card')!, alone.closest('.words')!].map(
 				(one) => one.getBoundingClientRect().height
 			);
-			if (spare[0] - spare[1] >= parseFloat(getComputedStyle(alone).lineHeight)) {
+			if (!alone.querySelector('.named')) fault('its only sentence cut');
+			else if (spare[0] - spare[1] >= parseFloat(getComputedStyle(alone).lineHeight)) {
 				fault('its only sentence cut with room under it');
+			}
+		}
+		for (const list of tile.querySelectorAll('.ranked-list ol, ol.shares')) {
+			const rows = [...list.children].filter((one) => {
+				const drawn = shown(boxOf(one.getBoundingClientRect()), one, tile);
+				return drawn !== null && !unseen(one, tile);
+			});
+			const foot = Math.max(0, ...rows.map((one) => one.getBoundingClientRect().bottom));
+			const under = list.getBoundingClientRect().bottom - foot;
+			for (const row of rows) {
+				const name = row.querySelector<HTMLElement>('.name');
+				if (!name) continue;
+				const whole =
+					name.scrollWidth <= name.clientWidth + 1 && name.scrollHeight <= name.clientHeight + 1;
+				if (whole) continue;
+				const style = getComputedStyle(row);
+				const inside =
+					row.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+				const line = parseFloat(getComputedStyle(name).lineHeight);
+				const spare = Math.max(under, inside - name.getBoundingClientRect().height);
+				if (spare + 1 >= line)
+					fault(`a listed name cut with room for it "${(name.textContent ?? '').trim()}"`);
 			}
 		}
 		const label = tile.querySelector<HTMLElement>('.number .label');

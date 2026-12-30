@@ -75,7 +75,12 @@ function block(id: string, title: string, over: Partial<Block> = {}): Block {
 }
 
 function quiet(id: string, title: string): Block {
-	return block(id, title, { floor_reached: false, statements: [line('Not enough yet to say.')] });
+	// The server's own sentence (`NOT_ENOUGH`, slices/insights/statements.py): a shorter one here
+	// fits tiles that the real one does not.
+	return block(id, title, {
+		floor_reached: false,
+		statements: [line("There's too little in this period to show figures yet.")]
+	});
 }
 
 function voice(kind: 'headline' | 'compared', headline: string, context: string) {
