@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import random
+from typing import Any
 
 import pytest
 
@@ -193,9 +194,9 @@ async def test_owed_totals_are_found_from_what_is_owed_never_by_a_walk(record: D
     db = record
     for n in range(3):
         await _act(db, n, AT + n * 5_000)
-    walked = []
+    walked, sought = [], []
     for statement in SUM_OWED:
-        if statement.startswith("DELETE FROM workbench_press_"):
+        if "workbench_press_" in statement:
             asked = "EXPLAIN QUERY PLAN " + statement
             # A module constant, explained: nothing from run time.
             # nosemgrep: sift-no-string-built-sql
@@ -203,10 +204,60 @@ async def test_owed_totals_are_found_from_what_is_owed_never_by_a_walk(record: D
             walked += [
                 str(row["detail"]) for row in plan if "SCAN workbench_press_" in str(row["detail"])
             ]
+            sought += [str(row["detail"]) for row in plan if str(row["detail"])[:9] == "SEARCH d "]
     assert walked == []
+    # By its press: a thing's acts are sought in the presses owed, never in every press it is in.
+    assert len(sought) == 2 and all("ix_workbench_press (press_id=?)" in one for one in sought)
     # A start with nothing owed sums nothing again, and the totals stand.
     from sift.kernel.access.history_presses import keep_presses
 
     async with db.write() as connection:
         await keep_presses(connection)
     assert await _presses(db) == 3 and await _exact(db)
+
+
+#: Two halves of one press with a gap between them, each file and person in both.
+HALVES = """
+WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 2 * :half - 1)
+INSERT INTO workbench_decisions (id, queue, title, detail, payload, decided_at, verb,
+       actor_kind, actor_id, object_kind, object_id)
+SELECT :verb || i, 'faces', '', '', '{}', :at + (i / :half) * 100, :verb,
+       'sift', 'tagger', 'person', 'p' || (i % :half) FROM n
+"""
+ON_FILES = """
+INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)
+SELECT id, 'asset', object_id FROM workbench_decisions WHERE verb = ?
+"""
+
+
+async def test_a_press_parted_costs_its_acts_and_never_their_square(record: Database) -> None:
+    """Everything the later half leaves behind is owed: the press is walked once for all of it."""
+    db = record
+    steps = 0
+
+    def step() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    async def cost(half: int, verb: str) -> int:
+        nonlocal steps
+        await db.execute(HALVES, {"half": half, "verb": verb, "at": AT})
+        await db.execute(ON_FILES, (verb,))
+        bridge = f"{verb}0"
+        moved = "UPDATE workbench_decisions SET decided_at = ? WHERE id = ?"
+        await db.execute(moved, (AT + 50, bridge))
+        joined = await _presses(db)
+        writer: Any = db._require_writer()
+        steps = 0
+        await writer.set_progress_handler(step, 100)
+        try:
+            await db.execute(moved, (AT, bridge))
+        finally:
+            await writer.set_progress_handler(None, 1)
+        assert await _presses(db) == joined + 1 and await _exact(db)
+        return steps
+
+    few, many = await cost(60, "filed"), await cost(600, "named")
+
+    assert many < few * 15, f"{few} hundred steps for halves of 60, {many} for halves of 600"

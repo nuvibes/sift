@@ -4,8 +4,8 @@ that recorded no task and those still standing; per thing it was about, its acts
 
 Raw, with no vault and no narrowing, so it is a folded line's things exactly when the vault is open.
 An act takes its share with it wherever its label moves (an arrival labelled, the smaller press of a
-join relabelled), so a join adds two presses' rows; a parting or a move, which the press triggers
-(`history_presses`) end by summing their presses again, leaves no newest act behind.
+join relabelled), so a join adds two presses' rows. What it leaves behind may have lost its newest
+act, so that is owed, and summed again once as the write ends (`sum_what_is_owed`).
 """
 
 from __future__ import annotations
@@ -111,7 +111,7 @@ SELECT d.press_id, s.kind, s.subject_id, MAX(s.name), COUNT(*), MAX(d.decided_at
  WHERE {{WHERE}}
  GROUP BY d.press_id, s.kind, s.subject_id"""
 
-#: The press `{{L}}` summed again from its acts: a parting's two sides, a move's presses.
+#: The press `{{L}}` summed again from its acts: the one a deleted act was in.
 RESUM = _put(
     """DELETE FROM workbench_press_objects WHERE press_id = {{L}};
 {{OBJECTS}};
@@ -145,11 +145,12 @@ _OWE = (
     " SELECT {{L}}, {{PART}}, {{K}}, {{I}} WHERE {{L}} IS NOT NULL"
 )
 
-# Every owed thing summed again from its press's acts: driven from the press, a seek on its label.
-_OWED = (
-    "SELECT DISTINCT press_id, part, kind, thing FROM workbench_totals_owed WHERE part = {{PART}}"
-)
-# The rows summed again are found from the owed rows, never by a walk of the totals.
+# The presses owed anything: each is walked once, by a seek on its label, however many of its things
+# are owed and however many other presses those are in.
+_OWED = "SELECT DISTINCT press_id FROM workbench_totals_owed WHERE part = {{PART}}"
+# The rows summed again are found from the owed rows, never by a walk of the totals. `quote`: a
+# setting's act has no object, and NULL is in no list. The `+`: an act's few subjects are read and
+# looked up, never each owed thing sought under each act.
 SUM_OWED: Final = (
     "DELETE FROM workbench_press_objects WHERE rowid IN (SELECT p.rowid"
     " FROM workbench_totals_owed o JOIN workbench_press_objects p ON p.press_id = o.press_id"
@@ -159,8 +160,9 @@ SUM_OWED: Final = (
        (press_id, object_kind, object_id, name, acts, untold, standing)
 SELECT d.press_id, d.object_kind, d.object_id, MAX(d.object_name), COUNT(*),
        SUM(d.actor_id IS NULL), SUM({{STANDS}})
-  FROM ({{OWED}}) o CROSS JOIN workbench_decisions d
-    ON d.press_id = o.press_id AND d.object_kind IS o.kind AND d.object_id IS o.thing
+  FROM ({{OWED}}) o CROSS JOIN workbench_decisions d ON d.press_id = o.press_id
+ WHERE (d.press_id, quote(d.object_kind), quote(d.object_id)) IN
+       (SELECT press_id, quote(kind), quote(thing) FROM workbench_totals_owed WHERE part = 0)
  GROUP BY d.press_id, d.object_kind, d.object_id""",
         STANDS=_of("d"),
         OWED=splice(_OWED, PART="0"),
@@ -171,9 +173,11 @@ SELECT d.press_id, d.object_kind, d.object_id, MAX(d.object_name), COUNT(*),
         """INSERT INTO workbench_press_subjects
        (press_id, kind, subject_id, name, acts, at, latest)
 SELECT d.press_id, s.kind, s.subject_id, MAX(s.name), COUNT(*), MAX(d.decided_at), MAX(d.id)
-  FROM ({{OWED}}) o CROSS JOIN workbench_decisions d ON d.press_id = o.press_id
- CROSS JOIN workbench_decision_subjects s
-    ON s.decision_id = d.id AND s.kind = o.kind AND s.subject_id = o.thing
+  FROM ({{OWED}}) o
+ CROSS JOIN workbench_decisions d ON d.press_id = o.press_id
+ CROSS JOIN workbench_decision_subjects s ON s.decision_id = d.id
+ WHERE (d.press_id, +s.kind, +s.subject_id) IN
+       (SELECT press_id, kind, thing FROM workbench_totals_owed WHERE part = 1)
  GROUP BY d.press_id, s.kind, s.subject_id""",
         OWED=splice(_OWED, PART="1"),
     ),
@@ -210,8 +214,7 @@ _SAME_THING = (
 )
 _LABEL_OF = "(SELECT q.press_id FROM workbench_decisions q WHERE q.id = {{ACT}})"
 
-# The act's share leaving its old press: a row emptied goes. Its newest act is not looked for again,
-# since every press an act leaves part of is summed again by the press trigger that parted it.
+# The act's share leaving its old press: a row emptied goes.
 _LEAVES = splice(
     """UPDATE workbench_press_objects
    SET acts = acts - 1, untold = untold - (OLD.actor_id IS NULL), standing = standing - {{STANDS}}
@@ -248,6 +251,29 @@ SELECT NEW.press_id, s.kind, s.subject_id, s.name, 1, NEW.decided_at, NEW.id
     STANDS=_of("NEW"),
     NAME=_put(_LARGER_NAME, A="name", B="NEW.object_name"),
     SUBJECT_NAME=_put(_LARGER_NAME, A="name", B="excluded.name"),
+)
+
+# What is left in the old press of the things the act was with, which it may have been the newest of.
+_LEFT_BEHIND = """INSERT INTO workbench_totals_owed (press_id, part, kind, thing)
+SELECT press_id, 0, object_kind, object_id FROM workbench_press_objects
+ WHERE press_id = OLD.press_id AND object_kind IS OLD.object_kind AND object_id IS OLD.object_id;
+INSERT INTO workbench_totals_owed (press_id, part, kind, thing)
+SELECT o.press_id, 1, o.kind, o.subject_id
+  FROM workbench_decision_subjects s CROSS JOIN workbench_press_subjects o
+    ON o.press_id = OLD.press_id AND o.kind = s.kind AND o.subject_id = s.subject_id
+ WHERE s.decision_id = NEW.id"""
+
+#: What an act whose key, time or id changed owes the press it was in: its thing then and now, since
+#: its label moves with the new one, and what it is about where a new time may be the newest.
+OWE_WHERE_IT_WAS: Final = "; ".join(
+    (
+        splice(_OWE, L="OLD.press_id", PART="0", K="OLD.object_kind", I="OLD.object_id"),
+        splice(_OWE, L="OLD.press_id", PART="0", K="NEW.object_kind", I="NEW.object_id"),
+        """INSERT INTO workbench_totals_owed (press_id, part, kind, thing)
+SELECT OLD.press_id, 1, s.kind, s.subject_id FROM workbench_decision_subjects s
+ WHERE s.decision_id = NEW.id AND OLD.press_id IS NOT NULL
+   AND (OLD.decided_at IS NOT NEW.decided_at OR OLD.id IS NOT NEW.id)""",
+    )
 )
 
 # An act's first label: its object only, since its subjects are written after it.
@@ -314,7 +340,7 @@ TOTALS_TRIGGERS: Final = (
         "CREATE TRIGGER IF NOT EXISTS workbench_totals_act_moves"
         " AFTER UPDATE OF press_id ON workbench_decisions"
         " WHEN OLD.press_id IS NOT NULL AND OLD.press_id IS NOT NEW.press_id"
-        f" BEGIN {_LEAVES}; {_ARRIVES}; END",
+        f" BEGIN {_LEAVES}; {_ARRIVES}; {_LEFT_BEHIND}; END",
     ),
     (
         "workbench_totals_subject_arrives",

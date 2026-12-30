@@ -19,6 +19,7 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Role, Viewer, merge_pages
 from sift.kernel.access.history_events import events_of_entity, events_recent
 from sift.kernel.access.history_feed import presses_recent
+from sift.kernel.access.history_press_totals import totals_differences
 from sift.kernel.access.merged import FOLLOWS, acts_of, follow, follow_page, initialize
 from sift.kernel.db import Database
 from sift.kernel.db_writer import TIMED_WRITES, PagePacer
@@ -296,6 +297,54 @@ async def test_a_page_of_a_merge_costs_the_same_however_many_acts_are_left(recor
     few, many = await cost(going[200]), await cost(going[2000])
 
     assert many < few * 1.02, f"{few} steps with 200 acts left, {many} with 2,000"
+
+
+#: The files those acts were on, one each, as a press on many files records them.
+ON_FILES = """
+INSERT INTO workbench_decision_subjects (decision_id, kind, subject_id)
+SELECT id, 'asset', 'file-' || id FROM workbench_decisions WHERE object_id = ?
+"""
+ONE_PRESS = DONE_WITH.replace("i * 1000000", "i")
+
+
+async def test_a_merge_of_one_long_press_costs_its_acts_and_never_their_square(
+    record: Record,
+) -> None:
+    """Each act that left a press had the press summed again, so ten times the acts cost a hundred."""
+    kept = await record.create("Neve Arbor")
+    steps = 0
+
+    def step() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    async def cost(acts: int, at: int) -> int:
+        nonlocal steps
+        going = await record.create(f"Nadia Vance {acts}")
+        bound = {"acts": acts, "thing": going, "kind": record.kind, "at": at}
+        # nosemgrep: sift-no-string-built-sql (a module constant with one word replaced)
+        await record.db.execute(ONE_PRESS, bound)
+        await record.db.execute(ON_FILES, (going,))
+        writer: Any = record.db._require_writer()
+        steps = 0
+        await writer.set_progress_handler(step, 100)
+        try:
+            moved = 1
+            while moved:
+                async with record.db.write() as connection:
+                    moved = await follow_page(
+                        connection, kind=record.kind, losing=going, keeping=kept, name=None, most=50
+                    )
+        finally:
+            await writer.set_progress_handler(None, 1)
+        assert await acts_of(record.db, record.kind, going) == 0
+        assert await totals_differences(record.db) == []
+        return steps
+
+    few, many = await cost(60, 0), await cost(600, 10**9)
+
+    assert many < few * 15, f"{few} hundred steps with 60 acts, {many} with 600"
 
 
 async def test_a_library_that_keeps_no_record_has_no_act_to_move(

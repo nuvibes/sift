@@ -25,6 +25,7 @@ from sift.kernel.access.history_events import (
 from sift.kernel.access.history_line import Actor, Event, by_of
 from sift.kernel.access.history_press_totals import (
     OWE_EVERY_PRESS,
+    OWE_WHERE_IT_WAS,
     RESUM,
     ROLLUP_TRIGGERS,
     TOTAL_ALL,
@@ -457,11 +458,8 @@ _JOINS = (
     + _labelled(_MERGED, _NEW_BEFORE, _NEW_AFTER, "NEW.id")
 )
 
-# The press an act left or parted summed again: what it holds lost a newest act the totals cannot
-# know the next of. A moving act can pass through the later part of the press it parts on its way
-# to its own, so that is summed again too; every other press took its acts' shares with them.
+# The press a deleted act was in summed again: its subjects are no longer there to say what it held.
 _LEFT = splice(RESUM, L="OLD.press_id")
-_PASSED = splice(RESUM, L=splice(_LABEL_OF, ACT=_WAS_AFTER))
 
 PRESS_TRIGGERS: Final = (
     (
@@ -495,7 +493,8 @@ PRESS_TRIGGERS: Final = (
             # which it alone joined to the acts before, are a press apart.
             PARTED=_labelled(_SPLIT, _NEW_BEFORE, "NEW.id"),
             JOINS=_JOINS,
-            TOTALS=_LEFT + "; " + _PASSED,
+            # Owed, never summed here: a merge moves a press's acts one by one.
+            TOTALS=OWE_WHERE_IT_WAS,
         ),
     ),
     (
