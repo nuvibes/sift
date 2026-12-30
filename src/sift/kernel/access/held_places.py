@@ -89,22 +89,19 @@ _RECEIPT_HELD = splice(
 )
 
 # Any other act naming a folder no longer there: held by the folder in Hidden its name or its words
-# say it was under, and while a whole library folder is in Hidden, since it may have been in that.
-_GONE_HELD = splice(
-    """EXISTS (
+# say it was under. One that went from a Hidden is held by its own record (`gone_held`), which the
+# read asks of every thing an act names, so a library folder in Hidden holds no other folder's act.
+_GONE_HELD = """EXISTS (
         SELECT 1 FROM (SELECT gs.subject_id AS id, gs.name AS name
                          FROM workbench_decision_subjects gs
                         WHERE gs.decision_id = d.id AND gs.kind = 'folder'
                        UNION ALL
                        SELECT d.object_id, d.object_name WHERE d.object_kind = 'folder') lost
          WHERE NOT EXISTS (SELECT 1 FROM folders gf WHERE gf.id = lost.id)
-           AND ({{ANY_ROOT_HELD}}
-                OR EXISTS (SELECT 1 FROM folder_user_state s JOIN folders h ON h.id = s.folder_id
-                            WHERE s.user_id = :viewer AND s.hidden = 1 AND h.rel_path <> ''
-                              AND instr(' ' || COALESCE(lost.name, '') || ' ' || d.title || ' '
-                                        || d.detail, ' ' || h.rel_path || '/') > 0)))""",
-    ANY_ROOT_HELD=_ANY_ROOT_HELD,
-)
+           AND EXISTS (SELECT 1 FROM folder_user_state s JOIN folders h ON h.id = s.folder_id
+                        WHERE s.user_id = :viewer AND s.hidden = 1 AND h.rel_path <> ''
+                          AND instr(' ' || COALESCE(lost.name, '') || ' ' || d.title || ' '
+                                    || d.detail, ' ' || h.rel_path || '/') > 0))"""
 
 #: Whether the act `d` says a folder in the viewer's Hidden that no row it names still holds.
 UNPLACED_HELD = splice(

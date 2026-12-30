@@ -193,7 +193,7 @@ CASES = {
     "a gone folder, a library folder held": (
         Act(folder=(GONE, "Slipway")),
         ("root", OTHER),
-        False,
+        True,
     ),
     "a gone object said under it": (
         Act(object_folder=(GONE, "Low Tide/Slipway")),

@@ -246,3 +246,33 @@ async def test_history_names_a_folder_again_once_nothing_above_it_is_in_hidden(
     for shown in (True, False, True):
         await library.hide("folder", TIDE, hidden=not shown)
         assert await said() is shown
+
+
+@pytest.mark.parametrize(("hidden", "shown"), [("r-two", True), (ROOT, False)])
+async def test_a_library_folder_in_hidden_holds_only_the_acts_of_folders_that_were_in_it(
+    library: Library, hidden: str, shown: bool
+) -> None:
+    """A folder gone with its library folder is held by that one's Hidden, and by no other's."""
+    db = library.db
+    await db.execute(
+        "INSERT INTO library_roots (id, name, abs_path, created_at) VALUES ('r-two', 'Quay', '/q', 0)"
+    )
+    await db.execute(PLACED, ("f-two", "r-two", None, "", "Quay"))
+    async with db.write() as connection:
+        await record_event(
+            connection,
+            actor=Actor.user(library.admin.id),
+            verb="edited",
+            subject=Subject(kind="folder", id=BESIDE, name="Quillmere"),
+        )
+    await library.hide("root", hidden)
+
+    await db.execute("DELETE FROM library_roots WHERE id = ?", (ROOT,))
+    assert not await db.fetch_all("SELECT 1 FROM folders WHERE id = ?", (BESIDE,))
+    if hidden == ROOT:
+        await library.hide("root", "r-two")
+
+    acts = await events_recent(db, library.admin, limit=10)
+    page, total = await presses_recent(db, library.admin)
+    assert len(acts) == len(page) == total
+    assert ("Quillmere" in repr(page)) is shown
