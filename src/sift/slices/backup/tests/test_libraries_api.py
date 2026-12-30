@@ -23,7 +23,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.access import Role
-from sift.kernel.config import get_settings
+from sift.kernel.config import get_settings, libraries_folder
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import WorkerPool
 from sift.kernel.wiring import DATABASE, part_of_app, provide
@@ -104,11 +104,10 @@ def test_the_libraries_folder_is_never_looked_for_on_the_thread_that_answers(
     app: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     looked: list[int] = []
-    real = libraries.libraries_folder
 
     def seen(data_dir: Path) -> Path:
         looked.append(threading.get_ident())
-        return real(data_dir)
+        return libraries_folder(data_dir)
 
     portal = app.portal
     assert portal is not None

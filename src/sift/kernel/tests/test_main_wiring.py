@@ -719,12 +719,21 @@ class _Recognition:
     tiled HEIF read, or a stash-box filing."""
 
     def __init__(
-        self, owed: bool = False, floor: bool = False, tiles: bool = False, boxed: bool = False
+        self,
+        owed: bool = False,
+        floor: bool = False,
+        tiles: bool = False,
+        boxed: bool = False,
+        missing: str | None = None,
     ) -> None:
+        self.missing = missing
         self.owed = owed
         self.floor = floor
         self.tiles = tiles
         self.boxed = boxed
+
+    async def weights_problem(self) -> str | None:
+        return self.missing
 
     async def measured_by_another_model(self) -> bool:
         return self.owed
@@ -784,6 +793,11 @@ class _SettledQueue:
     def __init__(self) -> None:
         self.asked: list[str] = []
         self.priorities: list[int | None] = []
+        self.let_go: list[str] = []
+
+    async def unblock(self, *, waiting_for: str) -> int:
+        self.let_go.append(waiting_for)
+        return 0
 
     async def enqueue_when_settled(self, job_type: str, *, priority: int | None = None) -> str:
         self.asked.append(job_type)
@@ -883,6 +897,28 @@ async def test_staged_files_no_job_can_ask_for_are_swept_at_boot(
     )
 
     assert swept == [tmp_path]
+
+
+@pytest.mark.parametrize("missing", [None, faces.MODELS_NOT_INSTALLED])
+async def test_work_waiting_for_the_models_goes_at_boot_only_once_they_are_here(
+    tmp_path: Path, missing: str | None
+) -> None:
+    queue = _SettledQueue()
+
+    await catch_up.catch_up(
+        _CatchUpContent(),  # type: ignore[arg-type]
+        queue,  # type: ignore[arg-type]
+        _Marks(),  # type: ignore[arg-type]
+        _Fetches(),  # type: ignore[arg-type]
+        _ChosenShape(),  # type: ignore[arg-type]
+        tmp_path,
+        _Recognition(missing=missing),  # type: ignore[arg-type]
+        _Segments(),  # type: ignore[arg-type]
+        _Sets(),  # type: ignore[arg-type]
+        _Tiles(),  # type: ignore[arg-type]
+    )
+
+    assert queue.let_go == ([faces.MODELS_NOT_INSTALLED] if missing is None else [])
 
 
 async def test_every_kind_of_catching_up_is_asked_for_when_it_is_owed(tmp_path: Path) -> None:
