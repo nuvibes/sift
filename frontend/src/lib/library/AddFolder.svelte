@@ -49,8 +49,8 @@
 
 	async function openAdd() {
 		refused = undefined;
-		// Opened fresh each time, so the dialog starts at the top of the media area rather than
-		// wherever it was left after the last folder was added.
+		// Opened fresh each time, on the folders in Sift, never on the drives it was left on.
+		picker.scope = 'granted';
 		await picker.openForSheet();
 		addOpen = true;
 	}

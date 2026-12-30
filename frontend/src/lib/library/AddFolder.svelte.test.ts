@@ -138,6 +138,20 @@ describe('in a browser', () => {
 		);
 	});
 
+	it('opens on the folders in Sift again after Cancel on the drives', async () => {
+		const { picker } = render(false);
+		const scopes: string[] = [];
+		picker.openForSheet.mockImplementation(async () => void scopes.push(picker.scope));
+		press('Add a folder');
+		await settle();
+		picker.scope = 'machine';
+		press('Cancel');
+		await settle();
+		press('Add a folder');
+		await settle();
+		expect(scopes).toEqual(['granted', 'granted']);
+	});
+
 	it('keeps Add folder grey on the list, says what it waits for, and adds nothing', async () => {
 		const { library, picker } = render(false);
 		Object.assign(picker, { entries: [{ name: 'media', path: 'D:\\media' }] });
