@@ -148,6 +148,12 @@ async def check_may_change(
     await _refused_if_silent(check_folder_may_change(directory, so=so, making=making))
 
 
+async def ask_or_refuse[T](folder: Path, question: Callable[[], T]) -> T:
+    """One blocking question about a library folder on the way to a change in it, refused where the
+    folder doesn't answer."""
+    return await _refused_if_silent(lanes.ask(folder / "any", question))
+
+
 async def _refused_if_silent[T](asked: Awaitable[T]) -> T:
     try:
         return await asked

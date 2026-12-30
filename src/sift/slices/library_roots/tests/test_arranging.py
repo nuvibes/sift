@@ -9,12 +9,12 @@ announces itself to the other browsers.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 
 import pytest
 
-from sift.kernel import changes, library_write
+from sift.kernel import changes, lanes, library_write
 from sift.kernel.access import Effect, ObjectType, Repository
 from sift.kernel.changes import About, ChangeBus
 from sift.kernel.config import Settings
@@ -25,6 +25,8 @@ from sift.kernel.db import Database, IntegrityError
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.kernel.library_write import LibraryWriteRefused, create_directory, move_directory
+from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.tests.silent_disk import SilentDisk
 from sift.slices.library_roots import jobs, moved_folders
 from sift.slices.library_roots import service as service_module
 from sift.slices.library_roots.service import LibraryService
@@ -635,6 +637,38 @@ async def test_a_move_that_cannot_be_put_back_says_to_rescan(
             folder_id=made.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
         )
     assert (Path(managed_root.abs_path) / "Trips").is_dir()
+
+
+@pytest.mark.parametrize("press", ["create", "place", "move"])
+async def test_a_folder_change_on_a_drive_that_stopped_answering_is_refused(
+    managed_root: Root,
+    service: LibraryService,
+    library_store: LibraryStore,
+    monkeypatch: pytest.MonkeyPatch,
+    press: str,
+) -> None:
+    """Finding where the folder is asks the drive before the change does, and is given up too."""
+    base = Path(managed_root.abs_path)
+    top = await library_store.root_folder(managed_root.id)
+    assert top is not None
+    made = await service.create_folder(parent_id=top.id, name="Holidays")
+    disk = SilentDisk(monkeypatch, library=base)
+    presses: dict[str, Callable[[], Awaitable[object]]] = {
+        "create": lambda: service.create_folder(parent_id=top.id, name="Trips"),
+        "place": lambda: service.place_folder(parent_id=top.id, name="Trips"),
+        "move": lambda: service.move_folder(
+            folder_id=made.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
+        ),
+    }
+    disk.hangs(service_module, "confine", about=base)
+    try:
+        with pytest.raises(LibraryWriteRefused) as refused:
+            await presses[press]()
+        assert str(refused.value) == NOT_ANSWERING
+        assert lanes.stuck() == {"library": 1}
+    finally:
+        await disk.answers()
+    assert [one.name for one in base.iterdir()] == ["Holidays"]
 
 
 async def test_removing_a_folder_that_is_already_gone_is_not_a_failure(

@@ -25,7 +25,10 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import MOST_SUBJECTS
 from sift.kernel.reach import VAULT_LOCKED
+from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.tests.silent_disk import SilentDisk
 from sift.slices.delete import service, unwritable
+from sift.slices.delete import service as delete_service
 from sift.slices.delete.refusals import (
     IN_USE,
     IN_USE_MANY,
@@ -745,6 +748,26 @@ async def test_a_folder_holding_something_the_actor_cannot_see_deletes_nothing(
         await deleter.remove_folder(folder.id, actor=admin)
 
     assert (managed.path / "clips" / "one.mp4").exists(), "nothing may go while something is hidden"
+
+
+async def test_a_folder_on_a_drive_that_stopped_answering_is_refused_and_keeps_its_files(
+    deleter: Deleter,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    folder = await deleter._library.upsert_folder(managed.root.id, "clips")
+    await add_file(managed, "clips/one.mp4", folder_id=folder.id)
+    disk = SilentDisk(monkeypatch, library=managed.path)
+    disk.hangs(delete_service, "confine", about=managed.path)
+    try:
+        with pytest.raises(DeleteRefused) as refused:
+            await deleter.remove_folder(folder.id, actor=admin)
+        assert str(refused.value) == NOT_ANSWERING
+    finally:
+        await disk.answers()
+    assert (managed.path / "clips" / "one.mp4").exists()
 
 
 # --- the vault, which is the one refusal that does not wear the undifferentiated face -----------

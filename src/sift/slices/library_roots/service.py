@@ -4,7 +4,6 @@ Removing drops the grants first: a grant left after the delete names an id that 
 
 from __future__ import annotations
 
-import asyncio
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
@@ -32,6 +31,7 @@ from sift.kernel.ingress import IngressRejected
 from sift.kernel.ledger import Actor
 from sift.kernel.library_write import (
     LibraryWriteRefused,
+    ask_or_refuse,
     check_may_change,
     create_directory,
     forget_folder,
@@ -353,7 +353,8 @@ class LibraryService:
             raise LibraryWriteRefused("That folder isn't there any more.")
         root = await require_root(self._library, parent.root_id)
 
-        directory = await asyncio.to_thread(_inside, Path(root.abs_path), parent.rel_path)
+        base = Path(root.abs_path)
+        directory = await ask_or_refuse(base, partial(_inside, base, parent.rel_path))
         made = await create_directory(directory, name)
 
         rel_path = f"{parent.rel_path}/{made.name}" if parent.rel_path else made.name
@@ -374,7 +375,8 @@ class LibraryService:
         except InvalidFilename as refusal:
             raise LibraryWriteRefused(str(refusal)) from refusal
         rel_path = f"{parent.rel_path}/{wanted}" if parent.rel_path else wanted
-        there = await asyncio.to_thread(_folder_on_disk, Path(root.abs_path), rel_path)
+        base = Path(root.abs_path)
+        there = await ask_or_refuse(base, partial(_folder_on_disk, base, rel_path))
         if there is None:
             return await self.create_folder(parent_id=parent_id, name=wanted)
         await check_may_change(there)
@@ -416,8 +418,8 @@ class LibraryService:
             return folder
 
         base = Path(root.abs_path)
-        source = await asyncio.to_thread(_inside, base, folder.rel_path)
-        destination = await asyncio.to_thread(_inside, base, rel_path)
+        source = await ask_or_refuse(base, partial(_inside, base, folder.rel_path))
+        destination = await ask_or_refuse(base, partial(_inside, base, rel_path))
         await move_directory(source, destination)
 
         try:

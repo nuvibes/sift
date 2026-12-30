@@ -38,6 +38,7 @@ from sift.kernel.jobs.file_gone import being_deleted
 from sift.kernel.ledger import Object
 from sift.kernel.library_write import (
     LibraryWriteRefused,
+    ask_or_refuse,
     check_may_change,
     forget_folder,
     require_root,
@@ -727,7 +728,8 @@ class Deleter:
                 reverse=True,
             )
             directories = [
-                (row, await asyncio.to_thread(confine, base, base / row.rel_path)) for row in under
+                (row, await ask_or_refuse(base, partial(confine, base, base / row.rel_path)))
+                for row in under
             ]
             for _, directory in directories:
                 await check_may_change(directory)
