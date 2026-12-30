@@ -31,9 +31,9 @@ async function counts(page: Page, problems: (asked: URL) => Problem[] = () => []
 async function openPanel(page: Page): Promise<void> {
 	const press = filterButton(page);
 	await expect(press).toBeVisible();
-	// A second page of one test finds the panel as the first left it: a press would shut it.
-	await page.waitForTimeout(500);
-	if ((await page.locator('.panel-slot .column').count()) === 0) await press.click();
+	// A panel the last page left open opens by itself, and a press would shut it.
+	const left = await page.evaluate(() => localStorage.getItem('sift.filters.panel'));
+	if (left !== 'open') await press.click();
 	await expect(page.locator('.panel-slot .column').first()).toBeVisible();
 	await stillFor(page.locator('.panel-slot'), 400);
 }
