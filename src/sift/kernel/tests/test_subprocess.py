@@ -144,7 +144,7 @@ async def test_a_cancelled_run_kills_the_tool_rather_than_leaving_it_behind(
     # the read that follows comes back empty and `int('')` raises inside the setup of a test about
     # something else entirely.
     said = ""
-    for _ in range(500):
+    for _ in range(int(EVENTUALLY_SECONDS / 0.02)):
         said = marker.read_text().strip() if marker.exists() else ""
         if said:
             break
