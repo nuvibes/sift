@@ -253,9 +253,10 @@ export const COPY = {
 		unprotected: {
 			lead: (times: string) =>
 				`Since Sift started, some programs it runs had Sift's full permissions instead of limited ones: ${times}.`,
-			/* Each reason in plain words; any other is the program's own name, said as it is. */
+			/* Each reason in plain words; any other is a program, by its own name. */
 			share: 'A file on a network share, which is expected when the library lives on one',
 			refused: 'Windows refused the limited permissions',
+			program: (name: string) => `${name} can't start with limited permissions`,
 			reason: (why: string, times: string) => `${why}: ${times}`
 		}
 	},

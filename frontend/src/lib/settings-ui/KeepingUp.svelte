@@ -127,7 +127,7 @@
 						? COPY.keepingUp.unprotected.share
 						: why === NO_CONFINED_START
 							? COPY.keepingUp.unprotected.refused
-							: why,
+							: COPY.keepingUp.unprotected.program(why),
 					COPY.keepingUp.times(count)
 				)
 			}));

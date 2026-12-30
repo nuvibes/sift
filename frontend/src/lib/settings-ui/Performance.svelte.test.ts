@@ -499,7 +499,7 @@ describe('is Sift keeping up', () => {
 			[...(unprotected()?.querySelectorAll('li') ?? [])].map((one) => one.textContent?.trim())
 		).toEqual([
 			'A file on a network share, which is expected when the library lives on one: 4 times',
-			'ffmpeg.exe: 1 time',
+			"ffmpeg.exe can't start with limited permissions: 1 time",
 			'Windows refused the limited permissions: 1 time'
 		]);
 		expect(unprotected()?.querySelectorAll('.verdict.bad')).toHaveLength(1);
