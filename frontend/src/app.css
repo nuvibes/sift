@@ -562,8 +562,10 @@
 	/* A tip or a Guide step floats beside the control it points at, on a page or in a dialog. It
 	   is not opened by a press, so a menu or a panel that is opens over it. */
 	--z-tip: 75;
-	--z-menu: 80;
-	--z-toast: 85;
+	/* Over a dialog, whose act it may be answering, and under a menu: a toast comes by itself, and a
+	   menu was opened by a press, so its rows are never under one. */
+	--z-toast: 80;
+	--z-menu: 85;
 	--z-tooltip: 90;
 	--z-drop-overlay: 100; /* dragging a file over the window outranks everything */
 	--z-shutter: 105; /* a screenshot's shutter covers the whole screen for a moment, above all */
