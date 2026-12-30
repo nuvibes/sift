@@ -18,6 +18,7 @@ from sift.kernel.library_write import (
     check_folder_may_change,
     check_may_change,
     create_directory,
+    deletes_anyway,
     move_directory,
 )
 from sift.kernel.storage_waits import NOT_ANSWERING
@@ -80,4 +81,12 @@ async def test_a_task_is_told_the_folder_stopped_answering_so_it_can_wait(
     disk.hangs(library_write, "check_folder_writable", about=base)
     with pytest.raises(lanes.StoppedAnswering):
         await check_folder_may_change(base)
+    assert lanes.stuck() == {"library": 1}
+
+
+async def test_a_file_on_a_silent_disk_is_not_said_to_be_free_to_go(
+    disk: SilentDisk, base: Path
+) -> None:
+    disk.hangs(library_write, "may_delete", about=base)
+    assert not await deletes_anyway(base / "Holidays")
     assert lanes.stuck() == {"library": 1}

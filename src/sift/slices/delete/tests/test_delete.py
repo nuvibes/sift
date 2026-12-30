@@ -317,11 +317,8 @@ async def test_a_managed_root_that_has_since_become_unwritable_is_refused(
     """
     added = await add_file(managed, "clip.mp4")
 
-    # Patched where the check reads it, which is the kernel module that owns the question, not
-    # in this slice, which never asks the filesystem anything itself.
-    import sift.kernel.content.library as library_module
-
-    monkeypatch.setattr(library_module, "mount_is_readonly", lambda path: True)
+    # The volume's own flag, which every question about writing or deleting there starts from.
+    monkeypatch.setattr("sift.kernel.paths._volume_readonly", lambda path: True)
 
     with pytest.raises(DeleteRefused, match="read-only"):
         await deleter.remove(added.asset.id, mode="disk", actor=admin)

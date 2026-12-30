@@ -97,6 +97,10 @@ _RIGHT_TO_ADD: Mapping[Making, int] = {"file": 0x2, "folder": 0x4}
 #: since Windows creates folders that way and files without it.
 _OPENED_AS: Mapping[Making, int] = {"file": 0x1, "folder": 0x4001}
 
+#: The Windows right to delete, which it also gives for a right to delete in the folder; and how a
+#: file or a folder is opened to ask: itself, where it is a link.
+_RIGHT_TO_DELETE, _OPENED_ITSELF = 0x10000, 0x20_0000
+
 #: Windows' refusals: access denied, a write-protected disk, and a share's own no.
 _NOT_ALLOWED = frozenset({5, 19, 65})
 
@@ -107,8 +111,16 @@ _SHARING_VIOLATION = 32
 def _may_create(path: Path, making: Making) -> bool:
     """Whether this account may create a file or a folder in here, asked without creating one."""
     if _WINDOWS:
-        return _windows_may_create(path, making)
+        return _windows_allows(path, _RIGHT_TO_ADD[making], _OPENED_AS[making])
     return os.access(system_path(path), os.W_OK)
+
+
+@waits_on_storage
+def may_delete(path: Path) -> bool:
+    """Ask if Windows would delete this for Sift, deleting nothing; elsewhere no. Blocking."""
+    if not _WINDOWS or mount_is_readonly(path.parent):
+        return False
+    return _windows_allows(path, _RIGHT_TO_DELETE, _OPENED_ITSELF)
 
 
 #: NtCreateFile's two structures, made once: ctypes keeps every pointer type it is given.
@@ -131,11 +143,11 @@ class _ObjectAttributes(ctypes.Structure):
     ]
 
 
-def _windows_may_create(path: Path, making: Making) -> bool:
-    """Windows' own permission check, made by opening the folder with the right to add to it.
+def _windows_allows(path: Path, right: int, opened_as: int) -> bool:
+    """Windows' own permission check, made by opening the file or folder with the right asked for.
     `os.access` says yes there for every folder. Asked of NtCreateFile because CreateFileW opens a
     folder only for backup, which lets an elevated Sift past permissions its writes are held to.
-    Deleting inside is not asked for: Modify gives that on each file instead."""
+    Deleting is asked of each file (`may_delete`): Modify gives it there, not on the folder."""
     OBJ_CASE_INSENSITIVE = 0x40
     SHARE_ALL = 0x7
     FILE_OPEN = 1
@@ -168,14 +180,14 @@ def _windows_may_create(path: Path, making: Making) -> bool:
             answer = (ctypes.c_void_p * 2)()
             status = ntdll.NtCreateFile(
                 ctypes.byref(handle),
-                _RIGHT_TO_ADD[making],
+                right,
                 ctypes.byref(asked),
                 ctypes.byref(answer),
                 None,
                 0,
                 SHARE_ALL,
                 FILE_OPEN,
-                _OPENED_AS[making],
+                opened_as,
                 None,
                 0,
             )
@@ -237,6 +249,7 @@ __all__ = [
     "Writability",
     "confine",
     "is_writable",
+    "may_delete",
     "mount_is_readonly",
     "same_filesystem",
     "writability",

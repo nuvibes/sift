@@ -66,6 +66,7 @@ async def read_only(
         return False if directory in (path, *path.parents) else real(path)
 
     monkeypatch.setattr("sift.kernel.content.library.is_writable", refusing_here)
+    monkeypatch.setattr("sift.kernel.library_write.may_delete", refusing_here)
     root = await library_store.create_root(name="Archive", abs_path=directory)
     return Library(root=root, path=directory)
 

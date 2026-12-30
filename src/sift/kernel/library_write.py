@@ -26,7 +26,7 @@ from sift.kernel.content.library import (
 from sift.kernel.filenames import InvalidFilename, check_folder_name
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import refused_for_length, system_path, too_long
-from sift.kernel.paths import Making
+from sift.kernel.paths import Making, may_delete
 from sift.kernel.storage_waits import NOT_ANSWERING, or_undone
 
 log = get_logger(__name__)
@@ -129,6 +129,10 @@ async def require_root(library: LibraryStore, root_id: str) -> Root:
     return root
 
 
+#: What a folder that refuses writing costs a delete, for `check_folder_writable`'s sentence.
+DELETE_COST = "Sift can't delete anything in the folder"
+
+
 async def check_folder_may_change(
     directory: Path, *, so: str = LIBRARY_COST, making: Making = "file"
 ) -> None:
@@ -164,6 +168,15 @@ async def _refused_if_silent[T](asked: Awaitable[T]) -> T:
 FOLDER_TOO_LONG = (
     "That folder's full path would be too long for Windows to open, so choose a shorter name."
 )
+
+
+async def deletes_anyway(target: Path) -> bool:
+    """Whether this file or folder can be deleted though `check_may_change` refuses its folder: the
+    disk can keep new files out and still allow the ones there to go. One that is silent does not."""
+    try:
+        return await ask_or_refuse(target.parent, partial(may_delete, target))
+    except LibraryWriteRefused:
+        return False
 
 
 async def create_directory(directory: Path, name: str) -> Path:

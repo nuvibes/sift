@@ -192,9 +192,9 @@ async def test_a_folder_is_asked_once_a_page_whether_sift_may_change_it(
     asked: list[Path] = []
     real = check_may_change
 
-    async def counted(directory: Path) -> None:
+    async def counted(directory: Path, *, so: str) -> None:
         asked.append(directory)
-        await real(directory)
+        await real(directory, so=so)
 
     monkeypatch.setattr(service, "check_may_change", counted)
 

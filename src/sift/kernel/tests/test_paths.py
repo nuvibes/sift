@@ -839,3 +839,69 @@ def test_without_codes_a_folder_is_missing_only_where_its_parent_answers(
 
     assert paths.presence(tmp_path / "gone") == "missing"
     assert paths.presence(tmp_path / "no-branch" / "gone") == "silent"
+
+
+# --- deleting where nothing new may be made ----------------------------------------------------
+
+
+@WINDOWS_ONLY
+def test_a_file_can_go_from_a_folder_that_takes_no_new_ones(refused_folder: Path) -> None:
+    clip = refused_folder / "clip.txt"
+    assert not is_writable(refused_folder)
+
+    assert paths.may_delete(clip)
+
+    assert clip.read_text() == "x", "asking deletes nothing"
+    clip.unlink()
+
+
+@WINDOWS_ONLY
+def test_a_file_whose_delete_windows_refuses_may_not_go(refused_folder: Path) -> None:
+    clip = refused_folder / "clip.txt"
+    permission(refused_folder, "/deny", f"{EVERYONE}:(DC)")
+    permission(clip, "/deny", f"{EVERYONE}:(DE)")
+    try:
+        assert not paths.may_delete(clip)
+        with pytest.raises(PermissionError):
+            clip.unlink()
+    finally:
+        permission(clip, "/remove:d", EVERYONE)
+
+
+@WINDOWS_ONLY
+def test_an_empty_folder_can_go_as_a_file_can(refused_folder: Path) -> None:
+    (refused_folder / "clip.txt").unlink()
+    assert paths.may_delete(refused_folder)
+
+
+@WINDOWS_ONLY
+def test_a_file_that_is_not_there_may_not_go(tmp_path: Path) -> None:
+    assert not paths.may_delete(tmp_path / "gone.txt")
+
+
+@pytest.mark.parametrize("volume", [True, None], ids=["read-only", "not answering"])
+def test_nothing_goes_from_a_disk_that_is_read_only_or_silent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, volume: bool | None
+) -> None:
+    ntdll = windows_answers(monkeypatch, handle=44)
+    monkeypatch.setattr(paths, "_volume_readonly", lambda _path: volume)
+    assert not paths.may_delete(tmp_path / "clip.txt")
+    assert ntdll.asked == []
+
+
+def test_a_delete_is_asked_with_the_right_to_delete_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Of the link itself where it is one, and with no backup intent, which an elevated Sift's
+    delete does not have either."""
+    ntdll = windows_answers(monkeypatch, handle=44)
+    assert paths.may_delete(tmp_path / "clip.txt")
+    assert ntdll.asked == [(0x10000, 0x200000)]
+    assert ntdll.closed == [44]
+
+
+def test_elsewhere_the_folder_answers_for_its_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(paths, "_WINDOWS", False)
+    assert not paths.may_delete(tmp_path)

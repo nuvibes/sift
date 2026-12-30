@@ -15,7 +15,12 @@ from sift.kernel.content import Asset, Location, LocationStatus
 from sift.kernel.content.extra_copies import ExtraCopyReads
 from sift.kernel.content.identity_paths import check_rel_path
 from sift.kernel.db import Database
-from sift.kernel.library_write import LibraryWriteRefused, check_may_change
+from sift.kernel.library_write import (
+    DELETE_COST,
+    LibraryWriteRefused,
+    check_may_change,
+    deletes_anyway,
+)
 from sift.slices.dedup.copies_rule import CopyFacts
 
 
@@ -55,7 +60,7 @@ class CopyReads:
         self, asset_ids: Sequence[str], *, judge_writes: bool
     ) -> dict[str, list[Copy]]:
         """Every copy of each file, judged. `judge_writes` asks each folder whether it can change,
-        which a count does not need: a copy that cannot be changed is still counted."""
+        which a count does not need: a copy that cannot go is still counted."""
         found = await self._places.locations_of(asset_ids)
         every = [one for copies in found.values() for one in copies]
         sharing = await self._tables.sharing([one.id for one in every])
@@ -78,7 +83,7 @@ class CopyReads:
             path = await self._joined(location)
             if path is not None:
                 storage = await self._storage_of(path.parent)
-                read_only = judge_writes and await self._cannot_change(path.parent)
+                read_only = judge_writes and await self._cannot_go(path)
         facts = CopyFacts(
             location_id=location.id,
             root_id=location.root_id,
@@ -121,12 +126,16 @@ class CopyReads:
             self._storage[folder] = await _storage_of(folder)
         return self._storage[folder]
 
+    async def _cannot_go(self, path: Path) -> bool:
+        """Whether a delete would refuse this copy: asked of its folder, then of the file itself."""
+        return await self._cannot_change(path.parent) and not await deletes_anyway(path)
+
     async def _cannot_change(self, folder: Path) -> bool:
         """Whether the write door refuses this folder, asked once per folder in a pass."""
         held = self._read_only.get(folder)
         if held is None:
             try:
-                await check_may_change(folder)
+                await check_may_change(folder, so=DELETE_COST)
                 held = False
             except LibraryWriteRefused:
                 held = True

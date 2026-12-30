@@ -37,9 +37,11 @@ from sift.kernel.forgetting import RemovedFile
 from sift.kernel.jobs.file_gone import being_deleted
 from sift.kernel.ledger import Object
 from sift.kernel.library_write import (
+    DELETE_COST,
     LibraryWriteRefused,
     ask_or_refuse,
     check_may_change,
+    deletes_anyway,
     forget_folder,
     require_root,
     until_free,
@@ -732,7 +734,7 @@ class Deleter:
                 for row in under
             ]
             for _, directory in directories:
-                await check_may_change(directory)
+                await self._check_goes(directory, directory)
         except LibraryWriteRefused as refusal:
             raise DeleteRefused(str(refusal)) from refusal
         return directories
@@ -943,8 +945,19 @@ class Deleter:
                 absent.append(one)
         return there, absent
 
+    async def _check_goes(self, target: Path, folder: Path) -> bool:
+        """Refuse a file or folder the disk would not let go; whether `folder` may be changed, which
+        answers for everything in it. In one that may not, each is asked for itself."""
+        try:
+            await check_may_change(folder, so=DELETE_COST)
+        except LibraryWriteRefused:
+            if not await deletes_anyway(target):
+                raise
+            return False
+        return True
+
     async def _writable_path(self, location: Location, checked: set[Path] | None = None) -> Path:
-        """Where this location's file is, once `check_may_change` allows it; an archive member is
+        """Where this location's file is, once `_check_goes` allows it; an archive member is
         refused. A folder in `checked` was allowed a moment ago and is not asked again: the question
         costs milliseconds, and more on a share.
         """
@@ -954,8 +967,8 @@ class Deleter:
             await require_root(self._library, location.root_id)
             path = await self._content.path_of(location)
             if checked is None or path.parent not in checked:
-                await check_may_change(path.parent)
-                if checked is not None:
+                whole = await self._check_goes(path, path.parent)
+                if whole and checked is not None:
                     checked.add(path.parent)
         except LibraryWriteRefused as refusal:
             # Its folder not being there is the file having moved, not a folder Sift may not change.

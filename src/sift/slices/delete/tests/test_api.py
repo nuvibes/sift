@@ -176,6 +176,7 @@ def test_deleting_from_disk_on_a_read_only_root_is_a_conflict_not_a_refusal(
     """Deleting on a read-only root is a 409 saying what to check: the folder refuses."""
     sign_in(client, "admin")
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
+    monkeypatch.setattr("sift.kernel.library_write.may_delete", lambda _path: False)
 
     response = client.delete(f"/api/assets/{AN_ASSET}?mode=disk")
 
@@ -409,6 +410,7 @@ def test_a_folder_sift_may_not_change_is_refused_before_any_file_goes(
     sign_in(client, "admin")
     _seed_a_subtree(client, library)
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
+    monkeypatch.setattr("sift.kernel.library_write.may_delete", lambda _path: False)
 
     response = client.delete(f"{FOLDERS}/{A_SUBFOLDER}")
 
@@ -609,6 +611,7 @@ def test_the_sheet_is_told_of_a_folder_sift_may_not_write_in_in_the_deletes_word
 ) -> None:
     """Asked before anything is pressed, and answered as the delete itself would be."""
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
+    monkeypatch.setattr("sift.kernel.library_write.may_delete", lambda _path: False)
     sign_in(client, "admin")
 
     asked = client.post("/api/assets/delete/check", json={"asset_ids": [AN_ASSET]})

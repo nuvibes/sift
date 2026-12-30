@@ -269,7 +269,7 @@ async def usable_directory(candidate: Path, settings: Settings) -> Path:
 
 
 #: What a refusal to write costs a library folder, said after "so"; a download folder says its own.
-LIBRARY_COST = "Sift can't delete or organize anything in the folder"
+LIBRARY_COST = "Sift can't add, rename or move anything in the folder"
 
 
 def check_folder_writable(

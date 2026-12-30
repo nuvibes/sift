@@ -213,16 +213,51 @@ async def test_a_copy_in_a_folder_sift_may_not_change_stays(
     asset_id, _, _ = await _two_copies(add_file, managed, temp_db)
     refused = managed.path / "b"
 
-    async def door(folder: Path) -> None:
+    async def door(folder: Path, *, so: str) -> None:
         if folder == refused:
             raise LibraryWriteRefused("This folder is read-only.")
 
     monkeypatch.setattr(copies_reads, "check_may_change", door)
+    monkeypatch.setattr(copies_reads, "deletes_anyway", _never)
     tally = Tally()
     await service.run(mode="disk", actor=admin, since=None, tally=tally)
 
     assert (refused / "new.mp4").exists()
     assert set(tally.left.values()) == {(asset_id, "read_only")}
+
+
+async def _never(_target: Path) -> bool:
+    return False
+
+
+async def test_a_copy_in_a_folder_that_takes_nothing_new_goes_where_the_disk_lets_it(
+    copies: tuple[ExtraCopies, Receipts],
+    add_file: Callable[..., Any],
+    managed: Library,
+    temp_db: Database,
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _ = copies
+    await _two_copies(add_file, managed, temp_db)
+    refusing = managed.path / "b"
+    asked: list[Path] = []
+
+    async def door(folder: Path, *, so: str) -> None:
+        if folder == refusing:
+            raise LibraryWriteRefused("Sift isn't allowed to write in this folder.")
+
+    async def lets_go(target: Path) -> bool:
+        asked.append(target)
+        return True
+
+    monkeypatch.setattr(copies_reads, "check_may_change", door)
+    monkeypatch.setattr(copies_reads, "deletes_anyway", lets_go)
+    tally = Tally()
+    await service.run(mode="disk", actor=admin, since=None, tally=tally)
+
+    assert asked == [refusing / "new.mp4"]
+    assert not (refusing / "new.mp4").exists()
 
 
 async def test_a_copy_shared_differently_from_the_kept_copy_stays(
@@ -823,9 +858,9 @@ async def test_a_folder_is_asked_once_whether_it_can_change_however_many_copies_
     await add_file(managed, "b/newer.mp4")
     asked: list[str] = []
 
-    async def door(folder: Path) -> None:
+    async def door(folder: Path, *, so: str) -> None:
         asked.append(folder.name)
-        await check_may_change(folder)
+        await check_may_change(folder, so=so)
 
     monkeypatch.setattr(copies_reads, "check_may_change", door)
     tally = Tally()
