@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import sqlite3
 import tempfile
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -19,13 +20,14 @@ from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_judged import statement_name
 from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
 from sift.slices.auth.service import _TOUCH_SESSION
-from sift.testing import statement_ledger as ledger
 from sift.testing import (
+    statement_asks,
     statement_passes,
     statement_plans,
     statement_selection,
     statement_steps,
 )
+from sift.testing import statement_ledger as ledger
 from sift.testing.fixture_library import fixture_library, questions
 
 SMALL, LARGE = ledger.SIZES
@@ -431,3 +433,23 @@ def test_a_pass_does_not_raise_what_a_screen_may_cost() -> None:
         "select:t#1": 16,
         "select:t#1@pass": 9_000,
     }
+
+
+def test_every_read_of_an_area_is_answered(walked: ledger.Walk) -> None:
+    """A refusal runs no statement worth a price, so a route that turns its ask away says so."""
+    names: defaultdict[str, str] = defaultdict(lambda: "typed")
+    asked = statement_asks.reads(walked.library, names)
+    assert len(asked) > 40
+    answered = {(who, label): walked.statuses[f"{who} {label}"] for who, label, _ in asked}
+    assert {ask: status for ask, status in answered.items() if status != 200} == {}
+
+
+def test_a_read_that_is_owed_is_one_an_area_would_ask(
+    walked: ledger.Walk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owed = set(statement_asks.OWED)
+    monkeypatch.setattr(statement_asks, "OWED", {})
+    names: defaultdict[str, str] = defaultdict(lambda: "typed")
+    every = statement_asks.reads(walked.library, names)
+    assert owed <= {f"{who} {label}" for who, label, _ in every}
+    assert not owed & set(walked.statuses)

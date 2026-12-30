@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The rest of what the statement ledger's walk asks, an area at a time: every read a page of it
+makes past its opening one, with the rows each needs to reach its statements.
+
+Not asked: a route that hands over a file's own bytes, since the made library has no files and a
+refusal prices nothing; and a file picked at random, whose steps are the pick's own. `OWED` names
+the reads that cost the library today, left out until each is mended.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Mapping
+from pathlib import Path
+
+from sift.testing.fixture_library import FixtureLibrary
+
+#: Who asks, what the ask is called, and its path.
+Read = tuple[str, str, str]
+
+_GROUP = "01HX0000000000000000000M00"
+_MADE_GROUP = "INSERT INTO acl_groups VALUES (?, 'Fixture group', 'fixture group', 0)"
+_IN_GROUP = "INSERT INTO acl_group_members VALUES (?, ?, 0)"
+#: What the member already holds, but whole library folders, given by the group too: nobody is
+#: shown a file more or less, so the stored answers stand and every other figure of the walk with it.
+_GROUPS_GRANTS = """
+INSERT INTO acl_group_grants
+SELECT ?, object_type, object_id, effect, 0, id FROM acl_grants
+ WHERE subject_user_id = ? AND object_type <> 'root' AND object_id IS NOT NULL
+"""
+_GIVEN_BY_IT = """
+INSERT INTO acl_grants_by_group
+SELECT id FROM acl_grants
+ WHERE subject_user_id = ? AND object_type <> 'root' AND object_id IS NOT NULL
+"""
+_SAVED = """
+INSERT INTO saved_searches (id, user_id, kind, name, query, created_at)
+VALUES (?, ?, 'asset', 'Fixture search', 'media:video', 0)
+"""
+
+_PAGE = "limit=50&offset=0"
+
+_PLACES_ABOVE = "SQLite reads every folder to find the few above one"
+
+#: Reads the walk would fail on growth or on a table read end to end, each with what it costs. A
+#: price of its own would call the cost settled; asked, they would hold every other read up. One is
+#: taken out as its statement is mended, and the walk asks it from then on.
+OWED: Mapping[str, str] = {
+    "admin GET /api/sharing/sources folder": _PLACES_ABOVE,
+    "admin GET /api/sharing/sources item": _PLACES_ABOVE,
+}
+
+
+def _things(lib: FixtureLibrary) -> dict[str, str]:
+    """One of everything that can be shared, by its kind."""
+    return {
+        "root": lib.root,
+        "folder": lib.folder,
+        "item": lib.asset,
+        "tag": lib.tag,
+        "person": lib.person,
+        "collection": lib.collection,
+        "site": lib.site,
+        "photo_set": lib.photo_set,
+        "song": lib.song,
+    }
+
+
+def seed(db_path: Path, lib: FixtureLibrary) -> None:
+    """A group a guest holds grants through, and a saved search of the admin's and of a guest's."""
+    member = lib.guests[2]
+    connection = sqlite3.connect(db_path)
+    try:
+        with connection:
+            connection.execute(_MADE_GROUP, (_GROUP,))
+            connection.execute(_IN_GROUP, (_GROUP, member))
+            connection.execute(_GROUPS_GRANTS, (_GROUP, member))
+            connection.execute(_GIVEN_BY_IT, (member,))
+            for at, who in enumerate((lib.admin, lib.guests[0]), start=1):
+                connection.execute(_SAVED, (f"01HX0000000000000000000S0{at}", who))
+    finally:
+        connection.close()
+
+
+def sharing(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
+    """The Sharing pages: who is shown one of each kind, through what, and what each guest and
+    group is shown."""
+    found = [
+        ("admin", "GET /api/sharing/users", "/api/sharing/users"),
+        ("admin", "GET /api/sharing/groups", "/api/sharing/groups"),
+        ("admin", "GET /api/sharing/groups/{id}", f"/api/sharing/groups/{_GROUP}"),
+        (
+            "admin",
+            "GET /api/sharing/groups/{id}/things",
+            f"/api/sharing/groups/{_GROUP}/things?{_PAGE}",
+        ),
+        (
+            "admin",
+            "GET /api/sharing/groups/{id}/losing",
+            f"/api/sharing/groups/{_GROUP}/losing?{_PAGE}",
+        ),
+        ("admin", "GET /api/sharing/granted", f"/api/sharing/granted?user={lib.guests[0]}"),
+        (
+            "admin",
+            "GET /api/sharing/granted in a group",
+            f"/api/sharing/granted?user={lib.guests[2]}",
+        ),
+        ("admin", "GET /api/sharing global", "/api/sharing?object_type=global"),
+        (
+            "guest",
+            "GET /api/sharing/hidden-by item",
+            f"/api/sharing/hidden-by?object_type=item&object_id={lib.guest_asset}",
+        ),
+    ]
+    for kind, one in _things(lib).items():
+        of = f"object_type={kind}&object_id={one}"
+        found += [
+            ("admin", f"GET /api/sharing{route} {kind}", f"/api/sharing{route}?{of}")
+            for route in ("", "/sources", "/groups/on", "/hidden-by")
+        ]
+        if kind != "item":
+            found.append(
+                ("guest", f"GET /api/sharing/hidden-by {kind}", f"/api/sharing/hidden-by?{of}")
+            )
+    for kind in ("root", "folder", "person", "tag", "collection", "site"):
+        for effect in ("share", "restrict"):
+            found.append(
+                (
+                    "admin",
+                    f"GET /api/sharing/granted/things {kind} {effect}",
+                    f"/api/sharing/granted/things?user={lib.guests[0]}"
+                    f"&kind={kind}&effect={effect}&{_PAGE}",
+                )
+            )
+    return found
+
+
+#: The areas asked with the screens, before the presses.
+AREAS = (sharing,)
+
+
+def reads(lib: FixtureLibrary, names: Mapping[str, str]) -> list[Read]:
+    return _paid([read for area in AREAS for read in area(lib, names)])
+
+
+def _paid(asked: list[Read]) -> list[Read]:
+    """What is asked today: everything but the reads owed a mend."""
+    return [read for read in asked if f"{read[0]} {read[1]}" not in OWED]

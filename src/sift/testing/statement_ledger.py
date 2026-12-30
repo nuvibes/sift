@@ -21,7 +21,7 @@ import time
 from collections.abc import Awaitable, Callable, Iterator, MutableMapping
 from contextlib import AbstractContextManager, AsyncExitStack, contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -42,7 +42,7 @@ from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.auth.tuning import SESSION_TOUCH_INTERVAL_SECONDS
 from sift.slices.messages.jobs import ASKING_TASK
-from sift.testing import statement_passes, statement_selection, statement_steps
+from sift.testing import statement_asks, statement_passes, statement_selection, statement_steps
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
 from sift.testing.fixture_library import FixtureLibrary, fixture_library, questions
@@ -485,8 +485,18 @@ def screens(lib: FixtureLibrary, names: Named) -> list[Ask]:
         for label, path in _everyones_reads(lib, who, names).items()
     ]
     asks += [Ask("admin", label, "GET", path) for label, path in _admins_reads(lib, names).items()]
+    asks += _reads(statement_asks.reads(lib, _typed(names)))
     asks += presses(lib)
     return asks
+
+
+def _reads(reads: list[statement_asks.Read]) -> list[Ask]:
+    return [Ask(who, label, "GET", path) for who, label, path in reads]
+
+
+def _typed(names: Named) -> dict[str, str]:
+    """The names an area's reads type, and the group of faces they open."""
+    return {**asdict(names), "pile": _GROUPS[0]}
 
 
 def presses(lib: FixtureLibrary) -> list[Ask]:
@@ -556,6 +566,7 @@ def walk(
         db_path = where / "data" / DATABASE_FILENAME
         db_path.parent.mkdir(parents=True, exist_ok=True)
         lib = asyncio.run(fixture_library(files, seed, db_path, viewer_rows))
+        statement_asks.seed(db_path, lib)
         names = named(db_path, lib)
         # The start's log is a file in this folder: held open, it keeps the folder on disk.
         with (

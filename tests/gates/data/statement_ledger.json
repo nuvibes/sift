@@ -28,6 +28,14 @@
     "80000": 32
    }
   },
+  "access.grantee": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/sharing/sources collection: before, the walk did not"
+  },
   "access.one_asset": {
    "stage": "db.read",
    "steps": {
@@ -1504,6 +1512,30 @@
    },
    "why": "a page of things' marks: the sharing mark also says when every guest a thing is shared with has sign-in turned off, one look at each guest's row: about 64 more steps for 704 before"
   },
+  "select:acl_grants#67eec6c0": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1776,
+    "80000": 1776
+   },
+   "why": "first asked by GET /api/sharing/sources collection: before, the walk did not"
+  },
+  "select:acl_grants#8d8f9684": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1280,
+    "80000": 640
+   },
+   "why": "first asked by GET /api/sharing/granted/things root restrict: before, the walk did not"
+  },
+  "select:acl_grants#9015d3e4": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 304,
+    "80000": 288
+   },
+   "why": "first asked by GET /api/sharing/granted/things collection restrict: before, the walk did not"
+  },
   "select:acl_grants#959bca82": {
    "stage": "db.read",
    "steps": {
@@ -1512,6 +1544,38 @@
    },
    "why": "Which of the files a delete lets go are shared one by one, asked once a page so a page with none takes no write: two indexed probes a file",
    "per": "file"
+  },
+  "select:acl_grants#99b6a9d3": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 304,
+    "80000": 288
+   },
+   "why": "first asked by GET /api/sharing/granted/things tag restrict: before, the walk did not"
+  },
+  "select:acl_grants#b696ad1b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 368,
+    "80000": 288
+   },
+   "why": "first asked by GET /api/sharing/granted: before, the walk did not"
+  },
+  "select:acl_grants#c11e1004": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 320,
+    "80000": 288
+   },
+   "why": "first asked by GET /api/sharing/granted/things site restrict: before, the walk did not"
+  },
+  "select:acl_grants#d799c134": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 304,
+    "80000": 288
+   },
+   "why": "first asked by GET /api/sharing/granted/things person restrict: before, the walk did not"
   },
   "select:acl_grants_by_group#218b5bcb": {
    "stage": "db.read",
@@ -1527,6 +1591,54 @@
     "20000": 16,
     "80000": 16
    }
+  },
+  "select:acl_group_grants#84e706ca": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 272,
+    "80000": 272
+   },
+   "why": "first asked by GET /api/sharing/groups/{id}/things: before, the walk did not"
+  },
+  "select:acl_group_members#21556549": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 96,
+    "80000": 96
+   },
+   "why": "first asked by GET /api/sharing/groups: before, the walk did not"
+  },
+  "select:acl_group_members#2a5449cc": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 304,
+    "80000": 304
+   },
+   "why": "first asked by GET /api/sharing/groups/{id}: before, the walk did not"
+  },
+  "select:acl_group_members#419be8f6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 560,
+    "80000": 560
+   },
+   "why": "first asked by GET /api/sharing/groups/{id}/losing: before, the walk did not"
+  },
+  "select:acl_group_members#7670a70a": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/sharing/groups/{id}: before, the walk did not"
+  },
+  "select:acl_group_members#c316c06b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by GET /api/sharing/groups/on collection: before, the walk did not"
   },
   "select:app_settings#b0efc436": {
    "stage": "db.read",
@@ -2312,6 +2424,14 @@
     "20000": 112,
     "80000": 112
    }
+  },
+  "select:collections#73d1cf28": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "first asked by GET /api/sharing/groups/{id}/losing: before, the walk did not"
   },
   "select:cover_pictures#0865c7c7@pass": {
    "stage": "db.sweep",
@@ -3630,6 +3750,14 @@
    },
    "why": "scanning a folder: a page or a row at a time"
   },
+  "select:library_roots#1a3740b8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 304,
+    "80000": 288
+   },
+   "why": "first asked by GET /api/sharing/granted/things folder restrict: before, the walk did not"
+  },
   "select:library_roots#3915581c": {
    "stage": "db.read",
    "steps": {
@@ -4177,6 +4305,14 @@
     "80000": 272
    }
   },
+  "select:sites#4ff878db": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "first asked by GET /api/sharing/groups/{id}/losing: before, the walk did not"
+  },
   "select:sites#6a500427@pass": {
    "stage": "db.read",
    "steps": {
@@ -4538,6 +4674,14 @@
     "80000": 16
    }
   },
+  "select:tags#1f1e91f8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "first asked by GET /api/sharing/groups/{id}/losing: before, the walk did not"
+  },
   "select:tags#288b7cdc": {
    "stage": "db.read",
    "steps": {
@@ -4661,6 +4805,14 @@
     "80000": 128
    },
    "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: who is shown each file, read once a delete"
+  },
+  "select:users#4b12a934": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 48
+   },
+   "why": "first asked by GET /api/sharing/granted: before, the walk did not"
   },
   "select:users#77c06ef5": {
    "stage": "db.read",
@@ -7171,6 +7323,14 @@
    },
    "why": "the count beside a wall's page, the same count as before with the join to the viewer's own state left out, since this count reads nothing from it; the Favorites wall: as many as the viewer's favorites",
    "per": "viewer"
+  },
+  "with:json_each#c935c349": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 352,
+    "80000": 352
+   },
+   "why": "first asked by GET /api/sharing/granted/things collection share: before, the walk did not"
   },
   "with:json_each#ca58fea4": {
    "stage": "db.read",
