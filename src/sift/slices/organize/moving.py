@@ -39,6 +39,7 @@ from sift.kernel.jobs import (
     Ended,
     Ending,
     JobContext,
+    JobFailedPermanently,
     JobHeld,
     JobPaused,
     JobQueue,
@@ -48,6 +49,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.library_write import Room
 from sift.kernel.log import get_logger
 from sift.kernel.paths import same_filesystem
+from sift.kernel.selections import Kept, SelectionAsked, SelectionRefused, Selections, WithTask
 from sift.kernel.sizes import size_said
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.vocabulary import MOVE_QUEUE
@@ -68,7 +70,7 @@ from sift.slices.organize.batch import moves_of
 from sift.slices.organize.emptied import Emptied, Out
 from sift.slices.organize.flight import Flight, Held, Pace, pace_for
 from sift.slices.organize.rules import Placed, Rule, RuleStore, Timing, nearest
-from sift.slices.organize.service import Organizer, OrganizeRefused
+from sift.slices.organize.service import NotFound, Organizer, OrganizeRefused
 
 log = get_logger(__name__)
 
@@ -184,6 +186,8 @@ class Mover:
         self._waits: dict[str, int] = {}
         #: Folders changing location, run by the same task (`changing`); set by whoever built it.
         self.changer: Changing | None = None
+        #: What reads a kept selection for a Move of all of it; set by whoever built it.
+        self.selections: Selections | None = None
 
     def now(self) -> int:
         """The organizer's clock."""
@@ -328,6 +332,40 @@ class Mover:
             payload["location_id"] = location_id
         return await self._queue.enqueue(MOVE_FILES, payload, requested_by=by)
 
+    async def queue_whole(
+        self, selections: Selections, selection: SelectionAsked, folder_id: str, *, by: Viewer
+    ) -> str:
+        """Hand a Move of a whole selection to the task, whichever disk each file goes to."""
+        if await self._library.get_folder(folder_id) is None:
+            raise NotFound("Sift can't find that folder.")
+
+        async def queued(_kept: Kept, with_task: WithTask) -> str:
+            return await self._queue.enqueue(
+                MOVE_FILES,
+                {
+                    "actor_id": by.id,
+                    "folder_id": folder_id,
+                    "selection": selection.model_dump(),
+                },
+                requested_by=by.id,
+                with_row=with_task,
+            )
+
+        return await selections.hand_over(by, selection, queued)
+
+    async def _files_of(self, context: JobContext, actor: Viewer) -> list[str]:
+        """The files of a Move somebody pressed: the ids it names, or its whole selection."""
+        asked = context.payload.get("selection")
+        if asked is not None and self.selections is not None:
+            try:
+                return await self.selections.files_for(
+                    SelectionAsked.model_validate(asked), user_id=actor.id, job_id=context.job.id
+                )
+            except SelectionRefused as refused:
+                raise JobFailedPermanently(str(refused.detail)) from refused
+        raw = context.payload.get("asset_ids")
+        return [one for one in raw if isinstance(one, str)] if isinstance(raw, list) else []
+
     # --- the target ---------------------------------------------------------------------------
 
     async def _cannot_take(self, root: Root | None, rel_path: str, size: int) -> str | None:
@@ -449,8 +487,7 @@ class Mover:
         folder = await self._library.get_folder(folder_id)
         if actor is None or folder is None:
             return Ended(Ending.NO_LONGER_APPLIES, NOBODY if actor is None else FOLDER_GONE)
-        raw = context.payload.get("asset_ids")
-        asset_ids = [one for one in raw if isinstance(one, str)] if isinstance(raw, list) else []
+        asset_ids = await self._files_of(context, actor)
         location_id = context.payload.get("location_id")
         copy = location_id if isinstance(location_id, str) else None
         located = await self._content.locations_of(asset_ids)

@@ -45,7 +45,7 @@ from sift.kernel.selections import SelectionAsked, SelectionRefused
 from sift.slices.delete.service import Deleter, Mode, Removal, WhyKept, _Tally
 from sift.slices.delete.unlinking import PAGE_FILES, HeldWait
 from sift.slices.delete.whole_selection import NAME as _NAME
-from sift.slices.delete.whole_selection import Whole, files_of, held_in
+from sift.slices.delete.whole_selection import Whole, held_in
 
 log = get_logger(__name__)
 
@@ -493,11 +493,8 @@ async def _stretch(
     asset_ids = _ids(context.payload.get("asset_ids"))
     if asked is not None and whole is not None:
         try:
-            asset_ids = await files_of(
-                whole(),
-                SelectionAsked.model_validate(asked),
-                actor_id=actor_id,
-                job_id=context.job.id,
+            asset_ids = await whole().files_for(
+                SelectionAsked.model_validate(asked), user_id=actor_id, job_id=context.job.id
             )
         except SelectionRefused as refused:
             return _Ended([str(refused.detail)], [str(refused.detail)])

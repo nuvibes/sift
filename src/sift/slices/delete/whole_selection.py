@@ -51,17 +51,6 @@ async def start(
     return await selections.hand_over(actor, selection, queued)
 
 
-async def files_of(
-    selections: Selections, selection: SelectionAsked, *, actor_id: str, job_id: str
-) -> list[str]:
-    """Every file the task is to delete, once the selection is this task's and listed."""
-    kept = await selections.take_up(selection, user_id=actor_id, job_id=job_id)
-    files: list[str] = []
-    for page in range(kept.pages):
-        files += await selections.ids_on(selection, page) or []
-    return files
-
-
 async def held_in(deleter: Deleter, files: Sequence[str]) -> dict[str, int]:
     """How many of these files each person's Hidden holds, a page a read."""
     held: Counter[str] = Counter()

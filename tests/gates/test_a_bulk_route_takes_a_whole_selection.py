@@ -35,14 +35,10 @@ NOT_AN_ACTION: dict[str, str] = {
 
 #: Actions that take ids alone so far.
 IDS_ALONE: dict[str, str] = {
-    "collections.models.ItemsWrite": "written a page at a time while the press waits",
     "importing.models.RunNowRequest": "a run is handed out a file at a time as it is pressed",
     "music.router.LookupFiles": "each file is a question to AcoustID, asked a few a second",
-    "organize.models.MoveManyRequest": "a move to another disk is a task that carries its ids",
     "people.models.PeopleAssignment": "a removal answers with the receipts its Undo needs",
     "people.models.SiteAssignment": "a removal answers with the receipts its Undo needs",
-    "photo_sets.models.ItemsWrite": "written a page at a time while the press waits",
-    "songs.models.FilesWrite": "written a page at a time while the press waits",
     "vault.models.VaultMany": "a file going into Hidden leaves every wall as the press answers",
 }
 

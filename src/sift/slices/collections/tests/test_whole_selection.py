@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Everything a wall matches, put into a Collection and taken out again: one task each way, and one
+line in History however many pages it took."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from sift.kernel.jobs import JobFailedPermanently
+from sift.kernel.selections import store
+from sift.slices.collections.tests.conftest import (
+    Library,
+    db_path,
+    item_ids,
+    make_collection,
+    read,
+    share,
+    sign_in,
+)
+from sift.testing.whole_selection import carry_out_a_page, press_on_selection, select_everything
+
+pytestmark = [pytest.mark.integration]
+
+NEVER_EXISTED = "01HX0000000000000000000099"
+
+
+@pytest.fixture(autouse=True)
+def a_file_a_page(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(store, "PAGE_FILES", 1)
+
+
+def test_everything_goes_in_and_comes_out_again(client: TestClient, library: Library) -> None:
+    sign_in(client)
+    made = make_collection(client, "dunes")
+    selected = select_everything(client)
+
+    put = press_on_selection(client, f"/api/collections/{made}/items", selected)
+    held = item_ids(client, made)
+    took = press_on_selection(client, f"/api/collections/{made}/items", selected, action="remove")
+
+    assert put == "Added to a Collection: 3 files."
+    assert took == "Removed from a Collection: 3 files."
+    assert set(held) == {library.first, library.second, library.third}
+    assert item_ids(client, made) == []
+    lines = read(
+        db_path(client),
+        "SELECT verb, touched FROM workbench_decisions"
+        " WHERE object_id = ? AND verb IN ('linked', 'unlinked') ORDER BY id",
+        (made,),
+    )
+    assert lines == [{"verb": "linked", "touched": 3}, {"verb": "unlinked", "touched": 3}]
+
+
+def test_one_deleted_meanwhile_ends_the_task_in_its_own_words(
+    client: TestClient, library: Library
+) -> None:
+    admin = sign_in(client)
+    with pytest.raises(JobFailedPermanently, match="couldn't be found"):
+        carry_out_a_page(
+            client,
+            "collection_items",
+            admin,
+            [library.first],
+            collection_id=NEVER_EXISTED,
+            add=True,
+        )
+
+
+def test_a_guest_fills_only_their_own_with_only_what_they_may_see(
+    client: TestClient, library: Library
+) -> None:
+    sign_in(client)
+    admins = make_collection(client, "theirs")
+    guest = sign_in(client, "guest")
+    share(client, library.first, guest)
+    made = make_collection(client, "mine")
+    selected = select_everything(client)
+
+    said = press_on_selection(client, f"/api/collections/{made}/items", selected)
+
+    assert said == "Added to a Collection: 1 file."
+    assert item_ids(client, made) == [library.first]
+    with pytest.raises(JobFailedPermanently, match="couldn't be found"):
+        carry_out_a_page(
+            client, "collection_items", guest, [library.first], collection_id=admins, add=True
+        )

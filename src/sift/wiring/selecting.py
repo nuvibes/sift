@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from sift.kernel import selections, wiring
 from sift.kernel.jobs import JobQueue
 from sift.kernel.wiring import provide
-from sift.slices import browse, tags_ratings
+from sift.slices import browse, collections, organize, photo_sets, songs, tags_ratings
 from sift.wiring.built import Storage
 
 
@@ -22,12 +22,30 @@ def build_selections(app: FastAPI, store: Storage, queue: JobQueue) -> None:
         )
     )
     provide(app, selections.SELECTIONS, kept)
+    # A Move of a whole selection is the task every pressed Move already has.
+    wiring.part_of_app(app, organize.MOVER).selections = kept
     actions = selections.Actions(store.database, store.access, queue, kept)
     provide(app, selections.ACTIONS, actions)
+    reindexer = wiring.part_of_app(app, wiring.REINDEXER)
     tags_ratings.register_actions(
         actions,
         service=wiring.part_of_app(app, tags_ratings.SERVICE),
         user_state=store.user_state,
-        reindexer=wiring.part_of_app(app, wiring.REINDEXER),
+        reindexer=reindexer,
+    )
+    collections.register_actions(
+        actions,
+        service=wiring.part_of_app(app, collections.SERVICE),
+        access=store.access,
+        reindexer=reindexer,
+    )
+    photo_sets.register_actions(
+        actions, service=wiring.part_of_app(app, photo_sets.SERVICE), access=store.access
+    )
+    songs.register_actions(
+        actions,
+        service=wiring.part_of_app(app, songs.SERVICE),
+        access=store.access,
+        reindexer=reindexer,
     )
     selections.register_handlers(selections=kept, actions=actions)

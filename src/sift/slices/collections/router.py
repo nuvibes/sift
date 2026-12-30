@@ -67,8 +67,14 @@ from sift.kernel.db import Database, IntegrityError
 from sift.kernel.front_door import Pace, pace_of, too_fast
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
-from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
+from sift.kernel.reach import (
+    BulkWriteDone,
+    FilesAddedStarted,
+    naming_the_one,
+    require_reachable,
+)
 from sift.kernel.seams import FilterEngine, ForgetGoneSeam, ReindexSeam, StillSeam
+from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
 from sift.kernel.wire import (
     FacetCounts,
@@ -98,6 +104,7 @@ from sift.slices.collections.models import (
     VaultWrite,
 )
 from sift.slices.collections.service import SERVICE, CollectionService
+from sift.slices.collections.whole_selection import COLLECTION_ITEMS, may_edit
 
 router = APIRouter(tags=["collections"])
 
@@ -114,14 +121,6 @@ _OWN = frozenset({"limit", "offset", "sort", "seed", "meaning", "pinned_first"})
 
 def _missing() -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, _NOT_FOUND)
-
-
-def _edits(viewer: Viewer, collection: CollectionView) -> bool:
-    """Whether this viewer may change it: an admin the library's own, a guest only their own. A
-    guest's own reaches an admin with its guest's Username, and only to be opened or deleted."""
-    if viewer.is_admin:
-        return collection.guest_owner is None
-    return collection.owner_id == viewer.id
 
 
 def _view(
@@ -149,7 +148,7 @@ def _view(
         pinned=collection.pinned,
         rating=collection.rating,
         locked=collection.locked,
-        editable=_edits(viewer, collection),
+        editable=may_edit(viewer, collection),
         guest_owner=collection.guest_owner,
     )
 
@@ -200,10 +199,10 @@ async def _require_collection(
 async def _require_editable(
     access: Repository, viewer: Viewer, collection_id: str
 ) -> CollectionView:
-    """The collection, if this viewer may change it (`_edits`), else the same 404: a guest is told
+    """The collection, if this viewer may change it (`may_edit`), else the same 404: a guest is told
     nothing of an admin's collection they may not change that they are not already shown."""
     collection = await _require_collection(access, viewer, collection_id)
-    if not _edits(viewer, collection):
+    if not may_edit(viewer, collection):
         raise _missing()
     return collection
 
@@ -633,11 +632,17 @@ async def edit_items(
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     database: Annotated[Database, Depends(wiring.database)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> FilesAdded:
+) -> FilesAddedStarted:
     """Add to or remove from a collection, moving no file; unresolved files are counted. Only files
-    this viewer is shown: any other id is counted as one that does not exist."""
+    this viewer is shown: any other id is counted as one that does not exist. A whole selection is
+    handed to a task."""
     await _require_editable(access, viewer, collection_id)
+    if body.selection is not None:
+        asked = {"collection_id": collection_id, "add": body.action == "add"}
+        job_id = await actions.start(viewer, body.selection, COLLECTION_ITEMS, asked)
+        return FilesAddedStarted(job_id=job_id)
 
     try:
         actionable = await access.actionable_of(viewer, body.asset_ids)

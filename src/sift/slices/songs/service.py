@@ -336,8 +336,16 @@ class SongService:
                 announce(await who_may_see_this_thing(connection, "song", song_id), About.LIBRARY)
         return Changed(done=True, files=tuple(files))
 
-    async def add(self, song_id: str, asset_ids: Sequence[str], *, actor: Actor) -> list[str]:
-        """Put files on the song by hand, in the order given. The files that moved.
+    async def add(
+        self,
+        song_id: str,
+        asset_ids: Sequence[str],
+        *,
+        actor: Actor,
+        acts: dict[str, str] | None = None,
+    ) -> list[str]:
+        """Put files on the song by hand, in the order given. The files that moved. `acts`, the one
+        act of the press, is kept by a caller whose press is several calls.
 
         A file on another song moves to this one, as choosing this song in its Music field would
         move it: a file carries one song. A file already on it is left as it was and not counted.
@@ -345,14 +353,22 @@ class SongService:
         was = await self.get(song_id)
         if was is None:
             return []
-        return await _paced(was, asset_ids, songs.put_on_by_hand, "linked", self._db, actor)
+        step = songs.put_on_by_hand
+        return await _paced(was, asset_ids, step, "linked", self._db, actor, acts)
 
-    async def remove(self, song_id: str, asset_ids: Sequence[str], *, actor: Actor) -> list[str]:
-        """Take files off the song. The files that were on it."""
+    async def remove(
+        self,
+        song_id: str,
+        asset_ids: Sequence[str],
+        *,
+        actor: Actor,
+        acts: dict[str, str] | None = None,
+    ) -> list[str]:
+        """Take files off the song. The files that were on it; `acts` as `add` takes it."""
         was = await self.get(song_id)
         if was is None:
             return []
-        return await _paced(was, asset_ids, songs.take_off, "unlinked", self._db, actor)
+        return await _paced(was, asset_ids, songs.take_off, "unlinked", self._db, actor, acts)
 
     async def merging(self, into: str, going: Sequence[str]) -> tuple[Song, list[Song]] | None:
         """The survivor and the songs going, read before anything moves. None where any is gone."""
@@ -589,11 +605,12 @@ async def _paced(
     verb: str,
     database: Database,
     actor: Actor,
+    acts: dict[str, str] | None = None,
 ) -> list[str]:
     """`step` over the files in paced pages, each its own write adding the files it moved to the
     press's one act, with its own announcement. The files that moved, in order."""
     moved: list[str] = []
-    act: str | None = None
+    acts = {} if acts is None else acts
     wanted = list(asset_ids)
     pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=PRESS_HOLD_TARGET_MS)
     start = 0
@@ -604,13 +621,13 @@ async def _paced(
             began = time.monotonic()
             landed = [one for one in page if await step(connection, one, song.id)]
             if landed:
-                act = await record_press(
+                acts[song.id] = await record_press(
                     connection,
                     actor=actor,
                     verb=verb,
                     files=landed,
                     object=Object(kind="song", id=song.id, name=song.name),
-                    into=act,
+                    into=acts.get(song.id),
                 )
                 announce(await who_may_see_this_thing(connection, "song", song.id), About.LIBRARY)
         moved += landed

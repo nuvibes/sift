@@ -217,6 +217,8 @@ export interface paths {
          *     share can take minutes over: those go to one task, and the answer says how many and which
          *     task, so the dialog does not wait. The service still takes a `location_id` naming which COPY to move,
          *     for a screen that shows copies; this route does not.
+         *
+         *     A whole selection goes to that one task, whichever disk its files are on.
          */
         post: operations["move_many_api_assets_move_post"];
         delete?: never;
@@ -2248,7 +2250,8 @@ export interface paths {
         /**
          * Edit Items
          * @description Add to or remove from a collection, moving no file; unresolved files are counted. Only files
-         *     this viewer is shown: any other id is counted as one that does not exist.
+         *     this viewer is shown: any other id is counted as one that does not exist. A whole selection is
+         *     handed to a task.
          */
         post: operations["edit_items_api_collections__collection_id__items_post"];
         delete?: never;
@@ -7513,7 +7516,8 @@ export interface paths {
         put?: never;
         /**
          * Edit Photo Set Items
-         * @description Add pictures to a set, or take them out; a picture that cannot be resolved is counted.
+         * @description Add pictures to a set, or take them out; a picture that cannot be resolved is counted. A
+         *     whole selection is handed to a task.
          */
         post: operations["edit_photo_set_items_api_photo_sets__photo_set_id__items_post"];
         delete?: never;
@@ -9530,7 +9534,7 @@ export interface paths {
          *
          *     A file that cannot be resolved is SKIPPED and counted, as on a Photo Set (`sift.kernel.reach`).
          *     A file on another song moves to this one: a file carries one song. The files whose Music field
-         *     changed are named to the search index.
+         *     changed are named to the search index. A whole selection is handed to a task.
          */
         post: operations["edit_song_files_api_songs__song_id__files_post"];
         delete?: never;
@@ -16448,8 +16452,12 @@ export interface components {
          * @description Files to put on the song or take off it, by id.
          */
         FilesWrite: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * FilterOut
@@ -20316,7 +20324,7 @@ export interface components {
         /**
          * MoveManyDone
          * @description A Move over a selection: `changed` moved now, `queued` handed to the task named `job_id`
-         *     because they go to another disk.
+         *     because they go to another disk, or because they are a whole selection.
          */
         MoveManyDone: {
             /**
@@ -20350,12 +20358,16 @@ export interface components {
         };
         /** MoveManyRequest */
         MoveManyRequest: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
             /** Folder Id */
             folder_id: string;
             /** Location Id */
             location_id?: string | null;
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * MoveNowDone
@@ -28401,8 +28413,12 @@ export interface components {
              * @enum {string}
              */
             action: "add" | "remove";
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * RatingWrite
@@ -28502,8 +28518,12 @@ export interface components {
          * @description Pictures to put in or take out, by id.
          */
         sift__slices__photo_sets__models__ItemsWrite: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * NotesWrite
@@ -32345,7 +32365,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilesAdded"];
+                    "application/json": components["schemas"]["FilesAddedStarted"];
                 };
             };
             /** @description Validation Error */
@@ -40562,7 +40582,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilesAdded"];
+                    "application/json": components["schemas"]["FilesAddedStarted"];
                 };
             };
             /** @description Validation Error */
@@ -44348,7 +44368,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilesAdded"];
+                    "application/json": components["schemas"]["FilesAddedStarted"];
                 };
             };
             /** @description Validation Error */

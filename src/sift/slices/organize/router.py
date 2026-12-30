@@ -14,6 +14,7 @@ scoped to what a person can see in the way an asset is, and the route's own 404 
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -26,6 +27,7 @@ from sift.kernel.lanes import StoppedAnswering
 from sift.kernel.log import get_logger
 from sift.kernel.reach import ConcealedByVault, files_left, vault_locked
 from sift.kernel.seams import ReindexSeam
+from sift.kernel.selections import SELECTIONS, SelectionAsked, Selections
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Recorder
@@ -70,6 +72,10 @@ router = APIRouter(tags=["organize"])
 
 def _organizer(request: Request) -> Organizer:
     return part_of(request, ORGANIZER)
+
+
+def _selections(request: Request) -> Selections:
+    return part_of(request, SELECTIONS)
 
 
 def _mover(request: Request) -> Mover:
@@ -183,6 +189,55 @@ async def rename(
         raise _refusal(refused) from refused
 
 
+@dataclass
+class _Went:
+    """What a Move of several files came to, file by file."""
+
+    moved: list[str] = field(default_factory=list)
+    #: The files that go to another disk, which a task moves.
+    later: list[str] = field(default_factory=list)
+    stayed: list[str] = field(default_factory=list)
+    reason: str | None = None
+    locked: bool = False
+
+
+async def _move_each(organizer: Organizer, body: MoveManyRequest, *, by: Viewer) -> _Went:
+    """Each file moved now, or left for the task, or counted with the first reason it stayed."""
+    went = _Went()
+    for asset_id in dict.fromkeys(body.asset_ids):
+        try:
+            if await organizer.across_disks(
+                asset_id, folder_id=body.folder_id, actor=by, location_id=body.location_id
+            ):
+                went.later.append(asset_id)
+                continue
+            organized = await organizer.move(
+                asset_id, folder_id=body.folder_id, actor=by, location_id=body.location_id
+            )
+            went.moved.append(organized.asset_id)
+        except OrganizeRefused as refused:
+            went.stayed.append(asset_id)
+            if isinstance(refused, ConcealedByVault) and not went.locked:
+                went.locked = True
+                went.reason = str(refused)
+            elif went.reason is None:
+                went.reason = str(refused)
+        except StoppedAnswering:
+            went.stayed.append(asset_id)
+            went.reason = went.reason or NOT_ANSWERING
+    return went
+
+
+async def _move_whole(
+    mover: Mover, selections: Selections, selection: SelectionAsked, folder_id: str, *, by: Viewer
+) -> str:
+    """A whole selection handed to the task; the task's id."""
+    try:
+        return await mover.queue_whole(selections, selection, folder_id, by=by)
+    except OrganizeRefused as refused:
+        raise _refusal(refused) from refused
+
+
 @router.post("/assets/move", dependencies=[Depends(csrf_protect)])
 async def move_many(
     body: MoveManyRequest,
@@ -191,6 +246,7 @@ async def move_many(
     mover: Annotated[Mover, Depends(_mover)],
     access: Annotated[Repository, Depends(wiring.access)],
     database: Annotated[Database, Depends(wiring.database)],
+    selections: Annotated[Selections, Depends(_selections)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> MoveManyDone:
     """Move a selection into one folder, in ONE request.
@@ -207,33 +263,14 @@ async def move_many(
     share can take minutes over: those go to one task, and the answer says how many and which
     task, so the dialog does not wait. The service still takes a `location_id` naming which COPY to move,
     for a screen that shows copies; this route does not.
+
+    A whole selection goes to that one task, whichever disk its files are on.
     """
-    moved: list[str] = []
-    later: list[str] = []
-    stayed: list[str] = []
-    reason: str | None = None
-    locked = False
-    for asset_id in dict.fromkeys(body.asset_ids):
-        try:
-            if await organizer.across_disks(
-                asset_id, folder_id=body.folder_id, actor=viewer, location_id=body.location_id
-            ):
-                later.append(asset_id)
-                continue
-            organized = await organizer.move(
-                asset_id, folder_id=body.folder_id, actor=viewer, location_id=body.location_id
-            )
-            moved.append(organized.asset_id)
-        except OrganizeRefused as refused:
-            stayed.append(asset_id)
-            if isinstance(refused, ConcealedByVault) and not locked:
-                locked = True
-                reason = str(refused)
-            elif reason is None:
-                reason = str(refused)
-        except StoppedAnswering:
-            stayed.append(asset_id)
-            reason = reason or NOT_ANSWERING
+    if body.selection is not None:
+        whole = await _move_whole(mover, selections, body.selection, body.folder_id, by=viewer)
+        return MoveManyDone(job_id=whole)
+    went = await _move_each(organizer, body, by=viewer)
+    moved, later, stayed = went.moved, went.later, went.stayed
     if moved:
         # The path is indexed as well as the name, so moving a file changes what finds it. Once
         # for the whole selection rather than once per file.
@@ -248,13 +285,13 @@ async def move_many(
         moved=len(moved),
         queued=len(later),
         skipped=len(stayed),
-        locked=locked,
+        locked=went.locked,
     )
     return MoveManyDone(
         changed=len(moved),
         skipped=len(stayed),
-        reason=reason,
-        vault_locked=locked,
+        reason=went.reason,
+        vault_locked=went.locked,
         queued=len(later),
         job_id=job_id,
         left=await files_left(access, database, viewer, stayed),

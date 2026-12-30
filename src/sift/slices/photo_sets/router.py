@@ -48,8 +48,14 @@ from sift.kernel.covers import (
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
-from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
+from sift.kernel.reach import (
+    BulkWriteDone,
+    FilesAddedStarted,
+    naming_the_one,
+    require_reachable,
+)
 from sift.kernel.seams import ForgetGoneSeam, StillSeam
+from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
 from sift.kernel.wire import (
     FacetCounts,
@@ -93,6 +99,7 @@ from sift.slices.photo_sets.service import (
     PhotoSetService,
     TakenBack,
 )
+from sift.slices.photo_sets.whole_selection import PHOTO_SET_ITEMS
 
 _NOT_FOUND = "That Photo Set couldn't be found. It may have been deleted."
 
@@ -694,11 +701,17 @@ async def edit_photo_set_items(
     service: Annotated[PhotoSetService, Depends(_service)],
     access: Annotated[Repository, Depends(wiring.access)],
     database: Annotated[Database, Depends(wiring.database)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     remove: Annotated[bool, Query()] = False,
-) -> FilesAdded:
-    """Add pictures to a set, or take them out; a picture that cannot be resolved is counted."""
+) -> FilesAddedStarted:
+    """Add pictures to a set, or take them out; a picture that cannot be resolved is counted. A
+    whole selection is handed to a task."""
     await _require_set(access, viewer, photo_set_id)
+    if body.selection is not None:
+        asked = {"photo_set_id": photo_set_id, "add": not remove}
+        job_id = await actions.start(viewer, body.selection, PHOTO_SET_ITEMS, asked)
+        return FilesAddedStarted(job_id=job_id)
     actionable = await access.actionable_of(viewer, body.asset_ids)
     wanted = list(actionable.allowed)
     changed = 0

@@ -23,6 +23,7 @@ from sift.kernel.db_writer import PagePacer, timed_writes
 from sift.kernel.http import IN_WORDS
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import TERMINAL_STATES, Job, JobQueue
+from sift.kernel.jobs.registry import job_name
 from sift.kernel.log import get_logger
 from sift.kernel.selections.asked import SelectionAsked
 from sift.kernel.wiring import Part
@@ -93,8 +94,14 @@ class SelectionRefused(HTTPException):
         super().__init__(code, words, headers=IN_WORDS)
 
 
-def busy_with(title: str) -> SelectionRefused:
+def title_of(job: Job) -> str:
+    """What a task's row is titled, where it keeps no line that names anything."""
+    return str(job.payload.get("title") or job_name(job.type))
+
+
+def busy_with(job: Job) -> SelectionRefused:
     """The refusal of a second action on one selection, naming the first."""
+    title = title_of(job)
     return SelectionRefused(
         status.HTTP_409_CONFLICT,
         f'Sift is still working on that selection: "{title}". Wait for it to finish, then try again.',
@@ -293,7 +300,7 @@ class Selections:
                 raise SelectionRefused(status.HTTP_409_CONFLICT, NOTHING_IN_IT)
             held = await self._held(kept)
             if held is not None and held.type != LIST_FILES:
-                raise busy_with(str(held.payload.get("title") or ""))
+                raise busy_with(held)
             return await queued(kept, (_HELD_BY, (kept.id,)))
 
     async def take_up(self, asked: SelectionAsked, *, user_id: str, job_id: str) -> Kept:
@@ -306,9 +313,18 @@ class Selections:
             async with self._taking:
                 held = await self._held(await self._row(asked.id))
                 if held is not None:
-                    raise busy_with(str(held.payload.get("title") or ""))
+                    raise busy_with(held)
                 await self._db.execute(_HELD_BY, (job_id, kept.id))
         return await self.list_files(kept.id)
+
+    async def files_for(self, asked: SelectionAsked, *, user_id: str, job_id: str) -> list[str]:
+        """Every file of a selection a task took up, less those unticked. Unasked about, as
+        `ids_on` is."""
+        kept = await self.take_up(asked, user_id=user_id, job_id=job_id)
+        files: list[str] = []
+        for page in range(kept.pages):
+            files += await self.ids_on(asked, page) or []
+        return files
 
     async def ids_on(self, asked: SelectionAsked, page: int) -> list[str] | None:
         """The files of one kept page less those unticked, or None past the last page. Unasked

@@ -11,7 +11,7 @@ from __future__ import annotations
 from fastapi import Request
 
 from sift.kernel.selections import schema
-from sift.kernel.selections.acting import Action, Actions, Press, Words
+from sift.kernel.selections.acting import Action, Actions, Press, Words, words_of_one_thing
 from sift.kernel.selections.asked import FilesAsked, SelectionAsked
 from sift.kernel.selections.listing import every_file
 from sift.kernel.selections.store import (
@@ -49,4 +49,5 @@ __all__ = [
     "every_file",
     "register_handlers",
     "schema",
+    "words_of_one_thing",
 ]

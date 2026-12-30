@@ -454,15 +454,17 @@ class CollectionService:
         *,
         actor: Actor,
         landed: list[str] | None = None,
+        acts: dict[str, str] | None = None,
     ) -> int:
         """Put items in, and touch no file on disk; the caller resolves every asset first. A paced
         page per write: a dropped link or a Stash migration can bring thousands. `landed` is given
-        each file that was not in already."""
+        each file that was not in already; `acts`, the one act of the drop, is kept by a caller
+        whose drop is several calls."""
         named = await self._name_of(collection_id)
         # One moment for the whole drop.
         now = int(time.time())
         # One act for the whole drop, each page adding the files it wrote.
-        acts: dict[str, str] = {}
+        acts = {} if acts is None else acts
         written = 0
         wanted = list(asset_ids)
         pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=PRESS_HOLD_TARGET_MS)
@@ -529,10 +531,19 @@ class CollectionService:
         moved = await bump_stamps_for_object(connection, ObjectType.COLLECTION, collection_id)
         return landed, _and_the_actor(moved, actor)
 
-    async def remove(self, collection_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
-        """Take items out, and drop the cover if it went with them; a paced page per write."""
+    async def remove(
+        self,
+        collection_id: str,
+        asset_ids: Sequence[str],
+        *,
+        actor: Actor,
+        gone: list[str] | None = None,
+        acts: dict[str, str] | None = None,
+    ) -> int:
+        """Take items out, and drop the cover if it went with them; a paced page per write. `gone`
+        is given each file that was in; `acts` as `add` takes it."""
         named = await self._name_of(collection_id)
-        acts: dict[str, str] = {}
+        acts = {} if acts is None else acts
         removed = 0
         wanted = list(asset_ids)
         pacer = PagePacer(PAGE_FIRST, most=PAGE_MOST, target_ms=PRESS_HOLD_TARGET_MS)
@@ -540,8 +551,10 @@ class CollectionService:
         while start < len(wanted):
             page = wanted[start : start + pacer.size]
             start += len(page)
-            gone, held_ms = await self._remove_page(collection_id, page, actor, named, acts)
-            removed += gone
+            went, held_ms = await self._remove_page(collection_id, page, actor, named, acts)
+            removed += len(went)
+            if gone is not None:
+                gone.extend(went)
             pacer.held(held_ms)
             if start < len(wanted):
                 await asyncio.sleep(pacer.pause)
@@ -554,9 +567,9 @@ class CollectionService:
         actor: Actor,
         named: str | None,
         acts: dict[str, str],
-    ) -> tuple[int, float]:
+    ) -> tuple[list[str], float]:
         """One write of `remove`: the rows, the files that went added to the press's one act, the
-        cover, the stamps. Answers how many went and how long it held the writer."""
+        cover, the stamps. Answers which went and how long it held the writer."""
         async with self._db.write() as connection:
             began = time.monotonic()
             gone, told = await self._remove_rows(
@@ -573,19 +586,16 @@ class CollectionService:
         actor: Actor,
         named: str | None,
         acts: dict[str, str],
-    ) -> tuple[int, Audience]:
+    ) -> tuple[list[str], Audience]:
         """The rows of one page, the files that went added to the press's one act (`acts`), the
-        cover, the stamps; how many went and who to tell."""
-        removed = 0
+        cover, the stamps; which went and who to tell."""
         gone: list[str] = []
         for asset_id in asset_ids:
             cursor = await connection.execute(_REMOVE_ITEM, (collection_id, asset_id))
-            if not cursor.rowcount or cursor.rowcount <= 0:
-                continue
-            removed += cursor.rowcount
-            gone.append(asset_id)
-        if not removed:
-            return 0, NOBODY
+            if cursor.rowcount > 0:
+                gone.append(asset_id)
+        if not gone:
+            return [], NOBODY
         # The membership rows are deleted, so this act is what remembers they were there.
         acts[collection_id] = await _pressed(
             connection, actor, "unlinked", gone, collection_id, named, acts
@@ -593,7 +603,7 @@ class CollectionService:
         await connection.execute(_DROP_STALE_COVER, (collection_id, collection_id))
         # Taking a file out of a shared collection ends a user's access to it.
         moved = await bump_stamps_for_object(connection, ObjectType.COLLECTION, collection_id)
-        return removed, _and_the_actor(moved, actor)
+        return gone, _and_the_actor(moved, actor)
 
 
 async def _pressed(

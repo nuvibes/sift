@@ -17,8 +17,7 @@ from sift.kernel.http import IN_WORDS
 from sift.kernel.jobs import TERMINAL_STATES
 from sift.kernel.seams import FilterEngine
 from sift.kernel.selections import SELECTIONS, Kept, Selections
-from sift.kernel.selections.acting import NAME
-from sift.kernel.selections.store import LIST_FILES, Lister
+from sift.kernel.selections.store import LIST_FILES, Lister, title_of
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import FILTER_ENGINE, part_of
 from sift.slices.auth import csrf_protect, current_viewer
@@ -88,7 +87,7 @@ async def _view(
         note = job.note
         if lines is not None and lines.note and job.state in TERMINAL_STATES:
             note = text_of(lines.note)
-        title = str(job.payload.get("title") or NAME)
+        title = title_of(job)
         task = SelectionTask(
             job_id=job.id,
             title=text_of(lines.title) if lines is not None and lines.title else title,

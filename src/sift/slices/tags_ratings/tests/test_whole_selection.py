@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.selections import store
 from sift.kernel.selections.store import GONE
 from sift.slices.tags_ratings.tests.conftest import (
@@ -20,6 +21,7 @@ from sift.slices.tags_ratings.tests.conftest import (
     sign_in,
 )
 from sift.testing.eventually import until_here
+from sift.testing.whole_selection import carry_out_a_page
 
 pytestmark = [pytest.mark.integration]
 
@@ -190,3 +192,11 @@ def test_a_press_names_files_or_a_selection_and_not_both(
 ) -> None:
     sign_in(client, "admin")
     assert client.post("/api/assets/rating", json={**files, "rating": 2}).status_code == 422
+
+
+def test_a_tag_deleted_meanwhile_ends_the_task_in_its_own_words(
+    client: TestClient, library: Library
+) -> None:
+    admin = sign_in(client, "admin")
+    with pytest.raises(JobFailedPermanently, match="tag couldn't be found"):
+        carry_out_a_page(client, "tags", admin, [library.shared], tag_ids=[NEVER_EXISTED], add=True)

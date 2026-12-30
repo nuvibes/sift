@@ -64,8 +64,14 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
-from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
+from sift.kernel.reach import (
+    BulkWriteDone,
+    FilesAddedStarted,
+    naming_the_one,
+    require_reachable,
+)
 from sift.kernel.seams import ForgetGoneSeam, ReindexSeam, StillSeam
+from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
 from sift.kernel.wire import (
     FacetCounts,
@@ -97,6 +103,7 @@ from sift.slices.songs.models import (
     VaultWrite,
 )
 from sift.slices.songs.service import SERVICE, Merged, SongService
+from sift.slices.songs.whole_selection import SONG_FILES
 
 router = APIRouter(tags=["songs"])
 
@@ -709,16 +716,21 @@ async def edit_song_files(
     access: Annotated[Repository, Depends(wiring.access)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     database: Annotated[Database, Depends(wiring.database)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(require_admin)],
     remove: Annotated[bool, Query()] = False,
-) -> FilesAdded:
+) -> FilesAddedStarted:
     """Put files on a song by hand, or take them off it. No file is moved on disk.
 
     A file that cannot be resolved is SKIPPED and counted, as on a Photo Set (`sift.kernel.reach`).
     A file on another song moves to this one: a file carries one song. The files whose Music field
-    changed are named to the search index.
+    changed are named to the search index. A whole selection is handed to a task.
     """
     await _require_song(access, viewer, song_id)
+    if body.selection is not None:
+        asked = {"song_id": song_id, "add": not remove}
+        job_id = await actions.start(viewer, body.selection, SONG_FILES, asked)
+        return FilesAddedStarted(job_id=job_id)
     actionable = await access.actionable_of(viewer, body.asset_ids)
     wanted = list(actionable.allowed)
     changed: list[str] = []

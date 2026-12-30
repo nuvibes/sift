@@ -23,6 +23,7 @@ from sift.slices.photo_sets.service import (
     PhotoSetService,
     UnknownItem,
 )
+from sift.slices.photo_sets.whole_selection import register_actions
 
 # A folder becomes a set when a person chooses it, and nothing proposes sets from loose pictures.
 # Declared removed so History lines about the three switches still name them; their stored values
@@ -68,6 +69,7 @@ __all__ = [
     "SetsByHand",
     "UnknownItem",
     "deleting",
+    "register_actions",
     "register_filling",
     "register_handlers",
     "router",

@@ -68,6 +68,15 @@ class Words:
         return [*self.before, Counted(files, self.one, self.many, held)]
 
 
+def words_of_one_thing(thing: Run, asked: Mapping[str, Any], *, done: bool) -> Words:
+    """What putting files on one thing, or taking them off it, is called: `asked["add"]` says
+    which. "Add to the Photo Set dunes: 12 files"."""
+    put, took = ("Added to ", "Removed from ") if done else ("Add to ", "Remove from ")
+    stop = "." if done else ""
+    before = (put if asked["add"] else took, thing)
+    return Words(f": {{n}} file{stop}", f": {{n}} files{stop}", before)
+
+
 @dataclass(frozen=True, slots=True)
 class Press:
     """Some files of a page, checked for this viewer a moment ago, and what to do with them."""

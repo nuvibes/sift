@@ -612,10 +612,12 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         *,
         actor: Actor,
         landed: list[str] | None = None,
+        acts: dict[str, str] | None = None,
     ) -> int:
         """Put pictures in, at the end, in order; returns how many rows were new, and gives
         `landed` each picture they are. A paced page per write: an archive or a folder can bring
-        thousands, and each picture is an act too."""
+        thousands, and each picture is an act too. `acts`, the one act of the add, is kept by a
+        caller whose add is several calls."""
         added = 0
         named = await self._name_of(photo_set_id)
         wanted = list(asset_ids)
@@ -623,7 +625,7 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         now = self._now()
         pacer = PagePacer(ADD_FIRST_PAGE, most=ADD_MOST_PAGE)
         # One act for the whole add, each page adding the files it wrote.
-        acts: dict[str, str] = {}
+        acts = {} if acts is None else acts
         start = 0
         while start < len(wanted):
             page = wanted[start : start + pacer.size]
@@ -720,25 +722,35 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
             )
         return landed
 
-    async def remove(self, photo_set_id: str, asset_ids: Sequence[str], *, actor: Actor) -> int:
+    async def remove(
+        self,
+        photo_set_id: str,
+        asset_ids: Sequence[str],
+        *,
+        actor: Actor,
+        gone: list[str] | None = None,
+        acts: dict[str, str] | None = None,
+    ) -> int:
         """Take pictures out, recording each removal, a paced page per write. Returns how many
-        rows went."""
+        rows went, and gives `gone` each picture they were; `acts` as `add` takes it."""
         removed = 0
         named = await self._name_of(photo_set_id)
         wanted = list(asset_ids)
         pacer = PagePacer(REMOVE_FIRST_PAGE, most=REMOVE_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
-        acts: dict[str, str] = {}
+        acts = {} if acts is None else acts
         start = 0
         while start < len(wanted):
             page = wanted[start : start + pacer.size]
             start += len(page)
             async with self._db.write() as connection:
                 began = time.monotonic()
-                gone, told = await self._remove_rows(
+                went, told = await self._remove_rows(
                     connection, photo_set_id, page, actor, named, acts
                 )
                 announce(told, About.LIBRARY)
-            removed += gone
+            removed += len(went)
+            if gone is not None:
+                gone.extend(went)
             pacer.held((time.monotonic() - began) * 1000)
             if start < len(wanted):
                 await asyncio.sleep(pacer.pause)
@@ -752,17 +764,16 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
         actor: Actor,
         named: str | None,
         acts: dict[str, str],
-    ) -> tuple[int, Audience]:
+    ) -> tuple[list[str], Audience]:
         """One page of `remove`: the rows, the files that went added to the press's one act
-        (`acts`), the stamps; how many went and who to tell."""
+        (`acts`), the stamps; which went and who to tell."""
         gone: dict[str, int | None] = {}
         for asset_id in asset_ids:
             took = list(await connection.execute_fetchall(_TAKE_OUT, (photo_set_id, asset_id)))
             if took:
                 gone[asset_id] = took[0]["position"]
-        removed = len(gone)
-        if not removed:
-            return 0, NOBODY
+        if not gone:
+            return [], NOBODY
         acts[photo_set_id] = await record_press(
             connection,
             actor=actor,
@@ -776,7 +787,8 @@ class PhotoSetService(OpinionsMixin, DeletingMixin):
             _KEEP_PLACE,
             [(acts[photo_set_id], photo_set_id, one, at) for one, at in gone.items()],
         )
-        return removed, await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
+        told = await bump_stamps_for_object(connection, ObjectType.PHOTO_SET, photo_set_id)
+        return list(gone), told
 
     async def from_archive(
         self,

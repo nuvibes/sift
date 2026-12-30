@@ -156,6 +156,7 @@ def test_create_add_and_cover(client: TestClient, library: Library) -> None:
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
         "only": None,
     }
     assert sorted(item_ids(client, collection_id)) == sorted(library.all_ids)
@@ -180,6 +181,7 @@ def test_adding_the_same_item_twice_changes_nothing(client: TestClient, library:
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
         "only": None,
     }
     assert sorted(item_ids(client, collection_id)) == sorted(library.all_ids)
@@ -218,6 +220,7 @@ def test_removing_an_item_leaves_the_rest(client: TestClient, library: Library) 
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
         "only": None,
     }
     assert item_ids(client, collection_id) == [library.third, library.first]
@@ -236,6 +239,7 @@ def test_removing_something_the_collection_never_held_changes_nothing(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
         "only": None,
     }
     assert item_ids(client, collection_id) == [library.first]
@@ -691,6 +695,7 @@ def test_an_admin_adding_an_asset_that_never_existed_adds_nothing_and_is_told_wh
         "reason": "Sift couldn't find the file.",
         "reason_many": "Sift couldn't find the files.",
         "vault_locked": False,
+        "job_id": None,
         "only": None,
     }
     assert item_ids(client, collection_id) == []

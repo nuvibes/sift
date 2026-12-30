@@ -11,6 +11,7 @@ from typing import Any, Final
 
 from sift.kernel.access.job_lines import Kept
 from sift.kernel.content import UserStateStore
+from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.ledger import Actor
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.selections import Action, Actions, Press, Words
@@ -20,6 +21,8 @@ TAGS: Final = "tags"
 RATING: Final = "rating"
 FAVORITE: Final = "favorite"
 PIN: Final = "pin"
+
+GONE: Final = "That tag couldn't be found. It may have been deleted."
 
 
 def _tag_words(asked: Mapping[str, Any], put: str, took: str, stop: str) -> Words:
@@ -40,12 +43,14 @@ def register_actions(
     """Declare what may be done to a whole selection here. Called once, at start."""
 
     async def tag(press: Press) -> Sequence[str]:
-        # A tag deleted since the press is left out, as the route leaves out one never there.
+        # A tag deleted since the press is left out, and the task ends where every one was.
         tags = [
             one
             for one in press.asked["tag_ids"]
             if await service.get(press.viewer, one) is not None
         ]
+        if not tags:
+            raise JobFailedPermanently(GONE)
         landed: list[str] = []
         await service.assign(
             press.files,

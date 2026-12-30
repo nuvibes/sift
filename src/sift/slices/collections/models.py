@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import Field, field_validator
 
 from sift.kernel.cover_frame import CoverFrame
+from sift.kernel.selections import FilesAsked
 from sift.kernel.text import clean_name
 from sift.kernel.wire import FilterProblem, Wire
 
@@ -132,10 +133,10 @@ class CoverWrite(Wire):
     frame: CoverFrame | None = None
 
 
-class ItemsWrite(Wire):
+class ItemsWrite(FilesAsked):
     """Adding to or removing from a collection: one body, so the two cannot drift."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ITEMS)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ITEMS)
     action: Literal["add", "remove"] = "add"
 
 

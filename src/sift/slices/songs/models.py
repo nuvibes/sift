@@ -7,6 +7,7 @@ from pydantic import Field, field_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
+from sift.kernel.selections import FilesAsked
 from sift.kernel.text import clean_name
 from sift.kernel.wire import AdminNote, Wire
 
@@ -81,10 +82,10 @@ class NotesWrite(Wire):
     notes: str | None = Field(default=None, max_length=4000)
 
 
-class FilesWrite(Wire):
+class FilesWrite(FilesAsked):
     """Files to put on the song or take off it, by id."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ITEMS)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ITEMS)
 
 
 class CoverWrite(Wire):

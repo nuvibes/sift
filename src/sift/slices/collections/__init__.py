@@ -21,10 +21,12 @@ from sift.slices.collections.service import (
     Collection,
     CollectionService,
 )
+from sift.slices.collections.whole_selection import register_actions
 
 __all__ = [
     "SERVICE",
     "Collection",
     "CollectionService",
+    "register_actions",
     "router",
 ]

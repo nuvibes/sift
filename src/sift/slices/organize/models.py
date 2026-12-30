@@ -10,6 +10,7 @@ from pydantic import Field, model_validator
 # The rule's own constant, so the bound cannot drift from it.
 from sift.kernel.filenames import MAX_FILENAME_LENGTH
 from sift.kernel.reach import BulkWriteDone, FileLeft
+from sift.kernel.selections import FilesAsked
 from sift.kernel.wire import Wire
 from sift.slices.organize.batch import MOST_FILES
 
@@ -35,8 +36,8 @@ def _one_files_copy(location_id: str | None, asset_ids: list[str]) -> None:
         raise ValueError("a copy is named for one file at a time")
 
 
-class MoveManyRequest(Wire):
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+class MoveManyRequest(FilesAsked):
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
     folder_id: str
     #: Which copy to move, for one file stored in more than one place.
     location_id: str | None = None
@@ -157,7 +158,7 @@ class OrganizeOptions(Wire):
 
 class MoveManyDone(BulkWriteDone):
     """A Move over a selection: `changed` moved now, `queued` handed to the task named `job_id`
-    because they go to another disk."""
+    because they go to another disk, or because they are a whole selection."""
 
     queued: int = 0
     job_id: str | None = None

@@ -9333,18 +9333,25 @@
         "description": "Files to put on the song or take off it, by id.",
         "properties": {
           "asset_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
-        "required": [
-          "asset_ids"
-        ],
         "title": "FilesWrite",
         "type": "object"
       },
@@ -18021,7 +18028,7 @@
         "type": "object"
       },
       "MoveManyDone": {
-        "description": "A Move over a selection: `changed` moved now, `queued` handed to the task named `job_id`\nbecause they go to another disk.",
+        "description": "A Move over a selection: `changed` moved now, `queued` handed to the task named `job_id`\nbecause they go to another disk, or because they are a whole selection.",
         "properties": {
           "changed": {
             "default": 0,
@@ -18100,11 +18107,11 @@
       "MoveManyRequest": {
         "properties": {
           "asset_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
           },
@@ -18122,10 +18129,19 @@
               }
             ],
             "title": "Location Id"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "asset_ids",
           "folder_id"
         ],
         "title": "MoveManyRequest",
@@ -36917,18 +36933,25 @@
             "type": "string"
           },
           "asset_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
-        "required": [
-          "asset_ids"
-        ],
         "title": "ItemsWrite",
         "type": "object"
       },
@@ -37219,18 +37242,25 @@
         "description": "Pictures to put in or take out, by id.",
         "properties": {
           "asset_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
-        "required": [
-          "asset_ids"
-        ],
         "title": "ItemsWrite",
         "type": "object"
       },
@@ -38375,7 +38405,7 @@
     },
     "/api/assets/move": {
       "post": {
-        "description": "Move a selection into one folder, in ONE request.\n\nAdmin at the door, like every route that changes a file somebody else put there. The\nper-file refusals below are counted rather than raised, so without the door a guest would be\nanswered 200 with every file skipped: a success that did nothing, and the one answer the\nauthorization matrix cannot tell from having been let in.\n\nEvery file is moved through the same service call, one at a time: the disk first and the\nindex after, with the folder's write access checked on each. A refusal does not stop the run:\none file that cannot be moved should not leave the other hundred where they were, and the\ncounts say what happened. A file that goes to another disk is copied and checked, which a\nshare can take minutes over: those go to one task, and the answer says how many and which\ntask, so the dialog does not wait. The service still takes a `location_id` naming which COPY to move,\nfor a screen that shows copies; this route does not.",
+        "description": "Move a selection into one folder, in ONE request.\n\nAdmin at the door, like every route that changes a file somebody else put there. The\nper-file refusals below are counted rather than raised, so without the door a guest would be\nanswered 200 with every file skipped: a success that did nothing, and the one answer the\nauthorization matrix cannot tell from having been let in.\n\nEvery file is moved through the same service call, one at a time: the disk first and the\nindex after, with the folder's write access checked on each. A refusal does not stop the run:\none file that cannot be moved should not leave the other hundred where they were, and the\ncounts say what happened. A file that goes to another disk is copied and checked, which a\nshare can take minutes over: those go to one task, and the answer says how many and which\ntask, so the dialog does not wait. The service still takes a `location_id` naming which COPY to move,\nfor a screen that shows copies; this route does not.\n\nA whole selection goes to that one task, whichever disk its files are on.",
         "operationId": "move_many_api_assets_move_post",
         "requestBody": {
           "content": {
@@ -43781,7 +43811,7 @@
         ]
       },
       "post": {
-        "description": "Add to or remove from a collection, moving no file; unresolved files are counted. Only files\nthis viewer is shown: any other id is counted as one that does not exist.",
+        "description": "Add to or remove from a collection, moving no file; unresolved files are counted. Only files\nthis viewer is shown: any other id is counted as one that does not exist. A whole selection is\nhanded to a task.",
         "operationId": "edit_items_api_collections__collection_id__items_post",
         "parameters": [
           {
@@ -43809,7 +43839,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FilesAdded"
+                  "$ref": "#/components/schemas/FilesAddedStarted"
                 }
               }
             },
@@ -57517,7 +57547,7 @@
     },
     "/api/photo-sets/{photo_set_id}/items": {
       "post": {
-        "description": "Add pictures to a set, or take them out; a picture that cannot be resolved is counted.",
+        "description": "Add pictures to a set, or take them out; a picture that cannot be resolved is counted. A\nwhole selection is handed to a task.",
         "operationId": "edit_photo_set_items_api_photo_sets__photo_set_id__items_post",
         "parameters": [
           {
@@ -57555,7 +57585,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FilesAdded"
+                  "$ref": "#/components/schemas/FilesAddedStarted"
                 }
               }
             },
@@ -64257,7 +64287,7 @@
     },
     "/api/songs/{song_id}/files": {
       "post": {
-        "description": "Put files on a song by hand, or take them off it. No file is moved on disk.\n\nA file that cannot be resolved is SKIPPED and counted, as on a Photo Set (`sift.kernel.reach`).\nA file on another song moves to this one: a file carries one song. The files whose Music field\nchanged are named to the search index.",
+        "description": "Put files on a song by hand, or take them off it. No file is moved on disk.\n\nA file that cannot be resolved is SKIPPED and counted, as on a Photo Set (`sift.kernel.reach`).\nA file on another song moves to this one: a file carries one song. The files whose Music field\nchanged are named to the search index. A whole selection is handed to a task.",
         "operationId": "edit_song_files_api_songs__song_id__files_post",
         "parameters": [
           {
@@ -64295,7 +64325,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FilesAdded"
+                  "$ref": "#/components/schemas/FilesAddedStarted"
                 }
               }
             },
