@@ -1,7 +1,8 @@
 /*
  * What stands at the foot of the window, bottom first. Each layer publishes its height, and each
  * sits clear of every layer under it (`--foot-under-<layer>`), so a later one never draws over an
- * earlier one.
+ * earlier one. The player and the selection bar stand on a page's own footer as well, so the
+ * messages over them clear it too (`--foot-stands`: 1 while anything is under them).
  */
 import type { Attachment } from 'svelte/attachments';
 
@@ -27,6 +28,7 @@ function publish(): void {
 			gaps += 1;
 		}
 	}
+	root.style.setProperty('--foot-stands', gaps > 0 ? '1' : '0');
 }
 
 /** Puts an element in its layer for as long as it is drawn, following its height. */

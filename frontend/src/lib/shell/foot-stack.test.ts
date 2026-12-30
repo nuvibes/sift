@@ -31,6 +31,8 @@ function under(layer: string): string {
 	return document.documentElement.style.getPropertyValue(`--foot-under-${layer}`);
 }
 
+const stands = () => document.documentElement.style.getPropertyValue('--foot-stands');
+
 const gone: (() => void)[] = [];
 afterEach(() => {
 	for (const leave of gone.splice(0)) leave();
@@ -57,10 +59,12 @@ describe('the foot of the window', () => {
 		expect(under('toasts')).toBe('calc(110px + 2 * var(--space-2))');
 
 		player();
+		expect(stands()).toBe('1');
 		expect(under('selection')).toBe('0px');
 		expect(under('toasts')).toBe('calc(50px + 1 * var(--space-2))');
 		bar();
 		expect(under('toasts')).toBe('0px');
+		expect(stands()).toBe('0');
 	});
 
 	it('lifts the Audio player clear of the swap bar', () => {

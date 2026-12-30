@@ -1080,7 +1080,7 @@ describe('the folder a wall is narrowed to by its id', () => {
 		draw(`?in=${FOLDER}`);
 		await settle();
 
-		expect(barChips()).toEqual(['in: Holiday']);
+		expect(barChips()).toEqual(['folder: Holiday']);
 		restore();
 	});
 
@@ -1089,7 +1089,7 @@ describe('the folder a wall is narrowed to by its id', () => {
 		draw(`?in=${FOLDER}`);
 		await settle();
 
-		expect(barChips()).toEqual(['in: a folder']);
+		expect(barChips()).toEqual(['folder: a folder']);
 		restore();
 	});
 
@@ -1098,7 +1098,7 @@ describe('the folder a wall is narrowed to by its id', () => {
 		draw('?in=Downloads');
 		await settle();
 
-		expect(barChips()).toEqual(['in: Downloads']);
+		expect(barChips()).toEqual(['folder: Downloads']);
 		restore();
 	});
 

@@ -230,6 +230,31 @@ it('draws its arrow on the side it was placed, pointing at the control', async (
 	expect(bubble?.style.getPropertyValue('--tip-arrow')).toMatch(/px$/);
 });
 
+it('shows for a control the keyboard moved to, and not for one a closing menu hands focus back to', async () => {
+	const { control } = await open();
+	const key = (name: string) =>
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+	/* A browser draws the ring after any key; jsdom does not say so of a focus set by script. */
+	vi.spyOn(control, 'matches').mockReturnValue(true);
+	const label = () => document.querySelector('[role="tooltip"]');
+	key('Escape');
+	flushSync();
+	expect(label()).toBeNull();
+
+	control.focus();
+	await new Promise((done) => setTimeout(done, 50));
+	flushSync();
+	expect(label(), 'the label took the next Escape').toBeNull();
+
+	control.blur();
+	key('Tab');
+	control.focus();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(label()).not.toBeNull();
+	});
+});
+
 it('is dismissed by Escape when a pointer opened it and focus is elsewhere', async () => {
 	await open();
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));

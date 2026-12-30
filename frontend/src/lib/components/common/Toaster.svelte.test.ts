@@ -158,8 +158,8 @@ describe('the foot of the window', () => {
 			.replace(/\/\*[\s\S]*?\*\//g, '');
 		const bottoms = [...styles.matchAll(/\bbottom: ([^;]+);/g)].map((match) => match[1]);
 		expect(bottoms).toEqual([
-			'calc(var(--space-4) + var(--foot-under-toasts, 0px))',
-			'calc(56px + var(--space-3) + var(--foot-under-toasts, 0px))'
+			'calc(var(--space-4) + var(--over))',
+			'calc(56px + var(--space-3) + var(--over))'
 		]);
 	});
 });

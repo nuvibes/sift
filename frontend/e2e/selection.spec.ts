@@ -819,6 +819,27 @@ for (const width of [2286, 420]) {
 
 		await page.locator('.tile').first().click();
 		await expect(bar(page)).toContainText('234,447 files selected');
+
+		// A message over the bar covers none of it.
+		await page.route('**/api/assets/favorite', (route) => route.fulfill({ status: 503 }));
+		await bar(page).getByRole('button', { name: 'Add to' }).click();
+		await page.getByRole('menuitem', { name: 'Favorites' }).click();
+		const toast = page.locator('.toast');
+		await expect(toast).toBeVisible();
+		await expect
+			.poll(async () => {
+				const over = (await toast.boundingBox())!;
+				return over.y + over.height - (await bar(page).boundingBox())!.y;
+			})
+			.toBeLessThanOrEqual(0);
+		await page.screenshot({ path: info.outputPath('message.png') });
+
+		// One Escape for the menu, and the next lets go of the selection.
+		await bar(page).getByRole('button', { name: 'More for 234,447 files' }).click();
+		await expect(page.getByRole('menu')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('menu')).toHaveCount(0);
+		await page.waitForTimeout(400);
 		await page.keyboard.press('Escape');
 		await expect(bar(page)).toBeHidden();
 		await expect(picked(page)).toHaveCount(0);

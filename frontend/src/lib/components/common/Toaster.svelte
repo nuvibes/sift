@@ -147,14 +147,19 @@
 	.toaster {
 		position: fixed;
 		right: var(--space-4);
-		/* Above the Audio player and the selection bar (`foot-stack`). */
-		bottom: calc(var(--space-4) + var(--foot-under-toasts, 0px));
+		/* Above the Audio player and the selection bar, and what they stand on (`foot-stack`). */
+		--over: calc(var(--foot-under-toasts, 0px) + var(--foot-stands, 0) * var(--page-foot, 0px));
+		bottom: calc(var(--space-4) + var(--over));
 		z-index: var(--z-toast);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
 		/* The strip is only a place to put them. Clicks go to the page underneath it. */
 		pointer-events: none;
+	}
+
+	:global(:root:has(.frame > .frame-footer)) .toaster {
+		--page-foot: var(--page-footer-height);
 	}
 
 	.toast {
@@ -240,7 +245,7 @@
 		.toaster {
 			right: var(--space-3);
 			left: var(--space-3);
-			bottom: calc(56px + var(--space-3) + var(--foot-under-toasts, 0px));
+			bottom: calc(56px + var(--space-3) + var(--over));
 		}
 
 		.toast {

@@ -4,7 +4,7 @@
 
 	/*
 	 * One filter as a chip, the only drawing of one. The dimension reads as its query token
-	 * (`tags:`). With no handlers it is a plain span: a tooltip cannot hold controls.
+	 * (`tags:`), and a folder's as `folder:`, which is typed as well as `in:` is and is its word. With no handlers it is a plain span: a tooltip cannot hold controls.
 	 */
 	import { Chip, Pressable } from '$lib/components/common';
 	import Checkbox from '$lib/components/common/Checkbox.svelte';
@@ -59,6 +59,8 @@
 		problem
 	}: Props = $props();
 
+	const word = $derived(shown ?? (field === 'in' ? 'folder' : field));
+
 	// As they read, not as spelled in the address; a kept filter's own words first.
 	const joined = $derived(
 		valuesLabel(
@@ -96,7 +98,7 @@
 			class="in-chip"
 			feedback="none"
 			radius="sm"
-			aria-label={all ? `All of these ${field ?? 'values'}` : `Any of these ${field ?? 'values'}`}
+			aria-label={all ? `All of these ${word ?? 'values'}` : `Any of these ${word ?? 'values'}`}
 			onclick={() => onswitch?.()}
 		>
 			{@render matchGlyph()}
@@ -113,12 +115,12 @@
 	{onselect}
 	{href}
 	{onremove}
-	removeLabel="Remove the filter {field ?? 'query'}{field ? `: ${joined}` : ''}"
+	removeLabel="Remove the filter {word ?? 'query'}{field ? `: ${joined}` : ''}"
 >
 	<!-- The facet row's box; not separately clickable, the whole chip is the target. -->
 	{#snippet lead()}
 		<span class="box"><Checkbox state={excluded ? 'out' : 'on'} mark /></span>
-		{#if field}<span class="field">{shown ?? field}:</span>{/if}
+		{#if field}<span class="field">{word}:</span>{/if}
 	{/snippet}
 	<!-- "not" for a screen reader, which does not announce a strike; it follows the strike. -->
 	{#if struck}<span class="unseen">not</span>{/if}

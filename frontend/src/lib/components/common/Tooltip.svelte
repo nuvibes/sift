@@ -12,13 +12,25 @@
 	/* Whether the last press was a finger: a finger has no hover to take a label away, so its
 	   moves and the focus following it never show one. A key clears it. */
 	let fingerLast = false;
+
+	/* Whether the last key was one that closes a menu or a sheet, which hands focus back to the
+	   control it opened from: nobody came to it, and a label there would take the next Escape. */
+	let closedLast = false;
+	const CLOSES: ReadonlySet<string> = new Set(['Escape', 'Enter', ' ']);
 	if (typeof window !== 'undefined') {
 		window.addEventListener(
 			'pointerdown',
 			(event) => (fingerLast = event.pointerType === 'touch'),
 			true
 		);
-		window.addEventListener('keydown', () => (fingerLast = false), true);
+		window.addEventListener(
+			'keydown',
+			(event) => {
+				fingerLast = false;
+				closedLast = CLOSES.has(event.key);
+			},
+			true
+		);
 	}
 </script>
 
@@ -206,7 +218,7 @@
 	 * Focus shows it only from the keyboard (:focus-visible), not focus a closing panel restores.
 	 */
 	function onFocus(event: FocusEvent) {
-		if (fingerLast) return;
+		if (fingerLast || closedLast) return;
 		const target = event.target as HTMLElement | null;
 		if (!target?.matches?.(':focus-visible')) return;
 		show(0);
