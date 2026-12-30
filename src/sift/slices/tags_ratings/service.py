@@ -25,6 +25,7 @@ from sift.kernel.access import (
     visibility_hiding,
 )
 from sift.kernel.access.repository.walls import shown
+from sift.kernel.access.stamps import restricted_for
 from sift.kernel.access.tag_tree import TAGS_ABOVE
 from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, NOBODY, Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
@@ -757,7 +758,7 @@ class TagService:
             start += len(page)
             async with self._db.write() as connection:
                 began = time.monotonic()
-                changed, told = await _assign_page(
+                changed, told, kept = await _assign_page(
                     connection,
                     page,
                     tag_ids,
@@ -770,9 +771,13 @@ class TagService:
                     acts=acts,
                 )
                 # A tag may be kept from a guest, so a press of either kind may take the files
-                # from one; what Sift or an import tags is told at a screen's own pace.
+                # from one; what Sift or an import tags is told at a screen's own pace, but for
+                # the guests the tag is kept from, whose files it takes.
                 if add and source is not None:
                     announce(told, About.LIBRARY)
+                    if kept:
+                        # Told to nobody, it would still reach whoever the write GAVE files.
+                        announce_taken(kept)
                 else:
                     announce_taken(told)
             written += len(changed)
@@ -796,9 +801,10 @@ async def _assign_page(
     named: Mapping[str, str],
     actor: Actor,
     acts: dict[str, str],
-) -> tuple[list[str], Audience]:
+) -> tuple[list[str], Audience, Audience]:
     """One page of `assign`: the rows, the files that moved added to each tag's one act for the
-    press (`acts`, by tag), the stamps; the file of each row that moved and who to tell."""
+    press (`acts`, by tag), the stamps; the file of each row that moved, who to tell, and of
+    them the guests a tag put on is kept from."""
     statement = _ASSIGN if add else _UNASSIGN
     moved: set[str] = set()
     #: Only the pairs that really changed: a drag onto a tag already there is not an act.
@@ -823,10 +829,12 @@ async def _assign_page(
                 into=acts.get(tag_id),
             )
     # A tag carries shares and hides, so a change rings visibility for tags that moved.
-    told = NOBODY
+    told = kept = NOBODY
     for tag_id in sorted(moved):
         told |= await bump_stamps_for_object(connection, ObjectType.TAG, tag_id)
-    return [asset_id for asset_id, _tag in pairs], _and_the_actor(told, actor)
+        if add:
+            kept |= await restricted_for(connection, ObjectType.TAG, tag_id)
+    return [asset_id for asset_id, _tag in pairs], _and_the_actor(told, actor), kept
 
 
 SERVICE: Part[TagService] = Part("tags")

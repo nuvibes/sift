@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A file somebody takes off a tag, or puts under one, is told as taken to the guest the tag is
-shared with or kept from; what a pass tags is told as a change like any other."""
+shared with or kept from; what a pass tags is told as a change like any other, but to the guest
+the tag is kept from, whose file it takes."""
 
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ async def bus() -> AsyncIterator[ChangeBus]:
 
 
 @pytest.mark.parametrize("effect", [Effect.SHARE, Effect.RESTRICT])
-async def test_a_press_is_told_as_taken_and_what_a_pass_tags_is_not(
+async def test_a_press_is_told_as_taken_and_what_a_pass_tags_only_where_it_takes(
     temp_db: Database,
     access: Repository,
     actors: Actors,
@@ -53,7 +54,8 @@ async def test_a_press_is_told_as_taken_and_what_a_pass_tags_is_not(
         assert await service.assign([world.solo], [world.tag], actor=admin, **how) == 1  # type: ignore[arg-type]
         return guest.take(as_admin=False).about
 
-    assert await told(add=True, source="stash_box") == (About.LIBRARY,)
+    by_a_pass = (About.LIBRARY, About.TAKEN) if effect is Effect.RESTRICT else (About.LIBRARY,)
+    assert await told(add=True, source="stash_box") == by_a_pass
     assert await told(add=False) == (About.LIBRARY, About.TAKEN)
     assert await told(add=True) == (About.LIBRARY, About.TAKEN)
     assert other.take(as_admin=False).about == ()
