@@ -92,6 +92,6 @@ async def what_no_ask_reaches(
     with during(LET_GO):
         assert await let_walks_go(database) == 1, "one walk's folder has gone"
     with during(GONE):
-        await keep_held(database, [lib.folder])
+        await keep_held(database, [lib.folder], root_id=lib.root)
     with during(NAMED):
         await PeopleStore(database, data_dir=data_dir).people_of_a_name("Fixture person")
