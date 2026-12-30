@@ -7,18 +7,15 @@
 
     python scripts/venv_tool.py semgrep scan --config semgrep/ --error
 
-The version above is the only place it is named. Semgrep is a development tool, so its own
-dependencies stay out of `uv.lock`: that lockfile is what Sift ships and what the audit reads, and
-a scanner's pins (an old PyJWT among them) are not part of either. `uv run --locked --script` installs
-this file's environment from `semgrep_pinned.py.lock` beside it, hash-checked like the project's
-own, and reuses it from uv's cache afterwards, so a commit hook works without the network.
-
-Below 1.179: that release ships no Windows core binary, and the commit hook runs on Windows.
-After changing the version, run `uv lock --script scripts/tools/semgrep_pinned.py`.
+The version is named above alone, and its pins stay out of `uv.lock`, which is what Sift ships. After
+changing it, run `uv lock --script scripts/tools/semgrep_pinned.py`; 1.179 has no Windows binary.
 """
 
 from __future__ import annotations
 
+import functools
+import importlib
+import multiprocessing
 import os
 import subprocess
 import sys
@@ -28,25 +25,39 @@ from pathlib import Path
 #: What `semgrep --test` prints above each rule file it could not run, and then exits 0.
 UNRUN = "config files produced errors"
 
+SETTINGS = "SEMGREP_SETTINGS_FILE"
+
+SELF_TEST = "--self-test-here"
+
 
 def verdict(code: int, said: str) -> int:
     """The exit code of a rule self-test: a rule file that never ran is a failure."""
     return code or int(UNRUN in said)
 
 
+def settings_of_its_own() -> None:
+    """Semgrep replaces its settings as it starts, and Windows opens no file being replaced."""
+    shared = Path(os.environ[SETTINGS])
+    os.environ[SETTINGS] = str(shared.with_name(f"settings-{os.getpid()}.yml"))
+
+
+def self_test(argv: list[str]) -> None:
+    pool = functools.partial(multiprocessing.Pool, initializer=settings_of_its_own)
+    setattr(multiprocessing, "Pool", pool)  # noqa: B010
+    sys.argv = ["pysemgrep", *argv]
+    importlib.import_module("semgrep.console_scripts.pysemgrep").main()
+
+
 def main(argv: list[str]) -> int:
-    # The console script beside this environment's interpreter: `Scripts/` with an `.exe` on
-    # Windows, `bin/` elsewhere, which is where `sys.executable` already sits.
     command = Path(sys.executable).with_name(
         "semgrep.exe" if sys.platform == "win32" else "semgrep"
     )
     with tempfile.TemporaryDirectory(prefix="sift-semgrep-") as own:
-        # Every run rewrites its settings file, so two sharing the one in the home folder collide.
-        settings = {**os.environ, "SEMGREP_SETTINGS_FILE": str(Path(own) / "settings.yml")}
+        settings = {**os.environ, SETTINGS: str(Path(own) / "settings.yml")}
         if "--test" not in argv:
             return subprocess.run([str(command), *argv], env=settings, check=False).returncode
         tested = subprocess.run(
-            [str(command), *argv],
+            [sys.executable, __file__, SELF_TEST, *argv],
             env=settings,
             check=False,
             stdout=subprocess.PIPE,
@@ -58,4 +69,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == [SELF_TEST]:
+        self_test(sys.argv[2:])
     raise SystemExit(main(sys.argv[1:]))
