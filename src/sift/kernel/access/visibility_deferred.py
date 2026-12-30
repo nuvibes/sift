@@ -178,56 +178,29 @@ _PAGE_CALLS = (
 )
 
 
-# Of a page that takes, before its rows go: the reader named, so no count of theirs reads above the
-# rows, and the pairs lost listed, so their keys and words are cleared in pages of their own.
+# Of a page that takes: the pairs lost, whose keys and words are cleared in pages of their own.
 _LOST = "SELECT asset_id FROM visibility_pending EXCEPT SELECT asset_id FROM visibility_decided"
-_NAMED = (
-    "INSERT INTO visibility_step_owing (user_id, weighed) SELECT :user, 2 * COALESCE("
-    "CASE WHEN :kind IN ('global', 'root')"
-    " THEN (SELECT permitted FROM viewer_stats WHERE user_id = :user)"
-    " ELSE (SELECT permitted FROM viewer_entity_counts WHERE user_id = :user AND kind = :kind"
-    " AND object_id = :object) END, 0) WHERE EXISTS (SELECT 1 FROM visibility_pending)"
-)
-# Nothing else shows this User a file, so none is left to count: every count kept for them goes
-# before the first page (`visibility_refill`), and no file taken is owed to one. Not more of them
-# than one write drops: about 7 microseconds each, so about 175 ms.
-_COUNTS_DROPPED = 25_000
-_NOTHING_LEFT = (
-    "INSERT INTO visibility_step_refill (user_id) SELECT u.id FROM users u WHERE u.id = :user"
-    " AND u.role <> 'admin' AND NOT EXISTS (SELECT 1 FROM acl_grants g"
-    " WHERE g.subject_user_id = u.id AND g.effect = 'share') AND (SELECT COUNT(*) FROM ("
-    "SELECT 1 FROM viewer_entity_counts WHERE user_id = :user"
-    " UNION ALL SELECT 1 FROM viewer_pair_counts WHERE user_id = :user LIMIT :most + 1)) <= :most"
-)
-_TAKING = (_NAMED, viewer_leftover.leave("= :user", _LOST, "1"))
+_LEAVE = viewer_leftover.leave("= :user", _LOST, "1")
 
 
 async def file_page(connection: Connection, filing: Row, files: Sequence[str], limit: int) -> None:
     """One page of a filing decided, as its press would have, and the filing moved on past it."""
     from sift.kernel.access import default_covers
     from sift.kernel.cache_stamp import bump_cache_stamp
+    from sift.kernel.changes import About, announce
 
     if filing["takes"] and filing["after"] == "":
-        # nosemgrep: sift-no-string-built-sql (module constants)
-        await connection.execute(
-            _NOTHING_LEFT, {"user": filing["user_id"], "most": _COUNTS_DROPPED}
-        )
+        await visibility_owing.drop_where_nothing_is_left(connection, str(filing["user_id"]))
     await connection.execute(vt._CLEAR_PENDING)
     await connection.execute(_STAGE_FILED, (filing["user_id"], json.dumps(list(files))))
     *decided, settled = _PAGE_CALLS
     for statement in decided:
-        # nosemgrep: sift-no-string-built-sql (module constants)
         await connection.execute(statement)
     if filing["takes"]:
-        named = {
-            "user": filing["user_id"],
-            "kind": filing["object_type"],
-            "object": filing["object_id"],
-        }
-        for statement in _TAKING:
-            # nosemgrep: sift-no-string-built-sql (module constants)
-            await connection.execute(statement, named)
-    # nosemgrep: sift-no-string-built-sql (module constants)
+        user, kind, thing = (str(filing[one]) for one in ("user_id", "object_type", "object_id"))
+        await visibility_owing.name_the_reader(connection, user, kind, thing)
+        # nosemgrep: sift-no-string-built-sql (module constants)
+        await connection.execute(_LEAVE, {"user": user})
     await connection.execute(settled)
     key = (filing["user_id"], filing["object_type"], filing["object_id"], filing["after"])
     await default_covers.leave_to_the_end(connection)
@@ -236,7 +209,7 @@ async def file_page(connection: Connection, filing: Row, files: Sequence[str], l
     await connection.execute(_FILED_TO, (FILES_DONE if done else files[-1], not done, *key))
     if done and filing["takes"]:
         # Again: a picture fetched before its file's page was given a lasting address.
-        await bump_cache_stamp(connection, str(filing["user_id"]))
+        announce(await bump_cache_stamp(connection, str(filing["user_id"])), About.LIBRARY)
 
 
 async def take_the_rest(connection: Connection) -> None:

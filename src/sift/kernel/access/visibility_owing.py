@@ -7,6 +7,7 @@ the pages behind it fold the last of them, every read of the counts takes off wh
 from __future__ import annotations
 
 from sift.kernel.access import visibility_tables as vt
+from sift.kernel.db import Connection
 
 #: The readers whose counts hold files they have since lost. `theirs` 1: read from the files still
 #: theirs, the smaller read where no more of those are left than are owed.
@@ -94,3 +95,35 @@ def lost(
         )
         for one in (_OWED, _OWING)
     ]
+
+
+# A page that takes a share's files names its reader before its rows go, so no count of theirs
+# reads above the rows (`visibility_deferred`).
+_NAMED_BY_A_PAGE = (
+    "INSERT INTO visibility_step_owing (user_id, weighed) SELECT :user, 2 * COALESCE("
+    "CASE WHEN :kind IN ('global', 'root')"
+    " THEN (SELECT permitted FROM viewer_stats WHERE user_id = :user)"
+    " ELSE (SELECT permitted FROM viewer_entity_counts WHERE user_id = :user AND kind = :kind"
+    " AND object_id = :object) END, 0) WHERE EXISTS (SELECT 1 FROM visibility_pending)"
+)
+# Nothing else shows this User a file, so none is left to count: every count kept for them goes
+# before the first page (`visibility_refill`), and no file taken is owed to one. Not more of them
+# than one write drops: about 7 microseconds each, so about 175 ms.
+_COUNTS_DROPPED = 25_000
+_NOTHING_LEFT = (
+    "INSERT INTO visibility_step_refill (user_id) SELECT u.id FROM users u WHERE u.id = :user"
+    " AND u.role <> 'admin' AND NOT EXISTS (SELECT 1 FROM acl_grants g"
+    " WHERE g.subject_user_id = u.id AND g.effect = 'share') AND (SELECT COUNT(*) FROM ("
+    "SELECT 1 FROM viewer_entity_counts WHERE user_id = :user"
+    " UNION ALL SELECT 1 FROM viewer_pair_counts WHERE user_id = :user LIMIT :most + 1)) <= :most"
+)
+
+
+async def name_the_reader(connection: Connection, user: str, kind: str, thing: str) -> None:
+    """Before a page that takes a share's files writes: its reader named by what they had."""
+    await connection.execute(_NAMED_BY_A_PAGE, {"user": user, "kind": kind, "object": thing})
+
+
+async def drop_where_nothing_is_left(connection: Connection, user: str) -> None:
+    """Before the first page of a share taken back: the counts of a guest no share is left for."""
+    await connection.execute(_NOTHING_LEFT, {"user": user, "most": _COUNTS_DROPPED})

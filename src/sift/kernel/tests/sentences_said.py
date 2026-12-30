@@ -188,6 +188,8 @@ SAID: tuple[tuple[str, str | None, say.Line], ...] = (
     ("file: a face discarded", None, say.faces_set_aside(FILE, 1)),
     ("file: a person marked not in it", None, say.person_refused(PERSON, FILE)),
     ("file: hidden", "You", say.hidden_here(FILE)),
+    ("file: kept hidden by Sift", "Sift", say.kept_hidden(FILE)),
+    ("file: kept private by Sift", "Sift", say.kept_private("fff", FILE)),
     ("file: a box's answer refused", None, say.kept_mine(None, PERSON, A_BOX, "breast type")),
     # --- a person's own thread
     ("person: arrived from a folder", "Sift", say.person_added("Sift", PERSON, "folder")),
