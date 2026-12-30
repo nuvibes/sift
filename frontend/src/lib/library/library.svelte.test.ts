@@ -74,6 +74,76 @@ describe('adding a library folder', () => {
 	});
 });
 
+describe('a share that takes its time to answer', () => {
+	const share = (id: string, more: object = {}) => ({ id, kind: 'nas', reachable: null, ...more });
+	const answer = (body: object) =>
+		new Response(JSON.stringify(body), {
+			status: 200,
+			headers: { 'content-type': 'application/json' }
+		});
+
+	/** The list answers now, each reading that waits for the shares when the test says. */
+	function slowShares(roots: () => object[]) {
+		const waiting: ((roots: object[] | null) => void)[] = [];
+		globalThis.fetch = vi.fn((url: RequestInfo | URL) => {
+			const at = new URL(String(url), 'http://sift.test');
+			if (at.pathname !== '/api/library/roots') return Promise.resolve(answer({ folders: [] }));
+			if (at.searchParams.get('wait') === 'false') {
+				return Promise.resolve(answer({ roots: roots() }));
+			}
+			return new Promise<Response>((done, refuse) =>
+				waiting.push((heard) =>
+					heard ? done(answer({ roots: heard })) : refuse(new Error('gone'))
+				)
+			);
+		}) as unknown as typeof fetch;
+		return waiting;
+	}
+	const said = (library: Library) => library.roots.map((one) => [one.id, one.reachable]);
+
+	it('has its row immediately, and its answer on that row after', async () => {
+		signedInAs('admin');
+		const waiting = slowShares(() => [share('r1'), { id: 'r2', kind: 'local', reachable: true }]);
+		const library = new Library();
+		await library.load();
+		expect([library.loading, said(library)]).toEqual([
+			false,
+			[
+				['r1', null],
+				['r2', true]
+			]
+		]);
+
+		waiting[0]([share('r1', { reachable: false, presence: 'silent' })]);
+		await vi.waitFor(() => expect(library.roots[0].reachable).toBe(false));
+		expect(library.roots[0].presence).toBe('silent');
+		expect(said(library)[1]).toEqual(['r2', true]);
+	});
+
+	it('keeps what it said while it is asked again, and when the asking fails', async () => {
+		signedInAs('admin');
+		const waiting = slowShares(() => [share('r1')]);
+		const library = new Library();
+		await library.load();
+		waiting[0]([share('r1', { reachable: true, presence: 'here' })]);
+		await vi.waitFor(() => expect(library.roots[0].reachable).toBe(true));
+
+		await library.load();
+		expect(said(library)).toEqual([['r1', true]]);
+		await vi.waitFor(() => expect(waiting).toHaveLength(2));
+		waiting[1](null);
+		await tick();
+		expect(said(library)).toEqual([['r1', true]]);
+	});
+
+	it('asks no share where the list has none', async () => {
+		signedInAs('admin');
+		const waiting = slowShares(() => [{ id: 'r2', kind: 'local', reachable: true }]);
+		await new Library().load();
+		expect(waiting).toHaveLength(0);
+	});
+});
+
 describe('reading the library from an effect', () => {
 	/* THE REQUEST STORM, GUARDED AT THE STORE. `load` reads `roots` and `folders` to decide
 	 * whether the screen has anything to show, and then writes both of them. */

@@ -172,6 +172,13 @@ describe('where each library folder is', () => {
 		expect(badge()).toBe('On a network drive');
 		void unmount(mounted!);
 
+		serving([root({ kind: 'nas', reachable: null })]);
+		await open();
+		expect(badge()).toBe('On a network drive. Sift is checking whether the drive answers.');
+		// The colour of an answer waits for the answer.
+		expect(host!.querySelector('.badge[aria-label]')?.classList.contains('local')).toBe(true);
+		void unmount(mounted!);
+
 		serving([root({ kind: 'nas', reachable: false, presence: 'silent' })]);
 		await open();
 		expect(badge()).toContain("The drive isn't answering.");

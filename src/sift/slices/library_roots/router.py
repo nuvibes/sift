@@ -276,9 +276,11 @@ async def list_roots(
     preferences: Annotated[SettingsSeam, Depends(wiring.settings_hub)],
     queue: Annotated[JobQueue, Depends(wiring.queue)],
     viewer: Annotated[Viewer, Depends(require_admin)],
+    wait: Annotated[bool, Query()] = True,
 ) -> RootsView:
     """Every library root. Admin-only: the list describes the server's disk, and from outside
-    it names each root without its path or this computer."""
+    it names each root without its path or this computer.
+    Without `wait`, no share is asked whether it answers: its `reachable` and `presence` are null."""
     hidden = await library.hidden_roots(viewer.id)
     # Whose folders may still arrive: a scan of the root or of a folder in it, waiting or running.
     scanning = {str(payload.get("root_id")) for payload in await queue.live_payloads(SCAN)}
@@ -291,7 +293,7 @@ async def list_roots(
         viewer, ObjectType.FOLDER, [folder.id for folder in tops.values()]
     )
     # Shares are asked together, so several dead ones cost one timeout; local roots are a stat.
-    elsewhere = [root for root in roots if root.kind == RootKind.NAS]
+    elsewhere = [root for root in roots if root.kind == RootKind.NAS] if wait else []
     answered = await asyncio.gather(
         *(_presence_elsewhere(Path(root.abs_path)) for root in elsewhere)
     )

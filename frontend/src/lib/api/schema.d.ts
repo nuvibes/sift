@@ -5856,6 +5856,7 @@ export interface paths {
          * List Roots
          * @description Every library root. Admin-only: the list describes the server's disk, and from outside
          *     it names each root without its path or this computer.
+         *     Without `wait`, no share is asked whether it answers: its `reachable` and `presence` are null.
          */
         get: operations["list_roots_api_library_roots_get"];
         put?: never;
@@ -37565,7 +37566,9 @@ export interface operations {
     };
     list_roots_api_library_roots_get: {
         parameters: {
-            query?: never;
+            query?: {
+                wait?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -37579,6 +37582,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RootsView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

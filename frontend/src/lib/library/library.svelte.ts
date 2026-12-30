@@ -14,6 +14,14 @@ export type Root = components['schemas']['RootView'];
 
 export type FolderDetail = components['schemas']['FolderDetail'];
 
+/** A row whose share was not asked whether it answers (`wait` left out of the reading). */
+const notAsked = (root: Root) => root.reachable === null;
+
+/** A row with what another reading of it heard from its share. */
+function answered(root: Root, heard: Root | undefined): Root {
+	return heard ? { ...root, reachable: heard.reachable, presence: heard.presence } : root;
+}
+
 export class Library {
 	roots = $state<Root[]>([]);
 	folders = $state<Folder[]>([]);
@@ -51,7 +59,15 @@ export class Library {
 		}
 
 		try {
-			this.roots = (await api.get<components['schemas']['RootsView']>('/library/roots')).roots;
+			// The list first: whether each share answers can take seconds to learn, so it comes after.
+			const { roots } = await api.get<components['schemas']['RootsView']>('/library/roots', {
+				query: { wait: false }
+			});
+			const before = new Map(this.roots.map((root) => [root.id, root]));
+			this.roots = roots.map((root) =>
+				notAsked(root) ? answered(root, before.get(root.id)) : root
+			);
+			if (roots.some(notAsked)) void this.#hearShares();
 			// Answered, so this account may manage the library.
 			this.canManage = true;
 		} catch (error) {
@@ -65,6 +81,17 @@ export class Library {
 			this.canManage = false;
 		}
 		this.loading = false;
+	}
+
+	/** Whether each share answers, put on the rows once known. */
+	async #hearShares(): Promise<void> {
+		try {
+			const { roots } = await api.get<components['schemas']['RootsView']>('/library/roots');
+			const now = new Map(roots.map((root) => [root.id, root]));
+			this.roots = this.roots.map((root) => answered(root, now.get(root.id)));
+		} catch {
+			// The rows keep what they say; the next reading of the list asks again.
+		}
 	}
 
 	/** A library folder named as the way to its files, or its name before its folder is read. */

@@ -1158,6 +1158,33 @@ def test_a_folder_on_another_machine_is_still_asked_behind_the_guard(
     assert listed["presence"] == "silent"
 
 
+def test_the_list_can_be_read_without_asking_a_share(
+    client: TestClient, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The list comes first and the shares' answers after: a share is left unasked, not guessed at,
+    while a folder on this computer is still looked at."""
+    sign_in(client, "admin")
+    near = tmp_path / "near"
+    near.mkdir()
+    here, share = add_root(client, near), add_root(client, library)
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    write_rows(db_path, [("UPDATE library_roots SET kind = 'nas' WHERE id = ?", (share["id"],))])
+    asked: list[Path] = []
+
+    def heard(path: Path) -> str:
+        asked.append(path)
+        return "here"
+
+    monkeypatch.setattr(sys.modules["sift.slices.library_roots.router"], "presence", heard)
+    listed = client.get(ROOTS, params={"wait": "false"}).json()["roots"]
+
+    assert {one["id"]: (one["reachable"], one["presence"]) for one in listed} == {
+        here["id"]: (True, "here"),
+        share["id"]: (None, None),
+    }
+    assert asked == [near]
+
+
 def test_a_rescan_can_be_narrowed_to_one_folder(client: TestClient, library: Path) -> None:
     """A rescan can be narrowed to one folder."""
     sign_in(client, "admin")

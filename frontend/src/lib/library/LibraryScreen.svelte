@@ -370,6 +370,7 @@
 	/* What the mark on a folder on another machine says. */
 	const NAS_SAYS = {
 		here: 'On a network drive',
+		asking: 'On a network drive. Sift is checking whether the drive answers.',
 		silent:
 			"The drive isn't answering. Sift keeps everything it knows about the folder and tries the drive again.",
 		missing:
@@ -377,7 +378,8 @@
 	} as const;
 
 	function nasSays(root: Root): string {
-		if (root.reachable !== false) return NAS_SAYS.here;
+		if (root.reachable == null) return NAS_SAYS.asking;
+		if (root.reachable) return NAS_SAYS.here;
 		return root.presence === 'missing' ? NAS_SAYS.missing : NAS_SAYS.silent;
 	}
 
@@ -631,6 +633,7 @@
 									<Tooltip label={nasSays(root)}>
 										<span
 											class="badge"
+											class:local={root.reachable == null}
 											class:down={root.reachable === false}
 											role="img"
 											aria-label={nasSays(root)}

@@ -51678,8 +51678,20 @@
     },
     "/api/library/roots": {
       "get": {
-        "description": "Every library root. Admin-only: the list describes the server's disk, and from outside\nit names each root without its path or this computer.",
+        "description": "Every library root. Admin-only: the list describes the server's disk, and from outside\nit names each root without its path or this computer.\nWithout `wait`, no share is asked whether it answers: its `reachable` and `presence` are null.",
         "operationId": "list_roots_api_library_roots_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "wait",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Wait",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -51690,6 +51702,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Roots",
