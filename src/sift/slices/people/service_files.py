@@ -139,11 +139,13 @@ class FilesMixin(PeopleBase):
         actor: Actor,
         names: Mapping[str, str] | None = None,
         landed: list[str] | None = None,
+        acts: dict[str, str] | None = None,
     ) -> int:
         """Put people on files, and touch no file on disk; a paced page of files per write.
-        `landed` is given each file that changed, once per person. `OffFiles` takes them off."""
+        `landed` is given each file that changed, once per person. `acts`, the one act a person, is
+        kept by a caller whose press is several calls. `OffFiles` takes them off."""
         written = 0
-        acts: dict[str, str] = {}
+        one_act = {} if acts is None else acts
 
         async def write_page(page: list[str]) -> float:
             nonlocal written
@@ -155,7 +157,7 @@ class FilesMixin(PeopleBase):
                     person_ids,
                     actor=actor,
                     names=names,
-                    acts=acts,
+                    acts=one_act,
                     now=self._now(),
                 )
                 announce(told, About.LIBRARY)
@@ -172,17 +174,27 @@ class FilesMixin(PeopleBase):
         return written
 
     async def file_under_sites(
-        self, asset_ids: Sequence[str], site_names: Sequence[str], *, actor: Actor
+        self,
+        asset_ids: Sequence[str],
+        site_names: Sequence[str],
+        *,
+        actor: Actor,
+        landed: list[str] | None = None,
+        acts: dict[str, str] | None = None,
     ) -> int:
-        """Say that these files came from these sites. Touches no file on disk."""
+        """Say that these files came from these sites. Touches no file on disk. With `landed`, a
+        file filed there already is left out of the act, and the rest are given to it. `acts` as
+        `assign` takes it."""
         if not asset_ids or not site_names:
             return 0
-        acts: dict[str, str] = {}
+        one_act = {} if acts is None else acts
 
         async def write_page(page: list[str]) -> float:
+            filed: list[str] = []
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
                 began = time.monotonic()
                 for name in site_names:
+                    wrote: list[tuple[str, str]] = []
                     site_id = await file_assets_under_site_on(
                         connection,
                         asset_ids=page,
@@ -191,39 +203,53 @@ class FilesMixin(PeopleBase):
                         # is theirs. The two are asked separately; see `file_assets_under_site_on`
                         # for why that is not a duplication.
                         made=_made_by(actor),
+                        landed=wrote,
                     )
+                    files = page if landed is None else [one for one, _username in wrote]
+                    if not files:
+                        continue
+                    filed += files
                     # One act per Site naming every file, in the same transaction. The filing is a
                     # join row and a join row is erased on removal, so without this "these came from
                     # there" is a fact with no history at all, nor would the unfiling below have one.
                     key = site_id or name
-                    acts[key] = await record_press(
+                    one_act[key] = await record_press(
                         connection,
                         actor=actor,
                         verb="filed",
-                        files=page,
+                        files=files,
                         object=Object(kind="site", id=key, name=name),
-                        into=acts.get(key),
+                        into=one_act.get(key),
                     )
                     if kept := await restricted_for(connection, ObjectType.SITE, key):
                         announce_taken(kept)
+            if landed is not None:
+                landed.extend(filed)
             return (time.monotonic() - began) * 1000
 
         await _in_paced_pages(asset_ids, write_page)
         return len(asset_ids)
 
     async def unfile_from_sites(
-        self, asset_ids: Sequence[str], site_ids: Sequence[str], *, actor: Actor
+        self,
+        asset_ids: Sequence[str],
+        site_ids: Sequence[str],
+        *,
+        actor: Actor,
+        landed: list[str] | None = None,
+        acts: dict[str, str] | None = None,
     ) -> int:
-        """Take these files off these sites. Touches no file on disk."""
+        """Take these files off these sites. Touches no file on disk. `landed` is given each file
+        that came off, once per site, and `acts` is as `assign` takes it."""
         if not asset_ids or not site_ids:
             return 0
         named = await self._site_names(site_ids)
-        acts: dict[str, str] = {}
+        one_act = {} if acts is None else acts
 
         async def write_page(page: list[str]) -> float:
+            gone: dict[str, list[str]] = {}
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
                 began = time.monotonic()
-                gone: dict[str, list[str]] = {}
                 for asset_id in page:
                     for site_id in site_ids:
                         cursor = await connection.execute(
@@ -237,14 +263,16 @@ class FilesMixin(PeopleBase):
                 if gone:
                     announce_taken(EVERY_ADMIN)
                 for site_id, files in gone.items():
-                    acts[site_id] = await record_press(
+                    one_act[site_id] = await record_press(
                         connection,
                         actor=actor,
                         verb="unlinked",
                         files=files,
                         object=Object(kind="site", id=site_id, name=named.get(site_id)),
-                        into=acts.get(site_id),
+                        into=one_act.get(site_id),
                     )
+            if landed is not None:
+                landed.extend(one for files in gone.values() for one in files)
             return (time.monotonic() - began) * 1000
 
         await _in_paced_pages(asset_ids, write_page)

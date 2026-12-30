@@ -10,7 +10,8 @@ from pydantic import Field, field_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
-from sift.kernel.reach import FilesAdded
+from sift.kernel.reach import FilesAddedStarted
+from sift.kernel.selections import FilesAsked
 from sift.kernel.text import clean_name, clean_stored_text
 from sift.kernel.wire import AdminNote, ReaderRecord, Refused, Wire
 
@@ -380,25 +381,28 @@ class TagOnEntity(Wire):
     name: str
 
 
-class PeopleAssignment(Wire):
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_ASSIGN)
+class PeopleAssignment(FilesAsked):
+    """Which people to put on files, or to take off them."""
+
+    asset_ids: list[str] = Field(default=[], max_length=MAX_ASSIGN)
     person_ids: list[str] = Field(min_length=1, max_length=MAX_ASSIGN)
     add: bool = True
 
 
-class PeopleAssigned(FilesAdded):
+class PeopleAssigned(FilesAddedStarted):
     """The reply of `PeopleAssignment`, with what an Undo of a removal needs."""
 
-    #: One a person taken off, none where nothing came off or where people were put on.
+    #: One a person taken off, none where nothing came off or where people were put on. A task's
+    #: are the lines it leaves in History, each with its own Undo.
     decision_ids: list[str] = Field(default_factory=list)
     #: The faces whose name was cleared with it.
     faces: int = 0
 
 
-class SiteAssignment(Wire):
+class SiteAssignment(FilesAsked):
     """Which files came from which sites, put on or taken off."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_ASSIGN)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_ASSIGN)
     site_ids: list[str] = Field(min_length=1, max_length=MAX_ASSIGN)
     add: bool = True
 

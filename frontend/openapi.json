@@ -8977,68 +8977,6 @@
         "title": "FilenameGroupView",
         "type": "object"
       },
-      "FilesAdded": {
-        "description": "The reply of a press that puts files on or in one thing, or takes them off.",
-        "properties": {
-          "changed": {
-            "default": 0,
-            "title": "Changed",
-            "type": "integer"
-          },
-          "only": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/FileNamed"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          },
-          "reason_many": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason Many"
-          },
-          "skipped": {
-            "default": 0,
-            "title": "Skipped",
-            "type": "integer"
-          },
-          "vault_locked": {
-            "default": false,
-            "title": "Vault Locked",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "changed",
-          "skipped",
-          "reason",
-          "reason_many",
-          "vault_locked",
-          "only"
-        ],
-        "title": "FilesAdded",
-        "type": "object"
-      },
       "FilesAddedStarted": {
         "description": "`BulkWriteStarted` for a press that puts files on or in one thing.",
         "properties": {
@@ -20627,6 +20565,17 @@
             "title": "Faces",
             "type": "integer"
           },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
           "only": {
             "anyOf": [
               {
@@ -20677,6 +20626,7 @@
           "reason_many",
           "vault_locked",
           "only",
+          "job_id",
           "decision_ids",
           "faces"
         ],
@@ -20684,6 +20634,7 @@
         "type": "object"
       },
       "PeopleAssignment": {
+        "description": "Which people to put on files, or to take off them.",
         "properties": {
           "add": {
             "default": true,
@@ -20691,11 +20642,11 @@
             "type": "boolean"
           },
           "asset_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
           },
@@ -20707,10 +20658,19 @@
             "minItems": 1,
             "title": "Person Ids",
             "type": "array"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "asset_ids",
           "person_ids"
         ],
         "title": "PeopleAssignment",
@@ -30068,13 +30028,23 @@
             "type": "boolean"
           },
           "asset_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Asset Ids",
             "type": "array"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "site_ids": {
             "items": {
@@ -30087,7 +30057,6 @@
           }
         },
         "required": [
-          "asset_ids",
           "site_ids"
         ],
         "title": "SiteAssignment",
@@ -38726,7 +38695,7 @@
     },
     "/api/assets/people": {
       "post": {
-        "description": "Attach or detach people, for one asset or a selection of them.\n\n**No file is moved.** Taking somebody off clears their name from the faces that carry it there.",
+        "description": "Attach or detach people, for one asset or a selection of them.\n\n**No file is moved.** Taking somebody off clears their name from the faces that carry it there.\nA whole selection is handed to a task; who came off goes back on from its line in History.",
         "operationId": "assign_people_api_assets_people_post",
         "requestBody": {
           "content": {
@@ -38960,7 +38929,7 @@
     },
     "/api/assets/sites": {
       "post": {
-        "description": "Say that a selection of files came from these sites, or that they did not.\n\n**No file is moved.**",
+        "description": "Say that a selection of files came from these sites, or that they did not.\n\n**No file is moved.** A whole selection is handed to a task.",
         "operationId": "file_under_sites_api_assets_sites_post",
         "requestBody": {
           "content": {
@@ -38977,7 +38946,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FilesAdded"
+                  "$ref": "#/components/schemas/FilesAddedStarted"
                 }
               }
             },

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from sift.kernel.access import (
     ObjectType,
@@ -61,6 +61,12 @@ _TAKE_OFF = (
     " RETURNING asset_id, source, decided_at, box_id"
 )
 _KNOWN = "SELECT 1 FROM people WHERE id = ?"
+#: A receipt nobody has taken back, and how many rows it keeps for its Undo.
+_STANDING = (
+    "SELECT d.payload AS payload,"
+    " (SELECT COUNT(*) FROM undo_rows u WHERE u.receipt_id = d.id) AS kept"
+    " FROM workbench_decisions d WHERE d.id = ? AND d.queue = ? AND d.reversed_at IS NULL"
+)
 #: An Undo pressed after the person was deleted: nothing went wrong, and nothing can go back.
 GONE_SAID = "The person was deleted after this change, so Sift has nobody to put back."
 _REFUSED = (
@@ -83,16 +89,26 @@ class TakenOff:
     starters: list[str] = field(default_factory=list)
     decision_id: str = ""
 
+    def and_then(self, more: TakenOff) -> TakenOff:
+        return TakenOff(
+            files=[*self.files, *more.files],
+            faces=[*self.faces, *more.faces],
+            starters=[*self.starters, *more.starters],
+            decision_id=self.decision_id,
+        )
+
 
 @dataclass(frozen=True, slots=True)
 class _Press:
-    """Who pressed, about whom, when, and the files whose names no lasting line may hold."""
+    """Who pressed, about whom, when, and the files whose names no lasting line may hold. `longer`:
+    these are some of its files, so one she is not on is left alone and the title counts none."""
 
     viewer: Viewer
     person_id: str
     name: str
     at: int
     unnamed: Collection[str]
+    longer: bool
 
 
 class OffFiles:
@@ -131,40 +147,11 @@ class OffFiles:
     ) -> TakenOff:
         """Take one person off these files, and her name off every face in them that carries it.
         `unnamed` is the files in the viewer's own Hidden, which the receipt counts instead."""
-        press = _Press(viewer, person_id, name, int(time.time()), unnamed)
+        press = _Press(viewer, person_id, name, int(time.time()), unnamed, longer=False)
         done = TakenOff()
-        #: What earlier pages kept that no receipt holds yet, and how many rows the receipt has.
-        waiting: list[dict[str, object]] = []
-        held = 0
-
-        async def write_page(page: list[str]) -> float:
-            nonlocal done, held
-            async with self._db.write() as connection:
-                began = time.monotonic()
-                waiting.extend(await self._people_off_on(connection, press, page))
-                gone = await self._faces.unname_on(connection, person_id, page)
-                waiting.extend(gone.kept)
-                moved = {str(one["asset"]) for one in waiting if one["table"] == "asset_people"}
-                moved |= set(gone.files)
-                now = TakenOff(
-                    files=[*done.files, *(one for one in page if one in moved)],
-                    faces=[*done.faces, *gone.files],
-                    starters=[*done.starters, *gone.starters],
-                    decision_id=done.decision_id,
-                )
-                if now.files:
-                    held = await self._record_on(connection, press, now, page, waiting, held)
-                    waiting.clear()
-                    told = await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
-                    announce_taken(told | Audience.of_user(viewer.id))
-            done = now
-            return (time.monotonic() - began) * 1000
-
         try:
-            await _in_paced_pages(list(dict.fromkeys(asset_ids)), write_page)
+            await self._take(press, asset_ids, done, TakenOff(), held=0)
         finally:
-            if done.faces:
-                await self._faces.settled(list(dict.fromkeys(done.faces)))
             if done.files:
                 await self._touched(done.files)
         log.info(
@@ -172,46 +159,165 @@ class OffFiles:
         )
         return done
 
+    async def take_off_next(
+        self,
+        viewer: Viewer,
+        person_id: str,
+        name: str,
+        asset_ids: Sequence[str],
+        *,
+        unnamed: Collection[str] = (),
+        receipt: str = "",
+    ) -> TakenOff:
+        """`take_off` for some files of a longer press, on the one receipt the files before them
+        began: `receipt`, none for the first, and `decision_id` of what this answers for the next.
+        A file she is not on is left as it is. The caller tells the word index, once for all."""
+        row = await self._db.fetch_one(_STANDING, (receipt, OFF_FILES_QUEUE)) if receipt else None
+        so_far, at, held = TakenOff(), int(time.time()), 0
+        if row is not None:
+            recorded = payload_held(str(row["payload"]))
+            so_far = TakenOff(
+                files=list(recorded["files"]),
+                faces=[str(one["asset_id"]) for one in recorded[RECEIPT_FACES]],
+                starters=list(recorded["starters"]),
+                decision_id=receipt,
+            )
+            # One moment for the whole receipt: its Undo knows its own refusals by it.
+            at, held = int(recorded["at"]), int(row["kept"])
+        press = _Press(viewer, person_id, name, at, unnamed, longer=True)
+        done = TakenOff(decision_id=so_far.decision_id)
+        await self._take(press, asset_ids, done, so_far, held=held)
+        return done
+
+    async def _take(
+        self,
+        press: _Press,
+        asset_ids: Sequence[str],
+        done: TakenOff,
+        so_far: TakenOff,
+        *,
+        held: int,
+    ) -> None:
+        """The files a paced page at a time, each on `done` as its write ends. `so_far` is what the
+        receipt says already, and `held` how many rows it keeps."""
+        person_id = press.person_id
+        #: What earlier pages kept that no receipt holds yet.
+        waiting: list[dict[str, object]] = []
+
+        async def write_page(page: list[str]) -> float:
+            nonlocal so_far, held
+            async with self._db.write() as connection:
+                began = time.monotonic()
+                hers = await self._people_off_on(connection, press, page)
+                gone = await self._faces.unname_on(connection, person_id, page)
+                moved = {str(one["asset"]) for one in hers} | set(gone.files)
+                off = TakenOff(
+                    files=[one for one in page if one in moved],
+                    faces=list(gone.files),
+                    starters=list(gone.starters),
+                )
+                refused = off.files if press.longer else page
+                waiting.extend(
+                    [*await self._refused_on(connection, press, refused), *hers, *gone.kept]
+                )
+                told_of, kept = so_far, held
+                if off.files:
+                    told_of, kept = await self._record_on(
+                        connection, press, so_far, off, waiting, held
+                    )
+                    told = await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
+                    announce_taken(told | Audience.of_user(press.viewer.id))
+            if off.files:
+                waiting.clear()
+            so_far, held = told_of, kept
+            done.files += off.files
+            done.faces += off.faces
+            done.starters += off.starters
+            done.decision_id = so_far.decision_id
+            return (time.monotonic() - began) * 1000
+
+        try:
+            await _in_paced_pages(list(dict.fromkeys(asset_ids)), write_page)
+        finally:
+            if done.faces:
+                await self._faces.settled(list(dict.fromkeys(done.faces)))
+
     async def _people_off_on(
         self, connection: Connection, press: _Press, page: Sequence[str]
     ) -> list[dict[str, object]]:
-        """The filings and the refusals of one page: every row as it stood, for the receipt."""
+        """The filings of one page gone: every row as it stood, for the receipt."""
         files = json.dumps(list(page))
+        return [
+            {
+                "table": "asset_people",
+                "asset": row["asset_id"],
+                "face": None,
+                "row": [row["source"], row["decided_at"], row["box_id"]],
+            }
+            for row in await connection.execute_fetchall(_TAKE_OFF, (press.person_id, files))
+        ]
+
+    async def _refused_on(
+        self, connection: Connection, press: _Press, files: Sequence[str]
+    ) -> list[dict[str, object]]:
+        """These files refused her: each refusal as it stood, or none, for the receipt."""
+        asked = (press.person_id, json.dumps(list(files)))
         before = {
             str(row["asset_id"]): int(row["refused_at"])
-            for row in await connection.execute_fetchall(_REFUSED, (press.person_id, files))
+            for row in await connection.execute_fetchall(_REFUSED, asked)
         }
-        kept: list[dict[str, object]] = [
-            {"table": "asset_person_refusals", "asset": one, "face": None, "row": before.get(one)}
-            for one in page
-        ]
-        for row in await connection.execute_fetchall(_TAKE_OFF, (press.person_id, files)):
-            values = [row["source"], row["decided_at"], row["box_id"]]
-            kept.append(
-                {"table": "asset_people", "asset": row["asset_id"], "face": None, "row": values}
-            )
-        for asset_id in page:
+        for asset_id in files:
             await refuse_person_on(
                 connection, asset_id=asset_id, person_id=press.person_id, now=press.at
             )
-        return kept
+        return [
+            {"table": "asset_person_refusals", "asset": one, "face": None, "row": before.get(one)}
+            for one in files
+        ]
 
     async def _record_on(
         self,
         connection: Connection,
         press: _Press,
-        done: TakenOff,
-        page: Sequence[str],
+        so_far: TakenOff,
+        off: TakenOff,
         kept: Sequence[Mapping[str, object]],
         held: int,
-    ) -> int:
-        """The receipt, begun by the first page and extended by each after. How many rows it holds."""
+    ) -> tuple[TakenOff, int]:
+        """The receipt, begun by the first page and extended by each after; one taken back since is
+        left, and another begun. What it says now, and how many rows it holds."""
+        subjects = [Subject(kind="asset", id=one) for one in off.files]
+        if so_far.decision_id:
+            whole = so_far.and_then(off)
+            title, payload = await self._said_of(press, whole)
+            if await extend_receipt(
+                connection, whole.decision_id, title=title, payload=payload, subjects=subjects
+            ):
+                await keep_for_undo_on(connection, whole.decision_id, kept, after=held)
+                return whole, held + len(kept)
+        title, payload = await self._said_of(press, off)
+        begun = await self._recorder.record_on(
+            connection,
+            queue=OFF_FILES_QUEUE,
+            user_id=press.viewer.id,
+            title=title,
+            detail="".join(_undo_said(press.name, len(off.files), len(off.faces))),
+            payload=payload,
+            subjects=[Subject(kind="person", id=press.person_id, name=press.name), *subjects],
+        )
+        await keep_for_undo_on(connection, begun, kept)
+        return replace(off, decision_id=begun), len(kept)
+
+    async def _said_of(self, press: _Press, done: TakenOff) -> tuple[str, str]:
+        """A receipt's title and payload, for the files and the faces it holds."""
         sayable = [one for one in done.files if one not in press.unnamed]
         only = await names_for_assets(self._db, sayable) if len(done.files) == 1 else {}
-        title = (
-            f"You removed {press.name} from {only.get(done.files[0]) or _files(len(done.files))}"
-        )
-        payload = json.dumps(
+        where = only.get(done.files[0]) or _files(len(done.files))
+        if press.longer:
+            # A title that changes moves the line to another press, which is then counted again
+            # over every file it holds. The line itself is worded from its files (`worded`).
+            where = "the selected files"
+        return f"You removed {press.name} from {where}", json.dumps(
             {
                 "person_id": press.person_id,
                 "at": press.at,
@@ -223,23 +329,6 @@ class OffFiles:
                 ],
             }
         )
-        landed = set(done.files)
-        subjects = [Subject(kind="asset", id=one) for one in page if one in landed]
-        if not done.decision_id or not await extend_receipt(
-            connection, done.decision_id, title=title, payload=payload, subjects=subjects
-        ):
-            held = 0
-            done.decision_id = await self._recorder.record_on(
-                connection,
-                queue=OFF_FILES_QUEUE,
-                user_id=press.viewer.id,
-                title=title,
-                detail="".join(_undo_said(press.name, len(done.files), len(done.faces))),
-                payload=payload,
-                subjects=[Subject(kind="person", id=press.person_id, name=press.name), *subjects],
-            )
-        await keep_for_undo_on(connection, done.decision_id, kept, after=held)
-        return held + len(kept)
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
         """The files she came off, the first few this viewer may still be shown."""

@@ -33,6 +33,7 @@ from sift.slices.people.service import (
     Site,
     Username,
 )
+from sift.slices.people.whole_selection import register_actions
 
 __all__ = [
     "OFF_FILES",
@@ -47,6 +48,7 @@ __all__ = [
     "SiteWriter",
     "Username",
     "UsernameQueue",
+    "register_actions",
     "register_deletes",
     "register_handlers",
     "resume_deletes",

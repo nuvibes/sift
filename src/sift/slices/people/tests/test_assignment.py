@@ -86,6 +86,7 @@ def test_assigning_a_person_moves_no_file(client: TestClient, library: Library) 
         "only": {"id": library.shared, "name": "shared.mp4"},
         "decision_ids": [],
         "faces": 0,
+        "job_id": None,
     }
 
     assert library.path_of("shared").exists()
@@ -113,6 +114,7 @@ def test_assigning_the_same_person_twice_changes_nothing_the_second_time(
         "only": {"id": library.shared, "name": "shared.mp4"},
         "decision_ids": [],
         "faces": 0,
+        "job_id": None,
     }
     assert assign(client, [library.shared], [person]).json() == {
         "changed": 0,
@@ -123,6 +125,7 @@ def test_assigning_the_same_person_twice_changes_nothing_the_second_time(
         "only": None,
         "decision_ids": [],
         "faces": 0,
+        "job_id": None,
     }
 
 
@@ -142,6 +145,7 @@ def test_a_person_can_be_taken_off_again(client: TestClient, library: Library) -
         "vault_locked": False,
         "only": {"id": library.shared, "name": "shared.mp4"},
         "faces": 0,
+        "job_id": None,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []
 
@@ -201,6 +205,7 @@ def test_one_unknown_asset_is_skipped_and_the_rest_are_assigned(
         "only": {"id": library.shared, "name": "shared.mp4"},
         "decision_ids": [],
         "faces": 0,
+        "job_id": None,
     }
     assert [row["name"] for row in client.get(f"/api/assets/{library.shared}/people").json()] == [
         "Jane Doe"
@@ -236,6 +241,7 @@ def test_a_selection_where_NOTHING_can_be_reached_writes_nothing_and_says_so(
         "only": None,
         "decision_ids": [],
         "faces": 0,
+        "job_id": None,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []
 

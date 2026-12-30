@@ -36,8 +36,6 @@ NOT_AN_ACTION: dict[str, str] = {
 IDS_ALONE: dict[str, str] = {
     "importing.models.RunNowRequest": "a run is handed out a file at a time as it is pressed",
     "music.router.LookupFiles": "each file is a question to AcoustID, asked a few a second",
-    "people.models.PeopleAssignment": "a removal answers with the receipts its Undo needs",
-    "people.models.SiteAssignment": "a removal answers with the receipts its Undo needs",
 }
 
 

@@ -23,8 +23,14 @@ from sift.kernel.access import (
 )
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
-from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
+from sift.kernel.reach import (
+    BulkWriteDone,
+    FilesAddedStarted,
+    naming_the_one,
+    require_reachable,
+)
 from sift.kernel.seams import ReindexSeam
+from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
 from sift.kernel.site_icons import icon_token as site_icon_token
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -42,6 +48,7 @@ from sift.slices.people.service import (
     Filing,
     PeopleService,
 )
+from sift.slices.people.whole_selection import PEOPLE, SITES
 
 router = APIRouter(tags=["people"])
 
@@ -139,16 +146,20 @@ async def assign_people(
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     database: Annotated[Database, Depends(wiring.database)],
     off_files: Annotated[OffFiles, Depends(_off_files)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> PeopleAssigned:
     """Attach or detach people, for one asset or a selection of them.
 
     **No file is moved.** Taking somebody off clears their name from the faces that carry it there.
+    A whole selection is handed to a task; who came off goes back on from its line in History.
     """
-    actionable = await access.actionable_of(viewer, body.asset_ids)
-
     for person_id in body.person_ids:
         await _require_person(service, viewer, person_id)
+    if body.selection is not None:
+        asked = {"person_ids": body.person_ids, "add": body.add}
+        return PeopleAssigned(job_id=await actions.start(viewer, body.selection, PEOPLE, asked))
+    actionable = await access.actionable_of(viewer, body.asset_ids)
 
     # The names come off the resolutions just made, so the record keeps what each person was
     # CALLED at this moment rather than a name read back later.
@@ -214,20 +225,23 @@ async def file_under_sites(
     service: Annotated[PeopleService, Depends(_service)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     database: Annotated[Database, Depends(wiring.database)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> FilesAdded:
+) -> FilesAddedStarted:
     """Say that a selection of files came from these sites, or that they did not.
 
-    **No file is moved.**
+    **No file is moved.** A whole selection is handed to a task.
     """
-    actionable = await access.actionable_of(viewer, body.asset_ids)
-
     names: list[str] = []
     for site_id in body.site_ids:
         found = await access.visible_site(viewer, site_id)
         if found is None:
             raise _missing()
         names.append(found.name)
+    if body.selection is not None:
+        asked = {"site_ids": body.site_ids, "add": body.add}
+        return FilesAddedStarted(job_id=await actions.start(viewer, body.selection, SITES, asked))
+    actionable = await access.actionable_of(viewer, body.asset_ids)
 
     changed = 0
     if actionable.allowed:

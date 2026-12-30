@@ -12,6 +12,7 @@ from sift.slices import (
     browse,
     collections,
     organize,
+    people,
     photo_sets,
     sharing,
     songs,
@@ -54,6 +55,13 @@ def build_selections(app: FastAPI, store: Storage, queue: JobQueue) -> None:
     songs.register_actions(
         actions,
         service=wiring.part_of_app(app, songs.SERVICE),
+        access=store.access,
+        reindexer=reindexer,
+    )
+    people.register_actions(
+        actions,
+        service=wiring.part_of_app(app, people.SERVICE),
+        off_files=wiring.part_of_app(app, people.OFF_FILES),
         access=store.access,
         reindexer=reindexer,
     )

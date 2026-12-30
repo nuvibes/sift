@@ -241,6 +241,7 @@ export interface paths {
          * @description Attach or detach people, for one asset or a selection of them.
          *
          *     **No file is moved.** Taking somebody off clears their name from the faces that carry it there.
+         *     A whole selection is handed to a task; who came off goes back on from its line in History.
          */
         post: operations["assign_people_api_assets_people_post"];
         delete?: never;
@@ -346,7 +347,7 @@ export interface paths {
          * File Under Sites
          * @description Say that a selection of files came from these sites, or that they did not.
          *
-         *     **No file is moved.**
+         *     **No file is moved.** A whole selection is handed to a task.
          */
         post: operations["file_under_sites_api_assets_sites_post"];
         delete?: never;
@@ -16249,32 +16250,6 @@ export interface components {
             username_id: string;
         };
         /**
-         * FilesAdded
-         * @description The reply of a press that puts files on or in one thing, or takes them off.
-         */
-        FilesAdded: {
-            /**
-             * Changed
-             * @default 0
-             */
-            changed: number;
-            only: components["schemas"]["FileNamed"] | null;
-            /** Reason */
-            reason: string | null;
-            /** Reason Many */
-            reason_many: string | null;
-            /**
-             * Skipped
-             * @default 0
-             */
-            skipped: number;
-            /**
-             * Vault Locked
-             * @default false
-             */
-            vault_locked: boolean;
-        };
-        /**
          * FilesAddedStarted
          * @description `BulkWriteStarted` for a press that puts files on or in one thing.
          */
@@ -21506,6 +21481,8 @@ export interface components {
              * @default 0
              */
             faces: number;
+            /** Job Id */
+            job_id: string | null;
             only: components["schemas"]["FileNamed"] | null;
             /** Reason */
             reason: string | null;
@@ -21522,17 +21499,24 @@ export interface components {
              */
             vault_locked: boolean;
         };
-        /** PeopleAssignment */
+        /**
+         * PeopleAssignment
+         * @description Which people to put on files, or to take off them.
+         */
         PeopleAssignment: {
             /**
              * Add
              * @default true
              */
             add: boolean;
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
             /** Person Ids */
             person_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * PeopleList
@@ -25462,8 +25446,12 @@ export interface components {
              * @default true
              */
             add: boolean;
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
             /** Site Ids */
             site_ids: string[];
         };
@@ -29271,7 +29259,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilesAdded"];
+                    "application/json": components["schemas"]["FilesAddedStarted"];
                 };
             };
             /** @description Validation Error */
