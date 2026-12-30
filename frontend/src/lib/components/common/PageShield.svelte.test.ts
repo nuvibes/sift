@@ -112,7 +112,7 @@ describe('the shield under an open menu', () => {
 		const style = getComputedStyle(shield);
 		expect(style.position).toBe('fixed');
 		expect(style.pointerEvents).toBe('auto');
-		expect(style.zIndex).toBe('var(--z-menu)');
+		expect(style.zIndex).toBe('var(--z-menu-shield)');
 	});
 
 	it('closes the menu on a press outside it, and the tile under it hears nothing', async () => {

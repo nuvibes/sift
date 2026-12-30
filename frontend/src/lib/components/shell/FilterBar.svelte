@@ -542,14 +542,13 @@
 	let naming = $state(false);
 
 	/* The query a saved search is kept as, the screen's own constraint included: saved from a person's
-	   page with a tag on the bar, it means that person, tagged that. */
-	const query_now = $derived(
-		new URLSearchParams(
-			onTheAddress
-				? { ...Object.fromEntries(describing.read().entries()), ...query }
-				: Object.fromEntries(describing.read().entries())
-		).toString()
-	);
+	   page with a tag on the bar, it means that person, tagged that, and the person is still no
+	   filter anybody chose (`ownFilter`). */
+	const query_now = $derived.by(() => {
+		const chosen = Object.fromEntries(describing.read().entries());
+		const its = onTheAddress ? { ...query, ...ownFilter(query, chosen) } : {};
+		return new URLSearchParams({ ...chosen, ...its }).toString();
+	});
 
 	/* The fields the filter being edited names, from the stored filter so the columns do not
 	   reshuffle under the pointer as values go on and off. */

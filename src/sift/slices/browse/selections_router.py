@@ -128,7 +128,7 @@ async def select_everything(
     access: Annotated[Repository, Depends(wiring.access)],
     database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
-    #: Which wall this is, in the client's own words: one selection is kept a wall.
+    #: Which wall this is and in which tab, in the client's own words: one selection is kept a wall.
     wall: Annotated[str, Query(max_length=WALL_LENGTH)] = "",
     hidden: Annotated[bool, Query()] = False,
     username: Annotated[str | None, Query()] = None,

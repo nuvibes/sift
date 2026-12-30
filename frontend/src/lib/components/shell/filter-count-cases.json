@@ -1,5 +1,20 @@
 [
 	{
+		"name": "a person whose page a saved filter was made on",
+		"query": "people=ada&tags=beach|city&own=people",
+		"filters": 2
+	},
+	{
+		"name": "a page's own filter since taken off",
+		"query": "tags=beach&own=people",
+		"filters": 1
+	},
+	{
+		"name": "two people beside a page's own",
+		"query": "people=ada|grace&own=people",
+		"filters": 2
+	},
+	{
 		"name": "two values of one column",
 		"query": "media=video|image",
 		"filters": 2

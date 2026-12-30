@@ -23,11 +23,11 @@
 		up: boolean;
 		/** One element left pressable through a hole, for a row of hover triggers. */
 		spare?: HTMLElement | null;
-		/** The layer of the surface above it, which it stands directly under. */
-		layer?: 'menu' | 'drawer';
+		/** Its layer: a menu's shield stands under a toast too, a drawer's directly under the drawer. */
+		layer?: 'menu-shield' | 'drawer';
 	}
 
-	let { up, spare = null, layer = 'menu' }: Props = $props();
+	let { up, spare = null, layer = 'menu-shield' }: Props = $props();
 
 	/** A press that began here and has not finished yet. */
 	let held = $state(false);

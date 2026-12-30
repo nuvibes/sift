@@ -231,7 +231,7 @@ it('offers every file the filters match beside Select 1,000, by the true count',
 	press('Select all').click();
 	await until(() => expect(bar()).toContain('312,027 files selected'));
 	const [made] = sent('/selections');
-	expect(made.query).toMatchObject({ q: 'fen', wall: '/browse' });
+	expect(made.query).toMatchObject({ q: 'fen', wall: expect.stringMatching(/ \/browse$/) });
 	expect(bar()).not.toContain('Select ');
 	expect(ringed()).toBe(tiles().length);
 });

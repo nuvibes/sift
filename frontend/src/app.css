@@ -559,11 +559,15 @@
 	--z-drawer: 65;
 	--z-dialog-veil: 70;
 	--z-dialog-sheet: 71;
-	/* A tip or a Guide step floats beside the control it points at, on a page or in a dialog. It
-	   is not opened by a press, so a menu or a panel that is opens over it. */
+	/* A tip, a Guide step or a link's preview floats beside what it is about, on a page or in a
+	   dialog. It is not opened by a press, so a menu or a panel that is opens over it, and it never
+	   covers a toast's Undo. */
 	--z-tip: 75;
-	/* Over a dialog, whose act it may be answering, and under a menu: a toast comes by itself, and a
-	   menu was opened by a press, so its rows are never under one. */
+	/* The clear sheet that takes the press closing a menu: over all a menu is opened from, and under
+	   a toast, so the same press reaches the toast's Undo. */
+	--z-menu-shield: 78;
+	/* Over a dialog, whose act it may be answering, and under a menu, a list, a calendar or a panel:
+	   a toast comes by itself, and those were opened by a press, so their rows are never under one. */
 	--z-toast: 80;
 	--z-menu: 85;
 	--z-tooltip: 90;

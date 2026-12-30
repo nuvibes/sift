@@ -61,7 +61,14 @@ it('selects a Collection\u2019s own files by its id, with the wall\u2019s filter
 	await all.pickEverything();
 	expect(vi.mocked(api.post).mock.calls.at(-1)).toEqual([
 		'/selections',
-		{ query: { q: 'low', collections: ['reeds', 'c1'], wall: '/browse' } }
+		{
+			query: {
+				q: 'low',
+				collections: ['reeds', 'c1'],
+				// The tab's own mark first, so two tabs on one wall keep a selection each.
+				wall: expect.stringMatching(/^[0-9a-f]{12} \/browse$/)
+			}
+		}
 	]);
 	expect(all.count).toBe(server.files);
 });

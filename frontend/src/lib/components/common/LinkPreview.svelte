@@ -85,7 +85,7 @@
 <style>
 	/* The floating surface's tokens, not `.ui-menu`, which would bring a menu's grid. */
 	.preview {
-		z-index: var(--z-menu);
+		z-index: var(--z-tip);
 		/* Wide enough for a name and a row of counts. */
 		max-inline-size: 44ch;
 		padding: var(--space-3);

@@ -1228,6 +1228,35 @@ describe('a kept filter saved on a username wall', () => {
 		expect(new URLSearchParams(sent!.body.query).get('username')).toBe('ac1');
 	});
 
+	it("keeps a person's page as that page, which is no filter anybody chose", async () => {
+		vi.mocked(api.post).mockClear();
+		held.url = new URL('http://x/people/ada?tags=beach');
+		held.gone.length = 0;
+		screenBar.publish(owner, { filterable: true, query: { people: 'ada' } });
+		host = document.createElement('div');
+		document.body.append(host);
+		drawn = mount(FilterBar, { target: host }) as Record<string, unknown>;
+		flushSync();
+		host.querySelector<HTMLElement>('[aria-label="Add to saved filters"]')?.click();
+		flushSync();
+		const named = document.querySelector<HTMLInputElement>('form#keep-filter input');
+		named!.value = 'Ada at the beach';
+		named!.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		document
+			.querySelector('form#keep-filter')
+			?.dispatchEvent(new Event('submit', { cancelable: true }));
+		for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+
+		const sent = vi.mocked(api.post).mock.calls.find(([path]) => path === '/search/saved')?.[1] as
+			{ body: { query: string } } | undefined;
+		expect(Object.fromEntries(new URLSearchParams(sent!.body.query))).toEqual({
+			tags: 'beach',
+			people: 'ada',
+			own: 'people'
+		});
+	});
+
 	it('lists what it keeps as the bar draws it, and nothing on the list acts', () => {
 		/* The sheet shows the filters being named as the chips they are on the row: the same
 		   component, so the same colours and the same words, and none of them can be taken off or

@@ -18,6 +18,12 @@ export const MOST_UNTICKED = 10_000;
 /** The longest name of a wall the server takes. */
 const WALL_LENGTH = 200;
 
+/** This page's own mark: the server keeps one selection a wall, and another tab on the same wall is
+ * another wall, or selecting there would let go what is selected here. */
+const THIS_PAGE = [...crypto.getRandomValues(new Uint8Array(6))]
+	.map((one) => one.toString(16).padStart(2, '0'))
+	.join('');
+
 /** How often a selection still being listed is asked whether it is ready. */
 const LISTED_EVERY_MS = 500;
 
@@ -65,7 +71,7 @@ export class KeptSelection {
 	): Promise<KeptSelection> {
 		return new KeptSelection(
 			await api.post<KeptAnswer>('/selections', {
-				query: { ...query, wall: wall.slice(0, WALL_LENGTH) }
+				query: { ...query, wall: `${THIS_PAGE} ${wall}`.slice(0, WALL_LENGTH) }
 			})
 		);
 	}
@@ -98,7 +104,8 @@ export class KeptSelection {
 		return this.state === 'ready';
 	}
 
-	/** Whether the server still has it: a newer one of the same wall takes its place. */
+	/** Whether the server still has it: a newer one of this wall in this tab takes its place, and it
+	 * keeps only the newest few. */
 	async stillKept(): Promise<boolean> {
 		try {
 			await api.get<KeptAnswer>(addressOf(this.id));

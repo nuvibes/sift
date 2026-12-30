@@ -14,13 +14,21 @@ import { FILING_PARAMETERS } from './facet-labels';
 const COUNTED: ReadonlySet<string> = new Set(names);
 const FILINGS: ReadonlySet<string> = new Set(FILING_PARAMETERS);
 
+/** Which filter of a question is the page's own: `OWN` in `filter_parse.py`. */
+export const OWN = 'own';
+
 /** The filters these parameters carry, one per value, beside the `typed` ones the server counted
- *  in the search words. */
+ *  in the search words. One value of the filter a page called its own (`ownFilter`) is not counted. */
 export function filtersIn(query: Record<string, string | string[]>, typed: number): number {
 	let held = typed;
+	const own = [query[OWN]].flat()[0];
 	for (const [name, value] of Object.entries(query)) {
 		const given = [value].flat();
-		if (COUNTED.has(name)) for (const one of given) held += taken(one).values.length;
+		if (COUNTED.has(name)) {
+			const each = given.map((one) => taken(one).values.length);
+			held += each.reduce((sum, one) => sum + one, 0);
+			if (own === name && each.includes(1)) held -= 1;
+		}
 		/* The same History line twice is one filter. */
 		if (FILINGS.has(name)) held += new Set(given.map((one) => one.trim()).filter(Boolean)).size;
 	}
@@ -33,10 +41,10 @@ export function filtersIn(query: Record<string, string | string[]>, typed: numbe
 export function ownFilter(
 	query: Record<string, string>,
 	chosen: Record<string, unknown>
-): { own?: string } {
+): { [OWN]?: string } {
 	const held = Object.keys(query).filter((name) => COUNTED.has(name) && query[name]);
 	const own = held.find((name) => !(name in chosen)) ?? held.at(-1);
-	return own === undefined ? {} : { own };
+	return own === undefined ? {} : { [OWN]: own };
 }
 
 /** Why the rows that would add a filter are greyed, once a search holds all it can. */

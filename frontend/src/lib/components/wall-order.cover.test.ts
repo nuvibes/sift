@@ -55,6 +55,15 @@ it("says which filter is the page's own, beside what the address chose", () => {
 		pinnable: () => false
 	});
 	expect(order.fullQuery).toMatchObject({ people: 'ada', tags: 'beach', own: 'people' });
+	// A filter saved there says so on Browse too.
+	mocks.url = new URL('http://sift.test/browse?people=ada&tags=beach&own=people');
+	const browse = new WallOrder({
+		query: () => ({}),
+		source: () => ({ sorts: null, filterable: true }) as unknown as RowSource,
+		fixedSort: () => undefined,
+		pinnable: () => false
+	});
+	expect(browse.fullQuery).toMatchObject({ people: 'ada', tags: 'beach', own: 'people' });
 	expect(wall(null).fullQuery).not.toHaveProperty('own');
 	mocks.url = new URL('http://sift.test/browse');
 });

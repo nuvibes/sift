@@ -10,7 +10,7 @@
 import { goto } from '$app/navigation';
 import { page as address } from '$app/state';
 import { bothNarrowings } from '$lib/components/shell/facet-labels';
-import { ownFilter } from '$lib/components/shell/filter-limit';
+import { OWN, ownFilter } from '$lib/components/shell/filter-limit';
 import type { RowSource } from '$lib/grid/grid.svelte';
 import {
 	DEFAULT_SORT,
@@ -43,7 +43,7 @@ const OPINION_SORTS: ReadonlySet<string> = new Set([
 ]);
 
 /* What the bar writes to the address, which is all of it a wall reads as filters. */
-const FILTER_PARAMS: ReadonlySet<string> = new Set<string>(['q', ...FIELDS]);
+const FILTER_PARAMS: ReadonlySet<string> = new Set<string>(['q', OWN, ...FIELDS]);
 
 /** The first of a parameter that may have been given more than once. */
 function firstOf(value: string | string[] | undefined): string | undefined {

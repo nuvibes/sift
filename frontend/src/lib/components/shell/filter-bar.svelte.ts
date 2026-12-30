@@ -28,6 +28,7 @@ import {
 	type Subject
 } from './facet-labels';
 import type { Narrowing } from './screen-bar.svelte';
+import { OWN } from './filter-limit';
 import { WORDS } from './wall-words';
 
 /** The filtering a change starts from: what was asked last, though the screen may not hold it yet. */
@@ -326,7 +327,7 @@ export class ChipOrder {
 }
 
 /** The parameters that ask the question beside a wall's filters, and how they are read. */
-const ASKED_WITH: readonly string[] = ['q', 'depth', 'meaning'];
+const ASKED_WITH: readonly string[] = ['q', 'depth', 'meaning', OWN];
 const ORDER: readonly string[] = ['sort', 'seed'];
 /** A place in the previous answer, which is a place in a different question. */
 const PLACE: readonly string[] = ['from', 'offset'];
