@@ -248,6 +248,14 @@
 			bottom: calc(56px + var(--space-3) + var(--over));
 		}
 
+		/* A sheet from the foot stands where the messages do, and over them: they go to the top
+		   of the screen, above it and its shade, while one is up. */
+		:global(:root:has(.menu-sheet:not([data-state='closed']))) .toaster {
+			bottom: auto;
+			top: calc(var(--window-chrome) + var(--space-2));
+			z-index: calc(var(--z-menu) + 1);
+		}
+
 		.toast {
 			max-inline-size: none;
 		}

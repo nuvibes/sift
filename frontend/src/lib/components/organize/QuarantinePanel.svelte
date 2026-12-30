@@ -134,8 +134,10 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* A row keeps its subject on one line, and cuts it there: a name and its sentence are read. */
 	.path {
 		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 
 	/* The sentence under a row's name. Inside the row's own subject rather than a snippet of its
@@ -147,5 +149,6 @@
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
 		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 </style>

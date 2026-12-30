@@ -224,7 +224,13 @@
 	const eligible = $derived(answer?.eligible_count ?? 0);
 	const unreachable = $derived(answer?.unreachable_count ?? 0);
 	const nothingToDo = $derived(answer?.copy_only_count ?? 0);
-	const blocked = $derived(answer?.files.filter((file) => file.skip_reason) ?? []);
+	/* The files left out, by why: the same sentence once, however many it is about. */
+	const blocked = $derived.by(() => {
+		const by: Record<string, FileVerdict[]> = {};
+		for (const file of answer?.files ?? [])
+			if (file.skip_reason) (by[file.skip_reason] ??= []).push(file);
+		return Object.entries(by).sort(([, one], [, other]) => other.length - one.length);
+	});
 
 	/* How many files pressing the button actually encodes, which is not how many were selected and
 	   is not how many are eligible either.
@@ -434,21 +440,12 @@
 					</Panel>
 				{/if}
 
-				{#if blocked.length > 0}
+				{#each blocked as [reason, files] (reason)}
 					<div class="quiet capped-list">
-						<p>{counted(blocked.length)} will be skipped:</p>
-						<Scroller>
-							<ul>
-								{#each blocked as file (file.asset_id)}
-									<li>
-										<span class="name">{file.filename ?? 'A file'}</span>
-										<span>{file.skip_reason}</span>
-									</li>
-								{/each}
-							</ul>
-						</Scroller>
+						<p>{(assetIds.length === 1 && name) || said(files)} will be skipped. {reason}</p>
+						{@render each(files.filter((file) => file.filename))}
 					</div>
-				{/if}
+				{/each}
 
 				{#if willRun > 0}
 					<p class="quiet">
@@ -562,9 +559,5 @@
 	li {
 		display: flex;
 		flex-direction: column;
-	}
-
-	.name {
-		font-weight: 600;
 	}
 </style>

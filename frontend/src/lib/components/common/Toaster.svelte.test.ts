@@ -159,8 +159,17 @@ describe('the foot of the window', () => {
 		const bottoms = [...styles.matchAll(/\bbottom: ([^;]+);/g)].map((match) => match[1]);
 		expect(bottoms).toEqual([
 			'calc(var(--space-4) + var(--over))',
-			'calc(56px + var(--space-3) + var(--over))'
+			'calc(56px + var(--space-3) + var(--over))',
+			// While a sheet from the foot is up.
+			'auto'
 		]);
+	});
+
+	it('leaves it on a phone for the top, over the sheet, while a sheet is up', () => {
+		const phone = toasterSource.slice(toasterSource.lastIndexOf('@media'));
+		const [, rule] = /\.menu-sheet[^{]*\.toaster \{([^}]*)\}/.exec(phone) ?? [];
+		expect(rule).toMatch(/top: calc\(var\(--window-chrome\)/);
+		expect(rule).toMatch(/z-index: calc\(var\(--z-menu\) \+ 1\)/);
 	});
 });
 

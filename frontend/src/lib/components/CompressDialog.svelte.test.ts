@@ -139,6 +139,41 @@ describe('the compression sheet', () => {
 		expect(answers.start).not.toHaveBeenCalled();
 	});
 
+	it('says once why files are left out, however many they are, and names those it can', async () => {
+		const photo = 'Sift resizes a photo instead of compressing it.';
+		const shut = 'That folder is read-only.';
+		const out = (id: string, filename: string | null, skip_reason: string) =>
+			verdict({ asset_id: id, filename, reachable: false, skip_reason });
+		answers.preflight.mockResolvedValue(
+			reply({
+				eligible_count: 0,
+				files: [
+					out('s1', 'reed.mp4', shut),
+					out('s2', 'dune.mp4', shut),
+					...Array.from({ length: 700 }, (_, at) => out(`p${at}`, null, photo))
+				]
+			})
+		);
+		await render(['s1', 's2', 'p0']);
+		const parts = [...document.querySelectorAll('.capped-list')].map((one) => [
+			one.querySelector('p')?.textContent,
+			[...one.querySelectorAll('li')].map((row) => row.textContent)
+		]);
+		expect(parts).toEqual([
+			[`700 files will be skipped. ${photo}`, []],
+			[`2 files will be skipped. ${shut}`, ['reed.mp4', 'dune.mp4']]
+		]);
+
+		answers.preflight.mockResolvedValue(
+			reply({ eligible_count: 0, files: [out('s1', 'reed.mp4', shut)] })
+		);
+		document.body.innerHTML = '';
+		await render(['s1']);
+		expect(document.querySelector('.capped-list')?.textContent?.trim()).toBe(
+			`reed.mp4 will be skipped. ${shut}`
+		);
+	});
+
 	it('asks again when the target changes', async () => {
 		await render();
 		const first = answers.preflight.mock.calls.length;

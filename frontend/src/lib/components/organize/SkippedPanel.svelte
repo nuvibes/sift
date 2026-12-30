@@ -36,6 +36,9 @@
 	import { formatBytes } from '$lib/settings-ui/maintenance-state.svelte';
 	import { Refused, explain, type Skipped } from '$lib/settings-ui/refused.svelte';
 	import { momentary } from '$lib/tips/greyed';
+	import { filesSaid } from '$lib/entity/entity-counts';
+	import { pressTask, taskList } from '$lib/jobs/tasks.svelte';
+	import { toasts } from '$lib/shell/toasts.svelte';
 
 	const refused = new Refused();
 
@@ -65,6 +68,8 @@
 		return known === pickedCount ? bytes : undefined;
 	});
 
+	const nameOf = (path: string) => path.split(/[\\/]/).at(-1) ?? path;
+
 	function pick(rootId: string, one: Skipped, on: boolean) {
 		const next = new Set(picked);
 		if (on) next.add(keyOf(rootId, one));
@@ -78,12 +83,31 @@
 		everyRemoved = false;
 	}
 
+	/** What the press came to: nothing is on the wall until a scan, which may wait to be pressed. */
+	async function sayNext(what: string) {
+		await taskList.ensure();
+		const waits = taskList.row('scan')?.when === 'press';
+		toasts.show(
+			waits
+				? `Sift will try ${what} again in the next scan, which starts when you press Scan now`
+				: `Sift will try ${what} again in the next scan`,
+			waits
+				? { action: { label: 'Scan now', run: () => void pressTask('scan', 'now') } }
+				: { tone: 'success' }
+		);
+	}
+
 	async function bringBackPicked() {
+		const what =
+			picked.size === 1 && !everyRemoved
+				? nameOf([...picked][0].split('\n')[1])
+				: filesSaid(pickedCount);
 		const files = [...picked].map((key) => {
 			const [root_id, rel_path] = key.split('\n');
 			return { root_id, rel_path };
 		});
 		problem = await refused.bringBack(files, everyRemoved);
+		if (problem === undefined) void sayNext(what);
 		letGo();
 		answered.changed();
 	}
@@ -95,6 +119,7 @@
 
 	async function letThrough(rootId: string, one: Skipped) {
 		problem = await refused.allow(rootId, one.rel_path);
+		if (problem === undefined) void sayNext(nameOf(one.rel_path));
 		// The card's count and the record behind it both changed. Nothing else announces it.
 		answered.changed();
 	}
@@ -207,8 +232,10 @@
 		font-variant-numeric: tabular-nums;
 	}
 
+	/* A row keeps its subject on one line, and cuts it there: a path and its sentence are read. */
 	.path {
 		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 
 	/* The sentence under a row's name. Inside the row's own subject rather than a snippet of its
@@ -220,5 +247,6 @@
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
 		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 </style>
