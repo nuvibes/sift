@@ -31,6 +31,8 @@ export interface SortChoice {
 export interface Narrowing {
 	read: () => URLSearchParams;
 	write: (next: URLSearchParams) => void;
+	/** What was written last, landed or not, where a write takes a moment (an address does). */
+	written?: () => URLSearchParams;
 	choose?: (next: URLSearchParams) => void;
 	/** Spread by a control that will filter the target, to say which one. */
 	pointing?: Pointing;

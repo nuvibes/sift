@@ -30,6 +30,32 @@ import {
 import type { Narrowing } from './screen-bar.svelte';
 import { WORDS } from './wall-words';
 
+/** The filtering a change starts from: what was asked last, though the screen may not hold it yet. */
+export function latest(where: Narrowing): URLSearchParams {
+	return (where.written ?? where.read)();
+}
+
+/** The address as what a wall is filtered by: a change starts from the address on its way. */
+export function addressNarrowing(
+	at: () => Pick<URL, 'pathname' | 'search'>,
+	go: (to: string) => unknown
+): Narrowing {
+	let onItsWay = $state.raw<URLSearchParams | null>(null);
+	return {
+		read: () => new URLSearchParams(at().search),
+		written: () => new URLSearchParams(onItsWay ?? at().search),
+		write: (next) => {
+			// A different question has its own results; page three of the old one is not where to land.
+			next.delete('offset');
+			onItsWay = next;
+			const landed = () => {
+				if (onItsWay === next) onItsWay = null;
+			};
+			void Promise.resolve(go(`${at().pathname}?${next}`)).then(landed, landed);
+		}
+	};
+}
+
 /** Every parameter, a repeat kept as a repeat: a column of two values writes the name twice. */
 export function asQuery(params: URLSearchParams): Record<string, string | string[]> {
 	const out: Record<string, string | string[]> = {};
@@ -60,22 +86,31 @@ export function asCounted(
  * What one facet holds, split by sign: `?person=ada&person=-grace` is "Ada, and not Grace", merged
  * rather than last-wins, since a hand-written link may spell one sign across several parameters.
  */
-export function sides(facet: string, where: Narrowing): { included: Named; excluded: Named } {
+export function sides(
+	facet: string,
+	where: Narrowing,
+	held: URLSearchParams = where.read()
+): { included: Named; excluded: Named } {
 	const included: Named = { excluded: false, all: false, values: [] };
 	const excluded: Named = { excluded: true, all: false, values: [] };
-	for (const raw of where.read().getAll(facet)) {
-		const held = taken(raw);
-		const into = held.excluded ? excluded : included;
+	for (const raw of held.getAll(facet)) {
+		const said = taken(raw);
+		const into = said.excluded ? excluded : included;
 		// The joiner belongs to the included list: an excluded one is "none of these" either way.
-		if (!held.excluded && held.all) into.all = true;
-		for (const one of held.values) if (!into.values.includes(one)) into.values.push(one);
+		if (!said.excluded && said.all) into.all = true;
+		for (const one of said.values) if (!into.values.includes(one)) into.values.push(one);
 	}
 	return { included, excluded };
 }
 
 /** Which of the three a single value is in. */
-export function stanceOf(facet: string, value: string, where: Narrowing): CheckState {
-	const { included, excluded } = sides(facet, where);
+export function stanceOf(
+	facet: string,
+	value: string,
+	where: Narrowing,
+	held: URLSearchParams = where.read()
+): CheckState {
+	const { included, excluded } = sides(facet, where, held);
 	if (included.values.includes(value)) return 'on';
 	if (excluded.values.includes(value)) return 'out';
 	return 'off';
@@ -100,15 +135,24 @@ export function pick(
 	next: CheckState | undefined,
 	where: Narrowing
 ): void {
-	const { included, excluded } = sides(facet, where);
-	const going = next ?? cycle(stanceOf(facet, value, where));
+	const from = latest(where);
+	const { included, excluded } = sides(facet, where, from);
+	const going = next ?? cycle(stanceOf(facet, value, where, from));
 
 	included.values = included.values.filter((one) => one !== value);
 	excluded.values = excluded.values.filter((one) => one !== value);
 	if (going === 'on') included.values.push(value);
 	if (going === 'out') excluded.values.push(value);
 
-	where.write(placed(where.read(), facet, spelled(subject, included, excluded)));
+	where.write(placed(from, facet, spelled(subject, included, excluded)));
+}
+
+/** What the panel is on as a row is pressed; `full`, the search holds all the filters it can. */
+interface PicksNow {
+	subject: Subject;
+	narrowing: Narrowing;
+	path: string;
+	full?: boolean;
 }
 
 /**
@@ -118,9 +162,9 @@ export function pick(
 export class PendingPicks {
 	#held = $state<Record<string, CheckState>>({});
 	#on = '';
-	readonly #now: () => { subject: Subject; narrowing: Narrowing; path: string };
+	readonly #now: () => PicksNow;
 
-	constructor(now: () => { subject: Subject; narrowing: Narrowing; path: string }) {
+	constructor(now: () => PicksNow) {
 		this.#now = now;
 		$effect(() => this.#settle());
 	}
@@ -131,9 +175,11 @@ export class PendingPicks {
 	}
 
 	pick(facet: string, value: string, next: CheckState | undefined, where: Narrowing): void {
-		const going = next ?? cycle(stanceOf(facet, value, where));
+		const going = next ?? cycle(stanceOf(facet, value, where, latest(where)));
 		const now = this.#now();
 		if (where === now.narrowing) {
+			// One more than fits: a press can come before the row it is on is drawn greyed.
+			if (now.full && going !== 'off' && this.stance(facet, value, where) === 'off') return;
 			this.#on = now.path;
 			this.#held = { ...this.#held, [`${facet}\n${value}`]: going };
 		}
@@ -223,11 +269,12 @@ export function flip(subject: Subject, facet: string, value: string, where: Narr
 		pick(subject, facet, value, stanceOf(facet, value, where) === 'out' ? 'on' : 'out', where);
 		return;
 	}
-	const { included, excluded } = sides(facet, where);
+	const from = latest(where);
+	const { included, excluded } = sides(facet, where, from);
 	for (const held of [included, excluded]) {
 		held.values = held.values.map((one) => (one === value ? other : one));
 	}
-	where.write(placed(where.read(), facet, spelled(subject, included, excluded)));
+	where.write(placed(from, facet, spelled(subject, included, excluded)));
 }
 
 /** One chip: a value of a facet, the parameter it came from, and a key that outlives a flip. */

@@ -57,9 +57,11 @@
 	import {
 		ChipNames,
 		ChipOrder,
+		addressNarrowing,
 		asCounted,
 		asQuery,
 		flip,
+		latest,
 		keptOnNow,
 		keptOnThisScreen,
 		opposite,
@@ -67,7 +69,7 @@
 		placed,
 		sides
 	} from './filter-bar.svelte';
-	import { countsAhead } from './facet-counts.svelte';
+	import { countsAhead, facetCounts } from './facet-counts.svelte';
 	import { partsOf, taken, written } from '$lib/search/query-parts';
 	import { filtersIn } from './filter-limit';
 	import FilterChip from './FilterChip.svelte';
@@ -106,15 +108,11 @@
 	 * being edited, while the chips keep describing the screen. The write is the half that differs:
 	 * an address is navigated to, a draft is assigned.
 	 */
-	const address: Narrowing = {
-		read: () => new URLSearchParams(page.url.search),
-		write: (next) => {
-			// A different question has its own results; page three of the old one is not where to land.
-			next.delete('offset');
-			// A pressed chip stays the same element, so the keyboard stays on it.
-			void goto(`${page.url.pathname}?${next}`, { reset: false });
-		}
-	};
+	const address = addressNarrowing(
+		() => page.url,
+		// A pressed chip stays the same element, so the keyboard stays on it.
+		(to) => goto(to, { reset: false })
+	);
 
 	const keptDraft: Narrowing = {
 		read: () => new URLSearchParams(savedSearches.editing?.draft ?? ''),
@@ -163,14 +161,8 @@
 	const onTheAddress = $derived(tools.narrowing === undefined);
 
 	/* What the panel counts against: while an edit is open, the draft alone. */
-	const panelQuery = $derived(
-		asCounted(
-			subject,
-			editingHere === null && onTheAddress
-				? { ...asQuery(narrowing.read()), ...query }
-				: asQuery(narrowing.read())
-		)
-	);
+	const itsOwn = $derived(editingHere === null && onTheAddress ? query : {});
+	const panelQuery = $derived(asCounted(subject, { ...asQuery(narrowing.read()), ...itsOwn }));
 
 	/* What the target filters by on its own control; the panel counts within it. See `Narrowing`. */
 	const panelWithin = $derived(asQuery(narrowing.within?.() ?? new URLSearchParams()));
@@ -221,10 +213,13 @@
 	});
 
 	/* What the panel's search carries, the screen's own filter and the target's included, as the
-	   server will count it. */
+	   server will count it: a press on its way is already in it, or a second one behind it could
+	   pass the most. */
 	const carried = $derived.by(() => {
 		const typed = editingHere === null ? (parsed.filters ?? 0) : draftTyped;
-		return filtersIn(panelQuery, typed) + filtersIn(panelWithin, 0);
+		return (
+			filtersIn({ ...asQuery(latest(narrowing)), ...itsOwn }, typed) + filtersIn(panelWithin, 0)
+		);
 	});
 
 	/** Why a clause's value could not be read, when the server said so. Found by field and value,
@@ -243,7 +238,7 @@
 	/* A different typed query, through the filtering rather than straight to the address, so a
 	   draft or a Theater cell is not left behind by a navigation. */
 	function ask(next: string) {
-		const wanted = describing.read();
+		const wanted = latest(describing);
 		/* Typed in the stars on screen, stored in the units the rows hold. */
 		const asked = ratingScale.storedQuery(next);
 		if (asked) wanted.set('q', asked);
@@ -262,7 +257,7 @@
 
 	function dropOwnWords() {
 		if (!tools.words) return;
-		const next = describing.read();
+		const next = latest(describing);
 		next.delete(tools.words);
 		describing.write(next);
 	}
@@ -321,7 +316,7 @@
 	   second parameter of the same name alone. */
 	function switchMatch(where: Narrowing, name: string, value: string) {
 		const held = taken(value);
-		const next = where.read();
+		const next = latest(where);
 		const kept = next
 			.getAll(name)
 			.map((each) => (each === value ? written({ ...held, all: !held.all }) : each));
@@ -329,7 +324,7 @@
 	}
 
 	function clearAll() {
-		const wanted = describing.read();
+		const wanted = latest(describing);
 		for (const name of [...wanted.keys()]) {
 			if (!(fieldHoldsWords && name === WORDS)) wanted.delete(name);
 		}
@@ -367,7 +362,7 @@
 
 	/** Take the username off, and nothing else: the other chips on the row are other filters. */
 	function dropUsername() {
-		const next = describing.read();
+		const next = latest(describing);
 		next.delete(USERNAME);
 		describing.write(next);
 	}
@@ -382,7 +377,7 @@
 
 	/** Take one History line off, and nothing else: another line of the same kind stays. */
 	function dropFiling(parameter: FilingParameter, value: string) {
-		const next = describing.read();
+		const next = latest(describing);
 		const kept = next.getAll(parameter).filter((one) => one !== value);
 		describing.write(placed(next, parameter, kept));
 	}
@@ -519,8 +514,11 @@
 		return [...included.values, ...excluded.values];
 	}
 
+	const full = $derived(
+		subject === 'asset' && facetCounts.most !== null && carried >= facetCounts.most
+	);
 	/* A pick is drawn on the press, while its address is on its way; the counts are asked ahead. */
-	const picks = new PendingPicks(() => ({ subject, narrowing, path: page.url.pathname }));
+	const picks = new PendingPicks(() => ({ subject, narrowing, path: page.url.pathname, full }));
 	countsAhead(() => (editingHere === null ? { query: panelQuery, within: panelWithin } : null));
 	/** Which of the three a single value is in. */
 	function stanceOf(facet: string, value: string, where: Narrowing = narrowing): CheckState {
@@ -533,7 +531,7 @@
 
 	/* Replace a whole named filter with one value, or clear it: `added:` takes a span, not ticks. */
 	function setWhole(facet: string, value: string) {
-		const next = narrowing.read();
+		const next = latest(narrowing);
 		next.delete(facet);
 		if (value) next.set(facet, value);
 		narrowing.write(next);
@@ -603,7 +601,7 @@
 			(tools.narrowing.choose ?? tools.narrowing.write)(asked);
 			return;
 		}
-		describing.write(keptOnThisScreen(describing.read(), asked, keptNames));
+		describing.write(keptOnThisScreen(latest(describing), asked, keptNames));
 		screenBar.close();
 	}
 

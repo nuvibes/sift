@@ -491,6 +491,61 @@ describe('a search that holds all the filters it can', () => {
 		expect(greyed()).toBe(0);
 	});
 
+	/** The rows not ticked, one from each column, in the order drawn. */
+	function rows(): HTMLButtonElement[] {
+		return [...host.querySelectorAll<HTMLButtonElement>('.column .value')].filter(
+			(one) => !one.disabled
+		);
+	}
+
+	it('keeps both of two presses with no gap, the second in the address of the first', async () => {
+		await answerColumns();
+		answer([], { text: '', filters: 0 });
+		await draw('?tags=beach');
+		screenBar.open = FILTERS_PANEL;
+		await settle();
+		await settle();
+		const [one, other] = rows();
+		held.gone = [];
+		one.click();
+		other.click();
+		await settle();
+		expect(held.gone).toHaveLength(2);
+		expect(held.gone.map((at) => at.split('cove').length - 1)).toEqual([1, 2]);
+		expect(held.gone[1]).toContain('beach');
+	});
+
+	it('takes a pick back off with a second press before its address has landed', async () => {
+		await answerColumns();
+		answer([], { text: '', filters: 0 });
+		await draw('?tags=beach');
+		screenBar.open = FILTERS_PANEL;
+		await settle();
+		await settle();
+		const [one] = rows();
+		held.gone = [];
+		one.click();
+		one.click();
+		await settle();
+		expect(held.gone.at(-1)).toBe('/browse?tags=beach');
+	});
+
+	it('takes no press past the most, however close behind the one that filled it', async () => {
+		await answerColumns();
+		answer([], { text: '', filters: 0 });
+		await draw('?tags=beach|pier');
+		screenBar.open = FILTERS_PANEL;
+		await settle();
+		await settle();
+		const [one, other] = rows();
+		held.gone = [];
+		one.click();
+		other.click();
+		await settle();
+		expect(held.gone).toHaveLength(1);
+		expect(held.gone[0]).toContain('cove');
+	});
+
 	it('counts the words of the saved filter being edited, not the ones on the wall', async () => {
 		await answerColumns();
 		const { api } = await import('$lib/api/client');
