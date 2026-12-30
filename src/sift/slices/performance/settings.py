@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from sift.kernel import measured
 from sift.kernel.budget import STEP_BACK_SHARE
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.lanes import MAX_READS_AT_ONCE
@@ -94,8 +95,8 @@ def _register_counts() -> None:
         label="Tasks at the same time",
         automatic_label="Automatic",
         disclosure=(
-            "Automatic chooses from your CPU, which is usually right. A change takes effect within "
-            "seconds, with no restart."
+            "Automatic is the number the benchmark measured, or an estimate from your CPU until the "
+            "benchmark has run. A change takes effect within seconds, with no restart."
         ),
         help=(
             "Run more background tasks together to finish sooner, or fewer to keep the computer "
@@ -112,8 +113,8 @@ def _register_counts() -> None:
         label="Previews at the same time",
         automatic_label="Automatic",
         disclosure=(
-            "Previews use the most CPU. Automatic is half the tasks above, so previews never "
-            "take every task."
+            "Previews use the most CPU. Automatic is the number the benchmark measured, or half the "
+            "tasks above until the benchmark has run."
         ),
         help="Limit how many hover previews and scrubber strips are generated at the same time.",
         minimum=AUTOMATIC,
@@ -287,9 +288,9 @@ def _register_step_back() -> None:
 
 
 def resolve_worker_count(raw: object, hardware: HardwareReport) -> int:
-    """The number of workers to run, the automatic answer for 0, never below one."""
+    """The number of workers to run, never below one; for 0, the benchmark's, or the CPU's."""
     if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
-        return hardware.worker_concurrency
+        return measured.number(WORKER_COUNT_KEY) or hardware.worker_concurrency
     return raw
 
 
@@ -301,9 +302,11 @@ def resolve_step_back_share(raw: object) -> int:
 
 
 def resolve_generation_limit(raw: object, concurrency: int) -> int:
-    """The cap on preview and sprite building: the stored value, or half the effective workers."""
+    """The cap on preview and sprite building: the stored value; for 0, the benchmark's, never more
+    than the effective workers, or half of those where none was measured."""
     if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
-        return max(1, concurrency // 2)
+        found = measured.number(GENERATION_LIMIT_KEY)
+        return max(1, concurrency // 2 if found is None else min(found, concurrency))
     return raw
 
 

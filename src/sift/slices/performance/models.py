@@ -178,14 +178,18 @@ def model_views(curves: tuple[ModelCurve, ...]) -> list[ModelView]:
 
 
 class RecommendationView(Wire):
-    """One setting, and what the measurement says it should be. Applied by an admin, never here."""
+    """One setting, and what the measurement says it should be, which Automatic uses by itself."""
 
     key: str
     label: str
     current: int
+    """What is stored now: a number a person set, or 0 on Automatic."""
     suggested: int
     reason: str
-    changes_anything: bool
+    differs: bool
+    """A person set another number, which stays until they choose Automatic."""
+    sure: bool = True
+    """False where the run got this number only in part, so Automatic doesn't use it."""
 
 
 class SelfTestView(Wire):

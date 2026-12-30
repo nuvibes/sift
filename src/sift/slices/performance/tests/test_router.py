@@ -353,20 +353,25 @@ def test_the_scratch_directory_is_taken_away_even_when_the_run_fails(
 def test_a_recommendation_is_compared_against_the_setting_as_it_is_now(
     client: TestClient,
 ) -> None:
-    """So an applied recommendation stops being offered as a change."""
+    """A person's other number is said beside it; the measured one, or Automatic, is not."""
     signed_in = _as_admin(client)
     signed_in.app.state.self_test_runner.state = a_finished_run()  # type: ignore[attr-defined]
 
     before = signed_in.get("/api/performance/self-test").json()["recommendations"][0]
     assert before["current"] == 0
-    assert before["changes_anything"] is True
+    assert before["differs"] is False
+
+    other = signed_in.put("/api/settings", json={"values": {selftest.GENERATION_LIMIT_KEY: 3}})
+    assert other.status_code in (200, 204), other.text
+    moved = signed_in.get("/api/performance/self-test").json()["recommendations"][0]
+    assert (moved["current"], moved["differs"], moved["sure"]) == (3, True, True)
 
     applied = signed_in.put("/api/settings", json={"values": {selftest.GENERATION_LIMIT_KEY: 4}})
     assert applied.status_code in (200, 204), applied.text
     after = signed_in.get("/api/performance/self-test").json()["recommendations"][0]
 
     assert after["current"] == 4
-    assert after["changes_anything"] is False
+    assert after["differs"] is False
 
 
 def test_the_gpus_previews_and_each_model_reach_the_screen(client: TestClient) -> None:

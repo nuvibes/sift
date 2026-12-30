@@ -14,6 +14,9 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
+from sift.kernel import measured as in_use
+from sift.kernel.audience import EVERY_ADMIN
+from sift.kernel.changes import About, announce_now
 from sift.kernel.config import Settings
 from sift.kernel.content.mounts import storage_of
 from sift.kernel.hardware import HardwareReport
@@ -62,7 +65,8 @@ from sift.slices.performance.selftest import (
     StorageCurve,
     StorageToMeasure,
 )
-from sift.slices.performance.selftest_advice import Recommendation
+from sift.slices.performance.selftest_advice import AS_MEASURED, Recommendation
+from sift.slices.performance.settings import resolve_worker_count
 
 if TYPE_CHECKING:
     from sift.slices.performance.tuning import Tuning
@@ -79,13 +83,13 @@ SOURCE_SHARE = 10.0
 #: The name a full run's length is kept under (`keep_length`), the benchmark job's own.
 WHOLE_KIND = "whole"
 
-#: What a kept short result (`again`) left as it was: it never measured previews as they're built.
+#: What a kept short result (`again`) says nothing sure of: it never measured previews as built.
 SHORT_RESULT_LEFT = frozenset({selftest.GENERATION_LIMIT_KEY})
 
 #: The most the short run after downloaded models takes.
 TUNE_NEW_SECONDS = 120.0
 
-#: The settings a stage's figures move: where it was cut short, they're only suggested.
+#: The settings a stage's figures move: where it was cut short, Automatic keeps the number before.
 MOVES: dict[str, frozenset[str]] = {
     ENCODING: frozenset({selftest.WORKER_COUNT_KEY, selftest.GENERATION_LIMIT_KEY}),
     STORAGE: frozenset({selftest.SHARE_READS_KEY}),
@@ -111,7 +115,7 @@ def cut_said(stages: Sequence[str]) -> str:
     listed = said[0] if len(said) == 1 else f"{', '.join(said[:-1])} and {said[-1]}"
     return (
         f"To finish in time, the benchmark stopped {listed} early. The results there come from "
-        "fewer rounds, so Sift only suggests numbers and doesn't set them."
+        "fewer rounds, so Automatic keeps the numbers it used before."
     )
 
 
@@ -238,7 +242,7 @@ class SelfTestRunner:
         self.notes: list[str] = []
         """What the last run could not measure or had to pause, in sentences for the screen."""
         self.unsure: frozenset[str] = frozenset()
-        """The settings the last run measured only in part, which Sift never sets by itself."""
+        """The settings the last run measured only in part, which Automatic never takes from it."""
         self._task: asyncio.Task[None] | None = None
         self._recalled = False
         self.budget: Budget | None = None
@@ -275,7 +279,43 @@ class SelfTestRunner:
         found = Found(card=kept.card, models=kept.models, together=kept.together)
         found.notes = found.said()
         current = await self._current()
+        self.unsure = unsure_of(kept, measurement)
         self._show(measurement, self.recommend(measurement, current=current, run=found), found)
+
+    async def automatic(self) -> dict[str, int]:
+        """The number Automatic uses for each setting this hardware's benchmark measured: the kept
+        result judged by today's rule, and the number before it where that run wasn't sure."""
+        kept = await self._rates.load(self._hardware.profile)
+        if kept is None:
+            return {}
+        numbers = dict(kept.numbers)
+        if kept.measurement is not None:
+            unsure = unsure_of(kept, kept.measurement)
+            advised = await self.advised({})
+            numbers.update({key: one for key, one in advised.items() if key not in unsure})
+        return {key: number for key, number in numbers.items() if number != AS_MEASURED}
+
+    async def advised(self, stored: dict[str, int]) -> dict[str, int]:
+        """What this hardware's kept result recommends for each setting, sure or not."""
+        kept = await self._rates.load(self._hardware.profile)
+        if kept is None or kept.measurement is None:
+            return {}
+        run = Found(card=kept.card, models=kept.models, together=kept.together)
+        advice = self.recommend(kept.measurement, current=stored, run=run)
+        return {one.key: one.suggested for one in advice}
+
+    async def use_measured(self) -> None:
+        """Put what the benchmark measured behind Automatic, telling open Settings where it moved."""
+        numbers = await self.automatic()
+        if in_use.install(numbers):
+            log.info("performance.automatic.numbers", numbers=numbers)
+            announce_now(EVERY_ADMIN, About.SETTINGS)
+
+    async def keep_number(self, key: str, number: int) -> None:
+        """The number Automatic uses for `key` where this hardware's kept result doesn't say."""
+        kept = await self._rates.load(self._hardware.profile)
+        if kept is not None and key not in await self.automatic():
+            await self._rates.save(replace(kept, numbers={**kept.numbers, key: number}))
 
     def _show(self, measurement: Measurement, advice: list[Recommendation], found: Found) -> None:
         self.card, self.models, self.together = found.card, found.models, found.together
@@ -376,16 +416,6 @@ class SelfTestRunner:
         if kept is not None:
             await self._rates.save(replace(kept, whole_stopped=True))
 
-    async def first_values(self) -> dict[str, int]:
-        """What the kept short result set each setting to; a setting since moved is a person's.
-        Previews are left out: a short result never measured them the way they're built."""
-        kept = await self._rates.load(self._hardware.profile)
-        measurement = kept.measurement if kept is not None else None
-        if measurement is None:
-            return {}
-        advice = self.recommend(measurement, current={}, run=Found())
-        return {one.key: one.suggested for one in advice if one.key not in SHORT_RESULT_LEFT}
-
     async def rates(self) -> MachineRates | None:
         """This hardware's rates, or None where it has never been measured."""
         return await self._rates.load(self._hardware.profile)
@@ -476,6 +506,7 @@ class SelfTestRunner:
             else:
                 source = await self._measure_more(workspace, found, budget, carried)
             advice = self.recommend(measurement, current=current, run=found)
+            self.unsure = cut_or_not_sure(budget, measurement, found.card)
             if measurement.failed is None:
                 try:
                     if await self._measure_together(
@@ -487,10 +518,7 @@ class SelfTestRunner:
                     # The combined run broke, not the run: the separate results stand.
                     await self._settle(measurement, advice, found, storages)
                     raise
-            self.unsure = frozenset(
-                {key for one in budget.cut() for key in MOVES.get(one, ())}
-                | not_sure(measurement, found.card)
-            )
+            self.unsure = cut_or_not_sure(budget, measurement, found.card)
             found.notes.extend([cut_said(budget.cut())] if budget.cut() else [])
             found.notes.extend(line for one in measurement.storages for line in one.archives_said())
             await self._settle(measurement, advice, found, storages)
@@ -582,7 +610,6 @@ class SelfTestRunner:
                 # Nor is the next run to carry on from what this one finished.
                 await self._rates.save(replace(kept, pending=None))
                 await self._show_kept(kept, earlier)
-                self.unsure = not_sure(earlier, kept.card)
                 self.stood = kept.measured_at
                 log.info("performance.selftest.kept_result_stands", why=measurement.why)
                 return
@@ -609,7 +636,11 @@ class SelfTestRunner:
         )
         if kept is not None:
             rates = replace(rates, storages={**kept.storages, **rates.storages})
-        await self._rates.save(rates)
+        # Read before the save: what Automatic uses now, which stands where this run is unsure.
+        await self._rates.save(
+            replace(rates, numbers=await self.automatic(), unsure=frozenset(self.unsure))
+        )
+        await self.use_measured()
         curves = {curve.storage: curve for curve in measurement.storages}
         for one in storages:
             if one.storage in curves:
@@ -743,7 +774,7 @@ class SelfTestRunner:
         if self._tune is None or not passes:
             return []
         tasks = (await self._current()).get(selftest.WORKER_COUNT_KEY, 0)
-        side_by_side = tasks or self._hardware.worker_concurrency
+        side_by_side = resolve_worker_count(tasks, self._hardware)
         timed = {} if until is None or not math.isfinite(until) else {"until": until}
         found = await self._tune(passes, skip_measured=carried, side_by_side=side_by_side, **timed)
         return [line for one in found for line in one.said]
@@ -913,8 +944,22 @@ def again(kept: MachineRates) -> bool:
     return kept.measurement is not None and kept.first_part
 
 
+def cut_or_not_sure(
+    budget: Budget, measurement: Measurement, card: CardCurve | None
+) -> frozenset[str]:
+    """The settings a run going got only in part: from a stage cut short, or not told for sure."""
+    cut = {key for one in budget.cut() for key in MOVES.get(one, ())}
+    return frozenset(cut) | not_sure(measurement, card)
+
+
+def unsure_of(kept: MachineRates, measurement: Measurement) -> frozenset[str]:
+    """The settings a kept result got only in part, as it recorded them or as its figures say."""
+    unsure = not_sure(measurement, kept.card) if kept.unsure is None else kept.unsure
+    return unsure | SHORT_RESULT_LEFT if kept.first_part else unsure
+
+
 def not_sure(measurement: Measurement, card: CardCurve | None) -> frozenset[str]:
-    """The settings whose figures Sift couldn't tell for sure: suggested, never set by itself."""
+    """The settings whose figures Sift couldn't tell for sure, which Automatic doesn't use."""
     keys: set[str] = set()
     if measurement.why is not None and not measurement.sure:
         keys |= MOVES[ENCODING]

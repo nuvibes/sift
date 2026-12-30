@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The benchmark job: every run of the self-test, and what an automatic one sets with an Undo.
+"""The benchmark job: every run of the self-test, and what it moved behind Automatic. No setting is
+written: one on Automatic uses what was measured, and one a person set stays.
 
 Every run pauses the other work (`drain`). A first folder on a device never measured waits for the
 full run, so its first import runs on what was measured; Skip lets it go on the defaults."""
@@ -10,7 +11,7 @@ import asyncio
 import hashlib
 import json
 import time
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal, NoReturn, Protocol
@@ -31,7 +32,6 @@ from sift.kernel.jobs.quiet_hours import AT_QUIET
 from sift.kernel.jobs.tuning import JUST_CHANGED_PRIORITY
 from sift.kernel.log import get_logger
 from sift.kernel.settings_registry import get_registered
-from sift.kernel.vocabulary import VIA_BENCHMARK
 from sift.kernel.wiring import Part
 from sift.kernel.workbench import DOER, Preview, Recorded, Worded
 from sift.slices.performance.clip import others_busy
@@ -96,7 +96,7 @@ AGAIN: Final = (
 STORAGE: Final = "storage"
 WHOLE_RUN: Final = "whole"
 
-#: The payload key of a run that suggests and sets nothing.
+#: The payload key of a run a person asked for, which the toasts say nothing of.
 PRESSED: Final = "pressed"
 
 #: How long a run waits for the work it paused to stop before it measures anyway.
@@ -106,7 +106,15 @@ DRAIN_SECONDS: Final = 20.0
 HELD: Final = "Your folder is added, and its files appear once the computer running Sift has been benchmarked."
 
 #: Finished, and every value it would choose was already chosen.
-AGREED: Final = "The benchmark found your settings already suit the computer running Sift."
+AGREED: Final = (
+    "The benchmark finished, and Sift already uses the numbers that suit the computer running Sift."
+)
+
+#: Finished with nothing moved, and a number a person set that isn't the measured one.
+KEPT_YOURS: Final = (
+    "The benchmark finished, and Sift kept the numbers you set yourself. See what it measured in "
+    "Settings > Performance."
+)
 
 #: The payload key of a run of one storage named by its `storage_id`, not by a folder
 #: (`storage_watch`).
@@ -129,8 +137,8 @@ TUNED_NEW: Final = "Sift measured the new models on the GPU."
 
 #: Finished where the readings could not tell what suits this device: nothing is moved.
 UNSURE: Final = (
-    "Sift couldn't tell for sure what suits the computer running Sift, so it kept your "
-    "settings. Sift measures again by itself when the computer is quiet."
+    "Sift couldn't tell for sure what suits the computer running Sift, so it kept the "
+    "numbers it was using. Sift measures again by itself when the computer is quiet."
 )
 
 #: Finished on a device measured before it was claimed, by a pressed run.
@@ -156,9 +164,6 @@ STOOD: Final = (
     "The benchmark didn't get enough usable readings, so Sift kept the earlier result. "
     "See that result in Settings > Performance."
 )
-
-#: The end of a run that suggests.
-SUGGESTED: Final = "The benchmark finished. See its suggestions in Settings > Performance."
 
 
 def length_said(seconds: float) -> str:
@@ -187,11 +192,30 @@ def storage_said(*, last: float | None) -> str:
     return f"{ONE_STORAGE} The last measurement here took {length_said(last)}."
 
 
-def set_sentence(changes: Sequence[Recommendation]) -> str:
-    """The end of a run that set something: one setting with its values, or each by name."""
-    if len(changes) == 1:
-        return f"{receipt_title(changes)}."
-    return f"Sift set {_listed([_in_a_sentence(one.label) for one in changes])} from the benchmark."
+def moved_sentence(changes: Sequence[Changed]) -> str:
+    """The end of a run that moved something behind Automatic: each number with the one before."""
+    said = []
+    for one in changes:
+        setting = get_registered(one.key)
+        unit = "%" if setting is not None and setting.unit == "%" else ""
+        label = _in_a_sentence(one.label)
+        said.append(f"{one.after}{unit} for {label} ({one.before}{unit} before)")
+    return f"The benchmark finished. Automatic now uses {_listed(said)}."
+
+
+def label_of(key: str) -> str:
+    """A setting's name on Settings today; its key where this build has no such setting."""
+    setting = get_registered(key)
+    return key if setting is None else setting.label
+
+
+def what_moved(before: Mapping[str, int], after: Mapping[str, int]) -> tuple[Changed, ...]:
+    """Each setting whose number in force a run moved, with both numbers."""
+    return tuple(
+        Changed(key=key, label=label_of(key), before=before[key], after=number)
+        for key, number in after.items()
+        if key in before and before[key] != number
+    )
 
 
 def _in_a_sentence(label: str) -> str:
@@ -215,30 +239,13 @@ def value_said(value: int) -> str:
     return "automatic" if value == 0 else str(value)
 
 
-def receipt_title(changes: Sequence[Recommendation]) -> str:
+def receipt_title(changes: Sequence[Changed]) -> str:
     """The History line: each setting, the value Sift set and the value it had."""
     parts = [
-        f"{_in_a_sentence(one.label)} to {value_said(one.suggested)} "
-        f"({value_said(one.current)} before)"
+        f"{_in_a_sentence(one.label)} to {value_said(one.after)} ({value_said(one.before)} before)"
         for one in changes
     ]
     return f"Sift set {_listed(parts)} from the benchmark"
-
-
-RECEIPT_DETAIL: Final = (
-    "Sift ran the benchmark because the first library folder was added. Undo puts back "
-    "the values each setting had before, unless the setting was changed since."
-)
-
-QUIET_RECEIPT_DETAIL: Final = (
-    "Sift ran the full benchmark the first time nothing else was running. Undo puts "
-    "back the values each setting had before, unless the setting was changed since."
-)
-
-STORAGE_RECEIPT_DETAIL: Final = (
-    "Sift measured the storage a new library folder is on, with other work paused. Undo "
-    "puts back the value the setting had before, unless the setting was changed since."
-)
 
 
 def tasks_said(count: int) -> str:
@@ -252,7 +259,7 @@ State = Literal["waiting", "running", "set", "agreed", "already", "failed", "gav
 
 @dataclass(frozen=True)
 class Changed:
-    """One setting the run set: its key, the words the screen calls it, and the two values."""
+    """One number that moved: its setting, the words the screen calls it, and the two numbers."""
 
     key: str
     label: str
@@ -268,7 +275,6 @@ class AutomaticRun:
     state: State
     said: str
     changes: tuple[Changed, ...] = ()
-    receipt_id: str | None = None
     holds: bool = True
     """Whether a folder's files wait for it; the full run Sift asks for when nothing waits holds none."""
 
@@ -505,7 +511,7 @@ async def ask_for_tuning(
 
 
 async def ask_for_run(queue: JobQueue, *, requested_by: str | None) -> str | None:
-    """Queue a whole run that suggests, unless a whole run is already coming. Its id, or None."""
+    """Queue a whole run, unless a whole run is already coming. Its id, or None."""
     for payload in await queue.live_payloads(BENCHMARK):
         if not {STORAGE, FIRST_PART, TUNE} & payload.keys():
             return None
@@ -599,10 +605,8 @@ async def undrain(queue: JobQueue, drained: Drain) -> None:
 # --- the run -------------------------------------------------------------------------------------
 
 
-class _SavesAsSift(Protocol):
-    async def apply_as_sift(
-        self, updates: dict[str, Any], *, via: str, queue: str, title: str, detail: str
-    ) -> str | None: ...
+#: Each setting's number in force, whatever set it.
+InForce = Callable[[], Awaitable[Mapping[str, int]]]
 
 
 class _MeasuresOne(Protocol):
@@ -611,9 +615,7 @@ class _MeasuresOne(Protocol):
         context: JobContext,
         storage: str,
         *,
-        saves: _SavesAsSift,
-        current: Callable[[], Awaitable[dict[str, int]]],
-        notify: Callable[[set[str]], Awaitable[None]],
+        in_force: InForce,
     ) -> None: ...
 
     def left_out(self) -> str | None: ...
@@ -624,14 +626,13 @@ async def run_benchmark(
     *,
     runner: SelfTestRunner,
     first: FirstBenchmark,
-    saves: _SavesAsSift,
     current: Callable[[], Awaitable[dict[str, int]]],
-    notify: Callable[[set[str]], Awaitable[None]],
+    in_force: InForce,
     storage_of: Callable[[str], Awaitable[StorageToMeasure | None]],
     storages: _MeasuresOne | None = None,
 ) -> None:
-    """Measure with the queue drained, then, for a run Sift started, set what was found through the
-    one door and say so. A pressed run only suggests. A run of one storage is `storages`' to run
+    """Measure with the queue drained, then say what moved behind Automatic, which takes what was
+    measured as the run ends (`runner.use_measured`). A run of one storage is `storages`' to run
     (`storage_watch.StorageWatch.run_one`), which tries again where it could not measure."""
     job_id = context.job.id
     if context.payload.get(TUNE):
@@ -642,7 +643,7 @@ async def run_benchmark(
         await context.set_note(" ".join([TUNED_NEW, *told]))
         return
     if context.payload.get(PRESSED):
-        await _suggest_only(context, runner)
+        await _pressed_run(context, runner, current=current, in_force=in_force)
         return
     if context.payload.get(STORAGE):
         storage = await _storage_named(context, runner, storage_of)
@@ -650,7 +651,7 @@ async def run_benchmark(
             first.now(AutomaticRun(job_id=job_id, state="already", said=GONE, holds=False))
             await context.set_note(GONE)
             return
-        await storages.run_one(context, storage, saves=saves, current=current, notify=notify)
+        await storages.run_one(context, storage, in_force=in_force)
         return
     quiet = bool(context.payload.get(QUIET))
     done = not await runner.whole_to_come() if quiet else await runner.measured()
@@ -659,7 +660,7 @@ async def run_benchmark(
         await context.set_note(ALREADY)
         return
     note = await _begin(context, runner, first, quiet)
-    left = await runner.first_values() if quiet else {}
+    before = await in_force()
     try:
         drained = await _measure(context, runner, note)
     except Exception:
@@ -667,68 +668,26 @@ async def run_benchmark(
         _fail(first, job_id, WENT_WRONG)
     await context.raise_if_canceled()
     found = _found(first, job_id, runner, await current())
-    # A full run after a short kept result moves only what that result left as it was; the rest
-    # stays a suggestion.
-    changes = [
-        one
-        for one in found
-        if one.changes_anything
-        and (not quiet or one.current == left.get(one.key, 0))
-        and one.key not in runner.unsure
-    ]
+    changes = what_moved(before, await in_force())
     # A first folder's storage that cannot be measured is said here, as nothing asks again.
     left_out = storages.left_out() if storages and context.payload.get("root_id") else None
     if not changes:
         measured = runner.state.measurement
         clear = runner.stood is None and (measured is None or measured.sure)
-        ended = AGREED if clear else UNSURE
+        ended = _nothing_moved(found) if clear else UNSURE
         ended = f"{ended} {left_out}" if left_out else ended
         first.now(AutomaticRun(job_id=job_id, state="agreed", said=ended, holds=not quiet))
         await context.set_note(" ".join([ended, *drained.said()]))
         return
-    await _set(
-        context, first, saves, notify, changes, quiet=quiet, drained=drained, left_out=left_out
-    )
-
-
-async def _set(
-    context: JobContext,
-    first: FirstBenchmark,
-    saves: _SavesAsSift,
-    notify: Callable[[set[str]], Awaitable[None]],
-    changes: Sequence[Recommendation],
-    *,
-    quiet: bool,
-    drained: Drain,
-    left_out: str | None = None,
-) -> None:
-    """Set what was found through the one door, and say so on Activity and to the toasts."""
-    job_id = context.job.id
-    receipt = await saves.apply_as_sift(
-        {one.key: one.suggested for one in changes},
-        via=VIA_BENCHMARK,
-        queue=RECEIPTS,
-        title=receipt_title(changes),
-        detail=QUIET_RECEIPT_DETAIL if quiet else RECEIPT_DETAIL,
-    )
-    await notify({one.key for one in changes})
-    said = " ".join([set_sentence(changes), *([left_out] if left_out else [])])
-    first.now(
-        AutomaticRun(
-            job_id=job_id,
-            state="set",
-            said=said,
-            changes=tuple(
-                Changed(key=one.key, label=one.label, before=one.current, after=one.suggested)
-                for one in changes
-            ),
-            receipt_id=receipt,
-            holds=not quiet,
-        )
-    )
+    said = " ".join([moved_sentence(changes), *([left_out] if left_out else [])])
+    first.now(AutomaticRun(job_id=job_id, state="set", said=said, changes=changes, holds=not quiet))
     await context.set_progress(1.0)
     await context.set_note(" ".join([said, *drained.said()]))
-    log.info("performance.benchmark.set", job_id=job_id, keys=sorted(one.key for one in changes))
+    log.info("performance.benchmark.moved", job_id=job_id, keys=sorted(one.key for one in changes))
+
+
+def _nothing_moved(found: Sequence[Recommendation]) -> str:
+    return KEPT_YOURS if any(one.differs for one in found) else AGREED
 
 
 async def _begin(
@@ -745,7 +704,14 @@ async def _begin(
     return note
 
 
-async def _suggest_only(context: JobContext, runner: SelfTestRunner) -> None:
+async def _pressed_run(
+    context: JobContext,
+    runner: SelfTestRunner,
+    *,
+    current: Callable[[], Awaitable[dict[str, int]]],
+    in_force: InForce,
+) -> None:
+    before = await in_force()
     said = _begun_said(running_said(last=await runner.lasted(WHOLE_RUN)))
     await context.set_note(said)
     drained = await _measure(context, runner, said)
@@ -753,10 +719,15 @@ async def _suggest_only(context: JobContext, runner: SelfTestRunner) -> None:
     if measurement is None or measurement.failed is not None:
         why = WENT_WRONG if measurement is None else measurement.failed
         raise JobFailedPermanently(failed_sentence(why or WENT_WRONG))
+    changes = what_moved(before, await in_force())
+    if runner.stood is not None:
+        ended = STOOD
+    elif changes:
+        ended = moved_sentence(changes)
+    else:
+        ended = _nothing_moved(runner.recommend(measurement, current=await current()))
     await context.set_progress(1.0)
-    await context.set_note(
-        " ".join([SUGGESTED if runner.stood is None else STOOD, *drained.said()])
-    )
+    await context.set_note(" ".join([ended, *drained.said()]))
 
 
 def _found(
@@ -859,6 +830,7 @@ class ThenScan:
 
 
 # --- Undo ------------------------------------------------------------------------------------------
+# Of the lines History holds: the numbers an earlier version wrote, and `automatic`'s one line.
 
 
 class _Settings(Protocol):

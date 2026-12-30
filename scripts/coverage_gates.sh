@@ -998,6 +998,7 @@ _cov_threads() { _cov src/sift/kernel/tests/test_threads.py --cov=sift.kernel.th
 # How many files may be read from one storage at the same time. A share that has stopped coping reads as a
 # healthy loop and healthy pools with every job slow; an untested branch here is a reader the cap
 # cannot see.
+_cov_measured() { _cov src/sift/kernel/tests/test_measured.py --cov=sift.kernel.measured; }
 _cov_lanes() { _cov src/sift/kernel/tests/test_lanes.py src/sift/kernel/tests/test_lanes_a_read_given_up.py src/sift/kernel/tests/test_lanes_no_progress.py src/sift/kernel/tests/test_lanes_which_storage.py src/sift/kernel/tests/test_lanes_claimed_ahead.py --cov=sift.kernel.lanes; }
 # Which storage a folder is on, kept so a library's folders are not each asked again.
 _cov_storage_memory() { _cov src/sift/kernel/tests/test_storage_memory.py --cov=sift.kernel.storage_memory; }
@@ -1056,7 +1057,7 @@ _cov_main() {
     src/sift/kernel/tests/test_main_wiring_stash_doors.py src/sift/kernel/tests/test_main_wiring_held_off.py \
     src/sift/kernel/tests/test_main_wiring_folder_names.py src/sift/kernel/tests/test_main_wiring_seams.py \
     tests/gates/test_read_only_start.py src/sift/kernel/tests/test_decoy_ahead.py \
-    src/sift/kernel/tests/test_boot_after_ready.py \
+    src/sift/kernel/tests/test_boot_after_ready.py src/sift/kernel/tests/test_main_wiring_automatic.py \
     src/sift/kernel/tests/test_library_preflight.py \
     src/sift/kernel/tests/test_job_schedules.py \
     tests/integration/test_clean_shutdown.py --cov=sift.main --cov=sift.wiring
@@ -1171,6 +1172,7 @@ COV_LABELS=(
   "coverage: settings registry gate"
   "coverage: text folding gate"
   "coverage: thread pools gate"
+  "coverage: measured numbers gate"
   "coverage: storage lanes gate"
   "coverage: storage memory gate"
   "coverage: answer memo gate"
@@ -1322,6 +1324,7 @@ COV_FNS=(
   _cov_settings_registry
   _cov_text
   _cov_threads
+  _cov_measured
   _cov_lanes
   _cov_storage_memory
   _cov_memo

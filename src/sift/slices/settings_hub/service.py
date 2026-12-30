@@ -6,7 +6,8 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import asdict
 from typing import Any
 
 from sift.kernel.access import Viewer
@@ -17,6 +18,7 @@ from sift.kernel.db import Database, point_read
 from sift.kernel.jobs.switchboard import one_reading_now
 from sift.kernel.ledger import Actor, Reversal, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.measured import Automatic
 from sift.kernel.settings_registry import (
     SECTIONS,
     Scope,
@@ -182,6 +184,10 @@ _SET_INTERFACE = (
 _CLEAR_INTERFACE = "DELETE FROM interface_state WHERE user_id = ? AND key = ?"
 
 
+#: The shared settings' values by key in, and what Automatic stands for out, by key.
+ReadsAutomatic = Callable[[Mapping[str, Any]], Awaitable[Mapping[str, Automatic]]]
+
+
 class SettingsService:
     """Preference storage, one per application, built at boot and held on app.state."""
 
@@ -189,6 +195,8 @@ class SettingsService:
         self._db = database
         #: A slice's check for one key that may read the disk or the library, beside the registry's.
         self._checks: dict[str, Callable[[Any], Awaitable[str | None]]] = {}
+        #: What Automatic stands for now, from the shared settings' values (`says_automatic_with`).
+        self._automatic: ReadsAutomatic | None = None
         #: Per-user values as stored (None for unset): every request asks for the vault's two.
         #: `apply` is the only writer while running, and forgets them once its write is in.
         self._user_values: dict[tuple[str, str], str | None] = {}
@@ -197,6 +205,10 @@ class SettingsService:
     def check_with(self, key: str, check: Callable[[Any], Awaitable[str | None]]) -> None:
         """Register the one asynchronous check a key is refused by, beside the registry's own."""
         self._checks[key] = check
+
+    def says_automatic_with(self, reader: ReadsAutomatic) -> None:
+        """Register the reader of what Automatic stands for, said beside each setting it names."""
+        self._automatic = reader
 
     # --- reading one value -----------------------------------------------------------------
 
@@ -441,6 +453,11 @@ class SettingsService:
             entry = setting.metadata()
             entry["value"] = folder_by_name(value) if setting.names_a_folder else value
             sections[setting.section].append(entry)
+        if self._automatic is not None and viewer.is_admin:
+            entries_by_key = {one["key"]: one for listed in sections.values() for one in listed}
+            values = {key: one["value"] for key, one in entries_by_key.items()}
+            for key, automatic in (await self._automatic(values)).items():
+                entries_by_key[key]["automatic"] = asdict(automatic)
 
         for entries in sections.values():
             entries.sort(key=lambda entry: entry["key"])

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 
+from sift.kernel import measured
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.settings_registry import Scope, get_registered
 from sift.slices import performance
@@ -42,6 +43,12 @@ def test_a_nonsense_worker_count_falls_back_to_automatic(bad: object) -> None:
     assert performance.resolve_worker_count(bad, _hardware(5)) == 5
 
 
+def test_automatic_workers_are_what_the_benchmark_measured_and_a_set_count_wins() -> None:
+    measured.install({performance.WORKER_COUNT_KEY: 18})
+    assert performance.resolve_worker_count(0, _hardware(6)) == 18
+    assert performance.resolve_worker_count(3, _hardware(6)) == 3
+
+
 # --- generation limit -------------------------------------------------------------------------
 
 
@@ -57,6 +64,13 @@ def test_an_automatic_generation_limit_is_half_the_effective_workers(automatic: 
     assert performance.resolve_generation_limit(automatic, 8) == 4
     assert performance.resolve_generation_limit(automatic, 3) == 1  # floor
     assert performance.resolve_generation_limit(automatic, 1) == 1  # never below one
+
+
+def test_automatic_previews_are_what_the_benchmark_measured_within_the_workers_running() -> None:
+    measured.install({performance.GENERATION_LIMIT_KEY: 8})
+    assert performance.resolve_generation_limit(0, 18) == 8
+    assert performance.resolve_generation_limit(0, 4) == 4, "never more than the workers there are"
+    assert performance.resolve_generation_limit(5, 18) == 5
 
 
 # --- scan limit -------------------------------------------------------------------------------

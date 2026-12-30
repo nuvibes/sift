@@ -199,25 +199,6 @@ describe('the performance screen', () => {
 		}
 	});
 
-	it('points the quiet-hours budget at the one range on Tasks', async () => {
-		const nightly: SettingSection = {
-			...PERFORMANCE,
-			settings: PERFORMANCE.settings.map((one) =>
-				one.key === 'faces.machine_budget' ? { ...one, value: 'nightly' } : one
-			)
-		};
-		await render([nightly]);
-		expect(drilldown.reveal('faces.machine_budget')).toBe(true);
-		flushSync();
-		await vi.waitFor(() =>
-			expect(host.querySelector('[data-testid="quiet-hours-link"] a')).not.toBeNull()
-		);
-		expect(host.querySelector('[id="faces.core_share"]')).toBeNull();
-		expect(host.querySelector('[data-testid="quiet-hours-link"] a')?.getAttribute('href')).toMatch(
-			/#tasks\.quiet-hours$/
-		);
-	});
-
 	it('draws the one setting it owns: stepping back while the computer is in use', async () => {
 		/* Filed under Performance by the registry and drawn here, on by default. */
 		const stepBack: SettingSection = {
@@ -577,10 +558,11 @@ const MEASURED: SelfTest = {
 		{
 			key: 'performance.generation_limit',
 			label: 'How many previews are generated at the same time',
-			current: 0,
+			current: 4,
 			suggested: 2,
 			reason: 'Measured directly.',
-			changes_anything: true
+			differs: true,
+			sure: true
 		}
 	],
 	stands_from: null
@@ -609,7 +591,7 @@ describe('testing this machine', () => {
 	/* The apply button, found by what it SAYS rather than by a class. */
 	function applyButton(): HTMLButtonElement | null {
 		const buttons = [...(panel()?.querySelectorAll('button') ?? [])] as HTMLButtonElement[];
-		return buttons.find((one) => /Apply th|Applying/.test(one.textContent ?? '')) ?? null;
+		return buttons.find((one) => /^\s*(Use the|Saving)/.test(one.textContent ?? '')) ?? null;
 	}
 
 	function panel(): HTMLElement | null {
@@ -1095,11 +1077,7 @@ describe('testing this machine', () => {
 		await withTest(MEASURED);
 
 		expect(panel()?.textContent).toContain('How many previews are generated at the same time');
-		expect(panel()?.textContent).toContain('Nothing changes until you press Apply');
-		// The numbers are on Concurrency's page, and the sentence says so.
-		expect(panel()?.textContent).toContain(
-			'You can change any of these numbers later under Concurrency.'
-		);
+		expect(panel()?.textContent).toContain(COPY.measure.yours(1));
 		expect(saveSettings).not.toHaveBeenCalled();
 	});
 
@@ -1137,38 +1115,15 @@ describe('testing this machine', () => {
 		await withTest(MEASURED);
 
 		const numbers = panel()?.querySelector('.suggestion .numbers')?.textContent ?? '';
-		// Never "automatic -> 2", typed with a hyphen and a greater-than sign.
-		expect(numbers.replace(/\s+/g, ' ')).toContain('automatic \u2192 2');
+		// Never "4 -> 2", typed with a hyphen and a greater-than sign.
+		expect(numbers.replace(/\s+/g, ' ')).toContain('4 \u2192 2');
 		expect(numbers).not.toContain('->');
 	});
 
-	it('sends the suggested numbers only when they are applied', async () => {
-		await withTest(MEASURED);
-
-		applyButton()!.click();
-		await vi.waitFor(() => expect(saveSettings).toHaveBeenCalled());
-
-		expect(saveSettings).toHaveBeenCalledWith(
-			expect.objectContaining({ 'performance.generation_limit': 2 })
-		);
-	});
-
-	it('writes the suggested numbers and nothing else', async () => {
-		// There is no offer to settle, so the save is exactly the numbers that were applied.
-		await withTest(MEASURED);
-
-		applyButton()!.click();
-		await vi.waitFor(() => expect(saveSettings).toHaveBeenCalled());
-
-		expect(saveSettings).toHaveBeenCalledWith({ 'performance.generation_limit': 2 });
-	});
-
-	it('takes the apply button away once the settings match', async () => {
-		/* A button left after applying would still offer to make a change that had already been
-		   made. */
+	it('takes the press away once the settings are on Automatic', async () => {
 		fetchSelfTest.mockResolvedValueOnce(MEASURED).mockResolvedValue({
 			...MEASURED,
-			recommendations: [{ ...MEASURED.recommendations[0], current: 2, changes_anything: false }]
+			recommendations: [{ ...MEASURED.recommendations[0], current: 0, differs: false }]
 		});
 		fetchHealth.mockResolvedValue(null);
 		await render();
@@ -1180,106 +1135,68 @@ describe('testing this machine', () => {
 		expect(panel()?.querySelector('[data-testid="self-test-agrees"]')).not.toBeNull();
 	});
 
-	it('names the one setting a measurement agrees with, and counts several', () => {
-		expect(COPY.measure.matched(1, 'How many tasks run at the same time')).toBe(
-			'How many tasks run at the same time already matches what Sift measured.'
+	it('counts the measured numbers in use beside one that is not', () => {
+		expect(COPY.measure.matched(1)).toBe(
+			'Sift already uses the other number the benchmark measured.'
 		);
-		expect(COPY.measure.matched(3, 'How many tasks run at the same time')).toBe(
-			'3 settings already match what Sift measured.'
+		expect(COPY.measure.matched(3)).toBe(
+			'Sift already uses the other 3 numbers the benchmark measured.'
 		);
 	});
 
-	/* Sift's own run: only what it set stands under the sentence that says it set it. */
-	describe('after a run Sift started by itself', () => {
+	/* Every measured number in one of three places, by whose number is in use. */
+	describe('whose number is in use', () => {
 		const TASKS: Recommendation = {
 			key: 'performance.worker_count',
 			label: 'How many tasks run at the same time',
-			current: 7,
+			current: 0,
 			suggested: 7,
 			reason: 'Measured directly.',
-			changes_anything: false
+			differs: false,
+			sure: true
 		};
-		const PREVIEWS: Recommendation = { ...MEASURED.recommendations[0], current: 8, suggested: 6 };
-		const TASKS_SET = [{ key: TASKS.key, after: 7 }];
-
-		async function after(
-			state: string,
-			changes: { key: string; after: number }[],
-			recommendations: Recommendation[]
-		) {
-			machine.mockImplementation(async (url) => {
-				if (url !== '/performance/benchmark') throw new Error('nothing is answering');
-				const set = changes.map((one) => ({ ...one, label: one.key, before: 1 }));
-				return { state, job_id: 'run-1', said: 'Done.', changes: set, measured: true };
-			});
-			await withTest({ ...MEASURED, recommendations });
-			await vi.waitFor(() => expect(machine).toHaveBeenCalledWith('/performance/benchmark'));
-			await new Promise((settled) => setTimeout(settled, 0));
-			flushSync();
-		}
-		const said = () => panel()?.querySelector('[data-testid="self-test-set-by-sift"]');
-		const notSet = () => panel()?.querySelector('[data-testid="self-test-not-set"]');
+		const THEIRS: Recommendation = { ...MEASURED.recommendations[0], current: 8, suggested: 6 };
 		const labels = (testid: string) =>
 			[...(panel()?.querySelectorAll(`[data-testid="${testid}"] :is(.row .name, dt)`) ?? [])].map(
 				(one) => one.textContent
 			);
+		const line = (testid: string) =>
+			panel()?.querySelector(`[data-testid="${testid}"]`)?.textContent?.trim();
 
-		it('claims the row it set, and offers the one it only suggested with Apply', async () => {
-			await after('set', TASKS_SET, [TASKS, PREVIEWS]);
+		it('puts one a person set beside the measured one, and says it stays', async () => {
+			await withTest({ ...MEASURED, recommendations: [TASKS, THEIRS] });
 
-			expect(said()?.textContent).toContain('set one number from the results');
+			expect(labels('self-test-suggested')).toEqual([THEIRS.label]);
+			expect(panel()?.textContent).toContain(COPY.measure.yours(1));
+			expect(applyButton()?.textContent).toContain(COPY.measure.apply(1));
+			expect(line('self-test-matched')).toBe(COPY.measure.matched(1));
 			expect(labels('self-test-matching')).toEqual([TASKS.label]);
-			expect(notSet()?.textContent?.trim()).toBe("Sift didn't set this number.");
-			expect(labels('self-test-suggested')).toEqual([PREVIEWS.label]);
-			expect(applyButton()?.textContent).toContain('Apply this number');
 		});
 
-		it('claims every row when it set them all', async () => {
-			const both = { ...PREVIEWS, current: 6, changes_anything: false };
-			await after('set', [...TASKS_SET, { key: PREVIEWS.key, after: 6 }], [TASKS, both]);
+		it('says the measured numbers are in use, with no press, on Automatic', async () => {
+			await withTest({ ...MEASURED, recommendations: [TASKS] });
 
-			expect(said()?.textContent).toContain('set 2 numbers from the results');
-			expect(labels('self-test-matching')).toEqual([TASKS.label, PREVIEWS.label]);
-			expect(notSet()).toBeNull();
+			expect(line('self-test-agrees')).toBe(COPY.measure.agrees);
 			expect(applyButton()).toBeNull();
 		});
 
-		it('claims nothing when every row is a suggestion', async () => {
-			await after('set', TASKS_SET, [PREVIEWS]);
+		it('says Automatic leaves out a number the run was unsure of', async () => {
+			await withTest({ ...MEASURED, recommendations: [{ ...TASKS, sure: false }] });
 
-			expect(said()).toBeNull();
-			expect(applyButton()?.textContent).toContain('Apply this number');
+			expect(line('self-test-not-set')).toBe(COPY.measure.unsure(1));
+			expect(labels('self-test-unsure')).toEqual([TASKS.label]);
+			expect(panel()?.querySelector('[data-testid="self-test-agrees"]')).toBeNull();
+			expect(applyButton()).toBeNull();
 		});
 
-		it('claims nothing somebody has moved since', async () => {
-			const moved = { ...TASKS, current: 9, changes_anything: true };
-			await after('set', TASKS_SET, [moved, PREVIEWS]);
+		it('sets every number a person chose to Automatic in one save', async () => {
+			const both = { ...TASKS, current: 9, differs: true };
+			await withTest({ ...MEASURED, recommendations: [both, THEIRS] });
 
-			expect(said()).toBeNull();
-			expect(notSet()).toBeNull();
-			expect(labels('self-test-suggested')).toEqual([TASKS.label, PREVIEWS.label]);
-			expect(applyButton()?.textContent).toContain('Apply these 2 numbers');
-		});
-
-		it('leaves out a number that already matched and that it never touched', async () => {
-			const matched = { ...PREVIEWS, current: 6, changes_anything: false };
-			await after('set', TASKS_SET, [TASKS, matched]);
-
-			expect(said()?.textContent).toContain('set one number from the results');
-		});
-
-		it('claims nothing for a number somebody has since chosen, though it matches', async () => {
-			await after('set', TASKS_SET, [{ ...TASKS, current: 9, suggested: 9 }]);
-
-			expect(said()).toBeNull();
-			expect(panel()?.querySelector('[data-testid="self-test-agrees"]')).not.toBeNull();
-		});
-
-		it('claims nothing when there was nothing to change', async () => {
-			await after('agreed', [], [TASKS]);
-
-			expect(said()).toBeNull();
-			expect(panel()?.querySelector('[data-testid="self-test-agrees"]')).not.toBeNull();
+			expect(applyButton()?.textContent).toContain(COPY.measure.apply(2));
+			applyButton()!.click();
+			await vi.waitFor(() => expect(saveSettings).toHaveBeenCalled());
+			expect(saveSettings).toHaveBeenCalledExactlyOnceWith({ [TASKS.key]: 0, [THEIRS.key]: 0 });
 		});
 	});
 
@@ -1315,7 +1232,7 @@ describe('testing this machine', () => {
 		});
 
 		expect(panel()?.querySelector('[data-testid="self-test-failed"]')?.textContent).toContain(
-			'Your settings are unchanged'
+			'Sift keeps the numbers it was using'
 		);
 	});
 
@@ -1723,7 +1640,7 @@ describe('testing this machine', () => {
 		// Three rows all saying "leave this exactly as it is" is worse than one sentence saying so.
 		await withTest({
 			...MEASURED,
-			recommendations: [{ ...MEASURED.recommendations[0], current: 2, changes_anything: false }]
+			recommendations: [{ ...MEASURED.recommendations[0], current: 0, differs: false }]
 		});
 
 		expect(panel()?.querySelector('[data-testid="self-test-agrees"]')).not.toBeNull();

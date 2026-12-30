@@ -125,9 +125,8 @@ class Library:
                 JobContext(job=job, worker_id="worker-one", queue=self.queue),
                 runner=self.runner,
                 first=self.first,
-                saves=self,
                 current=self._current,
-                notify=self._notify,
+                in_force=self._current,
                 storage_of=self._storage_of,
                 storages=self.watch,
             )
@@ -135,14 +134,6 @@ class Library:
 
     async def _current(self) -> dict[str, int]:
         return {}
-
-    async def _notify(self, _changed: set[str]) -> None:
-        return None
-
-    async def apply_as_sift(
-        self, updates: dict[str, Any], *, via: str, queue: str, title: str, detail: str
-    ) -> str | None:
-        return None
 
 
 async def _nothing(_context: object) -> None:

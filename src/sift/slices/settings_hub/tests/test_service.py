@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from typing import Any
 
@@ -15,6 +15,7 @@ from sift.kernel import db as db_module
 from sift.kernel.changes import About, ChangeBus
 from sift.kernel.db import Database
 from sift.kernel.jobs.switchboard import one_reading
+from sift.kernel.measured import Automatic
 from sift.kernel.settings_registry import Scope, SettingError, get_registered, register_setting
 from sift.slices.music.settings import LOOKUP_ROUTE_KEY
 from sift.slices.settings_hub.service import (
@@ -32,6 +33,30 @@ from sift.slices.settings_hub.tests.conftest import (
 from sift.slices.swap import GUEST_TUNNEL_KEY
 
 pytestmark = [pytest.mark.integration]
+
+
+# --- what Automatic stands for ----------------------------------------------------------------
+
+
+async def test_what_automatic_stands_for_is_said_beside_its_setting_to_an_admin_only(
+    service: SettingsService, users: Users
+) -> None:
+    """Read from the stored values, so a number that follows another setting follows it here."""
+    asked: list[Any] = []
+
+    async def reader(values: Mapping[str, Any]) -> dict[str, Automatic]:
+        asked.append(values[GUEST_SAVE_KEY])
+        return {GUEST_SAVE_KEY: Automatic(4, highest=8, measured=True)}
+
+    service.says_automatic_with(reader)
+    view = await service.effective(users.admin)
+    entries = {one["key"]: one for section in view["sections"] for one in section["settings"]}
+    assert entries[GUEST_SAVE_KEY]["automatic"] == {"number": 4, "highest": 8, "measured": True}
+    assert [key for key, one in entries.items() if "automatic" in one] == [GUEST_SAVE_KEY]
+    assert asked == [False]
+    guest = await service.effective(users.guest_a)
+    assert not any("automatic" in one for each in guest["sections"] for one in each["settings"])
+    assert len(asked) == 1
 
 
 # --- reading defaults and overrides ---------------------------------------------------------

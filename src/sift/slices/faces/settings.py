@@ -13,7 +13,7 @@ happens to start off, because the thing it gates is a measurement of people's fa
 
 from __future__ import annotations
 
-from sift.kernel import sampling
+from sift.kernel import measured, sampling
 from sift.kernel.ml.offers import Offer, register_offer
 from sift.kernel.ml.runtime import (
     DEFAULT_DEVICE,
@@ -81,6 +81,14 @@ BUDGETS = ("share", "threads")
 #: performance settings use.
 AUTOMATIC = 0
 
+#: Recognition's share on Automatic where no benchmark has measured it, in percent.
+UNMEASURED_SHARE = 50
+
+
+def resolve_core_share(raw: int) -> int:
+    """Recognition's share in percent; for 0, the benchmark's, or half where none was measured."""
+    return raw if raw > 0 else measured.number(CORE_SHARE_KEY) or UNMEASURED_SHARE
+
 
 def scans_at_once(
     *,
@@ -98,8 +106,7 @@ def scans_at_once(
     """
     if budget == "threads" and threads > 0:
         return max(1, min(threads, workers))
-    share = core_share if core_share > 0 else 50
-    return max(1, min(workers, (workers * share) // 100))
+    return max(1, min(workers, (workers * resolve_core_share(core_share)) // 100))
 
 
 def register() -> None:
@@ -328,13 +335,16 @@ def _register_device_use() -> None:
     register_setting(
         key=CORE_SHARE_KEY,
         scope="app",
-        default=50,
+        default=AUTOMATIC,
+        default_since="0.2.9",
         section="Performance",
-        minimum=10,
+        minimum=AUTOMATIC,
         maximum=100,
         unit="%",
         label="Share of the PC running Sift to use",
+        automatic_label="Automatic",
         disclosure=(
+            "Automatic is the share the benchmark measured, or half until the benchmark has run. "
             "In eco mode, recognition gets this share of the smaller amount Sift uses then. You "
             "set that amount in Settings > Performance > System resource usage in eco mode."
         ),

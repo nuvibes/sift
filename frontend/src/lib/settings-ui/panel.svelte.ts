@@ -86,16 +86,23 @@ export class SettingsPanel {
 
 	/** Write one setting. Shows the new value immediately, and puts the old one back if it is refused. */
 	async save(key: string, next: unknown): Promise<void> {
-		const previous = this.#values[key];
-		this.#written.set(key, Number.POSITIVE_INFINITY);
-		this.#values = { ...this.#values, [key]: next };
+		await this.saveAll({ [key]: next });
+	}
+
+	/** Write settings one answer decides together: all of them, or none. */
+	async saveAll(updates: Record<string, unknown>): Promise<void> {
+		const keys = Object.keys(updates);
+		const previous = Object.fromEntries(keys.map((key) => [key, this.#values[key]]));
+		for (const key of keys) this.#written.set(key, Number.POSITIVE_INFINITY);
+		this.#values = { ...this.#values, ...updates };
 		try {
-			await saveSettings({ [key]: next });
+			await saveSettings(updates);
 		} catch (error) {
-			this.#values = { ...this.#values, [key]: previous };
+			this.#values = { ...this.#values, ...previous };
 			toasts.show("That setting couldn't be saved", { tone: 'error', failure: error });
 		} finally {
-			this.#written.set(key, ++this.#stamp);
+			this.#stamp += 1;
+			for (const key of keys) this.#written.set(key, this.#stamp);
 		}
 	}
 }

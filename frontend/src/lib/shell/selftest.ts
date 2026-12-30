@@ -4,9 +4,8 @@
  * are two requests: the start queues the run and answers straight away, and the result is polled.
  * A second start while one is coming queues nothing, because two runs would measure each other.
  *
- * Nothing here writes a setting. The recommendations name settings and say what they should be;
- * applying goes through the ordinary settings save, so a suggestion gets the same validation as a
- * number somebody typed, and can be undone the same way.
+ * Nothing here writes a setting. A setting on Automatic uses what was measured; one a person
+ * chose keeps their number, and the recommendation says the measured one beside it.
  */
 
 import { api } from '$lib/api/client';

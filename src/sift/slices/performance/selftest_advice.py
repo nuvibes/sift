@@ -16,6 +16,9 @@ from sift.slices.performance.selftest_figures import (
     sureness,
 )
 
+#: A setting on Automatic, which uses what was measured; for the shares, each share's own number.
+AS_MEASURED = 0
+
 
 @dataclass(frozen=True)
 class Recommendation:
@@ -28,17 +31,15 @@ class Recommendation:
     reason: str
 
     @property
-    def changes_anything(self) -> bool:
-        return self.current != self.suggested
+    def differs(self) -> bool:
+        """Whether a person set a number that isn't the measured one: Automatic uses that one."""
+        return self.current != AS_MEASURED and self.current != self.suggested
 
 
 #: What the recommendations may touch, one list to check against the screen.
 WORKER_COUNT_KEY = "performance.worker_count"
 GENERATION_LIMIT_KEY = "performance.generation_limit"
 SHARE_READS_KEY = "performance.share_reads_at_once"
-
-#: The share setting's "as measured for each storage".
-AS_MEASURED = 0
 
 
 def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Recommendation]:
@@ -187,8 +188,7 @@ def _share_said(curve: StorageCurve, best: StorageLevel, used: StorageLevel) -> 
     if used.at_once > best.at_once:
         small = (
             f" {used.at_once} at the same time read no measurably slower than {best.at_once}, and "
-            "most of Sift's reads are small, so Sift reads as many files at the same time as "
-            "loses no speed."
+            "most of the files' reads are small. The number is the widest that loses no speed."
         )
     sure = sureness(best.low, best.high, best.megabytes_per_second, "MB/s")
     if curve.why is not None:

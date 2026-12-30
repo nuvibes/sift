@@ -1,5 +1,5 @@
 <script lang="ts">
-	/* What a finished run found past its suggestions, folded: the settings that already match, its
+	/* What a finished run found past its suggestions, folded: the numbers Sift uses, its
 	 * notes, the decoder, previews on the GPU and each installed model. How many readings were
 	 * disturbed is one line in view, since such a result may be wrong; which ones is folded, and one
 	 * alone is that line. */
@@ -21,7 +21,7 @@
 	const matching = $derived(
 		same.map((one) => ({
 			name: one.label,
-			value: one.current === 0 ? M.automatic : String(one.current)
+			value: one.suggested === 0 ? M.automatic : String(one.suggested)
 		}))
 	);
 	const decode = $derived(selfTest.measurement?.decode ?? null);

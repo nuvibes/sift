@@ -916,9 +916,11 @@ async def test_every_run_is_the_whole_one_and_replaces_a_first_part_kept_from_be
     await store.save(replace(kept, first_part=True))
     assert await runner.whole_to_come() and await runner.whole_due()
     advice = selftest.recommend(replace(a_measurement(), chosen=2, why=choosing.CLEAR), current={})
-    assert await runner.first_values() == {
-        one.key: one.suggested for one in advice if one.key != selftest.GENERATION_LIMIT_KEY
-    }
+    assert await runner.automatic() == {
+        one.key: one.suggested
+        for one in advice
+        if one.suggested and one.key != selftest.GENERATION_LIMIT_KEY
+    }, "an earlier version's first part never measured previews as they're built"
     await runner.hold_whole()
     assert await runner.whole_to_come() and not await runner.whole_due()
     reread = await RatesStore(store._db).load(a_machine().profile)
@@ -972,15 +974,16 @@ async def test_a_run_that_could_not_measure_keeps_nothing(
     assert not await runner.whole_to_come() and not await runner.whole_due()
     await runner.hold_whole()
     assert await runner.rates() is None, "nothing to mark before anything is kept"
-    assert await runner.first_values() == {}
+    assert await runner.automatic() == {} == await runner.advised({})
 
 
-async def test_rates_kept_without_a_measurement_give_no_first_values(tmp_path: Path) -> None:
+async def test_rates_kept_without_a_measurement_give_automatic_nothing(tmp_path: Path) -> None:
     store = await a_store(tmp_path)
     await store.save(
         MachineRates(profile=a_machine().profile, measured_at=1, decode_fps=None, seek_seconds=None)
     )
-    assert await a_runner(tmp_path, store).first_values() == {}
+    runner = a_runner(tmp_path, store)
+    assert await runner.automatic() == {} == await runner.advised({})
 
 
 @pytest.mark.parametrize("text", ["not json", "[]", "{}"])

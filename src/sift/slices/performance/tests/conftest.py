@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from sift.kernel import device_load
+from sift.kernel import device_load, measured
 from sift.kernel.ml import tuned
 from sift.slices.performance import choosing
 from sift.slices.performance.tests.test_runner import close_the_stores
@@ -30,6 +30,14 @@ def _no_size_kept_by_another_test() -> Iterator[None]:
     tuned.forget()
     yield
     tuned.forget()
+
+
+@pytest.fixture(autouse=True)
+def _nothing_measured_by_another_test() -> Iterator[None]:
+    """The numbers behind Automatic are the process's own too."""
+    measured.install({})
+    yield
+    measured.install({})
 
 
 @pytest.fixture(autouse=True)

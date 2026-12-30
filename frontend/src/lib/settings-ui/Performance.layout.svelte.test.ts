@@ -194,15 +194,17 @@ const TEN_DRIVES = {
 			current: 23,
 			suggested: 18,
 			reason: REASON,
-			changes_anything: true
+			differs: true,
+			sure: true
 		},
 		{
 			key: 'performance.generation_limit',
 			label: 'How many previews are generated at the same time',
-			current: 0,
+			current: 6,
 			suggested: 8,
 			reason: REASON,
-			changes_anything: true
+			differs: true,
+			sure: true
 		}
 	]
 } as unknown as SelfTest;
@@ -316,10 +318,11 @@ const DISTURBED = [
 const SAME = (key: string, label: string, at: number) => ({
 	key,
 	label,
-	current: at,
+	current: 0,
 	suggested: at,
 	reason: REASON,
-	changes_anything: false
+	differs: false,
+	sure: true
 });
 const AS_SEEN = {
 	...TEN_DRIVES,
@@ -360,7 +363,7 @@ it('says the disturbed readings and the matching settings once each, and keeps t
 		'performance.generation_limit'
 	]);
 	expect(host.querySelector('[data-testid="self-test-matched"]')?.textContent?.trim()).toBe(
-		COPY.measure.matched(3, '')
+		COPY.measure.matched(3)
 	);
 	const found = host.querySelector('[data-testid="self-test-found"]');
 	expect(found?.textContent).toContain(DISTURBED[4]);
@@ -374,7 +377,7 @@ it('says the disturbed readings and the matching settings once each, and keeps t
 	]);
 });
 
-it('applies only the suggestion that changes something, and counts only it', async () => {
+it('sets to Automatic only the number a person set, and counts only it', async () => {
 	const { saveSettings } = await import('$lib/settings-ui/settings');
 	vi.mocked(saveSettings).mockClear();
 	fetchSelfTest.mockResolvedValue({
@@ -389,10 +392,12 @@ it('applies only the suggestion that changes something, and counts only it', asy
 	document.body.append(host);
 	mount(Performance, { target: host });
 	const apply = () =>
-		[...host.querySelectorAll('button')].find((one) => one.textContent?.includes('Apply'));
+		[...host.querySelectorAll('button')].find((one) =>
+			one.textContent?.includes(COPY.measure.apply(1))
+		);
 	await vi.waitFor(() => expect(apply()).toBeDefined());
 	expect(apply()?.textContent).toContain(COPY.measure.apply(1));
 	apply()!.click();
 	await vi.waitFor(() => expect(saveSettings).toHaveBeenCalled());
-	expect(saveSettings).toHaveBeenCalledWith({ 'performance.worker_count': 18 });
+	expect(saveSettings).toHaveBeenCalledWith({ 'performance.worker_count': 0 });
 });

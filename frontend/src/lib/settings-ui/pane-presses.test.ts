@@ -29,7 +29,7 @@ const PRESSES: { pane: string; press: string }[] = [
 	{ pane: 'DatabaseSwitcher', press: '{COPY.importChoose}' },
 	{ pane: 'DatabaseSwitcher', press: '{COPY.upgrade}' },
 	{ pane: 'DatabaseSwitcher', press: '{COPY.importOpen}' },
-	{ pane: 'Performance', press: 'COPY.measure.apply(changes.length)' },
+	{ pane: 'Performance', press: 'COPY.measure.apply(yours.length)' },
 	{ pane: 'Updates', press: 'COPY.downloadInstall(' },
 	{ pane: 'Updates', press: 'COPY.there.action(' },
 	{ pane: 'NetworkSharing', press: "'Open the firewall port'" },

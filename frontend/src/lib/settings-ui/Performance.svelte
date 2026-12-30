@@ -34,6 +34,7 @@
 	import { copyText } from '$lib/shell/clipboard';
 	import { dayOf } from '$lib/shell/when';
 	import { COPY, MEASURE_ANCHOR } from './Performance.search';
+	import { AUTOMATIC } from './ceiling';
 	import Concurrency from './Concurrency.svelte';
 	import KeepingUp from './KeepingUp.svelte';
 	import SectionHeading from '$lib/components/common/SectionHeading.svelte';
@@ -123,23 +124,6 @@
 	}
 
 	let selfTest = $state<SelfTest | null>(null);
-	/* What Sift's own run set, each key with the value it left; read again on the settings bell. */
-	type FirstBenchmark = components['schemas']['FirstBenchmarkView'];
-	let setBySift = $state(new Map<string, number>());
-	async function readFirstRun(): Promise<void> {
-		try {
-			const run = await api.get<FirstBenchmark>('/performance/benchmark');
-			setBySift = new Map(run.changes.map((one) => [one.key, one.after]));
-		} catch {
-			setBySift = new Map();
-		}
-	}
-	/* Only a row Sift set and nobody has moved since stands under the sentence that says so. */
-	function wasSet(one: Recommendation): boolean {
-		return !one.changes_anything && setBySift.get(one.key) === one.current;
-	}
-	onMount(readFirstRun);
-	whenChanged(settingChanges, () => void readFirstRun());
 	/* How many files Sift reads at the same time from a share, as the server resolves it (0 is
 	   automatic). */
 	const shareReads = $derived(
@@ -231,19 +215,26 @@
 		}
 	}
 
-	/* A suggestion that changes something, and one that only says the setting already matches. */
-	const changing = (all: Recommendation[]) => all.filter((one) => one.changes_anything);
-	const matching = (all: Recommendation[]) => all.filter((one) => !one.changes_anything);
+	/* What was measured, three ways: a number a person set instead, one Automatic uses, and one
+	   the run got only in part. Recognition held to a fixed number goes by no share at all. */
+	const measuredNumbers = $derived.by((): Recommendation[] => {
+		const fixed =
+			elsewhere.get('faces.machine_budget') === 'threads' &&
+			elsewhere.get('faces.thread_count') !== AUTOMATIC;
+		const all = selfTest?.recommendations ?? [];
+		return fixed ? all.filter((one) => one.key !== 'faces.core_share') : all;
+	});
+	const yours = $derived(measuredNumbers.filter((one) => one.differs));
+	const used = $derived(measuredNumbers.filter((one) => !one.differs && one.sure));
+	const unsure = $derived(measuredNumbers.filter((one) => !one.differs && !one.sure));
 
-	/* Through the ordinary settings save: the same validation and rollback as a typed number. */
-	async function applyAll(recommendations: Recommendation[]) {
-		const changes = changing(recommendations);
-		if (changes.length === 0) return;
+	/* Through the ordinary settings save, as choosing Automatic on Concurrency's page. */
+	async function allAutomatic(): Promise<void> {
 		applying = true;
 		try {
-			await saveSettings(Object.fromEntries(changes.map((one) => [one.key, one.suggested])));
+			await saveSettings(Object.fromEntries(yours.map((one) => [one.key, AUTOMATIC])));
 			await load();
-			/* Read back: the server compares against the CURRENT setting, so the apply button goes. */
+			/* Read back: the server compares against the CURRENT setting, so the press goes. */
 			selfTest = await fetchSelfTest();
 		} catch (error) {
 			testProblem = error instanceof Error ? error.message : COPY.measure.cannotSave;
@@ -350,7 +341,7 @@
 	     somebody works. -->
 	<Concurrency />
 
-	<!-- The benchmark; its advice goes through the settings save. -->
+	<!-- The benchmark, whose numbers are what Automatic uses. -->
 	{#if selfTest}
 		<div class="block" data-testid="self-test">
 			<SectionHeading id={MEASURE_ANCHOR}>{COPY.measure.name}</SectionHeading>
@@ -363,8 +354,8 @@
 					{/if}
 					<span data-testid="self-test-quiet">{COPY.measure.quiet}</span>
 				{/snippet}
-				<!-- A suggestion as a row: the change at the end, the server's reason folded. Only one
-				     that changes something; the rest are listed under the fold. -->
+				<!-- A measured number as a row beside the one in its place, the server's reason folded.
+				     Only one Sift doesn't use; the rest are listed under the fold. -->
 				{#snippet suggestions(rows: Recommendation[], testid: string)}
 					{#if rows.length > 0}
 						<div data-testid={testid}>
@@ -467,37 +458,27 @@
 						{COPY.measure.failed(selfTest.measurement.failed)}
 					</p>
 				{:else if !going && selfTest.finished && selfTest.recommendations.length > 0}
-					{@const changes = changing(selfTest.recommendations)}
-					{@const set = matching(selfTest.recommendations).filter(wasSet)}
-					{@const same = matching(selfTest.recommendations)}
-					{#if set.length > 0}
-						<p class="verdict" data-testid="self-test-set-by-sift">
-							{COPY.measure.setBySift(set.length)}
-						</p>
-						{#if changes.length > 0}
-							<p class="verdict apart" data-testid="self-test-not-set">
-								{COPY.measure.notSet(changes.length)}
-							</p>
-						{/if}
-					{/if}
-					{@render suggestions(changes, 'self-test-suggested')}
-					{#if changes.length > 0}
-						<LabelledRow help={COPY.measure.nothingYet}>
-							<Button
-								onclick={() => applyAll(selfTest?.recommendations ?? [])}
-								disabled={momentary(applying)}
-							>
-								{applying ? COPY.measure.applying : COPY.measure.apply(changes.length)}
+					{@render suggestions(yours, 'self-test-suggested')}
+					{#if yours.length > 0}
+						<LabelledRow help={COPY.measure.yours(yours.length)}>
+							<Button onclick={allAutomatic} disabled={momentary(applying)}>
+								{applying ? COPY.measure.applying : COPY.measure.apply(yours.length)}
 							</Button>
 						</LabelledRow>
-					{:else}
+					{:else if used.length > 0}
 						<p class="verdict" data-testid="self-test-agrees">
 							{COPY.measure.agrees}
 						</p>
 					{/if}
-					{#if changes.length > 0 && same.length > 0}
+					{#if unsure.length > 0}
+						<p class="verdict apart" data-testid="self-test-not-set">
+							{COPY.measure.unsure(unsure.length)}
+						</p>
+						{@render suggestions(unsure, 'self-test-unsure')}
+					{/if}
+					{#if yours.length > 0 && used.length > 0}
 						<p class="verdict quiet-line" data-testid="self-test-matched">
-							{COPY.measure.matched(same.length, same[0].label)}
+							{COPY.measure.matched(used.length)}
 						</p>
 					{/if}
 				{:else if !going && selfTest.finished}
@@ -513,7 +494,7 @@
 				{/if}
 
 				{#if selfTest.finished && !going}
-					<PerformanceMeasured {selfTest} same={matching(selfTest.recommendations)} />
+					<PerformanceMeasured {selfTest} same={used} />
 				{/if}
 
 				{#if selfTest.finished && (selfTest.measurement?.storages?.length ?? 0) > 0}

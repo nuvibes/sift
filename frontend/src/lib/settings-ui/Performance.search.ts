@@ -65,7 +65,7 @@ export const COPY = {
 	measure: {
 		name: 'Benchmarking the computer running Sift',
 		row: 'Benchmark the computer running Sift',
-		help: 'Measure how fast the computer running Sift is, so Sift can suggest how many tasks to run together.',
+		help: 'Measure how fast the computer running Sift is, so Automatic uses the numbers that suit it.',
 		lede: 'The benchmark finds how much Sift can do at the same time without falling behind, which Sift otherwise only estimates from your CPU. The benchmark encodes the same short clip one at a time, then several at the same time. Next, the benchmark times how fast the computer decodes video and seeks into a file, how fast your GPU generates previews, and each installed model. Last, the benchmark reads a few large files and opens photos on each drive and network share your library is on. Each step has a fixed part of the time and ends with an answer and how sure the answer is.',
 		/* How long, from the server's figure: this device's last run where it has one, else the limit. */
 		about: (seconds = 0, timed = false): string =>
@@ -106,35 +106,37 @@ export const COPY = {
 		again: 'Run the benchmark again',
 		unmeasured:
 			"Sift runs the benchmark when you add your first folder. Until the benchmark has run, Generate and Identify read files on a network share in a slower way. The quicker way needs the benchmark's results.",
-		/* Over the rows Sift's own run set; what it only suggested stands apart, with Apply. */
-		setBySift: (n: number) =>
-			`Sift ran this benchmark by itself and set ${n === 1 ? 'one number' : `${counted(n)} numbers`} from the results. To undo the change, open App History.`,
-		notSet: (n: number) => `Sift didn't set ${n === 1 ? 'this number' : 'these numbers'}.`,
+		/* Over the rows a run got only in part, which Automatic leaves out. */
+		unsure: (n: number) =>
+			`Sift isn't sure of ${n === 1 ? 'this number' : 'these numbers'}, so Automatic keeps ${n === 1 ? 'the one' : 'the ones'} it used before.`,
 		wholeToCome: (byItself: boolean) =>
 			`This is a first measure, taken so Sift could start importing your first folder's files. ${byItself ? "The full benchmark runs by itself once Sift has nothing else to do and nobody's using the computer running Sift. To run the full benchmark now, press Run the benchmark again." : "The full benchmark hasn't run yet. To run the full benchmark, press Run the benchmark again."}`,
 		/* The two presses on the toasts about that run: the row while it runs or after a
 		   failure, the row and its results once it set something. */
 		open: 'Open',
 		review: 'Review',
-		failed: (why: string) => `The benchmark didn't finish: ${why}. Your settings are unchanged.`,
+		failed: (why: string) =>
+			`The benchmark didn't finish: ${why}. Sift keeps the numbers it was using.`,
 		automatic: 'automatic',
-		applying: 'Applying\u2026',
-		apply: (n: number) => (n === 1 ? 'Apply this number' : `Apply these ${n} numbers`),
-		nothingYet:
-			'Nothing changes until you press Apply. You can change any of these numbers later under Concurrency.',
-		agrees: 'Your settings already match what the computer running Sift can do. Nothing to change.',
-		/* Beside the suggestions that change something: the rest, listed under the fold. */
-		matched: (n: number, only: string) =>
+		applying: 'Saving\u2026',
+		apply: (n: number) => (n === 1 ? 'Use the measured number' : `Use the ${n} measured numbers`),
+		yours: (n: number) =>
 			n === 1
-				? `${only} already matches what Sift measured.`
-				: `${counted(n)} settings already match what Sift measured.`,
+				? 'You set this number yourself, so Sift keeps it until you choose Automatic.'
+				: 'You set these numbers yourself, so Sift keeps them until you choose Automatic.',
+		agrees: 'Sift already uses the numbers the benchmark measured.',
+		/* Beside the numbers a person set: the rest, listed under the fold. */
+		matched: (n: number) =>
+			n === 1
+				? 'Sift already uses the other number the benchmark measured.'
+				: `Sift already uses the other ${counted(n)} numbers the benchmark measured.`,
 		/* The one reading taken while other programs were busy, in the server's own sentence; several
 		   are counted, each under the fold. */
 		disturbed: (warnings: string[]) =>
 			warnings.length === 1
 				? `${warnings[0]} That reading may be off.`
 				: `${counted(warnings.length)} readings may be off because other programs were busy. To see which, open What the benchmark measured.`,
-		matches: 'Already matching',
+		matches: 'Numbers Sift uses',
 		notEnough: 'The benchmark finished without enough results. Run the benchmark again.',
 		stands: (day: string) =>
 			`The last benchmark didn't get enough usable readings, so Sift kept the result from ${day}. For a new result, close other programs and run the benchmark again.`,
@@ -266,8 +268,12 @@ export const COPY = {
 		faces: 'Recognizing faces',
 		facesHelp:
 			'Choose how much of the computer running Sift face recognition uses, while Smart Search shares the tasks above.',
-		quietHours: 'You set quiet hours on Tasks, and they apply to every task set to run then.',
-		quietHoursLink: 'Choose quiet hours'
+		/* Over the numbers on Concurrency's page, each Automatic or Manual. */
+		ceilings:
+			'Automatic keeps each number at what suits the computer running Sift, and Manual keeps the number you choose.',
+		automatic: 'Automatic',
+		automaticNote: 'Uses the share the benchmark measured',
+		recognitionWhy: 'Choose Share to set this number yourself.'
 	},
 	/* The two tables whose only use is diagnosis, behind the same fold, with a Copy button: they
 	   are what somebody pastes into a bug report, not what anybody reads to decide anything. */
@@ -328,7 +334,7 @@ export const SEARCHABLE: Searchable[] = [
 	{
 		name: COPY.measure.matches,
 		section: 'performance',
-		keywords: 'benchmark suggestions already match same unchanged settings'
+		keywords: 'benchmark numbers measured already used automatic settings'
 	},
 	{
 		name: COPY.suggesting,
@@ -347,7 +353,7 @@ export const SEARCHABLE: Searchable[] = [
 		section: 'performance',
 		help: COPY.much.help,
 		keywords:
-			'concurrency how much at the same time tasks workers previews scans network share reads faces budget share threads gentler faster'
+			'concurrency how much at the same time tasks workers previews scans network share reads faces budget share threads gentler faster automatic manual ceiling limit'
 	},
 	{
 		name: COPY.much.atOnce,

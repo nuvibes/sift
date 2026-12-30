@@ -25,6 +25,12 @@
 		value: unknown;
 		onchange: (value: unknown) => void;
 		disabled?: boolean;
+		/** Only the control greyed, its words left as they are: the value is real, and Sift's. */
+		locked?: boolean;
+		/** A choice drawn ahead of the control, that decides whose value it is. */
+		beside?: Snippet;
+		/** A line under the help about the value. */
+		foot?: Snippet;
 		/** Why it is greyed, one sentence. */
 		why?: string;
 		/** Off for a row inside a table that carries one sentence of help above all of them. */
@@ -41,7 +47,10 @@
 		entry,
 		value,
 		onchange,
-		disabled = false,
+		disabled: inert = false,
+		locked = false,
+		beside,
+		foot,
 		why,
 		showHelp = true,
 		showDisclosure = true,
@@ -50,6 +59,7 @@
 	}: Props = $props();
 
 	const kind = $derived(controlFor(entry));
+	const disabled = $derived(inert || locked);
 	const options = $derived(
 		optionsFor(entry).map((one) => ({ ...one, tooltip: tooltip?.(one.value) }))
 	);
@@ -91,7 +101,18 @@
 
 <!-- The row's address is the setting's own key, so a link anywhere in the app can name the setting
      it is talking about rather than the section it is somewhere inside. -->
-<LabelledRow id={entry.key} {help} {helpId} {disclosure} inert={disabled} name={rowName}>
+<LabelledRow id={entry.key} {help} {helpId} {disclosure} {inert} {foot} name={rowName}>
+	{#if beside}
+		<div class="pair">
+			{@render beside()}
+			{@render explained()}
+		</div>
+	{:else}
+		{@render explained()}
+	{/if}
+</LabelledRow>
+
+{#snippet explained()}
 	{#if why}
 		<Hint onlyWhy heading={entry.label ?? entry.key} sentence={why} stretch={kind === 'slider'}>
 			{@render control()}
@@ -99,7 +120,7 @@
 	{:else}
 		{@render control()}
 	{/if}
-</LabelledRow>
+{/snippet}
 
 {#snippet control()}
 	{#if kind === 'menu'}
@@ -201,6 +222,17 @@
 	.chooser {
 		display: flex;
 		justify-content: var(--row-pack, flex-end);
+		min-inline-size: 0;
+		max-inline-size: 100%;
+	}
+
+	/* The choice, then the value it decides, ending where every control does. */
+	.pair {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: var(--row-pack, flex-end);
+		gap: var(--space-2);
 		min-inline-size: 0;
 		max-inline-size: 100%;
 	}

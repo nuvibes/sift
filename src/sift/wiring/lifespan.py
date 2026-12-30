@@ -20,7 +20,7 @@ import sift
 from sift import client
 
 # `log_settings` declares two log settings at import, applied once there is a database.
-from sift.kernel import changes, landing, lanes, listener, log_settings, media, wiring
+from sift.kernel import changes, landing, lanes, listener, log_settings, measured, media, wiring
 from sift.kernel.changes import ChangeBus
 from sift.kernel.config import (
     RETIRED_VARIABLES,
@@ -74,7 +74,13 @@ from sift.wiring.diagnostics import open_the_lanes, start_diagnostics
 from sift.wiring.downloads import build_download_handlers, build_downloads
 from sift.wiring.file_actions import build_file_actions
 from sift.wiring.imports import build_imports
-from sift.wiring.machine import build_benchmark, build_machine, build_self_test, probe_again
+from sift.wiring.machine import (
+    build_benchmark,
+    build_machine,
+    build_self_test,
+    probe_again,
+    settle_automatic,
+)
 from sift.wiring.playback import build_playback
 from sift.wiring.preferences import build_preferences
 from sift.wiring.products import build_products
@@ -198,6 +204,7 @@ def _let_go_of_the_process_wide_parts() -> None:
     TOOL_PROXY.close()
     lanes.install(None)
     landing.install(None)
+    measured.install({})
     set_stage_sink(None)
 
 
@@ -288,6 +295,7 @@ async def _build_features(
     build_file_actions(app, settings, store, queue, hub, workbench_store)
     await build_merges(app, store, queue)
     build_self_test(app, settings, hardware, store, hub)
+    await settle_automatic(app, hardware, store, hub)
     understanding = build_understanding(app, settings, hardware, store, hub, workbench_store, queue)
     build_benchmark(app, store, queue, hub, understanding.workbench)
     # A rename's and a move's receipts are taken back through the organizer built above.

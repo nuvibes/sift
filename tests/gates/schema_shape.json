@@ -27,7 +27,7 @@
     "messages": 2,
     "ml_tuned": 1,
     "move_rules": 2,
-    "performance": 4,
+    "performance": 5,
     "photo_set_undo": 5,
     "placeless": 1,
     "produced_files": 1,
@@ -463,6 +463,14 @@
       "constraints": [
         "primary key ( profile , storage )"
       ],
+      "options": ""
+    },
+    "benchmark_numbers_settled": {
+      "columns": {
+        "id": "integer primary key check ( id = 1 )",
+        "settled_at": "integer not null"
+      },
+      "constraints": [],
       "options": ""
     },
     "browse_grants": {

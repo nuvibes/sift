@@ -145,7 +145,8 @@ describe('Performance', () => {
 					current: 4,
 					suggested: 8,
 					reason: 'Measured here.',
-					changes_anything: true
+					differs: true,
+					sure: true
 				}
 			]
 		};
@@ -156,7 +157,7 @@ describe('Performance', () => {
 				'Use less while you work',
 				'Usage in eco mode',
 				'Run the benchmark again',
-				'Apply this number',
+				'Use the measured number',
 				'Copy these details',
 				'Run the test',
 				'Suggest the models',

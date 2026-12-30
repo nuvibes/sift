@@ -720,14 +720,16 @@ async def test_the_first_benchmark_reads_the_application_only_when_it_runs(
             self.enqueued.append((job_type, payload, kwargs))
             return "job-1"
 
-    class _Workbench:
-        def register_reverser(self, _reverser: object) -> None:
-            return None
+    undo: list[Any] = []
 
     queue = _Queue()
     store = cast(Any, SimpleNamespace(library=SimpleNamespace(roots=roots)))
     machine.build_benchmark(
-        app, store, cast(Any, queue), cast(Any, object()), cast(Any, _Workbench())
+        app,
+        store,
+        cast(Any, queue),
+        cast(Any, object()),
+        cast(Any, SimpleNamespace(register_reverser=undo.append)),
     )
 
     first_folder = wiring.part_of_app(app, wiring.ON_FOLDER_ADDED)
@@ -757,15 +759,18 @@ async def test_the_first_benchmark_reads_the_application_only_when_it_runs(
 
     monkeypatch.setattr(performance, "run_benchmark", run_benchmark)
     await worker_pool._HANDLERS[performance.BENCHMARK](cast(Any, object()))
+    with pytest.raises(RuntimeError, match="hardware"):
+        await handed["in_force"]()
+    [receipts] = undo
     told: list[set[str]] = []
-    await handed["notify"]({"pool.size"})
+    await receipts._notify({"pool.size"})
     assert told == [], "told before there was anybody to tell"
 
     async def react(changed: set[str]) -> None:
         told.append(changed)
 
     wiring.provide(app, wiring.ON_SETTINGS_CHANGED, react)
-    await handed["notify"]({"pool.size"})
+    await receipts._notify({"pool.size"})
     assert told == [{"pool.size"}]
 
 

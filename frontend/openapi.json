@@ -23653,15 +23653,15 @@
         "type": "object"
       },
       "RecommendationView": {
-        "description": "One setting, and what the measurement says it should be. Applied by an admin, never here.",
+        "description": "One setting, and what the measurement says it should be, which Automatic uses by itself.",
         "properties": {
-          "changes_anything": {
-            "title": "Changes Anything",
-            "type": "boolean"
-          },
           "current": {
             "title": "Current",
             "type": "integer"
+          },
+          "differs": {
+            "title": "Differs",
+            "type": "boolean"
           },
           "key": {
             "title": "Key",
@@ -23678,6 +23678,11 @@
           "suggested": {
             "title": "Suggested",
             "type": "integer"
+          },
+          "sure": {
+            "default": true,
+            "title": "Sure",
+            "type": "boolean"
           }
         },
         "required": [
@@ -23686,7 +23691,8 @@
           "current",
           "suggested",
           "reason",
-          "changes_anything"
+          "differs",
+          "sure"
         ],
         "title": "RecommendationView",
         "type": "object"
@@ -55961,7 +55967,7 @@
         ]
       },
       "post": {
-        "description": "Queue a run that suggests. Answers straight away; the result is read back below.\n\nA second request while one is coming is not an error and queues nothing: two runs together\nwould measure each other.",
+        "description": "Queue a run. Answers straight away; the result is read back below.\n\nA second request while one is coming is not an error and queues nothing: two runs together\nwould measure each other.",
         "operationId": "start_api_performance_self_test_post",
         "responses": {
           "202": {

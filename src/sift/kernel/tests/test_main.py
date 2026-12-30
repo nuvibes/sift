@@ -387,14 +387,14 @@ def test_a_recommendation_is_compared_against_the_setting_as_it_is_now(
     )
 
     before = signed_in.get("/api/performance/self-test").json()["recommendations"][0]
-    assert before["changes_anything"] is True
+    assert before["differs"] is False
 
     response = signed_in.put("/api/settings", json={"values": {"performance.generation_limit": 4}})
     assert response.status_code in (200, 204), response.text
     after = signed_in.get("/api/performance/self-test").json()["recommendations"][0]
 
     assert after["current"] == 4
-    assert after["changes_anything"] is False
+    assert after["differs"] is False
 
 
 # --- everything that is not the API, answered by the one catch-all route

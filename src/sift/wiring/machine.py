@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from sift.kernel import sampling, wiring
 from sift.kernel.config import Settings
 from sift.kernel.content.mounts import storage_of
 from sift.kernel.db import check_sqlite_capabilities
+from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.hardware import HardwareReport, probe, reprobe
 from sift.kernel.jobs import JobContext, JobQueue, JobSwitchedOff, register_handler
 from sift.kernel.jobs.families import Family
@@ -44,6 +46,7 @@ from sift.slices.watermarks import settings as mark_settings
 from sift.slices.watermarks import weights as mark_weights
 from sift.slices.watermarks.reader import FEATURE as MARK_FEATURE
 from sift.wiring.built import Storage
+from sift.wiring.in_force import NumbersInForce
 
 log = get_logger(__name__)
 
@@ -98,6 +101,7 @@ def build_self_test(
         threads = wiring.part_of_app(app, wiring.THREADS)
         return wiring.part_of_app(app, wiring.WATCHDOG).held_count, threads.full_count
 
+    rates = performance.RatesStore(store.database)
     runner = performance.SelfTestRunner(
         settings=settings,
         hardware=hardware,
@@ -105,7 +109,7 @@ def build_self_test(
         worst_wait=lambda: wiring.part_of_app(app, wiring.THREADS).worst_wait_seconds,
         current=partial(performance.current_settings, hub),
         storages=partial(performance.storages_to_measure, store.library),
-        rates=performance.RatesStore(store.database),
+        rates=rates,
         ask=ask,
         preview=preview_args,
         passes=partial(model_passes, settings, hardware, hub),
@@ -116,6 +120,34 @@ def build_self_test(
     )
     provide(app, performance.SELF_TEST_RUNNER, runner)
     provide(app, performance.selftest.SELF_TEST, runner.state)
+
+
+async def settle_automatic(
+    app: FastAPI, hardware: HardwareReport, store: Storage, hub: settings_hub.SettingsService
+) -> None:
+    """Before the workers are sized: what an earlier version's benchmark wrote, back on Automatic,
+    and what was measured behind it. A damaged library opens read-only, so nothing is settled."""
+    runner = wiring.part_of_app(app, performance.SELF_TEST_RUNNER)
+    rates = performance.RatesStore(store.database)
+    if not store.database.damage.writing_stopped:
+        with contextlib.suppress(LibraryDamaged):
+            await performance.settle_stored_numbers(
+                store.database,
+                rates,
+                runner,
+                current=partial(performance.current_settings, hub),
+                save=hub.apply_as_sift,
+            )
+    await runner.use_measured()
+    hub.says_automatic_with(_in_force(hardware, hub, runner).automatic)
+
+
+def _in_force(
+    hardware: HardwareReport,
+    hub: settings_hub.SettingsService,
+    runner: performance.SelfTestRunner,
+) -> NumbersInForce:
+    return NumbersInForce(hardware=hardware, get_app=hub.get_app, rates=runner.rates)
 
 
 async def model_passes(
@@ -196,7 +228,7 @@ async def model_passes(
 
 
 async def _notify(app: FastAPI, changed: set[str]) -> None:
-    """Tell the reactions which settings an automatic run moved. Looked up at set time: the
+    """Tell the reactions which settings an Undo put back. Looked up at press time: the
     reactions are assembled after the workers start."""
     react = wiring.part_of_app_or_none(app, wiring.ON_SETTINGS_CHANGED)
     if react is not None:
@@ -243,6 +275,10 @@ def build_benchmark(
     provide(app, performance.FIRST_BENCHMARK, first)
     notify = partial(_notify, app)
     storage = partial(_storage_of_root, store)
+
+    async def in_force() -> Mapping[str, int]:
+        return await _in_force(wiring.part_of_app(app, wiring.HARDWARE), hub, runner)()
+
     watch = performance.StorageWatch(runner=runner, queue=queue, first=first)
     register_handler(
         performance.BENCHMARK,
@@ -250,9 +286,8 @@ def build_benchmark(
             _run_benchmark,
             runner=runner,
             first=first,
-            saves=hub,
             current=partial(performance.current_settings, hub),
-            notify=notify,
+            in_force=in_force,
             storage_of=storage,
             storages=watch,
         ),

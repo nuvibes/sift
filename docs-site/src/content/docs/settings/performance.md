@@ -14,9 +14,9 @@ Use Performance to benchmark the computer running Sift, download GPU support and
 The pane draws these groups, in this order:
 
 - **Is Sift keeping up?**: whether Sift has stopped responding since it started, with the readings behind the answer. **For a bug report** holds the tables to copy into a report.
-- **Background work**: the **Concurrency** row. Its **Edit** sets how many tasks, previews and folder scans run at the same time. It also sets how much of the computer face recognition may use.
-- **Benchmarking the computer running Sift**: **Benchmark the computer running Sift** measures what it can do. Under it are the numbers it suggests changing, with a press that applies them. One line counts the settings that already match, and one counts the readings taken while other programs were busy.
-- **What the benchmark measured**: what each step found, the settings that already match and the readings that may be off, folded until you open it.
+- **Background work**: the **Concurrency** row. Its **Edit** sets how many tasks, previews and folder scans run at the same time. It also sets how much of the computer face recognition may use. On **Automatic**, each number is grayed and shows what Sift uses now, which is what the benchmark measured. Choose **Manual** to set the number yourself, and the benchmark never changes it.
+- **Benchmarking the computer running Sift**: **Benchmark the computer running Sift** measures what it can do. Every number on **Automatic** uses the result as soon as the benchmark finishes. Under it are the numbers you set yourself that differ from the measured ones, with **Use the measured number**, which sets them to **Automatic**. One line counts the measured numbers Sift already uses, and one counts the readings taken while other programs were busy.
+- **What the benchmark measured**: what each step found, the measured numbers Sift uses and the readings that may be off, folded until you open it.
 - **Your drives and shares**: one row for each drive and network share your library is on. Each row shows its top speed and how many library folders are on it. **Details** shows each step of the reading.
 - <a id="performance.smb-signing"></a>**Signing on network shares**: whether Windows asks every NAS or computer it opens files from to sign what it sends. **Turn signing off** is at the end of its row. Signing proves that nobody on the network changed your files on their way. It's only in the Sift app on the computer running Sift, for an admin, when a library folder is on a network share. In any other window, you see where to set it. See [Turn signing off for a while](/settings/performance#turn-signing-off-for-a-while).
 - **The PC running Sift**: its CPU, memory and GPU. Its threads, driver, video encoders and what face recognition, Smart Search and converting video run on are under **More about this**. **Copy these details** copies them.
@@ -47,7 +47,7 @@ While signing is off, you get a reminder each time the window opens, and once a 
 
 Run more background tasks together to finish sooner, or fewer to keep the computer running Sift quick.
 
-Automatic chooses from your CPU, which is usually right. A change takes effect within seconds, with no restart.
+Automatic is the number the benchmark measured, or an estimate from your CPU until the benchmark has run. A change takes effect within seconds, with no restart.
 
 - **Path**: [Settings > Performance > Tasks at the same time](/settings/performance#performance.worker_count)
 - **Default**: Automatic
@@ -60,7 +60,7 @@ Automatic chooses from your CPU, which is usually right. A change takes effect w
 
 Limit how many hover previews and scrubber strips are generated at the same time.
 
-Previews use the most CPU. Automatic is half the tasks above, so previews never take every task.
+Previews use the most CPU. Automatic is the number the benchmark measured, or half the tasks above until the benchmark has run.
 
 - **Path**: [Settings > Performance > Previews at the same time](/settings/performance#performance.generation_limit)
 - **Default**: Automatic
@@ -163,11 +163,11 @@ When recognition runs is set under Tasks.
 
 Choose the share recognition may use, because using all of the computer running Sift slows other programs.
 
-In eco mode, recognition gets this share of the smaller amount Sift uses then. You set that amount in [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share).
+Automatic is the share the benchmark measured, or half until the benchmark has run. In eco mode, recognition gets this share of the smaller amount Sift uses then. You set that amount in [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share).
 
 - **Path**: [Settings > Performance > Share of the PC running Sift to use](/settings/performance#faces.core_share)
-- **Default**: 50 %
-- **Range**: 10 to 100 %
+- **Default**: Automatic
+- **Range**: Automatic to 100 %
 - **Who sets it**: an admin, for everyone on this Sift
 
 <a id="faces.thread_count"></a>

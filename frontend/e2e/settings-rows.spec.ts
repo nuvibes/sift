@@ -225,6 +225,39 @@ for (const width of [2286, 420]) {
 	});
 }
 
+for (const width of [2286, 420]) {
+	test(`a ceiling is Automatic, then Manual, inside its column at ${width}`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 1000 });
+		const body = await open(page, 'performance');
+		await body.locator('[id="performance.concurrency"] .control button').click();
+		const row = page.locator('[id="performance.worker_count"]');
+		const number = row.locator('.control input');
+		await expect(number).toBeDisabled();
+		const inUse = await number.inputValue();
+		expect(Number(inUse)).toBeGreaterThan(0);
+		const inside = async () => {
+			await stillFor(row, 400);
+			return row.evaluate((one) => {
+				const room = one.querySelector('.control')!.getBoundingClientRect();
+				const parts = [...one.querySelectorAll('.control :is(input, .ui-select)')];
+				return parts.every((part) => {
+					const box = part.getBoundingClientRect();
+					return box.width > 0 && box.left >= room.left - 1 && box.right <= room.right + 1;
+				});
+			});
+		};
+		expect(await inside()).toBe(true);
+		await row.locator('.ui-select').click();
+		await page.getByRole('option', { name: 'Manual' }).click();
+		await expect(number).toBeEnabled();
+		await expect(number).toHaveValue(inUse);
+		expect(await inside()).toBe(true);
+		await row.locator('.ui-select').click();
+		await page.getByRole('option', { name: 'Automatic' }).click();
+		await expect(number).toBeDisabled();
+	});
+}
+
 test('a slider with no help stands level with its name', async ({ page }) => {
 	const body = await open(page, 'performance');
 	await body.locator('[id="performance.concurrency"] .control button').click();

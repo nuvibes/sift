@@ -7250,7 +7250,7 @@ export interface paths {
         put?: never;
         /**
          * Start
-         * @description Queue a run that suggests. Answers straight away; the result is read back below.
+         * @description Queue a run. Answers straight away; the result is read back below.
          *
          *     A second request while one is coming is not an error and queues nothing: two runs together
          *     would measure each other.
@@ -22772,13 +22772,13 @@ export interface components {
         };
         /**
          * RecommendationView
-         * @description One setting, and what the measurement says it should be. Applied by an admin, never here.
+         * @description One setting, and what the measurement says it should be, which Automatic uses by itself.
          */
         RecommendationView: {
-            /** Changes Anything */
-            changes_anything: boolean;
             /** Current */
             current: number;
+            /** Differs */
+            differs: boolean;
             /** Key */
             key: string;
             /** Label */
@@ -22787,6 +22787,11 @@ export interface components {
             reason: string;
             /** Suggested */
             suggested: number;
+            /**
+             * Sure
+             * @default true
+             */
+            sure: boolean;
         };
         /**
          * RecordFound

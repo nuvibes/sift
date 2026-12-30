@@ -199,7 +199,7 @@ def test_the_share_s_reason_says_why_it_is_past_the_quickest() -> None:
     unsure = replace(SHARE, why=choosing.TOO_CLOSE, sure=False)
     found = selftest.recommend_share_reads((unsure,), current={selftest.SHARE_READS_KEY: 4})
     assert found is not None and "couldn't tell for sure" in found.reason
-    assert not found.changes_anything, "4 is the number it uses"
+    assert not found.differs, "4 is the number it uses"
 
 
 def test_the_screen_is_sent_the_quickest_and_the_limit_apart() -> None:

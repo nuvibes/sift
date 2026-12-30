@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import pytest
 
+from sift.kernel import measured
 from sift.kernel.jobs.quiet_hours import WHEN_QUIET, WHEN_WORK
 from sift.kernel.jobs.schedules import registered_schedules, when_key
 from sift.kernel.sampling import face_frames
@@ -271,6 +272,20 @@ def test_an_unset_share_falls_back_to_half_rather_than_to_everything() -> None:
     """The safe direction. A library that stays usable while it scans is worth more than a sweep
     that finishes sooner and makes everything else unusable while it does."""
     assert face_settings.scans_at_once(budget="share", core_share=0, threads=0, workers=8) == 4
+
+
+def test_automatic_uses_the_share_the_benchmark_measured_and_a_set_share_wins() -> None:
+    measured.install({face_settings.CORE_SHARE_KEY: 25})
+    try:
+        for unset in (0, -5):
+            assert face_settings.resolve_core_share(unset) == 25
+        assert face_settings.scans_at_once(budget="share", core_share=0, threads=0, workers=8) == 2
+        assert (
+            face_settings.scans_at_once(budget="threads", core_share=0, threads=0, workers=8) == 2
+        )
+        assert face_settings.resolve_core_share(52) == 52
+    finally:
+        measured.install({})
 
 
 # --- only overnight ------------------------------------------------------------------------

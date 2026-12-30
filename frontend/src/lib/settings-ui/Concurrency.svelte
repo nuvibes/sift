@@ -2,12 +2,15 @@
 	/* Performance's settings: Concurrency (one row, its numbers a page behind Edit), and the
 	 * step back's two causes with its share, which lower those numbers. */
 	import { onMount } from 'svelte';
-	import { Button, LabelledRow, SettingLink } from '$lib/components/common';
+	import { Button, LabelledRow } from '$lib/components/common';
+	import CeilingRow from './CeilingRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
+	import { AUTOMATIC } from './ceiling';
 	import { drilldown } from './drilldown.svelte';
 	import { SettingsPanel } from './panel.svelte';
 	import { explainAbsentRows, hiddenBy } from '$lib/settings-ui/settings-anchor.svelte';
+	import type { SettingEntry } from '$lib/settings-ui/settings';
 	import { COPY, CONCURRENCY_ANCHOR } from './Performance.search';
 
 	/* How much Sift does at the same time, the four numbers on Concurrency's page. */
@@ -26,50 +29,58 @@
 	const panel = new SettingsPanel();
 	onMount(() => void panel.load());
 
-	/* A row drawn only while another setting holds one value: two of the answers under
-	   recognition's budget have exactly one row that belongs to them. */
-	interface Field {
-		key: string;
-		when?: { key: string; is: string };
-	}
+	/* RECOGNITION IS ONE CHOICE OF THREE. Share and Fixed number are the stored answers, and
+	 * Automatic is a Share of 0 (as a Fixed number of 0 is: the server takes the share for it). */
 	const BUDGET = 'faces.machine_budget';
-	const FACES_FIELDS: Field[] = [
-		{ key: BUDGET },
-		{ key: 'faces.core_share', when: { key: BUDGET, is: 'share' } },
-		{ key: 'faces.thread_count', when: { key: BUDGET, is: 'threads' } }
-	];
-	/* In quiet-hours mode the range is the one on Tasks, so the page points there. */
-	const NIGHTLY = { key: BUDGET, is: 'nightly' };
+	const SHARE = 'faces.core_share';
+	const FIXED = 'faces.thread_count';
+	const FACES_KEYS = [BUDGET, SHARE, FIXED];
+	type Mode = 'automatic' | 'share' | 'threads';
+	const NUMBER_OF = { automatic: SHARE, share: SHARE, threads: FIXED } as const;
 
-	/** Whether a row drawn under a condition applies now. */
-	function holds(when: { key: string; is: string } | undefined): boolean {
-		if (!when) return true;
-		return String(panel.value(when.key) ?? '') === when.is;
+	const mode = $derived.by((): Mode => {
+		if (panel.value(BUDGET) === 'threads' && panel.value(FIXED) !== AUTOMATIC) return 'threads';
+		return panel.value(SHARE) === AUTOMATIC ? 'automatic' : 'share';
+	});
+	/* The stored answers with Automatic ahead of them. */
+	const choice = $derived.by((): SettingEntry | undefined => {
+		const entry = panel.entry(BUDGET);
+		return (
+			entry && {
+				...entry,
+				choices: ['automatic', ...(entry.choices ?? [])],
+				choice_labels: [COPY.much.automatic, ...(entry.choice_labels ?? [])],
+				choice_notes: [COPY.much.automaticNote, ...(entry.choice_notes ?? [])]
+			}
+		);
+	});
+	const number = $derived(panel.entry(NUMBER_OF[mode]));
+
+	/** A new answer, starting from the number Automatic uses. */
+	function choose(next: Mode): void {
+		const key = NUMBER_OF[next];
+		const from = next === 'automatic' ? AUTOMATIC : (panel.entry(key)?.automatic?.number ?? 1);
+		void panel.saveAll({ [BUDGET]: next === 'threads' ? 'threads' : 'share', [key]: from });
 	}
 
 	function open(): void {
 		drilldown.open(COPY.much.name, page, COPY.much.edit);
 	}
-	$effect(() => drilldown.own([...AT_ONCE_KEYS, ...FACES_FIELDS.map((one) => one.key)], open));
-	/* A budget row the answer above it leaves out: that answer is rung in its place, with why. */
+	$effect(() => drilldown.own([...AT_ONCE_KEYS, ...FACES_KEYS], open));
+	/* The number the answer above it leaves out: that answer is rung in its place, with why. */
 	$effect(() =>
 		explainAbsentRows((key) => {
-			const field = FACES_FIELDS.find((one) => one.key === key);
-			if (!field?.when || holds(field.when)) return null;
-			const because = hiddenBy(
-				panel.entry(key),
-				panel.entry(field.when.key),
-				panel.value(field.when.key)
-			);
-			return because ? { because, near: field.when.key } : null;
+			if ((key !== SHARE && key !== FIXED) || key === NUMBER_OF[mode]) return null;
+			const because = hiddenBy(panel.entry(key), choice, mode);
+			return because ? { because, near: BUDGET } : null;
 		})
 	);
 </script>
 
 {#snippet page()}
-	<SettingGroup heading={COPY.much.atOnce}>
+	<SettingGroup heading={COPY.much.atOnce} help={COPY.much.ceilings}>
 		{#each panel.pick(...AT_ONCE_KEYS) as entry (entry.key)}
-			<SettingRow
+			<CeilingRow
 				{entry}
 				value={panel.value(entry.key)}
 				onchange={(next) => panel.save(entry.key, next)}
@@ -77,26 +88,17 @@
 		{/each}
 	</SettingGroup>
 	<SettingGroup heading={COPY.much.faces} help={COPY.much.facesHelp}>
-		{#each FACES_FIELDS as field (field.key)}
-			{@const entry = holds(field.when) ? panel.entry(field.key) : undefined}
-			{#if entry}
-				<!-- The group's paragraph stands for a column of numbers; a CHOICE keeps its own
-				     sentence, because the paragraph cannot say what each answer means. -->
-				<SettingRow
-					{entry}
-					value={panel.value(entry.key)}
-					showHelp={(entry.choices?.length ?? 0) > 0}
-					onchange={(next) => panel.save(field.key, next)}
-				/>
-			{/if}
-		{/each}
-		{#if holds(NIGHTLY)}
-			<p class="note-line" data-testid="quiet-hours-link">
-				{COPY.much.quietHours}
-				<SettingLink section="schedule" setting="tasks.quiet-hours">
-					{COPY.much.quietHoursLink}
-				</SettingLink>
-			</p>
+		{#if choice}
+			<SettingRow entry={choice} value={mode} onchange={(next) => choose(next as Mode)} />
+		{/if}
+		{#if number}
+			<CeilingRow
+				entry={number}
+				value={panel.value(number.key)}
+				automatic={mode === 'automatic'}
+				why={COPY.much.recognitionWhy}
+				onchange={(next) => panel.save(number.key, next)}
+			/>
 		{/if}
 	</SettingGroup>
 {/snippet}
@@ -119,12 +121,3 @@
 		{/each}
 	</SettingGroup>
 {/if}
-
-<style>
-	/* The pointer at quiet hours, a paragraph in the pane's measure. */
-	.note-line {
-		margin: var(--space-2) 0 0;
-		color: var(--sift-ink-3);
-		font: var(--text-body-sm);
-	}
-</style>

@@ -100,9 +100,6 @@ class Holds:
     async def whole_due(self) -> bool:
         return True
 
-    async def first_values(self) -> dict[str, int]:
-        return {}
-
     async def lasted(self, kind: str) -> float | None:
         return self.lengths.get(kind)
 
@@ -153,9 +150,8 @@ async def test_work_a_benchmark_holds_back_is_paused_says_so_and_its_wait_is_not
             context,
             runner=cast(Any, holds),
             first=first,
-            saves=cast(Any, nothing),
             current=none_current,
-            notify=nothing,
+            in_force=none_current,
             storage_of=nothing,
         )
 
@@ -284,9 +280,8 @@ async def test_a_canceled_run_stops_measuring_ends_its_tools_and_keeps_the_last_
             context,
             runner=runner,
             first=FirstBenchmark(),
-            saves=cast(Any, nothing),
             current=none_current,
-            notify=nothing,
+            in_force=none_current,
             storage_of=nothing,
         )
 
@@ -447,16 +442,12 @@ async def test_a_first_folder_s_files_wait_for_the_whole_run_and_nothing_runs_af
         return SHARE
 
     async def measure(context: JobContext) -> None:
-        async def nothing(_changed: set[str]) -> None:
-            return None
-
         await run_benchmark(
             context,
             runner=runner,
             first=first,
-            saves=hub,
             current=lambda: current_settings(hub),
-            notify=nothing,
+            in_force=lambda: current_settings(hub),
             storage_of=storage,
         )
 
@@ -525,9 +516,8 @@ async def test_a_press_waits_for_one_look_not_for_the_full_run_sift_started(
             context,
             runner=cast(Any, holds),
             first=first,
-            saves=cast(Any, nothing),
             current=none_current,
-            notify=nothing,
+            in_force=none_current,
             storage_of=nothing,
         )
 
@@ -640,9 +630,8 @@ async def test_a_whole_run_keeps_its_clocked_stages_within_budget_however_long_t
             context,
             runner=runner,
             first=FirstBenchmark(),
-            saves=cast(Any, nothing),
             current=none_current,
-            notify=nothing,
+            in_force=none_current,
             storage_of=nothing,
         )
 

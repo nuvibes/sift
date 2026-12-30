@@ -4,6 +4,14 @@ import { ApiError, api } from '$lib/api/client';
 import { settingChanges } from '$lib/library/changes.svelte';
 import { session } from '$lib/shell/session.svelte';
 
+export interface AutomaticNumber {
+	number: number;
+	/** The largest of several, where each network share has its own. */
+	highest?: number | null;
+	/** Whether the benchmark measured it, rather than Sift estimating it. */
+	measured?: boolean;
+}
+
 export interface SettingEntry {
 	key: string;
 	value: unknown;
@@ -24,6 +32,8 @@ export interface SettingEntry {
 	unit?: string;
 	/** What zero is called, where zero means "work it out yourself" rather than none. */
 	automatic_label?: string;
+	/** What Automatic stands for now, beside a number a person may cap instead. */
+	automatic?: AutomaticNumber;
 	scope?: string;
 }
 

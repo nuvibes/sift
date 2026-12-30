@@ -114,6 +114,7 @@ from sift.slices.faces.settings import (
     MODEL_KEY,
     PEOPLE_FROM_FILES_KEY,
     THREAD_COUNT_KEY,
+    resolve_core_share,
     scans_at_once,
 )
 from sift.slices.faces.store import PRODUCT, Store
@@ -236,6 +237,7 @@ __all__ = [
     "register_handlers",
     "register_refusing",
     "register_subscription_handlers",
+    "resolve_core_share",
     "router",
     "scan_file",
     "scans_at_once",

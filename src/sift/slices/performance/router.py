@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Three endpoints: start the self-test, read what it found, and describe the machine.
 
-Admin-only. It works the machine hard for about a minute and it hands back recommendations for
-instance-wide settings; neither is a guest's business, and hiding the panel in the client is a
+Admin-only. It works the machine hard for minutes and it decides what instance-wide settings on
+Automatic use; neither is a guest's business, and hiding the panel in the client is a
 courtesy rather than the control.
 
 Starting is separate from reading because the test takes far longer than a request should: a start
 queues the benchmark job, which has the queue to itself. The last run is kept per hardware profile
 (`rates`), so a changed machine is offered nothing stale.
 
-Nothing here writes a setting. A recommendation names a setting and the value it should have;
-applying it goes through the ordinary settings route, with its validation and its History line.
+Nothing here writes a setting. A setting on Automatic uses what was measured the moment a run
+finishes; one a person set stays, and going back to Automatic is the ordinary settings route's.
 """
 
 from __future__ import annotations
@@ -140,9 +140,10 @@ def _view(
     job_id: str | None = None,
     unmeasured: tuple[selftest.StorageCurve, ...] = (),
     stood: int | None = None,
+    unsure: frozenset[str] = frozenset(),
 ) -> SelfTestView:
     """The run, built field by field so a field reaches the wire only when added here. `current`
-    is read now, so an applied recommendation stops being offered; `waiting` is a queued run.
+    is read now, so a setting put back on Automatic is no longer offered; `waiting` is a queued run.
     `unmeasured` are the storages with no number yet, each with why, in place of their curves."""
     measurement = state.measurement
     if measurement is not None and unmeasured:
@@ -177,12 +178,14 @@ def _view(
             RecommendationView(
                 key=one.key,
                 label=one.label,
-                current=current.get(one.key, one.current),
+                current=one.current,
                 suggested=one.suggested,
                 reason=one.reason,
-                changes_anything=current.get(one.key, one.current) != one.suggested,
+                differs=one.differs,
+                sure=one.key not in unsure,
             )
-            for one in state.recommendations
+            for each in state.recommendations
+            for one in (dataclasses.replace(each, current=current.get(each.key, each.current)),)
         ],
         card=card_view(card),
         models=model_views(models),
@@ -247,6 +250,7 @@ async def _read(request: Request) -> SelfTestView:
         whole=(await runner.whole_to_come(), await runner.whole_due()),
         unmeasured=_unmeasured(runner, on),
         stood=runner.stood,
+        unsure=runner.unsure,
     )
 
 
@@ -269,7 +273,7 @@ async def start(
     admin: Annotated[Viewer, Depends(require_admin)],
     _csrf: Annotated[None, Depends(csrf_protect)],
 ) -> SelfTestView:
-    """Queue a run that suggests. Answers straight away; the result is read back below.
+    """Queue a run. Answers straight away; the result is read back below.
 
     A second request while one is coming is not an error and queues nothing: two runs together
     would measure each other.

@@ -28,7 +28,7 @@ from sift.slices.performance.selftest import (
 log = get_logger(__name__)
 
 COMPONENT = "performance"
-VERSION = 4
+VERSION = 5
 
 _CREATE_MACHINE_RATES = """
 CREATE TABLE IF NOT EXISTS machine_rates (
@@ -70,6 +70,18 @@ _TO_VERSION_4 = (
     " SELECT profile, '', failed, folders, failed_at FROM benchmark_failed_v3",
     "DROP TABLE benchmark_failed_v3",
 )
+# Whether the numbers an earlier version's benchmark wrote into the settings were put back on
+# Automatic (`automatic.settle_stored_numbers`), which happens once: a person may later type the
+# very number that was measured.
+_CREATE_NUMBERS_SETTLED = """
+CREATE TABLE IF NOT EXISTS benchmark_numbers_settled (
+  id         INTEGER PRIMARY KEY CHECK (id = 1),
+  settled_at INTEGER NOT NULL
+)
+"""
+_SETTLED = "SELECT 1 FROM benchmark_numbers_settled WHERE id = 1"
+_SETTLE = "INSERT OR IGNORE INTO benchmark_numbers_settled (id, settled_at) VALUES (1, ?)"
+
 _LOAD_FAILED = """
 SELECT failed, folders, failed_at FROM benchmark_failed WHERE profile = ? AND storage = ?
 """
@@ -100,6 +112,8 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if 2 < on_disk < 4:
         for statement in _TO_VERSION_4:
             await connection.execute(statement)
+    if on_disk < 5:
+        await connection.execute(_CREATE_NUMBERS_SETTLED)
 
 
 def measurement_to_json(
@@ -113,6 +127,8 @@ def measurement_to_json(
     whole_stopped: bool = False,
     pending: Pending | None = None,
     told: Mapping[str, Told] | None = None,
+    numbers: Mapping[str, int] | None = None,
+    unsure: frozenset[str] | None = None,
 ) -> str:
     """A finished run's curves, the combined run's included, as `machine_rates.measurement`."""
     kept = asdict(measurement)
@@ -124,7 +140,25 @@ def measurement_to_json(
     kept["first_part"] = first_part
     kept["whole_stopped"] = whole_stopped
     kept["told"] = {storage: asdict(one) for storage, one in (told or {}).items()}
+    kept["numbers"] = dict(numbers or {})
+    kept["unsure"] = None if unsure is None else sorted(unsure)
     return json.dumps(kept)
+
+
+def numbers_from_json(text: str) -> dict[str, int]:
+    try:
+        raw = json.loads(text).get("numbers") or {}
+        return {str(key): int(number) for key, number in raw.items()}
+    except (ValueError, TypeError, AttributeError):
+        return {}
+
+
+def unsure_from_json(text: str) -> frozenset[str] | None:
+    try:
+        raw = json.loads(text).get("unsure")
+        return None if raw is None else frozenset(str(key) for key in raw)
+    except (ValueError, TypeError, AttributeError):
+        return None
 
 
 def flag_from_json(text: str, key: str) -> bool:
@@ -364,6 +398,10 @@ class MachineRates:
     """The parts of a whole run stopped part way, which the next one carries on from."""
     told: Mapping[str, Told] = field(default_factory=dict)
     """What was said of each storage no try has measured yet; its first number forgets it."""
+    numbers: Mapping[str, int] = field(default_factory=dict)
+    """What Automatic used before `measurement`, by setting: it stands where that run is unsure."""
+    unsure: frozenset[str] | None = None
+    """The settings `measurement` got only in part; None where an earlier version kept it."""
 
     def for_reading(self, storage: str | None) -> ReadRates | None:
         """The kernel's read rule's rates for `storage` (None: a local disk); None if never decoded."""
@@ -383,6 +421,13 @@ class MachineRates:
     def reads_at_once(self) -> dict[str, int]:
         """How many files each measured storage serves at the same time, for the lanes."""
         return {key: one.at_once for key, one in self.storages.items()}
+
+    def share_reads(self) -> tuple[int, ...]:
+        """How many files Sift reads together from each measured network share."""
+        curves = self.measurement.storages if self.measurement is not None else ()
+        return tuple(
+            used.at_once for curve in curves if curve.remote and (used := curve.used) is not None
+        )
 
     def local_limits(self) -> dict[str, int]:
         """The local drives that lose their pace with more readers (`StorageCurve.worse_wider`), each
@@ -483,6 +528,8 @@ class RatesStore:
         whole_stopped = text is not None and flag_from_json(text, "whole_stopped")
         pending = None if text is None else pending_from_json(text)
         told = {} if text is None else told_from_json(text)
+        numbers = {} if text is None else numbers_from_json(text)
+        unsure = None if text is None else unsure_from_json(text)
         if measurement is not None:
             # Judged again by today's rule, so the lanes and the screen read one number.
             storages.update(storage_rates(measurement))
@@ -501,6 +548,8 @@ class RatesStore:
             whole_stopped=whole_stopped,
             pending=pending,
             told=told,
+            numbers=numbers,
+            unsure=unsure,
         )
 
     async def save(self, rates: MachineRates) -> None:
@@ -533,11 +582,20 @@ class RatesStore:
                     whole_stopped=rates.whole_stopped,
                     pending=rates.pending,
                     told=rates.told,
+                    numbers=rates.numbers,
+                    unsure=rates.unsure,
                 ),
             ),
         )
         self._known.pop(rates.profile, None)
         await self.remember_failed(rates.profile, None)
+
+    async def numbers_settled(self) -> bool:
+        """Whether this library's stored numbers were settled (`automatic.settle_stored_numbers`)."""
+        return await self._db.fetch_one(_SETTLED) is not None
+
+    async def keep_numbers_settled(self) -> None:
+        await self._db.execute(_SETTLE, (now(),))
 
     async def failed_run(self, profile: str, storage: str = WHOLE_LIBRARY) -> FailedRun | None:
         """The lasting failure `storage`, or this profile's whole run, last ended in, or None."""

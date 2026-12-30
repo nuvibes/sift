@@ -7,8 +7,8 @@ tuned lives: the worker pool reconfigures itself from them (wired in `sift/wirin
 the library watcher reads the polling ones.
 
 It also owns the self-test: the one thing here that is not a preference. Sift sizes itself from the
-core count, which is a guess; the self-test works the machine and recommends numbers from what it
-actually did. It recommends and never writes: applying goes through the ordinary settings route.
+core count, which is a guess; the self-test works the machine, and what it measured is what a
+setting on Automatic uses. It never writes a setting: a number a person set is theirs.
 
 Importing the package registers the settings, the same as every other slice.
 """
@@ -16,6 +16,7 @@ Importing the package registers the settings, the same as every other slice.
 from __future__ import annotations
 
 from sift.slices.performance import selftest
+from sift.slices.performance.automatic import settle_stored_numbers
 from sift.slices.performance.benchmark import (
     BENCHMARK,
     BENCHMARK_NAME,
@@ -125,5 +126,6 @@ __all__ = [
     "run_benchmark",
     "scan_limit_is_fixed",
     "selftest",
+    "settle_stored_numbers",
     "storages_to_measure",
 ]

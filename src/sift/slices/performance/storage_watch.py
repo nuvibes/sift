@@ -16,34 +16,31 @@ reason, a folder added there, or the try that measured it (`runner.reasons_told`
 from __future__ import annotations
 
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Final, Protocol
+from typing import Any, Final
 
 from sift.kernel.jobs import JobContext, JobQueue
 from sift.kernel.log import get_logger
-from sift.kernel.vocabulary import VIA_BENCHMARK
 from sift.slices.performance import choosing, selftest
 from sift.slices.performance.benchmark import (
     BENCHMARK,
     GONE,
     HELD,
     ON,
-    RECEIPTS,
     STORAGE,
-    STORAGE_RECEIPT_DETAIL,
     WENT_WRONG,
     AutomaticRun,
-    Changed,
     Drain,
     FirstBenchmark,
+    InForce,
     State,
     drain,
-    receipt_title,
-    set_sentence,
+    moved_sentence,
     storage_id,
     storage_said,
     undrain,
+    what_moved,
 )
 from sift.slices.performance.runner import SelfTestRunner
 from sift.slices.performance.selftest import StorageCurve, StorageQuiet, StorageToMeasure
@@ -95,15 +92,9 @@ def why_said(curve: selftest.StorageCurve, *, again: bool) -> str:
     return f"{reason_of(curve)}. {TRIES_AGAIN if again else RUN_IT}"
 
 
-class _SavesAsSift(Protocol):
-    async def apply_as_sift(
-        self, updates: dict[str, Any], *, via: str, queue: str, title: str, detail: str
-    ) -> str | None: ...
-
-
 class OneStorage:
     """A run of one storage with the queue to itself: what is in flight pauses, the storage is
-    measured, its number is set with an Undo where it moves anything, and everything resumes. A
+    measured, what that moved behind Automatic is said, and everything resumes. A
     folder whose add queued it is read after it either way (`ThenScan`)."""
 
     def __init__(
@@ -125,15 +116,9 @@ class OneStorage:
         job_id = self._context.job.id
         self._first.now(AutomaticRun(job_id=job_id, state=state, said=said, **more))
 
-    async def run(
-        self,
-        storage: str,
-        *,
-        saves: _SavesAsSift,
-        current: Callable[[], Awaitable[dict[str, int]]],
-        notify: Callable[[set[str]], Awaitable[None]],
-    ) -> None:
+    async def run(self, storage: str, *, in_force: InForce) -> None:
         context, runner = self._context, self._runner
+        before = await in_force()
         said = storage_said(last=await runner.lasted(STORAGE))
         if not self._holds:
             self._told = await runner.reasons_told(storage)
@@ -164,7 +149,11 @@ class OneStorage:
             return
         await runner.keep_length(STORAGE, time.monotonic() - began)
         runner.unmeasured.pop(storage, None)
-        await self._apply(curve, drained, saves=saves, current=current, notify=notify)
+        changes = what_moved(before, await in_force())
+        said = moved_sentence(changes) if changes else STORAGE_KEPT
+        self._now("set" if changes else "agreed", said, changes=changes, holds=self._holds)
+        await context.set_progress(1.0)
+        await context.set_note(" ".join([said, *drained.said()]))
 
     async def _not_measured(
         self, storage: str, curve: selftest.StorageCurve, drained: Drain
@@ -180,42 +169,6 @@ class OneStorage:
                 await self._runner.keep_told(storage, reason)
         await self._context.set_note(" ".join([said, *drained.said()]))
         log.info("performance.benchmark.storage_not_measured", storage=storage, why=curve.why)
-
-    async def _apply(
-        self,
-        curve: selftest.StorageCurve,
-        drained: Drain,
-        *,
-        saves: _SavesAsSift,
-        current: Callable[[], Awaitable[dict[str, int]]],
-        notify: Callable[[set[str]], Awaitable[None]],
-    ) -> None:
-        """Set the share reads the new number suggests where Sift is sure of it, with an Undo."""
-        context = self._context
-        measured = self._runner.state.measurement
-        share = None
-        if measured is not None and (curve.why is None or curve.sure):
-            share = selftest.recommend_share_reads(measured.storages, current=await current())
-        if share is None or not share.changes_anything:
-            self._now("agreed", STORAGE_KEPT, holds=self._holds)
-            await context.set_note(" ".join([STORAGE_KEPT, *drained.said()]))
-            return
-        receipt = await saves.apply_as_sift(
-            {share.key: share.suggested},
-            via=VIA_BENCHMARK,
-            queue=RECEIPTS,
-            title=receipt_title([share]),
-            detail=STORAGE_RECEIPT_DETAIL,
-        )
-        await notify({share.key})
-        said = set_sentence([share])
-        moved = Changed(
-            key=share.key, label=share.label, before=share.current, after=share.suggested
-        )
-        self._now("set", said, changes=(moved,), receipt_id=receipt, holds=self._holds)
-        await context.set_progress(1.0)
-        await context.set_note(" ".join([said, *drained.said()]))
-        log.info("performance.benchmark.storage_set", key=share.key, value=share.suggested)
 
 
 def _others_only(storage: str) -> Callable[[], bool]:
@@ -316,13 +269,11 @@ class StorageWatch:
         context: JobContext,
         storage: str,
         *,
-        saves: _SavesAsSift,
-        current: Callable[[], Awaitable[dict[str, int]]],
-        notify: Callable[[set[str]], Awaitable[None]],
+        in_force: InForce,
     ) -> None:
         """The run of `storage` alone (`OneStorage`); a try that could not measure is `missed`."""
         one = OneStorage(context, self._runner, self._first, self.missed)
-        await one.run(storage, saves=saves, current=current, notify=notify)
+        await one.run(storage, in_force=in_force)
 
     def left_out(self) -> str | None:
         """What a whole run says of a storage it could not measure and nothing asks for again."""

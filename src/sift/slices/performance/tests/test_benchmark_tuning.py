@@ -59,13 +59,13 @@ async def test_the_short_run_tunes_only_the_new_models_and_says_what_it_could_no
     temp_db: Database, job_queue: JobQueue
 ) -> None:
     runner = Tunes()
-    first, _hub, told, go = await a_run(
+    first, _hub, go = await a_run(
         temp_db, job_queue, None, runner=runner, payload={TUNE: ["Faces"]}
     )
     await go()
     assert runner.tuned == [["Faces"]]
     assert await _note(job_queue) == (f"{benchmark.TUNED_NEW} Faces could not be sized on the GPU.")
-    assert first.run is None and told == [], "nothing is set and no toast is the short run's"
+    assert first.run is None, "nothing is set and no toast is the short run's"
 
 
 @pytest.mark.parametrize(

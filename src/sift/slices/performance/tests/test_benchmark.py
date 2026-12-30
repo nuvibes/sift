@@ -17,7 +17,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from sift.kernel import device_load
+from sift.kernel import device_load, measured
 from sift.kernel.access import Role
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
@@ -53,6 +53,7 @@ from sift.slices.performance.benchmark import (
     RECEIPTS,
     STORAGE,
     BenchmarkReceipts,
+    Changed,
     FirstBenchmark,
     FirstFolder,
     ThenScan,
@@ -62,6 +63,7 @@ from sift.slices.performance.benchmark import (
     run_benchmark,
     undrain,
 )
+from sift.slices.performance.measure_models import RECOGNITION_SHARE_KEY
 from sift.slices.performance.rates import MachineRates
 from sift.slices.performance.runner import SelfTestRunner
 from sift.slices.performance.selftest import (
@@ -364,7 +366,6 @@ class Measures:
         self.unsure: frozenset[str] = frozenset()
         self.stood: int | None = None
         self.to_come = False
-        self.left: dict[str, int] = {}
         self.parts: list[bool] = []
         self.unmeasured: dict[str, str] = {}
         self.told: set[str] = set()
@@ -374,9 +375,6 @@ class Measures:
 
     async def whole_to_come(self) -> bool:
         return self.to_come
-
-    async def first_values(self) -> dict[str, int]:
-        return self.left
 
     async def lasted(self, kind: str) -> float | None:
         return self.lengths.get(kind)
@@ -389,10 +387,18 @@ class Measures:
     ) -> list[Recommendation]:
         return selftest.recommend(measurement, current=current)
 
+    def use_measured(self) -> None:
+        """What was measured, behind Automatic, as the real runner puts it."""
+        if self.measurement is None or self.measurement.failed or self.stood is not None:
+            return
+        found = self.recommend(self.measurement, current={})
+        measured.install({one.key: one.suggested for one in found if one.key not in self.unsure})
+
     async def run(self, *, since: float | None = None) -> None:
         self.parts.append(False)  # every run is the whole one
         self.state.measurement = self.measurement
         self.is_measured = self.measurement is not None and self.measurement.failed is None
+        self.use_measured()
 
     async def storages(self) -> list[StorageToMeasure]:
         found = self.measurement.storages if self.measurement is not None else ()
@@ -406,8 +412,18 @@ class Measures:
 
     async def measure_storage(self, storage: str) -> StorageCurve | None:
         self.state.measurement = self.measurement
+        self.use_measured()
         found = self.measurement.storages if self.measurement is not None else ()
         return next((one for one in found if one.storage == storage), None)
+
+
+#: What Automatic uses here before anything is measured.
+ESTIMATED = 99
+
+
+def uses(stored: dict[str, int]) -> dict[str, int]:
+    """The numbers in force: what is stored, or behind Automatic what was measured."""
+    return {key: one or measured.number(key) or ESTIMATED for key, one in stored.items()}
 
 
 async def a_run(
@@ -417,7 +433,7 @@ async def a_run(
     runner: Measures | None = None,
     payload: dict[str, Any] | None = None,
     on: str = KNOWN_SHARE,
-) -> tuple[FirstBenchmark, SettingsService, list[set[str]], Any]:
+) -> tuple[FirstBenchmark, SettingsService, Any]:
     register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
     await job_queue.enqueue(
         BENCHMARK, payload or {"root_id": "root-1", "scan": True}, requested_by=None
@@ -425,11 +441,6 @@ async def a_run(
     claimed = await job_queue.claim("worker-one")
     assert claimed is not None
     hub = SettingsService(temp_db)
-    told: list[set[str]] = []
-
-    async def notify(changed: set[str]) -> None:
-        told.append(changed)
-
     first = FirstBenchmark()
     runner = runner or Measures(measurement)
 
@@ -445,14 +456,13 @@ async def a_run(
             JobContext(job=claimed, worker_id="worker-one", queue=job_queue),
             runner=runner,  # type: ignore[arg-type]
             first=first,
-            saves=hub,
             current=lambda: current_settings(hub),
-            notify=notify,
+            in_force=lambda: _in_force(hub),
             storage_of=storage_of,
             storages=StorageWatch(runner=runner, queue=job_queue, first=first),  # type: ignore[arg-type]
         )
 
-    return first, hub, told, go
+    return first, hub, go
 
 
 async def _receipts(temp_db: Database) -> list[dict[str, Any]]:
@@ -464,60 +474,100 @@ async def _receipts(temp_db: Database) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-async def test_the_automatic_run_sets_what_it_found_as_one_receipt_sift_took(
+async def _in_force(hub: SettingsService) -> dict[str, int]:
+    return uses(await _current(hub))
+
+
+async def _an_earlier_receipt(hub: SettingsService) -> tuple[Changed, ...]:
+    """The line an earlier version's benchmark left in History: the numbers it wrote."""
+    changes = tuple(
+        Changed(key=one.key, label=one.label, before=0, after=one.suggested)
+        for one in selftest.recommend(a_measurement(), current={})
+        if one.suggested
+    )
+    await hub.apply_as_sift(
+        {one.key: one.after for one in changes},
+        via=VIA_BENCHMARK,
+        queue=RECEIPTS,
+        title=benchmark.receipt_title(changes),
+        detail="Undo puts back the values each setting had before.",
+    )
+    return changes
+
+
+async def test_the_automatic_run_moves_what_automatic_uses_and_writes_no_setting(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
-    first, hub, told, go = await a_run(temp_db, job_queue, a_measurement())
+    first, hub, go = await a_run(temp_db, job_queue, a_measurement())
 
     await go()
 
-    expected = [
-        one for one in selftest.recommend(a_measurement(), current={}) if one.changes_anything
-    ]
-    for one in expected:
-        assert await hub.get_app(one.key) == one.suggested, one.key
-    assert told == [{one.key for one in expected}], "the reactions a press would ask for"
-    receipts = await _receipts(temp_db)
-    assert len(receipts) == 1, "one act, one line"
-    line = receipts[0]
-    assert (line["actor_kind"], line["actor_id"], line["verb"]) == ("sift", VIA_BENCHMARK, "edited")
-    assert line["title"].startswith("Sift set how many tasks run at the same time to ")
-    assert "(automatic before)" in line["title"]
-    assert line["title"].endswith("from the benchmark")
+    advice = selftest.recommend(a_measurement(), current={})
+    expected = {one.key: one.suggested for one in advice if one.suggested}
+    assert {selftest.WORKER_COUNT_KEY, selftest.GENERATION_LIMIT_KEY} <= expected.keys()
+    assert set((await _current(hub)).values()) == {0}, "every setting is on Automatic still"
+    assert await _receipts(temp_db) == [], "no setting was changed, so History has no line"
+    assert {key: measured.number(key) for key in expected} == expected
     assert first.run is not None and first.run.state == "set"
-    assert first.run.said == benchmark.set_sentence(expected)
-    assert first.run.receipt_id == line["id"]
-    assert [one.after for one in first.run.changes] == [one.suggested for one in expected]
+    assert {one.key: one.after for one in first.run.changes} == expected
+    assert {one.before for one in first.run.changes} == {ESTIMATED}
+    assert first.run.said == benchmark.moved_sentence(first.run.changes)
+    assert await _note(job_queue) == first.run.said
 
 
-def test_a_run_names_each_setting_it_set_and_the_values_of_one() -> None:
-    one, two, three = (
-        Recommendation(key="a", label=label, reason="Measured.", current=4, suggested=value)
-        for label, value in (
-            ("How many tasks run", 6),
-            ("How many scans run", 2),
-            ("How many files are read", 3),
-        )
-    )
-    assert (
-        benchmark.set_sentence([one])
-        == "Sift set how many tasks run to 6 (4 before) from the benchmark."
-    )
-    assert benchmark.set_sentence([one, two]) == (
-        "Sift set how many tasks run and how many scans run from the benchmark."
-    )
-    assert benchmark.set_sentence([one, two, three]) == (
-        "Sift set how many tasks run, how many scans run and how many files are read "
-        "from the benchmark."
-    )
+@pytest.mark.parametrize("payload", [None, {PRESSED: True}], ids=["by itself", "pressed"])
+async def test_a_number_a_person_set_outlives_every_run(
+    temp_db: Database, job_queue: JobQueue, payload: dict[str, Any] | None
+) -> None:
+    first, hub, go = await a_run(temp_db, job_queue, a_measurement(), payload=payload)
+    theirs = dict.fromkeys(await _current(hub), 3)
+    await hub.apply(await create_user(temp_db, Role.ADMIN), theirs)
+
+    await go()
+
+    assert await _current(hub) == theirs
+    assert await _note(job_queue) == benchmark.KEPT_YOURS
+    assert (first.run.state if first.run else None) == (None if payload else "agreed")
 
 
-async def test_the_receipt_is_worded_from_what_it_recorded(
+async def test_a_number_the_run_got_only_in_part_is_not_taken_up(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
-    """From the changes recorded, by each setting's name now; a row with none keeps its title."""
-    _first, hub, _told, go = await a_run(temp_db, job_queue, a_measurement())
+    runner = Measures(a_measurement())
+    runner.unsure = frozenset({selftest.WORKER_COUNT_KEY})
+    first, _hub, go = await a_run(temp_db, job_queue, None, runner=runner)
+
     await go()
+
+    assert measured.number(selftest.WORKER_COUNT_KEY) is None
+    assert first.run is not None
+    assert selftest.WORKER_COUNT_KEY not in {one.key for one in first.run.changes}
+
+
+def test_a_run_names_each_number_it_moved_with_the_one_before() -> None:
+    one, two = (
+        Changed(key=label, label=label, before=4, after=after)
+        for label, after in (("How many tasks run", 6), ("How many scans run", 2))
+    )
+    assert benchmark.moved_sentence([one]) == (
+        "The benchmark finished. Automatic now uses 6 for how many tasks run (4 before)."
+    )
+    assert benchmark.moved_sentence([one, two]) == (
+        "The benchmark finished. Automatic now uses 6 for how many tasks run (4 before) "
+        "and 2 for how many scans run (4 before)."
+    )
+    share = Changed(key=RECOGNITION_SHARE_KEY, label="Share to use", before=50, after=12)
+    assert benchmark.moved_sentence([share]) == (
+        "The benchmark finished. Automatic now uses 12% for share to use (50% before)."
+    )
+    assert benchmark.label_of("no.such.setting") == "no.such.setting"
+
+
+async def test_the_receipt_is_worded_from_what_it_recorded(temp_db: Database) -> None:
+    """From the changes recorded, by each setting's name now; a row with none keeps its title."""
+    await temp_db.initialize_schema()
+    hub = SettingsService(temp_db)
+    await _an_earlier_receipt(hub)
     (line,) = await _receipts(temp_db)
 
     async def notify(keys: set[str]) -> None:
@@ -541,11 +591,10 @@ async def test_the_receipt_is_worded_from_what_it_recorded(
     assert receipts.worded(unread) is None
 
 
-async def test_undo_puts_back_each_value_nobody_changed_since(
-    temp_db: Database, job_queue: JobQueue
-) -> None:
-    _first, hub, _told, go = await a_run(temp_db, job_queue, a_measurement())
-    await go()
+async def test_undo_puts_back_each_value_nobody_changed_since(temp_db: Database) -> None:
+    await temp_db.initialize_schema()
+    hub = SettingsService(temp_db)
+    await _an_earlier_receipt(hub)
     admin = await create_user(temp_db, Role.ADMIN)
     # Somebody changes one of them by hand after the run: that value is theirs now.
     await hub.apply(admin, {selftest.GENERATION_LIMIT_KEY: 1})
@@ -565,17 +614,18 @@ async def test_undo_puts_back_each_value_nobody_changed_since(
     assert {one["key"] for one in payload["changes"]} >= {selftest.WORKER_COUNT_KEY}
 
 
-async def test_a_pressed_run_writes_no_setting(temp_db: Database, job_queue: JobQueue) -> None:
-    """Pressed on the Performance screen, the run suggests and waits for Apply."""
-    first, hub, told, go = await a_run(temp_db, job_queue, a_measurement(), payload={PRESSED: True})
+async def test_a_pressed_run_moves_automatic_too_and_leaves_the_toasts_alone(
+    temp_db: Database, job_queue: JobQueue
+) -> None:
+    first, hub, go = await a_run(temp_db, job_queue, a_measurement(), payload={PRESSED: True})
 
     await go()
 
     assert first.run is None, "the toasts are the automatic run's"
-    assert told == [] and await _receipts(temp_db) == []
-    assert await hub.get_app(selftest.WORKER_COUNT_KEY) == 0
-    [job] = (await job_queue.list(job_type=BENCHMARK)).jobs
-    assert job.note == benchmark.SUGGESTED
+    assert set((await _current(hub)).values()) == {0} and await _receipts(temp_db) == []
+    assert measured.number(selftest.WORKER_COUNT_KEY) is not None
+    said = await _note(job_queue)
+    assert said is not None and said.startswith("The benchmark finished. Automatic now uses ")
 
 
 @pytest.mark.parametrize(
@@ -587,14 +637,12 @@ async def test_a_run_whose_earlier_result_stands_says_so_and_sets_nothing(
     """The result on screen then is the earlier one: its advice is not this run's to apply."""
     runner = Measures(a_measurement())
     runner.stood = 1234
-    _first, hub, told, go = await a_run(
-        temp_db, job_queue, a_measurement(), runner, payload=payload
-    )
+    _first, hub, go = await a_run(temp_db, job_queue, a_measurement(), runner, payload=payload)
 
     await go()
 
     assert (await _note(job_queue)) == said
-    assert told == [] and await _receipts(temp_db) == []
+    assert await _receipts(temp_db) == []
     assert await hub.get_app(selftest.WORKER_COUNT_KEY) == 0
 
 
@@ -602,7 +650,7 @@ async def test_a_pressed_run_that_could_not_measure_fails_with_why(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
     failed = Measurement(cores=8, failed="the video encoder couldn't be run")
-    _first, _hub, _told, go = await a_run(temp_db, job_queue, failed, payload={PRESSED: True})
+    _first, _hub, go = await a_run(temp_db, job_queue, failed, payload={PRESSED: True})
 
     with pytest.raises(JobFailedPermanently) as raised:
         await go()
@@ -627,13 +675,13 @@ async def _note(job_queue: JobQueue) -> str | None:
     return job.note
 
 
-async def test_a_storage_run_sets_the_number_it_found_as_a_receipt_and_its_folder_waited(
+async def test_a_storage_run_says_what_it_moved_and_its_folder_waited(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
     curve = StorageCurve(NEW_SHARE, "Clips", True, levels=NEW_SHARE_LEVELS)
     runner = Measures(_with(curve))
     runner.unmeasured[NEW_SHARE] = "named before"
-    first, hub, told, go = await a_run(
+    first, hub, go = await a_run(
         temp_db,
         job_queue,
         None,
@@ -641,19 +689,11 @@ async def test_a_storage_run_sets_the_number_it_found_as_a_receipt_and_its_folde
         payload={"root_id": "root-2", "scan": True, STORAGE: True},
         on=NEW_SHARE,
     )
-    # One number typed for every share: the new share's own number moves it back to automatic.
-    await hub.apply(await create_user(temp_db, Role.ADMIN), {selftest.SHARE_READS_KEY: 8})
-
     await go()
 
     assert first.run is not None and (first.run.state, first.run.holds) == ("set", True)
-    assert first.run.said.startswith("Sift set ") and "(8 before)" in first.run.said
-    assert told == [{selftest.SHARE_READS_KEY}]
-    assert await hub.get_app(selftest.SHARE_READS_KEY) != 8
-    receipts = await temp_db.fetch_all(
-        "SELECT detail FROM workbench_decisions WHERE queue = ?", (RECEIPTS,)
-    )
-    assert [row["detail"] for row in receipts] == [benchmark.STORAGE_RECEIPT_DETAIL]
+    assert first.run.said == benchmark.moved_sentence(first.run.changes)
+    assert set((await _current(hub)).values()) == {0} and await _receipts(temp_db) == []
     assert runner.unmeasured == {}, "named as measured on the screen"
     assert STORAGE in runner.lengths, "its length is kept for the next run's note"
 
@@ -671,7 +711,7 @@ async def test_a_storage_run_of_a_local_disk_ends_done_with_nothing_suggested(
         ),
     )
     runner = Measures(Measurement(cores=8, storages=(disk,)))
-    first, _hub, told, go = await a_run(
+    first, _hub, go = await a_run(
         temp_db,
         job_queue,
         None,
@@ -684,7 +724,7 @@ async def test_a_storage_run_of_a_local_disk_ends_done_with_nothing_suggested(
 
     assert first.run is not None
     assert (first.run.state, first.run.said) == ("agreed", storage_watch.STORAGE_KEPT)
-    assert told == [] and await _receipts(temp_db) == []
+    assert await _receipts(temp_db) == []
 
 
 @pytest.mark.parametrize(
@@ -707,7 +747,7 @@ async def test_a_storage_run_that_could_not_measure_says_why_reads_the_folder_an
     """Never a failure: the folder's scan follows it on the usual numbers, and the storage is
     handed to the next try (`StorageWatch.missed`)."""
     runner = Measures(_with(curve))
-    first, hub, told, go = await a_run(
+    first, hub, go = await a_run(
         temp_db,
         job_queue,
         None,
@@ -724,7 +764,7 @@ async def test_a_storage_run_that_could_not_measure_says_why_reads_the_folder_an
     assert not first.run.holds
     assert await _note(job_queue) == said
     assert runner.unmeasured == {NEW_SHARE: told_why}, "named on the screen with why"
-    assert told == [] and await hub.get_app(selftest.SHARE_READS_KEY) == 0
+    assert await hub.get_app(selftest.SHARE_READS_KEY) == 0
     assert STORAGE not in runner.lengths, "a try that measured nothing is no run's length"
 
 
@@ -737,7 +777,7 @@ async def test_a_storage_run_that_broke_says_so_and_still_reads_the_folder(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
     runner = RaisesOnStorage(a_measurement())
-    first, _hub, _told, go = await a_run(
+    first, _hub, go = await a_run(
         temp_db,
         job_queue,
         None,
@@ -760,7 +800,7 @@ async def test_a_storage_run_that_broke_says_so_and_still_reads_the_folder(
 async def test_a_storage_run_with_no_folder_on_it_ends_with_nothing_to_measure(
     temp_db: Database, job_queue: JobQueue, storage: str, root: str
 ) -> None:
-    first, _hub, _told, go = await a_run(
+    first, _hub, go = await a_run(
         temp_db,
         job_queue,
         a_measurement(),
@@ -781,7 +821,7 @@ async def test_a_storage_run_the_watch_asked_for_names_its_storage_and_holds_no_
     temp_db: Database, job_queue: JobQueue
 ) -> None:
     curve = StorageCurve(NEW_SHARE, "Clips", True, chosen=2, why=choosing.BUSY, sure=False)
-    first, _hub, _told, go = await a_run(
+    first, _hub, go = await a_run(
         temp_db,
         job_queue,
         _with(curve),
@@ -836,9 +876,8 @@ async def test_a_storage_run_pauses_what_is_running_and_starts_it_again_after(
         JobContext(job=bench, worker_id="worker-c", queue=job_queue),
         runner=runner,  # type: ignore[arg-type]
         first=first,
-        saves=hub,
         current=lambda: _current(hub),
-        notify=_told,
+        in_force=lambda: _in_force(hub),
         storage_of=_no_folder,
         storages=StorageWatch(runner=runner, queue=job_queue, first=first),  # type: ignore[arg-type]
     )
@@ -857,10 +896,6 @@ async def _current(hub: SettingsService) -> dict[str, int]:
     return await current_settings(hub)
 
 
-async def _told(_changed: set[str]) -> None:
-    return None
-
-
 async def _no_folder(_root_id: str) -> StorageToMeasure | None:
     return None
 
@@ -869,7 +904,7 @@ async def test_a_run_that_could_not_measure_says_why_and_sets_nothing(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
     failed = Measurement(cores=8, failed="the video encoder couldn't be run")
-    first, hub, told, go = await a_run(temp_db, job_queue, failed)
+    first, hub, go = await a_run(temp_db, job_queue, failed)
 
     with pytest.raises(JobFailedPermanently) as raised:
         await go()
@@ -881,13 +916,13 @@ async def test_a_run_that_could_not_measure_says_why_and_sets_nothing(
         "You can run the benchmark from Settings > Performance."
     )
     assert first.run is not None and (first.run.state, first.run.said) == ("failed", said)
-    assert told == [] and await _receipts(temp_db) == []
+    assert await _receipts(temp_db) == []
     assert await hub.get_app(selftest.WORKER_COUNT_KEY) == 0
 
 
 async def test_a_run_too_busy_to_measure_says_so(temp_db: Database, job_queue: JobQueue) -> None:
     busy = Measurement(cores=8)  # nothing finished in time: no level to recommend from
-    first, _hub, _told, go = await a_run(temp_db, job_queue, busy)
+    first, _hub, go = await a_run(temp_db, job_queue, busy)
 
     with pytest.raises(JobFailedPermanently):
         await go()
@@ -902,13 +937,13 @@ async def test_a_device_measured_while_the_run_waited_is_not_measured_again(
     """A press on the Performance screen measured it first: the run says so and sets nothing."""
     measured = Measures(a_measurement())
     measured.is_measured = True
-    first, hub, told, go = await a_run(temp_db, job_queue, None, runner=measured)
+    first, hub, go = await a_run(temp_db, job_queue, None, runner=measured)
 
     await go()
 
     assert first.run is not None
     assert (first.run.state, first.run.said) == ("already", benchmark.ALREADY)
-    assert told == [] and await _receipts(temp_db) == []
+    assert await _receipts(temp_db) == []
     assert await hub.get_app(selftest.WORKER_COUNT_KEY) == 0
 
 
@@ -925,7 +960,7 @@ async def test_a_run_that_broke_or_left_no_measurement_says_something_went_wrong
 ) -> None:
     """Whether the measuring raised or simply came back with nothing, the run ends failed with a
     sentence a person can act on, and nothing is set."""
-    first, hub, told, go = await a_run(temp_db, job_queue, None, runner=runner)
+    first, hub, go = await a_run(temp_db, job_queue, None, runner=runner)
 
     with pytest.raises(JobFailedPermanently) as raised:
         await go()
@@ -933,14 +968,14 @@ async def test_a_run_that_broke_or_left_no_measurement_says_something_went_wrong
     said = benchmark.failed_sentence(benchmark.WENT_WRONG)
     assert str(raised.value) == said
     assert first.run is not None and (first.run.state, first.run.said) == ("failed", said)
-    assert told == [] and await _receipts(temp_db) == []
+    assert await _receipts(temp_db) == []
     assert await hub.get_app(selftest.WORKER_COUNT_KEY) == 0
 
 
 async def test_a_run_whose_settings_already_suit_the_device_changes_nothing_and_says_so(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
-    first, hub, told, go = await a_run(temp_db, job_queue, a_measurement())
+    first, hub, go = await a_run(temp_db, job_queue, a_measurement())
     admin = await create_user(temp_db, Role.ADMIN)
     await hub.apply(
         admin, {one.key: one.suggested for one in selftest.recommend(a_measurement(), current={})}
@@ -950,7 +985,7 @@ async def test_a_run_whose_settings_already_suit_the_device_changes_nothing_and_
 
     assert first.run is not None
     assert (first.run.state, first.run.said) == ("agreed", benchmark.AGREED)
-    assert told == [] and await _receipts(temp_db) == []
+    assert await _receipts(temp_db) == []
 
 
 async def test_a_run_that_is_no_longer_queued_starts_no_scan(job_queue: JobQueue) -> None:
@@ -993,11 +1028,10 @@ async def test_a_receipt_this_build_cannot_read_is_left_with_its_stored_title(
     assert await receipts.pictures_of(admin, payloads[1]) == ()
 
 
-async def test_undo_with_every_value_changed_since_puts_nothing_back(
-    temp_db: Database, job_queue: JobQueue
-) -> None:
-    _first, hub, _told, go = await a_run(temp_db, job_queue, a_measurement())
-    await go()
+async def test_undo_with_every_value_changed_since_puts_nothing_back(temp_db: Database) -> None:
+    await temp_db.initialize_schema()
+    hub = SettingsService(temp_db)
+    await _an_earlier_receipt(hub)
     admin = await create_user(temp_db, Role.ADMIN)
     line = (await _receipts(temp_db))[0]
     # Each put back by hand to what it was, so none still says what Sift set.
@@ -1286,7 +1320,7 @@ async def test_a_finished_run_keeps_its_length_and_one_that_failed_does_not(
 ) -> None:
     failed = None if finished else "the video encoder couldn't be run"
     runner = Measures(a_measurement() if finished else Measurement(cores=8, failed=failed))
-    _first, _hub, _told, go = await a_run(temp_db, job_queue, None, runner=runner)
+    _first, _hub, go = await a_run(temp_db, job_queue, None, runner=runner)
     try:
         await go()
     except JobFailedPermanently:
@@ -1341,7 +1375,7 @@ async def test_a_first_folder_s_run_is_the_whole_one_and_nothing_is_left_for_lat
 ) -> None:
     runner = Watches(a_measurement(), job_queue)
     payload = {"root_id": "root-1", "scan": True}
-    first, hub, _told, go = await a_run(temp_db, job_queue, None, runner=runner, payload=payload)
+    first, hub, go = await a_run(temp_db, job_queue, None, runner=runner, payload=payload)
     advice = selftest.recommend(a_measurement(), current={})
     if suited:
         admin = await create_user(temp_db, Role.ADMIN)
@@ -1351,11 +1385,11 @@ async def test_a_first_folder_s_run_is_the_whole_one_and_nothing_is_left_for_lat
 
     assert runner.parts == [False] and benchmark.WHOLE_RUN in runner.lengths
     assert runner.seen == [f"{benchmark.MEASURING_FIRST} {benchmark.HELD}"]
-    changed = [one for one in advice if one.changes_anything]
     for one in advice:
-        assert await hub.get_app(one.key) == one.suggested, "previews too: the run measured them"
-    ended = benchmark.AGREED if suited else benchmark.set_sentence(changed)
-    assert first.run is not None and first.run.said == ended, "no run is said to come later"
+        assert (measured.number(one.key) or 0) == one.suggested, "previews too: it measured them"
+    assert first.run is not None
+    ended = benchmark.AGREED if suited else benchmark.moved_sentence(first.run.changes)
+    assert first.run.said == ended, "no run is said to come later"
     job = await job_queue.get(first.run.job_id)
     assert job is not None and job.note == first.run.said
 
@@ -1370,21 +1404,20 @@ async def test_a_run_begun_while_other_programs_are_busy_says_it_may_not_count(
     monkeypatch.setattr(device_load.READER, "busy", True)
     runner = Watches(a_measurement(), job_queue)
     runner.is_measured = runner.to_come = True
-    _first, _hub, _told, go = await a_run(temp_db, job_queue, None, runner=runner, payload=payload)
+    _first, _hub, go = await a_run(temp_db, job_queue, None, runner=runner, payload=payload)
 
     await go()
 
     assert runner.seen == [f"{benchmark.RUNNING} {benchmark.MAY_NOT_COUNT}"]
 
 
-async def test_the_full_run_moves_only_what_the_first_part_left_and_holds_no_folder(
+async def test_the_full_run_moves_automatic_only_and_holds_no_folder(
     temp_db: Database, job_queue: JobQueue
 ) -> None:
     runner = Watches(a_measurement(), job_queue)
     runner.is_measured = runner.to_come = True
-    runner.left = {selftest.WORKER_COUNT_KEY: 0, selftest.GENERATION_LIMIT_KEY: 0}
     payload = {benchmark.QUIET: True}
-    first, hub, _told, go = await a_run(temp_db, job_queue, None, runner=runner, payload=payload)
+    first, hub, go = await a_run(temp_db, job_queue, None, runner=runner, payload=payload)
     admin = await create_user(temp_db, Role.ADMIN)
     await hub.apply(admin, {selftest.WORKER_COUNT_KEY: 5})
 
@@ -1398,9 +1431,10 @@ async def test_the_full_run_moves_only_what_the_first_part_left_and_holds_no_fol
         for one in selftest.recommend(a_measurement(), current={})
         if one.key == selftest.GENERATION_LIMIT_KEY
     )
-    assert await hub.get_app(selftest.GENERATION_LIMIT_KEY) == previews.suggested
+    assert measured.number(selftest.GENERATION_LIMIT_KEY) == previews.suggested
     assert first.run is not None and first.run.state == "set" and not first.run.holds
-    assert [one.key for one in first.run.changes] == [selftest.GENERATION_LIMIT_KEY]
+    moved = {one.key for one in first.run.changes}
+    assert selftest.GENERATION_LIMIT_KEY in moved and selftest.WORKER_COUNT_KEY not in moved
 
 
 async def test_a_full_run_after_a_press_measured_it_runs_nothing(
@@ -1408,7 +1442,7 @@ async def test_a_full_run_after_a_press_measured_it_runs_nothing(
 ) -> None:
     runner = Measures(a_measurement())
     runner.is_measured = True
-    first, _hub, _told, go = await a_run(
+    first, _hub, go = await a_run(
         temp_db, job_queue, None, runner=runner, payload={benchmark.QUIET: True}
     )
 
@@ -1781,7 +1815,7 @@ async def test_a_setting_from_a_stage_cut_short_is_only_suggested(
 ) -> None:
     runner = Measures(a_measurement())
     runner.unsure = frozenset({selftest.WORKER_COUNT_KEY})
-    first, hub, _told, go = await a_run(temp_db, job_queue, None, runner=runner)
+    first, hub, go = await a_run(temp_db, job_queue, None, runner=runner)
 
     await go()
 

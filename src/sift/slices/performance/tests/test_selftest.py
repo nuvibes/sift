@@ -346,15 +346,17 @@ def test_every_recommendation_names_a_setting_that_exists() -> None:
         assert get_registered(one.key) is not None, one.key
 
 
-def test_a_recommendation_says_whether_it_changes_anything() -> None:
-    """So a screen can be quiet when the settings are already right, rather than presenting three
-    rows that all say to leave things exactly as they are."""
+def test_a_recommendation_says_whether_a_person_set_another_number() -> None:
+    """The measured number and Automatic are both quiet; only another number stands beside it."""
     measurement = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 2.0), a_level(4, 4.0)))
     already = {one.key: one.suggested for one in recommend(measurement, current={})}
 
     again = recommend(measurement, current=already)
 
-    assert not any(one.changes_anything for one in again)
+    assert not any(one.differs for one in again)
+    assert not any(one.differs for one in recommend(measurement, current={}))
+    other = {key: value + 1 for key, value in already.items()}
+    assert all(one.differs for one in recommend(measurement, current=other))
 
 
 # --- taking the measurement ------------------------------------------------------------------------
@@ -644,7 +646,7 @@ def test_each_share_keeps_its_own_number_and_a_set_number_is_advised_back_to_aut
     assert found is not None
     assert found.key == selftest.SHARE_READS_KEY
     assert (found.current, found.suggested) == (4, selftest_advice.AS_MEASURED)
-    assert found.changes_anything
+    assert found.differs
     assert "nas\\photos: 4 files at the same time" in found.reason
     assert "\\\\old\\share: 2 files at the same time" in found.reason
 
@@ -1123,7 +1125,7 @@ def test_a_number_every_share_measured_is_not_advised_back_to_automatic() -> Non
     found = selftest.recommend_share_reads([four], current={selftest.SHARE_READS_KEY: 4})
     assert found is not None
     assert (found.current, found.suggested) == (4, 4)
-    assert not found.changes_anything
+    assert not found.differs
     assert found.reason.endswith(selftest_advice.SAME_AS_MEASURED)
 
     weak = selftest.StorageCurve(

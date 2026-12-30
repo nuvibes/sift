@@ -530,7 +530,7 @@ async def test_a_share_it_could_not_tell_for_sure_is_kept_not_set(
         NEW_SHARE.storage, "Clips", True, levels=LEVELS, chosen=4, why=choosing.BUSY, sure=False
     )
     runner = Measures(selftest.Measurement(cores=8, storages=(unsure,)))
-    first, _hub, told, go = await a_run(
+    first, _hub, go = await a_run(
         temp_db,
         job_queue,
         None,
@@ -541,4 +541,4 @@ async def test_a_share_it_could_not_tell_for_sure_is_kept_not_set(
     await go()
     assert first.run is not None
     assert (first.run.state, first.run.said) == ("agreed", storage_watch.STORAGE_KEPT)
-    assert told == [] and await _receipts(temp_db) == []
+    assert await _receipts(temp_db) == []
