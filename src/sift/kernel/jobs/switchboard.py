@@ -51,6 +51,9 @@ class Readiness:
     problem: str | None = None
     """In the feature's own words, or None. A family that is simply switched off has no problem to
     report: that is the switch's answer, not this one."""
+    part: bool = False
+    """Whether some of its work runs all the same: a pass that is two features' work is not ready
+    with one of them missing, and the other's tasks still do theirs."""
 
 
 Ask = Callable[[], Awaitable[Readiness]]

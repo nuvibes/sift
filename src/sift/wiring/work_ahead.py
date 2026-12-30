@@ -21,7 +21,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.wiring import provide
 from sift.slices import faces, importing, media_jobs, music, semantic, stash_migration, watermarks
 from sift.wiring.built import Storage, Understanding
-from sift.wiring.readiness import meaning_can_run, recognition_can_run
+from sift.wiring.readiness import identify_can_run, meaning_can_run
 
 log = get_logger(__name__)
 
@@ -134,7 +134,7 @@ def _declare_readiness(
 ) -> None:
     # Whether each pass can run at all, declared beside its counters.
     queue.switchboard.declare_ready(
-        Family.IDENTIFY, partial(recognition_can_run, understanding.faces)
+        Family.IDENTIFY, partial(identify_can_run, understanding.faces, understanding.watermarks)
     )
     queue.switchboard.declare_ready(
         Family.SEMANTIC, partial(meaning_can_run, understanding.semantic)

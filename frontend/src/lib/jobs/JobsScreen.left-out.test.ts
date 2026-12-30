@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { JobsPage } from './family';
 import JobsScreen from './JobsScreen.svelte';
+import { imports } from '$lib/library/imports.svelte';
 import { drilldown } from '$lib/settings-ui/drilldown.svelte';
 
 const PAGE = {
@@ -72,6 +73,7 @@ afterEach(() => {
 	screen = null;
 	host?.remove();
 	drilldown.close();
+	imports.tasks = null;
 	vi.unstubAllGlobals();
 });
 

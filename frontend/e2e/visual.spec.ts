@@ -112,17 +112,20 @@ async function workOf(server: APIRequestContext): Promise<{ running: string[]; l
 		server.get('/api/tasks')
 	]);
 	expect(queue.ok() && tasks.ok(), 'the server did not say what it is working on').toBe(true);
-	const { counts, working } = (await queue.json()) as {
+	type Row = { label: string; record: { state: string } };
+	const { counts, working, families, housekeeping } = (await queue.json()) as {
 		counts: Record<string, number>;
 		working: number;
+		families: Record<string, Row>;
+		housekeeping: Row[];
 	};
-	const running = (
-		(await tasks.json()) as {
-			tasks: { title: string; record: { state: string }; dry_running: boolean }[];
-		}
-	).tasks
-		.filter((task) => task.record.state === 'working' || task.dry_running)
-		.map((task) => task.title);
+	const rehearsing = (
+		(await tasks.json()) as { tasks: { title: string; dry_running: boolean }[] }
+	).tasks.filter((task) => task.dry_running);
+	const running = [...Object.values(families), ...housekeeping]
+		.filter((row) => row.record.state === 'working')
+		.map((row) => row.label)
+		.concat(rehearsing.map((task) => task.title));
 	// A download and the upkeep no task row shows.
 	if (running.length === 0 && (counts.running ?? 0) > 0) running.push('a task');
 	return { running, line: JSON.stringify([counts, working]) };

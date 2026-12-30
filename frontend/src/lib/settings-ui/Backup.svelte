@@ -27,7 +27,9 @@
 	import KeptBackupList from './KeptBackupList.svelte';
 	import { filesSaid } from '$lib/entity/entity-counts';
 	import { size as sizeSaid } from '$lib/library/facts';
+	import { recordOf } from '$lib/jobs/rows-of-task';
 	import { taskList } from '$lib/jobs/tasks.svelte';
+	import { imports } from '$lib/library/imports.svelte';
 	import { bridge } from '$lib/bridge';
 	import { explainAbsentRows, hiddenByTaskWhen } from '$lib/settings-ui/settings-anchor.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -41,7 +43,9 @@
 	/* The backup task's settings that mean something under its When now: How often, Time of day. */
 	const scheduleKeys = $derived(taskList.row(BACKUP_TASK)?.drawn_keys ?? []);
 	/* A save elsewhere or the task's own run holds its lock; any such work refuses a restore. */
-	const taskSaving = $derived(taskList.row(BACKUP_TASK)?.record.state === 'working');
+	const taskSaving = $derived(
+		recordOf(taskList.row(BACKUP_TASK), imports.tasks)?.state === 'working'
+	);
 	const saving = $derived(view.exporting || view.working === SAVING || taskSaving);
 	const held = $derived(view.busy || view.working !== null || taskSaving);
 	const whyHeld = $derived(

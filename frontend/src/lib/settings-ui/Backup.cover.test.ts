@@ -108,6 +108,7 @@ const TASK: TaskView = {
 	set_in: 'backup',
 	last: null,
 	next_run: null,
+	rows: [],
 	record: record(),
 	press: 'Run now',
 	reads: [],

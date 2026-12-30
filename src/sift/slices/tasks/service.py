@@ -6,8 +6,8 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any
 
 from sift.kernel.access import Viewer
@@ -20,7 +20,6 @@ from sift.kernel.jobs import (
     LaterFor,
     TaskRun,
     family_of,
-    registered_families,
     task_state,
 )
 from sift.kernel.jobs.failure_words import in_plain_words
@@ -34,7 +33,7 @@ from sift.kernel.jobs.families import (
 )
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Ledger, Run, RunRecord
-from sift.kernel.jobs.queue import LiveProducts, WaitingFiles
+from sift.kernel.jobs.queue import LiveProducts
 from sift.kernel.jobs.quiet_hours import (
     AT_NOW,
     AT_QUIET,
@@ -45,14 +44,12 @@ from sift.kernel.jobs.quiet_hours import (
 )
 from sift.kernel.jobs.run_records import own_part
 from sift.kernel.jobs.schedules import (
-    PER_FILE,
     ScheduledTask,
     get_schedule,
     registered_schedules,
 )
 from sift.kernel.jobs.switchboard import QuietHold
 from sift.kernel.jobs.task_state import (
-    Doing,
     Ends,
     Facts,
     HeldBy,
@@ -60,10 +57,8 @@ from sift.kernel.jobs.task_state import (
     Later,
     Left,
     NoEnd,
-    Standings,
     TaskRecord,
     record_of,
-    together,
 )
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import Part
@@ -145,7 +140,10 @@ class TaskState:
     dry_run: LastRun | None = None
     #: Whether a dry run is queued or working, so the row says so until its report lands.
     dry_running: bool = False
-    record: TaskRecord = field(default_factory=lambda: TaskRecord(state=Doing.IDLE))
+    #: The rows of Activity it is, each with the job types that are its own of a pass's (none: all
+    #: of the row); and, for a task with no row there, how it stands.
+    rows: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    record: TaskRecord | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,15 +184,6 @@ def _last_line(event: LedgerEvent | None) -> LastRun | None:
     )
 
 
-def _in_the_record(last: LastRun) -> task_state.LastRun:
-    return task_state.LastRun(
-        ended_at=last.ended_at,
-        seconds=last.seconds,
-        outcome=task_state.Outcome(last.outcome),
-        said=last.said,
-    )
-
-
 def _just_ran(run: Run, ended: int, products: Sequence[str] = ()) -> LastRun:
     """An open run with nothing left, said as the run that just finished: its close waits out a
     gap for more work, and the row says what is true now rather than the run before it. Of a run
@@ -223,11 +212,7 @@ def _last_of(run: RunRecord | None, products: Sequence[str] = ()) -> LastRun | N
 class _PartOfPasses:
     """What a task is of the passes Activity draws."""
 
-    #: The job types that are its work: every type of a pass it is all of, else its products' own.
-    types: tuple[str, ...]
     products: tuple[str, ...]
-    #: The carriers of those passes, whose rows are its work where they name one of its products.
-    runs: tuple[str, ...]
     #: The passes it is all of.
     whole: frozenset[Family]
     #: Every pass some of its work is of.
@@ -258,9 +243,7 @@ class TasksService:
         folders: ReadFolders | None = None,
         viewer_for: ViewerFor | None = None,
         now: Callable[[], float] = time.time,
-        standings: Callable[[], Awaitable[Standings]] | None = None,
     ) -> None:
-        self._standings = standings  # None: a task's own rows say how it stands.
         self._queue = queue
         # Which parts of each task run alone, and which can be rehearsed (`parts.py`).
         self._parts = dict(parts or {})
@@ -426,10 +409,7 @@ class TasksService:
             [task.job_type for task in tasks if task.every is not None and task.job_type]
         )
         lasts = await self._lasts(tasks, viewer)
-        files = await self._queue.waiting_files(self._types_of_files(tasks), hold.types)
-        cannot_run = await self._cannot_run(pause)
         held_back = await self._held_for_the_benchmark(live)
-        standing = Standings({}, {}) if self._standings is None else await self._standings()
         answers: list[TaskState] = []
         for task in tasks:
             values = {key: await self._read(key) for key in task.keys_read()}
@@ -440,7 +420,6 @@ class TasksService:
                 held=held,
                 held_waiting=held_waiting,
                 carried=carried,
-                files=files if task.unit == PER_FILE else None,
             )
             waiting, held_now = work.waiting, work.held
             run = self._open_run(task)
@@ -465,34 +444,41 @@ class TasksService:
                 waiting=waiting,
                 held=held_now,
                 running=work.running or (run is not None and ended is None),
-                paused=not task.switched_off(values)
-                and self._paused(task, pause, live, carried, cannot_run),
+                paused=not task.switched_off(values) and self._paused(task, pause, live),
                 switched_off=task.switched_off(values),
                 drawn_keys=task.drawn_keys(values),
                 dry_run=rehearsed.get(task.id),
                 dry_running=task.id in rehearsing,
             )
-            answers.append(replace(state, record=self._record(state, standing, quiet.open)))
+            rows = self._rows(task)
+            record = None if rows else self._record(state, quiet.open)
+            answers.append(replace(state, rows=rows, record=record))
         return answers
 
-    def _record(self, state: TaskState, standing: Standings, quiet_open: bool) -> TaskRecord:
-        """How this task stands: the record of the chore or the pass it is, of the passes it runs
-        together, or, for a part of a pass or upkeep Activity draws no row for, its own rows'."""
-        task = state.task
-        last = None if state.last is None else _in_the_record(state.last)
-        for chore in HOUSEKEEPING:
-            if chore.task == task.id and chore.job_type in standing.chores:
-                return standing.chores[chore.job_type].model_copy(update={"last": last})
+    def _rows(self, task: ScheduledTask) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """The rows of Activity this task is: the chore, or each pass it does work of, with its
+        own job types there where the rest of the pass is another task's."""
+        chores = tuple((one.job_type, ()) for one in HOUSEKEEPING if one.task == task.id)
+        if chores:
+            return chores
         mine = self._part_of_passes(task)
-        passes = [
-            standing.passes[one.value]
+        if mine is None:
+            return ()
+        types = {one: PRODUCT_TYPES[one] for one in mine.products}
+        return tuple(
+            (
+                one.value,
+                ()
+                if one in mine.whole
+                else tuple(types[key] for key in products_of(one) if key in types),
+            )
             for one in LONG_PASSES
-            if mine is not None and mine.whole and one in mine.passes and one in standing.passes
-        ]
-        if len(passes) == 1:
-            return passes[0].model_copy(update={"last": last})
-        if passes:
-            return together(passes, paused=state.paused, queued=state.waiting, last=last)
+            if one in mine.passes
+        )
+
+    @staticmethod
+    def _record(state: TaskState, quiet_open: bool) -> TaskRecord:
+        """How upkeep Activity draws no row for stands, from its own rows of the queue."""
         quiet = not quiet_open and state.held > 0 and state.held >= state.waiting
         by = HeldBy.PAUSED if state.paused else HeldBy.QUIET_HOURS if quiet else None
         return record_of(
@@ -506,7 +492,6 @@ class TasksService:
                 waiting=state.waiting,
                 left=Left(queued=state.waiting),
                 ends=Ends(unknown=NoEnd.NOT_PRICED),
-                last=last,
             )
         )
 
@@ -528,63 +513,18 @@ class TasksService:
             live.get(one, {}).get(JobState.PAUSED.value, 0) for one in self._types_counted(task)
         ) or any(line.state is JobState.PAUSED and products & {*line.products} for line in carried)
 
-    async def _cannot_run(self, pause: Pause) -> frozenset[Family]:
-        """The passes this device cannot run, which say that and no pause; asked while one holds."""
-        if pause == _NOTHING_PAUSED:
-            return frozenset()
-        answers = await self._queue.switchboard.readiness()
-        return frozenset(family for family, one in answers.items() if not one.ready)
-
     def _paused(
-        self,
-        task: ScheduledTask,
-        pause: Pause,
-        live: Mapping[str, Mapping[str, int]],
-        carried: Sequence[LiveProducts],
-        cannot_run: Collection[Family],
+        self, task: ScheduledTask, pause: Pause, live: Mapping[str, Mapping[str, int]]
     ) -> bool:
-        """Whether a pause holds this task's work, by the rule Activity's rows read
-        (`Pause.covers`) over the passes, or the parts of them, this task is."""
-        mine = self._part_of_passes(task)
-        if mine is None:
-            # Activity's housekeeping: a run already going goes on.
-            types = self.governed(task)
-            rows = [(one, ()) for one in types if any(live.get(one, {}).values())]
-            going = any(live.get(one, {}).get(JobState.RUNNING.value, 0) for one in types)
-            return not going and pause.covers(types, rows)
-        families = registered_families()
-        types = tuple(one for one in mine.types if families.get(one) not in cannot_run)
-        products = {one for one in mine.products if PRODUCT_FAMILIES[one] not in cannot_run}
-        work: list[tuple[str, Collection[str]]] = [
-            (one, ())
-            for one in types
-            if one not in self._carriers and any(live.get(one, {}).values())
-        ]
-        work += [
-            (line.type, line.products if line.named else ())
-            for line in carried
-            if products.intersection(line.products)
-        ]
-        if pause.covers(types, work, mine.runs):
-            return True
-        # Or the pass its runs belong to is paused, whatever its other pass still does: Activity's
-        # row by this task's name says Paused, and so would a press of it.
-        return any(
-            pause.covers(
-                [one for one in types if families.get(one) is family],
-                [
-                    (one, made)
-                    for one, made in work
-                    if families.get(one) is family
-                    or any(PRODUCT_FAMILIES.get(key) is family for key in made)
-                ],
-            )
-            for family in {families.get(one) for one in mine.runs} & mine.whole
-        )
+        """Whether a pause holds the work of a task Activity draws no row for: a run already
+        going goes on."""
+        types = self.governed(task)
+        rows = [(one, ()) for one in types if any(live.get(one, {}).values())]
+        going = any(live.get(one, {}).get(JobState.RUNNING.value, 0) for one in types)
+        return not going and pause.covers(types, rows)
 
     def _part_of_passes(self, task: ScheduledTask) -> _PartOfPasses | None:
         """What this task is of the passes on Activity, or None for work outside them."""
-        families = registered_families()
         products = [one for one in self._products.get(task.id, ()) if one in PRODUCT_FAMILIES]
         if products:
             passes = {PRODUCT_FAMILIES[one] for one in products}
@@ -593,13 +533,8 @@ class TasksService:
             passes = whole = {family_of(task.job_type or "")} & set(LONG_PASSES)
             if not passes:
                 return None
-        types = {PRODUCT_TYPES[one] for one in products}
-        types |= {one for one in self._types_counted(task) if families.get(one) in passes}
-        types |= {one for one, family in families.items() if family in whole}
         return _PartOfPasses(
-            types=tuple(sorted(types)),
             products=tuple(products),
-            runs=tuple(sorted(one for one in self._carriers if families.get(one) in passes)),
             whole=frozenset(whole),
             passes=frozenset(passes),
         )
@@ -618,12 +553,6 @@ class TasksService:
                 one for one in dict.fromkeys([*types, *making]) if one not in self._carriers
             )
         return types
-
-    def _types_of_files(self, tasks: Sequence[ScheduledTask]) -> list[str]:
-        """Every job type a row of a task counted in files may be: its own, and the carriers."""
-        counted = [task for task in tasks if task.unit == PER_FILE]
-        own = {one for task in counted for one in self._types_counted(task)}
-        return sorted(own | self._carriers) if counted else []
 
     async def _last_dry_runs(self) -> tuple[dict[str, LastRun], set[str]]:
         """Each task's newest finished dry run, and the tasks with one still queued or working."""
@@ -899,10 +828,8 @@ def _work_of(
     held: Mapping[str, int],
     held_waiting: Mapping[str, int],
     carried: Sequence[LiveProducts],
-    files: Sequence[WaitingFiles] | None = None,
 ) -> _Work:
-    """A task's live work: rows of its own types, and run rows making any of its products. Where it
-    counts `files`, what waits is each file once, however many rows wait for it."""
+    """A task's live work: rows of its own types, and run rows making any of its products."""
     waiting = sum(live.get(one, {}).get(state, 0) for one in types for state in _NOT_STARTED)
     running = any(live.get(one, {}).get(JobState.RUNNING.value, 0) for one in types)
     held_now = sum(held_waiting.get(one, 0) for one in types)
@@ -919,25 +846,7 @@ def _work_of(
             if line.quiet and line.state is JobState.QUEUED:
                 held_now += line.count
                 holding += line.count
-    if files is not None:
-        waiting, held_now = _files_of(types, wanted, files)
-        holding = max(holding, held_now)
     return _Work(waiting=waiting, held=held_now, holding=holding, running=running)
-
-
-def _files_of(
-    types: Sequence[str], products: set[str], files: Sequence[WaitingFiles]
-) -> tuple[int, int]:
-    """How many files wait for a task's work, and for how many of them quiet hours hold all of it."""
-    waiting = held = 0
-    for some in files:
-        work = [
-            one for one in some.work if one.type in types or products.intersection(one.products)
-        ]
-        if work:
-            waiting += some.count
-            held += some.count if all(one.held for one in work) else 0
-    return waiting, held
 
 
 _DRY_RUN_ENDED = {

@@ -292,8 +292,10 @@ class Enqueuing(QueueCore):
         *,
         priority: int = DEFAULT_PRIORITY,
         at: str | None = None,
+        beside: tuple[str, tuple[Any, ...]] | None = None,
     ) -> list[str]:
         """Hand out several jobs under a running one in ONE write: the work a file's read starts.
+        `beside` is a statement of the caller's in that same write.
 
         Each type is admitted as `enqueue` admits it, before anything is written, so a switched-off
         one raises `JobSwitchedOff` and nothing is queued. A child already waiting is collapsed onto
@@ -328,6 +330,8 @@ class Enqueuing(QueueCore):
             return []
         arrivals, placed = [], []
         async with self._writing() as connection:
+            if beside is not None:
+                await connection.execute(*beside)
             for job_type, serialized, row, urgency, timing in placing:
                 job_id, family = await self._collapse_or_insert(
                     connection,

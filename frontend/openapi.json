@@ -12504,6 +12504,48 @@
         "title": "ImportedTunnel",
         "type": "object"
       },
+      "Importing": {
+        "description": "What is on its way into the library now.",
+        "properties": {
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file, where it is one this user may be shown.",
+            "title": "Asset Id"
+          },
+          "files": {
+            "default": 0,
+            "description": "How many files are being imported: those the scans have still to read, and those whose pictures are not created yet, each once.",
+            "title": "Files",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That file's name.",
+            "title": "Name"
+          }
+        },
+        "required": [
+          "files",
+          "asset_id",
+          "name"
+        ],
+        "title": "Importing",
+        "type": "object"
+      },
       "IndexRemoved": {
         "description": "What removing the index will take, and the job taking it.",
         "properties": {
@@ -13115,10 +13157,8 @@
             "type": "array"
           },
           "importing": {
-            "default": 0,
-            "description": "How many files are being imported: those the scans have still to read, and those whose pictures are not created yet, each once. What the line over a wall says.",
-            "title": "Importing",
-            "type": "integer"
+            "$ref": "#/components/schemas/Importing",
+            "description": "What the line over a wall says."
           },
           "jobs": {
             "items": {
@@ -26435,6 +26475,30 @@
         "title": "RowNames",
         "type": "object"
       },
+      "RowView": {
+        "description": "A row of Activity a task is, or is part of.",
+        "properties": {
+          "key": {
+            "description": "The pass's key in `families`, or the chore's `job_type`.",
+            "title": "Key",
+            "type": "string"
+          },
+          "parts": {
+            "description": "The pass's `parts` that are this task's, by type; empty for all of the row.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "parts"
+        ],
+        "title": "RowView",
+        "type": "object"
+      },
       "RunNowGroup": {
         "description": "One stage of the Importing pane, and the passes under it that can run for one file.",
         "properties": {
@@ -34834,8 +34898,23 @@
             "type": "array"
           },
           "record": {
-            "$ref": "#/components/schemas/TaskRecord",
-            "description": "How it stands, the same record its row has on Activity."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskRecord"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it stands, for a task with no row on Activity; else null: its `rows` say."
+          },
+          "rows": {
+            "description": "The rows of Activity (`GET /jobs`) that say how it stands, in their order; empty for upkeep with no row there.",
+            "items": {
+              "$ref": "#/components/schemas/RowView"
+            },
+            "title": "Rows",
+            "type": "array"
           },
           "set_in": {
             "description": "The settings section that owns it, or empty.",
@@ -34905,6 +34984,7 @@
           "set_in",
           "last",
           "next_run",
+          "rows",
           "record",
           "unit",
           "units",
@@ -50068,6 +50148,28 @@
           }
         },
         "summary": "Clear Failed Jobs",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/jobs/importing": {
+      "get": {
+        "description": "How many files are being imported: `importing` of the page of tasks without the page, so\nthe line over a wall can follow every change the live connection tells of.",
+        "operationId": "read_importing_api_jobs_importing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Importing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Importing",
         "tags": [
           "jobs"
         ]

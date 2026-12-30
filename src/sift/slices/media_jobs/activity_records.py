@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from sift.kernel.content.identity_counts import UNREAD_KINDS
@@ -12,6 +12,7 @@ from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_FAMILIES, PRODUCT_TYP
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.registry import made_by
 from sift.kernel.jobs.task_state import Ends, Facts, Left, NoEnd, record_of
+from sift.kernel.jobs.time_left import Task, task_of
 from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.elsewhere import Elsewhere
 from sift.slices.media_jobs.pass_row import FamilyOfWork
@@ -30,16 +31,17 @@ def recorded(
     own: Mapping[str, int],
     coming: Mapping[str, int],
     unread: FilesToRead | None,
-    recount: float | None,
+    since: Collection[str],
 ) -> dict[str, FamilyOfWork]:
-    """Each row with its record: `own`, by row, its own tasks queued
-    or running, before the read's are counted as work of the passes after it."""
+    """Each row with its record: `own`, by row, its own tasks queued or running, before the read's
+    are counted as work of the passes after it; `since`, the rows a task of which has ended since
+    what they have left was counted."""
     unread_by = {} if unread is None else _unread_by(unread)
     return {
         key: one.model_copy(
             update={
                 "record": record_of(
-                    _facts(one, Family(key), own[key], reads, coming, unread_by, recount)
+                    _facts(one, Family(key), own[key], reads, coming, unread_by, key in since)
                 )
             }
         )
@@ -50,27 +52,34 @@ def recorded(
 async def made_elsewhere(
     reads: _Reads, work: Mapping[str, KindOfWork], unread: FilesToRead | None
 ) -> dict[Family, Elsewhere]:
-    """The files each pass has left that another pass's task will do for it, by type: Smart
-    Search's of a file being imported, described by the one Identify task that reads the file.
-    Those with such a task, and those not read yet where that is what an import queues."""
+    """The files each pass has left that another pass's tasks will do for it, by type: Smart
+    Search's, described by the one Identify task that reads the file. While such tasks are what an
+    import or a run queues, they are every file with no task of the pass's own: the count of the
+    files and the count of the tasks are of two moments, and their difference is nobody's work."""
     families = registered_families()
     found: dict[Family, Elsewhere] = {}
     coming = {} if unread is None else _unread_by(unread)
     for carrier in sorted(reads.carriers):
         maker = families.get(carrier)
-        files: dict[str, int] = {}
+        tasks: dict[str, dict[Task, int]] = {}
         for line in reads.lines:
             for key in line.products if line.type == carrier else ():
-                files[key] = files.get(key, 0) + line.count
+                task = task_of(carrier, line.products if line.named else ())
+                of = tasks.setdefault(key, {})
+                of[task] = of.get(task, 0) + line.count
         for key in await made_by(carrier, ()):
-            files[key] = files.get(key, 0) + coming.get(PRODUCT_TYPES.get(key, ""), 0)
-        for key, n in files.items():
+            if coming.get(PRODUCT_TYPES.get(key, ""), 0):
+                tasks.setdefault(key, {})
+        for key, of in tasks.items():
             family, job_type = PRODUCT_FAMILIES.get(key), PRODUCT_TYPES.get(key, "")
-            left = 0 if (kind := work.get(job_type)) is None else (kind.waiting or 0)
-            if family is None or family is maker or maker not in LONG_PASSES or not min(n, left):
+            kind = work.get(job_type)
+            left = 0 if kind is None else max(0, (kind.waiting or 0) - kind.outstanding)
+            if family is None or family is maker or maker not in LONG_PASSES or not left:
                 continue
-            mine = found.setdefault(family, Elsewhere(maker, {}))
-            mine.files[job_type] = min(left, mine.files.get(job_type, 0) + n)
+            mine = found.setdefault(family, Elsewhere(maker))
+            mine.files[job_type] = left
+            for task, n in of.items():
+                mine.tasks[task] = max(n, mine.tasks.get(task, 0))
     return found
 
 
@@ -121,7 +130,7 @@ def _facts(
     reads: _Reads,
     coming: Mapping[str, int],
     unread_by: Mapping[str, int],
-    recount: float | None,
+    recounting: bool,
 ) -> Facts:
     """What the pass's record is made from: `own`, its tasks queued or running; `coming`, by type,
     the files the library or a walk has yet to hand over."""
@@ -134,7 +143,7 @@ def _facts(
     files = min(total - on_request, unread + walked)
     run = None if reads.ledger is None else reads.ledger.open_run(family)
     # Between two of its tasks, or two files the read hands it, the run is still going.
-    going_on = run is not None and not run.stopped and (total > on_request or recount is not None)
+    going_on = run is not None and not run.stopped and (total > on_request or recounting)
     ends = _ends(row)
     if unread and row.queued_ends is not None:
         now = row.queued_ends
@@ -146,6 +155,7 @@ def _facts(
     return Facts(
         on=row.on,
         ready=row.ready,
+        part=row.part_ready,
         problem=row.problem,
         held=row.held,
         later=row.later,

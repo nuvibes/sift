@@ -9,23 +9,14 @@ import type { JobsPage } from '$lib/jobs/family';
 import { OneRead } from '$lib/jobs/one-read';
 import { untrack } from 'svelte';
 
-import { WalkingPace } from '$lib/library/changes.svelte';
+import { TAKEN_EVERY_MS, WalkingPace } from '$lib/library/changes.svelte';
 
 /* LIVE: followed by routes/+layout.svelte (heardJobs and heardDownloads on the jobs, downloads and settings bells) */
 
 /* The work that means "a file is on its way into the library". */
 const ARRIVING = new Set(['import', 'download', 'probe', 'thumbnail', 'preview', 'sprite']);
 
-/* The work that begins a file's way in: a drop and a download head their own families. */
-const BEGINS_ARRIVING = new Set(['import', 'download']);
-
 const IN_FLIGHT = new Set(['queued', 'running']);
-
-/* WHETHER THIS ROW IS A FILE ARRIVING, or a picture of a file already here being made again. */
-function arrives(job: JobRow): boolean {
-	if (!IN_FLIGHT.has(job.state) || !ARRIVING.has(job.type)) return false;
-	return BEGINS_ARRIVING.has(job.type) || (job.parent_id !== null && job.parent_id !== undefined);
-}
 
 /** What the Downloads row on the rail says, as the server reads it off the download rows. */
 export type Glance = components['schemas']['DownloadsAtAGlance'];
@@ -42,12 +33,12 @@ export const NOTHING_TO_GLANCE_AT: Glance = {
 type JobRow = Pick<
 	components['schemas']['JobView'],
 	'id' | 'parent_id' | 'type' | 'state' | 'run_after'
-> &
-	Partial<Pick<components['schemas']['JobView'], 'subject' | 'subject_id'>>;
+>;
 
-/* What the counters below actually read. `working` is the whole queue's, downloads left out;
- * `importing` is the server's count of files, whatever this page of the queue holds. */
-type Counted = Pick<JobsPage, 'working' | 'importing'> & { jobs: JobRow[] };
+/* What the counters below actually read. `working` is the whole queue's, downloads left out. */
+type Counted = Pick<JobsPage, 'working'> & { jobs: JobRow[] };
+
+type Importing = components['schemas']['Importing'];
 
 /* How many job ids to remember having seen before starting again. */
 const REMEMBERED = 500;
@@ -66,6 +57,39 @@ export class Imports {
 
 	/** The one file on its way in, by name, once Sift has it and this user may be shown it. */
 	arrivingFile = $state<{ id: string; name: string } | null>(null);
+
+	/** How every task stands, off the newest answer to a read of the queue, whoever asked: the
+	 * cards, Activity's rows and the line over a wall all draw this one page, so no two of them
+	 * say two moments. */
+	tasks = $state<JobsPage | null>(null);
+
+	/* The reads of the queue in the order they were sent, and the newest one each fact is from: an
+	   answer that comes back after a later one's is an older moment. */
+	#sent = 0;
+	#tasksFrom = 0;
+	#importingFrom = 0;
+
+	/** Say a read of the queue leaves now: its number, handed back with its answer. */
+	sent(): number {
+		this.#sent += 1;
+		return this.#sent;
+	}
+
+	/** Take a page of the queue for what it says of the tasks. */
+	hold(page: JobsPage, sent: number): void {
+		if (sent < this.#tasksFrom) return;
+		this.#tasksFrom = sent;
+		this.tasks = page;
+		this.#import(page.importing, sent);
+	}
+
+	#import(importing: Importing, sent: number): void {
+		if (sent < this.#importingFrom) return;
+		this.#importingFrom = sent;
+		this.arriving = importing.files;
+		const { asset_id: id, name } = importing;
+		this.arrivingFile = id && name ? { id, name } : null;
+	}
 
 	/** How many downloads are fetching or waiting a turn they will get, counted apart from the
 	 * rest of the arriving work. */
@@ -198,12 +222,29 @@ export class Imports {
 	   first bell, since the bells' module imports this one. */
 	#queuePace: WalkingPace | null = null;
 	#glancePace: WalkingPace | null = null;
+	#importingPace: WalkingPace | null = null;
 
-	/** The jobs bell: the queue and the Downloads row, each at a walking pace. */
+	/** The jobs bell: the queue and the Downloads row, each at a walking pace; and what is being
+	 * imported on every beat of the feed, a read of its own that costs one count. */
 	heardJobs(): void {
+		this.#importingPace ??= new WalkingPace(() => this.readImporting(), TAKEN_EVERY_MS);
+		this.#importingPace.bell();
 		this.#queuePace ??= new WalkingPace(() => this.refresh());
 		this.#queuePace.bell();
 		this.heardDownloads();
+	}
+
+	/** Read what is being imported, without the page of tasks. */
+	async readImporting(): Promise<void> {
+		if (this.#refused) return;
+		const turn = this.#turn;
+		const sent = this.sent();
+		try {
+			const importing = await api.get<Importing>('/jobs/importing');
+			if (turn === this.#turn) this.#import(importing, sent);
+		} catch {
+			// The page of tasks says it too, and says why where it can't be read.
+		}
 	}
 
 	/** A downloads or settings bell: the Downloads row at a walking pace. */
@@ -216,8 +257,10 @@ export class Imports {
 	stop(): void {
 		this.#queuePace?.stop();
 		this.#glancePace?.stop();
+		this.#importingPace?.stop();
 		this.#queuePace = null;
 		this.#glancePace = null;
+		this.#importingPace = null;
 		this.#turn += 1;
 		this.#reads.forget();
 		this.#settleOwed = false;
@@ -245,11 +288,13 @@ export class Imports {
 		const settle = this.#settleOwed;
 		this.#settleOwed = false;
 		try {
+			const sent = this.sent();
 			const page = await api.get<JobsPage>('/jobs');
 			if (turn !== this.#turn) return;
 			this.page = page;
 			this.problem = null;
 			this.live = true;
+			this.hold(page, sent);
 			this.apply(page);
 			this.passwordWanted = page.password_wanted ?? 0;
 			if (settle) this.#settleLater(page);
@@ -296,6 +341,7 @@ export class Imports {
 		this.expiredCookies = 0;
 		this.passwordWanted = 0;
 		this.page = null;
+		this.tasks = null;
 	}
 
 	/** Take one page of the queue and reduce it to what a screen needs. */
@@ -313,13 +359,6 @@ export class Imports {
 		this.busy = page.jobs.filter(
 			(job) => ARRIVING.has(job.type) && IN_FLIGHT.has(job.state)
 		).length;
-		this.arriving = page.importing ?? 0;
-		const only =
-			this.arriving === 1
-				? page.jobs.filter(arrives).find((job) => job.subject_id && job.subject)
-				: null;
-		this.arrivingFile =
-			only?.subject_id && only.subject ? { id: only.subject_id, name: only.subject } : null;
 		/* The whole queue's, not this page's: a long queue's page can hold no running row. */
 		this.working = page.working;
 		this.pulse += 1;

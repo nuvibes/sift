@@ -23,7 +23,9 @@
 		WalkingPace,
 		whenChanged
 	} from '$lib/library/changes.svelte';
+	import { recordOf } from '$lib/jobs/rows-of-task';
 	import { pressTask, taskList, type At } from '$lib/jobs/tasks.svelte';
+	import { imports } from '$lib/library/imports.svelte';
 	import { scanSays } from './scan-says';
 	import type { Crumb } from '$lib/components/common/Breadcrumbs.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -211,9 +213,15 @@
 	$effect(() => {
 		if (asksOfScan) void taskList.ensure();
 	});
-	const scan = $derived(asksOfScan ? scanSays(taskList.row(SCAN_TASK)) : null);
+	const scan = $derived(
+		asksOfScan ? scanSays(recordOf(taskList.row(SCAN_TASK), imports.tasks)) : null
+	);
 	/* The press waits for the answer, so a second scan is never offered in the moment before it. */
-	const scanUnread = $derived(asksOfScan && taskList.view === null && !taskList.failed);
+	const scanUnread = $derived(
+		asksOfScan &&
+			(taskList.view === null || (imports.tasks === null && !imports.problem)) &&
+			!taskList.failed
+	);
 	/* No folders at all, on an account that could add one. See `AddFolder` above. */
 	const folderless = $derived(!filtered && library.canManage && library.roots.length === 0);
 

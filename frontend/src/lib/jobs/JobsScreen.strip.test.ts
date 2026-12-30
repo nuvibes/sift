@@ -54,7 +54,7 @@ function page(jobs: Job[], total = 9): JobsPage {
 		step_back_over: [],
 		turbo_mode: false,
 		working: 0,
-		importing: 0,
+		importing: { files: 0, asset_id: null, name: null },
 		password_wanted: 0,
 		failed_task: null,
 		paused: false
@@ -82,6 +82,7 @@ beforeEach(() => {
 	history.replaceState(null, '', '/settings/tasks');
 	asked = [];
 	imports.page = null;
+	imports.tasks = null;
 	imports.problem = null;
 	imports.live = false;
 	imports.forgetRefusal();

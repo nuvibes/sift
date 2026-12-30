@@ -77,7 +77,7 @@ def test_no_screen_waits_for_a_runtime_that_does_not_answer(
     faces, smart = said["/api/faces/settings"], said["/api/semantic/status"]
     assert (faces["device_checking"], faces["device_problem"]) == (True, None)
     assert (smart["device_checking"], smart["ready"], smart["why"]) == (True, True, None)
-    held = {row["problem"] for row in said["/api/jobs"]["families"].values()}
+    held = {row["record"]["problem"] for row in said["/api/jobs"]["families"].values()}
     assert STILL_CHECKING in held, "Activity says so too, and hands out no file meanwhile"
     assert len(never_answered) == 1, "one question, however many screens look"
 

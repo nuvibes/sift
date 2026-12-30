@@ -64,7 +64,7 @@ const PAGE: JobsPage = {
 	working: 0,
 	password_wanted: 1,
 	failed_task: null,
-	importing: 0,
+	importing: { files: 0, asset_id: null, name: null },
 	paused: false
 };
 
@@ -90,6 +90,7 @@ beforeEach(() => {
 	// Activity is drawn under the tasks on the Tasks tab, where the section opens.
 	history.replaceState(null, '', '/settings/tasks');
 	imports.page = null;
+	imports.tasks = null;
 	imports.problem = null;
 	imports.live = false;
 	imports.forgetRefusal();

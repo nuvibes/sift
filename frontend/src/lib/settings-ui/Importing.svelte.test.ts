@@ -1,6 +1,6 @@
 /* Import tasks: what happens to a file as it arrives, and what is missing from the files here. */
 
-import { held, noEnd, range, record } from '$lib/jobs/testing-records';
+import { held, noEnd, pageOf, passOf, range, record } from '$lib/jobs/testing-records';
 import type { TaskRecord } from '$lib/jobs/standing';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
@@ -15,6 +15,7 @@ import { taskList, type TaskView } from '$lib/jobs/tasks.svelte';
 import type { components } from '$lib/api/schema';
 import { sayWindow } from '$lib/shell/when';
 import { jobChanges } from '$lib/library/changes.svelte';
+import { imports } from '$lib/library/imports.svelte';
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),
@@ -95,6 +96,48 @@ function setting(key: string, over: Partial<SettingEntry> = {}): SettingEntry {
 	return { key, value: true, default: true, label: key, ...over };
 }
 
+/* Each stage's rows on Activity, as the server names them. */
+const ROWS: Record<string, TaskView['rows']> = {
+	scan: [{ key: 'scan', parts: [] }],
+	generate: [
+		{ key: 'generate', parts: [] },
+		{ key: 'fingerprint', parts: ['fingerprint_file'] }
+	],
+	identify: [
+		{ key: 'identify', parts: [] },
+		{ key: 'semantic', parts: [] }
+	]
+};
+
+const LABELS: Record<string, string> = {
+	scan: 'Scan',
+	generate: 'Generate',
+	fingerprint: 'Fingerprint',
+	identify: 'Identify',
+	semantic: 'Smart Search'
+};
+
+/** Activity's page with these passes as they stand, and the rest at rest. */
+function standing(records: Record<string, TaskRecord>): void {
+	const page = pageOf(
+		Object.fromEntries(
+			Object.entries(LABELS).map(([key, label]) => [key, passOf(label, records[key] ?? record())])
+		)
+	);
+	mocks.get.mockImplementation(async (url: string) => (url === '/jobs' ? page : AT_REST));
+	imports.hold(page, imports.sent());
+	flushSync();
+}
+
+/** The passes at rest, with files they gave up on. */
+function refusing({ meaning, faces, ...rest }: Record<string, number>): void {
+	standing({
+		generate: record({ refused: rest }),
+		identify: record({ refused: faces ? { faces } : {} }),
+		semantic: record({ refused: meaning ? { meaning } : {} })
+	});
+}
+
 /** One task row, as `/api/tasks` sends it. */
 function taskRow(id: string, over: Partial<TaskView> = {}): TaskView {
 	return {
@@ -123,7 +166,8 @@ function taskRow(id: string, over: Partial<TaskView> = {}): TaskView {
 		set_in: id === 'smart-search' ? 'semantic' : id,
 		last: null,
 		next_run: null,
-		record: record(),
+		rows: ROWS[id] ?? [],
+		record: ROWS[id] ? null : record(),
 		press: 'Run now',
 		reads: [],
 		off: null,
@@ -164,7 +208,7 @@ beforeEach(() => {
 	mocks.retryBuild.mockResolvedValue({ forgotten: 0 });
 	mocks.fetchFolderAnswers.mockResolvedValue({ folders: [] });
 	mocks.foldersOutOfReach.mockResolvedValue([]);
-	mocks.get.mockResolvedValue(AT_REST);
+	standing({});
 	host = document.createElement('div');
 	document.body.append(host);
 });
@@ -202,35 +246,25 @@ function rowOf(id: string): HTMLElement {
 
 const stageRow = (stage: string): HTMLElement => rowOf(`tasks.${stage}.when`);
 
-/** What one stage says is still missing, on its row's foot line. Empty when it says nothing. */
-async function noteOf(stage: string): Promise<string> {
-	await vi.waitFor(() => stageRow(stage).querySelector('[data-fact="when"]'));
-	return host.querySelector(`[data-count="${stage}"]`)?.textContent ?? '';
+/** What a stage's foot says of its rows, a line apiece: the row's name where it has several, its
+ * state and its work. */
+async function linesOf(stage: string): Promise<string[]> {
+	await vi.waitFor(() => expect(stageRow(stage).querySelector('.badge')).not.toBeNull());
+	const row = stageRow(stage);
+	const several = [...row.querySelectorAll('.row-of')];
+	const said = (one: Element) =>
+		[
+			...one.querySelectorAll(
+				'.row-name, [data-fact]:not([data-fact="when"]) .word, [data-fact="work"]'
+			)
+		]
+			.map((part) => wordsOn(part))
+			.join(' | ');
+	return several.length ? several.map(said) : [said(row)];
 }
 
 const GENERATE = 'generate';
 const IDENTIFY = 'identify';
-
-it('names each thing that is missing, and never adds them into a count of files', async () => {
-	/* THE FAULT THIS GUARDS. Two products short on the same nine thousand files, added together
-	   and worded as files, would tell a library of 9,000 that it had 22,500. */
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({
-			files: 9000,
-			rows: [
-				row('thumbnails', 'Thumbnails', { files: 16000 }),
-				row('previews', 'Hover previews', { files: 6500 })
-			]
-		})
-	);
-
-	await draw();
-
-	const note = await noteOf(GENERATE);
-	expect(note).toContain('16,000 thumbnails');
-	expect(note).toContain('6,500 hover previews');
-	expect(note).not.toContain('22,500');
-});
 
 it("says what could not be generated on the stage row's own foot line, never loose between rows", async () => {
 	/* A sentence dropped between two rows would leave the next row with no line above it; as the
@@ -238,159 +272,65 @@ it("says what could not be generated on the stage row's own foot line, never loo
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({ files: 40, rows: [row('thumbnails', 'Thumbnails', { files: 0, cannot: 2 })] })
 	);
+	refusing({ thumbnails: 2 });
 
 	await draw();
 
-	// And the count says nothing: "Nothing missing" beside two files that could not be made would
-	// contradict the line after it.
-	expect(await noteOf(GENERATE)).toBe('');
+	expect(await linesOf(GENERATE), 'a state beside them').toContain('Generate | Up to date');
 	const foot = stageRow('generate').querySelector('.foot');
 	expect(foot?.textContent).toContain('2');
 	expect(foot?.textContent).toContain('thumbnails');
 	expect(document.querySelector('.gave-up')).toBeNull();
 });
 
-it('agrees with the number in front of it when there is only one', async () => {
-	/* The server declares each product's label once and in the plural, because that is how it
-	   reads everywhere else it is drawn; this is the one place a count goes in front of it. */
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({
-			rows: [
-				row('thumbnails', 'Thumbnails', { files: 1 }),
-				row('previews', 'Hover previews', { files: 1 }),
-				row('sprites', 'Sprites', { files: 2 })
-			]
-		})
-	);
-
-	await draw();
-
-	const note = await noteOf(GENERATE);
-	expect(note).toContain('1 thumbnail,');
-	expect(note).toContain('1 hover preview,');
-	expect(note).toContain('2 sprites');
-	expect(note).not.toContain('1 thumbnails');
-});
-
-it('leaves a label with nothing to take off exactly as it is', async () => {
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({ rows: [row('meaning', 'Smart Search', { files: 1 })] })
-	);
-
-	await draw();
-
-	expect(await noteOf(IDENTIFY)).toContain('1 Smart Search');
-});
-
-/** The Tasks page with these stages as they stand; every other read as it was. */
-function standing(records: Record<string, TaskRecord>, paused = false): void {
-	const others = mocks.get.getMockImplementation();
-	mocks.get.mockImplementation((url: string, ...rest: unknown[]) =>
-		url === '/jobs'
-			? Promise.resolve({ jobs: [], families: {}, housekeeping: [], paused })
-			: url === '/tasks'
-				? Promise.resolve({
-						quiet_hours: {
-							starts: '23:00',
-							ends: '07:00',
-							open: false,
-							opens_at: 0,
-							closes_at: null
-						},
-						keep_awake: true,
-						awake_now: false,
-						tasks: TASKS.map((id) => taskRow(id, { record: records[id] ?? record() }))
-					})
-				: others?.(url, ...rest)
-	);
-}
-
 const working = (over: Parameters<typeof record>[0] = {}) =>
 	record({ state: 'working', running: 1, left: { queued: 33 }, ...over });
 
-/* The faces, meaning and watermarks of a whole-library Identify at its last 33 files: the counts
-   are the library's, the time is Activity's. */
-const IDENTIFY_ROWS = [
-	row('faces', 'Faces', { files: 1785 }),
-	row('meaning', 'Smart Search', { files: 1785 }),
-	row('watermarks', 'Watermarks', { files: 1788 })
-];
-
-it('says the time of the files queued, and then of all the scan has still to bring', async () => {
-	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: IDENTIFY_ROWS }));
-	standing({ identify: working({ ends: range(600, 1200) }) });
-	await taskList.load();
+it("says each of a stage's rows as Activity draws it, and no sum of them", async () => {
+	/* Smart Search at work and faces waiting for a press: one card said "In progress, 454 files
+	   queued" beside a row's "530 files left". */
+	standing({
+		identify: record({ left: { on_request: 530 }, done: 12_000, total: 12_530 }),
+		semantic: working({
+			left: { queued: 454 },
+			done: 12_000,
+			total: 12_454,
+			ends: range(600, 1200)
+		})
+	});
 	await draw();
-	await vi.waitFor(async () => expect(await noteOf(IDENTIFY)).toContain(sayWindow(600, 1200)));
-	const note = await noteOf(IDENTIFY);
-	expect(note).toContain('1,785 faces');
-	expect(note).not.toContain('scanned');
-
-	const coming = { queued: 7, coming: 400 };
-	standing({
-		identify: working({ left: coming, ends: range(5, 30), with_the_read: range(1200, 2400) })
-	});
-	jobChanges.changed();
-	await vi.waitFor(async () =>
-		expect(await noteOf(IDENTIFY)).toContain(
-			'under a minute. More files are still being scanned: about 20 to 40 minutes until the last one is done.'
-		)
-	);
-	standing({
-		identify: working({ left: coming, ends: noEnd('measuring'), with_the_read: noEnd('counting') })
-	});
-	jobChanges.changed();
-	await vi.waitFor(async () =>
-		expect(await noteOf(IDENTIFY)).toMatch(/Calculating\. More files are still being scanned\.$/)
-	);
+	expect(await linesOf(IDENTIFY)).toEqual([
+		'Identify | 530 files left',
+		`Smart Search | In progress | 12,000 of 12,454 files, ${sayWindow(600, 1200)}`
+	]);
 });
 
 it.each(['scan', 'generate', 'identify'])(
 	'reads Paused with no time while %s is paused, and In progress with one after Resume',
 	async (stage) => {
-		mocks.fetchBuildSheet.mockResolvedValue(
-			sheet({ rows: [...IDENTIFY_ROWS, row('thumbnails', 'Thumbnails', { files: 678 })] })
-		);
-		const fact = (name: string) => stageRow(stage).querySelector(`[data-fact="${name}"]`);
 		standing({ [stage]: held('paused') });
-		await taskList.load();
 		await draw();
-		await vi.waitFor(() => expect(fact('paused')?.textContent).toContain('Paused'));
-		expect(fact('running')).toBeNull();
-		expect(stageRow(stage).textContent).not.toMatch(/minutes|Calculating/);
-		if (stage !== 'scan') await vi.waitFor(async () => expect(await noteOf(stage)).not.toBe(''));
-		expect(await noteOf(stage)).not.toContain('Paused');
+		expect((await linesOf(stage))[0]).toMatch(/Paused$/);
 
-		standing({ [stage]: working({ ends: range(600, 1500) }) });
-		jobChanges.changed();
-		await vi.waitFor(() => expect(fact('running')?.textContent).toContain('In progress'));
-		expect(fact('paused')).toBeNull();
-		if (stage !== 'scan') expect(await noteOf(stage)).toContain(sayWindow(600, 1500));
+		standing({ [stage]: working({ done: 7, total: 40, ends: range(600, 1500) }) });
+		expect((await linesOf(stage))[0]).toMatch(
+			new RegExp(`In progress \\| 7 of 40 files, ${sayWindow(600, 1500)}$`)
+		);
 	}
 );
 
 it('with no run going, says what a run over what waits would take', async () => {
-	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: IDENTIFY_ROWS }));
-	standing({
-		identify: record({ left: { on_request: 90000 }, would_take: range(64800, 86400) })
-	});
-	await taskList.load();
+	standing({ scan: record({ left: { on_request: 90000 }, would_take: range(64800, 86400) }) });
 	await draw();
-	await vi.waitFor(async () => expect(await noteOf(IDENTIFY)).toContain('about 18 to 24 hours'));
+	expect(await linesOf('scan')).toEqual(['90,000 files left | A run takes about 18 to 24 hours.']);
 });
 
 it('says Calculating, and what for, while the stage cannot say a range', async () => {
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({ rows: [row('thumbnails', 'Thumbnails', { files: 40 })] })
-	);
-	standing({ generate: working({ ends: noEnd('first_files') }) });
-	await taskList.load();
+	standing({ scan: working({ done: 0, total: 40, ends: noEnd('first_files') }) });
 	await draw();
-	await vi.waitFor(async () =>
-		expect(await noteOf(GENERATE)).toBe(
-			'40 thumbnails. Calculating: waiting for the first files to finish'
-		)
-	);
+	expect(await linesOf('scan')).toEqual([
+		'In progress | 0 of 40 files. Calculating: waiting for the first files to finish'
+	]);
 });
 
 it("names each stage's Edit by its stage, so they are not all just Edit", async () => {
@@ -403,52 +343,18 @@ it("names each stage's Edit by its stage, so they are not all just Edit", async 
 	expect(names).toEqual(['Edit Scan', 'Edit Generate', 'Edit Identify']);
 });
 
-it('says so plainly when a stage has nothing left to do', async () => {
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({ rows: [row('faces', 'Faces'), row('meaning', 'Smart Search')] })
-	);
-
+it('says a state on every card at rest, beside files that failed too', async () => {
+	standing({ generate: record({ refused: { thumbnails: 14 }, done: 40, total: 40 }) });
+	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: [row('thumbnails', 'Thumbnails')] }));
 	await draw();
-
-	expect(await noteOf(IDENTIFY)).toContain('Up to date');
+	expect(await linesOf('scan')).toEqual(['Up to date']);
+	expect(await linesOf(GENERATE)).toEqual(['Generate | Up to date', 'Fingerprint | Up to date']);
+	expect(await linesOf(IDENTIFY)).toEqual(['Identify | Up to date', 'Smart Search | Up to date']);
+	expect(stageRow(GENERATE).textContent).toContain('14 files failed');
 });
 
-const SCAN = 'scan';
-
-it('says Scan is up to date only where every library folder could be read', async () => {
-	await draw();
-
-	expect(await noteOf(SCAN)).toBe('Up to date');
-});
-
-it.each([
-	['a run of it is queued', { record: record({ state: 'due', waiting: 1 }) }],
-	['it runs', { record: record({ state: 'working', running: 1 }) }]
-])('never says a stage is up to date while %s', async (_when, over) => {
-	mocks.get.mockResolvedValue({ ...AT_REST, tasks: TASKS.map((id) => taskRow(id, over)) });
-	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: [row('faces', 'Faces')] }));
-	await taskList.load();
-	await draw();
-
-	await vi.waitFor(() => expect(stageRow(SCAN).querySelector('.facts')).not.toBeNull());
-	expect(stageRow(SCAN).textContent).not.toContain('Up to date');
-	expect(stageRow(IDENTIFY).textContent).not.toContain('Up to date');
-});
-
-it('names the library folder a scan cannot reach, as a way to Folders', async () => {
-	mocks.foldersOutOfReach.mockResolvedValue([{ id: 'r1', name: 'Holidays' }]);
-
-	await draw();
-
-	const note = host.querySelector('[data-count="scan"]')!;
-	await vi.waitFor(() =>
-		expect(wordsOn(note)).toBe("Up to date, except Holidays, which Sift can't reach.")
-	);
-	expect(note.querySelector('a')?.getAttribute('href')).toBe('/settings/library');
-});
-
-it('says both what is left to read and the folders a scan cannot reach', async () => {
-	mocks.fetchBuildSheet.mockResolvedValue(sheet({ unread: 12 }));
+it('names the library folders a scan cannot reach, as a way to Folders', async () => {
+	standing({});
 	mocks.foldersOutOfReach.mockResolvedValue([
 		{ id: 'r1', name: 'Holidays' },
 		{ id: 'r2', name: 'Archive' }
@@ -456,18 +362,13 @@ it('says both what is left to read and the folders a scan cannot reach', async (
 
 	await draw();
 
-	const note = host.querySelector('[data-count="scan"]')!;
-	await vi.waitFor(() =>
-		expect(wordsOn(note)).toBe("12 files left to read. Sift can't reach Holidays and Archive.")
-	);
-});
-
-it('keeps the Scan note it had when the folders cannot be asked', async () => {
-	mocks.foldersOutOfReach.mockRejectedValue(new Error('gone'));
-
-	await draw();
-
-	expect(await noteOf(SCAN)).toBe('Up to date');
+	const note = await vi.waitFor(() => {
+		const found = host.querySelector('[data-count="scan"]');
+		expect(found).not.toBeNull();
+		return found!;
+	});
+	expect(wordsOn(note)).toBe("Sift can't reach Holidays and Archive.");
+	expect(note.querySelector('a')?.getAttribute('href')).toBe('/settings/library');
 });
 
 it("draws each stage as its task's row, its Edit before Run now and the When said on the foot", async () => {
@@ -534,8 +435,9 @@ it('leaves the pane as it was when a read fails, rather than blanking every coun
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({ rows: [row('thumbnails', 'Thumbnails', { files: 5 })] })
 	);
+	standing({ generate: working({ done: 35, total: 40 }) });
 	await draw();
-	expect(await noteOf(GENERATE)).toContain('5 thumbnails');
+	expect((await linesOf(GENERATE))[0]).toContain('35 of 40 files');
 
 	mocks.fetchSettings.mockRejectedValue(new Error('unreachable'));
 	mocks.fetchBuildSheet.mockRejectedValue(new Error('unreachable'));
@@ -544,7 +446,7 @@ it('leaves the pane as it was when a read fails, rather than blanking every coun
 	flushSync();
 	await tick();
 
-	expect(await noteOf(GENERATE)).toContain('5 thumbnails');
+	expect((await linesOf(GENERATE))[0]).toContain('35 of 40 files');
 });
 
 /* The per-stage switches are not on the pane: each stage holds its task row and an Edit, and the
@@ -604,6 +506,7 @@ it('lets a sentence about files left out wrap, where the facts beside it keep to
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({ files: 40, rows: [row('thumbnails', 'Thumbnails', { files: 0, cannot: 22 })] })
 	);
+	refusing({ thumbnails: 22 });
 	await draw();
 	const facts = await vi.waitFor(() => {
 		const found = stageRow('generate').querySelector<HTMLElement>('.facts');
@@ -623,6 +526,7 @@ it('keeps Try again on the line with the last word of its sentence', async () =>
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({ files: 40, rows: [row('thumbnails', 'Thumbnails', { files: 0, cannot: 22 })] })
 	);
+	refusing({ thumbnails: 22 });
 	await draw();
 	const sentence = await vi.waitFor(() => {
 		const found = [...stageRow('generate').querySelectorAll<HTMLElement>('.sentence')].find((one) =>
@@ -655,6 +559,7 @@ it('makes the count of files a product left out open them, each with why, beside
 			]
 		})
 	);
+	refusing({ thumbnails: 24, faces: 1, meaning: 8 });
 	await draw();
 	const count = await vi.waitFor(() => {
 		const found = stageRow('generate').querySelector<HTMLElement>('[data-left-out] button');
@@ -716,6 +621,7 @@ it('says so when the left-out files cannot be read', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({ rows: [row('thumbnails', 'Thumbnails', { files: 0, cannot: 2 })] })
 	);
+	refusing({ thumbnails: 2 });
 	await draw();
 	const count = await vi.waitFor(() => {
 		const found = stageRow('generate').querySelector<HTMLElement>('[data-left-out] button');

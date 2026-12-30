@@ -4,18 +4,26 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import NamedTuple
+from dataclasses import dataclass, field
 
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.ledger import Estimate
+from sift.kernel.jobs.time_left import Task
 from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 
 
-class Elsewhere(NamedTuple):
-    """The files of a pass that another pass's tasks do for it, by type."""
+@dataclass(slots=True)
+class Elsewhere:
+    """The files of a pass that another pass's tasks do for it, by type, and those tasks."""
 
     maker: Family
-    files: dict[str, int]
+    files: dict[str, int] = field(default_factory=dict)
+    tasks: dict[Task, int] = field(default_factory=dict)
+
+    @property
+    def left(self) -> int:
+        return max(self.files.values(), default=0)
 
 
 def less(
@@ -30,28 +38,32 @@ def less(
     return found
 
 
-def ends_with(
-    answer: dict[str, FamilyOfWork], family: Family, other: Elsewhere, *, own: bool
-) -> None:
-    """A pass some of whose files another pass's tasks do ends no sooner than those tasks: priced
-    under its own type they would have no price for as long as the import went on."""
-    row, maker = answer[family.value], answer.get(other.maker.value)
-    if maker is None or row.reason is not None:
-        return
-    ends = [
-        (one.quick_seconds, one.slow_seconds, one.time_unknown, one.no_end)
-        for one in ([row, maker] if own else [maker])
-    ]
-    missing = next((one for one in ends if one[0] is None or one[1] is None), None)
-    update: dict[str, object]
-    if missing is not None:
-        update = {"quick_seconds": None, "slow_seconds": None}
-        update |= {"time_unknown": missing[2], "no_end": missing[3]}
-    else:
-        update = {
-            "quick_seconds": max(one[0] or 0 for one in ends),
-            "slow_seconds": max(one[1] or 0 for one in ends),
+def with_time(row: FamilyOfWork, estimate: Estimate) -> FamilyOfWork:
+    """`row` with this range."""
+    return row.model_copy(
+        update={
+            "quick_seconds": estimate.quick_seconds,
+            "slow_seconds": estimate.slow_seconds,
             "time_unknown": None,
             "no_end": None,
         }
-    answer[family.value] = row.model_copy(update=update)
+    )
+
+
+def last_of(row: FamilyOfWork, ends: list[FamilyOfWork]) -> FamilyOfWork:
+    """`row` with the time of the last of `ends` to end, or with the reason of one that has none."""
+    missing = next(
+        (one for one in ends if one.quick_seconds is None or one.slow_seconds is None), None
+    )
+    return row.model_copy(
+        update={
+            "quick_seconds": None
+            if missing is not None
+            else max(one.quick_seconds or 0 for one in ends),
+            "slow_seconds": None
+            if missing is not None
+            else max(one.slow_seconds or 0 for one in ends),
+            "time_unknown": None if missing is None else missing.time_unknown,
+            "no_end": None if missing is None else missing.no_end,
+        }
+    )

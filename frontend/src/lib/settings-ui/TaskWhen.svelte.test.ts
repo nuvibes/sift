@@ -59,6 +59,7 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		set_in: 'faces',
 		last: null,
 		next_run: null,
+		rows: [],
 		record: record(),
 		press: 'Run now',
 		reads: [],
@@ -280,13 +281,14 @@ it('is one line: the press on the right with the choice inside it, the facts und
 	}
 });
 
-it('says work held for quiet hours is queued FOR them, and when the next run is', async () => {
+it('says work held for quiet hours waits for them, and when the next run is', async () => {
 	await draw(
 		list(task({ record: { ...held('quiet_hours'), left: QUEUED }, next_run: NOW + 3600 }))
 	);
 
 	const facts = host.querySelector('.facts')?.textContent ?? '';
-	expect(facts).toContain('1,200 files queued: runs during quiet hours');
+	expect(facts).toContain('Waiting for quiet hours');
+	expect(facts).toContain('1,200 files queued');
 	expect(facts).toContain('Next in an hour');
 });
 
@@ -295,13 +297,13 @@ it('says work that is not held is only queued', async () => {
 
 	const facts = host.querySelector('.facts')?.textContent ?? '';
 	expect(facts).toContain('1,200 files queued');
-	expect(facts).not.toContain('runs during quiet hours');
+	expect(facts).not.toContain('quiet hours to');
 });
 
 /* Never "1 queued": a number with nothing it counts. */
 it('says what a queued count counts, one run', async () => {
 	await draw(
-		list(task({ record: record({ state: 'due', waiting: 1 }), unit: 'run', units: 'runs' }))
+		list(task({ record: record({ state: 'working', waiting: 1 }), unit: 'run', units: 'runs' }))
 	);
 	expect(host.querySelector('.facts')?.textContent).toContain('1 run queued');
 });

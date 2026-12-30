@@ -222,6 +222,7 @@ async def _families(
     live: Sequence[LiveWork] | None = None,
     unread: FilesToRead | None = None,
     recount: float | None = None,
+    ended: Collection[str] | None = None,
     pace: str | None = None,
     benchmark: bool = False,
     checking: bool = False,
@@ -234,9 +235,9 @@ async def _families(
 ) -> dict[str, FamilyOfWork]:
     """The long passes, each with its estimate, its reason and what it may do. `presses` alone
     describe a family whose live work is theirs; `unread` is what the walks have still to read;
-    `put_off` each type's rows put off to later. Until `known`, the first count of what each has
+    `put_off` each type's rows put off to later; `ended` the types a task of which has ended since
+    the count, all of them where not said. Until `known`, the first count of what each has
     left is under way: each row says it is calculating, and none is priced or scored."""
-    grouped = _job_types_by_family()
     lines = await _carrier_lines(queue, live)
     work, kinds, arriving = _with_the_unread(work, kinds or {}, arriving or {}, unread)
     reads = _Reads(
@@ -261,13 +262,12 @@ async def _families(
         lasts=lasts or {},
         failed=failed or {},
     )
-    answer, alone, standing_by_type = await _rows(grouped, reads)
+    answer, alone, standing_by_type = await _rows(_job_types_by_family(), reads)
     own = {key: one.outstanding for key, one in answer.items()}
-    answer = ending(pictured_in_the_read(answer, alone), recount, ledger, alone)
+    since = _ended_since(answer, recount, ended)
+    answer = ending(pictured_in_the_read(answer, alone), since, ledger, alone)
     figures: dict[str, Priced] = {}
-    if not known:
-        answer = {key: one.model_copy(update=_CALCULATING) for key, one in answer.items()}
-    answer = not_running(answer, pool, put_off or {}, ledger)
+    answer = not_running(answer if known else _uncounted(answer), pool, put_off or {}, ledger)
     if known and ledger is not None and pool is not None:
         work, kinds = less_standing(work, kinds or {}, standing_by_type, reads.arriving)
         answer = await priced_together(
@@ -286,7 +286,20 @@ async def _families(
             queued=queued_share(answer, coming or {}, unread),
         )
     answer = await _told(answer, alone, unread, pace, ledger, figures)
-    return recorded(_held_by_the_benchmark(answer), reads, own, coming or {}, unread, recount)
+    return recorded(_held_by_the_benchmark(answer), reads, own, coming or {}, unread, since)
+
+
+def _uncounted(answer: Mapping[str, FamilyOfWork]) -> dict[str, FamilyOfWork]:
+    return {key: one.model_copy(update=_CALCULATING) for key, one in answer.items()}
+
+
+def _ended_since(
+    answer: Mapping[str, FamilyOfWork], recount: float | None, ended: Collection[str] | None
+) -> set[str]:
+    """The rows a task of which has ended since what they have left was counted."""
+    if recount is None:
+        return set()
+    return {key for key, one in answer.items() if ended is None or {*ended} & {*one.types}}
 
 
 def _with_the_unread(
@@ -440,10 +453,9 @@ async def _family(
     else:
         estimate, standing = await _estimate(reads, family, priced, left, at_once, alone)
     on = await _switched_on(reads.board, types, reads.switches)
-    ready = True if (state := reads.readiness.get(family)) is None else state.ready
+    state = reads.readiness.get(family, Readiness(ready=True))
     # A coordinator's cap is its press's, not the family's window: "held" asks of its own types.
     own = [one for one in types if one not in reads.carriers]
-    held_now = _held(reads.pool, own)
     running = _running(reads, family, types)
     held_by = partial(
         _held_for_quiet,
@@ -458,10 +470,10 @@ async def _family(
     at_rest = outstanding > 0 and not running
     held = _held_by(
         paused=paused,
-        allowed=on and ready,
+        allowed=on and state.ready,
         # Asked only of a held family: the hour is the answer to "held until when".
         window=HeldWork(by=HeldBy.WINDOW, opens=await reads.board.window_opens(family))
-        if held_now
+        if _held(reads.pool, own)
         else None,
         quiet=held_by(held_rows=reads.held_rows),
         by_check=reads.checking and at_rest,
@@ -473,8 +485,9 @@ async def _family(
         label=FAMILY_LABELS[family],
         types=sorted(types),
         on=on,
-        ready=ready,
-        problem=None if state is None else state.problem,
+        ready=state.ready,
+        part_ready=state.part,
+        problem=state.problem,
         # The benchmark's floor before any run of this pass is the least it takes, not a range.
         quick_seconds=None if estimate is None or estimate.floor else estimate.quick_seconds,
         slow_seconds=None if estimate is None or estimate.floor else estimate.slow_seconds,
@@ -491,7 +504,7 @@ async def _family(
         handed_out_later=for_task if walked else 0,
         paused=paused,
         held=held,
-        reason=_reason(held, up_to_date=on and ready and left <= 0 and outstanding == 0),
+        reason=_reason(held, up_to_date=on and state.ready and left <= 0 and outstanding == 0),
         task=FAMILY_TASKS.get(family),
         runs=runs(family, off),
         running=running,
@@ -677,36 +690,37 @@ def _with_presses(
     press: Presses, library_left: float, done: int, total: int, parts: list[PartOfWork]
 ) -> tuple[float, int, int, list[PartOfWork]]:
     """A family's left, done, total and lines with the runs over some files: alone, those runs are
-    the row; beside the library's work, what they make again is added to it."""
-    if not press.going:
-        return library_left, done, total, parts
-    if press.alone:
-        tallies = {job_type: list(counted) for job_type, counted in press.parts.items()}
-        for job_type in {*press.folders_done, *press.folders_total}:
-            made = press.folders_done.get(job_type, 0)
-            tally = tallies.setdefault(job_type, [0, 0])
-            tally[0] += made
-            tally[1] += max(made, press.folders_total.get(job_type, 0))
-        order = {part.type: index for index, part in enumerate(parts)}
-        lines = [
-            PartOfWork(type=job_type, caption=counted_as(job_type), done=min(got, of), total=of)
-            for job_type, (got, of) in sorted(
-                tallies.items(), key=lambda one: (order.get(one[0], len(order)), one[0])
+    the row; beside the library's work they are among the files it counts, all but those of work
+    that is turned off, which it counts none of."""
+    if not press.alone:
+        lines = []
+        for part in parts:
+            got, of = press.parts.get(part.type, (0, 0)) if part.total == 0 else (0, 0)
+            lines.append(
+                part.model_copy(update={"done": part.done + got, "total": part.total + of})
             )
-            if of > 0
-        ]
-        return (
-            float(press.live + press.folders_left),
-            sum(line.done for line in lines),
-            sum(line.total for line in lines),
-            lines,
+            library_left, done, total = library_left + of - got, done + got, total + of
+        return library_left, done, total, lines
+    tallies = {job_type: list(counted) for job_type, counted in press.parts.items()}
+    for job_type in {*press.folders_done, *press.folders_total}:
+        made = press.folders_done.get(job_type, 0)
+        tally = tallies.setdefault(job_type, [0, 0])
+        tally[0] += made
+        tally[1] += max(made, press.folders_total.get(job_type, 0))
+    order = {part.type: index for index, part in enumerate(parts)}
+    lines = [
+        PartOfWork(type=job_type, caption=counted_as(job_type), done=min(got, of), total=of)
+        for job_type, (got, of) in sorted(
+            tallies.items(), key=lambda one: (order.get(one[0], len(order)), one[0])
         )
-    lines = []
-    for part in parts:
-        got, of = press.again_parts.get(part.type, [0, 0])
-        lines.append(part.model_copy(update={"done": part.done + got, "total": part.total + of}))
-        done, total = done + got, total + of
-    return library_left + press.again_live, done, total, lines
+        if of > 0
+    ]
+    return (
+        float(press.live + press.folders_left),
+        sum(line.done for line in lines),
+        sum(line.total for line in lines),
+        lines,
+    )
 
 
 def pictured_in_the_read(
@@ -733,15 +747,16 @@ def pictured_in_the_read(
 
 def ending(
     answer: dict[str, FamilyOfWork],
-    recount: float | None,
+    since: Collection[str],
     ledger: Ledger | None,
     alone: Collection[str] = (),
 ) -> dict[str, FamilyOfWork]:
-    """A pass whose last task has just ended, while the count of what waits is from before it:
-    still under way, so its time stays until the count lands and says whether any file is left."""
-    if recount is None or ledger is None:
+    """A pass whose last task has just ended, while the count of what waits is from before it (the
+    rows of `since`): still under way, so its time stays until the count lands and says whether any file is left."""
+    if ledger is None:
         return answer
-    for key, row in answer.items():
+    for key in since:
+        row = answer[key]
         run = ledger.open_run(Family(key))
         if run is None or run.stopped or row.outstanding > 0 or row.waiting <= 0 or key in alone:
             continue

@@ -1,13 +1,14 @@
 /* Import tasks: the switches on each stage's Edit page, and trying again the files a product gave up
  * on. */
 
-import { record } from '$lib/jobs/testing-records';
+import { pageOf, passOf, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
 import type { TaskView } from '$lib/jobs/tasks.svelte';
 import type { BuildRow, BuildSheet } from '$lib/library/importing';
 import { pressWithMouse } from '../../test-setup';
+import { imports } from '$lib/library/imports.svelte';
 import { drilldown } from './drilldown.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
 import Importing from './Importing.svelte';
@@ -63,6 +64,21 @@ const ENTRIES: SettingEntry[] = [
 	}
 ];
 
+/* Each stage's rows on Activity, as the server names them. */
+const ROWS: Record<string, TaskView['rows']> = {
+	scan: [{ key: 'scan', parts: [] }],
+	generate: [{ key: 'generate', parts: [] }],
+	identify: [{ key: 'identify', parts: [] }]
+};
+
+/** Activity's page, with this many files Generate gave up on. */
+const page = (cannot = 0) =>
+	pageOf({
+		scan: passOf('Scan', record()),
+		generate: passOf('Generate', record(cannot ? { refused: { thumbnails: cannot } } : {})),
+		identify: passOf('Identify', record())
+	});
+
 const taskRow = (id: string): TaskView => ({
 	id,
 	title: `Task ${id}`,
@@ -85,11 +101,24 @@ const taskRow = (id: string): TaskView => ({
 	set_in: id,
 	last: null,
 	next_run: null,
-	record: record(),
+	rows: ROWS[id],
+	record: null,
 	press: 'Run now',
 	reads: [],
 	off: null
 });
+
+const TASKS = {
+	quiet_hours: { starts: '23:00', ends: '07:00', open: false, opens_at: 0, closes_at: null },
+	keep_awake: true,
+	awake_now: false,
+	tasks: ['scan', 'generate', 'identify'].map(taskRow)
+};
+
+/** What the two reads of the pane's rows answer: the tasks, and Activity's page. */
+function answers(activity: ReturnType<typeof page>): void {
+	mocks.get.mockImplementation(async (url: string) => (url === '/jobs' ? activity : TASKS));
+}
 
 /** The sheet with this many thumbnails waiting, and this many given up on. */
 function sheet(files: number, cannot = 0): BuildSheet {
@@ -149,18 +178,13 @@ function control(key: string): HTMLElement {
 }
 
 const isOn = (key: string) => control(key).getAttribute('aria-checked');
-const generateSays = () => host.querySelector('[data-count="generate"]')?.textContent ?? '';
 
 beforeEach(() => {
 	mocks.fetchSettings.mockResolvedValue([{ name: 'Importing', settings: ENTRIES }]);
 	mocks.saveSettings.mockResolvedValue(undefined);
 	mocks.fetchBuildSheet.mockResolvedValue(sheet(5));
-	mocks.get.mockResolvedValue({
-		quiet_hours: { starts: '23:00', ends: '07:00', open: false, opens_at: 0, closes_at: null },
-		keep_awake: true,
-		awake_now: false,
-		tasks: ['scan', 'generate', 'identify'].map(taskRow)
-	});
+	answers(page());
+	imports.hold(page(), imports.sent());
 	for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCapture'] as const) {
 		if (!(name in Element.prototype)) {
 			Object.defineProperty(Element.prototype, name, { value: () => false, writable: true });
@@ -175,13 +199,6 @@ afterEach(() => {
 	drilldown.close();
 	vi.resetAllMocks();
 	document.body.innerHTML = '';
-});
-
-it('says how many files wait for the scan', async () => {
-	mocks.fetchBuildSheet.mockResolvedValue({ ...sheet(0), unread: 3 });
-	await draw();
-
-	expect(host.querySelector('[data-count="scan"]')?.textContent).toBe('3 files left to read');
 });
 
 describe("a stage's Edit page", () => {
@@ -199,17 +216,18 @@ describe("a stage's Edit page", () => {
 
 	it('saves a switch on the Generate page, and counts again what is missing', async () => {
 		await draw();
+		const read = mocks.fetchBuildSheet.mock.calls.length;
 		await openEdit(COPY.generate.heading);
 		expect(drilldown.title).toBe(COPY.generate.pageTitle);
-		expect(generateSays()).toContain('5 thumbnails');
-		mocks.fetchBuildSheet.mockResolvedValue(sheet(12));
 
 		control(PREVIEWS).click();
 		await settle();
 
 		expect(mocks.saveSettings).toHaveBeenCalledExactlyOnceWith({ [PREVIEWS]: true });
 		expect(isOn(PREVIEWS)).toBe('true');
-		expect(generateSays()).toContain('12 thumbnails');
+		expect(mocks.fetchBuildSheet.mock.calls.length, 'what a switch changes is read again').toBe(
+			read + 1
+		);
 	});
 
 	it('saves what a hover preview shows, as the answer that was picked', async () => {
@@ -267,7 +285,10 @@ describe('trying again the files a product gave up on', () => {
 	const again = () =>
 		host.querySelector<HTMLButtonElement>('[id="tasks.generate.when"] .with-press button');
 
-	beforeEach(() => mocks.fetchBuildSheet.mockResolvedValue(sheet(0, 2)));
+	beforeEach(() => {
+		answers(page(2));
+		imports.hold(page(2), imports.sent());
+	});
 
 	it('offers them once more, says so while it does, and counts them again', async () => {
 		let done: () => void = () => {};
@@ -285,11 +306,10 @@ describe('trying again the files a product gave up on', () => {
 		await settle();
 		expect(mocks.retryBuild).toHaveBeenCalledOnce();
 
-		mocks.fetchBuildSheet.mockResolvedValue(sheet(2));
+		answers(page());
 		done();
 		await settle();
 		expect(again()).toBeNull();
-		expect(generateSays()).toContain('2 thumbnails');
 	});
 
 	it('says when they could not be offered, and leaves the press to try once more', async () => {

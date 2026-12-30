@@ -38,9 +38,10 @@ class FamilyOfWork(Wire):
     done: int = 0
     total: int = 0
     parts: list[PartOfWork] = Field(default_factory=list)
-    #: Switched on, and able to run on this machine; `problem` is why not, in the feature's words.
+    #: Switched on, and able to run on this machine, or some of its work is; `problem` is why not.
     on: bool = True
     ready: bool = True
+    part_ready: bool = False
     problem: str | None = None
     held: HeldWork | None = None
     later: Later | None = None

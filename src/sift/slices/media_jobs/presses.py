@@ -30,15 +30,9 @@ class Presses:
 
     live: int = 0
     """Pressed rows still going: queued, running or held."""
-    again_live: int = 0
-    """Of those, the rows that make their work again where the file has it (`AGAIN`). No count of
-    the library holds them, so beside a pass over the library they are added to it; a pressed row
-    for a file that lacks the work is one of the library's owed files already."""
     parts: dict[str, list[int]] = field(default_factory=dict)
     """By the job type the work is drawn as: [done, total] of the presses still going. A failed
     row is in the total and not done; a cancelled one is in neither, as work somebody called off."""
-    again_parts: dict[str, list[int]] = field(default_factory=dict)
-    """The same, for the rows that make their work again."""
     folders: int = 0
     """Live rows of runs over some library folders: their pages and their files' tasks."""
     folders_done: dict[str, int] = field(default_factory=dict)
@@ -153,7 +147,6 @@ def _tally_live(
             press = answer.setdefault(family, Presses())
             if line.pressed:
                 press.live += line.count
-                press.again_live += line.count if line.again else 0
             elif line.folders:
                 press.folders += line.count
             elif line.type in carriers or line.type in counted:
@@ -243,8 +236,7 @@ async def _tally_pressed(
                         tally_of = press.folders_done if ended else press.folders_failed
                         tally_of[part] = tally_of.get(part, 0) + row.count
                     continue
-                for share in [press.parts] + ([press.again_parts] if row.again else []):
-                    tally = share.setdefault(part, [0, 0])
-                    tally[1] += row.count
-                    if row.state is JobState.DONE:
-                        tally[0] += row.count
+                tally = press.parts.setdefault(part, [0, 0])
+                tally[1] += row.count
+                if row.state is JobState.DONE:
+                    tally[0] += row.count

@@ -14,14 +14,14 @@ from sift.kernel import wiring
 from sift.kernel.jobs import registry
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.switchboard import Readiness
+from sift.slices.media_jobs.tests.support import counted_page
 from sift.slices.tasks.tests.test_route import TASKS, app, client, sign_in
 
 __all__ = ["app", "client"]
 
 pytestmark = [pytest.mark.integration]
 
-#: The tasks that are one whole pass on Activity, or one row of its housekeeping.
-PASSES = {"scan": "scan", "smart-search": "semantic"}
+#: The tasks that are one row of Activity's housekeeping.
 CHORES = ("backup", "duplicates", "suggestions", "enrichment")
 RECOGNITION = ("identify", "faces", "smart-search", "watermarks")
 
@@ -69,22 +69,28 @@ def _held(record: dict[str, Any]) -> str | None:
     return record["held"]["by"] if record["held"] else None
 
 
+def _says_paused(row: dict[str, Any], page: dict[str, Any]) -> bool:
+    """Whether a card's line says Paused: its row of Activity, or its own parts of one."""
+    chores = {one["job_type"]: one for one in page["housekeeping"]}
+    found = page["families"].get(row["key"]) or chores[row["key"]]
+    if not row["parts"]:
+        return _held(found["record"]) == "paused"
+    parts = [one for one in found["parts"] if one["type"] in row["parts"]]
+    return _held(found["record"]) == "paused" or (
+        bool(parts) and all(one["paused"] for one in parts)
+    )
+
+
 def _said(client: TestClient) -> tuple[set[str], dict[str, Any]]:
-    """The tasks that say Paused, and Activity's page, once the two agree of the same work."""
+    """The tasks with a line that says Paused, and the page of Activity those lines are read off."""
+    page = counted_page(client)
+    tasks = client.get(TASKS).json()["tasks"]
     paused = {
-        one["id"] for one in client.get(TASKS).json()["tasks"] if _held(one["record"]) == "paused"
+        one["id"]
+        for one in tasks
+        if any(_says_paused(row, page) for row in one["rows"])
+        or (one["record"] is not None and _held(one["record"]) == "paused")
     }
-    page = client.get("/api/jobs").json()
-    for task, family in PASSES.items():
-        row = page["families"][family]["record"]
-        assert (task in paused) is (_held(row) == "paused"), task
-    # A stage of two passes is paused whenever the pass by its own name is.
-    for stage in ("generate", "identify"):
-        row = page["families"][stage]["record"]
-        assert stage in paused or _held(row) != "paused", stage
-    chores = {one["task"]: one for one in page["housekeeping"] if one["task"]}
-    for task in CHORES:
-        assert (task in paused) is (_held(chores[task]["record"]) == "paused"), task
     for row in [*page["families"].values(), *page["housekeeping"]]:
         if _held(row["record"]) == "paused":
             assert row["record"]["ends"] is None, row["label"]
@@ -118,7 +124,7 @@ def _said(client: TestClient) -> tuple[set[str], dict[str, Any]]:
         pytest.param(
             [{"family": "semantic"}],
             [_file("identify_file", "faces", "meaning")],
-            {"smart-search"},
+            {"smart-search", "identify"},
             id="a pass whose files another pass's run goes on with",
         ),
         pytest.param(
@@ -142,13 +148,13 @@ def _said(client: TestClient) -> tuple[set[str], dict[str, Any]]:
         pytest.param(
             [{"family": "semantic"}],
             [],
-            {"smart-search"},
+            {"smart-search", "identify"},
             id="a stage at rest whose run would start",
         ),
         pytest.param(
             [{"family": "semantic"}],
             [_file("semantic_describe"), _file("face_scan")],
-            {"smart-search"},
+            {"smart-search", "identify"},
             id="a stage whose other pass is paused and its own at work",
         ),
         pytest.param(
@@ -173,7 +179,7 @@ def _said(client: TestClient) -> tuple[set[str], dict[str, Any]]:
         pytest.param(
             [{"type": "identify_file"}],
             [_file("identify_file", "faces")],
-            {"faces", "identify"},
+            {"faces", "watermarks", "identify"},
             id="the run of a task's own pass",
         ),
     ],
@@ -221,11 +227,11 @@ def test_a_run_already_going_is_not_said_paused_and_a_passs_files_in_hand_are(
     _queue(client, [("backup_run", {}), _file("face_scan")], running=True)
     client.post("/api/jobs/pause", json={})
 
-    paused, _page = _said(client)
+    paused, page = _said(client)
 
-    rows = {one["id"]: one for one in client.get(TASKS).json()["tasks"]}
-    assert rows["backup"]["record"]["state"] == "working" and "backup" not in paused
-    assert rows["faces"]["record"]["running"] and "faces" in paused
+    backup = next(one for one in page["housekeeping"] if one["task"] == "backup")
+    assert backup["record"]["state"] == "working" and "backup" not in paused
+    assert page["families"]["identify"]["record"]["running"] and "faces" in paused
 
 
 def test_a_pass_that_cannot_run_here_says_that_and_no_pause(client: TestClient) -> None:

@@ -22,7 +22,7 @@ const EMPTY: JobsPage = {
 	step_back_over: [],
 	turbo_mode: false,
 	working: 0,
-	importing: 0,
+	importing: { files: 0, asset_id: null, name: null },
 	password_wanted: 0,
 	failed_task: null,
 	paused: false
@@ -71,6 +71,7 @@ beforeEach(() => {
 	// The shared page is a module singleton, so a test that left one behind would hand it to the
 	// next test as if the server had said it.
 	imports.page = null;
+	imports.tasks = null;
 	imports.problem = null;
 	imports.live = false;
 	imports.forgetRefusal();

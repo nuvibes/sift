@@ -37,7 +37,7 @@ function page(failed: number): JobsPage {
 		...{
 			turbo_mode: false,
 			working: 0,
-			importing: 0,
+			importing: { files: 0, asset_id: null, name: null },
 			password_wanted: 0,
 			failed_task: null,
 			paused: false
@@ -56,6 +56,7 @@ beforeEach(() => {
 	answer = page(1);
 	asked = [];
 	imports.page = null;
+	imports.tasks = null;
 	vi.stubGlobal(
 		'fetch',
 		vi.fn(async (url: URL) => {

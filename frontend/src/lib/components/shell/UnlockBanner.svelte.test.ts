@@ -98,6 +98,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	session.viewer = undefined;
 	imports.page = null;
+	imports.tasks = null;
 });
 
 describe('the unlock bar', () => {
@@ -195,6 +196,7 @@ describe('a Not now across a reload', () => {
 		unlock.follow(0);
 		if (kept !== null) localStorage.setItem(KEPT, kept);
 		imports.page = null;
+		imports.tasks = null;
 		imports.passwordWanted = 0;
 		render();
 	}

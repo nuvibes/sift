@@ -67,6 +67,8 @@ class Ahead:
     recount_in: float | None = None
     """While not settled, the seconds until the count after the run's end lands, as the last
     count took; None when settled, and before the first count lands."""
+    ended: frozenset[str] = frozenset()
+    """The kinds of work a job of which has ended since this count: only theirs is it wrong for."""
     known: bool = True
     """False before this process's first count has landed: every count in it is empty, and that
     count is under way."""
@@ -151,6 +153,11 @@ class WorkAhead:
             settled=settled,
             known=known,
             recount_in=None if settled or not known else self._recount_in(),
+            ended=frozenset(
+                kind
+                for kind, done in self._finished_now.items()
+                if self._finished_when_counted.get(kind) != done
+            ),
             waiting=dict(self._answer),
             by_kind={job_type: dict(kinds) for job_type, kinds in self._by_kind.items()},
             done=dict(self._done),

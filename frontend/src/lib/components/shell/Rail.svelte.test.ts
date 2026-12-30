@@ -56,6 +56,7 @@ afterEach(() => {
 	imports.downloadFailed = false;
 	imports.downloadSucceeded = false;
 	imports.page = null;
+	imports.tasks = null;
 	presses.asked = [];
 	presses.answer = Promise.resolve();
 	mocks.session.isAdmin = true;

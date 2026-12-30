@@ -5086,6 +5086,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/importing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Importing
+         * @description How many files are being imported: `importing` of the page of tasks without the page, so
+         *     the line over a wall can follow every change the live connection tells of.
+         */
+        get: operations["read_importing_api_jobs_importing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/in-use": {
         parameters: {
             query?: never;
@@ -17863,6 +17884,28 @@ export interface components {
             id: string;
         };
         /**
+         * Importing
+         * @description What is on its way into the library now.
+         */
+        Importing: {
+            /**
+             * Asset Id
+             * @description The file, where it is one this user may be shown.
+             */
+            asset_id: string | null;
+            /**
+             * Files
+             * @description How many files are being imported: those the scans have still to read, and those whose pictures are not created yet, each once.
+             * @default 0
+             */
+            files: number;
+            /**
+             * Name
+             * @description That file's name.
+             */
+            name: string | null;
+        };
+        /**
          * IndexRemoved
          * @description What removing the index will take, and the job taking it.
          */
@@ -18093,12 +18136,8 @@ export interface components {
              * @default []
              */
             housekeeping: components["schemas"]["Chore"][];
-            /**
-             * Importing
-             * @description How many files are being imported: those the scans have still to read, and those whose pictures are not created yet, each once. What the line over a wall says.
-             * @default 0
-             */
-            importing: number;
+            /** @description What the line over a wall says. */
+            importing: components["schemas"]["Importing"];
             /** Jobs */
             jobs: components["schemas"]["JobView"][];
             /**
@@ -23919,6 +23958,22 @@ export interface components {
             which: components["schemas"]["HistoryDetail"][];
         };
         /**
+         * RowView
+         * @description A row of Activity a task is, or is part of.
+         */
+        RowView: {
+            /**
+             * Key
+             * @description The pass's key in `families`, or the chore's `job_type`.
+             */
+            key: string;
+            /**
+             * Parts
+             * @description The pass's `parts` that are this task's, by type; empty for all of the row.
+             */
+            parts: string[];
+        };
+        /**
          * RunNowGroup
          * @description One stage of the Importing pane, and the passes under it that can run for one file.
          */
@@ -27439,8 +27494,13 @@ export interface components {
              * @description For a stage that is several tasks' work, the tasks its When reads; else empty.
              */
             reads: string[];
-            /** @description How it stands, the same record its row has on Activity. */
-            record: components["schemas"]["TaskRecord"];
+            /** @description How it stands, for a task with no row on Activity; else null: its `rows` say. */
+            record: components["schemas"]["TaskRecord"] | null;
+            /**
+             * Rows
+             * @description The rows of Activity (`GET /jobs`) that say how it stands, in their order; empty for upkeep with no row there.
+             */
+            rows: components["schemas"]["RowView"][];
             /**
              * Set In
              * @description The settings section that owns it, or empty.
@@ -36378,6 +36438,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cleared"];
+                };
+            };
+        };
+    };
+    read_importing_api_jobs_importing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Importing"];
                 };
             };
         };

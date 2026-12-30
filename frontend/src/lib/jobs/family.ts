@@ -233,7 +233,7 @@ export function passes(page: JobsPage | null, around: Around = {}, now = 0): Pas
 				tone,
 				hint,
 				when: off ? CHANGE_IN_IMPORTING : long ? CALCULATING : standsAlone(time),
-				aside: record.problem ?? startsSaid(record, whenOf(family, declared, around)),
+				aside: record.problem ?? startsSaid(record, whenOf(family, declared, around), eco),
 				pace: off ? null : (declared.pace ?? (long ? time : null)),
 				settingLink: off,
 				progress: record.total > 0 ? (record.done / record.total) * 100 : 0,
@@ -255,11 +255,20 @@ export function passes(page: JobsPage | null, around: Around = {}, now = 0): Pas
 
 /** What starts the files nothing is queued for: apart from the state, which is short enough to
  * read whole in its chip, and never said of files that have a task. */
-function startsSaid(record: TaskRecord, when: string | undefined): string | null {
+function startsSaid(record: TaskRecord, when: string | undefined, eco: boolean): string | null {
 	const { coming, on_request: pressed } = record.left;
 	if (record.state === 'off' || record.state === 'cannot_run') return null;
-	if (record.state === 'idle') return COPY.starts(pressed, coming + record.left.queued, when);
+	if (record.state === 'idle') {
+		const starts = COPY.starts(pressed, coming + record.left.queued, when);
+		return [starts, takesSaid(record, eco)].filter(Boolean).join(' ') || null;
+	}
 	return pressed > 0 ? COPY.startsMore(pressed) : null;
+}
+
+/** What a run over the files a task at rest has left would take, or null where that isn't known. */
+export function takesSaid(record: TaskRecord, eco: boolean): string | null {
+	const about = endSaid(record.would_take, eco);
+	return about ? COPY.takes(about) : null;
 }
 
 /** The When of the task a pass runs as: of several tasks, the one they share, or none where they
@@ -297,7 +306,7 @@ export function sayLeft(said: string): string {
 /** The line under the bar: done of what wants doing. While a folder is still being counted there is
  * no whole to be done of, so what is read and what is left are said apart: a total that is not
  * known yet falls and rises as folders are listed. */
-function doneOf(family: string, record: TaskRecord): string {
+export function doneOf(family: string, record: TaskRecord): string {
 	const counting = wholeEnd(record)?.unknown === 'counting';
 	if (family === 'scan' && counting && record.done > 0)
 		return COPY.reading(record.done, leftOf(record));

@@ -61,6 +61,7 @@ function task(id: string, over: Partial<TaskView> = {}): TaskView {
 		set_in: '',
 		last: null,
 		next_run: null,
+		rows: [],
 		record: record(),
 		press: 'Run now',
 		reads: [],

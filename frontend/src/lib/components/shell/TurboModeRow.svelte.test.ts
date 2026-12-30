@@ -22,6 +22,7 @@ afterEach(() => {
 	drawn = undefined;
 	host?.remove();
 	imports.page = null;
+	imports.tasks = null;
 	pressed.asked = [];
 });
 

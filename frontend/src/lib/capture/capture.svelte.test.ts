@@ -179,6 +179,7 @@ describe('settling a placeholder', () => {
 			'Already in your library: Photos > Summer'
 		]);
 		imports.page = null;
+		imports.tasks = null;
 	});
 
 	it('says once, for the whole batch, what was not imported, and opens Quarantine', () => {
@@ -223,6 +224,7 @@ describe('settling a placeholder', () => {
 			]);
 		}
 		imports.page = null;
+		imports.tasks = null;
 	});
 
 	it('names what is importing, and says the link where a paste has no file', async () => {
@@ -256,6 +258,7 @@ describe('settling a placeholder', () => {
 			'Already in your library: Photos > Summer'
 		]);
 		imports.page = null;
+		imports.tasks = null;
 	});
 
 	it('says nothing for a file that landed as a new one', () => {
@@ -268,6 +271,7 @@ describe('settling a placeholder', () => {
 
 		expect(toasts.items).toEqual([]);
 		imports.page = null;
+		imports.tasks = null;
 	});
 });
 

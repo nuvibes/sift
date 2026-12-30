@@ -213,24 +213,6 @@ class LiveProducts:
 
 
 @dataclass(frozen=True, slots=True)
-class WaitingWork:
-    """What one or more waiting rows would do to a file."""
-
-    type: str
-    held: bool
-    """Whether it waits for quiet hours."""
-    products: tuple[str, ...]
-
-
-@dataclass(frozen=True, slots=True)
-class WaitingFiles:
-    """Files that the same work waits for, counted. See `_WAITING_FILES`."""
-
-    count: int
-    work: tuple[WaitingWork, ...]
-
-
-@dataclass(frozen=True, slots=True)
 class LiveWork:
     """Live rows of one type naming the same products, split by whether a person pressed them."""
 

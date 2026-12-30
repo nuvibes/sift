@@ -24,7 +24,7 @@ function page(over: Partial<JobsPage>): JobsPage {
 		step_back_over: [],
 		turbo_mode: false,
 		working: 0,
-		importing: 0,
+		importing: { files: 0, asset_id: null, name: null },
 		password_wanted: 0,
 		failed_task: null,
 		paused: false,

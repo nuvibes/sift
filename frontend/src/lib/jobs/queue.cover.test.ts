@@ -7,6 +7,8 @@ import { Queue } from './queue.svelte';
 
 const mocks = vi.hoisted(() => ({ get: vi.fn() }));
 
+const NOTHING = { files: 0, asset_id: null, name: null };
+
 vi.mock('$lib/api/client', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/api/client')>()),
 	api: { get: mocks.get }
@@ -27,7 +29,7 @@ beforeEach(() => {
 	refusal = null;
 	reads = [];
 	mocks.get.mockImplementation(async (path: string, { query }: Asked) => {
-		if (path === '/jobs') return { jobs: [], total: 0 } as unknown as JobsPage;
+		if (path === '/jobs') return { jobs: [], total: 0, importing: NOTHING } as unknown as JobsPage;
 		expect(path).toBe('/jobs/scan-1/steps');
 		reads.push({ offset: query.offset, limit: query.limit });
 		if (refusal) throw refusal;

@@ -19,6 +19,7 @@
 	import Tabs from '$lib/components/common/Tabs.svelte';
 	import ContextMenuGroup from '$lib/components/common/ContextMenuGroup.svelte';
 	import { jobChanges, jobEnds, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
+	import { imports } from '$lib/library/imports.svelte';
 	import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -228,14 +229,15 @@
 
 	/* One bar per family, from the page the socket pushes, with each task's When; the words are in
 	   `standing`, where a test can reach them. */
+	const standing = $derived(imports.tasks ?? queue.page);
 	const whens = $derived(Object.fromEntries(taskList.tasks.map((one) => [one.id, one.when])));
-	const queues = $derived(passes(queue.page, { whens }, now));
+	const queues = $derived(passes(standing, { whens }, now));
 	/* The products' names, for the page that lists the files one of them can't be made for. */
 	const anyLeftOut = $derived(queues.some((one) => one.leftOut > 0));
 	$effect(() => {
 		if (anyLeftOut) void leftOut.read();
 	});
-	const chored = $derived(chores(queue.page, now));
+	const chored = $derived(chores(standing, now));
 
 	/* PAUSE, RESUME AND CANCEL, on a pass, a sub-task and (on Options) the whole queue. */
 	async function doPause(which: Which, paused: boolean, title: string): Promise<void> {

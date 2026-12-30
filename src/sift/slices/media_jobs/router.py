@@ -66,6 +66,7 @@ from sift.slices.media_jobs.activity_families import (
 )
 from sift.slices.media_jobs.activity_wire import Chore as Chore
 from sift.slices.media_jobs.activity_wire import FailureLine as FailureLine
+from sift.slices.media_jobs.activity_wire import Importing as Importing
 from sift.slices.media_jobs.activity_wire import JobsPage as JobsPage
 from sift.slices.media_jobs.activity_wire import JobView as JobView
 from sift.slices.media_jobs.activity_wire import KindOfWork as KindOfWork
@@ -80,7 +81,7 @@ from sift.slices.media_jobs.activity_wire import StepSummary as StepSummary
 from sift.slices.media_jobs.activity_wire import Stopped as Stopped
 from sift.slices.media_jobs.folds import fold_tops
 from sift.slices.media_jobs.jobs import REBUILD_PREVIEWS, REBUILD_THUMBNAILS, preview_recipe
-from sift.slices.media_jobs.reading import _timed, read_the_tasks
+from sift.slices.media_jobs.reading import _timed, files_importing, read_the_tasks
 from sift.slices.media_jobs.router_controls import controls, held_views
 
 log = get_logger(__name__)
@@ -263,6 +264,16 @@ async def _subjects(
             for job_id in ids[identifier]:
                 named[job_id] = name
     return named
+
+
+async def _importing(
+    database: Database | None, shown: _Shown, files: int, one: str | None
+) -> Importing:
+    """The files on their way in, the one there is by name where this user may be shown it."""
+    if one is None or database is None or one not in await shown.of([one]):
+        return Importing(files=files)
+    name = (await names_for_assets(database, [one])).get(one)
+    return Importing(files=files, asset_id=None if name is None else one, name=name)
 
 
 async def _task_named(
@@ -456,7 +467,7 @@ async def _page(
             for key, one in tasks.families.items()
         },
         housekeeping=tasks.chores,
-        importing=tasks.importing,
+        importing=await _importing(database, shown, *tasks.importing),
         **_stepping_back_now(),
         working=await _timed("working", queue.working([_DOWNLOAD, *upkeep])),
         password_wanted=sum(tasks.sealed.values()),
@@ -607,6 +618,21 @@ async def list_jobs(
             library=library,
             refused={} if refused is None else await refused(viewer),
         )
+
+
+@router.get("/importing")
+async def read_importing(
+    queue: Annotated[JobQueue, Depends(wiring.queue)],
+    database: Annotated[Database | None, Depends(_database)],
+    pool: Annotated[WorkerPool | None, Depends(_pool)],
+    access: Annotated[Repository | None, Depends(_access)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+) -> Importing:
+    """How many files are being imported: `importing` of the page of tasks without the page, so
+    the line over a wall can follow every change the live connection tells of."""
+    async with one_reading():
+        found = await files_importing(queue, pool)
+        return await _importing(database, _Shown(access, viewer), *found)
 
 
 @router.get("/{job_id}/steps")

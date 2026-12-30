@@ -153,3 +153,41 @@ async def test_the_files_under_way_and_the_counts_are_one_moment(
     after = (await content_store.owed(asks, nothing))["thumbnail"]
     assert (after.waiting, after.standing, after.done) == (0, 0, 1)
     assert await content_store.owed({}, nothing) == {}
+
+
+def test_a_picture_made_again_is_left_until_its_task_ends(client: TestClient) -> None:
+    """Every thumbnail made again: the files whose task waits are left and not done, so the row
+    counts down with its tasks. It stood at 2,605 of 2,605 while the card said 611 queued."""
+    sign_in(client, "admin")
+    path = client.app.state.database.path  # type: ignore[attr-defined]
+    _library(client)
+    for n, one in enumerate(FILES):
+        for kind in ("thumb", "preview"):
+            _write(
+                client,
+                "INSERT INTO derivatives (id, asset_id, kind, rel_cache_path, created_at,"
+                " recipe_version) VALUES (?, ?, ?, 'x', 1, 99)",
+                (f"D{n}{kind}", one, kind),
+            )
+    before = _row(client, "generate")
+    assert (before["done"], before["left"]["queued"]) == (3, 0)
+    for n, one in enumerate(FILES[:2]):
+        seed_job(
+            path,
+            f"01HY00000000000000000000C{n}",
+            state="blocked",
+            job_type="thumbnail",
+            payload={"asset_id": one},
+        )
+    again = _row(client, "generate")
+    assert (again["done"], again["total"]) == (1, 3)
+    assert again["left"] == {"queued": 2, "coming": 0, "on_request": 0}
+    # The read of a file hands on what it lacks, and makes nothing it has again.
+    seed_job(
+        path,
+        "01HY00000000000000000000C9",
+        state="blocked",
+        job_type="probe",
+        payload={"asset_id": FILES[2]},
+    )
+    assert _row(client, "generate")["done"] == 1

@@ -23,7 +23,6 @@ from sift.kernel.jobs import (
     queue_rows,
 )
 from sift.kernel.jobs import schema as jobs_schema
-from sift.kernel.jobs.queue import WaitingWork
 from sift.kernel.tests.jobs_helpers import (
     OTHER_WORKER,
     WORKER,
@@ -1082,16 +1081,6 @@ async def test_live_rows_are_counted_by_the_products_they_name_and_read_as_files
     assert under_way["face_scan"] == {"a-1", "a-2", "a-3"}, "its own row's, and the carrier's"
     assert under_way["semantic_describe"] == {"a-3"}, "a job brings only what it makes nearer"
     assert await job_queue.live_products([]) == []
-    held_scan = WaitingWork("face_scan", True, ())
-    waiting = await job_queue.waiting_files(
-        ["identify_file", "face_scan"], frozenset({"face_scan"})
-    )
-    assert {(one.count, frozenset(one.work)) for one in waiting} == {
-        (1, frozenset({WaitingWork("identify_file", False, ("faces",)), held_scan})),
-        (1, frozenset({WaitingWork("identify_file", False, ("faces",))})),
-        (1, frozenset({WaitingWork("identify_file", False, ("faces", "meaning"))})),
-    }, "each file once, a row about no file left out"
-    assert await job_queue.waiting_files([], frozenset()) == []
     newest = await job_queue.newest_of("identify_file", limit=2)
     assert [one.id for one in newest] == sorted((one.id for one in newest), reverse=True)
     assert newest[0].id == finished, "every state, newest first"

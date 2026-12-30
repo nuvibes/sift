@@ -19,7 +19,6 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.quiet_hours import WHEN_PRESS
 from sift.kernel.jobs.schedules import registered_schedules, retire_into_whens, when_key
 from sift.kernel.jobs.switchboard import Switch
-from sift.kernel.jobs.task_state import Standings
 from sift.kernel.wiring import provide
 from sift.slices import (
     dedup,
@@ -38,7 +37,6 @@ from sift.slices import (
     watermarks,
 )
 from sift.slices.importing.products import count_lacking, lacking_files_page, lacking_on_page
-from sift.slices.media_jobs.reading import standings
 from sift.wiring.built import Storage
 from sift.wiring.dry_runs import dry_run_planners
 
@@ -515,18 +513,6 @@ def _tasks_service(
         viewer_for=viewer_for,
         keep_awake=tasks.KeepAwake(),
         order=TASK_ORDER,
-        standings=partial(_standings, app, queue),
-    )
-
-
-async def _standings(app: FastAPI, queue: JobQueue) -> Standings:
-    """Each pass and chore as Activity has it now; the pool is there once the workers start."""
-    return await standings(
-        queue,
-        wiring.part_of_app(app, wiring.WORK_AHEAD),
-        wiring.part_of_app_or_none(app, wiring.LEDGER),
-        wiring.part_of_app_or_none(app, wiring.POOL),
-        wiring.part_of_app_or_none(app, wiring.LIBRARY),
     )
 
 

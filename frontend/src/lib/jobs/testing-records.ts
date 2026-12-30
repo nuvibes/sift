@@ -74,3 +74,18 @@ export function choreOf(
 ): Schemas['Chore'] {
 	return { job_type, label, record: standing, task };
 }
+
+/** The page of the queue as every drawer of tasks reads it, with these passes and chores. */
+export function pageOf(
+	families: Record<string, Schemas['PassView']> = {},
+	housekeeping: Schemas['Chore'][] = []
+): Schemas['JobsPage'] {
+	return {
+		jobs: [],
+		families,
+		housekeeping,
+		importing: { files: 0, asset_id: null, name: null },
+		working: 0,
+		password_wanted: 0
+	} as unknown as Schemas['JobsPage'];
+}

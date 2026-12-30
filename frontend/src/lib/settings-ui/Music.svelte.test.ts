@@ -49,6 +49,7 @@ function task(id: string, title: string, explain: string): TaskView {
 		set_in: 'music',
 		last: null,
 		next_run: null,
+		rows: [],
 		record: record(),
 		press: 'Run now',
 		reads: [],

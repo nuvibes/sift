@@ -118,8 +118,7 @@ def test_a_run_pressed_over_some_files_is_drawn_by_those_files_and_beside_a_pass
 ) -> None:
     """Thumbnails pressed for three files: Generate reads "0 of 3" on the thumbnails line and has
     three left, not the library's figures; one lands and it reads "1 of 3". A pass over the
-    library starts beside it, and the row is the library's again, with the press's remade
-    thumbnails added to their line and to what is left: one sum that is the sum."""
+    library starts beside it, and the row is the library's again, those three among its files."""
     db_path = _admin_with_files(client, tmp_path)
     library = _generate(client)
 
@@ -144,9 +143,8 @@ def test_a_run_pressed_over_some_files_is_drawn_by_those_files_and_beside_a_pass
     before = _lines(library)
     assert set(_lines(beside)) == set(before), "the library's lines"
     done, total = before["thumbnail"]
-    assert _lines(beside)["thumbnail"] == (done + 1, total + 3), "with the remade ones added"
-    done, total, _queued = _bar(library)
-    assert _bar(beside)[:2] == (done + 1, total + 3)
+    assert _lines(beside)["thumbnail"] == (done, total), "the same files, not three more"
+    assert _bar(beside)[1] == _bar(library)[1]
 
 
 async def _nothing(_context: object) -> None:
@@ -200,19 +198,16 @@ async def test_a_press_alone_is_priced_from_its_own_rows_never_the_librarys_owed
     assert (identify.done, identify.total, identify.waiting) == (4, 80, 76)
 
 
-async def test_beside_a_pass_over_the_library_the_row_is_the_library_plus_what_is_remade() -> None:
-    """A pass over the library is going, and so are forty files pressed again: the library's
-    lines stand, with the remade work added, and what is left is the library's owed files and
-    the remade rows still going, never the pass's own handed-out tasks a second time."""
+async def test_beside_a_pass_over_the_library_the_row_is_the_librarys_count() -> None:
+    """A pass over the library is going, and so are forty files pressed again. The library's count
+    holds those among what it has left (`Owed`), so nothing is added to it."""
     register_handler("peering", _nothing, name="Peering", family=Family.IDENTIFY)
     work = {
         "peering": KindOfWork(done=98500, outstanding=40, failed=0, waiting=1500, total=100000),
     }
     press = Presses(
         live=40,
-        again_live=30,
         parts={"peering": [10, 40]},
-        again_parts={"peering": [10, 40]},
         library=200,
     )
     book = _Book()
@@ -221,11 +216,11 @@ async def test_beside_a_pass_over_the_library_the_row_is_the_library_plus_what_i
         await _families(work, book, Switchboard(), presses={Family.IDENTIFY: press})  # type: ignore[arg-type]
     )["identify"]
 
-    assert book.left["identify"] == 1500 + 30
+    assert book.left["identify"] == 1500
     assert [(part.type, part.done, part.total) for part in identify.parts] == [
-        ("peering", 98510, 100040)
+        ("peering", 98500, 100000)
     ]
-    assert (identify.done, identify.total) == (98510, 100040)
+    assert (identify.done, identify.total) == (98500, 100000)
 
     nobody = Presses(library=200)
     at_rest = (
@@ -277,7 +272,7 @@ async def test_beside_a_pass_waiting_for_quiet_hours_the_row_is_the_press_alone(
     }
 
     def press() -> Presses:
-        return Presses(live=40, again_live=40, parts={"peering": [5, 40]}, library=80)
+        return Presses(live=40, parts={"peering": [5, 40]}, library=80)
 
     book = _Book()
     waiting = (

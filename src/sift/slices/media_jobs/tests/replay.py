@@ -444,7 +444,8 @@ class _State:
                 kinds[product] = dict(mix) if self.kinds_counted else {time_left.ANY_KIND: left}
                 work[product] = KindOfWork(
                     done=done,
-                    outstanding=self.active[carrier],
+                    # The queue tallies the carrier's tasks under the carrier alone.
+                    outstanding=0 if self.named else self.active[carrier],
                     failed=0,
                     waiting=left,
                     total=left + done,

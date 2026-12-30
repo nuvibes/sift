@@ -23,8 +23,6 @@ from sift.kernel.jobs.queue_rows import (
     LiveWork,
     PressedWork,
     PutOff,
-    WaitingFiles,
-    WaitingWork,
     WorkKind,
     WorkSummary,
     _check_payload,
@@ -149,27 +147,6 @@ SELECT type, state, COALESCE(timing, '') = 'quiet' AS quiet,
  GROUP BY 1, 2, 3, 4
 """
 
-# The files the waiting rows of some types are about, each once, counted by the work waiting for
-# them: per row its type, whether it is held to quiet hours (as `_HELD_BY_TYPE` reads it) and the
-# products it names. A row about no file is no file.
-_WAITING_FILES = """
-SELECT works, COUNT(*) AS files
-  FROM (SELECT asset_id, json_group_array(DISTINCT work) AS works
-          FROM (SELECT json_extract(payload, '$.asset_id') AS asset_id,
-                       json_array(type,
-                                  state = 'queued'
-                                  AND (COALESCE(timing, '') = 'quiet'
-                                       OR (timing IS NULL
-                                           AND type IN (SELECT value FROM json_each(?)))),
-                                  json_extract(payload, '$.products')) || '' AS work
-                  FROM jobs
-                 WHERE type IN (SELECT value FROM json_each(?))
-                   AND unlikely(state IN ('queued', 'blocked'))
-                   AND json_type(payload, '$.asset_id') = 'text')
-         GROUP BY asset_id)
- GROUP BY works
-"""
-
 # The file each live row of one type is about, without parsing a payload apiece.
 _LIVE_ASSET_IDS = """
 SELECT json_extract(payload, '$.asset_id') AS asset_id FROM jobs
@@ -197,9 +174,25 @@ SELECT type, json_extract(payload, '$.products') AS products,
 # The files on their way in, each once: the live steps of what brings files, by the file, and the
 # import or download itself until its first step is queued. A picture created again for a file
 # already here heads its own family or a press's, so it is none; nor is what was put off to later.
+# With them, in the same statement, what the walks have counted and not handed out: a walk writes
+# its count down in the turn that hands the files out, and two statements would count those twice.
+# A walk still waiting counts where one could start now (`:starting`).
 _BEING_IMPORTED = """
-SELECT COUNT(DISTINCT CASE WHEN j.id = j.root_id THEN j.id
-                           ELSE json_extract(j.payload, '$.asset_id') END) AS files
+SELECT (SELECT COALESCE(SUM(MAX(0, kind.value)), 0)
+          FROM jobs AS walk CROSS JOIN json_each(walk.to_read) AS kind
+         WHERE walk.type IN (SELECT value FROM json_each(:walks))
+           AND unlikely(walk.state IN ('queued', 'running'))
+           AND walk.to_read IS NOT NULL
+           AND kind.key <> :bytes
+           AND (walk.state = 'running'
+                OR (:starting
+                    AND (walk.run_after IS NULL OR walk.run_after <= :now)
+                    AND (:open OR NOT (walk.timing IS 'quiet'
+                         OR (walk.timing IS NULL
+                             AND walk.type IN (SELECT value FROM json_each(:held)))))))) AS unread,
+       COUNT(DISTINCT CASE WHEN j.id = j.root_id THEN j.id
+                           ELSE json_extract(j.payload, '$.asset_id') END) AS files,
+       MIN(CASE WHEN j.id <> j.root_id THEN json_extract(j.payload, '$.asset_id') END) AS one
   FROM jobs AS j INDEXED BY ix_jobs_by_type CROSS JOIN jobs AS top ON top.id = j.root_id
  WHERE j.type IN (SELECT value FROM json_each(:kinds))
    AND j.state IN ('queued', 'running')
@@ -467,34 +460,6 @@ class Reads(SwitchboardReads):
             for row in rows
         ]
 
-    async def waiting_files(
-        self, job_types: Sequence[str], quiet_types: frozenset[str]
-    ) -> list[WaitingFiles]:
-        """The files the waiting rows of these types are about, each file once, counted by the work
-        that waits for them; `quiet_types` are the types quiet hours hold (`QuietHold.types`)."""
-        if not job_types:
-            return []
-        asked = (json.dumps(sorted(quiet_types)), json.dumps(sorted(set(job_types))))
-        rows = await self._kept_read(
-            ("waiting_files", *asked), lambda: self._db.fetch_all(_WAITING_FILES, asked)
-        )
-        return [
-            WaitingFiles(
-                count=int(row["files"]),
-                work=tuple(
-                    [
-                        WaitingWork(
-                            str(job_type),
-                            bool(held),
-                            await made_by(job_type, _products_named(json.dumps(products))),
-                        )
-                        for job_type, held, products in map(json.loads, json.loads(row["works"]))
-                    ]
-                ),
-            )
-            for row in rows
-        ]
-
     async def live_by_press(self, job_types: Sequence[str]) -> list[LiveWork]:
         """The live rows of these types, counted by type, products and "again", split by whether a
         person pressed them for some files (`_LIVE_BY_PRESS`): both halves read at one moment."""
@@ -567,36 +532,52 @@ class Reads(SwitchboardReads):
 
     async def files_under_way(self, connection: Connection) -> dict[str, set[str]]:
         """The files the live jobs are about by the kind of work done for them, read on the
-        caller's snapshot: a job's own type, the types of the products a carrier's task makes,
-        and for the read of a file every product's, since its end hands them on. A job that does
-        something else to a file brings none of its other work nearer."""
+        caller's snapshot: a job's own type and the types of the products a carrier's task makes,
+        and apart from them the files being read (`BEING_READ`), whose end hands on every
+        product. A job that does something else to a file brings none of its other work nearer."""
+        from sift.kernel.content.identity_owed import BEING_READ
+
         found: dict[str, set[str]] = {}
         for row in await connection.execute_fetchall(_FILES_UNDER_WAY, ()):
             job_type = str(row["type"])
             made = await made_by(job_type, _products_named(row["products"]))
             kinds = {job_type, *(PRODUCT_TYPES[one] for one in made if one in PRODUCT_TYPES)}
             if family_of(job_type) is Family.SCAN:
-                kinds.update(PRODUCT_TYPES.values())
+                kinds.add(BEING_READ)
             files = json.loads(row["files"])
             for kind in kinds:
                 found.setdefault(kind, set()).update(files)
         return found
 
     async def being_imported(
-        self, steps: Sequence[str], *, bring: Sequence[str], walks: Sequence[str]
-    ) -> int:
-        """How many files have a task of these `steps` queued or running that an import or download
-        (`bring`) or a scan (`walks`) began, or are one of `bring` itself (`_BEING_IMPORTED`)."""
+        self,
+        steps: Sequence[str],
+        *,
+        bring: Sequence[str],
+        walks: Sequence[str],
+        starting: bool = True,
+    ) -> tuple[int, str | None]:
+        """How many files the `walks` have still to hand out, or have a task of these `steps`
+        queued or running that an import or download (`bring`) or a walk began, or are one of
+        `bring` itself (`_BEING_IMPORTED`); and which it is, for one file Sift has already.
+        `starting` is whether a walk that waits could start."""
+        quiet = await self._held()
         asked = {
+            "walks": json.dumps(sorted(walks)),
+            "bytes": TO_READ_BYTES,
+            "starting": starting,
+            "open": quiet.open,
+            "held": json.dumps(sorted(quiet.types)),
             "kinds": json.dumps(sorted({*steps, *bring})),
             "bring": json.dumps(sorted(bring)),
             "from": json.dumps(sorted({*bring, *walks})),
             "now": int(self._now()),
         }
         (row,) = await self._kept_read(
-            ("being_imported",), lambda: self._db.fetch_all(_BEING_IMPORTED, asked)
+            ("being_imported", starting), lambda: self._db.fetch_all(_BEING_IMPORTED, asked)
         )
-        return int(row["files"])
+        files = int(row["unread"]) + int(row["files"])
+        return files, row["one"] if files == 1 else None
 
     async def newest_of(self, job_type: str, *, limit: int) -> list[Job]:
         """The newest rows of a type that is always a few, in any state (`_NEWEST_OF_TYPE`)."""
@@ -786,12 +767,22 @@ class Reads(SwitchboardReads):
     ) -> bool:
         """Write a walk's files still to read by kind, and their bytes, while it waits or while
         `worker_id` holds it."""
+        async with self._writing() as connection:
+            rows = await _fetch(
+                connection, *self.to_read_write(job_id, kinds, worker_id=worker_id, nbytes=nbytes)
+            )
+        return bool(rows)
+
+    @staticmethod
+    def to_read_write(
+        job_id: str, kinds: Mapping[str, int], *, worker_id: str | None, nbytes: int | None
+    ) -> tuple[str, tuple[Any, ...]]:
+        """`set_to_read` as a statement, for the write that hands the files out: in two writes,
+        the files between them were counted neither as still to read nor as handed out."""
         kept: dict[str, int] = dict(kinds)
         if nbytes is not None:
             kept[TO_READ_BYTES] = max(0, nbytes)
-        async with self._writing() as connection:
-            rows = await _fetch(connection, _SET_TO_READ, (json.dumps(kept), job_id, worker_id))
-        return bool(rows)
+        return _SET_TO_READ, (json.dumps(kept), job_id, worker_id)
 
     async def unfinished_among(self, job_ids: Sequence[str]) -> set[str]:
         """Which of these jobs are still going to be worked on: the boot sweep of the job

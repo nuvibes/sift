@@ -65,6 +65,7 @@ const TIDY: TaskView = {
 	set_in: '',
 	last: null,
 	next_run: null,
+	rows: [],
 	record: record(),
 	press: 'Run now',
 	reads: [],

@@ -259,16 +259,23 @@ class JobContext:
         return await self.queue.enqueue(job_type, payload, parent_id=self.job.id, **options)
 
     async def enqueue_children(
-        self, job_type: str, payloads: Sequence[Mapping[str, Any]], *, priority: int
+        self,
+        job_type: str,
+        payloads: Sequence[Mapping[str, Any]],
+        *,
+        priority: int,
+        beside: tuple[str, tuple[Any, ...]] | None = None,
     ) -> list[str]:
-        """`enqueue_child` of one type for several payloads, in one write."""
+        """`enqueue_child` of one type for several payloads, in one write, `beside` with it."""
         mine = family_of(self.job.type)
         same = job_type == self.job.type if mine is Family.OTHER else family_of(job_type) is mine
         if same:
             self._handed_on += len(payloads)
         at = self.job.timing if family_of(job_type) is mine else None
         children = [(job_type, payload) for payload in payloads]
-        return await self.queue.enqueue_children(self.job.id, children, priority=priority, at=at)
+        return await self.queue.enqueue_children(
+            self.job.id, children, priority=priority, at=at, beside=beside
+        )
 
     async def raise_if_canceled(self) -> None:
         """Stop if the job was cancelled, taken away or handed back at a stop; also a heartbeat,

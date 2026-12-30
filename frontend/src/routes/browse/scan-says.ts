@@ -1,7 +1,6 @@
 /* What an empty library says while its first scan waits or runs, in the words its task uses. */
 
 import type { TaskRecord } from '$lib/jobs/standing';
-import type { TaskView } from '$lib/jobs/tasks.svelte';
 
 interface ScanSays {
 	says: string;
@@ -29,9 +28,9 @@ const SAYS: Record<Going, ScanSays> = {
 };
 
 /** Null where no scan is waiting or running, so one is offered. */
-export function scanSays(task: Pick<TaskView, 'record'> | undefined): ScanSays | null {
-	if (task === undefined) return null;
-	const { state, held, running, waiting } = task.record;
+export function scanSays(record: TaskRecord | null): ScanSays | null {
+	if (record === null) return null;
+	const { state, held, running, waiting } = record;
 	if (state === 'idle' || state === 'off' || state === 'cannot_run') return null;
 	if (state !== 'held') return SAYS[state];
 	if (running + waiting === 0) return null;

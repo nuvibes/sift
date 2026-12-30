@@ -4,11 +4,11 @@ import type { TaskRecord } from '$lib/jobs/standing';
 import { held, later, record } from '$lib/jobs/testing-records';
 import { scanSays } from './scan-says';
 
-const says = (one: TaskRecord) => scanSays({ record: one })?.says;
+const says = (one: TaskRecord) => scanSays(one)?.says;
 
 describe('what an empty library says of its scan', () => {
 	it('is nothing while no scan waits or runs, or none is known of', () => {
-		expect(scanSays(undefined)).toBeNull();
+		expect(scanSays(null)).toBeNull();
 		for (const one of [record(), record({ state: 'off' }), record({ state: 'cannot_run' })])
 			expect(says(one)).toBeUndefined();
 		expect(says(held('paused')), 'paused with nothing of it waiting').toBeUndefined();

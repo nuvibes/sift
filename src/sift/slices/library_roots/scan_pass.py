@@ -352,10 +352,23 @@ class _ScanPass:
         # Children, so a cancel takes them too; a batch at a time.
         batch = self.to_probe[:]
         del self.to_probe[:]
-        await self.write_unread()
+        if not batch:
+            await self.write_unread()
+            return
         # Every file handed out here is new: one already known goes to `to_check`.
         payloads = [_probe_payload(self.context, asset_id, new=True) for asset_id in batch]
-        await self.context.enqueue_children(PROBE, payloads, priority=self.context.hands_out_at)
+        context = self.context
+        await context.enqueue_children(
+            PROBE,
+            payloads,
+            priority=context.hands_out_at,
+            beside=context.queue.to_read_write(
+                context.job.id,
+                self.unread,
+                worker_id=context.worker_id,
+                nbytes=self.unread_bytes,
+            ),
+        )
 
     async def index_arrivals(self) -> None:
         """Tell the search index about the files taken in since it was last told."""

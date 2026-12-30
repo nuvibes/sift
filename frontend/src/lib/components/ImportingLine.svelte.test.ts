@@ -14,13 +14,13 @@ let drawn: Record<string, unknown>;
 
 /** The queue's page, with the Generate pass carrying this time. */
 function reading(ends: TaskRecord['ends']) {
-	imports.page = {
+	imports.tasks = {
 		jobs: [],
 		housekeeping: [],
 		families: {
 			generate: passOf('Generate', record({ state: 'working', running: 1, ends }))
 		}
-	} as unknown as typeof imports.page;
+	} as unknown as typeof imports.tasks;
 }
 
 const line = () => document.querySelector<HTMLElement>('.working')!;
@@ -47,7 +47,7 @@ beforeEach(() => {
 afterEach(() => {
 	void unmount(drawn);
 	imports.arriving = 0;
-	imports.page = null;
+	imports.tasks = null;
 	document.body.innerHTML = '';
 	vi.useRealTimers();
 	vi.restoreAllMocks();

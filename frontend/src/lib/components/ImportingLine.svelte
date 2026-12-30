@@ -9,7 +9,7 @@
 	/* How many and how long, off the page of tasks already held. */
 	function hint(): string {
 		const files = `Importing ${filesSaid(imports.arriving)}`;
-		const time = importTime(imports.page);
+		const time = importTime(imports.tasks);
 		return time === null ? files : `${files}. ${time}.`;
 	}
 </script>

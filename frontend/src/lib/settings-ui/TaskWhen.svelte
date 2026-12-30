@@ -22,6 +22,10 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { exactly, sayAgo, sayWhen } from '$lib/shell/when';
 	import { counted } from '$lib/entity/entity-counts';
+	import { doneOf, inEcoMode, nowState, takesSaid } from '$lib/jobs/family';
+	import { standingOf, type RowOfTask } from '$lib/jobs/rows-of-task';
+	import { endSaid, stateOf, wholeEnd } from '$lib/jobs/standing';
+	import { imports } from '$lib/library/imports.svelte';
 	import { sayDuration } from '$lib/shell/duration';
 	import { COPY } from './ScheduledTasks.search';
 	import { REGISTRY_HOME, labelFor } from './sections';
@@ -39,7 +43,7 @@
 		press?: boolean;
 		/** What stands before the press: an import stage's Edit. */
 		beside?: Snippet;
-		/** Facts the owning pane adds to the foot line, after the task's own. */
+		/** Facts the owning pane adds to the foot, after the task's own. */
 		more?: Snippet;
 		/** Its When's key, written out where a search entry names it (the search gate reads it). */
 		id?: string;
@@ -163,15 +167,41 @@
 		return `and ${counted(count)} more`;
 	}
 
-	/** What waits, and whether it waits for quiet hours to begin. Null when nothing does. */
-	function waitingSaid(one: TaskView): string | null {
-		const { record } = one;
-		const queued = one.unit === 'file' ? record.left.queued : record.waiting;
-		if (queued <= 0) return null;
-		const unit = queued === 1 ? one.unit : one.units;
-		return record.held?.by === 'quiet_hours'
-			? COPY.when.held(queued, unit)
-			: COPY.when.waiting(queued, unit);
+	/* How it stands: its rows on Activity, off the page those are drawn from, each in the words
+	   they are drawn in; or, for upkeep with no row there, its own. */
+	const lines = $derived<RowOfTask[]>(row ? standingOf(row, imports.tasks) : []);
+	const working = $derived(lines.some((one) => one.record.state === 'working'));
+	const eco = $derived(inEcoMode(imports.tasks));
+
+	/** How much of a line's work is done, while there is some to do now: files as its row counts
+	 * them, else what is queued. */
+	function countSaid({ pass, key, record }: RowOfTask): string | null {
+		if (record.state === 'idle' || record.state === 'off' || record.state === 'cannot_run')
+			return null;
+		if (pass) return doneOf(key, record);
+		const queued = row?.unit === 'file' ? record.left.queued : record.waiting;
+		// One run queued is what its chip says already.
+		if (queued === 0 || (queued === 1 && row?.unit !== 'file' && record.state === 'due'))
+			return null;
+		return COPY.when.waiting(queued, (queued === 1 ? row?.unit : row?.units) ?? '');
+	}
+
+	/** When it ends, why nothing can say, or what a run of it would take. */
+	function timeSaid({ record }: RowOfTask): string | null {
+		if (record.problem) return record.problem;
+		return endSaid(wholeEnd(record), eco) || takesSaid(record, eco);
+	}
+
+	function factOf({ state, held }: RowOfTask['record']): string {
+		if (held?.by === 'paused') return 'paused';
+		return state === 'working' ? 'running' : 'state';
+	}
+
+	/** The count and the time as one phrase: a range follows the count, a sentence stands after it. */
+	function workSaid(one: RowOfTask): string {
+		const [count, time] = [countSaid(one), timeSaid(one)];
+		if (!count || !time) return count ?? time ?? '';
+		return /^[A-Z]/.test(time) ? `${count}. ${time}` : `${count}, ${time}`;
 	}
 </script>
 
@@ -254,6 +284,16 @@
 	{/if}
 {/snippet}
 
+<!-- The state's chip, as the row on Activity wears it, and what there is to do. -->
+{#snippet standing(line: RowOfTask)}
+	{@const state = stateOf(line.record, now)}
+	{@const work = workSaid(line)}
+	<span data-fact={factOf(line.record)}>
+		<Badge state={nowState(state.tone)} label={state.word} />
+	</span>
+	{#if work}<span class="sentence work" data-fact="work">{work}</span>{/if}
+{/snippet}
+
 {#snippet facts()}
 	{#if row}
 		<p class="facts" data-live>
@@ -277,15 +317,10 @@
 					</SettingLink>.
 				</span>
 			{/if}
-			{#if row.record.held?.by === 'paused'}
-				<!-- Whether or not a run is open, as Activity's row reads. -->
-				<span data-fact="paused"><Badge state="paused" /></span>
-			{:else if row.record.state === 'working'}
-				<!-- The In progress chip, the one every screen draws for work under way, while a run is
-				     open, until a little after its last task. The run before it is not the news. -->
-				<span data-fact="running"><Badge state="running" /></span>
+			{#if !offAt && lines.length === 1}
+				{@render standing(lines[0])}
 			{/if}
-			{#if row.last && row.record.state !== 'working'}
+			{#if row.last && !working}
 				{@const said = lastSaid(row)}
 				<Tooltip
 					label={row.last.said
@@ -295,13 +330,10 @@
 					<span class:failed={row.last.outcome === 'failed'}>{said}</span>
 				</Tooltip>
 			{/if}
-			{#if row.next_run !== null}
+			{#if row.next_run !== null && lines[0]?.record.later?.at !== row.next_run}
 				<Tooltip label={exactly(row.next_run)}>
 					<span>{COPY.when.next(sayWhen(row.next_run, now))}</span>
 				</Tooltip>
-			{/if}
-			{#if waitingSaid(row)}
-				<span>{waitingSaid(row)}</span>
 			{/if}
 			{#if row.dry_running}
 				<!-- Said until the report lands, since a plan of the whole library can take a while
@@ -358,6 +390,15 @@
 						<p class="report">{dry.said ?? exactly(dry.ended_at)}</p>
 					{/if}
 				</Popover>
+			{/if}
+			{#if !offAt && lines.length > 1}
+				<!-- A task that is several rows of Activity has a line for each, by the row's name. -->
+				{#each lines as line (line.key)}
+					<span class="row-of" data-row={line.key}>
+						<span class="row-name">{line.title}</span>
+						{@render standing(line)}
+					</span>
+				{/each}
 			{/if}
 			{@render more?.()}
 		</p>
@@ -453,6 +494,29 @@
 		column-gap: var(--space-4);
 		row-gap: var(--space-1);
 		margin: 0;
+	}
+
+	/* One of a task's several rows, on a line of its own under the facts. */
+	.row-of {
+		display: flex;
+		flex-basis: 100%;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: var(--space-3);
+		row-gap: var(--space-1);
+		min-inline-size: 0;
+	}
+
+	.row-of > :global(*:not(.sentence)) {
+		white-space: nowrap;
+	}
+
+	.row-name {
+		color: var(--sift-ink-2);
+	}
+
+	.work {
+		font-variant-numeric: tabular-nums;
 	}
 
 	/* The sentence for a feature that is off: the whole foot line, so its link is not read as a fact. */

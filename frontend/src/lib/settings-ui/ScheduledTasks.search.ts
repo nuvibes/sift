@@ -78,9 +78,8 @@ export const COPY = {
 			(when: string, took: string | null) => string
 		>,
 		next: (when: string) => `Next ${when}`,
-		/* The count says what it counts: "3 files queued", "1 run queued". */
+		/* The count says what it counts: "3 runs queued". */
 		waiting: (n: number, unit: string) => `${counted(n)} ${unit} queued`,
-		held: (n: number, unit: string) => `${counted(n)} ${unit} queued: runs during quiet hours`,
 		said: (exact: string, said: string) => `${exact}. ${said}`,
 		started: 'Started. Follow the task in',
 		/* A press on work somebody paused queues it, and it waits for their Resume: the lead of a

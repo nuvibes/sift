@@ -9,7 +9,6 @@ now | Run during quiet hours, which every other button that starts the same work
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -21,7 +20,7 @@ from sift.kernel.jobs import unlisted_job_types
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import one_reading
-from sift.kernel.jobs.task_state import Outcome, TaskRecord, with_refused
+from sift.kernel.jobs.task_state import Outcome, TaskRecord
 from sift.kernel.settings_registry import get_registered
 from sift.kernel.wire import DiskPath, MayQuoteAPath, Wire
 from sift.kernel.wiring import part_of, part_or_none
@@ -106,6 +105,15 @@ class PartView(Wire):
     )
 
 
+class RowView(Wire):
+    """A row of Activity a task is, or is part of."""
+
+    key: str = Field(description="The pass's key in `families`, or the chore's `job_type`.")
+    parts: list[str] = Field(
+        description="The pass's `parts` that are this task's, by type; empty for all of the row."
+    )
+
+
 class TaskView(Wire):
     """One task, as the Tasks screen draws its row and an owning pane draws its When."""
 
@@ -138,8 +146,12 @@ class TaskView(Wire):
     next_run: int | None = Field(
         description="When it next starts on its own, or null: press-only, or waiting for work."
     )
-    record: TaskRecord = Field(
-        description="How it stands, the same record its row has on Activity."
+    rows: list[RowView] = Field(
+        description="The rows of Activity (`GET /jobs`) that say how it stands, in their order; "
+        "empty for upkeep with no row there."
+    )
+    record: TaskRecord | None = Field(
+        description="How it stands, for a task with no row on Activity; else null: its `rows` say."
     )
     unit: str = Field(description="What its work is counted in, said once: file, or run.")
     units: str = Field(description="The same, said of several: files, or runs.")
@@ -298,14 +310,10 @@ async def read_tasks(
     """
     # Every setting the screen asks, read once for it.
     async with one_reading():
-        refused = part_or_none(request, wiring.REFUSED)
-        given_up = {} if refused is None else await refused(viewer)
-        return await _tasks(viewer, service, _pause(request), given_up)
+        return await _tasks(viewer, service, _pause(request))
 
 
-async def _tasks(
-    viewer: Viewer, service: TasksService, pause: Pause, refused: Mapping[str, int]
-) -> Tasks:
+async def _tasks(viewer: Viewer, service: TasksService, pause: Pause) -> Tasks:
     quiet = await service.quiet_hours()
     states = await service.states(viewer, pause)
     return Tasks(
@@ -336,7 +344,8 @@ async def _tasks(
                 set_in=state.task.set_in,
                 last=_last_view(state.last),
                 next_run=state.next_run,
-                record=with_refused(state.record, service.products_of(state.task.id), refused),
+                rows=[RowView(key=key, parts=list(parts)) for key, parts in state.rows],
+                record=state.record,
                 unit=state.task.unit[0],
                 units=state.task.unit[1],
                 off=_switched_off(state),

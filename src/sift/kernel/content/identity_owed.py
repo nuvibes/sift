@@ -38,7 +38,8 @@ class Owed:
     they are every file that wants it: a file given up on is in none of them."""
 
     left: Mapping[str, int] = field(default_factory=dict)
-    """The read files that lack it, by media kind."""
+    """The read files that lack it, and those that have it and are having it made again, by media
+    kind."""
     under_way: Mapping[str, int] = field(default_factory=dict)
     """Of those, the ones a live job makes it for, or reads."""
     coming: int = 0
@@ -56,7 +57,11 @@ class Owed:
         return sum(self.left.values()) - sum(self.under_way.values())
 
 
-#: The files live jobs make each kind of work for, by its key, read on the snapshot handed over.
+#: The key of the files a live job reads: what their read ends in hands on every kind of work.
+BEING_READ = ""
+
+#: The files live jobs make each kind of work for, by its key, and those being read (`BEING_READ`),
+#: read on the snapshot handed over.
 UnderWay = Callable[[Connection], Awaitable[Mapping[str, Collection[str]]]]
 
 
@@ -66,6 +71,10 @@ def owes_product(lack: Lack, product: str) -> Owes:
     made_for = _MADE_FOR_READ.get(product, _EVERY_READ_FILE)
     made = replace(lacking, condition=f"{made_for} AND NOT ({lack.condition})")
     return Owes(lacking, made, coming=product)
+
+
+def _added(one: Mapping[str, int], other: Mapping[str, int]) -> dict[str, int]:
+    return {kind: one.get(kind, 0) + other.get(kind, 0) for kind in {**one, **other}}
 
 
 class Owing(Counts):
@@ -78,16 +87,20 @@ class Owing(Counts):
             return {}
         async with one_snapshot(self._db) as connection:
             live = await under_way(connection)
+            read = live.get(BEING_READ, ())
             lacks = [one.lack for one in asks.values()]
             totals = await self._each(connection, [*lacks, *(one.made for one in asks.values())])
             found: dict[str, Owed] = {}
             for n, (key, one) in enumerate(asks.items()):
-                files = live.get(key, ())
+                making = live.get(key, ())
+                lacking = await self._among(connection, one.lack, {*making, *read})
+                # Made again for a file that has it: left until its task ends, and not done.
+                again = await self._among(connection, one.made, making)
                 found[key] = Owed(
-                    left=totals[n],
-                    under_way=await self._among(connection, one.lack, files) if files else {},
+                    left=_added(totals[n], again),
+                    under_way=_added(lacking, again),
                     coming=0 if one.coming is None else await self._coming(connection, one),
-                    done=sum(totals[len(lacks) + n].values()),
+                    done=max(0, sum(totals[len(lacks) + n].values()) - sum(again.values())),
                 )
             return found
 
@@ -108,6 +121,8 @@ class Owing(Counts):
         self, connection: Connection, lack: Lack, files: Collection[str]
     ) -> dict[str, int]:
         """The term's files among these, by kind."""
+        if not files:
+            return {}
         among = sorted(set(files))
         statement = _lacking_statement(
             [lack], [True], statement=_COUNT_LACKING_BY_KIND, among=among

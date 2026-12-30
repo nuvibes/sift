@@ -5,11 +5,6 @@ import { allNamed, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { COPY as PERFORMANCE, MEASURE_ANCHOR } from './Performance.search';
 import type { Searchable } from './search';
 
-/* The files a scan has still to read: queued only while a task of the scan's is. */
-function unread(n: number, queued: boolean): string {
-	return `${filesSaid(n)} ${queued ? 'queued' : 'left to read'}`;
-}
-
 export const COPY = {
 	/* The benchmark not run yet, and the row it runs from, drawn as a settings link after the
 	   sentence. */
@@ -27,17 +22,12 @@ export const COPY = {
 	scan: {
 		heading: 'Scan',
 		pageTitle: 'Scan settings',
-		nothingWaiting: 'Up to date',
-		waiting: unread,
-		/** The same, where a scan can't read some library folders: no file in them was looked at. */
-		outOfReach: (n: number, folders: readonly ToastPiece[], queued: boolean): ToastPiece[] =>
-			n === 0
-				? [
-						{ text: 'Up to date, except ' },
-						...allNamed(folders),
-						{ text: ", which Sift can't reach." }
-					]
-				: [{ text: `${unread(n, queued)}. Sift can't reach ` }, ...allNamed(folders), { text: '.' }]
+		/** The library folders a scan can't read: no file in them was looked at. */
+		outOfReach: (folders: readonly ToastPiece[]): ToastPiece[] => [
+			{ text: "Sift can't reach " },
+			...allNamed(folders),
+			{ text: '.' }
+		]
 	},
 	/** The head of a line of files a product gave up on: "24 files failed", the press that lists
 	 * them, each with why. */
@@ -64,20 +54,7 @@ export const COPY = {
 	aFile: 'A file',
 	noReason: 'Failed with no reason recorded.',
 	tryAgain: 'Try again',
-	tryingAgain: 'Trying again\u2026',
-	nothingMissing: 'Up to date',
-	about: (parts: string, about: string) => `${parts}, ${about}`,
-	/* A count whose pass cannot say a range: its row's sentence, such as "Calculating: 1:05". */
-	untimed: (parts: string, said: string) => `${parts}. ${said}`,
-	/* After it, the files the scan has still to bring: when the last of those is done, where that
-	   is a time ("about 20 to 40 minutes") and not a sentence of its own. */
-	alsoComing: (said: string, until: string | null) => {
-		const more = 'More files are still being scanned';
-		const begin = said.endsWith('.') ? said : `${said}.`;
-		return until && /^[a-z]/.test(until)
-			? `${begin} ${more}: ${until} until the last one is done.`
-			: `${begin} ${more}.`;
-	}
+	tryingAgain: 'Trying again\u2026'
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

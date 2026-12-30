@@ -243,6 +243,8 @@ class Facts:
 
     on: bool = True
     ready: bool = True
+    #: Whether some of its work runs though it is not ready (`Readiness.part`).
+    part: bool = False
     problem: str | None = None
     held: HeldWork | None = None
     later: Later | None = None
@@ -261,11 +263,13 @@ class Facts:
 
 def _doing(facts: Facts) -> Doing:
     paused = facts.held is not None and facts.held.by is HeldBy.PAUSED
-    if paused and (facts.running or (facts.on and facts.ready)):
+    # A task of work that can't run here starts, finds that out and is blocked: it does nothing.
+    working = facts.running > 0 and (facts.ready or facts.part)
+    if paused and (working or (facts.on and facts.ready)):
         # Said while it finishes the files in hand, too: nothing new of it starts. One turned off,
         # or not able to run here, says that: Resume would start nothing.
         return Doing.HELD
-    if facts.running:
+    if working:
         return Doing.WORKING
     if not facts.on:
         return Doing.OFF
@@ -311,98 +315,6 @@ def record_of(facts: Facts) -> TaskRecord:
         last=facts.last,
         failed=facts.failed if not timed else None,
     )
-
-
-#: Of several records together, the one state said: work under way before work that waits, and
-#: what somebody could act on before what is at rest.
-_FIRST = (
-    Doing.WORKING,
-    Doing.DUE,
-    Doing.HELD,
-    Doing.LATER,
-    Doing.IDLE,
-    Doing.CANNOT_RUN,
-    Doing.OFF,
-)
-
-
-def _last_to_end(ends: Sequence[Ends | None]) -> Ends | None:
-    """The end of several pieces of work: the last one's; unknown while any one's is."""
-    known = [one for one in ends if one is not None]
-    if not known:
-        return None
-    unknown = next((one.unknown for one in known if one.unknown is not None), None)
-    if unknown is not None:
-        return Ends(unknown=unknown)
-    return Ends(
-        quick=max(one.quick or 0 for one in known), slow=max(one.slow or 0 for one in known)
-    )
-
-
-def together(
-    records: Sequence[TaskRecord],
-    *,
-    paused: bool = False,
-    queued: int | None = None,
-    last: LastRun | None = None,
-) -> TaskRecord:
-    """Several passes that make products of the same files, as the one task they are: a file is
-    done when every one of them is done with it, so the files left are the most any one has left.
-    `queued` is the files with a task, each once, where that was counted. `paused` is whether a
-    press of the task would wait for Resume: one pass of it paused beside another that is not
-    leaves the task as the other stands."""
-    by_pause = [one for one in records if one.held and one.held.by is HeldBy.PAUSED]
-    others = [one for one in records if one not in by_pause]
-    standing = (by_pause if paused else others) or records
-    first = min(standing, key=lambda one: _FIRST.index(one.state))
-    if first in by_pause and not paused:
-        first = first.model_copy(update={"state": Doing.IDLE, "held": None})
-    timed = [] if paused else [one for one in records if one.state in _ENDING]
-    left = Left(
-        queued=max(one.left.queued for one in records) if queued is None else queued,
-        coming=max(one.left.coming for one in records),
-        on_request=max(one.left.on_request for one in records),
-    )
-    whole = max(one.total for one in records)
-    failed = [one.failed for one in records if one.failed is not None]
-    refused: dict[str, int] = {}
-    for one in records:
-        refused |= one.refused
-    return first.model_copy(
-        update={
-            "on": sorted({key for one in records for key in one.on}),
-            "running": sum(one.running for one in records),
-            "waiting": sum(one.waiting for one in records),
-            "left": left,
-            "done": max(0, whole - left.total),
-            "total": max(whole, left.total),
-            "refused": refused,
-            "ends": _last_to_end([one.ends for one in timed]),
-            "would_take": None if timed else _last_to_end([one.would_take for one in records]),
-            "with_the_read": _last_to_end(
-                [one.with_the_read or one.ends for one in timed]
-                if any(one.with_the_read for one in timed)
-                else []
-            ),
-            "last": last,
-            "failed": None
-            if timed or not failed
-            else failed[0].model_copy(
-                update={
-                    "runs": sum(one.runs for one in failed),
-                    "retry_helps": any(one.retry_helps for one in failed),
-                }
-            ),
-        }
-    )
-
-
-@dataclass(frozen=True, slots=True)
-class Standings:
-    """Every pass's and every chore's record, all from one reading: what both screens print."""
-
-    passes: Mapping[str, TaskRecord]
-    chores: Mapping[str, TaskRecord]
 
 
 #: How many files each product was tried on and can't be made for, as one user sees the library.

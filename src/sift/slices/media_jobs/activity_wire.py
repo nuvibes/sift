@@ -95,6 +95,20 @@ class StepSummary(Wire):
     )
 
 
+class Importing(Wire):
+    """What is on its way into the library now."""
+
+    files: int = Field(
+        default=0,
+        description="How many files are being imported: those the scans have still to read, and "
+        "those whose pictures are not created yet, each once.",
+    )
+    asset_id: str | None = Field(
+        default=None, description="The file, where it is one this user may be shown."
+    )
+    name: str | None = Field(default=None, description="That file's name.")
+
+
 class RowNames(Wire):
     """A row's lines as pieces, where a line names a file or a folder. An empty one is said by the
     row's own words, which name nothing the reader may not be shown."""
@@ -330,10 +344,8 @@ class JobsPage(Wire):
     families: dict[str, PassView] = Field(default={})
     #: The housekeeping beside them, in the order the screen draws it. See `Chore`.
     housekeeping: list[Chore] = Field(default=[])
-    importing: int = Field(
-        default=0,
-        description="How many files are being imported: those the scans have still to read, and "
-        "those whose pictures are not created yet, each once. What the line over a wall says.",
+    importing: Importing = Field(
+        default_factory=lambda: Importing(), description="What the line over a wall says."
     )
     stepping_back: bool = Field(
         default=False,

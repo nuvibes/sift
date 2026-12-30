@@ -147,6 +147,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ),
     # The jobs dashboard, admin throughout: what Sift does with the files is a picture of them.
     ("GET", "/api/jobs"): Case(Policy.ADMIN),
+    ("GET", "/api/jobs/importing"): Case(Policy.ADMIN),
     ("GET", "/api/jobs/{job_id}/steps"): Case(Policy.ADMIN, params={"job_id": FAILED_JOB}),
     ("POST", "/api/jobs/{job_id}/retry"): Case(Policy.ADMIN, params={"job_id": FAILED_JOB}),
     ("POST", "/api/jobs/{job_id}/cancel"): Case(Policy.ADMIN, params={"job_id": CANCELABLE_JOB}),

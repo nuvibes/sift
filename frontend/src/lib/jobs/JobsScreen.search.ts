@@ -75,6 +75,8 @@ export const COPY = {
 	   of its own, what starts them. */
 	left: (n: number) => `${filesSaid(n)} left`,
 	starts: starting,
+	/* After it, what a run of them would take. */
+	takes: (about: string) => `A run takes ${about}.`,
 	/* Beside work under way, the files it does not reach. */
 	startsMore: (n: number) =>
 		`${counted(n)} more ${n === 1 ? 'starts' : 'start'} when you press Run now.`,

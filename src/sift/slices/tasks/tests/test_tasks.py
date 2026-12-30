@@ -1300,33 +1300,6 @@ async def test_a_run_over_the_library_is_the_work_of_the_tasks_whose_products_it
 
 
 @pytest.mark.regression
-async def test_a_row_counting_files_never_counts_the_run_that_walks_for_them(
-    queue: JobQueue, temp_db: Database
-) -> None:
-    """A row's count says what it counts: Identify faces counts files, so the run pressed for it
-    and held to quiet hours is not "1 file waiting" (it places the next run instead), while a run
-    task counts its runs."""
-    service = _working(queue, temp_db)
-    await queue.enqueue("identify", {"products": ["faces"]}, require_handler=False, at=AT_QUIET)
-
-    faces = (await _rows(service))["faces"]
-    assert faces.task.unit == ("file", "files")
-    assert (faces.waiting, faces.held) == (0, 0)
-
-    await queue.enqueue(
-        "identify_file",
-        {"asset_id": "a-1", "products": ["faces"]},
-        require_handler=False,
-        at=AT_QUIET,
-    )
-    faces = (await _rows(service))["faces"]
-    assert (faces.waiting, faces.held) == (1, 1)
-
-    folders = get_schedule("suggestions")
-    assert folders is not None and folders.unit == ("run", "runs")
-
-
-@pytest.mark.regression
 async def test_a_task_whose_job_hands_out_work_ran_for_as_long_as_its_family(
     temp_db: Database,
 ) -> None:

@@ -5,8 +5,11 @@ import { api, ApiError } from '$lib/api/client';
 import { signOut } from '$lib/shell/sign-out';
 import { Imports, NOTHING_TO_GLANCE_AT, SETTLE_MS, imports } from './imports.svelte';
 import type { components } from '$lib/api/schema';
+import type { JobsPage } from '$lib/jobs/family';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+
+const NOTHING = { files: 0, asset_id: null, name: null };
 
 /* What a screen is told, given what the queue answered with. */
 
@@ -28,7 +31,7 @@ function job(
 }
 
 function push(...jobs: Row[]) {
-	imports.apply({ jobs, working: 0, importing: 0 });
+	imports.apply({ jobs, working: 0 });
 }
 
 beforeEach(() => {
@@ -67,36 +70,59 @@ describe('how busy Sift looks', () => {
 });
 
 describe('the files arriving, which is what "Importing N files" says', () => {
-	it("is the server's count, whatever the page of the queue holds", () => {
-		const one = job('p1', 'probe', 'running', 'scan', 'file-1');
-		imports.apply({ jobs: [one], working: 60, importing: 1200 });
-		expect(imports.arriving).toBe(1200);
-		imports.apply({ jobs: [], working: 3, importing: 0 });
-		expect(imports.arriving).toBe(0);
+	const importing = (
+		files: number,
+		asset_id: string | null = null,
+		name: string | null = null
+	) => ({
+		files,
+		asset_id,
+		name
 	});
+	const page = (said: ReturnType<typeof importing>) =>
+		({ jobs: [], working: 2, importing: said }) as unknown as JobsPage;
 
-	it('hands over the one file by name, and none for several or one that may not be named', () => {
-		const step = (id: string, file: string, subject: string | null) => ({
-			...job(id, 'probe', 'running', 'scan', file),
-			subject
-		});
-		const reads = (importing: number, ...jobs: Row[]) =>
-			imports.apply({ jobs, working: 2, importing });
-		reads(1, step('p1', 'file-1', null), step('t1', 'file-1', 'clip.mp4'));
+	it("is the server's count and its one file, whatever the page of the queue holds", () => {
+		imports.hold(page(importing(1200)), imports.sent());
+		expect([imports.arriving, imports.arrivingFile]).toEqual([1200, null]);
+		imports.hold(page(importing(1, 'file-1', 'clip.mp4')), imports.sent());
 		expect(imports.arrivingFile).toEqual({ id: 'file-1', name: 'clip.mp4' });
-
-		reads(1, step('p1', 'file-1', null));
-		expect(imports.arrivingFile).toBeNull();
-
-		reads(2, step('p1', 'file-1', 'clip.mp4'), step('p2', 'file-2', 'other.mp4'));
-		expect(imports.arrivingFile).toBeNull();
+		imports.hold(page(importing(0)), imports.sent());
+		expect([imports.arriving, imports.arrivingFile]).toEqual([0, null]);
 	});
 
-	it('names no file whose picture is created again beside the one imported', () => {
-		const again = { ...job('t1', 'thumbnail', 'queued', null, 'file-9'), subject: 'old.mp4' };
-		imports.apply({ jobs: [again], working: 2, importing: 1 });
-		expect(imports.arrivingFile).toBeNull();
-		expect(imports.busy, 'the tiles still know a picture is coming').toBe(1);
+	it('takes the newest answer of every read of the queue, not the last to come back', () => {
+		const [first, second] = [imports.sent(), imports.sent()];
+		imports.hold(page(importing(3)), second);
+		imports.hold(page(importing(60)), first);
+		expect(imports.arriving).toBe(3);
+		expect(imports.tasks?.importing.files).toBe(3);
+	});
+
+	it('follows every beat of the feed, and ends with the import', async () => {
+		/* The page of tasks is read once in ten seconds: a line counted from it stood at 60 files
+		   for three seconds after the import was over, and missed one small file altogether. */
+		vi.useFakeTimers();
+		const left = [60, 31, 1, 0];
+		const asked: number[] = [];
+		const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+			if (url !== '/jobs/importing') throw new Error('not this one');
+			asked.push(Date.now());
+			return importing(left.shift() ?? 0) as never;
+		});
+		const mine = new Imports();
+		const seen: number[] = [];
+		for (let beat = 0; beat < 4; beat += 1) {
+			mine.heardJobs();
+			await vi.advanceTimersByTimeAsync(1000);
+			seen.push(mine.arriving);
+		}
+		expect(seen).toEqual([60, 31, 1, 0]);
+		await vi.advanceTimersByTimeAsync(30_000);
+		expect(asked, 'nothing is asked while the feed is quiet').toHaveLength(4);
+		mine.stop();
+		get.mockRestore();
+		vi.useRealTimers();
 	});
 });
 
@@ -126,12 +152,12 @@ describe('background work, which is what turns the gear', () => {
 	it("reads the whole queue's figure, not the page in hand", () => {
 		/* A queue longer than a page: the newest fifty rows can all be waiting their moment or
 		 * done while Smart Search runs further down, and the gear still turns. */
-		imports.apply({ jobs: [job('a', 'face_scan', 'done')], working: 7, importing: 0 });
+		imports.apply({ jobs: [job('a', 'face_scan', 'done')], working: 7 });
 
 		expect(imports.working).toBe(7);
 		expect(imports.busy, 'background work is still not "importing files"').toBe(0);
 
-		imports.apply({ jobs: [job('b', 'face_scan', 'running')], working: 0, importing: 0 });
+		imports.apply({ jobs: [job('b', 'face_scan', 'running')], working: 0 });
 
 		expect(imports.working, 'nor counted again off the page').toBe(0);
 	});
@@ -301,7 +327,8 @@ describe('the read after the queue goes quiet', () => {
 			'Generate',
 			record({ state: queued ? 'due' : 'idle', waiting: queued, left: { queued, on_request } })
 		) as never;
-	const page = (families: Record<string, never>) => ({ jobs: [], families }) as never;
+	const page = (families: Record<string, never>) =>
+		({ jobs: [], families, importing: NOTHING }) as never;
 
 	it('reads once more, past both caches, when a pass shows work waiting and nothing outstanding', async () => {
 		vi.useFakeTimers();
@@ -391,10 +418,10 @@ describe('a busy queue', () => {
 				'the bell rang three times and three reads went out side by side'
 			).toHaveBeenCalledTimes(1);
 
-			answers[0]({ jobs: [job('a', 'import', 'running')] } as never);
+			answers[0]({ jobs: [job('a', 'import', 'running')], importing: NOTHING } as never);
 			await vi.waitFor(() => expect(answers).toHaveLength(2));
 			expect(store.busy).toBe(1);
-			answers[1]({ jobs: [] } as never);
+			answers[1]({ jobs: [], importing: NOTHING } as never);
 			await Promise.all(asks);
 
 			expect(get).toHaveBeenCalledTimes(2);
@@ -430,7 +457,11 @@ describe("the feed's bells while an import rings them every second", () => {
 			const get = vi
 				.spyOn(api, 'get')
 				.mockImplementation(async (path: string) =>
-					path === '/downloads/glance' ? NOTHING_TO_GLANCE_AT : ({ jobs: [] } as never)
+					path === '/downloads/glance'
+						? NOTHING_TO_GLANCE_AT
+						: path === '/jobs/importing'
+							? NOTHING
+							: ({ jobs: [], importing: NOTHING } as never)
 				);
 			const store = new Imports();
 			for (let second = 0; second < 60; second += 1) {

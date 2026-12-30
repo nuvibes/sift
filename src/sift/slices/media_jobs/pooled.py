@@ -8,6 +8,7 @@ import math
 import time
 from collections import deque
 from collections.abc import Collection, Iterable, Mapping
+from dataclasses import replace
 from functools import partial
 from itertools import pairwise
 from typing import Any, NamedTuple
@@ -19,7 +20,7 @@ from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.task_state import Ends, NoEnd
 from sift.kernel.jobs.time_left import ANY_KIND, Import, Key
 from sift.slices.media_jobs.activity_wire import KindOfWork
-from sift.slices.media_jobs.elsewhere import Elsewhere, ends_with, less
+from sift.slices.media_jobs.elsewhere import Elsewhere, last_of, less, with_time
 from sift.slices.media_jobs.job_types import PROBE
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 
@@ -781,10 +782,37 @@ async def priced_together(
     answer = await _priced_each(answer, work, kinds, ledger, workers, pool_bound, alone, **also)
     for family, other in elsewhere.items():
         row = answer.get(family.value)
-        if row is not None and row.time_unknown != STALLED and family.value not in alone:
+        if row is None or row.reason is not None or family.value in alone:
+            continue
+        if row.time_unknown != STALLED:
+            theirs = await _of_the_maker(answer, family, other, ledger, workers)
             own = any((work[one].waiting or 0) > 0 for one in row.types if one in work)
-            ends_with(answer, family, other, own=own)
+            answer[family.value] = last_of(row, [row, theirs] if own else [theirs])
     return answer
+
+
+async def _of_the_maker(
+    answer: dict[str, FamilyOfWork], family: Family, other: Elsewhere, ledger: Ledger, workers: int
+) -> FamilyOfWork:
+    """When the tasks of another pass that do this one's files are done with them. The maker's own
+    time, while they are its work too; else, they do this pass's files alone, at what the newest
+    of them cost."""
+    maker = answer.get(other.maker.value)
+    if maker is not None and maker.outstanding > 0 and maker.waiting > 0:
+        return maker
+    row = answer[family.value]
+    found = await ledger.estimate(
+        family, [], left=other.left, at_once=workers, tasks=other.tasks or None
+    )
+    now = time.monotonic()
+    if found is not None:
+        quick, slow = _STEADY.show(
+            family, now, found.quick_seconds, found.slow_seconds, float(other.left)
+        )
+        return with_time(row, replace(found, quick_seconds=int(quick), slow_seconds=int(slow)))
+    # Its own ledger has none of these tasks: what has finished of them is in their pass's.
+    _unsettled(answer, family, row, now, ledger, measured=other.maker)
+    return answer[family.value]
 
 
 async def _priced_each(
@@ -940,11 +968,17 @@ def files_left(row: FamilyOfWork, work: Mapping[str, KindOfWork]) -> int:
 
 
 def _unsettled(
-    answer: dict[str, FamilyOfWork], family: Family, row: FamilyOfWork, now: float, ledger: Ledger
+    answer: dict[str, FamilyOfWork],
+    family: Family,
+    row: FamilyOfWork,
+    now: float,
+    ledger: Ledger,
+    *,
+    measured: Family | None = None,
 ) -> None:
     """A row while the count of what waits is older than a run's end: the range it showed, counted
     down, else what a row with no range says until the count lands, never a figure priced from
-    the old count."""
+    the old count. `measured` is the pass whose tasks do its files, where that is another's."""
     held = _STEADY.held(family, now)
     update: dict[str, object] = {}
     if held is not None:
@@ -953,7 +987,7 @@ def _unsettled(
         update |= {
             "quick_seconds": None,
             "slow_seconds": None,
-            **_calculating(ledger, family),
+            **_calculating(ledger, measured or family),
         }
     answer[family.value] = row.model_copy(update=update)
 

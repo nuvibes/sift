@@ -2,10 +2,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
-import { record } from '$lib/jobs/testing-records';
+import type { TaskRecord } from '$lib/jobs/standing';
+import { pageOf, passOf, record } from '$lib/jobs/testing-records';
+import { imports } from '$lib/library/imports.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 
-const server = vi.hoisted(() => ({ scan: {} as object, asked: [] as string[] }));
+const server = vi.hoisted(() => ({ asked: [] as string[] }));
+
+const SCAN = vi.hoisted(() => ({ rows: [{ key: 'scan', parts: [] }], record: null }));
 
 vi.mock('$lib/api/client', async (importOriginal) => {
 	const real = await importOriginal<typeof import('$lib/api/client')>();
@@ -14,7 +18,7 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 		if (path === '/library/folders') return { folders: [] };
 		if (path === '/library/roots')
 			return { roots: [{ id: 'r1', name: 'Shelf', abs_path: 'D:/Shelf', reachable: true }] };
-		if (path === '/tasks') return { tasks: [{ id: 'scan', ...server.scan }], quiet_hours: null };
+		if (path === '/tasks') return { tasks: [{ id: 'scan', ...SCAN }], quiet_hours: null };
 		if (path === '/assets')
 			return { items: [], total: 0, limit: 24, offset: 0, complete: true, problems: [] };
 		if (path === '/settings') return { sections: [] };
@@ -41,10 +45,15 @@ const { taskList } = await import('$lib/jobs/tasks.svelte');
 let host: HTMLElement;
 let drawn: ReturnType<typeof mount>;
 
+/** Activity's page, with the scan as it stands. */
+function stands(scan: TaskRecord) {
+	imports.hold(pageOf({ scan: passOf('Scan', scan) }), imports.sent());
+}
+
 beforeEach(() => {
 	session.viewer = { id: 'u1', role: 'admin' } as Viewer;
 	server.asked = [];
-	server.scan = { record: record({ state: 'due', waiting: 1 }) };
+	stands(record({ state: 'due', waiting: 1 }));
 	taskList.view = null;
 });
 
@@ -73,8 +82,7 @@ it('says the scan is queued, and offers one only when none is', async () => {
 	expect(host.textContent).toContain('Follow the task in');
 	expect(host.textContent).not.toContain('Scan now');
 
-	server.scan = { record: record() };
-	await taskList.load();
+	stands(record());
 	flushSync();
 	expect(host.textContent).toContain("Sift hasn't scanned your folders yet.");
 	expect(host.textContent).toContain('Scan now');

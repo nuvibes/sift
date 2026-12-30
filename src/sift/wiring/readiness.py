@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from sift.kernel.jobs import Readiness
 from sift.kernel.ml.child import STILL_CHECKING
 from sift.slices import faces, semantic, watermarks
@@ -43,6 +45,16 @@ async def recognition_can_run(service: faces.FaceService) -> Readiness:
         # Held rather than handed out: on a runtime that cannot start, each file would fail.
         return Readiness(ready=False, problem=STILL_CHECKING)
     return Readiness(ready=True)
+
+
+async def identify_can_run(
+    service: faces.FaceService, marks: watermarks.WatermarkService
+) -> Readiness:
+    """If the pass can do its own work: faces, or in part where only watermarks can be read."""
+    answer = await recognition_can_run(service)
+    if answer.ready:
+        return answer
+    return replace(answer, part=await marks_cannot_run(marks) is None)
 
 
 async def meaning_can_run(service: semantic.SemanticService) -> Readiness:

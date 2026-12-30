@@ -1,5 +1,6 @@
 import { api, ApiError } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
+import { imports } from '$lib/library/imports.svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import type { JobsPage, StepsPage } from './family';
@@ -296,11 +297,14 @@ export class Queue {
 				...(state === null ? {} : { state }),
 				...(kind === null ? {} : kind === OLDER_KINDS ? { older: true } : { type: kind })
 			};
+			const sent = imports.sent();
 			const page = await api.get<JobsPage>('/jobs', {
 				query: this.folded
 					? { fold: true, ...(state === null ? {} : { state }), ...paging }
 					: { ...narrowed, ...paging }
 			});
+			// How the tasks stand is the same whichever rows were asked for.
+			imports.hold(page, sent);
 			// The filter or the page moved while this was out: it answers a question nobody is
 			// asking now.
 			if (this.#asking() !== asked || this.offset !== at) return;

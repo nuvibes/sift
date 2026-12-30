@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An import's Identify tasks name no products, and the card and the pass's row count the same."""
+"""An import's Identify tasks name no products, and are the work of every pass they are for."""
 
 from __future__ import annotations
 
@@ -33,11 +33,10 @@ SMART_SEARCH = {"semantic.enabled": True, "semantic.describe_on_import": True}
 FILES = [f"01HX00000000000000000000D{n}" for n in range(3)]
 
 
-def _said(client: TestClient) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The Tasks cards by id and Activity's passes, as each screen asks for them."""
-    cards = {one["id"]: one["record"] for one in client.get("/api/tasks").json()["tasks"]}
+def _said(client: TestClient) -> dict[str, Any]:
+    """Activity's passes, which the Tasks cards draw their work from."""
     families = client.get("/api/jobs").json()["families"]
-    return cards, {key: one["record"] for key, one in families.items()}
+    return {key: one["record"] for key, one in families.items()}
 
 
 def _counts(record: dict[str, Any]) -> tuple[int, int]:
@@ -56,7 +55,7 @@ def _write(client: TestClient, statement: str, params: tuple[object, ...]) -> No
     client.portal.call(database.execute, statement, params)
 
 
-def test_the_card_and_the_row_count_an_imports_tasks_alike(client: TestClient) -> None:
+def test_an_imports_tasks_are_counted_in_every_pass_they_are_for(client: TestClient) -> None:
     sign_in(client, "admin")
     path = client.app.state.database.path  # type: ignore[attr-defined]
     # Blocked, which waits as a queued row does and no worker of the app takes.
@@ -64,19 +63,17 @@ def test_the_card_and_the_row_count_an_imports_tasks_alike(client: TestClient) -
         payload: dict[str, object] = {"asset_id": one, "arrived": True}
         seed_job(path, one, state="blocked", job_type="identify_file", payload=payload)
 
-    cards, rows = _said(client)
-    assert _counts(cards["identify"]) == _counts(rows["identify"]) == (0, 0), "nothing is on"
+    rows = _said(client)
+    assert _counts(rows["identify"]) == (0, 0), "nothing is on"
 
     # The models are not here, so none can run; they are counted all the same.
     # Queued before a switch moved, they are the work of what the switches say now.
     _switch(client, WATERMARKS)
-    cards, rows = _said(client)
-    assert cards["identify"]["left"]["queued"] == 3
+    rows = _said(client)
     assert _counts(rows["identify"]) == (3, 0) and _counts(rows["semantic"]) == (0, 0)
 
     _switch(client, SMART_SEARCH)
-    cards, rows = _said(client)
-    assert cards["identify"]["left"]["queued"] == 3, "each file once, whatever it is read for"
+    rows = _said(client)
     assert _counts(rows["identify"]) == _counts(rows["semantic"]) == (3, 0)
 
     _write(
@@ -85,8 +82,9 @@ def test_the_card_and_the_row_count_an_imports_tasks_alike(client: TestClient) -
         " started_at = unixepoch() WHERE id = ?",
         (FILES[0],),
     )
-    cards, rows = _said(client)
-    assert (cards["identify"]["state"], cards["identify"]["left"]["queued"]) == ("working", 2)
+    rows = _said(client)
+    # With no models here, one that starts finds that out and is blocked: nothing is worked on.
+    assert rows["identify"]["state"] == rows["semantic"]["state"] == "cannot_run"
     assert _counts(rows["identify"]) == _counts(rows["semantic"]) == (2, 1)
 
 
@@ -180,8 +178,6 @@ async def test_the_queues_grouped_reads_say_whose_an_unnamed_row_is(
         (("faces",), False),
         (("music",), True),
     }
-    waiting = await job_queue.waiting_files(["file"], frozenset())
-    assert {one.work[0].products for one in waiting} == {("faces",), ("music",)}
 
 
 @pytest.mark.parametrize(("named", "left"), [(True, (2, 88, 0)), (False, (2, 0, 88))])

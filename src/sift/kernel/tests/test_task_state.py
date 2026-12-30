@@ -18,10 +18,8 @@ from sift.kernel.jobs.task_state import (
     Left,
     NoEnd,
     Outcome,
-    TaskRecord,
     outcome_of,
     record_of,
-    together,
     with_refused,
 )
 
@@ -56,6 +54,9 @@ FAILED = Failed(runs=2, why="It broke.", retry_helps=False)
         (Facts(ready=False, held=PAUSED), Doing.CANNOT_RUN),
         (Facts(on=False, running=1), Doing.WORKING),
         (Facts(ready=False, problem="No models."), Doing.CANNOT_RUN),
+        # A task that starts to find the models missing does nothing: the state holds still.
+        (Facts(ready=False, running=2), Doing.CANNOT_RUN),
+        (Facts(ready=False, part=True, running=2), Doing.WORKING),
     ],
 )
 def test_the_state_of_some_facts(facts: Facts, state: Doing) -> None:
@@ -108,56 +109,12 @@ def test_a_task_at_rest_says_what_a_run_of_it_would_take_and_no_end() -> None:
     # Something else of the task is queued: that has an end of its own, these files have none.
     beside = record_of(Facts(left=left, waiting=1, ends=ENDS))
     assert (beside.state, beside.ends, beside.would_take) == (Doing.DUE, None, None)
-    slower = record_of(Facts(left=left, ends=Ends(quick=90, slow=400)))
-    assert together([resting, slower]).would_take == Ends(quick=90, slow=400)
 
 
-def _pass(**facts: object) -> TaskRecord:
-    return record_of(Facts(**facts))  # type: ignore[arg-type]
-
-
-def test_passes_that_make_products_of_the_same_files_are_one_task() -> None:
-    pictures = _pass(running=2, left=Left(queued=7, coming=100), done=893, ends=ENDS)
-    prints = _pass(
-        waiting=1, left=Left(queued=6, on_request=3), done=991, ends=Ends(quick=5, slow=9)
-    )
-    one = together([prints, pictures])
-    assert (one.state, one.running, one.waiting) == (Doing.WORKING, 2, 1)
-    assert one.left == Left(queued=7, coming=100, on_request=3)
-    assert (one.done, one.total) == (890, 1000), "done is done with every one of them"
-    assert one.ends == ENDS, "it ends with the last of them"
-    assert together([pictures], queued=5).left.queued == 5
-
-    unknown = _pass(waiting=1, ends=Ends(unknown=NoEnd.COUNTING))
-    assert together([pictures, unknown]).ends == Ends(unknown=NoEnd.COUNTING)
-
-
-def test_together_a_task_says_what_can_be_acted_on_before_what_is_at_rest() -> None:
-    rest, off = _pass(failed=FAILED), _pass(on=False)
-    held = _pass(held=QUIET, waiting=1, failed=FAILED)
-    assert together([rest, off]).state is Doing.IDLE
-    assert together([off, _pass(ready=False)]).state is Doing.CANNOT_RUN
-    both = together([rest, held])
-    assert (both.state, both.held, both.ends) == (Doing.HELD, QUIET, None)
-    assert both.failed is not None and both.failed.runs == 4
-    assert together([rest, _pass(running=1)]).failed is None, "a run under way may make it good"
-
-
-def test_a_task_of_two_passes_is_paused_where_its_press_would_wait() -> None:
-    held = _pass(held=PAUSED, waiting=1, ends=ENDS)
-    going = _pass(running=1, waiting=2, ends=ENDS)
-    assert together([held, going]).state is Doing.WORKING
-    assert together([held, _pass()]).state is Doing.IDLE, "its own press would start"
-    assert together([held, held]).held is None
-    paused = together([held, going], paused=True)
-    assert (paused.state, paused.held, paused.ends) == (Doing.HELD, PAUSED, None)
-
-
-def test_together_each_products_refused_files_are_kept_apart() -> None:
-    faces = with_refused(_pass(), ["faces", "watermarks"], {"faces": 4, "meaning": 1})
-    meaning = with_refused(_pass(), ["meaning"], {"faces": 4, "meaning": 1})
-    assert (faces.refused, meaning.refused) == ({"faces": 4}, {"meaning": 1})
-    assert together([faces, meaning]).refused == {"faces": 4, "meaning": 1}
+def test_a_row_says_the_refused_files_of_its_own_products() -> None:
+    refused = {"faces": 4, "meaning": 1}
+    row = with_refused(record_of(Facts()), ["faces", "watermarks"], refused)
+    assert row.refused == {"faces": 4}
 
 
 def test_a_run_that_left_some_of_its_work_is_not_done() -> None:
