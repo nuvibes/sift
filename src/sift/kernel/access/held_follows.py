@@ -281,6 +281,7 @@ async def carried(database: Database, asset_id: str) -> list[Carried]:
     Sharing sheet, which says so beside "on this file itself"; who may be told is the caller's."""
     found: dict[tuple[str, str], Carried] = {}
     for row in await database.fetch_all(_CARRIED, (asset_id,)):
+        place: tuple[str | None, str | None, str | None]
         if row["folder_id"] is not None:
             place = ("folder", str(row["folder_id"]), str(row["folder_name"]))
         elif row["root_id"] is not None:
