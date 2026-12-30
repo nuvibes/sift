@@ -19,7 +19,7 @@ function asScale(value: unknown): Scale {
 	return found ?? DEFAULT_SCALE;
 }
 
-const starred = (count: number) => `${count} ${count === 1 ? 'star' : 'stars'}`;
+export const starred = (count: number) => `${count} ${count === 1 ? 'star' : 'stars'}`;
 
 class RatingScale {
 	/** How many stars to draw. Five or ten. */
@@ -57,6 +57,12 @@ class RatingScale {
 	shown(stored: number | null | undefined): number | null {
 		if (stored === null || stored === undefined) return null;
 		return this.stars === STORED_MAX ? stored : Math.ceil(stored / 2);
+	}
+
+	/** A rating given, in the stars the screen draws: "Gave 3 stars to", or that it was cleared. */
+	given(stored: number | null): string {
+		const stars = this.shown(stored);
+		return stars === null ? 'Cleared the rating on' : `Gave ${starred(stars)} to`;
 	}
 
 	/** The ratings drawn as this many stars, as a filter asks for them: one, or the two at five. */

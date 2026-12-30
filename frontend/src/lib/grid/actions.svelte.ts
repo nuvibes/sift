@@ -35,6 +35,7 @@ import { accountTurn } from '$lib/shell/account-scoped';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { vault } from '$lib/shell/vault.svelte';
 import type { components } from '$lib/api/schema';
+import { ratingScale } from '$lib/library/rating.svelte';
 import type { OpinionPatch } from '$lib/library/changes.svelte';
 import { setFilesPinned } from '$lib/library/pinning.svelte';
 
@@ -643,12 +644,7 @@ export class AssetActions<Item extends Actionable> {
 			);
 		}
 		if (!this.#around.setState) this.#around.refresh?.();
-		this.#done(
-			ids,
-			rating === null
-				? 'Cleared the rating on'
-				: `Gave ${rating} ${rating === 1 ? 'star' : 'stars'} to`
-		);
+		this.#done(ids, ratingScale.given(rating));
 		this.#selection.clear();
 	}
 

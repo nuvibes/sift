@@ -120,8 +120,13 @@ export class KeptSelection {
 	}
 
 	/** Follow the task an action was handed to, from the app rather than a screen: one toast until
-	 * it ends, then every wall reads again. */
-	async follow(jobId: string, files: number): Promise<void> {
+	 * it ends, then every wall reads again. `wording` is a finished task's note as this person is
+	 * told it. */
+	async follow(
+		jobId: string,
+		files: number,
+		wording: (note: string) => string = (note) => note
+	): Promise<void> {
 		this.#following += 1;
 		const turn = accountTurn();
 		const toast = toasts.show(SENT, {
@@ -145,7 +150,7 @@ export class KeptSelection {
 		this.#deleteWhenDone();
 		recorded.changed();
 		libraryChanges.changed();
-		const { words, tone } = outcome(ended);
+		const { words, tone } = outcome(ended && { ...ended, note: wording(ended.note ?? '') });
 		if (toasts.has(toast)) toasts.settle(toast, words, tone);
 		else if (tone === 'error') toasts.show(words, { tone });
 	}

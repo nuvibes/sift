@@ -15,6 +15,7 @@ import { Selection } from '$lib/components/common';
 import { people } from '$lib/people/people.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
 import { songs } from '$lib/entity/songs.svelte';
+import { ratingScale } from '$lib/library/rating.svelte';
 import { tags } from '$lib/entity/tags.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { AssetActions, FOLLOW_EVERY_MS, type Actionable } from './actions.svelte';
@@ -418,11 +419,18 @@ describe('a rating set from the bar', () => {
 		mocked.post.mockResolvedValue({ ...done, changed: 2 });
 		const { actions } = around([file('a'), file('b')]);
 
-		await actions.rate(['a', 'b'], 1);
+		await actions.rate(['a', 'b'], 2);
 		expect(lastToast().message).toBe('Gave 1 star to 2 files');
 
 		await actions.rate(['a', 'b'], 4);
-		expect(lastToast().message).toBe('Gave 4 stars to 2 files');
+		expect(lastToast().message).toBe('Gave 2 stars to 2 files');
+
+		ratingScale.stars = 10;
+		await actions.rate(['a', 'b'], 7);
+		expect(lastToast().message).toBe('Gave 7 stars to 2 files');
+		await actions.rate(['a', 'b'], null);
+		expect(lastToast().message).toBe('Cleared the rating on 2 files');
+		ratingScale.stars = 5;
 	});
 
 	it('sends the value that was chosen, not a nudge from what each file had', async () => {

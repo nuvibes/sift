@@ -16,7 +16,7 @@
 	import { ContextMenu } from 'bits-ui';
 	import Separator from './Separator.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { ratingScale } from '$lib/library/rating.svelte';
+	import { ratingScale, starred } from '$lib/library/rating.svelte';
 
 	interface Props {
 		/** The rating everything being acted on shares, or null when they do not share one. */
@@ -38,10 +38,6 @@
 
 	/* No rating is a value no row carries. */
 	const chosen = $derived(set === null ? 'none' : String(set));
-
-	function label(value: number): string {
-		return `${value} ${value === 1 ? 'star' : 'stars'}`;
-	}
 </script>
 
 <!-- One star and the number, not a row of stars to count; the star fills to the chosen one. -->
@@ -56,14 +52,14 @@
 <!-- Menu rows, radio items, so the menu hears the choice. -->
 {#snippet menuRows()}
 	{#each STARS as value (value)}
-		<ContextMenu.RadioItem value={String(value)} textValue={label(value)}>
+		<ContextMenu.RadioItem value={String(value)} textValue={starred(value)}>
 			{#snippet child({ props })}
 				<button
 					{...props}
 					type="button"
 					class="choice"
 					class:current={value === set}
-					aria-label={label(value)}
+					aria-label={starred(value)}
 				>
 					{@render face(value)}
 				</button>
@@ -102,7 +98,7 @@
 				type="button"
 				class="choice"
 				class:current={value === set}
-				aria-label={label(value)}
+				aria-label={starred(value)}
 				aria-pressed={value === set}
 				onclick={() => onpick(ratingScale.stored(value))}
 			>

@@ -147,7 +147,7 @@ describe('its task', () => {
 	});
 
 	it.each([
-		['done', 'Saved the ratings of 4,999 files.', 'success', 'Saved the ratings of 4,999 files'],
+		['done', 'Saved the ratings of 4,999 files.', 'success', 'Gave 2 stars to 4,999 files'],
 		['done', null, 'success', 'Save the ratings of 4,999 files'],
 		['failed', null, 'error', "The task didn't finish. Open Activity to see why."],
 		['canceled', null, 'info', 'Canceled']

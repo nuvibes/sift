@@ -11,12 +11,15 @@ import { collections } from '$lib/library/collections.svelte';
 import type { Everything } from '$lib/library/kept-selection.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
 import { setFilesPinned } from '$lib/library/pinning.svelte';
+import { ratingScale } from '$lib/library/rating.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import type { DeleteMode } from './actions.svelte';
 import type { FileVerbHandlers } from './verbs';
 import { said, type WallPicks } from './wall-picks.svelte';
 
 type Lists = Pick<FileVerbHandlers, 'tag' | 'collect' | 'photoSet' | 'song'>;
+/** How the one who pressed is told what a finished task's note says. */
+type Wording = (note: string) => string;
 type Send = () => Promise<Pick<FilesWritten, 'job_id'>>;
 
 export class EverythingActions {
@@ -28,10 +31,10 @@ export class EverythingActions {
 
 	/** Send it, and follow its task. A refusal is said in the server's words, and leaves the
 	 * selection as it is unless the server no longer has it. */
-	async #press(whole: Everything, send: Send, unsaid: string): Promise<boolean> {
+	async #press(whole: Everything, send: Send, unsaid: string, wording?: Wording): Promise<boolean> {
 		try {
 			const { job_id: jobId } = await send();
-			if (jobId) void whole.kept.follow(jobId, whole.count);
+			if (jobId) void whole.kept.follow(jobId, whole.count, wording);
 			return true;
 		} catch (failure) {
 			toasts.show(said(failure) ?? unsaid, { tone: 'error', failure });
@@ -41,8 +44,8 @@ export class EverythingActions {
 	}
 
 	/** The act is the last of this selection: it lets go once the task has it. */
-	async #last(whole: Everything, send: Send, unsaid: string): Promise<void> {
-		if (await this.#press(whole, send, unsaid)) this.#picks.clear();
+	async #last(whole: Everything, send: Send, unsaid: string, wording?: Wording): Promise<void> {
+		if (await this.#press(whole, send, unsaid, wording)) this.#picks.clear();
 	}
 
 	favorite(whole: Everything, favorite: boolean): Promise<void> {
@@ -56,6 +59,8 @@ export class EverythingActions {
 		);
 	}
 
+	/** The task's row is on a page every admin reads, so its note never says which rating it was:
+	 * the one who gave it is told here. */
 	rate(whole: Everything, rating: number | null): Promise<void> {
 		return this.#last(
 			whole,
@@ -63,7 +68,8 @@ export class EverythingActions {
 				overFiles(whole, (files) =>
 					api.post<FilesWritten>('/assets/rating', { body: { ...files, rating } })
 				),
-			"Sift couldn't save the ratings"
+			"Sift couldn't save the ratings",
+			(note) => note.replace(/^Saved the ratings? of/, ratingScale.given(rating))
 		);
 	}
 
