@@ -23,6 +23,7 @@ from sift.testing import statement_ledger as ledger
 from sift.testing import (
     statement_passes,
     statement_plans,
+    statement_selection,
     statement_steps,
 )
 from sift.testing.fixture_library import fixture_library, questions
@@ -404,6 +405,21 @@ def test_a_walk_runs_every_pass_whole_and_prices_it_apart(walked: ledger.Walk) -
         assert {during.startswith("pass ") for during in one.requests} == {
             name.endswith(ledger.IN_A_PASS)
         }
+
+
+def test_a_kept_selection_is_made_acted_on_and_let_go(walked: ledger.Walk) -> None:
+    asked = {request for one in walked.seen.values() for request in one.requests}
+    asks = {
+        f"admin {one}"
+        for one in (
+            statement_selection.SELECT,
+            statement_selection.READ,
+            statement_selection.TAG,
+            statement_selection.CLEAR,
+        )
+    }
+    tasks = {f"pass {kind}" for kind in statement_selection.TASKS}
+    assert asks | tasks | {f"guest {statement_selection.SELECT}"} <= asked
 
 
 def test_a_pass_does_not_raise_what_a_screen_may_cost() -> None:

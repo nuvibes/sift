@@ -77,6 +77,14 @@
     "80000": 544
    }
   },
+  "access.tag_by_id@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 448,
+    "80000": 448
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
+  },
   "access.their_words_stand_on": {
    "stage": "db.read",
    "steps": {
@@ -799,6 +807,38 @@
    },
    "why": "scanning a folder: a page or a row at a time"
   },
+  "delete:selection_pages#c7572d98": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 480,
+    "80000": 480
+   },
+   "why": "first asked by DELETE /api/selections/{id}: before, the walk did not"
+  },
+  "delete:selection_pages#c7572d98@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 480,
+    "80000": 480
+   },
+   "why": "listing a large selection and letting old selections go: a page or a row at a time"
+  },
+  "delete:selections#2cc52baf": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "first asked by DELETE /api/selections/{id}: before, the walk did not"
+  },
+  "delete:selections#2cc52baf@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "letting old selections go: a page or a row at a time"
+  },
   "delete:stash_box_kept#1a3f6179": {
    "stage": "db.write",
    "steps": {
@@ -947,6 +987,14 @@
     "80000": 7520
    },
    "why": "a tag put on a file: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 1,136 steps more at 20,000 files and 1,008 at 80,000, so the added cost is by the files the write touches and not by the library"
+  },
+  "insert:asset_tags#6687227f@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 9696,
+    "80000": 8560
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
   "insert:asset_tags#84170590": {
    "stage": "db.write",
@@ -1217,6 +1265,30 @@
     "80000": 80
    },
    "why": "a deleted file kept out of the next import is written down with the file it was, so a User whose Hidden held it is not told of it: one row by its key, 80 steps"
+  },
+  "insert:selection_pages#fa054a8f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 560,
+    "80000": 560
+   },
+   "why": "first asked by POST /api/selections: before, the walk did not"
+  },
+  "insert:selection_pages#fa054a8f@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 560,
+    "80000": 560
+   },
+   "why": "listing a large selection: a page or a row at a time"
+  },
+  "insert:selections#c393611f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "first asked by POST /api/selections: before, the walk did not"
   },
   "insert:tidy_surveys#2c31f4aa@pass": {
    "stage": "db.write",
@@ -1527,6 +1599,14 @@
     "20000": 4624,
     "80000": 4608
    }
+  },
+  "select:asset_locations#18b701b0@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 1088,
+    "80000": 1088
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
   "select:asset_locations#1a868038": {
    "stage": "db.write",
@@ -3026,6 +3106,14 @@
     "80000": 224
    }
   },
+  "select:job_tallies#1989728c@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 240,
+    "80000": 240
+   },
+   "why": "letting old selections go: a page or a row at a time"
+  },
   "select:job_tallies#210cd391": {
    "stage": "db.read",
    "steps": {
@@ -3094,7 +3182,8 @@
   "select:job_tallies#f71ab1e8@pass": {
    "stage": "db.read",
    "steps": {
-    "80000": 240
+    "80000": 240,
+    "20000": 208
    },
    "why": "looking for near duplicates and looking for folder suggestions: a page or a row at a time"
   },
@@ -3272,6 +3361,14 @@
     "20000": 64,
     "80000": 64
    }
+  },
+  "select:jobs#993a252c@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "letting old selections go: a page or a row at a time"
   },
   "select:jobs#9bc71fb1": {
    "stage": "db.read",
@@ -3977,6 +4074,46 @@
    },
    "why": "at the start, how many words each User's index is owed, read once for all of them where it was read once an index: the Users' kept totals, or their files while some are not indexed"
   },
+  "select:selection_pages#39f793c6@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
+  },
+  "select:selections#49c7f75c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 32
+   },
+   "why": "first asked by DELETE /api/selections/{id}: before, the walk did not"
+  },
+  "select:selections#49c7f75c@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "letting old selections go: a page or a row at a time"
+  },
+  "select:selections#8508a759": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 32
+   },
+   "why": "first asked by DELETE /api/selections/{id}: before, the walk did not"
+  },
+  "select:selections#8508a759@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "a tag put on a whole selection, a page of files at a time and listing a large selection: a page or a row at a time"
+  },
   "select:semantic_counts#236f36fa": {
    "stage": "db.read",
    "steps": {
@@ -4415,12 +4552,28 @@
     "80000": 0
    }
   },
+  "select:tags#403a7c80@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
+  },
   "select:tags#51565032": {
    "stage": "db.read",
    "steps": {
     "20000": 48,
     "80000": 48
    }
+  },
+  "select:tags#51565032@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 64
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
   "select:theater_sessions#20cf8a76": {
    "stage": "db.read",
@@ -4517,6 +4670,14 @@
    },
    "why": "a delete counts, for each User, the files of the press their Hidden holds, so History's line says the count that User may be told: the files of one press times the Users, 352 steps at both sizes"
   },
+  "select:users#77c06ef5@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 56848,
+    "80000": 65488
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
+  },
   "select:users#82ec14ab": {
    "stage": "db.read",
    "steps": {
@@ -4576,6 +4737,14 @@
     "20000": 448,
     "80000": 448
    }
+  },
+  "select:viewer_assets#155945d6@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2800,
+    "80000": 2800
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
   "select:viewer_assets#62410093": {
    "stage": "db.read",
@@ -5634,6 +5803,14 @@
     "80000": 16
    }
   },
+  "update:jobs#523d4a45@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 192,
+    "80000": 192
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
+  },
   "update:jobs#5c973728@pass": {
    "stage": "db.write",
    "steps": {
@@ -5855,6 +6032,54 @@
    },
    "why": "scanning a folder: a page or a row at a time"
   },
+  "update:selections#1fa86df1": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "first asked by POST /api/selections: before, the walk did not"
+  },
+  "update:selections#1fa86df1@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "listing a large selection: a page or a row at a time"
+  },
+  "update:selections#33180b3a": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "first asked by DELETE /api/selections/{id}: before, the walk did not"
+  },
+  "update:selections#388c19ac": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 96,
+    "80000": 96
+   },
+   "why": "first asked by POST /api/selections: before, the walk did not"
+  },
+  "update:selections#38bc5395@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "letting old selections go: a page or a row at a time"
+  },
+  "update:selections#862129b0": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "first asked by POST /api/assets/tags a selection: before, the walk did not"
+  },
   "update:sessions#668493db": {
    "stage": "db.write",
    "steps": {
@@ -5911,6 +6136,14 @@
     "20000": 176,
     "80000": 176
    }
+  },
+  "update:users#8446ee99@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 112,
+    "80000": 112
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
   "update:users#e6d2f4c2": {
    "stage": "db.write",
@@ -5981,6 +6214,14 @@
     "80000": 2448
    },
    "why": "The same write a merge already made as its last (the acts about the one going follow it to the one kept, the merge's own event apart), with its NOT IN written as NOT EXISTS so the pages that now move these acts before the last write and the last write share one rule"
+  },
+  "update:workbench_decisions#102601af@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 176,
+    "80000": 176
+   },
+   "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
   "update:workbench_decisions#79e6a7aa": {
    "stage": "db.write",
@@ -6416,6 +6657,24 @@
     "80000": 3328
    },
    "why": "the Tags column searched by name for a guest: a name two things share is counted by one walk of the guest's own files, not one for each thing, and reads no file they are not shown"
+  },
+  "with:json_each#5625d134": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 320000,
+    "80000": 1280000
+   },
+   "why": "a selection of everything the wall shows, listed while the press waits up to 50,000 files and by a task past it: every one of those files once, 16 steps each",
+   "per": "library"
+  },
+  "with:json_each#5625d134@pass": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 320000,
+    "80000": 1280000
+   },
+   "why": "listing a selection of everything the wall shows: every one of those files once, 16 steps each",
+   "per": "library"
   },
   "with:json_each#566836d3": {
    "stage": "db.read",

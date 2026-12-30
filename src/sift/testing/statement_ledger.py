@@ -42,7 +42,7 @@ from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.auth.tuning import SESSION_TOUCH_INTERVAL_SECONDS
 from sift.slices.messages.jobs import ASKING_TASK
-from sift.testing import statement_passes, statement_steps
+from sift.testing import statement_passes, statement_selection, statement_steps
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
 from sift.testing.fixture_library import FixtureLibrary, fixture_library, questions
@@ -587,6 +587,11 @@ def walk(
                 asyncio.run(_ask_the_probe(where, lib))
                 if viewer_rows == 1.0:
                     statement_passes.faces_can_run(app, patch)
+
+                    def ask(*asked: Any) -> Any:
+                        return _answer(client, who, Ask(*asked))
+
+                    statement_selection.run(client, app, lib, ask, _in_a_pass)
                     client.portal.call(
                         statement_passes.run, app, lib, where / "library", _in_a_pass
                     )
