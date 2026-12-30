@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 
+from sift.kernel import redaction
 from sift.kernel.redaction import REDACTED, redacted_line
 
 pytestmark = pytest.mark.unit
@@ -159,3 +162,68 @@ def test_a_long_hostile_value_is_redacted_in_well_under_a_second(chunk: str, siz
 )
 def test_an_email_and_an_encoded_key_go_whole(line: str, shared: str) -> None:
     assert redacted_line(line) == shared
+
+
+_WINDOWS_PUBLIC = PureWindowsPath(r"D:\Profiles\Public")
+
+
+@pytest.mark.parametrize(
+    ("home", "public", "line", "shared"),
+    [
+        # A name of two letters, on another drive, in any capitals and either separator.
+        (r"D:\Profiles\jo", None, r"open D:\Profiles\jo\clip.mp4", r"open D:\Profiles\#\clip.mp4"),
+        (r"D:\Profiles\jo", None, "open d:/profiles/JO/clip.mp4", "open d:/profiles/#/clip.mp4"),
+        (r"D:\Profiles\jo", None, r'"D:\\Profiles\\jo\\a b"', r'"D:\\Profiles\\#\\a b"'),
+        (r"D:\jo", None, r"D:\jo\x and D:\journal\x", r"D:\#\x and D:\journal\x"),
+        # Another account's folder is hidden only where every account's is kept.
+        (r"D:\Profiles\jo", None, r"D:\Profiles\wren\x", r"D:\Profiles\wren\x"),
+        (r"D:\Profiles\jo", _WINDOWS_PUBLIC, r"D:\Profiles\wren\x", r"D:\Profiles\#\x"),
+        (r"D:\Profiles\jo", _WINDOWS_PUBLIC, r"D:\Profiles\Wren Alder\x", r"D:\Profiles\#\x"),
+        # A home on a share, whose host the share rule takes as well.
+        (r"\\nas\homes\jo", None, r"in \\nas\homes\jo\x", r"in \\#\homes\#\x"),
+    ],
+)
+def test_a_home_kept_elsewhere_loses_its_name(
+    monkeypatch: pytest.MonkeyPatch,
+    home: str,
+    public: PureWindowsPath | None,
+    line: str,
+    shared: str,
+) -> None:
+    monkeypatch.setattr(
+        redaction, "_MOVED_HOME", redaction._moved_home(PureWindowsPath(home), public)
+    )
+    monkeypatch.setattr(redaction, "_HOSTNAME", None)
+    assert redaction.hide_identity(line) == shared.replace("#", REDACTED)
+    path = line.removeprefix("open ").removeprefix("in ").strip('"')
+    if " and " not in path:
+        hidden = shared.removeprefix("open ").removeprefix("in ").strip('"').replace("#", REDACTED)
+        assert redaction.hide_identity_in_path(path) == hidden
+
+
+def test_a_home_kept_elsewhere_on_linux_keeps_its_capitals(monkeypatch: pytest.MonkeyPatch) -> None:
+    rule = redaction._moved_home(PurePosixPath("/srv/people/jo"), None)
+    monkeypatch.setattr(redaction, "_MOVED_HOME", rule)
+    assert redaction.hide_identity("/srv/people/jo/a") == f"/srv/people/{REDACTED}/a"
+    assert redaction.hide_identity("/mnt/srv/people/jo/a") == "/mnt/srv/people/jo/a"
+    assert redaction.hide_identity("/srv/people/joan/a") == "/srv/people/joan/a"
+
+
+@pytest.mark.parametrize("home", ["/root", "/", "/var/lib/sift", "/home/kate", "/app"])
+def test_a_usual_home_needs_no_rule_of_its_own(home: str) -> None:
+    assert redaction._moved_home(PurePosixPath(home), None) is None
+
+
+def test_this_accounts_home_is_read_once_and_a_machine_without_one_has_no_rule(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(Path, "home", lambda: Path(r"D:\Profiles\jo"))
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("PUBLIC", r"C:\Users\Public")
+    assert redaction._own_moved_home() is not None
+
+    def none() -> Path:
+        raise RuntimeError("no home")
+
+    monkeypatch.setattr(Path, "home", none)
+    assert redaction._own_moved_home() is None

@@ -13,8 +13,9 @@ import json
 import os
 import re
 import socket
-from pathlib import Path
-from typing import Any
+import sys
+from pathlib import Path, PurePath, PureWindowsPath
+from typing import Any, NamedTuple
 
 REDACTED = "[redacted]"
 
@@ -164,14 +165,9 @@ _PII_VALUE_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 
-def _own_username() -> str | None:
-    """The account's name, unless short or generic: `media` would eat every `/media/...` path."""
-    try:
-        name = Path.home().name
-    except (RuntimeError, OSError):
-        return None
-
-    generic = {
+#: Accounts named for what they run, not for who runs them.
+_NOBODYS_NAME = frozenset(
+    {
         "root",
         "user",
         "users",
@@ -198,9 +194,66 @@ def _own_username() -> str | None:
         "mnt",
         "run",
     }
-    if len(name) < 4 or name.lower() in generic:
+)
+
+
+def _own_username() -> str | None:
+    """The account's name, unless short or generic: `media` would eat every `/media/...` path."""
+    try:
+        name = Path.home().name
+    except (RuntimeError, OSError):
+        return None
+
+    if len(name) < 4 or name.lower() in _NOBODYS_NAME:
         return None
     return name
+
+
+class _MovedHome(NamedTuple):
+    """Where names stand in a home folder kept outside the usual places."""
+
+    #: In lower case, what a text holding one also holds.
+    hint: str
+    in_text: re.Pattern[str]
+    in_path: re.Pattern[str]
+
+
+def _moved_home(home: PurePath, public: PurePath | None) -> _MovedHome | None:
+    """The rules for this account's home where the home rules above do not take its name out, at
+    any length. `public` is Windows' shared profile: beside the home, their folder is where every
+    account's profile is kept, and each name in it goes."""
+    name, folder = home.name, home.parent
+    shown = str(home)
+    for pattern in _PATH_SEGMENT_PATTERNS:
+        shown = pattern.sub(lambda m: m.group(1) + REDACTED, shown)
+    if not name or shown.endswith(REDACTED):
+        return None
+    everyones = public is not None and public.parent == folder
+    if name.lower() in _NOBODYS_NAME and not everyones:
+        return None
+    # Either separator, doubled by a JSON encoder or not.
+    steps = [re.escape(one) for one in re.split(r"[\\/]+", str(folder)) if one]
+    lead = r"(?<![\w/\\])(" + ("" if home.drive[1:2] == ":" else r"[\\/]+")
+    lead += "".join(rf"{one}[\\/]+" for one in steps) + ")"
+    own = rf"{re.escape(name)}(?![\w-])"
+    case = re.IGNORECASE if isinstance(home, PureWindowsPath) else re.NOFLAG
+    word = r"[^\\/\s\"',;:]+"
+    others = rf"|{word}(?: {word}){{1,3}}(?=[\\/])|{word}" if everyones else ""
+    whole = r"|[^\\/]+" if everyones else ""
+    return _MovedHome(
+        folder.name.lower() or home.drive.lower() or name.lower(),
+        re.compile(f"{lead}(?:{own}{others})", case),
+        re.compile(f"{lead}(?:{own}{whole})", case),
+    )
+
+
+def _own_moved_home() -> _MovedHome | None:
+    try:
+        home = Path.home()
+    except (RuntimeError, OSError):
+        return None
+    public = os.environ.get("PUBLIC") if sys.platform == "win32" else None
+    return _moved_home(home, Path(public) if public else None)
 
 
 def _own_hostname() -> str | None:
@@ -221,6 +274,7 @@ def _own_hostname() -> str | None:
 
 _OS_USERNAME = _own_username()
 _HOSTNAME = _own_hostname()
+_MOVED_HOME = _own_moved_home()
 _hostname_pattern: tuple[str, re.Pattern[str]] | None = None
 
 
@@ -290,6 +344,9 @@ def _may_hold_a_home(text: str) -> bool:
 def hide_identity(value: str) -> str:
     """Names out of free text, each ending at whitespace unless a separator ends it."""
     result = value
+    # First: the share rule takes a word out of a home kept on one.
+    if _MOVED_HOME is not None and _MOVED_HOME.hint in result.lower():
+        result = _MOVED_HOME.in_text.sub(lambda m: m.group(1) + REDACTED, result)
     if _may_hold_a_home(result):
         for pattern in _HOME_SEGMENT_PATTERNS:
             result = pattern.sub(lambda m: m.group(1) + REDACTED, result)
@@ -299,6 +356,8 @@ def hide_identity(value: str) -> str:
 def hide_identity_in_path(value: str) -> str:
     """Names out of a value that is wholly a path."""
     result = value
+    if _MOVED_HOME is not None and _MOVED_HOME.hint in result.lower():
+        result = _MOVED_HOME.in_path.sub(lambda m: m.group(1) + REDACTED, result)
     if _may_hold_a_home(result):
         for pattern in _PATH_SEGMENT_PATTERNS:
             result = pattern.sub(lambda m: m.group(1) + REDACTED, result)
