@@ -1629,6 +1629,12 @@ describe('testing this machine', () => {
 		expect(models).not.toContain('Watermarks');
 	});
 
+	it.each([0, null])('says the memory of one task was not measured, kept as %s', (kept) => {
+		expect(COPY.measure.perFile(2, kept)).toBe(
+			"One task takes about 2.0 seconds for each file. The memory one task takes wasn't measured."
+		);
+	});
+
 	it('says nothing about a number the server did not send', async () => {
 		// Zero is not a reading, and "Sift reads 0 files at the same time" says the opposite of what happens.
 		await withTest(MEASURED);

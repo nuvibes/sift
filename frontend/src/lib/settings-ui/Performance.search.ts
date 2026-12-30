@@ -188,7 +188,7 @@ export const COPY = {
 		levelFailed: (failed: number, atOnce: number, each: number) =>
 			`${each > 0 ? `${COPY.measure.files(each)}, then` : `${COPY.measure.unmeasuredShort}:`} ${failed < atOnce ? `${counted(failed)} of ${filesSaid(atOnce)}` : filesSaid(failed)} failed`,
 		perFile: (seconds: number, memory?: number | null, gpu?: number | null) =>
-			`One task takes about ${seconds.toFixed(1)} seconds for each file.${memory ? ` One task takes up to ${counted(memory)} MB of memory.` : ''}${gpu ? ` Loading the model took ${counted(gpu)} MB on the GPU.` : ''}`,
+			`One task takes about ${seconds.toFixed(1)} seconds for each file.${memory ? ` One task takes up to ${counted(memory)} MB of memory.` : ` The memory one task takes wasn't measured.`}${gpu ? ` Loading the model took ${counted(gpu)} MB on the GPU.` : ''}`,
 		cannotStart: "Couldn't start the benchmark.",
 		stopped: 'The benchmark stopped responding.',
 		cannotSave: "Couldn't save those numbers."

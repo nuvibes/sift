@@ -252,7 +252,12 @@ def more_from_json(text: str) -> tuple[CardCurve | None, tuple[ModelCurve, ...]]
             else CardCurve(**{**card, "levels": tuple(CardLevel(**one) for one in card["levels"])}),
             tuple(
                 ModelCurve(
-                    **{**one, "levels": tuple(ModelLevel(**at).as_kept() for at in one["levels"])}
+                    **{
+                        **one,
+                        # No model takes 0 bytes: that is memory nobody could read, not a reading.
+                        "memory_bytes": one.get("memory_bytes") or None,
+                        "levels": tuple(ModelLevel(**at).as_kept() for at in one["levels"]),
+                    }
                 )
                 for one in raw.get("models", ())
             ),

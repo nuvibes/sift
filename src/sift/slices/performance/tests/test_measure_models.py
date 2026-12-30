@@ -266,6 +266,12 @@ def test_a_level_says_what_came_of_its_width(
     assert more_from_json(kept)[1] == (curve,), "read back as measured"
 
 
+def test_memory_kept_as_0_is_no_reading() -> None:
+    nothing = mm.ModelCurve(name="Smart Search", family="search", device="cpu", memory_bytes=0)
+    kept = measurement_to_json(Measurement(cores=8), models=(nothing,))
+    assert more_from_json(kept)[1][0].memory_bytes is None
+
+
 def test_an_older_kept_level_claims_no_failure_it_cannot_tell_from_a_width_never_timed() -> None:
     def back(level: mm.ModelLevel) -> mm.ModelLevel:
         curve = mm.ModelCurve("Faces", "identify", "cuda", levels=(level,))
