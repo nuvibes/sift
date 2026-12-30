@@ -693,6 +693,7 @@ NO_LINK_BECAUSE: Mapping[str, str] = {
     "feed folded: the floor task's Photo Sets": "the press opens under Show each",
     "feed folded: the backfilled usernames": "the press opens under Show each",
     "feed folded: faces Sift recognized": "the press opens under Show each",
+    "feed folded: what a pass over the faces learned": "the press opens under Show each",
     "feed folded: a song named on many files from the same music": "the files it named open under Show each",
     "feed folded: a song named on many files from AcoustID": "the press opens under Show each",
     "feed folded: a song named on many files from a Site's page": "the press opens under Show each",

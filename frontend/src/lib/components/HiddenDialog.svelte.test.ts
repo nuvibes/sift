@@ -269,15 +269,15 @@ describe('taking one back out', () => {
 
 	it('says the same of a library folder, named in words', async () => {
 		mocks.unhide.mockResolvedValue({ still_hidden: 1 });
-		await open([source({ source_type: 'root', source_id: 'r1', source_name: 'Films' })]);
+		await open([source({ source_type: 'root', source_id: 'r1', source_name: 'films' })]);
 
 		button('Unhide')?.click();
 		await tick();
 		await tick();
 
 		const said = mocks.show.mock.calls[0][0];
-		expect(wordsOf(said)).toBe('Unhid Films. 1 file that left Films is still in Hidden.');
-		expect(said[1]).toBe('Films');
+		expect(wordsOf(said)).toBe('Unhid films. 1 file that left films is still in Hidden.');
+		expect(said[1]).toBe('films');
 	});
 
 	it('tells the rest of the app the library moved', async () => {
