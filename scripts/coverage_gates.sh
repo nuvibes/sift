@@ -322,7 +322,7 @@ _cov_jobs() {
   _cov src/sift/kernel/tests/test_jobs.py src/sift/kernel/tests/test_jobs_settle.py src/sift/kernel/tests/test_job_tallies.py \
     src/sift/kernel/tests/test_job_plans.py src/sift/kernel/tests/test_foreground.py \
     src/sift/kernel/tests/test_jobs_workers.py src/sift/kernel/tests/test_jobs_reads.py \
-    src/sift/kernel/tests/test_jobs_demand.py \
+    src/sift/kernel/tests/test_jobs_demand.py src/sift/kernel/tests/test_jobs_pace.py \
     src/sift/kernel/tests/test_jobs_controls.py src/sift/kernel/tests/test_jobs_pool.py \
     src/sift/kernel/tests/test_jobs_pool_ledger.py src/sift/kernel/tests/test_jobs_pool_waits.py src/sift/kernel/tests/test_ledger.py \
     src/sift/kernel/tests/test_ledger_elapsed.py \
@@ -1051,6 +1051,7 @@ _cov_main() {
   # module and their suite is next door, so the gate read them as unreached code.
   _cov src/sift/kernel/tests/test_main.py src/sift/kernel/tests/test_main_wiring.py \
     src/sift/kernel/tests/test_main_wiring_beat.py src/sift/kernel/tests/test_main_wiring_passes.py \
+    src/sift/kernel/tests/test_main_wiring_division.py \
     src/sift/kernel/tests/test_main_wiring_tasks.py src/sift/kernel/tests/test_main_wiring_dry_runs.py \
     src/sift/kernel/tests/test_main_wiring_stash_doors.py src/sift/kernel/tests/test_main_wiring_held_off.py \
     src/sift/kernel/tests/test_main_wiring_folder_names.py src/sift/kernel/tests/test_main_wiring_seams.py \

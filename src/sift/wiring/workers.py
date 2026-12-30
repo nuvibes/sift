@@ -22,10 +22,12 @@ from sift.kernel.jobs import (
     SystemCapabilities,
     WorkerPool,
     Workspaces,
+    pace,
     registered_families,
 )
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_core import StoragesOf
+from sift.kernel.jobs.rollup import SoFar
 from sift.kernel.log import get_logger, set_stage_sink
 from sift.kernel.threads import size_shared_pool
 from sift.kernel.version import app_version
@@ -93,6 +95,10 @@ class _PoolConfig:
         self._book = book
         self._measuring = measuring
         self._measured_reads = measured_reads
+        self._paces = pace.Paces()
+
+    #: The pool's own minute, which exists once the pool built from the first read does.
+    minute_so_far: Callable[[], SoFar] | None = None
 
     #: The start's reading of the device, taken behind the start (`_others_busy`).
     _first_reading: asyncio.Task[bool] | None = None
@@ -190,12 +196,6 @@ class _PoolConfig:
     async def _own_caps(self, limits: dict[str, int], concurrency: int) -> None:
         """The caps outside the division below."""
         get_app = self._get_app
-        # Preview and sprite follow the effective worker count: a ceiling, not an entitlement below.
-        generation = performance.resolve_generation_limit(
-            await get_app(performance.GENERATION_LIMIT_KEY), concurrency
-        )
-        limits[media_jobs.PREVIEW] = generation
-        limits[media_jobs.SPRITE] = generation
         # Downloads sit outside the shared budget: they wait on another server, not this machine.
         downloads_at_once = download.at_once_limit(
             await get_app(download.AT_ONCE_KEY), await get_app(download.PAUSED_KEY)
@@ -203,14 +203,30 @@ class _PoolConfig:
         if downloads_at_once is not None:
             limits[download.DOWNLOAD] = downloads_at_once
 
-    async def _face_scans(self, concurrency: int) -> int:
+    async def _face_scans(self, concurrency: int, *, core_share: int = 0) -> int:
+        """Recognition's share: the typed number of files, else its automatic share, or the
+        `core_share` a person set."""
         get_app = self._get_app
         return faces.scans_at_once(
             budget=str(await get_app(faces.BUDGET_KEY)),
-            core_share=int(await get_app(faces.CORE_SHARE_KEY) or 0),
+            core_share=core_share,
             threads=int(await get_app(faces.THREAD_COUNT_KEY) or 0),
             workers=concurrency,
         )
+
+    async def _ceilings(self, concurrency: int, faces_on: bool) -> dict[str, int]:
+        """The most a kind may have whatever the others leave: a person's share for recognition,
+        and the previews' number, theirs or Automatic's half."""
+        get_app = self._get_app
+        generation = performance.resolve_generation_limit(
+            await get_app(performance.GENERATION_LIMIT_KEY), concurrency
+        )
+        ceilings = {media_jobs.PREVIEW: generation, media_jobs.SPRITE: generation}
+        core_share = int(await get_app(faces.CORE_SHARE_KEY) or 0)
+        if faces_on and core_share > 0 and str(await get_app(faces.BUDGET_KEY)) == "share":
+            recognition = await self._face_scans(concurrency, core_share=core_share)
+            ceilings |= {faces.FACE_SCAN: recognition, importing.IDENTIFY_FILE: recognition}
+        return ceilings
 
     async def _entitlements(self, concurrency: int, faces_on: bool) -> dict[str, int]:
         return {
@@ -241,6 +257,17 @@ class _PoolConfig:
         get_app = self._get_app
         faces_on = bool(await get_app(faces.ENABLED_KEY))
         entitlements = await self._entitlements(concurrency, faces_on)
+        paces = (
+            {}
+            if self.minute_so_far is None
+            else self._paces.heard(self.minute_so_far(), concurrency)
+        )
+        ceilings = await self._ceilings(concurrency, faces_on)
+        if paces:
+            # Measured, the previews are divided with the rest; until then only their ceiling
+            # holds them.
+            half = performance.resolve_generation_limit(performance.AUTOMATIC, concurrency)
+            entitlements |= {media_jobs.PREVIEW: half, media_jobs.SPRITE: half}
         # Divided on what can run now: a typed limit is exact.
         fixed: set[str] = set()
         if performance.scan_limit_is_fixed(await get_app(performance.SCAN_LIMIT_KEY)):
@@ -254,14 +281,21 @@ class _PoolConfig:
         busy, background = await self._queue.demand_by_type(
             entitlements, most=concurrency, pause=await self._queue.holds()
         )
-        return budget.divide(
+        placed = budget.divide(
             workers=concurrency,
             entitlements=entitlements,
             busy=busy,
             background=background,
             fixed=fixed,
             waited_on={media_jobs.THUMBNAIL},
+            ceilings=ceilings,
+            paces=paces,
         )
+        for kind in {media_jobs.PREVIEW, media_jobs.SPRITE} - entitlements.keys():
+            most = ceilings[kind]
+            placed[kind] = budget.Placed(most, taken=0, ceiling=most, reason=budget.CEILING)
+        pace.put_in_force(placed, workers=concurrency)
+        return {kind: one.places for kind, one in placed.items() if kind != media_jobs.THUMBNAIL}
 
 
 #: How long the first lookup on a storage nobody has read yet waits for the system to name it.
@@ -400,6 +434,7 @@ async def build_workers(
             store.content.locations_of, store.library.roots, store.content.with_a_local_copy
         ),
     )
+    read_pool_config.minute_so_far = pool.minute.so_far
     # The pause as the library was left, held before the screens can ask.
     await pool.read_pause()
     provide(app, wiring.QUEUE, queue)

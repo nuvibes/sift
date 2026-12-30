@@ -125,6 +125,32 @@ async def test_a_minute_says_per_kind_what_finished_failed_and_where_the_time_we
     assert (faces["failed"], faces["step_wait_ms"]) == (1, 9)
 
 
+async def test_the_minute_so_far_is_read_without_ending_it() -> None:
+    clock = Clock()
+    minute = Minute(every=60, clock=clock)
+    minute.began("faces")
+    minute.began("probe")
+    minute.ended("probe", "done", _summary(100, writer_wait_ms=5, screens_wait_ms=9))
+    minute.began("probe")
+    minute.ended("probe", "gave_way", _summary(20, storage_wait_ms=7, step_wait_ms=3))
+    clock.now = 12
+    # A kind still in its first job has nothing to read yet; the screens are not in it.
+    probe = rollup.KindSoFar(1, 120, 1, writer_wait_ms=5, storage_wait_ms=7, step_wait_ms=3)
+    assert minute.so_far() == minute.so_far() == rollup.SoFar(0.0, 12.0, {"probe": probe})
+    await minute.say(2, Queue())
+    assert minute.so_far() == rollup.SoFar(12.0, 0.0, {})
+
+
+def test_the_minute_so_far_counts_the_jobs_past_the_times_it_keeps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(rollup, "KEPT_TIMES", 2)
+    minute = Minute(every=60, clock=Clock())
+    for _ in range(5):
+        minute.ended("probe", "done", _summary(30))
+    assert minute.so_far().kinds["probe"].wall_ms == 150
+
+
 async def test_a_quiet_minute_says_nothing_and_a_running_job_is_carried_into_the_next() -> None:
     clock = Clock()
     minute = Minute(every=60, clock=clock)

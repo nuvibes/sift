@@ -6,13 +6,20 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from itertools import product
+from typing import Any
 
 import pytest
 
+from sift.kernel import budget
 from sift.kernel.budget import (
+    CEILING,
+    OFF,
+    PRIORITY,
+    ROWS,
+    SHARE,
     STEP_BACK_SHARE,
     WHOLE_DEVICE,
-    divide,
+    Placed,
     processor_rate,
     stepped_workers,
     tool_threads,
@@ -24,6 +31,12 @@ SCAN = "scan"
 
 #: Eight workers: recognition and describing entitled to half each, scanning to a quarter.
 EIGHT = {FACES: 4, DESCRIBE: 4, SCAN: 2}
+
+
+def divide(*, waited_on: frozenset[str] | set[str] = frozenset(), **asked: Any) -> dict[str, int]:
+    """The division's caps as the pool takes them: none for a kind that is waited on."""
+    placed = budget.divide(waited_on=waited_on, **asked)
+    return {kind: one.places for kind, one in placed.items() if kind not in waited_on}
 
 
 def test_one_pass_with_work_gets_the_whole_machine() -> None:
@@ -393,3 +406,122 @@ def test_the_processor_rate_is_the_threads_part_of_the_machine() -> None:
     assert processor_rate(24, 24) == 10_000
     assert processor_rate(48, 24) == 10_000
     assert processor_rate(1, 100_000) == 1
+
+
+# --- the division by what the last minutes measured
+
+SPRITE = "sprite"
+NO_WAIT = budget.Pace(1.0, 0.0, budget.WRITER)
+
+
+def _measured(paces: Mapping[str, budget.Pace], **asked: Any) -> dict[str, Placed]:
+    return budget.divide(
+        **{
+            "workers": 18,
+            "entitlements": EIGHTEEN,
+            "busy": {IDENTIFY: MANY, PROBE: MANY},
+            "paces": paces,
+            **asked,
+        }
+    )
+
+
+def test_a_place_goes_where_the_next_worker_adds_the_most() -> None:
+    """By hand, two equal shares and four places: the worths are 9/n for identify and
+    9/n/(1 + n/2) for the read, so 9, 6, 4.5, 3 beat the read's second at 2.25."""
+    placed = _measured({PROBE: budget.Pace(1.0, 0.5, budget.STORAGE)}, workers=4)
+
+    assert (placed[IDENTIFY].places, placed[PROBE].places) == (3, 1)
+    assert placed[PROBE].reason == budget.STORAGE and placed[IDENTIFY].reason == budget.PACE
+
+
+def test_a_kind_of_long_jobs_has_the_workers_to_keep_up_with_one_of_short_jobs() -> None:
+    placed = _measured({IDENTIFY: budget.Pace(2.0, 0.0, budget.WRITER), PROBE: NO_WAIT})
+
+    assert (placed[IDENTIFY].places, placed[PROBE].places) == (12, 6)
+
+
+def test_a_kind_somebody_waits_on_is_not_held_back_to_the_others_pace() -> None:
+    cheap = {THUMBNAIL: budget.Pace(0.25, 0.0, budget.WRITER), IDENTIFY: NO_WAIT}
+    placed = _measured(cheap, busy={THUMBNAIL: MANY, IDENTIFY: MANY}, waited_on={THUMBNAIL})
+
+    assert placed[THUMBNAIL].taken == placed[IDENTIFY].taken == 9
+
+
+def test_every_measured_kind_has_a_first_place_before_another_has_its_second() -> None:
+    slow = {kind: budget.Pace(4.0, 0.0, budget.WRITER) for kind in (IDENTIFY, PROBE)}
+    placed = _measured({**slow, SCAN: budget.Pace(0.25, 9.0, budget.STORAGE)}, busy=ARRIVING)
+
+    assert placed[SCAN].taken == 1
+
+
+@pytest.mark.parametrize("on", [budget.STORAGE, budget.MODEL, budget.WRITER])
+def test_the_more_a_kind_waits_the_fewer_places_it_has_and_it_says_on_what(on: str) -> None:
+    had = [
+        _measured({PROBE: budget.Pace(1.0, each, on), IDENTIFY: NO_WAIT})[PROBE]
+        for each in (0.0, 0.05, 0.4, 5.0)
+    ]
+
+    assert [one.places for one in had] == sorted({one.places for one in had}, reverse=True)
+    assert had[0].places == 9 and had[0].reason == budget.PACE
+    assert {one.reason for one in had[1:]} == {on}
+
+
+def test_a_kind_alone_has_every_worker_however_it_waits_and_shares_them_with_the_next() -> None:
+    paces = {IDENTIFY: budget.Pace(1.0, 5.0, budget.MODEL), PROBE: NO_WAIT}
+
+    alone = _measured(paces, busy={IDENTIFY: MANY})[IDENTIFY]
+    assert (alone.places, alone.reason) == (18, budget.WORKERS)
+    both = _measured(paces)
+    assert both[IDENTIFY].places + both[PROBE].places == 18 and both[PROBE].places > 9
+
+
+def test_measured_background_work_has_a_worker_of_its_own() -> None:
+    """The claim takes better rows first, so the place has to be left empty of them."""
+    placed = _measured(
+        {IDENTIFY: NO_WAIT}, busy=ARRIVING, background={BESIDE: MANY}, waited_on={THUMBNAIL}
+    )
+
+    assert (placed[BESIDE].places, placed[BESIDE].taken) == (1, 1)
+    assert placed[BESIDE].reason == PRIORITY
+    assert sum(placed[kind].taken for kind in ARRIVING) == 17
+    # One worker is not split.
+    single = _measured({IDENTIFY: NO_WAIT}, workers=1, background={BESIDE: MANY})
+    assert single[IDENTIFY].taken + single[PROBE].taken == 1 and single[BESIDE].taken == 0
+
+
+def test_a_ceiling_holds_whatever_the_others_leave_and_its_room_is_theirs() -> None:
+    held = _measured({IDENTIFY: NO_WAIT}, ceilings={IDENTIFY: 2})
+    assert held[IDENTIFY] == Placed(places=2, taken=2, ceiling=2, reason=CEILING)
+    assert held[PROBE].places == 16
+    alone = _measured({}, ceilings={IDENTIFY: 2}, busy={IDENTIFY: MANY})
+    assert alone[IDENTIFY].places == 2
+    # Above the pool it is the pool.
+    assert _measured({}, ceilings={IDENTIFY: 40})[IDENTIFY].ceiling == 18
+
+
+def test_a_kind_says_when_it_is_off_out_of_rows_or_on_its_share_alone() -> None:
+    placed = _measured({}, entitlements={**EIGHTEEN, SCAN: 0}, busy={IDENTIFY: MANY, PROBE: MANY})
+
+    assert placed[SCAN] == Placed(0, 0, None, OFF)
+    assert (placed[COMPRESS].reason, placed[COMPRESS].taken) == (ROWS, 0)
+    assert placed[IDENTIFY].reason == SHARE
+
+
+def test_what_the_rows_take_never_adds_up_past_the_pool() -> None:
+    kinds = (IDENTIFY, PROBE, THUMBNAIL, FACES)
+    eaches = (0.0, 0.3, 9.0)
+    for workers, each, rows in product((1, 5, 18), eaches, product((0, 1, 7, MANY), repeat=4)):
+        placed = budget.divide(
+            workers=workers,
+            entitlements=EIGHTEEN,
+            busy=dict(zip(kinds, rows, strict=True)),
+            background={BESIDE: MANY, SCAN: 3, FACES: 2},
+            fixed={FACES},
+            waited_on={THUMBNAIL},
+            ceilings={PROBE: 3},
+            paces={IDENTIFY: budget.Pace(1.0, each, budget.MODEL), SCAN: NO_WAIT},
+        )
+        assert sum(one.taken for one in placed.values()) <= workers, (workers, each, rows)
+        assert all(one.places <= workers for one in placed.values())
+        assert placed[PROBE].places <= 3

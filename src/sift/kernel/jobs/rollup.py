@@ -254,6 +254,47 @@ class Minute:
             kind = self._kind(job_type)
             kind.running = kind.peak = running
 
+    def so_far(self) -> SoFar:
+        """What this minute holds now, for the division (`jobs.pace`). Read only."""
+        return SoFar(
+            began=self._since,
+            seconds=self._clock() - self._since,
+            kinds={
+                job_type: KindSoFar(
+                    finished=kind.outcomes.get("done", 0),
+                    # Past `KEPT_TIMES` the times are a sample of the jobs that ended.
+                    wall_ms=sum(kind.times) * sum(kind.outcomes.values()) // len(kind.times),
+                    peak_running=kind.peak,
+                    writer_wait_ms=kind.summed["writer_wait_ms"],
+                    storage_wait_ms=kind.summed["storage_wait_ms"],
+                    step_wait_ms=kind.summed["step_wait_ms"],
+                )
+                for job_type, kind in self._kinds.items()
+                if kind.times
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class KindSoFar:
+    """One job type in the minute: the time of its jobs that ended, and what they waited for."""
+
+    finished: int
+    wall_ms: int
+    peak_running: int
+    writer_wait_ms: int
+    storage_wait_ms: int
+    step_wait_ms: int
+
+
+@dataclass(frozen=True, slots=True)
+class SoFar:
+    """A minute as it stands: when it began, how long it has run, and the kinds that ended jobs."""
+
+    began: float
+    seconds: float
+    kinds: Mapping[str, KindSoFar]
+
 
 #: Files tallied per run before the rest are only counted, so a run's memory stays bounded.
 TALLIED_FILES = 500_000

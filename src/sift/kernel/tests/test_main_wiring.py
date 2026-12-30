@@ -32,6 +32,7 @@ from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import BACKGROUND_PRIORITY, worker_pool
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.holding import Pause
+from sift.kernel.jobs.rollup import Minute
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices import (
     auth,
@@ -1360,7 +1361,7 @@ def _capture_pool_config(
     monkeypatch: pytest.MonkeyPatch, hub: _Hub, *, resizes: bool = False
 ) -> tuple[Any, _Database]:
     """Build the workers and keep what the pool is handed, without waiting on the timer."""
-    caught: dict[str, Any] = {}
+    caught: dict[str, Any] = {"now": 0.0}
     database = _Database(resizes=resizes)
 
     class _Pool:
@@ -1369,6 +1370,7 @@ def _capture_pool_config(
             caught["initial_limits"] = kwargs["limits"]
             caught["initial_concurrency"] = kwargs["concurrency"]
             caught["ledger"] = kwargs["ledger"]
+            self.minute = caught["minute"] = Minute(clock=lambda: caught["now"])
 
         async def read_pause(self) -> None:
             return None
