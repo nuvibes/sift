@@ -93,6 +93,7 @@ from sift.kernel.db_judged import (
     _judged,
     _JudgedWriter,
     _ran_on,
+    _ran_out,
     _readable,
     _step_counter,
     statement_budget,
@@ -910,6 +911,7 @@ class Database(InlinePointReads, SchemaAtStart):
                 _ran_on(timing, connection)
                 # The plain form: this statement is already judged, with its wait.
                 await aiosqlite.Connection.execute(connection, sql, params)
+                _ran_out(timing)
 
     def _noticing[T](
         self,

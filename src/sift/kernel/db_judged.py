@@ -94,6 +94,9 @@ _STEP_CELLS: dict[int, list[int]] = {}
 #: Where a judged statement's count started, by its timing's id: the connection's id and the count.
 _STEPS_FROM: dict[int, tuple[int, int]] = {}
 
+#: The steps of a statement that ended while its timing runs on (`_ran_out`), by its timing's id.
+_STEPS_ENDED: dict[int, int] = {}
+
 
 #: The connection each judged statement runs on, by its timing's id.
 _RAN_ON: dict[int, object] = {}
@@ -124,10 +127,18 @@ def _ran_on(timing: Timing, connection: object) -> None:
         _STEPS_FROM[id(timing)] = (id(connection), cell[0])
 
 
+def _ran_out(timing: Timing) -> None:
+    """The statement is over and its timing is not: the checks every write runs before its commit,
+    and the commit, are none of its steps."""
+    steps = _steps_taken(timing)
+    if steps is not None:
+        _STEPS_ENDED[id(timing)] = steps
+
+
 def _steps_taken(timing: Timing) -> int | None:
     started = _STEPS_FROM.pop(id(timing), None)
     if started is None:
-        return None
+        return _STEPS_ENDED.pop(id(timing), None)
     connection, before = started
     cell = _STEP_CELLS.get(connection)
     if cell is None:

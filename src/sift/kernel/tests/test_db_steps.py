@@ -214,6 +214,30 @@ async def test_every_statement_counts_its_steps_when_heard(
     assert all("steps" in record for record in timed if record.get("statement"))
 
 
+async def test_a_writes_steps_are_its_own_and_not_its_commits(
+    tmp_path: Path, hearing: list[StatementRun], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """What every write runs before its commit is counted for itself. Charged to the statement
+    too, a delete of one row read as the checks after it, at a figure that moved between runs."""
+    checks = "WITH RECURSIVE n(i) AS (VALUES (1) UNION ALL SELECT i + 1 FROM n LIMIT 500) SELECT i FROM n"
+
+    async def check(connection: Any) -> None:
+        await connection.execute_fetchall(checks)
+
+    monkeypatch.setattr("sift.kernel.db._BEFORE_COMMIT", [check])
+    database = await _opened(tmp_path)
+    try:
+        hearing.clear()
+        await database.execute("DELETE FROM notes")
+    finally:
+        await database.close()
+
+    steps = {run.sql: run.steps for run in hearing}
+    assert steps[checks] > 500
+    assert steps["DELETE FROM notes"] <= db_judged.STEP_EVERY
+    assert db_judged._STEPS_ENDED == db_judged._STEPS_FROM == {}
+
+
 async def test_a_bigger_read_takes_more_steps(tmp_path: Path, hearing: list[StatementRun]) -> None:
     """The count is SQLite's work, so a statement walking more rows says so."""
     database = await _opened(tmp_path)
