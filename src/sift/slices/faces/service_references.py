@@ -5,7 +5,7 @@ folder of folders, and handing on what an import held for a name."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -343,16 +343,29 @@ class ReferencesMixin(WeightsMixin, GroupingMixin):
         return await self._store.pack_names_of(holding)
 
     async def person_named(
-        self, name: str, *, by: str, make: bool = True
+        self,
+        name: str,
+        *,
+        by: str,
+        make: bool = True,
+        shown: Callable[[str], Awaitable[bool]] | None = None,
     ) -> tuple[str | None, bool]:
         """Somebody by that name, matched ignoring case or made, as typed by `by`, and whether this
-        call made them. None if blank; nobody is made unless `make`."""
+        call made them. None if blank; nobody is made unless `make`. A person `shown` refuses is
+        passed over: to whoever may not be shown them the name is free, as it is when adding one.
+        """
         await self._require_enabled()
         wanted = name.strip()
         if not wanted:
             return None, False
         known = await self._store.existing_people([wanted])
         found = known.get(wanted.casefold())
+        if found is not None and shown is not None and not await shown(found):
+            found = None
+            for other in await self._store.people_of_a_name(wanted):
+                if await shown(other):
+                    found = other
+                    break
         if found is not None or not make:
             return found, False
         return await self._store.create_person(wanted, by_user(by)), True

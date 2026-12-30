@@ -105,7 +105,11 @@ async def _whom(
         return body.person_id, False
     if not str(body.name).strip():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a name for the new person.")
-    return await service.person_named(str(body.name), by=viewer.id, make=make)
+
+    async def shown(person_id: str) -> bool:
+        return await service.may_see_person(viewer, person_id)
+
+    return await service.person_named(str(body.name), by=viewer.id, make=make, shown=shown)
 
 
 @router.post("/faces/name", dependencies=[Depends(csrf_protect)])

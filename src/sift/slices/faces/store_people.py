@@ -46,6 +46,8 @@ _PEOPLE_CALLED = splice(
     STAYS=staying("'person'", "p.id"),
 )
 
+_PEOPLE_OF_A_NAME = "SELECT id FROM people WHERE name = ? COLLATE NOCASE ORDER BY id"
+
 #: Everybody who has reference faces, by name (`PeopleStore.roster`).
 _ROSTER = splice(
     """
@@ -291,6 +293,11 @@ class PeopleStore(PicturesStore):
         if added:
             announce(await who_may_see_this_thing(connection, "person", person_id), About.LIBRARY)
         return added
+
+    async def people_of_a_name(self, name: str) -> list[str]:
+        """Every person of exactly this name, ignoring case, the oldest first."""
+        rows = await self._db.fetch_all(_PEOPLE_OF_A_NAME, (name,))
+        return [str(row["id"]) for row in rows]
 
     async def existing_people(self, names: Iterable[str]) -> dict[str, str]:
         """Match names to People who already exist, by name and then by alias, ignoring case.

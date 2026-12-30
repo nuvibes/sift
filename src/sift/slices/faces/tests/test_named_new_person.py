@@ -19,6 +19,7 @@ from sift.slices.faces.tests.test_routes import (  # noqa: F401 (fixtures, by na
     turn_on,
     write,
 )
+from sift.testing.auth import hide_for_caller
 
 
 def _read(client: TestClient, statement: str, *given: object) -> list[tuple[object, ...]]:  # noqa: F811
@@ -200,3 +201,26 @@ def test_a_new_name_is_handed_what_a_pack_held_for_it(client: TestClient, scene:
     )
     # What a pack gave is not lost to an Undo of something else: the person stays.
     assert client.post(f"/api/workbench/decisions/{receipt}/undo").json()["said"] == _PACK
+
+
+def test_a_hidden_persons_name_typed_for_a_face_makes_a_person_of_their_own(
+    client: TestClient,  # noqa: F811
+    scene: Scene,  # noqa: F811
+) -> None:
+    """With Hidden locked the name is free: answered as a new name is, the hidden person untouched."""
+    turn_on(client)
+    sign_in(client)
+    held = client.post("/api/people", json={"name": "Odo Venn"})
+    assert held.status_code == 201, held.text
+    hide_for_caller(client, "person", held.json()["id"])
+
+    typed = client.post("/api/faces/name", json={"track_ids": [scene.track], "name": "odo venn"})
+
+    assert typed.status_code == 200
+    made = typed.json()["person_id"]
+    assert made is not None and made not in (scene.person, held.json()["id"])
+    assert typed.json()["person_name"] == "odo venn"
+    assert _read(client, "SELECT COUNT(*) FROM people WHERE name = 'Odo Venn' COLLATE NOCASE") == [
+        (2,)
+    ]
+    assert _read(client, "SELECT person_id FROM face_tracks WHERE id = ?", scene.track) == [(made,)]
