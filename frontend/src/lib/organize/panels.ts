@@ -24,7 +24,17 @@ import StudiosPanel from '$lib/components/organize/StudiosPanel.svelte';
 
 /* The names an item's address is built from live in a module that imports no component. */
 import { DUPLICATES, TO_NAME } from './addresses';
+import {
+	COPIES,
+	needsWiderWindow,
+	WAS_DISCARDED,
+	WAS_IGNORED,
+	WAS_TO_CHECK,
+	WAS_UNIDENTIFIED
+} from './wide-only';
 import { WIDER_WINDOW_TITLE } from '$lib/shell/wider-window';
+
+export { needsWiderWindow };
 
 /** The names the server uses for the queues it ships with. */
 export const FOLDERS = 'folders';
@@ -49,20 +59,8 @@ const UNDECIDED = 'undecided';
 /* And the studios a box made Sites of that may be one person's own store. See `StudiosPanel`. */
 const STUDIOS = 'studios';
 /* Older names for the faces queues. */
-const WAS_UNIDENTIFIED = 'unidentified';
-const WAS_IGNORED = 'ignored';
 const WAS_IDENTIFIED = 'identified';
 const WAS_LOOK_ALIKES = 'look-alikes';
-/* And the one list the faces queues were once folded into, which the tabs replace. */
-const WAS_TO_CHECK = 'to-check';
-/* The discarded groups' own tab, now a chip of Unnamed faces, by its three older names. */
-const WAS_DISCARDED: ReadonlySet<string> = new Set([
-	WAS_IGNORED,
-	'ignored-faces',
-	'discarded-faces'
-]);
-
-const COPIES = 'copies';
 const QUARANTINE = 'quarantine';
 const SKIPPED = 'skipped';
 
@@ -84,21 +82,6 @@ const PANELS: Record<string, Component> = {
 	[QUARANTINE]: QuarantinePanel,
 	[SKIPPED]: SkippedPanel
 };
-
-/** THE CONTACT SHEETS: the queues whose work is deciding about a whole group side by side. */
-const WIDE_ONLY: ReadonlySet<string> = new Set([
-	DUPLICATES,
-	COPIES,
-	TO_NAME,
-	WAS_UNIDENTIFIED,
-	...WAS_DISCARDED,
-	WAS_TO_CHECK
-]);
-
-/** Whether a queue (or one item of it) is a contact sheet, which a phone's width does not draw. */
-export function needsWiderWindow(queue: string): boolean {
-	return WIDE_ONLY.has(queue);
-}
 
 /** What every screen under Organize says to a guest, in place of its lists. */
 export const ADMINS_ONLY = 'Only an admin of this library can use Organize.';

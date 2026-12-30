@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 import codepoints from '$lib/generated/icon-codepoints.json';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 
 vi.mock('$lib/organize/organize.svelte', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -29,7 +30,25 @@ vi.mock('$lib/organize/organize.svelte', async (importOriginal) => ({
 					band: 'decision',
 					group: 'faces',
 					group_title: 'Faces'
-				}
+				},
+				{
+					name: 'faces-to-name',
+					title: 'Unnamed faces',
+					icon: 'face',
+					count: 34,
+					band: 'record',
+					group: 'faces',
+					group_title: 'Faces'
+				},
+				...['duplicates', 'copies'].map((name) => ({
+					name,
+					title: name,
+					icon: 'file_copy',
+					count: 2,
+					band: 'cleanup',
+					group: 'duplicates',
+					group_title: 'Duplicates'
+				}))
 			]
 		},
 		ensure: async () => {}
@@ -41,6 +60,7 @@ import OrganizeHeader from './OrganizeHeader.svelte';
 let drawn: Record<string, unknown> | null = null;
 
 afterEach(() => {
+	phoneWidth.yes = false;
 	if (drawn) void unmount(drawn);
 	drawn = null;
 	document.body.innerHTML = '';
@@ -78,5 +98,36 @@ it("counts what a search found on the lit tab, and the board's count on the othe
 	const tabs = [...document.body.querySelectorAll('.tab-line a')].map((one) =>
 		(one.textContent ?? '').replace(/\s+/g, ' ').trim()
 	);
-	expect(tabs).toEqual(['Faces3', 'People2']);
+	expect(tabs).toEqual(['Faces3', 'People2', 'Unnamed faces34']);
+});
+
+function tabs(queue: string): string[] {
+	drawn = mount(OrganizeHeader, { target: document.body, props: { queue } }) as never;
+	flushSync();
+	return [...document.body.querySelectorAll<HTMLAnchorElement>('.tab-line a')].map(
+		(one) => one.getAttribute('href') ?? ''
+	);
+}
+
+it('offers every tab of the page on a wide window', () => {
+	expect(tabs('faces')).toEqual([
+		'/organize/faces',
+		'/organize/known-people',
+		'/organize/faces-to-name'
+	]);
+});
+
+it('offers no tab on a phone that a phone cannot draw', () => {
+	phoneWidth.yes = true;
+	expect(tabs('faces')).toEqual(['/organize/faces', '/organize/known-people']);
+});
+
+it('keeps the tab of the page somebody opened, whatever draws it', () => {
+	phoneWidth.yes = true;
+	expect(tabs('faces-to-name')).toContain('/organize/faces-to-name');
+});
+
+it('draws no line of tabs on a phone where one is all that is left', () => {
+	phoneWidth.yes = true;
+	expect(tabs('duplicates')).toEqual([]);
 });

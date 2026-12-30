@@ -15,6 +15,8 @@
 	import { titleOf } from '$lib/organize/bands';
 	import { tabsFor } from '$lib/organize/bands';
 	import { heldBoard } from '$lib/organize/organize.svelte';
+	import { needsWiderWindow } from '$lib/organize/wide-only';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import type { IconName } from '$lib/design/icons';
 
 	interface Props {
@@ -62,9 +64,17 @@
 	const queues = $derived(heldBoard.found?.queues ?? []);
 	const mine = $derived(queues.find((one) => one.name === queue));
 
+	/* On a phone, not the tabs that could only refuse, but for the one somebody opened; and one tab
+	   alone is no line of tabs. */
+	const offered = $derived.by(() => {
+		const all = queue === undefined ? [] : tabsFor(queues, queue);
+		if (!phoneWidth.yes) return all;
+		const fits = all.filter((one) => one.name === queue || !needsWiderWindow(one.name));
+		return fits.length > 1 ? fits : [];
+	});
 	const tabs = $derived<TabLink[]>(
 		given ??
-			(queue === undefined ? [] : tabsFor(queues, queue)).map((one) => ({
+			offered.map((one) => ({
 				id: one.name,
 				label: one.title,
 				href: `/organize/${one.name}`,

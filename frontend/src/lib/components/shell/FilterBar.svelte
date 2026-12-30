@@ -416,7 +416,10 @@
 	/* The facets are one of the bar's panels; only they are reopened on arrival. */
 	const panelOpen = $derived(screenBar.open === FILTERS_PANEL);
 
+	/* A phone has a sheet in the panel's place: there the panel is put away, and what was kept is
+	   neither read nor written over, so a wide window finds its own answer again. */
 	$effect(() => {
+		if (phoneWidth.yes) return panelOpen ? screenBar.close() : undefined;
 		if (untrack(() => screenBar.open) === null && reachable && readStored(PANEL_KEY) === 'open') {
 			screenBar.show(FILTERS_PANEL);
 		}
@@ -424,7 +427,7 @@
 
 	/* Kept from the state, not the press (three ways in), and only where the screen has facets. */
 	$effect(() => {
-		if (!ableTo(tools.filterable)) return;
+		if (phoneWidth.yes || !ableTo(tools.filterable)) return;
 		const open = panelOpen;
 		writeStored(PANEL_KEY, open ? 'open' : 'shut');
 	});

@@ -327,6 +327,33 @@ describe('the filter panel', () => {
 		expect(screenBar.open).toBe(FILTERS_PANEL);
 	});
 
+	it("stays shut on a phone, which has a sheet in its place, and keeps the wide window's answer", async () => {
+		localStorage.setItem('sift.filters.panel', 'open');
+		phoneWidth.yes = true;
+		await draw();
+		expect(screenBar.open).toBeNull();
+		expect(localStorage.getItem('sift.filters.panel')).toBe('open');
+		phoneWidth.yes = false;
+		await settle();
+		expect(screenBar.open).toBe(FILTERS_PANEL);
+	});
+
+	it('is put away as its window narrows to a phone, and is back as it widens', async () => {
+		await draw();
+		screenBar.show(FILTERS_PANEL);
+		await settle();
+		phoneWidth.yes = true;
+		await settle();
+		expect(screenBar.open).toBeNull();
+		screenBar.show(PHONE_SHEET);
+		await settle();
+		expect(screenBar.open).toBe(PHONE_SHEET);
+		screenBar.close();
+		phoneWidth.yes = false;
+		await settle();
+		expect(screenBar.open).toBe(FILTERS_PANEL);
+	});
+
 	it('stays shut on arrival at a screen with nothing to filter', async () => {
 		localStorage.setItem('sift.filters.panel', 'open');
 		await draw('', { filterable: 'Nothing here' });
