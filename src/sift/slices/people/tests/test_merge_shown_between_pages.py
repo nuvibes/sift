@@ -84,6 +84,8 @@ class _Merge:
         self.guests: dict[str, Viewer] = {}
         self.sampled = 0
         self.moves_waited = 0
+        #: Whether a move's waiting files count as owed: its totals lag for everybody they are in.
+        self.a_move_is_owed = False
         self.totals: dict[str, list[int]] = {}
 
     async def build(self) -> _Merge:
@@ -175,6 +177,8 @@ class _Merge:
             wall = set(found)
             assert len(found) == len(wall), name
             owed = await count_of(self.db, _OWED_TO, (guest.id,))
+            if self.a_move_is_owed:
+                owed += await count_of(self.db, _WAITING)
             for said in (total, await self.access.count_visible(guest, NO_FILTER)):
                 # A total is never above the files, and is them once their counts have caught up.
                 assert said == len(wall) or (owed and said < len(wall)), (
@@ -322,3 +326,44 @@ async def test_no_write_of_a_merge_settles_more_files_of_a_move_than_a_page(
 
     assert sum(one for one in settled if one > 0) == MANY
     assert max(settled) == SETTLED, f"one write settled {max(settled)} files"
+
+
+async def test_a_total_reads_low_only_while_a_username_moved_to_the_site_kept_is_settling(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Username moved to the Site kept, its files still waiting as the merge starts, with a twin of
+    its name on the Site going: the total under the Site kept says fewer than the wall until the
+    move's pages have run, never more, and is the wall once they have."""
+    paced = _pages_by_hand(monkeypatch)
+    merge = await _Merge(temp_db, access, SITE).build()
+    merge.a_move_is_owed = True
+    elsewhere, moved, twin = new_id(), new_id(), new_id()
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "INSERT INTO sites (id, name) VALUES (?, 'gammasite')", (elsewhere,)
+        )
+        add = "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, 'dax', 0)"
+        await connection.execute(add, (moved, elsewhere))
+        await connection.execute(add, (twin, merge.going))
+        file = "INSERT INTO asset_usernames (asset_id, username_id) VALUES (?, ?)"
+        await connection.executemany(file, [(one, moved) for one in merge.files[:MANY]])
+        await connection.executemany(file, [(one, twin) for one in merge.files[:20]])
+    while await visibility_refill.next_page(temp_db):
+        pass
+    await temp_db.execute("UPDATE usernames SET site_id = ? WHERE id = ?", (merge.kept, moved))
+    assert await count_of(temp_db, _WAITING) == MANY
+
+    merge.looking(monkeypatch)
+    await merge_paged.begin_sites(
+        temp_db, losing=[merge.going], keeping=merge.kept, actor=Actor.user(merge.admin.id)
+    )
+    assert await merge_paged.carry_out(temp_db, access, SITE, merge.kept, moved=_nothing) == 1
+    while await visibility_refill.next_page(temp_db, paced):
+        pass
+
+    assert merge.sampled > 10
+    assert await count_of(temp_db, _WAITING) == 0
+    merge.a_move_is_owed = False
+    await merge.look()
+    async with temp_db.write() as connection:
+        assert await visibility.differences(connection) == []
