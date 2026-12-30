@@ -134,7 +134,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 48
+VERSION = 49
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -671,7 +671,16 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (45, 46, _alone(record_what_arrives)),
         (46, 47, _alone(number_the_moves)),
         (47, 48, _alone(page_large_hides)),
+        (48, 49, _alone(read_only_what_a_thing_going_is_under)),
     )
+
+
+async def read_only_what_a_thing_going_is_under(connection: Connection) -> None:
+    """The version 49 step, safe to run again: the triggers rewritten so a Site or folder going
+    reads the waiting files only where one can read through it. Nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.going_reads_its_own")
 
 
 async def page_large_hides(connection: Connection) -> None:

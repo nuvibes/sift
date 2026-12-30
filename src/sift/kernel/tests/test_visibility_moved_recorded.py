@@ -827,3 +827,32 @@ async def test_a_folder_removed_while_a_move_waits_reads_the_waiting_files_in_pa
     assert await _waiting(database) == set()
     await _to_the_end(database)
     assert await _differences(database) == []
+
+
+@pytest.mark.parametrize("going", ["site", "folder"])
+async def test_a_thing_no_waiting_file_reads_through_goes_without_reading_any(
+    library: Library, going: str
+) -> None:
+    """An empty Site, or an empty folder while no folder's move waits, is on no waiting file's path."""
+    _lib, database = library
+    username, _first, second, files = await _username(database)
+    aside, empty = await _site(database, "aside.example"), new_id()
+    root = await database.fetch_one("SELECT id FROM library_roots LIMIT 1")
+    assert root is not None
+    await database.execute(
+        "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+        " VALUES (?, ?, NULL, 'zz-aside', 'zz-aside')",
+        (empty, str(root["id"])),
+    )
+    await database.execute(_MOVE_USERNAME, (second, username))
+    waiting = await _waiting(database)
+    assert waiting == files
+
+    if going == "site":
+        await database.execute("DELETE FROM sites WHERE id = ?", (aside,))
+    else:
+        await database.execute("DELETE FROM folders WHERE id = ?", (empty,))
+
+    assert await _waiting(database) == waiting
+    await _to_the_end(database)
+    assert await _differences(database) == []

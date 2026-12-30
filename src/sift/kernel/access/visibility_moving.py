@@ -273,8 +273,29 @@ _OVER = (
     f"DELETE FROM visibility_move WHERE {_IS_OVER}",  # noqa: S608
 )
 
-#: Every waiting file read, so nothing waits: before a thing goes or a User is rebuilt.
+#: Every waiting file read, so nothing waits: before a User is rebuilt.
 FINISH = (_LIST_ALL, RUN_WAS, *_OVER)
+
+# Whether a waiting file can read through the Site or folder `OLD` as its counts hold it. A Site: a
+# move kept names it, or a Username or a Site is still on it. A folder: a folder's move is kept, so
+# what was under it then is not what is now, or a waiting file is under it.
+_ON_THE_PATH = {
+    SITE: "EXISTS (SELECT 1 FROM visibility_move WHERE object_id = OLD.id OR was = OLD.id)"
+    " OR EXISTS (SELECT 1 FROM usernames WHERE site_id = OLD.id)"
+    " OR EXISTS (SELECT 1 FROM sites WHERE parent_id = OLD.id)",
+    FOLDER: "EXISTS (SELECT 1 FROM visibility_move WHERE kind = 'folder')"
+    " OR EXISTS (SELECT 1 FROM folder_ancestry an"
+    " CROSS JOIN asset_locations l ON l.folder_id = an.folder_id"
+    " CROSS JOIN visibility_move_files w ON w.asset_id = l.asset_id"
+    " WHERE an.ancestor_id = OLD.id)",
+}
+
+
+def finish_before_it_goes(kind: str) -> tuple[str, ...]:
+    """Before a Site or folder goes: every waiting file read while it is there, where one can read
+    through it. One no waiting file is on the path of goes without reading any."""
+    return (_LIST_ALL + " WHERE " + _ON_THE_PATH[kind], RUN_WAS, *_OVER)
+
 
 # Members a fold left for a listed file nothing is owed on, read as the counts hold it otherwise.
 _STALE = (

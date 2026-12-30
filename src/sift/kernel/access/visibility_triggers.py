@@ -230,7 +230,7 @@ def _folder_goes(halves: _Recompute) -> tuple[str, str]:
             "DELETE",
             "folders",
             [
-                *_finished(halves),
+                *_finished(halves, visibility_moving.FOLDER),
                 _CLEAR_PENDING,
                 _filled(_STAGE_PAIRS, PAIRS=_EVERY_USER_UNDER_FOLDER.format(folder="OLD.id")),
                 *halves.take(),
@@ -431,7 +431,7 @@ def _sites(halves: _Recompute) -> _Named:
                 "DELETE",
                 "sites",
                 [
-                    *_finished(halves),
+                    *_finished(halves, visibility_moving.SITE),
                     _CLEAR_PENDING,
                     _filled(_STAGE_PAIRS, PAIRS=_EVERY_USER_UNDER_SITE.format(site="OLD.id")),
                     *halves.take(),
@@ -443,10 +443,10 @@ def _sites(halves: _Recompute) -> _Named:
     ]
 
 
-def _finished(halves: _Recompute) -> list[str]:
+def _finished(halves: _Recompute, kind: str) -> list[str]:
     """Before a Site or folder goes: a move still waiting read to its end, while the Site or
     folder it reads through is there. A Username going stages every file that reads it."""
-    return [] if halves.version_13 else list(visibility_moving.FINISH)
+    return [] if halves.version_13 else list(visibility_moving.finish_before_it_goes(kind))
 
 
 def _moving(halves: _Recompute, before: list[str], kind: str) -> list[str]:
