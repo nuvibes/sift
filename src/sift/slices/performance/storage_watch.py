@@ -54,7 +54,8 @@ RETRY_SECONDS: Final = (120.0, 900.0, 3600.0)
 #: A run of one storage that measured it and had nothing to change, as on a local disk.
 STORAGE_KEPT: Final = "Sift measured the storage your new folder is on and changed no settings."
 
-#: A run of one storage that could not measure it; after it, why and what comes next.
+#: A run of one storage that could not measure it; after it, why. What comes next is on the task's
+#: row and on Settings > Performance, so the toast stays one sentence.
 NOT_MEASURED: Final = "Sift couldn't measure the storage your new folder is on:"
 #: Said after it where a folder waited: its files are read now, on the usual settings.
 READ_NOW: Final = "Your folder's files are read now with the usual settings."
@@ -71,6 +72,10 @@ NOT_AGAIN: Final = (
     "Your files there are read with the usual settings, and Sift tries again when you add a folder "
     "there or run the benchmark"
 )
+
+
+def toast_said(curve: selftest.StorageCurve) -> str:
+    return f"{NOT_MEASURED} {reason_of(curve)}."
 
 
 def lasting_said(failed: str) -> str:
@@ -164,7 +169,7 @@ class OneStorage:
             said = f"{said} {READ_NOW}"
         reason = reason_of(curve)
         if curve.lasting or reason not in self._told:
-            self._now("gave_way", said, holds=False)
+            self._now("gave_way", toast_said(curve), holds=False)
             if not curve.lasting:
                 await self._runner.keep_told(storage, reason)
         await self._context.set_note(" ".join([said, *drained.said()]))
@@ -280,7 +285,8 @@ class StorageWatch:
         measured = self._runner.state.measurement
         for one in () if measured is None else measured.storages:
             if one.lasting:
-                return f"{NOT_MEASURED} {self.missed(one.storage, one)}."
+                self.missed(one.storage, one)
+                return toast_said(one)
         return None
 
     def missed(self, storage: str, curve: StorageCurve) -> str:

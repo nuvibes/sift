@@ -760,7 +760,8 @@ async def test_a_storage_run_that_could_not_measure_says_why_reads_the_folder_an
 
     told_why = f"{why}. {storage_watch.TRIES_AGAIN}"
     said = f"{storage_watch.NOT_MEASURED} {told_why}. {storage_watch.READ_NOW}"
-    assert first.run is not None and (first.run.state, first.run.said) == ("gave_way", said)
+    toast = f"{storage_watch.NOT_MEASURED} {why}."
+    assert first.run is not None and (first.run.state, first.run.said) == ("gave_way", toast)
     assert not first.run.holds
     assert await _note(job_queue) == said
     assert runner.unmeasured == {NEW_SHARE: told_why}, "named on the screen with why"
@@ -790,7 +791,7 @@ async def test_a_storage_run_that_broke_says_so_and_still_reads_the_folder(
 
     told_why = f"{benchmark.WENT_WRONG}. {storage_watch.TRIES_AGAIN}"
     assert first.run is not None and first.run.state == "gave_way"
-    assert first.run.said == f"{storage_watch.NOT_MEASURED} {told_why}. {storage_watch.READ_NOW}"
+    assert first.run.said == f"{storage_watch.NOT_MEASURED} {benchmark.WENT_WRONG}."
     assert runner.unmeasured == {NEW_SHARE: told_why}
 
 
@@ -831,10 +832,10 @@ async def test_a_storage_run_the_watch_asked_for_names_its_storage_and_holds_no_
 
     await go()
 
-    said = (
-        f"{storage_watch.NOT_MEASURED} {storage_watch.READ_BY_OTHERS}. {storage_watch.TRIES_AGAIN}."
-    )
-    assert first.run is not None and first.run.said == said, "no folder waited to be read"
+    why = f"{storage_watch.NOT_MEASURED} {storage_watch.READ_BY_OTHERS}."
+    assert first.run is not None and first.run.said == why
+    said = f"{why} {storage_watch.TRIES_AGAIN}."
+    assert await _note(job_queue) == said, "no folder waited to be read"
 
 
 async def test_a_storage_run_pauses_what_is_running_and_starts_it_again_after(

@@ -31,10 +31,8 @@ from sift.slices.performance.storage_watch import (
     NOT_AGAIN,
     NOT_MEASURED,
     READ_BY_OTHERS,
-    READ_NOW,
     RETRY_SECONDS,
     STORAGE_KEPT,
-    TRIES_AGAIN,
     WAITING,
 )
 from sift.slices.performance.tests.a_small_library import Folder, Library, a_library
@@ -42,10 +40,10 @@ from sift.slices.performance.tests.test_runner import a_machine
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("first_folder_benchmarks")]
 
-#: The whole sentence a storage of small files is told about with.
-SAID = f"{NOT_MEASURED} {TOO_FEW_LARGE}. {NOT_AGAIN}."
+#: The one sentence a storage of small files is told about with.
+SAID = f"{NOT_MEASURED} {TOO_FEW_LARGE}."
 #: And one whose files Sift did not find this time.
-PASSING = f"{NOT_MEASURED} {TOO_FEW_FOUND}. {TRIES_AGAIN}."
+PASSING = f"{NOT_MEASURED} {TOO_FEW_FOUND}."
 
 
 @pytest.fixture
@@ -101,8 +99,7 @@ async def test_a_folder_added_asks_again_once(library: Library) -> None:
     await library.add(library.folder("more"))
 
     assert (len(library.measured), library.pauses) == (2, 2), "a run of the storage alone"
-    assert library.first.ends[1:] == [SAID], "what comes next is said once, not twice"
-    assert READ_NOW not in SAID
+    assert library.first.ends[1:] == [SAID]
     await library.hours_pass()
     assert (len(library.measured), _told(library)) == (2, 2)
 
@@ -467,9 +464,8 @@ async def test_a_library_from_before_keeps_both_kinds_of_failure(
         await database.close()
 
 
-def test_the_sentence_says_what_a_storage_needs_and_what_sift_does() -> None:
+def test_the_sentence_says_what_a_storage_needs() -> None:
     assert SAID == (
         "Sift couldn't measure the storage your new folder is on: measuring a drive or share takes at least 2 "
-        "files of 17 MB or more. Your files there are read with the usual settings, and Sift tries "
-        "again when you add a folder there or run the benchmark."
+        "files of 17 MB or more."
     )
