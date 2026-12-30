@@ -27,7 +27,7 @@ from sift.kernel.ml import runtime, session, tuned, worker
 from sift.kernel.ml.child import DEVICES_FLAG, ChildRunner, DeviceQuestion, receive, send
 from sift.kernel.ml.runtime import DeviceUnavailable, OutOfMemory, Runner
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore, digest_of
-from sift.testing.eventually import EVENTUALLY_SECONDS, until_here
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until_here
 
 pytestmark = pytest.mark.integration
 
@@ -748,8 +748,13 @@ def test_a_child_that_never_answers_is_ended(
     really = subprocess.Popen.communicate
 
     def once_it_runs(child: Any, *given: Any, **named: Any) -> Any:
-        # Its time is counted from here: a busy machine can take longer to start it.
-        until_here(lambda: pid_file.exists() and pid_file.read_text(encoding="utf-8"))
+        # Its time is counted from here. It runs behind all other work, so a busy machine may
+        # not start it within the ordinary wait.
+        until_here(
+            lambda: pid_file.exists() and pid_file.read_text(encoding="utf-8"),
+            "the child running",
+            within=HELD_SECONDS,
+        )
         return really(child, *given, **named)
 
     monkeypatch.setattr(subprocess.Popen, "communicate", once_it_runs)

@@ -39,9 +39,14 @@ async def until(look: Callable[[], Any], what: str = "what the test waits for") 
         await asyncio.sleep(_LOOK_SECONDS)
 
 
-def until_here[T](look: Callable[[], T | None], what: str = "what the test waits for") -> T:
+def until_here[T](
+    look: Callable[[], T | None],
+    what: str = "what the test waits for",
+    *,
+    within: float = EVENTUALLY_SECONDS,
+) -> T:
     """`until` for a test with no loop of its own, such as one asking a running app."""
-    give_up = time.monotonic() + EVENTUALLY_SECONDS
+    give_up = time.monotonic() + within
     while True:
         late = time.monotonic() >= give_up
         answer = look()
