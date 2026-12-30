@@ -307,3 +307,27 @@ def test_insights_count_a_guests_collection_for_that_guest_alone(
 
     assert [row["key"] for row in viewed(*plays[0])] == [collection_id]
     assert viewed(*plays[1]) == []
+
+
+def test_an_admins_history_counts_a_guests_collection_and_does_not_name_it(
+    client: TestClient, library: Library
+) -> None:
+    _guests(client, library)
+    sign_in(client, "guest", who="a")
+    collection_id = make_collection(client, "Lantern Hum")
+    edit_items(client, collection_id, [library.first])
+
+    sign_in(client)
+    feed = client.get("/api/ledger", params={"limit": 50})
+    assert feed.status_code == 200, feed.text
+    told = feed.text
+    assert "Collection" in told
+    assert "Lantern Hum" not in told
+    assert collection_id not in told
+    # The file's own History says the same of it.
+    of_file = client.get(f"/api/assets/{library.first}/history")
+    assert of_file.status_code == 200, of_file.text
+    assert "Lantern Hum" not in of_file.text and collection_id not in of_file.text
+    said = ["".join(piece["text"] for piece in one["pieces"]) for one in feed.json()["items"]]
+    assert "collections-guest-a added a Collection to the library" in said
+    assert "collections-guest-a added first.mp4 to a Collection" in said

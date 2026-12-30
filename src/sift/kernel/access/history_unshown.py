@@ -42,18 +42,35 @@ async def shown_of(
 
 _COUNTED_KINDS = ("person", "tag", "site", "username", "collection", "photo_set", "song")
 
+#: A guest's own Collection: an admin is told of it on asking and by no list, so their History
+#: counts it and does not name it.
+_A_GUESTS_OWN = (
+    "SELECT c.id FROM collections c JOIN users u ON u.id = c.owner_id"
+    " WHERE u.role <> 'admin' AND c.id IN (?*)"
+)
+
+
+async def guests_own(database: Database, ids: Sequence[str]) -> set[str]:
+    """Which of these Collections are a guest's own."""
+    statement, values = in_clause(_A_GUESTS_OWN, sorted(set(ids)))
+    return {str(row["id"]) for row in await database.fetch_all(statement, values)}
+
 
 async def unshown_unnamed(
     database: Database, viewer: Viewer, drawn: list[LedgerEvent]
 ) -> tuple[list[LedgerEvent], frozenset[tuple[str, str]]]:
     """The events with each thing this viewer may not be shown left nameless, and those things."""
     wanted: dict[str, set[str]] = {}
-    for one in drawn if not viewer.is_admin else ():
+    counted = ("collection",) if viewer.is_admin else _COUNTED_KINDS
+    for one in drawn:
         for thing in (one.object, *one.subjects):
-            if thing is not None and thing.kind in _COUNTED_KINDS and thing.id:
+            if thing is not None and thing.kind in counted and thing.id:
                 wanted.setdefault(thing.kind, set()).add(thing.id)
     unshown: set[tuple[str, str]] = set()
     for kind, ids in wanted.items():
+        if viewer.is_admin:
+            unshown |= {(kind, one) for one in await guests_own(database, sorted(ids))}
+            continue
         seen = await shown_of(database, viewer, kind, sorted(ids))
         unshown |= {(kind, one) for one in ids - seen}
     if not unshown:

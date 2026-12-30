@@ -61,6 +61,7 @@ from sift.kernel.workbench import (
     Workbench,
 )
 from sift.slices.auth import csrf_protect, require_admin
+from sift.slices.workbench import guests_own
 from sift.slices.workbench.models import (
     AsideView,
     BoardView,
@@ -753,7 +754,7 @@ async def ledger(
         _with_under(press, view, present, called, usernames)
         for press, view in zip(presses, items, strict=True)
     ]
-    items = await covered_lines(access, viewer, items)
+    items = await guests_own.unnamed(database, await covered_lines(access, viewer, items))
     if decisions and access is not None:
         stills = await _stills(bench, access, viewer, presses)
         items = [
