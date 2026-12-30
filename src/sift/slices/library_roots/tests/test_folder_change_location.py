@@ -62,6 +62,7 @@ class Killed(BaseException):
 
 class _Task:
     def __init__(self, payload: dict[str, Any]) -> None:
+        self.job = SimpleNamespace(requested_by=None)
         self.payload = payload
         self.notes: list[str] = []
 

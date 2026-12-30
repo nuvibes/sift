@@ -72,6 +72,8 @@ VIA_BACKUP = "backup"
 VIA_BENCHMARK = "benchmark"
 
 VIA_INSIGHTS = "insights"
+#: A folder's rule moving files Sift has finished with.
+VIA_MOVE_RULE = "move_rule"
 
 TASK_VIAS = (
     VIA_FINGERPRINT,
@@ -80,6 +82,7 @@ TASK_VIAS = (
     VIA_BACKUP,
     VIA_BENCHMARK,
     VIA_INSIGHTS,
+    VIA_MOVE_RULE,
 )
 
 SIFT_ACTS_BY = MADE_VIAS + TASK_VIAS

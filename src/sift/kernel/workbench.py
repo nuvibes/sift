@@ -134,7 +134,8 @@ class Recorder(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class Reversal:
-    """How many acts of one decision went back, and `said` for a person when not all did."""
+    """How many acts of one decision went back, and `said` for a person when not all did, or when
+    what went back needs a word more."""
 
     put_back: int
     of: int

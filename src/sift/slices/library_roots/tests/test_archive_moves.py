@@ -13,6 +13,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -60,6 +61,7 @@ class _Task:
     """The job's context as the task reads it."""
 
     def __init__(self, payload: dict[str, Any]) -> None:
+        self.job = SimpleNamespace(requested_by=None)
         self.payload = payload
         self.notes: list[str] = []
 

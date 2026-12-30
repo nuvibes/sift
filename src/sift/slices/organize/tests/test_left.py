@@ -8,6 +8,7 @@ import os
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -39,6 +40,7 @@ class _Task:
     """The job's context as a rule's run reads it."""
 
     def __init__(self, rule: Rule) -> None:
+        self.job = SimpleNamespace(requested_by=None)
         self.payload: dict[str, Any] = {"rule_id": rule.id}
 
     async def set_units(self, units: int) -> None:

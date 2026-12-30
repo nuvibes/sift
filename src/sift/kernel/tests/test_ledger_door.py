@@ -22,7 +22,7 @@ import pytest
 # registered rather than everything the tree defines, so without this line the table's presence
 # depends on whether some other test in the same worker happened to import the slice first.
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import Repository
+from sift.kernel.access import Repository, sentences
 from sift.kernel.db import Database
 from sift.kernel.ledger import (
     MOST_SUBJECTS,
@@ -35,7 +35,7 @@ from sift.kernel.ledger import (
     extend_receipt,
     record_event,
 )
-from sift.kernel.vocabulary import LEDGER_QUEUE, Subject
+from sift.kernel.vocabulary import LEDGER_QUEUE, SIFT_ACTS_BY, VIA_MOVE_RULE, Subject
 from sift.testing.fixtures import Actors, World
 
 pytestmark = pytest.mark.unit
@@ -523,6 +523,17 @@ async def test_a_task_that_makes_no_row_has_a_word_the_door_takes(
     )
 
     assert (await _row(temp_db, event))["actor_id"] == "fingerprint"
+
+
+def test_every_task_has_a_name_of_its_own_beside_sift() -> None:
+    assert [one for one in SIFT_ACTS_BY if sentences.sift_from(one) == sentences.SIFT] == []
+
+
+def test_a_rules_move_says_nothing_of_names_it_read() -> None:
+    """The task reads no name, so the line ends at the folders the files went to."""
+    assert VIA_MOVE_RULE in SIFT_ACTS_BY
+    assert sentences.sift_from(VIA_MOVE_RULE) == "Sift, moving finished files"
+    assert sentences.from_pass(VIA_MOVE_RULE, 8) == ""
 
 
 async def test_the_acts_allowed_no_task_each_say_why(temp_db: Database, access: Repository) -> None:

@@ -12,6 +12,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -381,6 +382,7 @@ class _Rule:
     """The rule's task context, as the mover reads it."""
 
     def __init__(self, rule_id: str) -> None:
+        self.job = SimpleNamespace(requested_by=None)
         self.payload = {"rule_id": rule_id}
 
     async def set_note(self, note: str) -> None:

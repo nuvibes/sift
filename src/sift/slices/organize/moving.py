@@ -23,7 +23,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
-from collections.abc import Awaitable, Callable, Coroutine, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -80,6 +80,7 @@ from sift.slices.organize.batch import moves_of
 from sift.slices.organize.emptied import Emptied, Out
 from sift.slices.organize.flight import Flight, Held, Pace, pace_for
 from sift.slices.organize.left import WHEN_AGAIN, LeftBehind, Trip
+from sift.slices.organize.move_rows import put_back
 from sift.slices.organize.rules import Placed, Rule, RuleStore, Timing, nearest
 from sift.slices.organize.service import NotFound, Organizer, OrganizeRefused
 
@@ -110,6 +111,10 @@ RULE_GONE = "That rule was deleted, so nothing was moved."
 FOLDER_GONE = "The folder, or the folder its files move to, is no longer in your library."
 NOBODY = "The person who started this task is no longer a user, so nothing was changed."
 MAKING_ROOM = "The disk is nearly full, so Sift is moving finished files to another folder. This download continues after that."
+#: What an Undo of a rule's moves says, of one file or many (`move_rows.put_back`).
+LEFT_AFTER_UNDO = (
+    "Undone. Move finished files leaves what you put back until it changes or you press Move now."
+)
 ONLY_WHEN_ASKED = (
     "The disk is nearly full, and its finished files move only when you ask. Press Move "
     "now under Move finished files in Settings > Folders, then try again."
@@ -200,6 +205,8 @@ class Mover:
         self._touched = touched
         self._emptied = Emptied(database, library, access)
         self._left = LeftBehind()
+        #: Rules somebody pressed Move now for, whose run also takes the files an Undo put back.
+        self._pressed: set[str] = set()
         #: Waits in a row per target library folder, for the Moves people pressed.
         self._waits: dict[str, int] = {}
         #: Folders changing location, run by the same task (`changing`); set by whoever built it.
@@ -218,10 +225,13 @@ class Mover:
 
     # --- what is ready -------------------------------------------------------------------------
 
-    async def ready(self, placed: Placed, *, most: int | None = None) -> list[Ready]:
+    async def ready(
+        self, placed: Placed, *, most: int | None = None, pressed: bool = False
+    ) -> list[Ready]:
         """The finished files this rule moves, oldest first: never one a deeper rule moves, or one
-        with anything lacking or under way, or one left for now (`left`). An archive is one file,
-        ready once every picture indexed from it is."""
+        with anything lacking or under way, or one left for now (`left`), or, unless somebody
+        `pressed`, one an Undo put back that has not changed since. An archive is one file, ready
+        once every picture indexed from it is."""
         every = await self._rules.every_placed()
         ids = await self._tree.assets_present_under(placed.rule.folder_id)
         self._left.keep_only(placed.rule.id, set(ids))
@@ -231,12 +241,13 @@ class Mover:
         for start in range(0, len(ids), PAGE):
             page = [one for one in ids[start : start + PAGE] if one not in busy]
             unfinished = await self.finished.unfinished_among(page) if page else set()
+            back = await self._put_back(page, pressed=pressed)
             here: list[Ready] = []
             for asset_id, locations in (await self._content.locations_of(page)).items():
                 for location in _ruled(placed, every, locations):
                     if location.archive_rel_path is not None:
                         archives.add((location.root_id, location.archive_rel_path))
-                    elif asset_id not in unfinished:
+                    elif asset_id not in unfinished and not self._stays_back(location, back):
                         size = location.size_bytes or 0
                         here.append(Ready(location, placed.destination(location.rel_path), size))
             found += await self._worth_trying(placed, here)
@@ -249,6 +260,16 @@ class Mover:
         found += await self._worth_trying(placed, [one for one in whole if one is not None])
         found.sort(key=lambda one: (one.location.first_seen_at, one.location.id))
         return found if most is None else found[:most]
+
+    async def _put_back(self, page: list[str], *, pressed: bool) -> dict[str, int]:
+        """Which of these an Undo put back (`put_back`); none where somebody pressed Move now."""
+        return {} if pressed or not page else await put_back(self._db, page)
+
+    def _stays_back(self, location: Location, back: Mapping[str, int]) -> bool:
+        """Whether an Undo put this file back and nothing has written to it since. A time still to
+        come says nothing of when the file was written."""
+        undone = back.get(location.id)
+        return undone is not None and not (undone < (location.mtime or 0) <= self._organizer.now())
 
     async def _worth_trying(self, placed: Placed, files: list[Ready]) -> list[Ready]:
         bases = await self._bases(placed)
@@ -300,6 +321,7 @@ class Mover:
         chosen = [rule for rule in rules if rule_id is None or rule.id == rule_id]
         for rule in chosen:
             self._left.forget(rule.id)
+            self._pressed.add(rule.id)
         return [await self._queue_rule(rule, by=by) for rule in chosen]
 
     async def _queue_rule(self, rule: Rule, *, by: str | None) -> str:
@@ -438,7 +460,8 @@ class Mover:
         if placed is None:
             return Ended(Ending.NO_LONGER_APPLIES, RULE_GONE if rule is None else FOLDER_GONE)
         root = await self._library.get_root(placed.target.root_id)
-        ready = await self.ready(placed)
+        pressed = self._use_press(rule_id, context.job.requested_by)
+        ready = await self.ready(placed, pressed=pressed)
         left = self._left.stayed(rule_id)
         if not ready:
             await self._rules.say(rule_id, self._said(rule_id), now=self._organizer.now())
@@ -450,7 +473,7 @@ class Mover:
         try:
             async with Flight(await pace_of(root)) as flight:
                 for one in ready:
-                    if await self._turn_over(placed.rule, started):
+                    if await self._turn_over(placed.rule, started, pressed=pressed):
                         tally.gave_way = True
                         break
                     await _between(context)
@@ -491,7 +514,13 @@ class Mover:
         words = (stayed or left).words()
         return f"{words} {WHEN_AGAIN}" if words is not None and left.files else words
 
-    async def _turn_over(self, rule: Rule, started: int) -> bool:
+    def _use_press(self, rule_id: str, by: str | None) -> bool:
+        """Whether this run was pressed for: used up here, so a press during it counts for the next."""
+        pressed = by is not None or rule_id in self._pressed
+        self._pressed.discard(rule_id)
+        return pressed
+
+    async def _turn_over(self, rule: Rule, started: int, *, pressed: bool) -> bool:
         """Whether this rule has had its turn while another move waits: it is queued again, behind
         that one, and this run ends."""
         if self._organizer.now() - started < TURN:
@@ -500,6 +529,8 @@ class Mover:
         if not any(one != mine for one in await self._queue.queued_payloads(MOVE_FILES)):
             return False
         await self._queue_rule(rule, by=None)
+        if pressed:
+            self._pressed.add(rule.id)
         return True
 
     async def _one_ready(
@@ -792,19 +823,23 @@ class MoveReceipts:
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> Reversal:
         """Move the file back to where it was, or say why it stays."""
-        put_back: list[str] = []
+        returned: list[str] = []
         moves = moves_of(payload)
         said = None
+        by_a_rule = False
         for move_id in reversed(moves):
             try:
-                put_back.append((await self._organizer.undo(move_id, actor=viewer)).asset_id)
+                undone = await self._organizer.undo(move_id, actor=viewer)
+                returned.append(undone.asset_id)
+                by_a_rule = by_a_rule or undone.left_by_rules
             except OrganizeRefused as refused:
                 said = str(refused)
             except lanes.StoppedAnswering:
                 said = NOT_ANSWERING
-        if put_back:
-            await self._touched(put_back)
-        return Reversal(put_back=len(put_back), of=len(moves), said=said)
+        if returned:
+            await self._touched(returned)
+        said = said or (LEFT_AFTER_UNDO if by_a_rule else None)
+        return Reversal(put_back=len(returned), of=len(moves), said=said)
 
     def worded(self, recorded: Recorded) -> Worded | None:
         """ "You moved beach.mp4 to the folder Trips", or None for a receipt that names no file."""

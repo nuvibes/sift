@@ -136,6 +136,7 @@ SIFT_FROM: Mapping[str, str] = {
     "backup": "Sift, from Backup and restore",
     "benchmark": "Sift, from the benchmark",
     "insights": "Sift, adding up Insights",
+    "move_rule": "Sift, moving finished files",
 }
 
 

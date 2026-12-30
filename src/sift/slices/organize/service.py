@@ -13,7 +13,7 @@ import contextlib
 import os
 import time
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
@@ -49,12 +49,12 @@ from sift.kernel.long_paths import system_path, too_long
 from sift.kernel.paths import PathEscape, confine, same_filesystem
 from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED, ConcealedByVault, conceals
 from sift.kernel.storage_waits import NOT_ANSWERING, HeardPath, heard
-from sift.kernel.vocabulary import MOVE_QUEUE, RENAME_QUEUE
 from sift.kernel.wiring import Part
 from sift.slices.organize.asking import answered, ask, clear
 from sift.slices.organize.asking import rename as rename_file
+from sift.slices.organize.made_folders import MadeFolders
 from sift.slices.organize.move_rows import move_row
-from sift.slices.organize.receipts import MoveKind, record_act
+from sift.slices.organize.receipts import MoveKind, record_act, take_back
 from sift.slices.organize.receipts import rename_receipt as rename_receipt
 from sift.slices.organize.transfer import (
     SAME_NAME,
@@ -108,6 +108,8 @@ class Organized:
     move_id: str
     #: Its line on App History; empty where it has none.
     act_id: str = ""
+    #: After an Undo: whether a rule had moved the file, which now leaves it (`move_rows.put_back`).
+    left_by_rules: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,19 +186,6 @@ _MOVE_ROW = "SELECT * FROM file_moves WHERE id = ?"
 
 _MARK_UNDONE = "UPDATE file_moves SET undone_at = ? WHERE id = ? AND undone_at IS NULL"
 
-# A receipt with no move left standing is taken back with the last of them, so App History and the
-# file's own History never disagree about whether an act still stands.
-_TAKE_RECEIPT_BACK = """
-UPDATE workbench_decisions SET reversed_at = :now
- WHERE id IN (SELECT decision_id FROM workbench_decision_subjects
-               WHERE kind = 'asset' AND subject_id = :asset)
-   AND queue IN (:renames, :moves) AND reversed_at IS NULL
-   AND EXISTS (SELECT 1 FROM json_each(payload, '$.moves') WHERE value = :move)
-   AND NOT EXISTS (SELECT 1 FROM json_each(payload, '$.moves') made
-                     JOIN file_moves f ON f.id = made.value
-                    WHERE f.undone_at IS NULL)
-"""
-
 _LATEST_FOR_ASSET = """
 SELECT * FROM file_moves
  WHERE asset_id = ? AND undone_at IS NULL
@@ -227,6 +216,8 @@ class Organizer:
         self._transfers = Transferer(
             database, content, library, now=self.now, carried=self._carried
         )
+
+        self._made = MadeFolders(database, library, access)
 
     def now(self) -> int:
         return int(self._clock())
@@ -344,8 +335,7 @@ class Organizer:
         if (root.id, rel_path) == (location.root_id, location.rel_path):
             raise OrganizeRefused(ALREADY_THERE)
         _check_length(root, rel_path)
-        destination, folder = await self._made_way(root, rel_path)
-        del destination
+        _destination, folder, made = await self._made_way(root, rel_path)
         return await self._relocate(
             location,
             root,
@@ -354,21 +344,23 @@ class Organizer:
             kind="move",
             mover=None,
             record=record,
+            made=made,
         )
 
-    async def _made_way(self, root: Root, rel_path: str) -> tuple[Path, str | None]:
-        """Where a path of a library folder is, the folders on the way made, and its folder row."""
+    async def _made_way(
+        self, root: Root, rel_path: str
+    ) -> tuple[Path, str | None, tuple[str, ...]]:
+        """Where a path of a library folder is, the folders on the way made, its folder row, and
+        which of those folders are of Sift's making."""
         root_path = Path(root.abs_path)
         destination = await self._confined(root_path, root_path / rel_path)
         parent = _parent_rel_path(rel_path)
         if parent:
             await self._check_writable(root_path)
-            await ask(
-                root_path, partial(os.makedirs, system_path(destination.parent), exist_ok=True)
-            )
-            return destination, (await self._library.upsert_folder(root.id, parent)).id
+            made = await self._made.create(root, parent)
+            return destination, (await self._library.upsert_folder(root.id, parent)).id, made
         top = await self._library.root_folder(root.id)
-        return destination, None if top is None else top.id
+        return destination, None if top is None else top.id, ()
 
     async def move_archive_to(
         self, from_root_id: str, archive_rel_path: str, *, root_id: str, rel_path: str
@@ -389,7 +381,7 @@ class Organizer:
             raise OrganizeRefused(ALREADY_THERE)
         _check_length(root, rel_path)
         source = await self._path_of_archive(members[0])
-        destination, folder = await self._made_way(root, rel_path)
+        destination, folder, _made = await self._made_way(root, rel_path)
         await self._check_writable(source.parent)
         await self._check_writable(destination.parent)
         if await self._same_disk(source, destination):
@@ -489,18 +481,18 @@ class Organizer:
         # Marked only once the file is really back.
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await connection.execute(_MARK_UNDONE, (self.now(), move_id))
-            await connection.execute(
-                _TAKE_RECEIPT_BACK,
-                {
-                    "now": self.now(),
-                    "asset": undone.asset_id,
-                    "move": move_id,
-                    "renames": RENAME_QUEUE,
-                    "moves": MOVE_QUEUE,
-                },
-            )
+            await take_back(connection, row, self.now())
         log.info("organize.undone", move_id=move_id, asset_id=undone.asset_id)
-        return undone
+        return await self._after_a_rules_undo(row, undone)
+
+    async def _after_a_rules_undo(self, row: Row, undone: Organized) -> Organized:
+        """Remove what a rule's move created at its target; a person's move created nothing."""
+        if not row["moved_by_sift"] or row["kind"] != "move":
+            return undone
+        if (left := await self._library.get_root(str(row["root_id"]))) is not None:
+            made = await self._made.on_the_way_of(undone.asset_id, str(row["id"]))
+            await self._made.remove(left, made)
+        return replace(undone, left_by_rules=True)
 
     async def _source_root_id(self, row: Row) -> str:
         """The library folder a recorded move left. A row from before that was written down is read
@@ -772,6 +764,7 @@ class Organizer:
         record: bool = True,
         reason: str | None = None,
         batched: bool = False,
+        made: Sequence[str] = (),
     ) -> Organized:
         """Move one file and repoint its index entry. The single path every operation takes.
 
@@ -813,7 +806,13 @@ class Organizer:
         move_id = act_id = ""
         if record:
             move_id, act_id = await self._record(
-                location, moved, kind=kind, mover=mover, reason=reason, batched=batched
+                location,
+                moved,
+                kind=kind,
+                mover=mover,
+                reason=reason,
+                batched=batched,
+                made=made,
             )
 
         log.info(
@@ -873,9 +872,10 @@ class Organizer:
         mover: str | None,
         reason: str | None = None,
         batched: bool = False,
+        made: Sequence[str] = (),
     ) -> tuple[str, str]:
-        """Write the history line for a move, which can take it back; `mover` None is Sift's own
-        move, which App History leaves out. The move's id, and its App History line's or none."""
+        """Write the history line for a move, which can take it back; `mover` None is Sift's own.
+        The move's id, and its App History line's or none."""
         move_id, act_id = new_id(), ""
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await connection.execute(
@@ -890,8 +890,10 @@ class Organizer:
                     reason=reason,
                 )
             )
-            if mover is not None and not batched:
-                act_id = await record_act(connection, move_id, before, after, kind=kind, by=mover)
+            if not batched:
+                act_id = await record_act(
+                    connection, move_id, before, after, kind=kind, by=mover, made=made
+                )
         return move_id, act_id
 
     async def _unreachable(self, actor: Viewer, asset_id: str) -> OrganizeRefused:

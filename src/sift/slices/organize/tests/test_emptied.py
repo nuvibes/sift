@@ -11,6 +11,7 @@ import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -25,7 +26,7 @@ from sift.kernel.workbench import DOER, Named, Recorded
 from sift.slices.organize import service as organize_service
 from sift.slices.organize import transfer
 from sift.slices.organize.emptied import Emptied, Out
-from sift.slices.organize.moving import Mover, MoveReceipts
+from sift.slices.organize.moving import LEFT_AFTER_UNDO, Mover, MoveReceipts
 from sift.slices.organize.rules import Rule, RuleStore, Timing
 from sift.slices.organize.service import Organizer
 
@@ -54,6 +55,7 @@ class _Task:
     """The job's context as a rule's run reads it."""
 
     def __init__(self, rule: Rule) -> None:
+        self.job = SimpleNamespace(requested_by=None)
         self.payload: dict[str, Any] = {"rule_id": rule.id}
 
     async def set_units(self, units: int) -> None:
@@ -341,7 +343,7 @@ async def test_undo_brings_the_files_and_their_folders_back(
 
     answer = await receipts.reverse(admin, line["id"], line["payload"])
 
-    assert (answer.put_back, answer.of, answer.said) == (2, 2, None)
+    assert (answer.put_back, answer.of, answer.said) == (2, 2, LEFT_AFTER_UNDO)
     for name, one in zip(names, added, strict=True):
         assert (managed.path / name).is_file()
         (where,) = await content_store.locations(one.asset.id)

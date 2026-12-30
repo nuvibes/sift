@@ -9,6 +9,7 @@ library afterwards.
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from typing import Any
 
@@ -627,13 +628,30 @@ async def test_a_receipt_of_several_is_taken_back_with_the_last_of_them(
     assert not await standing()
 
 
-async def test_a_move_sift_makes_on_its_own_is_not_on_app_history(
+async def test_a_move_sift_makes_on_its_own_is_on_app_history_as_sifts(
     organizer: Organizer, temp_db: Database, managed: Library, add_file: Any
 ) -> None:
     added = await add_file(managed, "clip.mp4")
-    await organizer.move_to(added.location.id, root_id=managed.root.id, rel_path="sorted/clip.mp4")
+    done = await organizer.move_to(
+        added.location.id, root_id=managed.root.id, rel_path="sorted/clip.mp4"
+    )
 
-    assert await temp_db.fetch_one("SELECT 1 FROM file_moves") is not None
+    line = await temp_db.fetch_one("SELECT * FROM workbench_decisions WHERE queue = 'file-move'")
+    assert line is not None
+    assert (line["user_id"], line["actor_kind"], line["title"]) == (None, "sift", "Moved clip.mp4")
+    assert json.loads(line["payload"]) == {"moves": [done.move_id], "made": ["sorted"]}
+
+
+async def test_a_move_not_recorded_is_on_no_history(
+    organizer: Organizer, temp_db: Database, managed: Library, add_file: Any
+) -> None:
+    """A change of a library folder's location, which has its own line."""
+    added = await add_file(managed, "clip.mp4")
+    await organizer.move_to(
+        added.location.id, root_id=managed.root.id, rel_path="sorted/clip.mp4", record=False
+    )
+
+    assert await temp_db.fetch_one("SELECT 1 FROM file_moves") is None
     assert (
         await temp_db.fetch_one("SELECT 1 FROM workbench_decisions WHERE queue <> 'ledger'") is None
     )
