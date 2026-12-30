@@ -140,10 +140,14 @@ export const SITE_ORDER = { value: 'site', label: 'Site A-Z' } as const;
 /* Only the Music wall; nobody credited sorts last (`SONG_SORT_ARTIST`). */
 export const ARTIST_ORDER = { value: 'artist', label: 'Artist A-Z' } as const;
 
-/* A wall of FOLDERS: the universal six; size and time are a second request. */
-const FOLDER_KEYS = ['newest', 'oldest', 'name_az', 'name_za', 'largest', 'smallest'] as const;
+/* A wall of FOLDERS: the universal six. Size and time come from a second request, an admin's, so
+   a guest is offered the names alone. */
+const FOLDER_NAME_KEYS = ['name_az', 'name_za'] as const;
+const FOLDER_KEYS = ['newest', 'oldest', ...FOLDER_NAME_KEYS, 'largest', 'smallest'] as const;
 
-export const FOLDER_ORDERS: readonly { value: string; label: string }[] = FOLDER_KEYS.map(counted);
+export function folderOrders(admin: boolean): { value: string; label: string }[] {
+	return (admin ? FOLDER_KEYS : FOLDER_NAME_KEYS).map(counted);
+}
 
 export const FOLDERS_DEFAULT_SORT = 'name_az';
 

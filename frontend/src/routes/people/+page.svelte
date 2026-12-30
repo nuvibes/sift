@@ -49,7 +49,7 @@
 	import Pager from '$lib/components/common/Pager.svelte';
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { session } from '$lib/shell/session.svelte';
-	import { announceSkipped } from '$lib/library/bulk';
+	import { announceDropped } from '$lib/library/bulk';
 	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
@@ -292,13 +292,10 @@
 		const named = person ? thing('person', personId, person.name) : 'this person';
 		try {
 			const done = await people.assign(assetIds, [personId]);
-			toasts.show(
-				done.changed === 0
-					? ['Already on ', named]
-					: ['Added ', addedFiles(done), ' to ', named, staysPut(done)],
-				{ tone: 'success' }
-			);
-			announceSkipped(done);
+			announceDropped(done, assetIds.length, {
+				added: ['Added ', addedFiles(done), ' to ', named, staysPut(done)],
+				already: ['Already on ', named]
+			});
 		} catch (error) {
 			toasts.show(saveProblem(error, "Those files couldn't be added"), {
 				tone: 'error',

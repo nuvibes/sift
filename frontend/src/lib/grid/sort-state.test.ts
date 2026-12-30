@@ -23,6 +23,7 @@ import {
 	SITE_ORDER,
 	SORT_OPTIONS,
 	UNIVERSAL_SORTS,
+	folderOrders,
 	mintSeed,
 	sortIcon
 } from '$lib/grid/sort-state.svelte';
@@ -162,6 +163,20 @@ describe('the orders every wall shares', () => {
 
 		const time = ['newest', 'oldest', 'longest', 'shortest'].map(sortIcon);
 		expect(new Set(time).size, 'two time orders share a mark').toBe(4);
+	});
+});
+
+describe('the orders of a wall of folders', () => {
+	it('are the six for an admin, and for a guest the two that need no count or time', () => {
+		expect(folderOrders(true).map((one) => one.value)).toEqual([
+			'newest',
+			'oldest',
+			'name_az',
+			'name_za',
+			'largest',
+			'smallest'
+		]);
+		expect(folderOrders(false).map((one) => one.value)).toEqual(['name_az', 'name_za']);
 	});
 });
 

@@ -83,7 +83,7 @@
 		/** WHICH folders are directly inside this one, for the screen's EMPTY STATE, which tells
 		 * "nothing loose here" from "nothing at all". */
 		onlisted?: (folderIds: string[]) => void;
-		/** Which order the folders are in (`FOLDER_ORDERS`), owned by the SCREEN like the view:
+		/** Which order the folders are in (`folderOrders`), owned by the SCREEN like the view:
 		 * the control is the bar's order menu. */
 		sort?: string;
 	}
@@ -584,7 +584,9 @@
 		{:else if children.length === 0 && here === null}
 			<!-- Only at the TOP is an empty answer worth a sentence: no folders at all. -->
 			<Empty scope="block">
-				No folders yet. Add a folder in Settings > Folders and its files appear here.
+				{session.isAdmin
+					? 'No folders yet. Add a folder in Settings > Folders and its files appear here.'
+					: 'No folders have been shared with you yet.'}
 			</Empty>
 		{:else if children.length > 0 || zips.length > 0}
 			<!-- As a BAND it caps itself and scrolls inside; as the WHOLE screen the frame scrolls, and a

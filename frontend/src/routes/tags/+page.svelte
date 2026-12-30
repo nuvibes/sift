@@ -33,7 +33,7 @@
 	import { entityVerbs } from '$lib/components/entity/verbs';
 	import { enrichBoxes, loadEnrichBoxes } from '$lib/entity/enrichment.svelte';
 	import { fetchOnto } from '$lib/library/aimed-drop.svelte';
-	import { announceSkipped } from '$lib/library/bulk';
+	import { announceDropped } from '$lib/library/bulk';
 	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
@@ -236,13 +236,10 @@
 		const named = tag ? thing('tag', tagId, tag.name) : 'with that tag';
 		try {
 			const done = await tags.assign(assetIds, [tagId]);
-			toasts.show(
-				done.changed === 0
-					? ['Already tagged ', named]
-					: ['Tagged ', addedFiles(done), ' ', named, staysPut(done)],
-				{ tone: 'success' }
-			);
-			announceSkipped(done);
+			announceDropped(done, assetIds.length, {
+				added: ['Tagged ', addedFiles(done), ' ', named, staysPut(done)],
+				already: ['Already tagged ', named]
+			});
 		} catch (error) {
 			toasts.show("Those files couldn't be tagged", { tone: 'error', failure: error });
 		}

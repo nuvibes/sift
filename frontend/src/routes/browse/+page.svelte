@@ -46,7 +46,7 @@
 	import { Grants } from '$lib/library/grants-state.svelte';
 	import { Picker } from '$lib/library/picker.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
-	import { FOLDER_ORDERS, FOLDERS_DEFAULT_SORT } from '$lib/grid/sort-state.svelte';
+	import { folderOrders, FOLDERS_DEFAULT_SORT } from '$lib/grid/sort-state.svelte';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import { momentary } from '$lib/tips/greyed';
 
@@ -87,7 +87,7 @@
 			filterable: "Folders can't be filtered. Open a folder to filter its files.",
 			resizable: true,
 			playable: 'A folder has nothing to play',
-			sorts: [...FOLDER_ORDERS],
+			sorts: folderOrders(session.isAdmin),
 			sort: folderSort,
 			onSort: (next) => (folderSort = next)
 		});

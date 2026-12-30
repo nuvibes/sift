@@ -324,6 +324,30 @@ describe.each(EVERY)('$where: $what', ({ screen, press, own }) => {
 	});
 });
 
+describe('files dropped on it that Sift could not reach', () => {
+	const store: Record<string, () => { mockResolvedValueOnce: (value: never) => unknown }> = {
+		People: () => vi.spyOn(people, 'assign'),
+		Sites: () => vi.spyOn(people, 'filedUnder'),
+		Tags: () => vi.spyOn(tags, 'assign'),
+		Collections: () => vi.spyOn(collections, 'add'),
+		'Photo Sets': () => vi.spyOn(photoSets, 'add'),
+		Music: () => vi.spyOn(songs, 'add'),
+		"a Collection's own page": () => vi.spyOn(collections, 'add')
+	};
+
+	it.each(SCREENS)('$what: says so, and never that they were there already', async (screen) => {
+		await open(screen);
+		await vi.waitFor(() => {
+			flushSync();
+			expect(at.drop).not.toBeNull();
+		});
+		store[screen.what]().mockResolvedValueOnce({ changed: 0, skipped: 2 } as never);
+		await (at.drop as (ids: string[], id: string) => unknown)(['a1', 'a2'], 'one');
+		const noun = screen.what === 'Photo Sets' ? 'pictures' : 'files';
+		expect(toasts.items.map((one) => one.message)).toEqual([`2 ${noun} couldn't be included`]);
+	});
+});
+
 describe('People: a typed search', () => {
 	const [wall] = SCREENS;
 	const search = () => open(wall, '?q=Harbour');

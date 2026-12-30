@@ -23,7 +23,7 @@
 	import { COLLECTION_ORDERS } from '$lib/library/collections.svelte';
 	import { api } from '$lib/api/client';
 	import { session } from '$lib/shell/session.svelte';
-	import { announceSkipped } from '$lib/library/bulk';
+	import { announceDropped } from '$lib/library/bulk';
 	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { photoSets } from '$lib/library/photo-sets.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -321,13 +321,11 @@
 		try {
 			// Through the store rather than at the endpoint.
 			const done = await photoSets.add(setId, assetIds);
-			toasts.show(
-				done.changed === 0
-					? ['Already in ', named]
-					: ['Added ', addedFiles(done, picturesSaid), ' to ', named, staysPut(done)],
-				{ tone: 'success' }
-			);
-			announceSkipped(done, 'picture');
+			const said = {
+				added: ['Added ', addedFiles(done, picturesSaid), ' to ', named, staysPut(done)],
+				already: ['Already in ', named]
+			};
+			announceDropped(done, assetIds.length, said, 'picture');
 			await load();
 		} catch (error) {
 			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });

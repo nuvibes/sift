@@ -30,7 +30,7 @@
 	import { CardPaging } from '$lib/grid/cards.svelte';
 	import { anchorIn, forgetAnchor, rememberAnchor } from '$lib/grid/anchor';
 	import { session } from '$lib/shell/session.svelte';
-	import { announceSkipped } from '$lib/library/bulk';
+	import { announceDropped } from '$lib/library/bulk';
 	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { thing } from '$lib/components/common/toast-pieces';
@@ -253,13 +253,10 @@
 			// The PEOPLE store holds this one. Filing a file under a site writes an account row on
 			// it, which is that store's territory.
 			const done = await people.filedUnder(assetIds, [siteId]);
-			toasts.show(
-				done.changed === 0
-					? ['Already filed under ', named]
-					: ['Filed ', addedFiles(done), ' under ', named, staysPut(done)],
-				{ tone: 'success' }
-			);
-			announceSkipped(done);
+			announceDropped(done, assetIds.length, {
+				added: ['Filed ', addedFiles(done), ' under ', named, staysPut(done)],
+				already: ['Already filed under ', named]
+			});
 		} catch (error) {
 			toasts.show("Those files couldn't be filed under that Site", {
 				tone: 'error',

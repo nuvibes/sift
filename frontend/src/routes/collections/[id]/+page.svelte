@@ -47,7 +47,7 @@
 	import type { GridItem, WallHandle } from '$lib/grid/grid.svelte';
 	import { session } from '$lib/shell/session.svelte';
 	import { askForThing } from '$lib/swap/ask.svelte';
-	import { announceSkipped } from '$lib/library/bulk';
+	import { announceDropped } from '$lib/library/bulk';
 	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { thing } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
@@ -316,13 +316,10 @@
 		const one = id;
 		try {
 			const done = await collections.add(one, assetIds);
-			toasts.show(
-				done.changed === 0
-					? 'Already in this Collection'
-					: ['Added ', addedFiles(done), staysPut(done)],
-				{ tone: 'success' }
-			);
-			announceSkipped(done);
+			announceDropped(done, assetIds.length, {
+				added: ['Added ', addedFiles(done), staysPut(done)],
+				already: 'Already in this Collection'
+			});
 			libraryChanges.changed();
 		} catch (error) {
 			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });

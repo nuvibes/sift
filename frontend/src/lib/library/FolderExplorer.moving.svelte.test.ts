@@ -252,4 +252,13 @@ describe('the top of the tree', () => {
 			'No folders yet. Add a folder in Settings > Folders and its files appear here.'
 		);
 	});
+
+	it('sends no guest to a setting that is not theirs', async () => {
+		session.viewer = { role: 'guest', can_save_to_device: true } as Viewer;
+		serving({ 'GET /library/folders': () => json({ folders: [] }) });
+		await open({ here: null });
+
+		expect(words(host)).toContain('No folders have been shared with you yet.');
+		expect(words(host)).not.toContain('Settings');
+	});
 });

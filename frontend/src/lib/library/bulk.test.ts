@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import { faultSaid } from '$lib/api/fault';
 import {
+	announceDropped,
 	announceKept,
 	announceSkipped,
 	type DeleteDone,
@@ -43,6 +44,29 @@ const done = (over: Partial<FilesAdded> = {}): FilesAdded => ({
 beforeEach(() => {
 	shown.mockReset();
 	ask.mockReset();
+});
+
+describe('saying what a drop on one thing did', () => {
+	const said = { added: 'Added 2 files', already: 'Already in Harbor' };
+	const messages = () => shown.mock.calls.map((call) => String(call[0]));
+
+	it.each([
+		[
+			'some landed',
+			{ changed: 2, skipped: 1 },
+			['Added 2 files', "One file couldn't be included."]
+		],
+		['all were there', { changed: 0, skipped: 0 }, ['Already in Harbor']],
+		[
+			'one was there, two out of reach',
+			{ changed: 0, skipped: 2 },
+			['Already in Harbor', "2 files couldn't be included."]
+		],
+		['none could be reached', { changed: 0, skipped: 3 }, ["3 files couldn't be included."]]
+	])('%s', (_, answer, expected) => {
+		announceDropped(done(answer), 3, said);
+		expect(messages()).toEqual(expected);
+	});
 });
 
 describe('saying what a bulk write left out', () => {

@@ -80,6 +80,19 @@ export function announceSkipped(
 	});
 }
 
+/** What files dropped on one thing did: `added`, or `already` where all that could be reached were
+ * there. Where none could, only what was left out is said. */
+export function announceDropped(
+	done: BulkWriteDone & Stopped,
+	asked: number,
+	said: { added: ToastWords; already: ToastWords },
+	noun?: string
+): void {
+	if (done.changed > 0 || done.skipped < asked)
+		toasts.show(done.changed > 0 ? said.added : said.already, { tone: 'success' });
+	announceSkipped(done, noun);
+}
+
 /** A delete's answer: the server's `DeleteDone`, which counts its refusals by kind and names the
  * task a large selection was handed to. */
 export type DeleteDone = components['schemas']['DeleteDone'];

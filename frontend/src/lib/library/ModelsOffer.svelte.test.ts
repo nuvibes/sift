@@ -189,6 +189,32 @@ it('is not suggested on a library that already has folders, nor once put off', a
 	expect(host.textContent?.trim()).toBe('');
 });
 
+it('asks nothing of a library that has folders, and is settled', async () => {
+	const props = $state({ placed: 'browse' as const, fresh: false, settled: false });
+	await draw(props);
+	expect(get).not.toHaveBeenCalled();
+	expect(props.settled).toBe(true);
+});
+
+it('asks once, not over and over, where nothing of the offer is drawn', async () => {
+	vi.useFakeTimers();
+	try {
+		get.mockResolvedValue(offer({ suggested: false, gpu: null, device_checking: true }));
+		await draw({ placed: 'browse' });
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(get).toHaveBeenCalledTimes(1);
+	} finally {
+		vi.useRealTimers();
+	}
+});
+
+it('is drawn where a press runs on a library that has folders', async () => {
+	watch.running = true;
+	get.mockResolvedValue(offer({ running: true }));
+	await draw({ placed: 'browse', fresh: false });
+	expect(words(host)).toContain('You can leave this screen');
+});
+
 it('stays in Settings once put off, without Not now', async () => {
 	get.mockResolvedValue(offer({ suggested: false }));
 	await draw({ placed: 'settings' });

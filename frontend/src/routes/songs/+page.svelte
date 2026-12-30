@@ -24,7 +24,7 @@
 	import { entityVerbs } from '$lib/components/entity/verbs';
 	import { api } from '$lib/api/client';
 	import { session } from '$lib/shell/session.svelte';
-	import { announceSkipped } from '$lib/library/bulk';
+	import { announceDropped } from '$lib/library/bulk';
 	import { addedFiles, staysPut } from '$lib/library/files-added';
 	import { songs } from '$lib/entity/songs.svelte';
 	import { iconOf } from '$lib/entity/related.svelte';
@@ -321,13 +321,10 @@
 		const named = song ? thing('song', songId, song.name) : 'that song';
 		try {
 			const done = await songs.add(songId, assetIds);
-			toasts.show(
-				done.changed === 0
-					? ['Already on ', named]
-					: ['Added ', addedFiles(done), ' to ', named, staysPut(done)],
-				{ tone: 'success' }
-			);
-			announceSkipped(done);
+			announceDropped(done, assetIds.length, {
+				added: ['Added ', addedFiles(done), ' to ', named, staysPut(done)],
+				already: ['Already on ', named]
+			});
 			await load();
 		} catch (error) {
 			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });

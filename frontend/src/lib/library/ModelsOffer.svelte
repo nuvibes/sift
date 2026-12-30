@@ -2,7 +2,7 @@
 	/* LIVE: nothing moves it (only its own download changes it, and it is read again when that ends) */
 	/* Every model in one press: suggested on Browse to the admin of a new install, kept in
 	   Settings > Performance under Models. Nothing downloads until the press. */
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { api, ApiError } from '$lib/api/client';
 	import { Button, Drawer, Hint, Panel, Problem, ProgressBar } from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -53,22 +53,26 @@
 		}
 	}
 
+	/* On Browse, only a new library or a running press can draw anything of the answer. */
+	const wanted = $derived(placed === 'settings' || fresh || modelsWatch.running);
+
+	/* Read as it opens and again as a press ends: what is here and what is on changed. */
+	$effect(() => {
+		void modelsWatch.outcome;
+		if (wanted) untrack(() => void read());
+		else asked = true;
+	});
+
 	onMount(() => {
-		void read();
 		// A press made on another screen, or before a reload or a restart, runs on. The queue is
 		// an admin's to see: a guest's Browse asks it nothing.
 		if (session.isAdmin) void modelsWatch.resume();
 	});
 
-	/* The press ended, however it ended: what is here and what is on changed. */
-	$effect(() => {
-		if (modelsWatch.outcome !== null) void read();
-	});
-
 	/* Whether the GPU needs support is still being checked: the press waits for the whole offer. */
 	const checking = $derived(offer?.device_checking === true);
 	askAgainWhile(
-		() => checking && !busy,
+		() => checking && shown && !busy,
 		async () => {
 			const drawn = offer;
 			const read = await api.get<Offer>('/performance/models');

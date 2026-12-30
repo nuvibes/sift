@@ -47,7 +47,7 @@ ASKED_ELSEWHERE: dict[tuple[str, str], str] = {
         "`follow` starts the reads for an admin alone"
     ),
     ("routes/downloads/+page.svelte", "/api/supported-sites"): (
-        "the Downloads screen is on an admin's rail alone"
+        "the screen's layout sets it up for an admin alone"
     ),
 }
 
