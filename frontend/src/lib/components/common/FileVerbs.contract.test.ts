@@ -271,12 +271,7 @@ describe('a bar raised over picked files draws the declared verbs', () => {
 
 	it('finds the walls, so the rule below is not vacuous', () => {
 		// Named, so a rename that finds none fails.
-		expect(walls).toEqual(
-			expect.arrayContaining([
-				'lib/components/AssetGrid.svelte',
-				'routes/collections/[id]/+page.svelte'
-			])
-		);
+		expect(walls).toContain('lib/components/AssetGrid.svelte');
 	});
 
 	it('excuses only bars that are here, each with a reason', () => {

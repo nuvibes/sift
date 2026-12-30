@@ -46,6 +46,11 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 	};
 	const write = async (path: string, options?: { body?: unknown }) => {
 		server.wrote.push([path, options?.body]);
+		const { action, asset_ids } = (options?.body ?? {}) as {
+			action?: string;
+			asset_ids?: string[];
+		};
+		if (action === 'remove') server.files = server.files.filter((id) => !asset_ids!.includes(id));
 		if (path === '/collections/c1/tags') return [];
 		return { changed: 1, skipped: 0, id: 'c1', name: 'Long reel' };
 	};

@@ -607,7 +607,13 @@
 	 *  after `offered` so `hideVerbs` cannot reach them. */
 	function wallVerbs(rows: string[]): Verb[] {
 		const row = (id: string) => grid.byId.get(id) ?? filesBeyond.get(id);
-		return extraVerbs?.(rows, { forget: (id) => grid.forget(id), row }) ?? [];
+		return extraVerbs?.(rows, { forget: letGoOf, row }) ?? [];
+	}
+
+	/* A pick of every match is not trimmed by the page, so it ends with the first of it to go. */
+	function letGoOf(id: string): void {
+		grid.forget(id);
+		if (selection.beyondScreen && selection.has(id)) selection.clear();
 	}
 
 	/* The files a set of rows is about, in order and without repeats: two marks of one video must

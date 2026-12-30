@@ -140,18 +140,23 @@ describe('a collection of 250 files', () => {
 	it('draws every one of them by the time the pager reaches the end', async () => {
 		await open();
 
-		const seen = new Set(tiles());
+		// Only the tiles near the screen are drawn, so a page is told by its range and its first file.
+		const range = () =>
+			(host!.querySelector('nav.pager .range')?.textContent ?? '').split('-').map(Number);
+		let [from, to] = range();
+		expect([from, tiles()[0]]).toEqual([1, 'a0']);
 		let pages = 1;
 		for (; pages < 50; pages += 1) {
 			const next = host!.querySelector<HTMLButtonElement>('button[aria-label="Next page"]');
 			if (!next || next.disabled) break;
 			next.click();
 			await settle();
-			for (const one of tiles()) seen.add(one);
+			[from, to] = [to + 1, range()[1]];
+			expect([range()[0], tiles()[0]]).toEqual([from, `a${from - 1}`]);
 		}
 
 		expect(pages).toBeGreaterThan(1);
-		expect(seen.size).toBe(LENGTH);
+		expect(to).toBe(LENGTH);
 		// The route names no row, so the grid must never continue after one.
 		expect(asked.reads.every((query) => !('after' in query))).toBe(true);
 	}, 20_000);

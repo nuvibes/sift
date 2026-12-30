@@ -150,6 +150,8 @@ it.each(WINDOWS)('in a window %i high, a search refused whole', async (tall, abo
 	};
 	expect(await readsOnOpening()).toEqual([1, 1]);
 	expect(host.textContent).toContain(REASON);
+	// A refused search is named, never called an empty wall.
+	expect(host.textContent).not.toContain('No file here matches');
 });
 
 it.each(WINDOWS)('in a window %i high, a read that failed', async (tall, above) => {
