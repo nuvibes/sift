@@ -16,7 +16,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import cast
 
-from sift.kernel.access import groups, visibility_hiding
+from sift.kernel.access import folders_gone, groups, visibility_hiding
 from sift.kernel.access.repository.assets import (
     _SET_ASSET_VAULT,
     _SET_ASSET_VAULT_MANY,
@@ -340,6 +340,10 @@ class Repository(
             subject_user_id=subject_user_id,
             effect=effect.value,
         )
+
+    async def keep_what_folders_held(self, folder_ids: Sequence[str]) -> None:
+        """Before these folders' rows go with files still on record under them (`folders_gone`)."""
+        await folders_gone.keep_held(self._db, folder_ids)
 
     async def forget_object(self, object_type: ObjectType, object_id: str) -> None:
         """Drop every grant naming an object that is being deleted.

@@ -109,7 +109,10 @@ async def forget_folder(library: LibraryStore, access: Repository, folder_id: st
     if folder is None:
         # Already gone by cascade from an ancestor.
         return False
-    for inside in await library.folders_under(folder):
+    under = await library.folders_under(folder)
+    # First: a hide or a restrict that reached a file through one of these stays with the file.
+    await access.keep_what_folders_held([folder.id, *(inside.id for inside in under)])
+    for inside in under:
         await access.forget_object(ObjectType.FOLDER, inside.id)
     await access.forget_object(ObjectType.FOLDER, folder.id)
     return await library.remove_folder(folder.id)
