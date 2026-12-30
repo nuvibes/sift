@@ -16,6 +16,7 @@ import time
 from collections.abc import Sequence
 
 from sift.kernel.access import groups
+from sift.kernel.access import held_follows as held_follows  # registers its triggers
 from sift.kernel.db import Connection, Database, register_schema_invariant
 from sift.kernel.db_writer import (
     PRESS_FIRST_PAGE,
@@ -26,6 +27,7 @@ from sift.kernel.db_writer import (
 from sift.kernel.ids import new_id
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import table_exists
+from sift.kernel.sql_splice import splice
 
 log = get_logger(__name__)
 
@@ -75,6 +77,7 @@ _HIDE_OF_ROOT = _HIDDEN.replace(
 )
 
 _RESTRICTED = "SELECT DISTINCT l.asset_id AS asset_id, g.subject_user_id AS user_id{{FROM}}"
+_HIDDEN_FROM = "SELECT DISTINCT l.asset_id AS asset_id, h.user_id AS user_id{{FROM}}"
 _KEPT_FROM = _RESTRICTED.replace(
     "{{FROM}}",
     _ABOVE + "\n  CROSS JOIN acl_grants g ON g.object_type = 'folder'"
@@ -85,6 +88,46 @@ _KEPT_FROM_ROOT = _RESTRICTED.replace(
     _IN_ROOT + "\n  CROSS JOIN acl_grants g ON g.object_type = 'root'"
     " AND g.object_id = l.root_id AND g.effect = 'restrict'",
 )
+
+
+# What a page newly gives its files, written down first (`held_follows.MARK`).
+def _marks(hidden_from: str, kept_from: str) -> tuple[str, str]:
+    now = ":now"
+    return (
+        splice(
+            held_follows.MARK,
+            AS="hidden",
+            NOW=now,
+            HELD=hidden_from,
+            ALREADY=held_follows.ALREADY["hidden"],
+        ),
+        splice(
+            held_follows.MARK,
+            AS="restricted",
+            NOW=now,
+            HELD=kept_from,
+            ALREADY=held_follows.ALREADY["restricted"],
+        ),
+    )
+
+
+_MARKS = {
+    _HIDE: _marks(
+        _HIDDEN_FROM.replace(
+            "{{FROM}}",
+            _ABOVE
+            + "\n  CROSS JOIN folder_user_state h ON h.folder_id = an.ancestor_id AND h.hidden = 1",
+        ),
+        _KEPT_FROM,
+    ),
+    _HIDE_OF_ROOT: _marks(
+        _HIDDEN_FROM.replace(
+            "{{FROM}}",
+            _IN_ROOT + "\n  CROSS JOIN root_user_state h ON h.root_id = l.root_id AND h.hidden = 1",
+        ),
+        _KEPT_FROM_ROOT,
+    ),
+}
 
 _KEEP_FROM = """
 INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)
@@ -110,6 +153,9 @@ async def _keep_page(connection: Connection, asked: dict[str, object], *, root: 
     wrote = 0
     kept: list[tuple[str, str]] = []
     for hide, kept_from in reads:
+        for mark in _MARKS[hide]:
+            # nosemgrep: sift-no-string-built-sql (module constants)
+            await connection.execute(mark, asked)
         # nosemgrep: sift-no-string-built-sql (module constants)
         wrote += (await connection.execute(hide, asked)).rowcount
         # nosemgrep: sift-no-string-built-sql (module constants)

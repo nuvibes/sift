@@ -1,5 +1,6 @@
 {
   "versions": {
+    "held_follows": 1,
     "identity": 4,
     "workbench": 24,
     "access": 6,
@@ -1471,6 +1472,18 @@
       },
       "constraints": [],
       "options": ""
+    },
+    "held_carried": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "asset_id": "text not null references assets ( id ) on delete cascade",
+        "held": "text not null check ( held in ( 'hidden' , 'restricted' ) )",
+        "at": "integer not null"
+      },
+      "constraints": [
+        "primary key ( asset_id , user_id , held )"
+      ],
+      "options": "without rowid"
     },
     "insight_days": {
       "columns": {
@@ -4403,6 +4416,9 @@
     "gone_through_site_turned": "site_user_state",
     "gone_through_song_turned": "song_user_state",
     "gone_through_tag_turned": "tag_user_state",
+    "held_copy_departs": "asset_locations",
+    "held_folder_departs": "folders",
+    "held_root_departs": "library_roots",
     "insights_file_departs": "assets",
     "insights_redo_asset_people_in": "asset_people",
     "insights_redo_asset_people_out": "asset_people",

@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Removal never reveals: a copy's row, a folder's or a library folder's goes, and what kept a file
+out of somebody's sight through it is given to the file first, whoever deletes.
+
+A file is in somebody's Hidden, or kept from a guest, by the place of any copy of it. So a copy
+deleted, a folder removed or a library folder removed could leave the file standing only where
+nothing holds it. A trigger on each of the three tables writes the hide and the restrict on the
+file itself before the row goes, for as long as the file stays on record. A share is not carried.
+
+`folders_gone.keep_held` does the same a page a write before a large removal, so these find little
+left to write; they are what holds the rule for a writer that does not call it."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Final
+
+from sift.kernel.access import gone_from_hidden
+from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
+from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
+
+log = get_logger(__name__)
+
+_NOW = "CAST(strftime('%s', 'now') AS INTEGER)"
+
+#: What was given to a file because a place that held it went, and when: History says by it that
+#: Sift kept the file hidden, or private from a guest, and not that somebody hid or restricted it.
+CREATE: Final = """
+CREATE TABLE IF NOT EXISTS held_carried (
+  user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  held     TEXT NOT NULL CHECK (held IN ('hidden', 'restricted')),
+  at       INTEGER NOT NULL,
+  PRIMARY KEY (asset_id, user_id, held)
+) WITHOUT ROWID
+"""
+
+# Written before the hide and the restrict themselves, so each is told from one already there.
+MARK: Final = """
+INSERT INTO held_carried (user_id, asset_id, held, at)
+SELECT held.user_id, held.asset_id, '{{AS}}', {{NOW}} FROM ({{HELD}}) held
+ WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id = held.asset_id) AND NOT EXISTS ({{ALREADY}})
+ON CONFLICT(asset_id, user_id, held) DO UPDATE SET at = excluded.at"""
+ALREADY: Final = {
+    "hidden": "SELECT 1 FROM asset_user_state x WHERE x.asset_id = held.asset_id"
+    " AND x.user_id = held.user_id AND x.hidden = 1",
+    "restricted": "SELECT 1 FROM acl_grants x WHERE x.object_type = 'item'"
+    " AND x.object_id = held.asset_id AND x.subject_user_id = held.user_id"
+    " AND x.effect = 'restrict'",
+}
+
+_HIDE = """
+INSERT INTO asset_user_state (asset_id, user_id, hidden, hidden_at, updated_at)
+SELECT held.asset_id, held.user_id, 1, {{NOW}}, {{NOW}} FROM ({{HELD}}) held
+ WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id = held.asset_id)
+ON CONFLICT(asset_id, user_id) DO UPDATE SET
+  hidden = 1, hidden_at = excluded.hidden_at, updated_at = excluded.updated_at
+ WHERE asset_user_state.hidden = 0"""
+# An id shaped as Sift's own are: 26 characters of its alphabet.
+_KEEP_FROM = """
+INSERT INTO acl_grants (id, object_type, object_id, subject_user_id, effect, created_at)
+SELECT upper(hex(randomblob(13))), 'item', held.asset_id, held.user_id, 'restrict', {{NOW}}
+  FROM ({{HELD}}) held
+ WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id = held.asset_id)
+ON CONFLICT(object_type, object_id, subject_user_id, effect) DO NOTHING"""
+
+
+@dataclass(frozen=True, slots=True)
+class _Held:
+    """A hide or a restrict as a join: who it names, on a folder `{{FOLDER}}`, and the same of a
+    library folder `{{ROOT}}` for the file `{{FILE}}` of the copies `{{FILES}}`."""
+
+    who: str
+    on_folder: str
+    of_root: str
+
+
+_HIDES = _Held(
+    "s.user_id",
+    "folder_user_state s ON s.folder_id = {{FOLDER}} AND s.hidden = 1",
+    "SELECT {{FILE}} AS asset_id, s.user_id AS user_id FROM root_user_state s{{FILES}}"
+    " WHERE s.root_id = {{ROOT}} AND s.hidden = 1",
+)
+_RESTRICTS = _Held(
+    "s.subject_user_id",
+    "acl_grants s ON s.object_type = 'folder' AND s.object_id = {{FOLDER}}"
+    " AND s.effect = 'restrict'",
+    "SELECT {{FILE}} AS asset_id, s.subject_user_id AS user_id FROM acl_grants s{{FILES}}"
+    " WHERE s.object_type = 'root' AND s.object_id = {{ROOT}} AND s.effect = 'restrict'",
+)
+
+# Who holds the copy `OLD` through a folder above it, or through its library folder.
+_OF_COPY = """
+SELECT OLD.asset_id AS asset_id, {{WHO}} AS user_id FROM folder_ancestry an
+  CROSS JOIN {{ABOVE}}
+ WHERE an.folder_id = OLD.folder_id
+UNION {{OF_ROOT}}"""
+# Who holds each file with a copy under the folder `OLD`: through a folder above it or itself, or
+# through one under it that the copy is in.
+_OF_FOLDER = """
+SELECT l.asset_id AS asset_id, {{WHO}} AS user_id FROM folder_ancestry up
+  CROSS JOIN {{ABOVE}}
+  CROSS JOIN folder_ancestry d ON d.ancestor_id = OLD.id
+  CROSS JOIN asset_locations l ON l.folder_id = d.folder_id
+ WHERE up.folder_id = OLD.id
+UNION
+SELECT l.asset_id, {{WHO}} FROM folder_ancestry sub
+  CROSS JOIN {{UNDER}}
+  CROSS JOIN folder_ancestry d ON d.ancestor_id = sub.folder_id
+  CROSS JOIN asset_locations l ON l.folder_id = d.folder_id
+ WHERE sub.ancestor_id = OLD.id AND sub.folder_id <> OLD.id"""
+# Who holds each file with a copy in the library folder `OLD`: through it, or through a folder of
+# it above the copy.
+_OF_ROOT = """
+SELECT l.asset_id AS asset_id, {{WHO}} AS user_id FROM folders f
+  CROSS JOIN {{ABOVE}}
+  CROSS JOIN folder_ancestry d ON d.ancestor_id = f.id
+  CROSS JOIN asset_locations l ON l.folder_id = d.folder_id
+ WHERE f.root_id = OLD.id
+UNION {{OF_ROOT}}"""
+
+
+def _of_copy(held: _Held) -> str:
+    return splice(
+        _OF_COPY,
+        WHO=held.who,
+        ABOVE=splice(held.on_folder, FOLDER="an.ancestor_id"),
+        OF_ROOT=splice(held.of_root, FILE="OLD.asset_id", FILES="", ROOT="OLD.root_id"),
+    )
+
+
+def _of_folder(held: _Held) -> str:
+    return splice(
+        _OF_FOLDER,
+        WHO=held.who,
+        ABOVE=splice(held.on_folder, FOLDER="up.ancestor_id"),
+        UNDER=splice(held.on_folder, FOLDER="sub.folder_id"),
+    )
+
+
+def _of_root(held: _Held) -> str:
+    copies = " CROSS JOIN asset_locations l ON l.root_id = OLD.id"
+    return splice(
+        _OF_ROOT,
+        WHO=held.who,
+        ABOVE=splice(held.on_folder, FOLDER="f.id"),
+        OF_ROOT=splice(held.of_root, FILE="l.asset_id", FILES=copies, ROOT="OLD.id"),
+    )
+
+
+def _before_delete(name: str, table: str, hides: str, restricts: str) -> str:
+    return splice(
+        "CREATE TRIGGER IF NOT EXISTS {{NAME}} BEFORE DELETE ON {{TABLE}}\n"
+        "BEGIN{{MARK_HIDDEN}};{{MARK_RESTRICTED}};{{HIDE}};{{KEEP_FROM}};\nEND",
+        NAME=name,
+        TABLE=table,
+        MARK_HIDDEN=splice(MARK, AS="hidden", NOW=_NOW, HELD=hides, ALREADY=ALREADY["hidden"]),
+        MARK_RESTRICTED=splice(
+            MARK, AS="restricted", NOW=_NOW, HELD=restricts, ALREADY=ALREADY["restricted"]
+        ),
+        HIDE=splice(_HIDE, NOW=_NOW, HELD=hides),
+        KEEP_FROM=splice(_KEEP_FROM, NOW=_NOW, HELD=restricts),
+    )
+
+
+#: Each trigger by its name, with its table. The verdict's triggers on the same delete take away
+#: what these read, so each is kept the newest on its table, which SQLite runs first.
+TRIGGERS: Final[dict[str, tuple[str, str]]] = {
+    "held_copy_departs": (
+        "asset_locations",
+        _before_delete(
+            "held_copy_departs",
+            "asset_locations",
+            _of_copy(_HIDES),
+            _of_copy(_RESTRICTS),
+        ),
+    ),
+    "held_folder_departs": (
+        "folders",
+        _before_delete(
+            "held_folder_departs", "folders", _of_folder(_HIDES), _of_folder(_RESTRICTS)
+        ),
+    ),
+    "held_root_departs": (
+        "library_roots",
+        _before_delete(
+            "held_root_departs",
+            "library_roots",
+            _of_root(_HIDES),
+            _of_root(_RESTRICTS),
+        ),
+    ),
+}
+
+COMPONENT: Final = "held_follows"
+VERSION: Final = 1
+
+
+async def keep_true(connection: Connection) -> None:
+    """Every start: these triggers are newer than the verdict's, or are made again."""
+    behind = await gone_from_hidden.not_first(connection, TRIGGERS)
+    await gone_from_hidden.make_first(connection, TRIGGERS, behind)
+    if behind:
+        log.info("held_follows.first_again", triggers=len(behind))
+
+
+async def initialize(connection: Connection, on_disk: int) -> None:
+    if on_disk < 1:
+        await connection.execute(CREATE)
+        await gone_from_hidden.make_first(connection, TRIGGERS, TRIGGERS)
+
+
+register_schema_initializer(
+    COMPONENT,
+    VERSION,
+    initialize,
+    depends_on=["identity", "library", "content", "user_state", "access", "visibility"],
+)
+# After the verdict's own start check, which may write its triggers again.
+register_schema_invariant(COMPONENT, keep_true, after=["visibility", gone_from_hidden.COMPONENT])
