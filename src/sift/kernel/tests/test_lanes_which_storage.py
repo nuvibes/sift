@@ -71,6 +71,7 @@ async def test_a_share_that_never_says_what_it_is_holds_its_reads_until_it_does(
             asked.append("first")
     held = gave_up.value.storage
     assert held in lanes.full_storages(), "work that reads it is passed over"
+    assert held.removeprefix("asked:") in lanes.full_storages(), "and what was queued before"
     assert lanes.stopped_answering(ASKED.parent)
 
     # Another folder of the same share: refused before a second question goes out.
@@ -83,7 +84,7 @@ async def test_a_share_that_never_says_what_it_is_holds_its_reads_until_it_does(
 
     silent.set()
     await _until(lambda: not lanes.stuck())
-    assert rooms == [held], "the work held for it is told it answers again"
+    assert set(rooms) == {held}, "the work held for it is told it answers again"
     stop_hearing()
     assert await lanes.read(ASKED, lambda: "read") == "read"
 

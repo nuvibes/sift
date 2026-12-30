@@ -63,6 +63,11 @@ async def test_an_idle_worker_says_why_from_the_claim_and_the_minute_s_tallies()
     assert minute.why(NOTHING, queue, 5.0) == PUT_OFF
     queue.held_by = {"probe": "cap", "scan": "not_ready"}
     assert minute.why(NOTHING, queue, 5.0) == "held_cap"
+    # The reason the most rows wait on, not the one the most kinds do.
+    minute._queued = {"probe": 5, "faces": 1, "music": 1}
+    queue.held_by = {"probe": "lane_full", "faces": "cap", "music": "cap"}
+    assert minute.why(NOTHING, queue, None) == "held_lane_full"
+    queue.held_by = {"probe": "cap"}
     queue.claim_stopped = "exclusive"
     assert minute.why(NOTHING, queue, None) == "exclusive"
     minute.idled("held_cap", 4.0)

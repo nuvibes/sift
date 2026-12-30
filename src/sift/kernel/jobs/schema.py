@@ -22,7 +22,7 @@ from sift.kernel.migrations import column_exists
 log = get_logger(__name__)
 
 COMPONENT = "jobs"
-VERSION = 23
+VERSION = 24
 
 # The state list is repeated in `JobState`, since a CHECK takes no placeholder; a test holds the two
 # in step. `paused` is a state, not a flag, so nothing that asks of the state can claim it.
@@ -77,8 +77,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   -- read through `ix_jobs_family` rather than a recursive walk of the tree.
   root_id      TEXT,
   to_read      TEXT,
-  -- The storage this job gave way on (`lanes.GaveWay`): its lane was full at the job's first read.
-  -- NULL for every job that never did, which the claim takes as it always has. Version 23.
+  -- The storage the file this job is about is read from, by its lane's key: written as the row is
+  -- queued, kept true while it waits (`giving_way`), and corrected by a give-way. NULL where the job
+  -- names no file or the storage is not known, and the claim passes no such row over. Version 23.
   storage      TEXT
 )
 """
@@ -370,8 +371,8 @@ _GIVEN_WAY_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_given_way ON jobs(storage, type, timing, priority, id)"
     " WHERE state = 'queued' AND storage IS NOT NULL"
 )
-# A family's waiting rows of one kind not yet marked, in claim order: what a give-way reads a
-# bounded stretch of, to mark the ones on the same storage (`queue_settle._WAITING_SIBLINGS`).
+# A family's waiting rows of one kind with no storage, in claim order, for a give-way to mark.
+# Version 24 drops it.
 _SIBLINGS_INDEX = (
     "CREATE INDEX IF NOT EXISTS ix_jobs_siblings_waiting ON jobs(parent_id, type, priority, id)"
     " WHERE state = 'queued' AND storage IS NULL AND parent_id IS NOT NULL"
@@ -385,6 +386,21 @@ async def _to_version_23(connection: Connection) -> None:
     await connection.execute(_CLAIM_HEADS)
     await connection.execute(_GIVEN_WAY_INDEX)
     await connection.execute(_SIBLINGS_INDEX)
+
+
+#: Jobs version 24: most waiting rows name their storage, so the index the claim seeks them by leaves
+#: out the ones put off to later, which it would otherwise read through; and a give-way marks no
+#: sibling, so nothing reads the index of a family's unmarked rows.
+_STORED_HEADS = (
+    "CREATE INDEX IF NOT EXISTS ix_jobs_given_way ON jobs(storage, type, timing, priority, id)"
+    " WHERE state = 'queued' AND storage IS NOT NULL AND run_after IS NULL"
+)
+
+
+async def _to_version_24(connection: Connection) -> None:
+    await connection.execute("DROP INDEX IF EXISTS ix_jobs_siblings_waiting")
+    await connection.execute("DROP INDEX IF EXISTS ix_jobs_given_way")
+    await connection.execute(_STORED_HEADS)
 
 
 #: (version, the step to it, whether a fresh table needs it too): a fresh install runs the CREATE
@@ -401,6 +417,7 @@ _STEPS: tuple[tuple[int, Callable[[Connection], Awaitable[None]], bool], ...] = 
     (21, _to_version_21, True),
     (22, _to_version_22, True),
     (23, _to_version_23, True),
+    (24, _to_version_24, True),
 )
 
 

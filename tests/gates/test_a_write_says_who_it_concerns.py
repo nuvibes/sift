@@ -695,6 +695,9 @@ SILENT: dict[str, str] = {
         " the minutes, and the score lands through `_finish`"
     ),
     "kernel.jobs.queue_settle.beat": "a running job's heartbeat, several a minute; no screen draws it",
+    "kernel.jobs.queue_settle.write_storage": (
+        "which storage a waiting job's file is on, read by the claim; no screen draws it"
+    ),
     "kernel.secret_store.seal": (
         "a sealed secret, which no screen may ever draw; the row that names it announces"
     ),

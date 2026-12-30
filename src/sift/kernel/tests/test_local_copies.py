@@ -539,6 +539,7 @@ async def test_a_picture_out_of_an_archive_is_kept_where_the_passes_look(
 
     assert kept == settings.cache_dir / ContentStore.ARCHIVE_CACHE / "asset" / "001.jpg"
     assert await content_store.local_copy("asset") == kept
+    assert await content_store.with_a_local_copy(["asset", "another"]) == {"asset"}
 
 
 def test_no_copy_is_found_in_a_folder_of_parts_alone(tmp_path: Path) -> None:

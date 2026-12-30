@@ -93,6 +93,22 @@ class LocalCopies(StoreCore):
         found = await asyncio.to_thread(_the_first_copy_in, folders)
         return None if found is None else _handed_out(found)
 
+    async def with_a_local_copy(self, asset_ids: Sequence[str]) -> set[str]:
+        """Those of these assets a job reads from the cache (`local_copy`), handing none out."""
+        cache = self._settings.cache_dir
+
+        def held() -> set[str]:
+            return {
+                one
+                for one in asset_ids
+                if _the_first_copy_in(
+                    (cache / self.LOCAL_COPIES / one, cache / self.ARCHIVE_CACHE / one)
+                )
+                is not None
+            }
+
+        return await asyncio.to_thread(held)
+
     async def keep_local_copy(
         self, asset_id: str, scratch: Path, *, from_archive: bool = False
     ) -> Path | None:

@@ -6,7 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -37,6 +37,10 @@ log = get_logger(__name__)
 
 #: The urgency of the job running in this task, if any: what a settle it asks for inherits.
 ASKED_AT: ContextVar[int | None] = ContextVar("jobs_asked_at", default=None)
+
+
+#: The storage each asset is read from, by lane key: None for no library folder, left out if unknown.
+StoragesOf = Callable[[Sequence[str]], Awaitable[Mapping[str, str | None]]]
 
 
 class Arrival(NamedTuple):
@@ -109,6 +113,12 @@ class QueueCore:
         #: the kinds it held back and why (`queue_claim.HELD_*`), for the workers' minute.
         self.claim_stopped: str | None = None
         self.held_by: dict[str, str] = {}
+        #: How a row's storage is looked up as it is queued; None writes none.
+        self.storages_of: StoragesOf | None = None
+        #: The types seen to give way, whose rows wait for their file's storage; no other's do.
+        self.reads_its_file: set[str] = set()
+        #: Claims since the background last had one (`BACKGROUND_TURN`).
+        self._since_background = 0
         #: The types whose every run writes a history line, and their task (`record_runs_of`).
         self._runs_recorded: dict[str, tuple[str, str, str]] = {}
         #: Those of them whose run with nothing to say writes none.

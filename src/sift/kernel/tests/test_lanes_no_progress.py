@@ -295,7 +295,7 @@ async def test_an_uncapped_storage_given_up_is_refused_without_a_place_to_hold()
         released.set()
     await _until(lambda: not lanes.stuck())
     # No lane to give a place back to: only the clearing tells the work held for it.
-    await _until(lambda: rooms == [DISK.key])
+    await _until(lambda: set(rooms) == {DISK.key})
     stop_hearing()
 
 

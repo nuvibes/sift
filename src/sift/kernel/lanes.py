@@ -17,8 +17,9 @@ as long as the file is open. What the job count governs is the processor; what t
 wire. The two are different resources, and a NAS install needs them counted apart: one knob
 cannot be both.
 
-**A place let go goes to whoever has waited longest**, never back to the reader that let it go. A
-reader taking its place again for every block (a swap's whole-file digest) would otherwise take it
+**A place let go goes to a waiter**, never back to the reader that let it go: of one kind, the most
+urgent job's, the oldest of equals, and the oldest of all in every `ORDINARY_TURN`th place that
+would pass it, so no started job waits for ever. A reader taking its place again for every block (a swap's whole-file digest) would otherwise take it
 back each time before anybody it woke has run, and two of them would hold both places of a
 two-place share for the whole of their files.
 
@@ -48,7 +49,7 @@ import asyncio
 import contextlib
 import time
 from collections import deque
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator, Mapping
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
@@ -79,6 +80,18 @@ WAIT_WARN_SECONDS = 0.25
 #: Of the places handed on while a lower kind of reader also waits, which one in how many goes to
 #: the lower kinds. See the module docstring.
 ORDINARY_TURN = 4
+
+#: How long a claimed job that has not read yet counts for a place: past it, it does other work first.
+EXPECTED_SECONDS = 2.0
+
+#: Where reads hold a place for less than this, one job more than the places is claimed to wait for
+#: the next: a place would otherwise stand empty for a claim's length between two short reads. And
+#: how long that job waits before it gives way after all.
+SHORT_READ_SECONDS = 0.25
+AHEAD_SECONDS = 1.0
+
+#: How urgent a read no job makes is, against the priorities jobs run at: somebody asked for it.
+NO_JOB = 0
 
 #: The kinds of reader, lowest first.
 ORDINARY, FIRST, ASKED = 0, 1, 2
@@ -166,6 +179,14 @@ def storage_key_of_folder(folder: Path) -> str:
     return _storage_of_directory(str(folder)).key
 
 
+@dataclass(slots=True)
+class _Waiter:
+    """A reader waiting for a place, and the priority of the job it reads for."""
+
+    urgency: int
+    place: asyncio.Future[None]
+
+
 @dataclass
 class Lane:
     """One storage's places, and who is waiting for one."""
@@ -186,9 +207,15 @@ class Lane:
     urgent_wait: float = 0.0
     ordinary_wait: float = 0.0
     #: Who is waiting, oldest first, by kind (`ORDINARY`, `FIRST`, `ASKED`).
-    _waiters: tuple[deque[asyncio.Future[None]], ...] = field(
-        default_factory=lambda: (deque(), deque(), deque())
-    )
+    _waiters: tuple[list[_Waiter], ...] = field(default_factory=lambda: ([], [], []))
+    #: How many places went past an older waiter, by kind.
+    _passed: list[int] = field(default_factory=lambda: [0, 0, 0])
+    #: The jobs claimed to read here that have not yet (`expect`).
+    _expected: dict[str, asyncio.TimerHandle] = field(default_factory=dict)
+    #: How long a read holds a place here, in seconds, the latest weighing most.
+    held_for: float = AHEAD_SECONDS
+    #: Whether queued jobs may wait for this storage: then every place freed is said (`on_room`).
+    rows_wait: bool = False
     #: The reads holding a place for a whole file start to end (`whole_file`), and who waits to.
     whole: int = 0
     _whole_waiters: deque[asyncio.Future[None]] = field(default_factory=deque)
@@ -244,8 +271,7 @@ class Lane:
             return
         log.info("lanes.given_way", storage=self.storage.key, places=self.limit)
         self.hand_on()
-        if not self.full:
-            _say_room(self.storage.key)
+        self.say_places()
 
     @property
     def capped(self) -> bool:
@@ -270,16 +296,27 @@ class Lane:
             waiter.set_result(None)
 
     def _next(self) -> asyncio.Future[None] | None:
-        """The oldest waiter of the highest kind waiting, except every `ORDINARY_TURN`th place
-        handed on while a lower kind also waits, which goes to the lower kinds by the same rule."""
+        """The first waiter (`_first_of`) of the highest kind waiting, except every
+        `ORDINARY_TURN`th place handed on while a lower kind also waits, which goes to the lower
+        kinds by the same rule."""
         ranks = [rank for rank in (ASKED, FIRST, ORDINARY) if self._waiters[rank]]
         for at, rank in enumerate(ranks):
             if at + 1 < len(ranks):
                 self._contested[rank] += 1
                 if self._contested[rank] % ORDINARY_TURN == 0:
                     continue
-            return self._waiters[rank].popleft()
+            return self._first_of(rank)
         return None
+
+    def _first_of(self, rank: int) -> asyncio.Future[None]:
+        """The most urgent waiter of a kind, or the oldest in its turn (`ORDINARY_TURN`)."""
+        waiters = self._waiters[rank]
+        first = min(range(len(waiters)), key=lambda at: waiters[at].urgency)
+        if first:
+            self._passed[rank] += 1
+            if self._passed[rank] % ORDINARY_TURN == 0:
+                first = 0
+        return waiters.pop(first).place
 
     async def take(self, rank: int) -> float | None:
         """Take a place, queueing for one when none is free. How long it waited, or None when it
@@ -291,7 +328,8 @@ class Lane:
         loop = asyncio.get_running_loop()
         waiter: asyncio.Future[None] = loop.create_future()
         queue = self._waiters[rank]
-        queue.append(waiter)
+        waiting = _Waiter(_URGENCY.get(), waiter)
+        queue.append(waiting)
         if self._report is None:
             self._report = loop.call_later(REPORT_SECONDS, self._say_state)
         self.waiting += 1
@@ -305,11 +343,24 @@ class Lane:
                 self.hand_on()
             else:
                 with contextlib.suppress(ValueError):
-                    queue.remove(waiter)
+                    queue.remove(waiting)
             raise
         finally:
             self.waiting -= 1
         return time.monotonic() - began
+
+    async def take_ahead(self, rank: int, job_id: str) -> float | None:
+        """`take` for a job's first read with no place free: the one claimed ahead waits a moment
+        for the next, and any other gives way (`GaveWay`) for its worker to claim something else."""
+        if job_id in self._expected and self.held_for < SHORT_READ_SECONDS and not self.waiting:
+            try:
+                async with asyncio.timeout(AHEAD_SECONDS):
+                    return await self.take(rank)
+            except TimeoutError:
+                # A long read is under way: none is claimed ahead until they are short again.
+                self.held_for = AHEAD_SECONDS
+        log.info("lanes.job_gave_way", storage=self.storage.key, active=self.active)
+        raise GaveWay(self.storage.key)
 
     @property
     def full(self) -> bool:
@@ -317,12 +368,43 @@ class Lane:
         already waiting for one."""
         return self.capped and (self.active >= self.places or self.waiting > 0)
 
+    @property
+    def spoken_for(self) -> bool:
+        """Whether another job claimed to read here would find no place, counting the jobs claimed
+        already, and one ahead where the reads are short."""
+        if not self.capped:
+            return False
+        ahead = 1 if self.held_for < SHORT_READ_SECONDS else 0
+        return self.active + self.waiting + len(self._expected) >= self.places + ahead
+
+    def note_held(self, seconds: float) -> None:
+        """A read gave its place back after `seconds`."""
+        self.held_for += (seconds - self.held_for) / 4
+
+    def expect(self, job_id: str) -> None:
+        """A job was claimed to read here. The claim counts its place taken, and nobody else does."""
+        loop = asyncio.get_running_loop()
+        self._expected[job_id] = loop.call_later(EXPECTED_SECONDS, self.arrived, job_id)
+
+    def arrived(self, job_id: str) -> None:
+        """The job has read here, ended, or run out of time: its place counts for itself."""
+        self._expected.pop(job_id).cancel()
+        if self.rows_wait and not self.spoken_for:
+            _say_room(self.storage.key)
+
     def give_back(self) -> None:
         was_full = self.full
         self._vacate()
         self.hand_on()
-        if was_full and not self.full:
+        if (was_full or self.rows_wait) and not self.full:
             _say_room(self.storage.key)
+
+    def say_places(self) -> None:
+        """Say room once for each place free now, after several came free together."""
+        if not self.full:
+            free = self.places - self.active if self.capped else MAX_READS_AT_ONCE
+            for _ in range(free):
+                _say_room(self.storage.key)
 
     def _occupy(self) -> None:
         if self.active == 0:
@@ -496,8 +578,7 @@ class StorageLanes:
             lane.limit = self._limit(lane.storage)
             lane.hand_on()
             lane.hand_on_whole()
-            if not lane.full:
-                _say_room(lane.storage.key)
+            lane.say_places()
         return True
 
     def _limit(self, storage: Storage) -> int:
@@ -548,24 +629,27 @@ class StorageLanes:
         if not lane.capped:
             if turn is not None:
                 turn[0] = False
+                self.arrived(str(turn[2]))
             yield
             return
         rank = _RANK.get()
+        asked = time.perf_counter()
         if (
             turn is not None
             and turn[0]
             and turn[1] is asyncio.current_task()
             and not lane._free_for(rank)
         ):
-            log.info("lanes.job_gave_way", storage=lane.storage.key, active=lane.active)
-            raise GaveWay(lane.storage.key)
+            waited = await lane.take_ahead(rank, str(turn[2]))
+        else:
+            waited = await lane.take(rank)
+        taken = time.perf_counter()
         if turn is not None:
             turn[0] = False
-        asked = time.perf_counter()
-        waited = await lane.take(rank)
+            self.arrived(str(turn[2]))
         urgent = rank > ORDINARY
         if waited is not None:
-            note_storage_wait(asked, time.perf_counter())
+            note_storage_wait(asked, taken)
             if urgent:
                 lane.urgent_wait += waited
             else:
@@ -585,6 +669,7 @@ class StorageLanes:
             yield
         finally:
             _HOLDING.reset(held)
+            lane.note_held(time.perf_counter() - taken)
             lane.give_back()
 
     def note_read(self, path: Path, nbytes: int) -> None:
@@ -604,8 +689,27 @@ class StorageLanes:
             lane.viewers -= 1
 
     def full(self) -> set[str]:
-        """The storages whose lane has no place for an ordinary reader arriving now."""
-        return {key for key, lane in self._lanes.items() if lane.full}
+        """The storages whose lane has no place for the first read of a job claimed now."""
+        return {key for key, lane in self._lanes.items() if lane.spoken_for}
+
+    def expect(self, storage: str, job_id: str) -> None:
+        """A job was claimed to read from `storage` (`Lane.expect`)."""
+        lane = self._lanes.get(storage)
+        if lane is not None and lane.capped:
+            lane.expect(job_id)
+
+    def arrived(self, job_id: str) -> None:
+        """The job is expected nowhere any more."""
+        for lane in self._lanes.values():
+            if job_id in lane._expected:
+                lane.arrived(job_id)
+
+    def rows_wait(self, storages: Collection[str], *, nowhere_else: bool) -> None:
+        for key, lane in self._lanes.items():
+            if key in storages:
+                lane.rows_wait = True
+            elif nowhere_else:
+                lane.rows_wait = False
 
     def readings(self) -> dict[str, dict[str, object]]:
         """Every lane's figures, for /health and the Performance screen."""
@@ -625,6 +729,9 @@ _LANES: StorageLanes | None = None
 #: `ahead_of_passes()`, read by `reading()`; a context variable so it follows a job through every
 #: helper it calls.
 _RANK: ContextVar[int] = ContextVar("lanes_rank", default=ORDINARY)
+
+#: The priority of the job the reads under way in this task are for. Set by `may_give_way`.
+_URGENCY: ContextVar[int] = ContextVar("lanes_urgency", default=NO_JOB)
 
 #: The capped storages this task holds a place in right now, by key: what a gate asks of a read.
 _HOLDING: ContextVar[frozenset[str]] = ContextVar("lanes_holding", default=frozenset())
@@ -647,22 +754,28 @@ class GaveWay(BaseException):
 #: so nothing it read is thrown away and no task it started is left running on.
 _MAY_GIVE_WAY: ContextVar[list[object] | None] = ContextVar("lanes_may_give_way", default=None)
 
-#: Who is told when a full lane has a place again, by storage key (`on_room`).
+#: Who is told when a lane has a place for a queued job, by storage key (`on_room`).
 _ON_ROOM: list[Callable[[str], None]] = []
 
 
 @contextlib.contextmanager
-def may_give_way() -> Iterator[None]:
-    """Around a job's run: its first read gives way where its storage's lane is full (`GaveWay`)."""
-    token = _MAY_GIVE_WAY.set([True, asyncio.current_task()])
+def may_give_way(job_id: str = "", urgency: int = NO_JOB) -> Iterator[None]:
+    """Around a job's run: its first read gives way where its storage's lane is full (`GaveWay`),
+    and each later one waits there by the job's priority, `urgency`."""
+    token = _MAY_GIVE_WAY.set([True, asyncio.current_task(), job_id])
+    urgent = _URGENCY.set(urgency)
     try:
         yield
     finally:
+        _URGENCY.reset(urgent)
         _MAY_GIVE_WAY.reset(token)
+        if _LANES is not None:
+            _LANES.arrived(job_id)
 
 
 def on_room(listener: Callable[[str], None]) -> Callable[[], None]:
-    """Tell `listener` each time a full lane has a place again; hands back how to stop."""
+    """Tell `listener` when a full lane has a place again, and of each place freed while queued jobs
+    wait for that storage (`rows_wait`). Hands back how to stop."""
     _ON_ROOM.append(listener)
     return lambda: _ON_ROOM.remove(listener) if listener in _ON_ROOM else None
 
@@ -675,11 +788,37 @@ def _say_room(storage: str) -> None:
             log.exception("lanes.room_listener_failed", storage=storage)
 
 
+def _say_answers_again(storage: str, lane: Lane | None) -> None:
+    """Say room for every place work held back by a storage that stopped answering can have."""
+    log.info("lanes.storage_answers_again", storage=storage)
+    if lane is not None:
+        lane.say_places()
+        return
+    for _ in range(MAX_READS_AT_ONCE):
+        _say_room(storage)
+
+
 def full_storages() -> set[str]:
     """The storages whose lane is full now, or that stopped answering (`StoppedAnswering`): work
-    that gave way on one waits until it has a place or answers again."""
+    that reads one waits until it has a place or answers again. One that never said what it is
+    (`_asked_key`) is named by its drive or share too, as work queued before it stopped names it."""
     lanes = _LANES
-    return set(_STUCK) | (set() if lanes is None else lanes.full())
+    asked = {key.removeprefix(_ASKED) for key in _STUCK}
+    return asked | set(_STUCK) | (set() if lanes is None else lanes.full())
+
+
+def expect(storage: str, job_id: str) -> None:
+    """A job was claimed to read from `storage`: its place there counts as taken (`full_storages`)
+    until it reads, so one free place is claimed for once."""
+    if _LANES is not None:
+        _LANES.expect(storage, job_id)
+
+
+def rows_wait(storages: Collection[str], *, nowhere_else: bool = False) -> None:
+    """Queued jobs may wait for these storages and, with `nowhere_else`, for no other."""
+    lanes = _LANES
+    if lanes is not None:
+        lanes.rows_wait(storages, nowhere_else=nowhere_else)
 
 
 #: How many files one reader keeps open on a local disk nobody has measured: enough to keep an
@@ -835,10 +974,14 @@ class _Reading:
 _OUT: ContextVar[_Reading | None] = ContextVar("lanes_out", default=None)
 
 
+#: What `_asked_key` puts before a name read from a path's text.
+_ASKED = "asked:"
+
+
 def _asked_key(folder: Path) -> str:
     """A name for a folder's storage before the system has said which: its drive or share, read
     from the path's text."""
-    return f"asked:{folder.anchor or folder}"
+    return f"{_ASKED}{folder.anchor or folder}"
 
 
 async def _know_storage(path: Path) -> None:
@@ -862,8 +1005,7 @@ async def _know_storage(path: Path) -> None:
 
     def returned(_done: asyncio.Future[None]) -> None:
         del _STUCK[key]
-        log.info("lanes.storage_answers_again", storage=key)
-        _say_room(key)
+        _say_answers_again(key, None)
 
     asking.add_done_callback(returned)
     raise StoppedAnswering(path, key)
@@ -990,8 +1132,7 @@ def _left_out(path: Path, running: asyncio.Future[Any], *, stuck: bool) -> None:
             _STUCK[key] -= 1
             if not _STUCK[key]:
                 del _STUCK[key]
-                log.info("lanes.storage_answers_again", storage=key)
-                _say_room(key)
+                _say_answers_again(key, lane)
 
     running.add_done_callback(returned)
 

@@ -139,8 +139,8 @@ class Minute:
         self._kinds: dict[str, _Kind] = {}
         self._idle: dict[str, float] = {}
         self._busy = 0.0
-        #: The kinds with rows waiting at the last read of the tallies, and when it was.
-        self._queued: set[str] = set()
+        #: The rows of each kind waiting at the last read of the tallies, and when it was.
+        self._queued: dict[str, int] = {}
         self._read_at: float | None = None
         #: A line is being read for; a worker idling meanwhile leaves it to that one.
         self._saying = False
@@ -177,14 +177,17 @@ class Minute:
             kind.stages[stage] = kind.stages.get(stage, 0) + int(ms)
 
     def why(self, reason: str, queue: Claimed, due: float | None) -> str:
-        """Why a worker that claimed nothing sat idle: what the claim said held it back, among
-        the kinds the last minute's tallies had waiting; else work put off to a later moment;
-        else the queue empty."""
+        """Why a worker that claimed nothing sat idle: what the claim said held back the most
+        waiting rows, by the last minute's tallies; else work put off to a later moment; else the
+        queue empty."""
         if reason != NOTHING:
             return reason
         if queue.claim_stopped is not None:
             return queue.claim_stopped
-        held = [why for kind, why in queue.held_by.items() if kind in self._queued]
+        held: Counter[str] = Counter()
+        for kind, why in queue.held_by.items():
+            if kind in self._queued:
+                held[why] += self._queued[kind]
         if held:
             return f"held_{Counter(held).most_common(1)[0][0]}"
         if due is not None:
@@ -209,7 +212,9 @@ class Minute:
             tallies = await queue.counts_by_type()
         except Exception:
             return {}
-        self._queued = {kind for kind, states in tallies.items() if states.get("queued")}
+        self._queued = {
+            kind: states["queued"] for kind, states in tallies.items() if states.get("queued")
+        }
         return {
             kind: {
                 "queued": states.get("queued", 0),

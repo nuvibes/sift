@@ -10,7 +10,6 @@ import asyncio
 import time
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -227,24 +226,16 @@ async def by_name(asset_ids: Sequence[str]) -> dict[str, str]:
     return {one: keys[one[0]] for one in asset_ids if one[0] in keys}
 
 
-async def _gave_way(job_queue: JobQueue) -> int:
-    rows = await job_queue._db.fetch_all(
-        "SELECT COUNT(*) AS n FROM jobs WHERE storage IS NOT NULL"  # nosemgrep: sift-no-string-built-sql
-    )
-    return int(rows[0]["n"])
-
-
 @pytest.mark.integration
 async def test_one_family_over_a_share_and_a_drive_finishes_the_drive_s_files_meanwhile(
     job_queue: JobQueue, two_storages: StorageLanes
 ) -> None:
-    """A whole-library pass over both, the share's lane held full by somebody viewing: only the
-    share's siblings are marked when one gives way, so every file on the drive is read while
-    every file on the share waits."""
+    """A whole-library pass over both, the share's lane held full by somebody viewing: every file
+    on the drive is read while every file on the share waits."""
     reads: list[str] = []
     files = [n % 3 == 0 for n in range(60)]
     top, slow, fast = await _family(job_queue, files, reads)
-    # On the drive, but where it is is not known: it stays unmarked and is read.
+    # On the drive, but where it is is not known: it is claimed and read.
     await job_queue.enqueue("probe", {"asset_id": "U1", "slow": False}, parent_id=top)
     fast.append("U1")
     viewing = two_storages.reading(Path("/nas/slow/viewed"))
@@ -268,68 +259,6 @@ async def test_one_family_over_a_share_and_a_drive_finishes_the_drive_s_files_me
         await pool.stop()
 
 
-@pytest.mark.integration
-async def test_a_long_line_of_one_share_s_files_gives_way_a_stretch_at_a_time(
-    job_queue: JobQueue, two_storages: StorageLanes, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Six hundred of the share's files at the head of the line, a stretch of 100 read per
-    give-way, four workers, the lane full throughout: a handful of give-ways, never one a file,
-    and the drive's files behind them all run."""
-    monkeypatch.setattr(
-        JobQueue, "waiting_siblings", _looked(JobQueue.waiting_siblings, 100), raising=True
-    )
-    reads: list[str] = []
-    _, slow, fast = await _family(job_queue, [True] * 600 + [False] * 20, reads)
-    gave: list[str] = []
-    give_way = job_queue.give_way
-
-    async def counted(
-        job_id: str, worker_id: str, storage: str, *, said: str | None = None
-    ) -> bool:
-        gave.append(job_id)
-        return await give_way(job_id, worker_id, storage, said=said)
-
-    job_queue.give_way = counted  # type: ignore[method-assign]
-    viewing = two_storages.reading(Path("/nas/slow/viewed"))
-    await viewing.__aenter__()
-    pool = WorkerPool(
-        job_queue, concurrency=4, poll_interval=60.0, watchdog=False, storages_of=by_name
-    )
-    await pool.start()
-    try:
-        began = time.monotonic()
-        while not set(fast) <= set(reads):
-            assert time.monotonic() - began < EVENTUALLY_SECONDS, f"{len(gave)} give-ways"
-            await asyncio.sleep(0.01)
-    finally:
-        await viewing.__aexit__(None, None, None)
-        await pool.stop()
-    # Workers that claim the head together each give way once per stretch: at most one each.
-    assert len(gave) <= 4 * (600 // 100 + 1), f"{len(gave)} give-ways for 600 files"
-    assert await _gave_way(job_queue) == len(slow)
-
-
-def _looked(real: Any, limit: int) -> Any:
-    async def looked(self: JobQueue, parent_id: str, job_type: str, **_: object) -> Any:
-        return await real(self, parent_id, job_type, limit=limit)
-
-    return looked
-
-
-async def test_a_sibling_whose_storage_is_not_known_stays_unmarked(job_queue: JobQueue) -> None:
-    reads: list[str] = []
-    top, _, _ = await _family(job_queue, [True, False, True], reads)
-    await job_queue.enqueue("probe", {"asset_id": "U1", "slow": True}, parent_id=top)
-    await job_queue.enqueue("probe", {"slow": True}, parent_id=top)
-    waiting = await job_queue.waiting_siblings(top, "probe")
-    assert len(waiting) == 5 and waiting[-1][1] is None
-    found = await by_name([asset for _, asset in waiting if asset])
-    same = [job_id for job_id, asset in waiting if asset and found.get(asset) == NAS.key]
-    assert await job_queue.mark_storage(same, NAS.key) == 2
-    assert await job_queue.mark_storage(same, NAS.key) == 0, "a marked row is not marked again"
-    assert len(await job_queue.waiting_siblings(top, "probe")) == 3
-
-
 async def test_the_claim_stays_a_few_seeks_with_rows_given_way(job_queue: JobQueue) -> None:
     """The rows that gave way are read through their own index, never the table."""
     asked = claim_parameters(WORKER, 0, [], (True, "[]"), None, full=[NAS.key])
@@ -341,10 +270,11 @@ async def test_the_claim_stays_a_few_seeks_with_rows_given_way(job_queue: JobQue
     assert not any(one.strip() in {"SCAN jobs", "SCAN gave"} for one in details), details
 
 
-async def test_version_23_adds_the_storage_to_a_library_and_runs_twice_unchanged(
+async def test_versions_23_and_24_add_the_storage_to_a_library_and_run_twice_unchanged(
     tmp_path: Path,
 ) -> None:
-    """A library at version 22: the column and the indexes come, and a second run changes nothing."""
+    """A library at version 22: the column and the indexes come, a second run changes nothing, and
+    version 24 drops the index nothing reads and leaves the rows put off to later out of the other."""
     from sift.kernel.db import Database
 
     database = Database(tmp_path / "jobs.sqlite3")
@@ -365,6 +295,10 @@ async def test_version_23_adds_the_storage_to_a_library_and_runs_twice_unchanged
         for _ in range(2):
             async with database.write() as connection:
                 await schema._to_version_23(connection)
+        before = {row["name"] for row in await database.fetch_all("SELECT name FROM sqlite_master")}
+        for _ in range(2):
+            async with database.write() as connection:
+                await schema._to_version_24(connection)
         columns = {row["name"] for row in await database.fetch_all("PRAGMA table_info(jobs)")}
         indexes = {
             row["name"]: row["sql"]
@@ -375,7 +309,8 @@ async def test_version_23_adds_the_storage_to_a_library_and_runs_twice_unchanged
         await database.close()
     assert "storage" in columns and kept == [("a", None)]
     assert "storage IS NULL" in indexes["ix_jobs_claim_heads"]
-    assert "ix_jobs_given_way" in indexes and "ix_jobs_siblings_waiting" in indexes
+    assert "ix_jobs_siblings_waiting" in before and "ix_jobs_siblings_waiting" not in indexes
+    assert "run_after IS NULL" in indexes["ix_jobs_given_way"]
 
 
 def test_a_job_gives_way_only_from_its_own_task_before_its_first_read() -> None:
@@ -444,70 +379,22 @@ def test_a_job_gives_way_only_from_its_own_task_before_its_first_read() -> None:
     assert said == [f"gave way on {NAS.key}", "child read", "first read", "second read"]
 
 
-async def test_siblings_that_name_no_file_are_not_looked_up(job_queue: JobQueue) -> None:
-    from sift.kernel.jobs.giving_way import mark_siblings
-
-    noop_handler("probe")
-    top = await job_queue.enqueue("probe", {"top": True})
-    first = await job_queue.enqueue("probe", {"n": 1}, parent_id=top)
-    await job_queue.enqueue("probe", {"n": 2}, parent_id=top)
-    job = await job_queue.get(first)
-    assert job is not None
-
-    async def never(assets: Sequence[str]) -> dict[str, str]:
-        raise AssertionError(f"looked up {assets}")
-
-    await mark_siblings(job_queue, never, job, NAS.key)
-    assert len(await job_queue.waiting_siblings(top, "probe")) == 2, "none marked"
-
-
-async def test_a_lookup_that_fails_leaves_the_siblings_unmarked_and_the_settle_whole(
-    job_queue: JobQueue,
-) -> None:
-    from sift.kernel.jobs.giving_way import mark_siblings
-
-    noop_handler("probe")
-    top = await job_queue.enqueue("probe", {"top": True})
-    first = await job_queue.enqueue("probe", {"asset_id": "A1"}, parent_id=top)
-    await job_queue.enqueue("probe", {"asset_id": "A2"}, parent_id=top)
-    job = await job_queue.get(first)
-    assert job is not None
-
-    async def unreadable(assets: Sequence[str]) -> dict[str, str]:
-        raise OSError("the library could not be read")
-
-    await mark_siblings(job_queue, unreadable, job, NAS.key)
-    assert len(await job_queue.waiting_siblings(top, "probe")) == 2, "none marked"
-
-
 @pytest.mark.parametrize(
     "error",
     [GaveWay(NAS.key), StoppedAnswering(Path("/nas/slow/1"), NAS.key)],
     ids=["a full lane", "a storage that stopped answering"],
 )
-async def test_a_give_way_the_fence_refuses_is_lost_and_marks_no_sibling(
+async def test_a_give_way_the_fence_refuses_is_lost_and_writes_nothing(
     job_queue: JobQueue, error: Exception
 ) -> None:
-    """The job stopped being this worker's while it gave way: the row stays as its holder left
-    it and no sibling is marked for a storage this worker never settled."""
+    """The job stopped being this worker's while it gave way: the row stays as its holder left it."""
     noop_handler("probe")
-    top = await job_queue.enqueue("probe", {"top": True})
-    first = await job_queue.enqueue("probe", {"asset_id": "S00001"}, parent_id=top)
-    await job_queue.enqueue("probe", {"asset_id": "S00002"}, parent_id=top)
+    first = await job_queue.enqueue("probe", {"asset_id": "S00001"})
     claimed = await job_queue.claim(WORKER)
-    while claimed is not None and claimed.id != first:
-        claimed = await job_queue.claim(WORKER)
     assert claimed is not None
 
-    looked_up: list[str] = []
-
-    async def noted(assets: Sequence[str]) -> dict[str, str]:
-        looked_up.extend(assets)
-        return await by_name(assets)
-
-    pool = WorkerPool(job_queue, concurrency=1, storages_of=noted)
+    pool = WorkerPool(job_queue, concurrency=1)
     assert await pool._record(claimed, "someone-else", error) == "lost"
-    assert looked_up == []
     row = await job_queue.get(first)
     assert row is not None and row.state is JobState.RUNNING, "still the holder's"
-    assert len(await job_queue.waiting_siblings(top, "probe")) == 1, "the sibling unmarked"
+    assert job_queue.reads_its_file == set()

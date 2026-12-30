@@ -10,11 +10,15 @@ from typing import TypedDict
 from sift.kernel.db import Connection, Row, in_clause
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_rows import Job, _fetch, _to_job
-from sift.kernel.jobs.queue_settle import PAUSE_CHUNK, PAUSED_FOR_BENCHMARK
+from sift.kernel.jobs.queue_settle import BACKGROUND_TURN, PAUSE_CHUNK, PAUSED_FOR_BENCHMARK
 from sift.kernel.jobs.queue_switchboard import SwitchboardReads
 from sift.kernel.jobs.switchboard import QuietHold
-from sift.kernel.jobs.tuning import JUST_CHANGED_PRIORITY, WAITED_ON_PRIORITY
-from sift.kernel.lanes import full_storages
+from sift.kernel.jobs.tuning import (
+    BACKGROUND_PRIORITY,
+    JUST_CHANGED_PRIORITY,
+    WAITED_ON_PRIORITY,
+)
+from sift.kernel.lanes import expect, full_storages, rows_wait
 from sift.kernel.log import get_logger
 
 log = get_logger("sift.kernel.jobs.queue")
@@ -35,24 +39,26 @@ SELECT EXISTS (SELECT 1 FROM jobs
 # Then the read (the scan family: a file's first step) up to its cap, so files keep arriving, and
 # every other worker on the oldest work: no kind waits while another runs. Held products are read
 # row by row.
-# A row that gave way on its storage (`storage`, `lanes.GaveWay`) is outside the heads: while that
-# storage's lane is full (`:full`) its rows are passed over without being read, and once it has a
-# place they are sought per storage, kind and timing (`ix_jobs_given_way`), in the same order as the
-# rest. The storages are found by a seek each (`gave_way`), never a read of their rows.
+# A row whose file's storage is known (`storage`) is outside the heads: while that storage's lane is
+# full (`:full`) the rows of the types that read their file (`:reads`) are passed over without being
+# read, and the rest are sought per storage, kind and timing (`ix_jobs_given_way`), in the same order
+# as the heads. The storages are found by a seek each (`stored`), never a read of their rows.
+# On the background's turn (`:turn`, `BACKGROUND_TURN`) each kind's first row at the background's
+# urgency is sought as well, and goes after everything a person waits on and before the rest.
 # A walk somebody pressed goes before older pressed work and a scan of what just changed (`:urgent`),
 # while no pressed walk runs: one row that brings a folder in never waits out thousands of per-file
 # rows. At its type's cap it runs beside a walk nobody pressed (`:pressed`), unless that one walks
 # its root.
 # The pass over every folder names no root, only `scan_only`: it hands the walks out.
 _CLAIM = """
-WITH RECURSIVE gave_way(storage) AS (
+WITH RECURSIVE stored(storage) AS (
      SELECT MIN(storage) FROM jobs INDEXED BY ix_jobs_given_way
-      WHERE state = 'queued' AND storage IS NOT NULL
+      WHERE state = 'queued' AND storage IS NOT NULL AND run_after IS NULL
      UNION ALL
      SELECT (SELECT MIN(later.storage) FROM jobs AS later INDEXED BY ix_jobs_given_way
               WHERE later.state = 'queued' AND later.storage IS NOT NULL
-                AND later.storage > gave_way.storage)
-       FROM gave_way WHERE gave_way.storage IS NOT NULL
+                AND later.run_after IS NULL AND later.storage > stored.storage)
+       FROM stored WHERE stored.storage IS NOT NULL
 )
 UPDATE jobs
    SET state = 'running',
@@ -71,6 +77,7 @@ UPDATE jobs
                        WHERE head.state = 'queued' AND head.run_after IS NULL
                          AND head.storage IS NULL
                          AND head.type = kind.type AND head.timing IS kind.timing
+                         AND head.priority >= band.least
                          AND (:products IS NULL
                               OR NOT EXISTS (SELECT 1 FROM json_each(head.payload, '$.products'))
                               OR EXISTS (SELECT 1 FROM json_each(head.payload, '$.products') AS made
@@ -82,7 +89,8 @@ UPDATE jobs
                              (SELECT NULL AS value UNION ALL SELECT 'now' UNION ALL SELECT 'quiet')
                              AS timing
                        WHERE tally.state = 'queued' AND tally.n > 0
-                         AND tally.type NOT IN (SELECT value FROM json_each(:capped))) AS kind
+                         AND tally.type NOT IN (SELECT value FROM json_each(:capped))) AS kind,
+                     (SELECT 0 AS least UNION ALL SELECT :background WHERE :turn) AS band
                WHERE :open OR NOT (kind.timing IS 'quiet'
                                    OR (kind.timing IS NULL
                                        AND kind.type IN (SELECT value FROM json_each(:quiet))))
@@ -90,6 +98,7 @@ UPDATE jobs
               SELECT (SELECT gave.id FROM jobs AS gave INDEXED BY ix_jobs_given_way
                        WHERE gave.state = 'queued' AND gave.storage = lane.storage
                          AND gave.type = kind.type AND gave.timing IS kind.timing
+                         AND gave.priority >= band.least
                          AND gave.run_after IS NULL
                          AND (:products IS NULL
                               OR NOT EXISTS (SELECT 1 FROM json_each(gave.payload, '$.products'))
@@ -97,22 +106,25 @@ UPDATE jobs
                                           WHERE made.value NOT IN (SELECT value FROM json_each(:products))))
                        ORDER BY gave.priority, gave.id
                        LIMIT 1)
-                FROM gave_way AS lane,
+                FROM stored AS lane,
                      (SELECT tally.type AS type, timing.value AS timing
                         FROM job_tallies AS tally,
                              (SELECT NULL AS value UNION ALL SELECT 'now' UNION ALL SELECT 'quiet')
                              AS timing
                        WHERE tally.state = 'queued' AND tally.n > 0
-                         AND tally.type NOT IN (SELECT value FROM json_each(:capped))) AS kind
+                         AND tally.type NOT IN (SELECT value FROM json_each(:capped))) AS kind,
+                     (SELECT 0 AS least UNION ALL SELECT :background WHERE :turn) AS band
                WHERE lane.storage IS NOT NULL
-                 AND lane.storage NOT IN (SELECT value FROM json_each(:full))
+                 AND (lane.storage NOT IN (SELECT value FROM json_each(:full))
+                      OR kind.type NOT IN (SELECT value FROM json_each(:reads)))
                  AND (:open OR NOT (kind.timing IS 'quiet'
                                     OR (kind.timing IS NULL
                                         AND kind.type IN (SELECT value FROM json_each(:quiet)))))
               UNION ALL
               SELECT due.id FROM jobs AS due INDEXED BY ix_jobs_queued_later
                WHERE due.state = 'queued' AND due.run_after IS NOT NULL AND due.run_after <= :now
-                 AND (due.storage IS NULL OR due.storage NOT IN (SELECT value FROM json_each(:full)))
+                 AND (due.storage IS NULL OR due.storage NOT IN (SELECT value FROM json_each(:full))
+                      OR due.type NOT IN (SELECT value FROM json_each(:reads)))
                  AND due.type NOT IN (SELECT value FROM json_each(:capped))
                  AND (:open OR NOT (COALESCE(due.timing, '') = 'quiet'
                                     OR (due.timing IS NULL
@@ -158,7 +170,10 @@ UPDATE jobs
                        AND (json_type(payload, '$.root_id') = 'text'
                             OR json_type(payload, '$.scan_only') IS NOT NULL)
                        AND json_type(payload, '$.asset_id') IS NULL
-                      THEN MIN(priority, :urgent) - 0.5 ELSE priority END,
+                      THEN MIN(priority, :urgent) - 0.5
+                      WHEN :turn AND priority >= :background
+                      THEN :waited_on + priority / 10000.0
+                      ELSE priority END,
                  run_after IS NULL, run_after,
                  type NOT IN (SELECT value FROM json_each(:reading)), id
         LIMIT 1
@@ -192,11 +207,14 @@ def claim_parameters(
     full: Collection[str] = (),
     pressed: Collection[str] = (),
     walk_pressed: bool = False,
+    reads: Collection[str] = (),
+    turn: bool = False,
 ) -> dict[str, object]:
     """`_CLAIM`'s parameters: the types at their cap, quiet hours (open, types), the held products,
     the walks at their cap whose one place beside it is free (`_ASKED_RUNNING`), the storages whose
-    lane is full (`lanes.full_storages`), the walks at their cap a pressed one may run beside, and
-    whether a pressed walk runs already, so the next waits its turn."""
+    lane is full (`lanes.full_storages`), the walks at their cap a pressed one may run beside,
+    whether a pressed walk runs already, so the next waits its turn, the types that read their file
+    and so wait for its storage, and whether the background has its turn (`BACKGROUND_TURN`)."""
     reading = reading_types()
     return {
         "reading": json.dumps(reading),
@@ -211,7 +229,21 @@ def claim_parameters(
         "pressed": json.dumps(sorted(pressed)),
         "walking": json.dumps([] if walk_pressed else reading),
         "urgent": JUST_CHANGED_PRIORITY,
+        "reads": json.dumps(sorted(reads)),
+        "turn": turn,
+        "background": BACKGROUND_PRIORITY,
+        "waited_on": WAITED_ON_PRIORITY,
     }
+
+
+# The kinds with rows waiting for a full storage, each with that storage: a seek for each pair.
+_BEHIND_A_LANE = """
+SELECT kind.value AS type, lane.value AS storage
+  FROM json_each(:reads) AS kind, json_each(:full) AS lane
+ WHERE EXISTS (SELECT 1 FROM jobs AS held INDEXED BY ix_jobs_given_way
+                WHERE held.state = 'queued' AND held.storage = lane.value
+                  AND held.type = kind.value AND held.run_after IS NULL)
+"""
 
 
 # A walk somebody or the watcher asked for (some named files, or one folder) runs beside a whole
@@ -343,9 +375,10 @@ def _claimed(rows: Sequence[Row], worker_id: str) -> Job | None:
 #: Why a claim took nothing at all: the library takes no writes, or a job with the queue to
 #: itself runs or waits.
 STOPPED_WRITING, STOPPED_EXCLUSIVE = "writing_stopped", "exclusive"
-#: Why a claim passed a kind over: at its cap, paused (a cap of zero), its readiness not met, or
-#: its quiet hours closed.
+#: Why a claim passed a kind over: at its cap, paused (a cap of zero), its readiness not met, its
+#: quiet hours closed, or its files on a storage with every place taken.
 HELD_CAP, HELD_PAUSED, HELD_NOT_READY, HELD_QUIET = "cap", "paused", "not_ready", "quiet_hours"
+HELD_LANE = "lane_full"
 
 
 def _held_by(
@@ -420,7 +453,8 @@ class Claiming(SwitchboardReads):
             caps = _capped(limits)
             full = await self._at_capacity(connection, caps)
             at_capacity = full | held_back
-            self.held_by = _held_by(caps, full, held_back, quiet)
+            lanes_full = {kind: why for kind, why in self.held_by.items() if why == HELD_LANE}
+            self.held_by = lanes_full | _held_by(caps, full, held_back, quiet)
 
             # A JOB THAT HAS THE QUEUE TO ITSELF IS ALONE ON THE MACHINE (the device's benchmark
             # must measure the machine, not other work): while one runs nothing else is claimed, and
@@ -446,11 +480,50 @@ class Claiming(SwitchboardReads):
                 return await _claim_only(connection, worker_id, now, wanted, hold)
             beside = await self._beside_the_cap(connection, at_capacity - held_back, limits)
             asked = claim_parameters(
-                worker_id, now, at_capacity, hold, products, full=full_storages(), **beside
+                worker_id,
+                now,
+                at_capacity,
+                hold,
+                products,
+                full=full_storages(),
+                reads=self.reads_its_file,
+                turn=self._since_background >= BACKGROUND_TURN - 1,
+                **beside,
             )
-            rows = list(await connection.execute_fetchall(_CLAIM, asked))
+            rows = await self._take(connection, asked)
 
         return _claimed(rows, worker_id)
+
+    async def _take(self, connection: Connection, asked: Mapping[str, object]) -> list[Row]:
+        """The row `_CLAIM` takes, counted towards the background's turn and its storage's places."""
+        rows = list(await connection.execute_fetchall(_CLAIM, asked))
+        await self._note_the_full_lanes(connection, asked, took=bool(rows))
+        for row in rows:
+            self._count_the_turn(int(row["priority"]))
+            if row["storage"] is not None and row["type"] in self.reads_its_file:
+                expect(str(row["storage"]), str(row["id"]))
+        return rows
+
+    async def _note_the_full_lanes(
+        self, connection: Connection, asked: Mapping[str, object], *, took: bool
+    ) -> None:
+        """Say which kinds wait behind a full lane, and have each place freed there said while they
+        do. Only a claim that took nothing knows no other storage has rows waiting."""
+        behind: list[Row] = []
+        if asked["full"] != "[]" and asked["reads"] != "[]":
+            pairs = {"reads": asked["reads"], "full": asked["full"]}
+            behind = list(await connection.execute_fetchall(_BEHIND_A_LANE, pairs))
+        held = {kind: why for kind, why in self.held_by.items() if why != HELD_LANE}
+        self.held_by = dict.fromkeys((str(row["type"]) for row in behind), HELD_LANE) | held
+        rows_wait({str(row["storage"]) for row in behind}, nowhere_else=not took)
+
+    def _count_the_turn(self, priority: int) -> None:
+        """Count a claim towards the background's turn, or give the turn up to the row that had it.
+        Work somebody waits on is outside the count, as the turn never goes before it."""
+        if priority >= BACKGROUND_PRIORITY:
+            self._since_background = 0
+        elif priority > WAITED_ON_PRIORITY:
+            self._since_background += 1
 
     async def pause_waiting_for_benchmark(self, *, chunk: int = PAUSE_CHUNK) -> int:
         """Pause, as the benchmark's, every waiting row the claim would take now. How many."""

@@ -18,7 +18,7 @@ import structlog
 
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.ids import new_id
-from sift.kernel.jobs.giving_way import StoragesOf, mark_siblings
+from sift.kernel.jobs.giving_way import keep_storages
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.job_context import (
     JobContext,
@@ -39,7 +39,7 @@ from sift.kernel.jobs.queue import (
     JobQueue,
     JobState,
 )
-from sift.kernel.jobs.queue_core import ASKED_AT
+from sift.kernel.jobs.queue_core import ASKED_AT, StoragesOf
 from sift.kernel.jobs.registry import (
     _ALONE,
     _BY_ITSELF,
@@ -227,7 +227,8 @@ class WorkerPool:
         self._poll_interval = poll_interval
         self._heartbeat_interval = heartbeat_interval
         self._shutdown_grace = shutdown_grace
-        self._storages_of = storages_of
+        #: Rows queued before this are filled in by `keep_storages`.
+        queue.storages_of = storages_of
         self._watchdog = watchdog
         self._watchdog_interval = watchdog_interval
         self._stale_after = stale_after
@@ -243,6 +244,7 @@ class WorkerPool:
         #: Workers draining a last job, held so shutdown can wait for them.
         self._retiring: list[_Worker] = []
         self._watchdog_task: asyncio.Task[None] | None = None
+        self._storages_task: asyncio.Task[None] | None = None
         self._supervisor_task: asyncio.Task[None] | None = None
         #: The switch that makes a running job's heartbeat beat now, so a stop lands in one beat.
         self._wake: dict[str, asyncio.Event] = {}
@@ -308,8 +310,7 @@ class WorkerPool:
             self._queue.listen_for_anything,
             self._queue.listen_for_retime,
         )
-        # A full lane with a place again: work that gave way on it can be taken. One idle worker
-        # per place, never a poll.
+        # A lane with a place for the work waiting on it: one idle worker per place, never a poll.
         self._unroom = on_room(lambda _storage: self._waking.work_arrived())
         for _ in range(self._concurrency):
             self._spawn_worker()
@@ -323,6 +324,11 @@ class WorkerPool:
                     interval=self._watchdog_interval,
                 ),
                 name="jobs.watchdog",
+            )
+        if self._queue.storages_of is not None:
+            self._storages_task = asyncio.create_task(
+                keep_storages(self._queue, self._queue.storages_of, self._stop),
+                name="jobs.storages",
             )
         if self._read_config is not None:
             self._supervisor_task = asyncio.create_task(
@@ -363,11 +369,14 @@ class WorkerPool:
             self._watching = None
         if self._watchdog_task is not None:
             tasks.append(self._watchdog_task)
+        if self._storages_task is not None:
+            tasks.append(self._storages_task)
         if self._supervisor_task is not None:
             tasks.append(self._supervisor_task)
         self._workers = []
         self._retiring = []
         self._watchdog_task = None
+        self._storages_task = None
         self._supervisor_task = None
         if not tasks:
             self._stop_listening()
@@ -730,15 +739,11 @@ class WorkerPool:
             held = await self._queue.give_way(job.id, worker_id, error.storage)
             landed = held
             outcome = "gave_way"
-            if held:
-                await mark_siblings(self._queue, self._storages_of, job, error.storage)
         elif isinstance(error, StoppedAnswering):
             # Not the file's fault: back in the line until its storage answers again.
             held = await self._queue.give_way(job.id, worker_id, error.storage, said=str(error))
             landed = held
             outcome = "held"
-            if held:
-                await mark_siblings(self._queue, self._storages_of, job, error.storage)
         elif isinstance(error, JobPaused):
             landed = await self._queue.pause_running(
                 job.id, worker_id, str(error) or _PAUSED_MID_JOB
@@ -829,7 +834,7 @@ class WorkerPool:
                     if context.job.type in exclusive_job_types():
                         await handler(context)
                     else:
-                        with may_give_way():
+                        with may_give_way(context.job.id, context.job.priority):
                             await handler(context)
                 except JobFailedPermanently as error:
                     if error.gone:

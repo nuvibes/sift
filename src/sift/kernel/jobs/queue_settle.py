@@ -7,7 +7,6 @@ import json
 from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
-from sift.kernel.db_hooks import in_clause
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.queue_handoffs import HandOffs
 from sift.kernel.jobs.queue_rows import (
@@ -20,7 +19,7 @@ from sift.kernel.jobs.queue_rows import (
     _for_the_record,
 )
 from sift.kernel.jobs.quiet_hours import AT_NOW
-from sift.kernel.jobs.tuning import DEFAULT_PRIORITY
+from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY, DEFAULT_PRIORITY
 from sift.kernel.log import get_logger
 from sift.kernel.presses import Pressed, record_pressed
 
@@ -48,6 +47,12 @@ INSERT INTO jobs (id, parent_id, type, state, priority, payload, progress, attem
 VALUES (?, NULL, ?, ?, ?, ?, 1.0, 1, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING id, parent_id, type, started_at, note, requested_by, error
 """
+
+#: Of the claims that take work neither pressed nor in the background while background work also
+#: waits, which one in how many goes to the background work. Half as often as a storage's lane turns
+#: to a lower kind of reader (`lanes.ORDINARY_TURN`): what waits there is somebody's file, and what
+#: waits here nobody asked for, so an import pays at most an eighth and a pass always moves.
+BACKGROUND_TURN = 8
 
 #: A benchmark's pause, kept on the paused row so a boot after a run cut short resumes it.
 PAUSED_FOR_BENCHMARK = "benchmark"
@@ -141,29 +146,23 @@ UPDATE jobs
        error = COALESCE(?, error),
        updated_at = ?
  WHERE id = ? AND state = 'running' AND claimed_by = ?
-RETURNING id, parent_id, type
+RETURNING type, priority
 """
 
-#: Siblings read per give-way, to mark those whose own file is on the same storage: the next
-#: stretch of the family's line, so a long line of one storage's files is passed over a stretch
-#: at a time, one give-way each, rather than each claimed to find out.
-SIBLINGS_LOOKED = 2_000
-
-# A family's waiting rows of one kind not yet marked, in claim order: one bounded range of
-# `ix_jobs_siblings_waiting`, with the asset each names.
-_WAITING_SIBLINGS = """
-SELECT id, json_extract(payload, '$.asset_id') AS asset_id
-  FROM jobs INDEXED BY ix_jobs_siblings_waiting
- WHERE parent_id = ? AND type = ? AND state = 'queued' AND storage IS NULL
-   AND parent_id IS NOT NULL
- ORDER BY priority, id
+# The next stretch of the waiting rows, oldest first, each with the asset it names and the storage
+# written for it.
+_WAITING_STORAGES = """
+SELECT id, storage, json_extract(payload, '$.asset_id') AS asset_id
+  FROM jobs INDEXED BY ix_jobs_state_by_id
+ WHERE state = 'queued' AND id > ?
+ ORDER BY id
  LIMIT ?
 """
 
-# Those of them on the storage, still waiting and unmarked when written.
-_MARK_STORAGE = """
+# A row claimed since it was read keeps what its own read finds.
+_WRITE_STORAGE = """
 UPDATE jobs SET storage = ?
- WHERE id IN (?*) AND state = 'queued' AND storage IS NULL
+ WHERE id IN (SELECT value FROM json_each(?)) AND state = 'queued'
 """
 
 # Pausing a job nobody has started: immediately, as there is no handler to ask.
@@ -510,7 +509,7 @@ class Settling(HandOffs):
     ) -> bool:
         """Put a running job back in the line, its attempt handed back, passed over while
         `storage`'s lane is full or it is not answering, `said` on its row where given. False if it
-        was not ours. Its siblings: `waiting_siblings`."""
+        was not ours. Its type is one whose rows wait for their storage from now on."""
         reason = None if said is None else _for_the_record(said)
         async with self._writing() as connection:
             rows = await _fetch(
@@ -518,25 +517,26 @@ class Settling(HandOffs):
             )
         if not rows:
             return False
+        self.reads_its_file.add(str(rows[0]["type"]))
+        if int(rows[0]["priority"]) >= BACKGROUND_PRIORITY:
+            # It had the background's claim and ran nothing: the turn is owed still.
+            self._since_background = BACKGROUND_TURN - 1
         log.info("job.gave_way", job_id=job_id, worker_id=worker_id, storage=storage)
         return True
 
-    async def waiting_siblings(
-        self, parent_id: str, job_type: str, *, limit: int = SIBLINGS_LOOKED
-    ) -> list[tuple[str, str | None]]:
-        """The next `limit` of a family's waiting rows of one kind not yet marked, in claim order:
-        each id with the asset it names, if any."""
-        rows = await self._db.fetch_all(_WAITING_SIBLINGS, (parent_id, job_type, limit))
-        return [(row["id"], row["asset_id"]) for row in rows]
+    async def waiting_storages(
+        self, after: str, limit: int
+    ) -> list[tuple[str, str | None, str | None]]:
+        """The next `limit` waiting rows past the id `after`: each id, the asset it names, if any,
+        and the storage written for it."""
+        rows = await self._db.fetch_all(_WAITING_STORAGES, (after, limit))
+        return [(row["id"], row["asset_id"], row["storage"]) for row in rows]
 
-    async def mark_storage(self, job_ids: Sequence[str], storage: str) -> int:
-        """Mark waiting rows as reading from `storage`, so the claim passes them over while its
-        lane is full; how many were marked."""
-        if not job_ids:
-            return 0
-        sql, params = in_clause(_MARK_STORAGE, list(job_ids))
-        async with self._writing() as connection:
-            cursor = await connection.execute(sql, [storage, *params])
+    async def write_storage(self, job_ids: Sequence[str], storage: str | None) -> int:
+        """Write the storage these waiting rows' files are on; how many were still waiting. Nothing
+        on screen shows it, so no dashboard is told."""
+        async with self._db.write() as connection:
+            cursor = await connection.execute(_WRITE_STORAGE, (storage, json.dumps(list(job_ids))))
             return cursor.rowcount
 
     async def unblock(self, *, job_type: str | None = None) -> list[str]:

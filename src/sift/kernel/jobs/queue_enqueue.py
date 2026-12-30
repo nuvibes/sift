@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -37,6 +37,9 @@ _HELD_SETTLES: ContextVar[dict[tuple[str, str], tuple[Any, dict[str, Any]]] | No
     "jobs_held_settles", default=None
 )
 
+#: The storage each asset's file is read from (`QueueCore.storages_of`).
+_Storages = Mapping[str, str | None]
+
 #: What `enqueue_when_settled` answers while its request is held: no row exists yet.
 HELD = ""
 
@@ -66,9 +69,9 @@ async def settles_sent_once() -> AsyncIterator[None]:
 # the parent row itself so no caller can hand a child the wrong family.
 _INSERT = (
     "INSERT INTO jobs (id, parent_id, type, state, priority, payload, max_attempts, "
-    "run_after, created_at, updated_at, requested_by, timing, root_id) "
+    "run_after, created_at, updated_at, requested_by, timing, root_id, storage) "
     "VALUES (?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, COALESCE("
-    "(SELECT COALESCE(parent.root_id, parent.id) FROM jobs parent WHERE parent.id = ?), ?))"
+    "(SELECT COALESCE(parent.root_id, parent.id) FROM jobs parent WHERE parent.id = ?), ?), ?)"
 )
 #: The insert, saying the family it chose, so the queue can tell whether a worker could take it now.
 _PLACE = _INSERT + " RETURNING root_id"
@@ -88,7 +91,7 @@ _FORGET_HEAD = "DELETE FROM jobs WHERE id = ?"
 
 def _under(row: tuple[Any, ...], head: str) -> tuple[Any, ...]:
     """An `_INSERT` row made a step of `head`: its parent, and the parent its family is read from."""
-    return (row[0], head, *row[2:11], head, row[12])
+    return (row[0], head, *row[2:11], head, *row[12:])
 
 
 # An identical job already WAITING, for `enqueue(dedupe=True)`. Never one running: it may have
@@ -255,6 +258,7 @@ class Enqueuing(QueueCore):
             run_after=run_after,
             requested_by=requested_by,
             timing=timing,
+            storages=await self._storages([payload]),
         )
 
         if dedupe:
@@ -271,8 +275,7 @@ class Enqueuing(QueueCore):
             if family is None:
                 return placed
         else:
-            # Told too: a job that has only just been queued is a row on the dashboard, and a
-            # quiet insert would leave it off the screen until something else in the queue moved.
+            # `_writing`: a job just queued is a row on the dashboard.
             async with self._writing() as connection:
                 family = await _place(connection, row)
                 if with_row is not None:
@@ -298,6 +301,7 @@ class Enqueuing(QueueCore):
         order given, which is the order they are claimed in at one urgency.
         """
         placing = []
+        storages = await self._storages([payload for _, payload in children])
         for job_type, payload in children:
             urgency, timing = await self._admit(
                 job_type,
@@ -317,6 +321,7 @@ class Enqueuing(QueueCore):
                 run_after=None,
                 requested_by=None,
                 timing=timing,
+                storages=storages,
             )
             placing.append((job_type, serialized, row, urgency, timing))
         if not placing:
@@ -359,8 +364,7 @@ class Enqueuing(QueueCore):
         for the batch, `dedupe` per row). Returns the ids in order. A press (`requested_by`) is
         `PRESSED_FILE_PRIORITY` where no `priority` is named, and one family: a head row named
         `title` with every new file a step under it. `adopt_into` makes each waiting row of another
-        family a collapse met a step of that job (`_ADOPT`), in the same write; the ids taken over
-        are added to `adopted`."""
+        family a collapse met a step of that job (`_ADOPT`), its id added to `adopted`."""
         if not payloads:
             return []
         priority, timing = await self._admit(
@@ -373,6 +377,7 @@ class Enqueuing(QueueCore):
             require_handler=require_handler,
             pressed=PRESSED_FILE_PRIORITY,
         )
+        storages = await self._storages(payloads)
         rows = [
             self._row(
                 job_type,
@@ -383,12 +388,12 @@ class Enqueuing(QueueCore):
                 run_after=None,
                 requested_by=requested_by,
                 timing=timing,
+                storages=storages,
             )
             for payload in payloads
         ]
         placed: list[str] = []
         families: list[str] = []
-        # `_writing` either way: a collapse moves the dashboard as an insert does.
         async with self._writing() as connection:
             head = None if requested_by is None else await self._press_head(connection, rows, title)
             for job_id, written, serialized in rows:
@@ -448,7 +453,7 @@ class Enqueuing(QueueCore):
         # The first file's payload, so the press is read as one over some files making its products.
         body = json.dumps({**json.loads(rows[0][2]), **({"title": title} if title else {})})
         await connection.execute(
-            _INSERT, (head, None, PRESS, first[3], body, *first[5:11], None, head)
+            _INSERT, (head, None, PRESS, first[3], body, *first[5:11], None, head, None)
         )
         await connection.execute(_SETTLE_HEAD, (head,))
         return head
@@ -518,11 +523,13 @@ class Enqueuing(QueueCore):
         run_after: int | None,
         requested_by: str | None,
         timing: str | None,
+        storages: _Storages,
     ) -> tuple[str, tuple[Any, ...], str]:
         """One job's row for `_INSERT`, its payload checked: the new id, the row, the payload text."""
         body = dict(payload or {})
         _check_payload(body)
         serialized = json.dumps(body)
+        storage = storages.get(str(body.get("asset_id")))
 
         job_id = new_id()
         now = self._now()
@@ -541,8 +548,21 @@ class Enqueuing(QueueCore):
             # The family: the parent's, read by the statement, or this job's own id at the top.
             parent_id,
             job_id,
+            storage,
         )
         return job_id, row, serialized
+
+    async def _storages(self, payloads: Iterable[Mapping[str, Any] | None]) -> _Storages:
+        """The storage each of these jobs' files is read from, by asset, asked before the write.
+        Never the reason an enqueue fails: a row without it finds out at its first read."""
+        named = {str((one or {}).get("asset_id") or "") for one in payloads} - {""}
+        if self.storages_of is None or not named:
+            return {}
+        try:
+            return await self.storages_of(sorted(named))
+        except Exception:
+            log.exception("jobs.storages_unknown", assets=len(named))
+            return {}
 
     async def _enqueue_collapsing(
         self,

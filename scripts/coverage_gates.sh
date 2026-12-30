@@ -332,7 +332,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_task_timing.py src/sift/kernel/tests/test_work_ahead.py \
     src/sift/kernel/tests/test_failure_words.py src/sift/kernel/tests/test_jobs_line.py \
     src/sift/kernel/tests/test_waiting_for_password.py src/sift/kernel/tests/test_history_pressed.py \
-    src/sift/kernel/tests/test_jobs_carry_forward.py src/sift/kernel/tests/test_jobs_give_way.py \
+    src/sift/kernel/tests/test_jobs_carry_forward.py src/sift/kernel/tests/test_jobs_give_way.py src/sift/kernel/tests/test_jobs_storage_known.py \
     src/sift/kernel/tests/test_jobs_rollup.py src/sift/kernel/tests/test_jobs_weight.py \
     src/sift/kernel/tests/test_jobs_settles_sent_once.py \
     src/sift/kernel/tests/test_room_on_disk.py \
@@ -997,7 +997,7 @@ _cov_threads() { _cov src/sift/kernel/tests/test_threads.py --cov=sift.kernel.th
 # How many files may be read from one storage at the same time. A share that has stopped coping reads as a
 # healthy loop and healthy pools with every job slow; an untested branch here is a reader the cap
 # cannot see.
-_cov_lanes() { _cov src/sift/kernel/tests/test_lanes.py src/sift/kernel/tests/test_lanes_a_read_given_up.py src/sift/kernel/tests/test_lanes_no_progress.py src/sift/kernel/tests/test_lanes_which_storage.py --cov=sift.kernel.lanes; }
+_cov_lanes() { _cov src/sift/kernel/tests/test_lanes.py src/sift/kernel/tests/test_lanes_a_read_given_up.py src/sift/kernel/tests/test_lanes_no_progress.py src/sift/kernel/tests/test_lanes_which_storage.py src/sift/kernel/tests/test_lanes_claimed_ahead.py --cov=sift.kernel.lanes; }
 # Which storage a folder is on, kept so a library's folders are not each asked again.
 _cov_storage_memory() { _cov src/sift/kernel/tests/test_storage_memory.py --cov=sift.kernel.storage_memory; }
 # An answer kept until the change bus says it moved. Exercised through the search-by-meaning memo,

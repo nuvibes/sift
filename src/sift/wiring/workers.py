@@ -4,13 +4,13 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
 
 from fastapi import FastAPI
 
-from sift.kernel import attention, budget, device_load, lanes, media, wiring
+from sift.kernel import attention, budget, device_load, lanes, media, storage_memory, wiring
 from sift.kernel.config import get_settings
 from sift.kernel.content.identity_models import Location, LocationStatus
 from sift.kernel.content.library import Root
@@ -24,8 +24,8 @@ from sift.kernel.jobs import (
     Workspaces,
     registered_families,
 )
-from sift.kernel.jobs.giving_way import StoragesOf
 from sift.kernel.jobs.ledger import Ledger
+from sift.kernel.jobs.queue_core import StoragesOf
 from sift.kernel.log import get_logger, set_stage_sink
 from sift.kernel.threads import size_shared_pool
 from sift.kernel.version import app_version
@@ -260,24 +260,60 @@ class _PoolConfig:
         )
 
 
+#: How long the first lookup on a storage nobody has read yet waits for the system to name it.
+NAMED_WITHIN_SECONDS = 2.0
+
+
+def _lane_keys() -> Callable[[str], Awaitable[str | None]]:
+    """The lane key of a library folder's storage, never waiting on a share for one learned
+    before: the last answer stands while the system is asked again on a thread. None where it has
+    not said."""
+    last: dict[str, str] = {}
+    asking: dict[str, asyncio.Task[None]] = {}
+
+    async def key_of(folder: str) -> str | None:
+        if not storage_memory.known(folder):
+            asked = asking.get(folder)
+            if asked is None or asked.done():
+                asked = asking[folder] = asyncio.create_task(storage_memory.learn(folder))
+                if folder not in last:
+                    await asyncio.wait({asked}, timeout=NAMED_WITHIN_SECONDS)
+        if storage_memory.known(folder):
+            last[folder] = lanes.storage_key_of_folder(Path(folder))
+        return last.get(folder)
+
+    return key_of
+
+
 def storages_of_assets(
     locations_of: Callable[[Sequence[str]], Awaitable[Mapping[str, Sequence[Location]]]],
     roots: Callable[[], Awaitable[Sequence[Root]]],
+    with_a_local_copy: Callable[[Sequence[str]], Awaitable[Collection[str]]],
 ) -> StoragesOf:
-    """The pool's `storages_of`: each asset's storage by its root's lane key, through the
-    content store's `locations_of` and the library's `roots`. An asset with no present copy, or
-    copies on more than one storage, is left out: its job finds out for itself."""
+    """The pool's `storages_of`: where a job reads each asset from, as `media_sources.resolve`
+    chooses it: its copy in the cache, on no library storage (None), or the first copy present, by
+    its own folder's lane where that is in hand and its library folder's where not."""
+    key_of = _lane_keys()
 
-    async def storages(asset_ids: Sequence[str]) -> dict[str, str]:
+    async def storages(asset_ids: Sequence[str]) -> dict[str, str | None]:
+        found: dict[str, str | None] = dict.fromkeys(await with_a_local_copy(asset_ids))
         folders = {root.id: root.abs_path for root in await roots()}
-        found: dict[str, set[str]] = {}
-        for asset, places in (await locations_of(asset_ids)).items():
-            for place in places:
-                folder = folders.get(place.root_id)
-                if place.status is LocationStatus.PRESENT and folder is not None:
-                    key = lanes.storage_key_of_folder(Path(folder))
-                    found.setdefault(asset, set()).add(key)
-        return {asset: next(iter(keys)) for asset, keys in found.items() if len(keys) == 1}
+        by_root: dict[str, str | None] = {}
+        places = await locations_of([one for one in asset_ids if one not in found])
+        for asset, copies in places.items():
+            read = next((one for one in copies if one.status is LocationStatus.PRESENT), None)
+            if read is None or read.root_id not in folders:
+                found[asset] = None
+                continue
+            folder = folders[read.root_id]
+            if read.root_id not in by_root:
+                by_root[read.root_id] = await key_of(folder)
+            inside = str((Path(folder) / (read.archive_rel_path or read.rel_path)).parent)
+            if storage_memory.known(inside):
+                found[asset] = lanes.storage_key_of_folder(Path(inside))
+            elif (named := by_root[read.root_id]) is not None:
+                found[asset] = named
+        return found
 
     return storages
 
@@ -356,7 +392,9 @@ async def build_workers(
         # A press for turbo mode or eco mode takes effect now, not at the next reconfigure.
         woken_by=(attention.ATTENTION.listen,),
         shutdown_grace=STOP_GRACE_SECONDS,
-        storages_of=storages_of_assets(store.content.locations_of, store.library.roots),
+        storages_of=storages_of_assets(
+            store.content.locations_of, store.library.roots, store.content.with_a_local_copy
+        ),
     )
     # The pause as the library was left, held before the screens can ask.
     await pool.read_pause()

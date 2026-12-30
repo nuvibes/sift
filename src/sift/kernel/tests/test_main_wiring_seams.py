@@ -5,8 +5,10 @@ a session belongs to, and the storage each asset is read from."""
 
 from __future__ import annotations
 
+import asyncio
 import socket
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -281,19 +283,27 @@ async def test_a_session_locked_on_this_connection_belongs_to_nobody_before_its_
 async def test_the_wiring_finds_an_asset_s_storage_by_its_root(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Through the content store's locations and the library's roots, present copies only."""
-    from sift.kernel import lanes
+    """The copy a job reads: the one in the cache, on no library storage, else the first present,
+    by its own folder's storage where that is known and its library folder's where not."""
+    from sift.kernel import lanes, storage_memory
     from sift.kernel.content.identity_models import Location, LocationStatus
     from sift.kernel.content.library import Root, RootKind
-    from sift.wiring.workers import storages_of_assets
+    from sift.wiring import workers
 
-    share, drive = "\\\\nas\\slow\\", "D:\\"
+    share, drive, linked = "\\\\nas\\slow\\", "D:\\", "L:\\"
     monkeypatch.setattr(
-        lanes, "storage_key_of_folder", lambda folder: share if "nas" in folder.parts else drive
+        lanes,
+        "storage_key_of_folder",
+        lambda folder: (
+            linked if "linked" in folder.parts else share if "nas" in folder.parts else drive
+        ),
     )
+    known = {str(Path("/nas/photos")), str(Path("/disk")), str(Path("/disk/linked"))}
+    monkeypatch.setattr(storage_memory, "known", lambda folder: str(Path(folder)) in known)
     roots = [
         Root("R1", "n", "/nas/photos", RootKind.NAS, 0),
         Root("R2", "d", "/disk", RootKind.LOCAL, 0),
+        Root("R3", "s", "/silent", RootKind.NAS, 0),
     ]
 
     def at(asset: str, root: str, status: LocationStatus = LocationStatus.PRESENT) -> Location:
@@ -304,6 +314,9 @@ async def test_the_wiring_finds_an_asset_s_storage_by_its_root(
         "A2": [at("A2", "R2"), at("A2", "R1", LocationStatus.MISSING)],
         "A3": [at("A3", "R1"), at("A3", "R2")],
         "A4": [at("A4", "R9")],
+        "A5": [at("A5", "R1")],
+        "A6": [replace(at("A6", "R2"), rel_path="linked/f.jpg")],
+        "A7": [at("A7", "R3")],
     }
 
     async def locations_of(asset_ids: Any) -> dict[str, list[Location]]:
@@ -312,8 +325,27 @@ async def test_the_wiring_finds_an_asset_s_storage_by_its_root(
     async def listed() -> list[Root]:
         return roots
 
-    found = await storages_of_assets(locations_of, listed)(["A1", "A2", "A3", "A4", "A5"])
-    assert found == {"A1": share, "A2": drive}, "two storages, a lost root or none: not known"
+    async def with_a_local_copy(asset_ids: Any) -> set[str]:
+        return {"A5"} & set(asset_ids)
+
+    asked: list[str] = []
+
+    async def learn(folder: str) -> None:
+        asked.append(folder)
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(storage_memory, "learn", learn)
+    monkeypatch.setattr(workers, "NAMED_WITHIN_SECONDS", 0.01)
+    storages = workers.storages_of_assets(locations_of, listed, with_a_local_copy)
+    found = await storages([f"A{n}" for n in range(1, 9)])
+    assert found == {"A1": share, "A2": drive, "A3": share, "A4": None, "A5": None, "A6": linked}
+    assert "A7" not in await storages(["A7"]) and asked == ["/silent"], (
+        "asked once, waited for once"
+    )
+
+    # A storage named before keeps its name while the system is asked again.
+    known.clear()
+    assert await storages(["A1"]) == {"A1": share}
 
 
 # --- extra copies: the switch on the runs after a scan, and the Undo of a pass
