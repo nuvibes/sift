@@ -198,6 +198,14 @@ describe('folding several answers about one selection', () => {
 		});
 	});
 
+	it('names the one file only while every call that added one added that one', () => {
+		const [a, b] = ['a', 'b'].map((id) => done({ changed: 1, only: { id, name: `${id}.mp4` } }));
+		const none = done({ skipped: 1, only: null });
+		expect(mergeBulk([a, none, a]).only).toEqual({ id: 'a', name: 'a.mp4' });
+		expect(mergeBulk([a, b]).only).toBeNull();
+		expect(mergeBulk([a, done({ changed: 2, only: null })]).only).toBeNull();
+	});
+
 	it('is a clean answer when every call was clean', () => {
 		expect(mergeBulk([done({ changed: 1 }), done({ changed: 2 })])).toEqual(done({ changed: 3 }));
 	});

@@ -14,6 +14,7 @@ import { collections } from '$lib/library/collections.svelte';
 import { Selection } from '$lib/components/common';
 import { people } from '$lib/people/people.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
+import { songs } from '$lib/entity/songs.svelte';
 import { tags } from '$lib/entity/tags.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { AssetActions, FOLLOW_EVERY_MS, type Actionable } from './actions.svelte';
@@ -54,6 +55,7 @@ vi.mock('$lib/entity/tags.svelte', () => ({ tags: { assign: vi.fn() } }));
 vi.mock('$lib/people/people.svelte', () => ({ people: { assign: vi.fn(), filedUnder: vi.fn() } }));
 vi.mock('$lib/library/collections.svelte', () => ({ collections: { add: vi.fn() } }));
 vi.mock('$lib/library/photo-sets.svelte', () => ({ photoSets: { add: vi.fn() } }));
+vi.mock('$lib/entity/songs.svelte', () => ({ songs: { add: vi.fn() } }));
 
 const mocked = vi.mocked(api);
 const said = vi.mocked(toasts.show);
@@ -61,7 +63,8 @@ const store = {
 	tags: vi.mocked(tags),
 	people: vi.mocked(people),
 	collections: vi.mocked(collections),
-	photoSets: vi.mocked(photoSets)
+	photoSets: vi.mocked(photoSets),
+	songs: vi.mocked(songs)
 };
 
 /** What the toast said, as the caller handed it over: the opening words and the thing they
@@ -274,10 +277,27 @@ describe('what a verb says when it lands', () => {
 		expect(said.mock.calls[0][0][0]).toEqual(thing('asset', 'a', 'a.mp4'));
 		await actions.tag(['b'], beach);
 		expect(lastToast().message).toBe('The file was tagged');
+		// An answer from before the server named it.
 		store.tags.assign.mockResolvedValue({ ...done, changed: 1, skipped: 1 });
 		await actions.tag(['a', 'b'], beach);
 		expect(wordsOf(said.mock.calls[2][0])).toBe('One file was tagged Beach');
 	});
+
+	it.each(['tag', 'assign', 'site', 'collect', 'photoSet', 'song'] as const)(
+		'names the one of several that landed, as the server says it (%s)',
+		async (verb) => {
+			const answer = { ...done, changed: 1, skipped: 1, only: { id: 'b', name: 'b.mp4' } };
+			for (const one of [store.tags.assign, store.people.assign, store.people.filedUnder])
+				one.mockResolvedValue(answer);
+			for (const one of [store.collections.add, store.photoSets.add, store.songs.add])
+				one.mockResolvedValue(answer);
+			const { actions } = around([file('a'), file('b')]);
+
+			await actions[verb](['a', 'b'], [{ id: 'x1', name: 'Beach' }]);
+
+			expect(said.mock.calls[0][0][0]).toEqual(thing('asset', 'b', 'b.mp4'));
+		}
+	);
 
 	it('counts what actually landed, not what was asked for', async () => {
 		store.tags.assign.mockResolvedValue({ ...done, changed: 2, skipped: 1 });

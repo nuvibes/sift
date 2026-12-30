@@ -30,6 +30,7 @@ import {
 	type DeleteDone,
 	type FileLeft
 } from '$lib/library/bulk';
+import type { FilesAdded } from '$lib/library/files-added';
 import { accountTurn } from '$lib/shell/account-scoped';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { vault } from '$lib/shell/vault.svelte';
@@ -655,19 +656,20 @@ export class AssetActions<Item extends Actionable> {
 	 * What landed, on what, as a person would say it, with the name as a link (`ToastPiece`). The
 	 * names come from the caller's picks; without one, the count.
 	 */
-	#landed(ids: string[], chosen: readonly Choice[], kind: LandedKind, skipped = 0): void {
+	#landed(ids: string[], chosen: readonly Choice[], kind: LandedKind, done: FilesAdded): void {
 		/* What actually landed, not what was asked for. */
-		const landed = ids.length - skipped;
+		const landed = ids.length - done.skipped;
 		const single = landed === 1;
-		/* With more than one picked, the answer does not say which of them it was. */
+		/* With more than one picked, which of them it was is the server's to say. */
 		const name = single && ids.length === 1 ? this.#nameOf(ids[0]) : null;
+		const which = name ? { id: ids[0], name } : single && ids.length > 1 ? done.only : null;
 		const several = ids.length === 1 ? 'The file' : 'One file';
 		const files = single ? several : `${counted(landed)} files`;
 		const one = LANDED[kind];
 		const does = ` ${single ? 'was' : 'were'} ${chosen.length === 1 ? one.lead : one.many} `;
 		toasts.show(
 			[
-				...(name ? [thing('asset', ids[0], name), does] : [files + does]),
+				...(which ? [thing('asset', which.id, which.name), does] : [files + does]),
 				...linksTo(one.wall, kind, chosen)
 			],
 			{ tone: 'success' }
@@ -687,7 +689,7 @@ export class AssetActions<Item extends Actionable> {
 				chosen.map((one) => one.id)
 			);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'tag', done.skipped);
+			if (done.changed > 0) this.#landed(ids, chosen, 'tag', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -705,11 +707,11 @@ export class AssetActions<Item extends Actionable> {
 		if (chosen.length === 0) return null;
 		try {
 			// One request per collection, in turn, so a failure is one message.
-			const each: BulkWriteDone[] = [];
+			const each: FilesAdded[] = [];
 			for (const one of chosen) each.push(await collections.add(one.id, ids));
 			const done = mergeBulk(each);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'collection', done.skipped);
+			if (done.changed > 0) this.#landed(ids, chosen, 'collection', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -736,7 +738,7 @@ export class AssetActions<Item extends Actionable> {
 				chosen.map((one) => one.id)
 			);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'person', done.skipped);
+			if (done.changed > 0) this.#landed(ids, chosen, 'person', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -758,7 +760,7 @@ export class AssetActions<Item extends Actionable> {
 				chosen.map((one) => one.id)
 			);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'site', done.skipped);
+			if (done.changed > 0) this.#landed(ids, chosen, 'site', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -776,11 +778,11 @@ export class AssetActions<Item extends Actionable> {
 		if (chosen.length === 0) return null;
 		try {
 			// One request per set, in turn.
-			const each: BulkWriteDone[] = [];
+			const each: FilesAdded[] = [];
 			for (const one of chosen) each.push(await photoSets.add(one.id, ids));
 			const done = mergeBulk(each);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, chosen, 'photo_set', done.skipped);
+			if (done.changed > 0) this.#landed(ids, chosen, 'photo_set', done);
 			announceSkipped(done, 'picture');
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
@@ -804,7 +806,7 @@ export class AssetActions<Item extends Actionable> {
 		try {
 			const done = await songs.add(one.id, ids);
 			libraryChanges.changed();
-			if (done.changed > 0) this.#landed(ids, [one], 'song', done.skipped);
+			if (done.changed > 0) this.#landed(ids, [one], 'song', done);
 			announceSkipped(done);
 			if (!how.keepSelection) this.#selection.clear();
 			return done;

@@ -138,8 +138,11 @@ export function announceKept(done: DeleteDone): void {
 }
 
 /** One answer out of several, for a screen that sends one request per destination. */
-export function mergeBulk(results: (BulkWriteDone & Stopped)[]): BulkWriteDone & Stopped {
+export function mergeBulk(results: (FilesAdded & Stopped)[]): FilesAdded & Stopped {
 	const stopped = results.find((done) => done.skipped > 0);
+	/* Named only while every call that added a file added that one alone. */
+	const added = results.filter((done) => done.changed > 0);
+	const only = added.every((done) => done.only?.id === added[0].only?.id) ? added[0]?.only : null;
 	return {
 		changed: results.reduce((total, done) => total + done.changed, 0),
 		skipped: stopped?.skipped ?? 0,
@@ -147,6 +150,7 @@ export function mergeBulk(results: (BulkWriteDone & Stopped)[]): BulkWriteDone &
 		// Taken from the SAME answer as the sentence beside it.
 		reason_many: stopped?.reason_many ?? null,
 		vault_locked: stopped?.vault_locked ?? false,
+		...(only === undefined ? {} : { only }),
 		...(stopped?.failure === undefined ? {} : { failure: stopped.failure })
 	};
 }
