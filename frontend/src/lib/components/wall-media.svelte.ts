@@ -19,6 +19,7 @@ import {
 } from '$lib/grid/viewport.svelte';
 import { GONE_SAYS } from '$lib/grid/tile-marks.svelte';
 import { imports } from '$lib/library/imports.svelte';
+import { appearance } from '$lib/theme/appearance.svelte';
 
 /** The picture a tile draws: its file's still, or a mark's own frame, so two marks are two pictures. */
 export function stillFor(
@@ -31,22 +32,26 @@ export function stillFor(
 	return thumbUrl({ id: fileOf(item), art: item.art });
 }
 
+/* What decides an empty tile, which every wall's rows carry; a Collection's name no verdict. */
+type Pictured = Pick<GridItem, 'concealed' | 'thumb' | 'unreachable' | 'width'> &
+	Partial<Pick<GridItem, 'verdict'>>;
+
 /**
- * What an empty tile means when nothing will fill it, or undefined while something is: a shimmer
- * that never resolves is a lie (`Tile.placeholder`).
+ * What an empty tile says, or undefined where it shimmers: while pictures are on their way, for a
+ * user who has Importing tiles on. A shimmer that never resolves is a lie (`Tile.placeholder`).
  */
-export function stillMissing(item: GridItem): string | undefined {
+export function stillMissing(item: Pictured): string | undefined {
 	if (item.concealed || item.thumb) return undefined;
 	// No copy anywhere Sift can reach waits for nothing, so it is asked before `imports.busy`.
 	if (item.unreachable) return GONE_SAYS;
-	if (imports.busy > 0) return undefined;
+	if (appearance.importingTiles && imports.busy > 0) return undefined;
 	// A file a feature has given up on is not "yet": the tile says so, with the reason.
 	if (item.verdict) return 'No picture';
 	return item.width ? 'No picture yet' : 'Not read yet';
 }
 
 /** Whether a tile's file is still arriving (`Tile.importing`); a gone file is not. */
-export function fileArriving(item: GridItem): boolean {
+export function fileArriving(item: Pictured): boolean {
 	return !item.concealed && !item.thumb && !item.unreachable;
 }
 

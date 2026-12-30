@@ -56,6 +56,7 @@
 	import { SwapSelection } from '$lib/swap/sweep.svelte';
 	import { live, liveWords } from '$lib/shell/live.svelte';
 	import { capture } from '$lib/capture/capture.svelte';
+	import { appearance } from '$lib/theme/appearance.svelte';
 	import { dragOut } from '$lib/capture/copy-out';
 	import ImportingLine from '$lib/components/ImportingLine.svelte';
 	import ImportSkeleton from '$lib/components/ImportSkeleton.svelte';
@@ -397,6 +398,9 @@
 	});
 	const media = new WallMedia(grid, fileOf);
 
+	/* The files handed over that are drawn as tiles before they are in the library. */
+	const handedOver = $derived(appearance.importingTiles ? capture.imports : []);
+
 	/* What this account may see has moved: re-read in place, not reset to the top. */
 	whenChanged(libraryChanges, current.pace);
 
@@ -656,10 +660,10 @@
 		<!-- The wall, declared here: `verbs` is `FileVerbs`'s parameter, and `PageFrame` has no `wall`. -->
 		{#snippet wall()}
 			<!-- Files on their way in, before anything arrived: a shimmer, named only for files handed
-			     over through the interface, which came with a name. -->
-			{#if capture.imports.length > 0}
+			     over through the interface, which came with a name. Only with Importing tiles on. -->
+			{#if handedOver.length > 0}
 				<div class="row importing" style:height="{grid.rowHeight}px" style:gap="{grid.gutter}px">
-					{#each capture.imports as item (item.id)}
+					{#each handedOver as item (item.id)}
 						<div class="slot" style:width="{grid.rowHeight}px" style:height="{grid.rowHeight}px">
 							<ImportSkeleton name={item.name} />
 						</div>
@@ -694,7 +698,7 @@
 				<p class="note">{grid.failed}</p>
 			{:else if grid.refused && grid.nothingToDraw}
 				<SearchRefused reason={grid.refused} {icon} />
-			{:else if grid.nothingToDraw && capture.imports.length === 0}
+			{:else if grid.nothingToDraw && handedOver.length === 0}
 				<!-- The wall IS the screen, so its empty state is a page's: the glyph, the sentence
 				     and the one action that ends it. -->
 				<Empty scope="page" {icon} action={emptyAction}>{empty}</Empty>

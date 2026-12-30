@@ -8,7 +8,7 @@ import { rail } from '$lib/components/shell/rail-state.svelte';
 import { RATING_SCALE_KEY } from '$lib/library/rating.svelte';
 import { CLOCK_KEY } from '$lib/shell/clock.svelte';
 import { motion, setMotionPreference } from '$lib/shell/motion.svelte';
-import { UNITS_KEY } from '$lib/theme/appearance.svelte';
+import { IMPORTING_TILES_KEY, UNITS_KEY } from '$lib/theme/appearance.svelte';
 import { ACCENT_HEX_KEY, ACCENT_SWATCHES_KEY } from '$lib/theme/theme.svelte';
 import { pressWithMouse } from '../../test-setup';
 import Appearance from './Appearance.svelte';
@@ -61,7 +61,8 @@ const ENTRIES: SettingEntry[] = [
 	menu(RATING_SCALE_KEY, 'five', ['five', 'ten'], ['5 stars', '10 stars']),
 	menu(CLOCK_KEY, '12', ['12', '24'], ['12-hour', '24-hour']),
 	menu(UNITS_KEY, 'metric', ['metric', 'imperial'], ['Metric', 'Imperial']),
-	{ key: FIELDS, value: false, default: false, label: 'Show every detail' }
+	{ key: FIELDS, value: false, default: false, label: 'Show every detail' },
+	{ key: IMPORTING_TILES_KEY, value: false, default: false, label: 'Importing tiles' }
 ];
 
 let host: HTMLElement;
@@ -128,6 +129,13 @@ describe('the rows', () => {
 
 		expect(mocks.saveSettings).toHaveBeenCalledExactlyOnceWith({ [FIELDS]: true });
 		expect(control(FIELDS)?.getAttribute('aria-checked')).toBe('true');
+	});
+
+	it('save whether files being imported are drawn as tiles', async () => {
+		control(IMPORTING_TILES_KEY)?.click();
+		await settle();
+
+		expect(mocks.saveSettings).toHaveBeenCalledExactlyOnceWith({ [IMPORTING_TILES_KEY]: true });
 	});
 
 	it('change the units through the one store that holds them', async () => {

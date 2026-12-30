@@ -21,6 +21,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
 import { imports } from '$lib/library/imports.svelte';
+import { capture } from '$lib/capture/capture.svelte';
+import { appearance } from '$lib/theme/appearance.svelte';
 
 const page = vi.hoisted(() => ({ items: [] as Record<string, unknown>[] }));
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/browse') }));
@@ -98,6 +100,8 @@ afterEach(() => {
 	imports.arriving = 0;
 	imports.arrivingFile = null;
 	imports.arrivingWhole = true;
+	appearance.importingTiles = false;
+	capture.imports = [];
 });
 
 async function settle() {
@@ -151,6 +155,7 @@ describe('a tile with no picture', () => {
 	it('says it is importing while work really is arriving', async () => {
 		// The known positive. Without it every assertion below is satisfied by a grid that never says
 		// anything at all, which is exactly what a wall of no width would produce.
+		appearance.importingTiles = true;
 		imports.busy = 3;
 		page.items = [file('a', false)];
 
@@ -194,6 +199,32 @@ describe('a tile with no picture', () => {
 
 		expect(host.querySelector('[aria-label="No picture yet"]')).not.toBeNull();
 		expect(host.querySelector('[aria-label="Not read yet"]')).toBeNull();
+	});
+});
+
+describe('Importing tiles, turned off', () => {
+	it('keeps the file on the wall as the quiet tile, while its picture is on its way', async () => {
+		imports.busy = 3;
+		page.items = [file('a', false), file('b', true)];
+
+		await wall();
+
+		expect(host.querySelectorAll('[data-tile-id]')).toHaveLength(2);
+		expect(host.querySelector('[aria-label="Not read yet"]')).not.toBeNull();
+		expect(host.querySelector('[aria-label="No picture yet"]')).not.toBeNull();
+		expect(host.querySelector('.shimmer, [aria-label="Importing"]')).toBeNull();
+	});
+
+	it('draws no placeholder for a file handed over, and one once turned on', async () => {
+		capture.imports = [{ id: 'j1', name: 'clip.mp4' }] as typeof capture.imports;
+		await wall();
+		expect(host.querySelector('.skeleton')).toBeNull();
+		expect(host.textContent, 'an empty wall says so').toContain('Nothing here');
+
+		appearance.importingTiles = true;
+		flushSync();
+		expect(host.querySelector('[aria-label="Importing clip.mp4"]')).not.toBeNull();
+		expect(host.textContent).not.toContain('Nothing here');
 	});
 });
 
@@ -248,6 +279,7 @@ describe('a tile whose file Sift cannot reach', () => {
 
 	it('leaves a reachable file with no picture exactly as it was', async () => {
 		// The known negative: the change is about the missing copy, not about every blank tile.
+		appearance.importingTiles = true;
 		imports.busy = 3;
 		page.items = [file('a', true)];
 

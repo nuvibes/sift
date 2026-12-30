@@ -21,6 +21,7 @@ The pane draws these groups, in this order:
 - **Motion**: how much Sift animates. It's saved in this browser only.
 - **People details**: how much of a person's record you see, and the units heights are shown in.
 - <a id="appearance.tile_marks"></a>**Marks on a tile**: when each mark appears. Select a mark on the picture, then choose **Always on the tile**, **Only when you point at the tile** or **Never**.
+- **Importing**: whether files being imported show as shimmering tiles.
 - **Sidebar**: which pages the sidebar shows, and their order. Drag a row by its grip to move it. It's saved in this browser only.
 
 ## Rows the pane draws by hand
@@ -220,6 +221,16 @@ Show how long a video runs in its bottom corner.
 - **Path**: [Settings > Appearance > Duration](/settings/appearance#appearance.tile.duration)
 - **Default**: Always
 - **Choices**: Always, Only when you point at the tile, Never
+- **Who sets it**: each User, for themselves
+
+<a id="appearance.importing_tiles"></a>
+
+### Importing tiles
+
+Show shimmering Importing tiles for files being imported, instead of only the count at the top of the page.
+
+- **Path**: [Settings > Appearance > Importing tiles](/settings/appearance#appearance.importing_tiles)
+- **Default**: Off
 - **Who sets it**: each User, for themselves
 
 <a id="ratings.scale"></a>

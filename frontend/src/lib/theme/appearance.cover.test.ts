@@ -2,7 +2,7 @@
  * put back where it was refused. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLOCK_KEY, clock } from '$lib/shell/clock.svelte';
-import { appearance, UNITS_KEY } from './appearance.svelte';
+import { appearance, IMPORTING_TILES_KEY, UNITS_KEY } from './appearance.svelte';
 
 const mocks = vi.hoisted(() => ({ values: vi.fn(), save: vi.fn() }));
 
@@ -65,4 +65,21 @@ it('draws the units chosen at once, and puts them back when they are refused', a
 
 	await expect(saving).rejects.toThrow('no');
 	expect(appearance.units).toBe('imperial');
+});
+
+it('draws importing tiles only for a user who turned them on, and follows a change', async () => {
+	mocks.values.mockResolvedValue(new Map([[IMPORTING_TILES_KEY, true]]));
+	expect(appearance.importingTiles).toBe(false);
+
+	await appearance.load();
+	expect(appearance.importingTiles).toBe(true);
+
+	appearance.follow({ [IMPORTING_TILES_KEY]: false });
+	expect(appearance.importingTiles).toBe(false);
+	appearance.follow({ [IMPORTING_TILES_KEY]: true });
+	appearance.follow({ [UNITS_KEY]: 'metric' });
+	expect(appearance.importingTiles).toBe(true);
+
+	appearance.forget();
+	expect(appearance.importingTiles).toBe(false);
 });

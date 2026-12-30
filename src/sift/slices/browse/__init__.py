@@ -13,6 +13,7 @@ from sift.slices.browse.sizes_router import router as sizes_router
 from sift.slices.browse.tile_marks import (
     ANSWER_LABELS,
     ANSWERS,
+    IMPORTING_TILES_KEY,
     TILE_MARK_KEYS,
     TILE_MARKS,
 )
@@ -35,7 +36,21 @@ for _mark in TILE_MARKS:
         disclosure=_mark.disclosure,
     )
 
+register_setting(
+    key=IMPORTING_TILES_KEY,
+    read_by=ReadBy.CLIENT,
+    scope="user",
+    default=False,
+    section="Appearance",
+    label="Importing tiles",
+    help=(
+        "Show shimmering Importing tiles for files being imported, instead of only the count at the "
+        "top of the page."
+    ),
+)
+
 __all__ = [
+    "IMPORTING_TILES_KEY",
     "SAVE_TO_DEVICE_KEY",
     "SERVICE",
     "TILE_MARKS",

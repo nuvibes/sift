@@ -15,7 +15,7 @@
 	import SettingRow from './SettingRow.svelte';
 	import ThemeChoices from './ThemeChoices.svelte';
 	import { SettingsPanel } from './panel.svelte';
-	import { appearance, UNITS_KEY } from '$lib/theme/appearance.svelte';
+	import { appearance, IMPORTING_TILES_KEY, UNITS_KEY } from '$lib/theme/appearance.svelte';
 	import { CLOCK_KEY, clock } from '$lib/shell/clock.svelte';
 	import { unitSystem } from '$lib/shell/measure';
 	import TileMarksPicture from './TileMarksPicture.svelte';
@@ -104,6 +104,8 @@
 
 	/* Which system a measurement is READ in. */
 	const unitsEntry = $derived(declarations.entry(UNITS_KEY));
+
+	const importingTilesEntry = $derived(declarations.entry(IMPORTING_TILES_KEY));
 
 	/* Which clock every time in the app is written on. */
 	const clockEntry = $derived(declarations.entry(CLOCK_KEY));
@@ -304,6 +306,18 @@
 			<SharingLegend />
 		{:else}
 			<p class="note">{TILE_SIZE_NOTE}</p>
+		{/if}
+	</section>
+
+	<section class="block">
+		<SectionHeading>Importing</SectionHeading>
+
+		{#if importingTilesEntry}
+			<SettingRow
+				entry={importingTilesEntry}
+				value={declarations.value(IMPORTING_TILES_KEY)}
+				onchange={(next: unknown) => void declarations.save(IMPORTING_TILES_KEY, next === true)}
+			/>
 		{/if}
 	</section>
 

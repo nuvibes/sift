@@ -80,6 +80,7 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { isMissing } from '$lib/api/client';
 	import { thumbUrl } from '$lib/entity/art';
+	import { fileArriving, stillMissing } from '$lib/components/wall-media.svelte';
 	import { leaveFor } from '$lib/shell/navigation.svelte';
 	import { stillHere } from '$lib/shell/still-here';
 	import { deleteFromPage } from '$lib/entity/delete-from-page';
@@ -875,7 +876,8 @@
 																	thumbSrc={item.thumb ? thumbUrl(item) : undefined}
 																	previewSrc={previews.srcFor(item.id)}
 																	playing={previews.playing(item.id)}
-																	importing={!item.thumb}
+																	importing={fileArriving(item)}
+																	placeholder={stillMissing(item)}
 																	pinnable
 																	onopen={openHere}
 																	onhover={(id, hovering) =>

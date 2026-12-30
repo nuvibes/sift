@@ -35,6 +35,11 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'people details record height units'
 	},
 	{
+		name: 'Importing',
+		section: 'appearance',
+		keywords: 'importing tiles shimmer placeholder new files'
+	},
+	{
 		name: 'Sidebar',
 		section: 'appearance',
 		keywords: 'sidebar pages order hide rail navigation'

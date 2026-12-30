@@ -6,10 +6,13 @@ import { DEFAULT_UNITS, UNITS_KEY, unitSystem, type UnitSystem } from '$lib/shel
 import { CLOCK_KEY, clock } from '$lib/shell/clock.svelte';
 
 export { UNITS_KEY };
+export const IMPORTING_TILES_KEY = 'appearance.importing_tiles';
 
 class Appearance {
 	/* The unit system a measurement is read in; stored as centimetres either way. */
 	units = $state<UnitSystem>(DEFAULT_UNITS);
+	/** Whether a file still being imported is drawn as a shimmering tile that says so. */
+	importingTiles = $state(false);
 	/** Whether the server has answered yet. The panes wait for it before drawing their switches. */
 	loaded = $state(false);
 
@@ -27,6 +30,7 @@ class Appearance {
 				const values = await fetchSettingValues();
 				if (this.#discarded !== asked) return;
 				this.units = unitSystem(values.get(UNITS_KEY));
+				this.importingTiles = values.get(IMPORTING_TILES_KEY) === true;
 				clock.take(values.get(CLOCK_KEY));
 			} catch {
 				// Not worth a message: the default is what a fresh install has.
@@ -43,6 +47,7 @@ class Appearance {
 		this.#discarded += 1;
 		this.#loading = null;
 		this.units = DEFAULT_UNITS;
+		this.importingTiles = false;
 		clock.reset();
 		this.loaded = false;
 	}
@@ -50,6 +55,7 @@ class Appearance {
 	/** Take a change made somewhere else. Only if the batch mentions it (see `Theme.follow`). */
 	follow(saved: Record<string, unknown>): void {
 		if (UNITS_KEY in saved) this.units = unitSystem(saved[UNITS_KEY]);
+		if (IMPORTING_TILES_KEY in saved) this.importingTiles = saved[IMPORTING_TILES_KEY] === true;
 	}
 
 	/** Change the unit system on screen, then on the server; put back if the server refuses. */

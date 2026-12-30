@@ -4,11 +4,14 @@ import { flushSync, mount, unmount } from 'svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 import { gridSort } from '$lib/grid/sort-state.svelte';
+import { imports } from '$lib/library/imports.svelte';
+import { appearance } from '$lib/theme/appearance.svelte';
 
 const LENGTH = 250;
 const asked = vi.hoisted(() => ({
 	reads: [] as Record<string, unknown>[],
-	mixed: false
+	mixed: false,
+	thumb: true
 }));
 
 vi.mock('$lib/api/client', async (importOriginal) => {
@@ -27,7 +30,7 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 					width: asked.mixed && (offset + each) % 3 === 0 ? 1080 : 1920,
 					height: asked.mixed && (offset + each) % 3 === 0 ? 1920 : 1080,
 					duration_ms: 4000,
-					thumb: true,
+					thumb: asked.thumb,
 					art: null,
 					original_filename: `clip ${offset + each}.mp4`,
 					pinned: false,
@@ -83,6 +86,7 @@ function sized(width: number, height: number): () => void {
 beforeEach(() => {
 	asked.reads = [];
 	asked.mixed = false;
+	asked.thumb = true;
 	gridSort.set('newest');
 	session.viewer = { role: 'admin' } as Viewer;
 	unsize = sized(1200, 900);
@@ -94,6 +98,8 @@ afterEach(() => {
 	host?.remove();
 	unsize?.();
 	session.viewer = undefined;
+	imports.busy = 0;
+	appearance.importingTiles = false;
 });
 
 async function settle() {
@@ -184,5 +190,21 @@ describe('a collection of 250 files', () => {
 		screenBar.tools.onSort!('name_az');
 		await settle();
 		expect(asked.reads.at(-1)).toMatchObject({ sort: 'name_az', offset: 0 });
+	});
+});
+
+describe('files whose picture is on its way', () => {
+	it('say Importing only for a user with Importing tiles on', async () => {
+		asked.thumb = false;
+		imports.busy = 3;
+		await open();
+		const said = (label: string) => host!.querySelectorAll(`[aria-label="${label}"]`).length;
+		const drawn = tiles().length;
+		expect(drawn).toBeGreaterThan(0);
+		expect([said('No picture yet'), said('Importing')]).toEqual([drawn, 0]);
+
+		appearance.importingTiles = true;
+		flushSync();
+		expect([said('No picture yet'), said('Importing')]).toEqual([0, drawn]);
 	});
 });

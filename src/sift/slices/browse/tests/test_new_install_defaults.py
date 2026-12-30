@@ -11,6 +11,7 @@ from sift.slices.browse.tile_marks import (
     ALWAYS,
     DURATION_KEY,
     GIF_KEY,
+    IMPORTING_TILES_KEY,
     ON_HOVER,
     TILE_MARKS,
 )
@@ -24,3 +25,9 @@ def test_only_the_gif_word_and_the_length_are_always_drawn() -> None:
         setting = get_registered(mark.key)
         assert setting is not None
         assert setting.default == (ALWAYS if mark.key in always else ON_HOVER), mark.key
+
+
+def test_files_being_imported_are_quiet_tiles() -> None:
+    setting = get_registered(IMPORTING_TILES_KEY)
+    assert setting is not None
+    assert (setting.default, setting.scope) == (False, "user")

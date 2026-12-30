@@ -102,6 +102,7 @@ import { live } from '$lib/shell/live.svelte';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { swapMode } from '$lib/swap/mode.svelte';
+import { appearance } from '$lib/theme/appearance.svelte';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -144,6 +145,7 @@ afterEach(() => {
 	session.viewer = undefined;
 	swapMode.leave();
 	capture.imports = [];
+	appearance.importingTiles = false;
 	live.standing = 'opening';
 	coverage.described = 0;
 	coverage.library = 0;
@@ -523,6 +525,7 @@ describe('what the wall says about itself', () => {
 		await wall();
 		await eventually(() => expect(words(host)).toContain('Nothing here'));
 
+		appearance.importingTiles = true;
 		capture.imports = [{ id: 'job-1', name: 'beach.mp4' }];
 		flushSync();
 

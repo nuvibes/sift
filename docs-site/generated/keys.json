@@ -1,6 +1,7 @@
 {
   "appearance": [
     "appearance.clock",
+    "appearance.importing_tiles",
     "appearance.sidebar-reset",
     "appearance.theme_accent",
     "appearance.theme_accent_hex",

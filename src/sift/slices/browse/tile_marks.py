@@ -25,6 +25,9 @@ RATING_KEY = "appearance.tile.rating"
 GIF_KEY = "appearance.tile.gif"
 DURATION_KEY = "appearance.tile.duration"
 
+#: Whether a file still being imported is drawn as a shimmering tile; no mark, a whole tile's look.
+IMPORTING_TILES_KEY = "appearance.importing_tiles"
+
 
 @dataclass(frozen=True, slots=True)
 class TileMark:
