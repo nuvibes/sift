@@ -183,6 +183,15 @@ repos:
         files: ^frontend/e2e/
         pass_filenames: false
 
+      # A route that hands a file out sends it without its location, or says why it cannot carry
+      # one: the gate that says so, when a file that answers, sends or lands one is in the commit.
+      - id: files-handed-out
+        name: files handed out carry no location
+        entry: python scripts/venv_tool.py python -m pytest tests/gates/test_nothing_sift_writes_carries_a_location.py -q -p no:cacheprovider
+        language: system
+        files: ^src/sift/(?!.*/tests/).*(rout|serving|transfer|pipeline|ingest|unpacking|places)\w*\.py$
+        pass_filenames: false
+
       # The gates that read the root documents and the docs site themselves, the quick ones: a
       # place named by its breadcrumb, the changelog's shape, only invented names, the signing key.
       - id: documents-read

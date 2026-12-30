@@ -27,6 +27,7 @@ Tests are exempt: a test serving a file is describing a route, not handing anyth
 from __future__ import annotations
 
 import ast
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -159,14 +160,21 @@ def _is_shutil_move(call: ast.Call) -> bool:
     )
 
 
+@cache
+def _trees() -> dict[str, ast.Module]:
+    """Every module of the source (not the tests), read once for the whole file."""
+    return {
+        path.relative_to(SOURCE).as_posix(): ast.parse(path.read_text(encoding="utf-8"))
+        for path in sorted(SOURCE.rglob("*.py"))
+        if "tests" not in path.parts and "testing" not in path.parts
+    }
+
+
+@cache
 def _functions() -> dict[str, ast.AST]:
     """Every function in the source (not the tests), by `path::Qualified.name`."""
     found: dict[str, ast.AST] = {}
-    for path in sorted(SOURCE.rglob("*.py")):
-        if "tests" in path.parts or "testing" in path.parts:
-            continue
-        rel = path.relative_to(SOURCE).as_posix()
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+    for rel, tree in _trees().items():
 
         def visit(node: ast.AST, stack: tuple[str, ...], rel: str = rel) -> None:
             for child in ast.iter_child_nodes(node):
@@ -191,25 +199,25 @@ def _base(node: ast.expr) -> str | None:
 def _own_responses() -> dict[str, set[str]]:
     """By file, the names that are a response class of Sift's own: a subclass of one in
     `_SERVES`, where it is defined and where it is imported from there."""
-    trees = {
-        path.relative_to(SOURCE).as_posix(): ast.parse(path.read_text(encoding="utf-8"))
-        for path in sorted(SOURCE.rglob("*.py"))
-        if "tests" not in path.parts and "testing" not in path.parts
-    }
+    trees = _trees()
     module = {rel: "sift." + rel.removesuffix(".py").replace("/", ".") for rel in trees}
     defined: set[tuple[str | None, str]] = set()
     names: dict[str, set[str]] = {rel: set() for rel in trees}
+    telling = {
+        rel: [one for one in ast.walk(tree) if isinstance(one, ast.ClassDef | ast.ImportFrom)]
+        for rel, tree in trees.items()
+    }
     grew = True
     while grew:
         grew = False
-        for rel, tree in trees.items():
-            for node in ast.walk(tree):
+        for rel, nodes in telling.items():
+            for node in nodes:
                 found: list[str] = []
                 if isinstance(node, ast.ClassDef):
                     if {_base(base) for base in node.bases} & (_SERVES | names[rel]):
                         found.append(node.name)
                         defined.add((module[rel], node.name))
-                elif isinstance(node, ast.ImportFrom):
+                else:
                     found += [
                         alias.asname or alias.name
                         for alias in node.names
