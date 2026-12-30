@@ -49,6 +49,7 @@ from sift.kernel.tests.content_helpers import (
 )
 from sift.kernel.vocabulary import FINGERPRINTS_EMPTY
 from sift.testing.fixtures import LibraryRoot
+from sift.testing.owed import wanting
 
 # --- The schema ----------------------------------------------------------------------
 
@@ -726,8 +727,8 @@ async def test_a_folder_that_refuses_a_piece_of_work_takes_its_files_out_of_ever
 
     assert (await store.asset_count(), await store.asset_count(within)) == (5, 3)
     thumbs = VerdictProduct.THUMBNAILS.value
-    assert await store.wanting_count(thumbs) == 5
-    assert await store.wanting_count(thumbs, within) == 3
+    assert await wanting(store, thumbs) == 5
+    assert await wanting(store, thumbs, within) == 3
     assert await store.coming_count(thumbs) == 2
     assert await store.coming_count(thumbs, within) == 1
 

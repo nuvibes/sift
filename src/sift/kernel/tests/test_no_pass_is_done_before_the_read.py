@@ -22,6 +22,7 @@ from sift.slices.importing.products import Product, ProductRegistry
 from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.work_coming import with_unread
 from sift.testing.fixtures import LibraryRoot
+from sift.testing.owed import nobody, wanting
 from sift.wiring import work_ahead
 
 pytestmark = pytest.mark.unit
@@ -119,9 +120,10 @@ async def _read_and_made(database: Database, asset_id: str, media_type: str) -> 
 
 async def _bar(registry: ProductRegistry, content: ContentStore, key: str) -> tuple[int, int]:
     """One product's bar as Activity draws it: `(done, total)`."""
-    left = (await work_ahead._product_left(registry, content, key, [])).waiting
-    total = max(await work_ahead._product_wanted(registry, content, key), left)
-    return total - left, total
+    asked = await work_ahead._asked_of(registry, key)
+    assert asked is not None
+    owed = (await content.owed({key: asked}, nobody))[key]
+    return owed.done, owed.done + owed.waiting
 
 
 async def test_no_row_after_the_read_is_further_on_than_the_read(
@@ -140,7 +142,7 @@ async def test_no_row_after_the_read_is_further_on_than_the_read(
             assert all(done <= read for done, _total in bars), (step, family, bars)
             # Not merely held down: every file is in every bar it is made for, read or not.
             assert [total for _done, total in bars] == [
-                await content_store.wanting_count(key) for key in keys
+                await wanting(content_store, key) for key in keys
             ]
         whole = await _bar(registry, content_store, "faces")
         assert whole == (step, len(files)), step

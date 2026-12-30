@@ -6,24 +6,17 @@ from __future__ import annotations
 
 import asyncio
 import importlib
-from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import pytest
 import structlog
-from fastapi import FastAPI
-from fastapi.testclient import TestClient
 from structlog.testing import capture_logs
 
-from sift.kernel import wiring
-from sift.kernel.config import get_settings
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue, WorkerPool
+from sift.kernel.jobs import JobQueue
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.work_ahead import WorkAhead
-from sift.main import create_app
 from sift.slices.media_jobs import pooled
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
 
@@ -102,25 +95,3 @@ async def test_the_rows_are_read_as_the_page_reads_them(
     ahead = WorkAhead(fresh_for=3600.0)
     await router._say_now(queue, ahead, book, None, None)
     assert pooled.said_within(60.0), "the families were read and their rows said"
-
-
-@pytest.fixture
-def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[FastAPI]:
-    monkeypatch.setenv("SIFT_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("SIFT_CACHE_DIR", str(tmp_path / "cache"))
-
-    async def _no_workers(self: WorkerPool) -> None: ...
-
-    monkeypatch.setattr(WorkerPool, "start", _no_workers)
-    get_settings.cache_clear()
-    yield create_app()
-    get_settings.cache_clear()
-
-
-def test_identify_s_products_are_counted_by_media_kind(app: FastAPI) -> None:
-    """A video's Identify costs several photographs': its files left are counted by kind, as
-    Generate's are, so a queue whose videos come first is not priced at its first minutes."""
-    with TestClient(app):
-        ahead = wiring.part_of_app(app, wiring.WORK_AHEAD)
-        kinds = set(ahead._kind_counters)
-    assert {"face_scan", "watermark_read", "semantic_describe", "fingerprint_file"} <= kinds

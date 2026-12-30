@@ -7,7 +7,7 @@ from __future__ import annotations
 # The NAME only, never a connection, for the same reason `wiring/lifespan.py` carries this. `sqlite3.Error`
 # is what the settings converger catches, and the test below proves that arm is load-bearing by
 # raising one; nothing here opens a database.
-from functools import partial
+from collections.abc import Mapping
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -18,10 +18,9 @@ from fastapi import FastAPI
 
 from sift.kernel import attention, media, wiring
 from sift.kernel.access import Role, Viewer
-from sift.kernel.content import Lack
+from sift.kernel.content import Lack, Owed
 from sift.kernel.jobs import BACKGROUND_PRIORITY, JobQueue, register_handler
 from sift.kernel.jobs.switchboard import Readiness
-from sift.kernel.jobs.work_ahead import Split
 from sift.kernel.ledger import Actor
 from sift.kernel.ml.child import STILL_CHECKING
 from sift.kernel.tests.test_main_wiring import (
@@ -244,64 +243,6 @@ async def test_generate_left_is_split_by_the_kind_of_every_file_it_is_waiting_on
     assert split == {"video": 12, "image": 1}
 
 
-async def test_a_product_names_how_many_files_want_it() -> None:
-    """A product's bar is drawn over the files that want it, by the library's rule for its key:
-    a silent file never wants a fingerprint of the sound."""
-    from sift.kernel.jobs.families import Family
-    from sift.slices.importing.products import Product, ProductRegistry
-
-    async def on() -> bool:
-        return True
-
-    async def lack() -> object:
-        return object()
-
-    async def lacking_among(_ids: object) -> set[str]:
-        return set()
-
-    async def make(_context: object) -> None:
-        return None
-
-    async def eleven() -> str:
-        return "23:00"
-
-    products = ProductRegistry(night_start=eleven)
-    products.register(
-        Product(
-            family=Family.FINGERPRINT,
-            key="sound",
-            label="Sound",
-            help="",
-            switched_on=on,
-            lack=cast(Any, lack),
-            lacking_among=lacking_among,
-            build=make,
-        )
-    )
-    products.register(
-        Product(
-            family=Family.GENERATE,
-            key="pictures",
-            label="Pictures",
-            help="",
-            switched_on=on,
-            lack=cast(Any, lack),
-            lacking_among=lacking_among,
-            build=make,
-        )
-    )
-
-    class Content:
-        async def wanting_count(self, key: str, _within: object = None) -> int:
-            return {"sound": 7, "pictures": 100}[key]
-
-    content = cast(Any, Content())
-    assert await work_ahead._product_wanted(products, content, "sound") == 7
-    assert await work_ahead._product_wanted(products, content, "pictures") == 100
-    # A product this build does not have wants nothing.
-    assert await work_ahead._product_wanted(products, content, "gone") == 0
-
-
 async def test_a_set_under_the_floor_queues_the_dissolving_pass_in_the_background(
     tmp_path: Path,
 ) -> None:
@@ -327,60 +268,44 @@ async def test_a_set_under_the_floor_queues_the_dissolving_pass_in_the_backgroun
 
 
 class _Registry:
-    """The product registry as `_product_left` reads it: one product, and no folder refusing it."""
-
-    def __init__(self, product: Any) -> None:
-        self.product = product
+    """The product registry as the count reads it: three products, and no folder refusing them."""
 
     def get(self, key: str) -> Any:
-        return self.product if key == self.product.key else None
+        async def lack() -> Lack | None:
+            if key == "faces":
+                raise RuntimeError("the feature is not there")
+            return Lack("(1 = 1)") if key == "thumbnails" else None
+
+        return SimpleNamespace(key=key, lack=lack) if key != "sprites" else None
 
     async def within(self, _product: Any) -> None:
         return None
 
 
-class _Lacking:
-    """The content store's count of what is lacking: three read files, one of them under way."""
+async def test_a_product_that_wants_nothing_counts_nought_and_one_that_cannot_say_is_left_out() -> (
+    None
+):
+    asked: list[set[str]] = []
 
-    async def count_lacking(
-        self, lacks: list[Any], *, ticked: list[bool], roots: list[str] | None = None
-    ) -> Any:
-        return SimpleNamespace(each=[3] * len(lacks), files=3 if lacks else 0)
+    class Content:
+        async def owed(self, asks: Mapping[str, Any], _live: object) -> dict[str, Owed]:
+            asked.append(set(asks))
+            return {one: Owed(left={"video": 3}, coming=5) for one in asks}
 
-    async def count_lacking_by_kind(self, lacks: list[Any], *, among: list[str]) -> Any:
-        assert len(lacks) == 1 and among == ["f1"]
-        return {"video": SimpleNamespace(files=1)}
+    class Switching:
+        async def beside_owes(self) -> None:
+            return None
 
-    async def coming_count(self, key: str, _within: Any) -> int:
-        return {"thumbnails": 5}.get(key, 0)
-
-
-async def test_a_products_count_on_activity_takes_in_the_files_still_to_be_read() -> None:
-    """A count of what is lacking that read only files already read would count a first import's
-    every unread file as done. The files still to be read lack it as surely, and Activity counts
-    them; of the read ones, those no live job is about wait for their task."""
-
-    async def lack() -> Lack:
-        return Lack("(1 = 1)")
-
-    pictures = SimpleNamespace(key="thumbnails", lack=lack)
-    nothing_coming = SimpleNamespace(key="faces", lack=lack)
-
-    left = partial(work_ahead._product_left, content=cast(Any, _Lacking()))
-    assert await left(_Registry(pictures), key="thumbnails", live=["f1"]) == Split(  # type: ignore[arg-type]
-        8, 2, {"video": 1}
+    queue = SimpleNamespace(files_under_way=None)
+    found = await work_ahead._at_one_moment(
+        cast(Any, queue), cast(Any, _Registry()), cast(Any, Content()), cast(Any, Switching())
     )
-    assert await left(_Registry(nothing_coming), key="faces", live=[]) == Split(3, 3, {})  # type: ignore[arg-type]
 
-
-async def test_a_product_switched_off_or_unknown_waits_on_nothing() -> None:
-    async def off() -> None:
-        return None
-
-    switched_off = SimpleNamespace(key="thumbnails", lack=off)
-    left = partial(work_ahead._product_left, content=cast(Any, _Lacking()), live=["f1"])
-    assert await left(_Registry(switched_off), key="thumbnails") == Split(0)  # type: ignore[arg-type]
-    assert await left(_Registry(switched_off), key="previews") == Split(0)  # type: ignore[arg-type]
+    assert asked == [{"thumbnail"}]
+    assert found["thumbnail"].owed.waiting == 8
+    # Switched off, and not registered: nothing is wanted. A question that fails is not nought.
+    assert found["preview"].owed == found["sprite"].owed == Owed()
+    assert "face_scan" not in found
 
 
 # --- the small answers main gives the features that may not ask each other --------------------
@@ -582,20 +507,6 @@ def test_a_product_nothing_arrives_as_has_no_maker() -> None:
     assert workers._makers_of(cast(Any, [made_by, pressed_only])) == {
         "generate_file": ("thumbnails",)
     }
-
-
-async def test_a_products_mix_by_kind_is_the_lacking_count_for_that_product_alone() -> None:
-    async def lacking(
-        _registry: object, keys: list[str], _content: object, *, roots: list[str] | None = None
-    ) -> dict[str, int]:
-        assert keys == ["previews"] and roots is None
-        return {"video": 4}
-
-    with mock.patch.object(importing, "lacking_by_kind", lacking):
-        split = await work_ahead._product_left_by_kind(
-            cast(Any, object()), cast(Any, object()), "previews"
-        )
-    assert split == {"video": 4}
 
 
 # --- a number whose label calls it a limit is one ----------------------------------------------

@@ -7,9 +7,9 @@ import json
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from sift.kernel.db import in_clause
+from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import floor_at
-from sift.kernel.jobs.families import AGAIN
+from sift.kernel.jobs.families import AGAIN, PRODUCT_TYPES, Family
 from sift.kernel.jobs.queue_claim import _EXCLUSIVE_HELD
 from sift.kernel.jobs.queue_rows import (
     MAX_PAGE_SIZE,
@@ -180,6 +180,16 @@ _LIVE_FILES = """
 SELECT DISTINCT json_extract(payload, '$.asset_id') AS asset_id FROM jobs
  WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused'))
    AND json_type(payload, '$.asset_id') = 'text'
+"""
+
+# The files the live rows are about, by the type of the row and the products it names.
+_FILES_UNDER_WAY = """
+SELECT type, json_extract(payload, '$.products') AS products,
+       json_group_array(json_extract(payload, '$.asset_id')) AS files
+  FROM jobs
+ WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused'))
+   AND json_type(payload, '$.asset_id') = 'text'
+ GROUP BY 1, 2
 """
 
 # The live rows of some types, split by whether a person pressed them for some files or ran them
@@ -353,6 +363,13 @@ async def made_by(job_type: str, named: Sequence[str]) -> tuple[str, ...]:
     from sift.kernel.jobs import registry
 
     return await registry.made_by(str(job_type), named)
+
+
+def family_of(job_type: str) -> Family:
+    """`registry.family_of`, looked up as it is asked."""
+    from sift.kernel.jobs import registry
+
+    return registry.family_of(job_type)
 
 
 class Reads(SwitchboardReads):
@@ -529,6 +546,23 @@ class Reads(SwitchboardReads):
         """Every file a waiting or running job of any type is about. See `_LIVE_FILES`."""
         rows = await self._kept_read(("live_files",), lambda: self._db.fetch_all(_LIVE_FILES, ()))
         return [str(row["asset_id"]) for row in rows]
+
+    async def files_under_way(self, connection: Connection) -> dict[str, set[str]]:
+        """The files the live jobs are about by the kind of work done for them, read on the
+        caller's snapshot: a job's own type, the types of the products a carrier's task makes,
+        and for the read of a file every product's, since its end hands them on. A job that does
+        something else to a file brings none of its other work nearer."""
+        found: dict[str, set[str]] = {}
+        for row in await connection.execute_fetchall(_FILES_UNDER_WAY, ()):
+            job_type = str(row["type"])
+            made = await made_by(job_type, _products_named(row["products"]))
+            kinds = {job_type, *(PRODUCT_TYPES[one] for one in made if one in PRODUCT_TYPES)}
+            if family_of(job_type) is Family.SCAN:
+                kinds.update(PRODUCT_TYPES.values())
+            files = json.loads(row["files"])
+            for kind in kinds:
+                found.setdefault(kind, set()).update(files)
+        return found
 
     async def newest_of(self, job_type: str, *, limit: int) -> list[Job]:
         """The newest rows of a type that is always a few, in any state (`_NEWEST_OF_TYPE`)."""

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, ClassVar
 
 import numpy as np
@@ -39,6 +40,7 @@ from sift.slices.semantic.tests.test_service import (
     machine,
     picture,
 )
+from sift.testing.owed import nobody
 
 pytestmark = pytest.mark.integration
 
@@ -786,6 +788,32 @@ async def test_a_file_neither_set_could_describe_holds_nothing_up(
     assert await service.waiting_among(ids) == {ids[1]}
 
 
+async def _moved(service: SemanticService, store: ContentStore) -> tuple[int, int]:
+    """The switch-over's files described by the new set, and those left."""
+    asked = await service.beside_owes()
+    assert asked is not None
+    owed = (await store.owed({"beside": asked}, nobody))["beside"]
+    return owed.done, owed.waiting
+
+
+@pytest.mark.parametrize(("walked", "canceled", "itself"), [(0, 0, 0), (1, 0, 1), (1, 1, 0)])
+async def test_a_switch_over_walks_again_by_itself_once_asked_for_and_not_canceled(
+    wired: Wired, walked: int, canceled: int, itself: int
+) -> None:
+    from sift.slices.semantic import jobs
+
+    class Asked(Queue):
+        async def newest_of(self, job_type: str, *, limit: int) -> list[Any]:
+            return [SimpleNamespace(id="1", payload={})] * walked if job_type == walk else []
+
+        async def canceled_since_newest(self, *_types: object) -> bool:
+            return bool(canceled)
+
+    walk = jobs.SEMANTIC_SWITCH
+    await wired.service.begin_switch()
+    assert await jobs.walks_again(Asked(), wired.service) is bool(itself)  # type: ignore[arg-type]
+
+
 async def test_the_bar_counts_as_moved_only_what_the_new_set_described(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
@@ -799,12 +827,10 @@ async def test_the_bar_counts_as_moved_only_what_the_new_set_described(
         await service.describe_asset(asset_id)
     await service.begin_switch()
 
-    left = await service.beside_left(())
-    assert (await service.beside_wanted(), left.waiting) == (2, 2)
+    assert await _moved(service, content_store) == (0, 2)
 
     await jobs.describe_beside(Context(Queue(), {"asset_id": ids[0]}), service=service)  # type: ignore[arg-type]
-    left = await service.beside_left(())
-    assert (await service.beside_wanted(), left.waiting) == (2, 1)
+    assert await _moved(service, content_store) == (1, 1)
 
 
 async def test_a_file_the_new_set_cannot_open_now_never_lets_the_switch_happen_by_itself(
@@ -886,13 +912,11 @@ async def test_with_no_switch_over_under_way_nothing_is_left_to_describe_beside(
 
     assert await service.beside_lack() is None
     assert await service.beside_page(after="kept", limit=10) == ([], "kept", True)
-    assert (await service.beside_left(ids)).waiting == 0
-    assert await service.beside_left_by_kind() == {}
-    assert await service.beside_wanted() == 0
+    assert await service.beside_owes() is None
 
     await service.begin_switch()
 
-    assert await service.beside_left_by_kind() == {"image": 2}
+    assert await _moved(service, content_store) == (0, 2)
     # Under way, the models the library reads stay on this device.
     assert await service.remove_unneeded_models() == 0
 

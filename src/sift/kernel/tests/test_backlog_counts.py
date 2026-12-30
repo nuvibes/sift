@@ -32,6 +32,7 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import LibraryRoot
+from sift.testing.owed import wanting
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.unit
@@ -42,7 +43,7 @@ _EPOCH = 1_700_000_000
 class _Walks:
     """Kept counts that are never there, so every count walks the library as it always did."""
 
-    async def totals(self, terms: list[Term]) -> list[Totals] | None:
+    async def totals(self, terms: list[Term], *, snapshot: object = None) -> list[Totals] | None:
         return None
 
 
@@ -91,8 +92,8 @@ async def _every_count(store: ContentStore, root: LibraryRoot) -> list[object]:
         await store.count_lacking(terms, ticked=[True, False, True]),
         await store.count_lacking(terms, roots=[root.id]),
         await store.count_lacking_by_kind(terms),
-        await store.wanting_count(VerdictProduct.PREVIEWS.value),
-        await store.wanting_count(VerdictProduct.THUMBNAILS.value, refusing),
+        await wanting(store, VerdictProduct.PREVIEWS.value),
+        await wanting(store, VerdictProduct.THUMBNAILS.value, refusing),
         await store.asset_count(),
         await store.asset_count(refusing),
     ]

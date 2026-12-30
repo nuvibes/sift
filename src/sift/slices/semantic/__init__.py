@@ -19,6 +19,7 @@ from sift.slices.semantic.jobs import (
     carry_on,
     register_handlers,
     resume,
+    walks_again,
 )
 from sift.slices.semantic.jobs import (
     describe as describe_file,
@@ -86,6 +87,7 @@ __all__ = [
     "register_handlers",
     "resume",
     "router",
+    "walks_again",
 ]
 
 ENABLED_KEY = settings.ENABLED_KEY

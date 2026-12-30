@@ -200,21 +200,6 @@ _COMING = """(a.probed_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM file_verdicts pv
                        WHERE pv.asset_id = a.id AND pv.product = ? AND pv.transient = 0))"""
 
-# THE ONE RULE for what a product still has to do, both ends of every bar after the read: a file with
-# a present copy, not given up on, made for it, read or coming. Binds the read's verdict, then its.
-_WANTING = """{{PRESENT}}
-   AND ((a.probed_at IS NOT NULL AND {{MADE_FOR}}) OR ({{COMING}} AND {{MADE_FOR_UNREAD}}))
-   AND NOT EXISTS (SELECT 1 FROM file_verdicts v
-                    WHERE v.asset_id = a.id AND v.product = ? AND v.transient = 0)
-"""
-
-_COUNT_WANTING = (
-    """
-SELECT COUNT(*) AS total FROM assets a
- WHERE """
-    + _WANTING
-)
-
 _COUNT_COMING = """
 SELECT COUNT(*) AS total FROM assets a
  WHERE {{PRESENT}}
@@ -237,10 +222,6 @@ def _bar_statement(template: str, product: str | None) -> str:
 
 #: By the products a file's kind narrows, and None for the rest.
 _NARROWED = (*sorted(set(_MADE_FOR_READ) | set(UNREAD_KINDS)), None)
-
-_COUNT_WANTING_OF = {key: _bar_statement(_COUNT_WANTING, key) for key in _NARROWED}
-
-_WANTING_OF = {key: _bar_statement(_WANTING, key) for key in _NARROWED}
 
 _COUNT_COMING_OF = {key: _bar_statement(_COUNT_COMING, key) for key in _NARROWED}
 
@@ -572,19 +553,9 @@ class Counts(StoreCore):
 
         return await self._held(("asset_count", within), count)
 
-    async def wanting_count(self, product: str, within: Within | None = None) -> int:
-        """How many files want this product, read or coming, done or not: its bar's whole."""
-        statement = _COUNT_WANTING_OF.get(product, _COUNT_WANTING_OF[None])
-        params = (VerdictProduct.PROBE.value, product)
-        term = _within_term(_WANTING_OF.get(product, _WANTING_OF[None]), params, within)
-
-        async def count() -> int:
-            kept = await self._kept.totals([term])
-            if kept is not None:
-                return sum(kept[0].values())
-            return await self._count_bound(statement, params, within)
-
-        return await self._held(("wanting", product, within), count)
+    async def read_count(self) -> int:
+        """How many of the library's files have been read: what a scan has done."""
+        return await self.asset_count(Within("a.probed_at IS NOT NULL", ()))
 
     async def coming_count(self, product: str, within: Within | None = None) -> int:
         """How many unread files want this product: what `count_lacking` cannot see."""

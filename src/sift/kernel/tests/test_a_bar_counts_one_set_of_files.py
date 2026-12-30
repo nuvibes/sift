@@ -25,6 +25,7 @@ from sift.kernel.content.identity import RECIPE_VERSIONS, picture_verdict
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.testing.fixtures import LibraryRoot
+from sift.testing.owed import owed_of, wanting
 
 pytestmark = pytest.mark.unit
 
@@ -123,15 +124,13 @@ async def test_done_is_the_files_that_have_it_while_a_first_import_is_still_bein
     term = lacks_derivative([kind])
     assert term is not None
     verdict = picture_verdict(kind).value
-    wanting = await content_store.wanting_count(verdict)
-    # Filed under its product, as the registry files every term it counts.
-    lacking = (await content_store.count_lacking([replace(term, product=verdict)])).files
-    coming = await content_store.coming_count(verdict)
+    owed = await owed_of(content_store, verdict, term)
 
     photos_count = kind is DerivativeKind.THUMB
-    assert coming == (2 if photos_count else 1)
-    assert lacking == 1
-    assert wanting - lacking - coming == len(has_it) - (0 if photos_count else 1)
+    assert owed.coming == (2 if photos_count else 1)
+    assert owed.left == {"video": 1}
+    assert owed.done == len(has_it) - (0 if photos_count else 1)
+    assert owed.waiting == owed.coming + 1
 
 
 async def test_every_file_coming_wants_its_fingerprints(
@@ -142,7 +141,7 @@ async def test_every_file_coming_wants_its_fingerprints(
     await _file(temp_db, library_root, "image", read=False)
 
     fingerprints = VerdictProduct.FINGERPRINTS.value
-    assert await content_store.wanting_count(fingerprints) == 3
+    assert await wanting(content_store, fingerprints) == 3
     assert await content_store.coming_count(fingerprints) == 2
 
 
@@ -158,7 +157,7 @@ async def test_the_library_s_files_are_the_ones_browse_shows(
 
     assert await content_store.asset_count() == 2
     assert await content_store.asset_count(refusing_none) == 2
-    assert await content_store.wanting_count("music") == 1
+    assert await wanting(content_store, "music") == 1
 
 
 async def test_a_count_among_some_files_seeks_only_those(
@@ -198,9 +197,8 @@ def _counts_a_bar_is_drawn_from() -> list[tuple[str, str, tuple[object, ...]]]:
         term = replace(term, product=verdict)
         params = tuple(identity._term_params([term]))
         label = "fingerprints" if kind is None else kind.value
-        narrowed = verdict if verdict in identity._COUNT_WANTING_OF else None
+        narrowed = verdict if verdict in identity._COUNT_COMING_OF else None
         statements += [
-            (f"wanting {label}", identity._COUNT_WANTING_OF[narrowed], (probe, verdict)),
             (f"coming {label}", identity._COUNT_COMING_OF[narrowed], (probe, verdict)),
             (f"lacking {label}", identity._lacking_statement([term], [True]), params),
             (
@@ -212,7 +210,6 @@ def _counts_a_bar_is_drawn_from() -> list[tuple[str, str, tuple[object, ...]]]:
             ),
         ]
     statements += [
-        ("wanting music", identity._COUNT_WANTING_OF["music"], (probe, "music")),
         ("coming music", identity._COUNT_COMING_OF["music"], (probe, "music")),
     ]
     return statements

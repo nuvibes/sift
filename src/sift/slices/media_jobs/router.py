@@ -426,7 +426,7 @@ async def _work_of(
     work_ahead.observe((kind for kind, one in summary.run.items() if one.outstanding > 0), finished)
     # Never waits, a process's first read included: that one is said still counting.
     counted = await work_ahead.counted(wait=False)
-    ahead, wanted = counted.waiting, counted.wanted
+    ahead = counted.waiting
     # Every kind either half knows about: a counter with no jobs yet, or jobs with no counter.
     work: dict[str, KindOfWork] = {}
     for kind in (set(summary.run) | set(ahead)) - upkeep:
@@ -441,21 +441,20 @@ async def _work_of(
                 failed=one.failed,
             )
             continue
-        # Done is derived from what is left (`run_of`): the queue's window of finished jobs moves.
-        run = work_ahead.run_of(
-            kind,
-            left=left,
-            done_already=one.done,
-            busy=one.outstanding > 0,
-            wanted=wanted.get(kind),
-        )
+        # Counted from the library; else from what is left (`run_of`), since the queue's window of
+        # finished jobs moves.
+        done = counted.done.get(kind)
         work[kind] = KindOfWork(
-            done=run.done,
+            done=work_ahead.run_of(
+                kind, left=left, done_already=one.done, busy=one.outstanding > 0
+            ).done
+            if done is None
+            else done,
             outstanding=one.outstanding + one.later,
             later=one.later,
             failed=one.failed,
-            waiting=run.left,
-            total=run.total if kind in wanted else None,
+            waiting=left,
+            total=None if done is None else done + left,
         )
     return work, counted
 

@@ -11,15 +11,18 @@ from typing import Any
 from fastapi import FastAPI
 
 from sift.kernel import wiring
-from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.content import ContentStore, LibraryStore, Owed, Owes, owes_product
 from sift.kernel.jobs import JobQueue, WorkAhead, by_itself_job_types, registered_families
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_rows import FilesToRead
-from sift.kernel.jobs.work_ahead import Split
+from sift.kernel.jobs.work_ahead import Standing
+from sift.kernel.log import get_logger
 from sift.kernel.wiring import provide
 from sift.slices import faces, importing, media_jobs, music, semantic, stash_migration, watermarks
 from sift.wiring.built import Storage, Understanding
 from sift.wiring.readiness import meaning_can_run, recognition_can_run
+
+log = get_logger(__name__)
 
 
 async def _nothing_ahead() -> int:
@@ -72,83 +75,56 @@ async def _pass_ahead_by_kind(
     return split
 
 
-async def _product_left(
-    products: importing.ProductRegistry, content: ContentStore, key: str, live: Sequence[str]
-) -> Split:
-    """How many files still want this one product, per its switch, unread files included."""
-    lacking = await importing.files_lacking(products, [key], content)
+#: The products counted together, by the job type each one's work is counted under.
+_COUNTED: dict[str, str] = {
+    **{picture.job_type: picture.key for picture in media_jobs.PICTURES},
+    media_jobs.FINGERPRINT_FILE: "fingerprints",
+    faces.FACE_SCAN: "faces",
+    semantic.SEMANTIC_DESCRIBE: "meaning",
+    watermarks.WATERMARK_READ: "watermarks",
+    music.AUDIO_FINGERPRINT: music.PRODUCT,
+}
+
+
+async def _asked_of(products: importing.ProductRegistry, key: str) -> Owes | None:
+    """What to count for one product, or None for one not registered or that wants nothing."""
     product = products.get(key)
     lack = None if product is None else await product.lack()
     if product is None or lack is None:
-        return Split(waiting=lacking)
-    within = await products.within(product)
-    term = replace(lack, product=key, within=within)
-    under_way = await content.count_lacking_by_kind([term], among=live) if live else {}
-    arriving = {kind: one.files for kind, one in under_way.items()}
-    coming = await content.coming_count(key, within)
-    return Split(lacking + coming, max(0, lacking - sum(arriving.values())), arriving)
+        return None
+    return owes_product(replace(lack, within=await products.within(product)), key)
 
 
-async def _product_left_by_kind(
-    products: importing.ProductRegistry, content: ContentStore, key: str
-) -> dict[str, int]:
-    """`_product_left` by media kind, for the mix the estimate prices."""
-    return await importing.lacking_by_kind(products, [key], content)
-
-
-async def _product_wanted(
-    products: importing.ProductRegistry, content: ContentStore, key: str
-) -> int:
-    """How many files want this product at all, done or not: the denominator of its bar."""
-    product = products.get(key)
-    if product is None or await product.lack() is None:
-        return 0
-    return await content.wanting_count(key, await products.within(product))
-
-
-#: The products counted by media kind for the time they price: Identify's and the fingerprints.
-_PRICED_BY_KIND = frozenset(
-    {
-        faces.FACE_SCAN,
-        watermarks.WATERMARK_READ,
-        semantic.SEMANTIC_DESCRIBE,
-        media_jobs.FINGERPRINT_FILE,
-    }
-)
-
-
-def _register_products(
-    ahead: WorkAhead, products: importing.ProductRegistry, store: Storage
-) -> None:
-    # The same counts asked of each product's own switch, with the denominator beside each.
-    for picture in media_jobs.PICTURES:
-        ahead.register_split(
-            picture.job_type, partial(_product_left, products, store.content, picture.key)
-        )
-        ahead.register_total(
-            picture.job_type, partial(_product_wanted, products, store.content, picture.key)
-        )
-        ahead.register_kinds(
-            picture.job_type, partial(_product_left_by_kind, products, store.content, picture.key)
-        )
-    # And the four that are not pictures, so the Identify row counts every pass it runs.
-    for job_type, product_key in (
-        (media_jobs.FINGERPRINT_FILE, "fingerprints"),
-        (faces.FACE_SCAN, "faces"),
-        (semantic.SEMANTIC_DESCRIBE, "meaning"),
-        (watermarks.WATERMARK_READ, "watermarks"),
-        (music.AUDIO_FINGERPRINT, music.PRODUCT),
-    ):
-        ahead.register_split(job_type, partial(_product_left, products, store.content, product_key))
-        ahead.register_total(
-            job_type, partial(_product_wanted, products, store.content, product_key)
-        )
-        # Split by media kind where a video costs several photographs: a queue whose videos come
-        # first finishes far sooner than its first minutes' pace says.
-        if job_type in _PRICED_BY_KIND:
-            ahead.register_kinds(
-                job_type, partial(_product_left_by_kind, products, store.content, product_key)
-            )
+async def _at_one_moment(
+    queue: JobQueue,
+    products: importing.ProductRegistry,
+    content: ContentStore,
+    switching: semantic.SemanticService,
+) -> dict[str, Standing]:
+    """Every product's files done, left and on their way, and the switch-over's to the new Smart
+    Search models, from one snapshot. A product switched off wants nothing."""
+    found: dict[str, Standing] = {}
+    asks: dict[str, Owes] = {}
+    for job_type, key in _COUNTED.items():
+        try:
+            asked = await _asked_of(products, key)
+        except Exception as exc:
+            # Left out, which is "not known": nought would say its work is finished.
+            log.warning("work_ahead.product_unread", product=key, error=str(exc))
+            continue
+        found[job_type] = Standing(Owed())
+        if asked is not None:
+            asks[job_type] = asked
+    moving = await switching.beside_owes()
+    found[semantic.SEMANTIC_DESCRIBE_BESIDE] = Standing(Owed())
+    by_itself = False
+    if moving is not None:
+        asks[semantic.SEMANTIC_DESCRIBE_BESIDE] = moving
+        by_itself = await semantic.walks_again(queue, switching)
+    for job_type, owed in (await content.owed(asks, queue.files_under_way)).items():
+        beside = job_type == semantic.SEMANTIC_DESCRIBE_BESIDE
+        found[job_type] = Standing(owed, on_request=not (beside and by_itself))
+    return found
 
 
 def _declare_readiness(
@@ -185,9 +161,7 @@ def build_work_ahead(
 ) -> None:
     """What is still to come per kind of job, and whether each pass can run at all."""
     # Each counter belongs to whoever owns the record it reads.
-    ahead = WorkAhead(
-        live_files=queue.live_files, to_read=partial(_walks_to_read, queue, store.library)
-    )
+    ahead = WorkAhead(to_read=partial(_walks_to_read, queue, store.library))
     ahead.register(media_jobs.PROBE, store.content.unread_count)
 
     # One counter per pass; a run's page job weighs nothing, or its files would count twice.
@@ -200,18 +174,14 @@ def build_work_ahead(
         generate_file,
         partial(_pass_ahead_by_kind, queue, generate_run, generate_file, products, store.content),
     )
-    _register_products(ahead, products, store)
+    ahead.register_together(
+        partial(_at_one_moment, queue, products, store.content, understanding.semantic)
+    )
     ahead.register(
         stash_migration.STASH_ARRIVED,
         wiring.part_of_app(app, stash_migration.SERVICE).arrived_count,
     )
-    # The walk has no product behind it, so only its denominator can be counted.
-    ahead.register_total(media_jobs.PROBE, store.content.asset_count)
-    # Moving a library to the new Smart Search models: its own count, priced as its own pass.
-    switching = understanding.semantic
-    ahead.register_split(semantic.SEMANTIC_DESCRIBE_BESIDE, switching.beside_left)
-    ahead.register_total(semantic.SEMANTIC_DESCRIBE_BESIDE, switching.beside_wanted)
-    ahead.register_kinds(semantic.SEMANTIC_DESCRIBE_BESIDE, switching.beside_left_by_kind)
+    ahead.register_done(media_jobs.PROBE, store.content.read_count)
     _declare_readiness(queue, products, understanding)
 
     provide(app, wiring.WORK_AHEAD, ahead)

@@ -85,6 +85,14 @@ async def on_hold(queue: JobQueue, service: SemanticService, *, asking: int = 0)
     )
 
 
+async def walks_again(queue: JobQueue, service: SemanticService) -> bool:
+    """Whether the switch-over hands out by itself the files nothing is queued for: somebody
+    asked for its walk, and no cancel holds it (`switch_check`)."""
+    return bool(await queue.newest_of(SEMANTIC_SWITCH, limit=1)) and not await on_hold(
+        queue, service
+    )
+
+
 async def ask_for_walk(
     queue: JobQueue,
     service: SemanticService,

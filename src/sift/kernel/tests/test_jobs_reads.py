@@ -1077,6 +1077,10 @@ async def test_live_rows_are_counted_by_the_products_they_name_and_read_as_files
     assert sorted(await job_queue.live_asset_ids("identify_file")) == ["a-1", "a-2", "a-3"]
     await job_queue.enqueue("face_scan", {"asset_id": "a-1"}, require_handler=False)
     assert sorted(await job_queue.live_files()) == ["a-1", "a-2", "a-3"], "any type, each once"
+    async with job_queue._db.read() as connection:
+        under_way = await job_queue.files_under_way(connection)
+    assert under_way["face_scan"] == {"a-1", "a-2", "a-3"}, "its own row's, and the carrier's"
+    assert under_way["semantic_describe"] == {"a-3"}, "a job brings only what it makes nearer"
     assert await job_queue.live_products([]) == []
     held_scan = WaitingWork("face_scan", True, ())
     waiting = await job_queue.waiting_files(

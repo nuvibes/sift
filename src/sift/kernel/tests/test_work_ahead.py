@@ -10,13 +10,13 @@ anything for exactly as long as somebody was watching it.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
 
 import pytest
 
+from sift.kernel.content import Owed
 from sift.kernel.jobs import work_ahead
 from sift.kernel.jobs.queue_rows import FilesToRead
-from sift.kernel.jobs.work_ahead import Counter, Split, WorkAhead
+from sift.kernel.jobs.work_ahead import Counter, Standing, WorkAhead
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
@@ -386,16 +386,13 @@ class _Library:
         self.failed: set[str] = set()
 
     def ahead(self) -> WorkAhead:
-        async def live_files() -> list[str]:
-            return sorted(self.live)
-
-        async def split(live: Sequence[str]) -> Split:
+        async def owed() -> dict[str, Standing]:
             waiting = self.lacking - self.failed
-            arriving = len(waiting & set(live))
-            return Split(len(waiting), len(waiting) - arriving, {"video": arriving})
+            under_way = len(waiting & self.live)
+            return {"preview": Standing(Owed({"video": len(waiting)}, {"video": under_way}))}
 
-        ahead = WorkAhead(fresh_for=3600.0, live_files=live_files)
-        ahead.register_split("preview", split)
+        ahead = WorkAhead(fresh_for=3600.0)
+        ahead.register_together(owed)
         return ahead
 
 
@@ -537,64 +534,32 @@ def test_a_kind_that_is_not_busy_has_no_run_and_is_measured_fresh_next_time() ->
     assert started.total == 40, "a new run was measured against the last one"
 
 
-# --- the denominator the bar never had ---------------------------------------------------------
+# --- what is done, counted --------------------------------------------------------------------
 
 
-def test_a_finished_library_draws_a_full_bar_and_not_an_empty_one() -> None:
-    """A BAR AT 0 PERCENT WHENEVER NOTHING IS OUTSTANDING would be every moment somebody reads the
-    Activity screen on a library with nothing to do. With the size of the RUN as the denominator, a
-    kind that is not busy has no run, so a library that was entirely finished would divide nought
-    by nought. Counted from the library, done over total is defined at rest."""
-    ahead = WorkAhead()
-
-    at_rest = ahead.run_of("thumbnail", left=0, done_already=0, busy=False, wanted=100_000)
-
-    assert (at_rest.total, at_rest.done, at_rest.left) == (100_000, 100_000, 0)
-
-
-def test_the_library_total_beats_the_run_even_while_work_is_moving() -> None:
-    """The run's size is the size of a batch; the library's is what the pass is measured against.
-    A screen opened halfway through says how much of the LIBRARY has the work, which is the
-    question, rather than how much of whatever batch happened to be in flight."""
-    ahead = WorkAhead()
-    ahead.run_of("face_scan", left=500, done_already=0, busy=True, wanted=100_000)
-
-    moving = ahead.run_of("face_scan", left=91_000, done_already=4, busy=True, wanted=100_000)
-
-    assert (moving.total, moving.done) == (100_000, 9_000)
-
-
-def test_a_total_that_has_fallen_behind_never_reports_more_done_than_there_was() -> None:
-    """A total read a moment before a folder arrived would otherwise be smaller than what is left,
-    and the bar would run past its end."""
-    ahead = WorkAhead()
-
-    behind = ahead.run_of("thumbnail", left=200, done_already=0, busy=True, wanted=100)
-
-    assert (behind.total, behind.done) == (200, 0)
-
-
-async def test_the_total_and_the_remainder_are_asked_on_one_cycle() -> None:
-    """Two answers read a second apart describe two moments, and a total smaller than its own
-    remainder draws a bar past its end. They share the cache the counters already had."""
+async def test_what_is_done_and_what_is_left_are_asked_on_one_cycle() -> None:
+    """Two answers read a second apart describe two moments. They share the counters' cache; a
+    kind whose left cannot be counted says nothing of what it has done."""
     asked: list[str] = []
 
     async def left() -> int:
         asked.append("left")
         return 7
 
-    async def wanted() -> int:
-        asked.append("wanted")
-        return 70
+    async def done() -> int:
+        asked.append("done")
+        return 63
 
     ahead = WorkAhead()
-    ahead.register("thumbnail", left)
-    ahead.register_total("thumbnail", wanted)
+    ahead.register("probe", left)
+    ahead.register("thumbnail", _raising())
+    ahead.register_done("probe", done)
+    ahead.register_done("thumbnail", done)
 
-    assert await ahead.waiting() == {"thumbnail": 7}
-    assert await ahead.wanted() == {"thumbnail": 70}
+    first, again = await ahead.counted(), await ahead.counted()
 
-    assert asked == ["left", "wanted"], "the second question asked again instead of sharing"
+    assert first.waiting == {"probe": 7} and first.done == again.done == {"probe": 63}
+    assert asked == ["left", "done", "done"], "asked again instead of sharing"
 
 
 async def test_what_the_walks_have_left_to_read_is_taken_on_the_same_count() -> None:
@@ -610,14 +575,15 @@ async def test_what_the_walks_have_left_to_read_is_taken_on_the_same_count() -> 
         return FilesToRead(by_kind=left, uncounted=added[0], read_before=added[0])
 
     ahead = WorkAhead(fresh_for=3600.0, to_read=walks)
-    ahead.register_total("probe", taken_in)
+    ahead.register("probe", _answering(0))
+    ahead.register_done("probe", taken_in)
     first = await ahead.counted()
     read[0], added[0] = 600, 1
 
     held = await ahead.counted()
     now = await ahead.unread_now(held)
 
-    assert held.wanted["probe"] + held.unread.by_kind["video"] == 769  # type: ignore[union-attr]
+    assert held.done["probe"] + held.unread.by_kind["video"] == 769  # type: ignore[union-attr]
     assert now == FilesToRead(by_kind={"video": 769.0}, uncounted=1, read_before=1), (
         "a folder added is told now"
     )
@@ -651,55 +617,27 @@ async def test_what_is_waiting_is_split_by_media_kind_where_a_counter_can_say() 
     assert await ahead.waiting_by_kind() == {"preview": {"video": 40, "gif": 3}}
 
 
-async def test_a_split_count_says_what_stands_and_what_arrives_from_one_read_of_the_live_files() -> (
-    None
-):
-    asked: list[Sequence[str]] = []
-    reads: list[int] = []
+async def test_kinds_counted_together_say_what_is_on_its_way_and_what_waits_for_a_run() -> None:
+    """Of 2,727 files read and lacking faces, 36 have a job; the others wait for a run of the
+    task, or are handed out by themselves where a pass of its own walks for them."""
+    owed = Owed(left={"video": 2000, "image": 727, "gif": 0}, under_way={"video": 36}, coming=5)
 
-    async def live() -> list[str]:
-        reads.append(1)
-        return ["f1", "f2"]
+    async def together() -> dict[str, Standing]:
+        return {
+            "face_scan": Standing(owed),
+            "describe_beside": Standing(owed, on_request=False),
+        }
 
-    async def faces(files: Sequence[str]) -> Split:
-        asked.append(files)
-        return Split(waiting=2727, standing=2691, arriving={"video": 36, "image": 0})
-
-    async def broken() -> list[str]:
-        raise RuntimeError("the queue is not there")
-
-    ahead = WorkAhead(live_files=live)
-    ahead.register_split("face_scan", faces)
-    ahead.register_split("watermark_read", faces)
-    counted = await ahead.counted()
-
-    assert counted.waiting == {"face_scan": 2727, "watermark_read": 2727}
-    assert counted.standing == {"face_scan": 2691, "watermark_read": 2691}
-    assert counted.arriving["face_scan"] == {"video": 36}
-    assert reads == [1] and asked == [["f1", "f2"], ["f1", "f2"]]
-
-    blind = WorkAhead(live_files=broken)
-    blind.register_split("face_scan", faces)
-    counted = await blind.counted()
-    assert counted.waiting == {"face_scan": 2727} and counted.standing == {}
-
-
-async def test_a_split_counter_that_fails_is_left_out_while_the_others_are_counted() -> None:
-    async def faces(files: Sequence[str]) -> Split:
-        return Split(waiting=40, standing=30, arriving={"video": 10})
-
-    async def broken(files: Sequence[str]) -> Split:
+    async def broken() -> dict[str, Standing]:
         raise RuntimeError("the table is not there")
 
-    ahead = WorkAhead(live_files=_files)
-    ahead.register_split("face_scan", faces)
-    ahead.register_split("watermark_read", broken)
+    ahead = WorkAhead()
+    ahead.register_together(broken)
+    ahead.register_together(together)
     counted = await ahead.counted()
 
-    assert counted.waiting == {"face_scan": 40}
-    assert counted.standing == {"face_scan": 30}
-    assert counted.arriving == {"face_scan": {"video": 10}}
-
-
-async def _files() -> list[str]:
-    return ["f1"]
+    assert counted.waiting == {"face_scan": 2732, "describe_beside": 2732}
+    assert counted.standing == {"face_scan": 2691, "describe_beside": 0}
+    assert counted.coming == {"face_scan": 5, "describe_beside": 2696}
+    assert counted.arriving["face_scan"] == {"video": 36}
+    assert counted.by_kind["face_scan"] == {"video": 2000, "image": 727}

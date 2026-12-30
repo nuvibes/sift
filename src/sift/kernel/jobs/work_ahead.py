@@ -6,12 +6,13 @@ Counted from what Sift records as done; an old answer is served while one count 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from time import monotonic
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
+from sift.kernel.content.identity_owed import Owed
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.log import get_logger
 
@@ -25,18 +26,16 @@ KindCounter = Callable[[], Awaitable[Mapping[str, int]]]
 
 
 @dataclass(frozen=True, slots=True)
-class Split:
-    """What waits for one kind of work, told apart by whether anything is on its way for it."""
+class Standing:
+    """One kind of work at one moment, and whether what nothing is on its way for needs a run of
+    its task (True) or is handed out by itself."""
 
-    waiting: int
-    standing: int = 0
-    """Of those, read files no live job is about: they wait for a run of their task."""
-    arriving: dict[str, int] = field(default_factory=dict)
-    """The read files waiting that a live job is about, by media kind."""
+    owed: Owed
+    on_request: bool = True
 
 
-SplitCounter = Callable[[Sequence[str]], Awaitable[Split]]
-"""A `Split`, given every file a live job is about."""
+TogetherCounter = Callable[[], Awaitable[Mapping[str, Standing]]]
+"""Several kinds of work counted at one moment, by job type."""
 
 #: The dashboard re-reads several times a second during an import; a backlog moves slowly.
 FRESH_FOR_SECONDS = 5.0
@@ -51,14 +50,16 @@ class Ahead:
 
     waiting: dict[str, int] = field(default_factory=dict)
     """Files waiting for each kind of work that have no job for it yet. See `WorkAhead.waiting`."""
-    wanted: dict[str, int] = field(default_factory=dict)
-    """Files that want each kind of work, done or not. See `WorkAhead.wanted`."""
     by_kind: dict[str, dict[str, int]] = field(default_factory=dict)
     """What is waiting, split by media kind. See `WorkAhead.waiting_by_kind`."""
+    done: dict[str, int] = field(default_factory=dict)
+    """Files that have each kind of work, counted, where a counter can say."""
+    coming: dict[str, int] = field(default_factory=dict)
+    """Of what is waiting, what is handed out by itself later: files not read yet."""
     standing: dict[str, int] = field(default_factory=dict)
-    """Of what is waiting, what nothing is on its way for. See `Split`."""
+    """Of what is waiting, read files that only a run of their task reaches."""
     arriving: dict[str, dict[str, int]] = field(default_factory=dict)
-    """What is on its way, by media kind. See `Split`."""
+    """The read files waiting that a live job is on its way to, by media kind."""
     unread: FilesToRead | None = None
     """What the folder walks have still to read, so a file is counted read or unread, never both."""
     settled: bool = True
@@ -87,22 +88,21 @@ class WorkAhead:
         self,
         *,
         fresh_for: float = FRESH_FOR_SECONDS,
-        live_files: Callable[[], Awaitable[Sequence[str]]] | None = None,
         to_read: Callable[[], Awaitable[FilesToRead]] | None = None,
     ) -> None:
         self._counters: dict[str, Counter] = {}
-        self._splits: dict[str, SplitCounter] = {}
-        self._live_files = live_files
+        self._together: list[TogetherCounter] = []
+        self._done: dict[str, int] = {}
+        self._coming: dict[str, int] = {}
         self._to_read = to_read
         self._unread: FilesToRead | None = None
         self._standing: dict[str, int] = {}
         self._arriving: dict[str, dict[str, int]] = {}
-        self._totals: dict[str, Counter] = {}
+        self._done_counters: dict[str, Counter] = {}
         self._kind_counters: dict[str, KindCounter] = {}
         self._by_kind: dict[str, dict[str, int]] = {}
         self._fresh_for = fresh_for
         self._answer: dict[str, int] = {}
-        self._wanted: dict[str, int] = {}
         #: None while no answer can be handed out (nothing counted, or `observe` found it wrong).
         self._asked_at: float | None = None
         #: What the last whole count cost, in seconds. See `COUNTING_SHARE`.
@@ -128,14 +128,14 @@ class WorkAhead:
         """Say how to count what is waiting for one kind of work; a second call replaces it."""
         self._counters[job_type] = counter
 
-    def register_split(self, job_type: str, counter: SplitCounter) -> None:
-        """Count waiting work with what of it is on its way, in place of `register`."""
-        self._splits[job_type] = counter
+    def register_together(self, counter: TogetherCounter) -> None:
+        """Count several kinds of work at one moment: what each has done, left and on its way."""
+        self._together.append(counter)
 
-    def register_total(self, job_type: str, counter: Counter) -> None:
-        """Say how to count the files that want this work, done or not: a bar's denominator."""
+    def register_done(self, job_type: str, counter: Counter) -> None:
+        """Say how to count the files that have this work: with what is left, a bar's whole."""
         # Without one, a finished library's bar is nought over nought and draws empty.
-        self._totals[job_type] = counter
+        self._done_counters[job_type] = counter
 
     def register_kinds(self, job_type: str, counter: KindCounter) -> None:
         """Say how to split waiting work by media kind, a mix the time estimate prices by."""
@@ -152,8 +152,9 @@ class WorkAhead:
             known=known,
             recount_in=None if settled or not known else self._recount_in(),
             waiting=dict(self._answer),
-            wanted=dict(self._wanted),
             by_kind={job_type: dict(kinds) for job_type, kinds in self._by_kind.items()},
+            done=dict(self._done),
+            coming=dict(self._coming),
             standing=dict(self._standing),
             arriving={job_type: dict(kinds) for job_type, kinds in self._arriving.items()},
             unread=self._unread,
@@ -178,10 +179,6 @@ class WorkAhead:
     async def waiting(self) -> dict[str, int]:
         """Files waiting per kind with no job yet; a failed counter is absent, never nought."""
         return (await self.counted()).waiting
-
-    async def wanted(self) -> dict[str, int]:
-        """Files wanting each kind of work, done or not, cached with `waiting` as one moment."""
-        return (await self.counted()).wanted
 
     def observe(self, busy: Iterable[str], finished: Mapping[str, int]) -> None:
         """Note what the queue finished and holds; a run ended since the count makes it wrong."""
@@ -253,15 +250,29 @@ class WorkAhead:
         started = monotonic()
         try:
             answer = await self._count(self._counters)
-            standing, arriving = await self._apart(answer)
-            wanted = await self._count(self._totals)
-            unread = await self._walks()
+            done = await self._count(self._done_counters)
             by_kind = await self._split(self._kind_counters)
+            apart = await self._at_one_moment()
+            unread = await self._walks()
         finally:
             self._counting = None
-        self._answer, self._wanted, self._by_kind = answer, wanted, by_kind
+        done = {one: n for one, n in done.items() if one in answer}
+        for job_type, (owed, _on_request) in apart.items():
+            answer[job_type], done[job_type] = owed.waiting, owed.done
+            by_kind[job_type] = {kind: n for kind, n in owed.left.items() if n > 0}
+        self._answer, self._done, self._by_kind = answer, done, by_kind
         self._unread = unread
-        self._standing, self._arriving = standing, arriving
+        self._coming = {
+            one: owed.coming + (0 if on_request else owed.standing)
+            for one, (owed, on_request) in apart.items()
+        }
+        self._standing = {
+            one: owed.standing if on_request else 0 for one, (owed, on_request) in apart.items()
+        }
+        self._arriving = {
+            one: {kind: n for kind, n in owed.under_way.items() if n > 0}
+            for one, (owed, _on_request) in apart.items()
+        }
         self._finished_when_counted = finished
         self._cost = monotonic() - started
         self._counted_once, self._landed = True, wrong
@@ -285,30 +296,17 @@ class WorkAhead:
                 log.warning("work_ahead.counter_failed", job_type=job_type, error=str(exc))
         return counted
 
-    async def _apart(
-        self, answer: dict[str, int]
-    ) -> tuple[dict[str, int], dict[str, dict[str, int]]]:
-        """Each split kind's waiting into `answer`, with what stands and what arrives."""
-        standing: dict[str, int] = {}
-        arriving: dict[str, dict[str, int]] = {}
-        live: list[str] | None = []
-        try:
-            if self._splits and self._live_files is not None:
-                live = list(await self._live_files())
-        except Exception as exc:
-            log.warning("work_ahead.live_files_failed", error=str(exc))
-            live = None
-        for job_type, counter in self._splits.items():
+    async def _at_one_moment(self) -> dict[str, tuple[Owed, bool]]:
+        """Every kind the counters of several count, each with whether it waits for a run."""
+        found: dict[str, tuple[Owed, bool]] = {}
+        for counter in self._together:
             try:
-                split = await counter(live or [])
+                for job_type, one in (await counter()).items():
+                    found[job_type] = (one.owed, one.on_request)
+            # One broken counter must not blind the rest (see `waiting`).
             except Exception as exc:
-                log.warning("work_ahead.counter_failed", job_type=job_type, error=str(exc))
-                continue
-            answer[job_type] = max(0, split.waiting)
-            if live is not None:
-                standing[job_type] = max(0, min(split.standing, split.waiting))
-                arriving[job_type] = {kind: n for kind, n in split.arriving.items() if n > 0}
-        return standing, arriving
+                log.warning("work_ahead.counter_failed", error=str(exc))
+        return found
 
     async def _walks(self) -> FilesToRead | None:
         try:
@@ -327,17 +325,9 @@ class WorkAhead:
                 log.warning("work_ahead.counter_failed", job_type=job_type, error=str(exc))
         return split
 
-    def run_of(
-        self, job_type: str, *, left: int, done_already: int, busy: bool, wanted: int | None = None
-    ) -> Run:
-        """This kind's run: a size fixed at its start that only grows, so `done` never falls."""
-        # `wanted`, the library's own count, replaces the run's size wherever a kind has one.
-        if wanted is not None:
-            # Never below what is left, or the bar would run past its end.
-            total = max(wanted, left)
-            if not busy:
-                self._runs.pop(job_type, None)
-            return Run(total=total, done=total - left, left=left)
+    def run_of(self, job_type: str, *, left: int, done_already: int, busy: bool) -> Run:
+        """The run of a kind nothing counts the finished files of: a size fixed at its start that
+        only grows, so `done` never falls."""
         if not busy:
             self._runs.pop(job_type, None)
             return Run(total=left, done=0, left=left)

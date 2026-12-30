@@ -34,8 +34,6 @@ from sift.kernel.content.identity_counts import (
     _COUNT_COMING_OF,
     _COUNT_LACKING_BY_KIND,
     _COUNT_UNREAD,
-    _COUNT_WANTING_OF,
-    Counts,
     _lacking_statement,
     _term_params,
     lacks_derivative,
@@ -82,6 +80,7 @@ from sift.kernel.content.identity_models import (
     made_for,
     picture_verdict,
 )
+from sift.kernel.content.identity_owed import Owed, Owes, Owing, owes_product
 from sift.kernel.content.identity_paths import check_rel_path, derivative_relpath, params_key
 from sift.kernel.content.identity_places import Places
 from sift.kernel.content.identity_probes import Probes
@@ -97,7 +96,6 @@ __all__ = [
     "_COUNT_COMING_OF",
     "_COUNT_LACKING_BY_KIND",
     "_COUNT_UNREAD",
-    "_COUNT_WANTING_OF",
     "Asset",
     "ContentStore",
     "Derivative",
@@ -109,6 +107,8 @@ __all__ = [
     "Location",
     "LocationStatus",
     "MusicProvenance",
+    "Owed",
+    "Owes",
     "ProbeKeep",
     "Reach",
     "Verdict",
@@ -126,6 +126,7 @@ __all__ = [
     "location_from_row",
     "made_for",
     "music_provenance",
+    "owes_product",
     "params_key",
     "picture_verdict",
     "seed_music_on",
@@ -138,7 +139,7 @@ __all__ = [
 ]
 
 
-class ContentStore(Arrivals, Places, Derivatives, Verdicts, Probes, Fields, Counts):
+class ContentStore(Arrivals, Places, Derivatives, Verdicts, Probes, Fields, Owing):
     """The content model. One per database.
 
     Held on the application rather than reached for through a global, for the same reason the job

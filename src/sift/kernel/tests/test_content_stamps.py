@@ -45,6 +45,7 @@ from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.landing import registered_landings
 from sift.testing.fixtures import LibraryRoot
+from sift.testing.owed import wanting
 
 pytestmark = pytest.mark.regression
 
@@ -422,7 +423,7 @@ async def test_the_files_with_sound_are_counted_apart_from_the_library(
         )
     for asset_id in ("01HX00000000000000000000A1", "01HX00000000000000000000A2"):
         await store.add_location(asset_id=asset_id, root_id=library_root.id, rel_path=asset_id)
-    assert await store.wanting_count("music") == 1
+    assert await wanting(store, "music") == 1
     assert await store.asset_count() == 2
 
 

@@ -17,7 +17,8 @@ import json
 import re
 import time
 import weakref
-from collections.abc import Iterable, Sequence
+from collections.abc import AsyncIterator, Iterable, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -475,7 +476,9 @@ class StoredCounts:
             task.cancel()
         await asyncio.gather(*builds, return_exceptions=True)
 
-    async def totals(self, terms: Sequence[Term]) -> list[Totals] | None:
+    async def totals(
+        self, terms: Sequence[Term], *, snapshot: Connection | None = None
+    ) -> list[Totals] | None:
         """Each term's count per media kind, in order; None where the caller must walk: a term
         not built yet, which is then built in the background, or one a check found wrong.
 
@@ -484,7 +487,7 @@ class StoredCounts:
         reader never queues behind a write. Folding those files into the rows runs behind it, and
         so does a check that is due: a read costs the files that moved, never the library. A term
         the snapshot cannot answer is claimed and built behind the answer too, so a press never
-        waits on the writer here."""
+        waits on the writer here. In the caller's own `snapshot`, where one is given."""
         unique = list(dict.fromkeys(terms))
         if (
             self._stopped
@@ -493,7 +496,7 @@ class StoredCounts:
             or not self._watched(unique)
         ):
             return None
-        read = await self._read(unique)
+        read = await self._read(unique, snapshot)
         if read is not None:
             counted, behind, due = read
             if behind:
@@ -521,18 +524,16 @@ class StoredCounts:
         return True
 
     async def _read(
-        self, terms: Sequence[Term]
+        self, terms: Sequence[Term], snapshot: Connection | None
     ) -> tuple[dict[str, Totals] | None, bool, bool] | None:
         """Each term's count by signature from one read snapshot, whether a fold is owed and
         whether a check is due; None when a term is not kept and built: the writer's path decides."""
-        async with self._db.read() as connection:
-            await connection.execute("BEGIN")
-            try:
-                if await _too_far_behind(connection, terms):
-                    return None, True, False
-                return await _read_counts(connection, terms, int(self._clock()))
-            finally:
-                await _out_of_the_snapshot(connection)
+        if snapshot is None:
+            async with one_snapshot(self._db) as connection:
+                return await self._read(terms, connection)
+        if await _too_far_behind(snapshot, terms):
+            return None, True, False
+        return await _read_counts(snapshot, terms, int(self._clock()))
 
     def _fold_behind(self, terms: Sequence[Term]) -> None:
         """Fold the files marked since into the rows, one fold at a time, never awaited."""
@@ -591,12 +592,8 @@ class StoredCounts:
         """Walk one term once its check is due and compare, the kept count and the walk from one
         read snapshot so they agree exactly when the count is right. The writer is taken only to
         record the check, or to forget a count that disagrees, which is then built again."""
-        async with self._db.read() as connection:
-            await connection.execute("BEGIN")
-            try:
-                found = await _checked(connection, term, int(self._clock()))
-            finally:
-                await _out_of_the_snapshot(connection)
+        async with one_snapshot(self._db) as connection:
+            found = await _checked(connection, term, int(self._clock()))
         if found is None:
             return
         bit, agrees, kept, walked = found
@@ -723,6 +720,17 @@ class StoredCounts:
         await connection.execute(_SET_ASIDE, (_ASIDE, _ASIDE, asked - SET_ASIDE_SECONDS))
         await connection.execute(_PRUNE, (_ASIDE, _PRUNED_PER_WRITE))
         return more
+
+
+@asynccontextmanager
+async def one_snapshot(database: Database) -> AsyncIterator[Connection]:
+    """A read connection whose every statement sees the library as it is at the first of them."""
+    async with database.read() as connection:
+        await connection.execute("BEGIN")
+        try:
+            yield connection
+        finally:
+            await _out_of_the_snapshot(connection)
 
 
 async def _out_of_the_snapshot(connection: Connection) -> None:

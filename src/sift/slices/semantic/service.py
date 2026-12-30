@@ -19,10 +19,9 @@ import numpy as np
 from sift.kernel import media
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.config import Settings
-from sift.kernel.content import ContentStore, Lack, Reach, VerdictProduct
+from sift.kernel.content import ContentStore, Lack, Owes, Reach, VerdictProduct
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobHeld
-from sift.kernel.jobs.work_ahead import Split
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
 from sift.kernel.media_refusals import refused_for_good, verdict_code
@@ -768,6 +767,20 @@ class SemanticService:
             return None
         return await self.switch_lack()
 
+    async def beside_owes(self) -> Owes | None:
+        """The switch-over's work for the Activity row: the files the set read described that the
+        new set has not, and those it has; None with none under way."""
+        lack = await self.beside_lack()
+        if lack is None:
+            return None
+        chosen = await self.library_set()
+        target = self._records.lack(weights.revision_of(chosen.beside or weights.STANDARD))
+        read = self._records.ever(weights.revision_of(chosen.reading))
+        made = Lack(
+            f"({read.condition}) AND NOT ({target.condition})", (*read.params, *target.params)
+        )
+        return Owes(lack, made)
+
     async def beside_page(
         self, *, after: str, limit: int, again: bool = True
     ) -> tuple[list[str], str, bool]:
@@ -806,33 +819,6 @@ class SemanticService:
             reason="Describing this file with the new Smart Search models failed.",
             transient=True,
         )
-
-    async def beside_left(self, live: Sequence[str]) -> Split:
-        """What the switch-over has still to describe, for the Activity row: the files, and of
-        them those a live job is about, by media kind. Nothing with none under way."""
-        lack = await self.beside_lack()
-        if lack is None:
-            return Split(waiting=0)
-        waiting = (await self._content.count_lacking([lack])).files
-        under_way = await self._content.count_lacking_by_kind([lack], among=live) if live else {}
-        arriving = {kind: one.files for kind, one in under_way.items()}
-        return Split(waiting, max(0, waiting - sum(arriving.values())), arriving)
-
-    async def beside_left_by_kind(self) -> dict[str, int]:
-        """`beside_left` by media kind, the mix the time is priced by."""
-        lack = await self.beside_lack()
-        if lack is None:
-            return {}
-        counted = await self._content.count_lacking_by_kind([lack])
-        return {kind: one.files for kind, one in counted.items()}
-
-    async def beside_wanted(self) -> int:
-        """Every file the switch-over describes, done or not: the bar's denominator. Those are the
-        files the set read described; one never described has not moved, so it is not done."""
-        chosen = await self.library_set()
-        if chosen.beside is None:
-            return 0
-        return await self._records.described_count(weights.revision_of(chosen.reading))
 
     async def switch_state(self, viewer: Viewer) -> SwitchState | None:
         """What moving this library to the set every device runs would take, or how far it has
