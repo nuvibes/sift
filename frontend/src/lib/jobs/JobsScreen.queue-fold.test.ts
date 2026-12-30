@@ -34,7 +34,14 @@ function page(failed: number): JobsPage {
 		...{ jobs, total: 575, counts: { failed }, tallies: { failed, done: 574, all: 575 } },
 		...{ by_type: {}, names: {}, older: [], work: {}, families: {}, housekeeping: [] },
 		...{ stepping_back: false, step_back_share: 25, step_back_for: null, step_back_over: [] },
-		...{ turbo_mode: false, working: 0, password_wanted: 0, failed_task: null, paused: false }
+		...{
+			turbo_mode: false,
+			working: 0,
+			importing: 0,
+			password_wanted: 0,
+			failed_task: null,
+			paused: false
+		}
 	};
 }
 

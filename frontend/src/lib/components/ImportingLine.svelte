@@ -6,10 +6,9 @@
 	import { importTime } from '$lib/jobs/import-time';
 	import { imports } from '$lib/library/imports.svelte';
 
-	/* How many and how long, off the page of tasks already held. Past that page's end the count is
-	   the least there are. */
+	/* How many and how long, off the page of tasks already held. */
 	function hint(): string {
-		const files = `Importing ${imports.arrivingWhole ? '' : 'at least '}${filesSaid(imports.arriving)}`;
+		const files = `Importing ${filesSaid(imports.arriving)}`;
 		const time = importTime(imports.page);
 		return time === null ? files : `${files}. ${time}.`;
 	}
@@ -21,14 +20,13 @@
 			<span class="line">
 				<span class="turning"><Spinner size={10} /></span>
 				<Icon name="upload" size={16} />
-				<!-- A figure only where the queue's first page held every task still to do. -->
 				<span class="what">
 					Importing
-					{#if imports.arrivingWhole && imports.arriving === 1 && imports.arrivingFile}
+					{#if imports.arriving === 1 && imports.arrivingFile}
 						<AssetLink id={imports.arrivingFile.id}>{imports.arrivingFile.name}</AssetLink>
 					{:else}
 						<SettingLink section="jobs">
-							{imports.arrivingWhole ? filesSaid(imports.arriving) : 'files'}
+							{filesSaid(imports.arriving)}
 						</SettingLink>
 					{/if}
 				</span>

@@ -330,6 +330,11 @@ class JobsPage(Wire):
     families: dict[str, PassView] = Field(default={})
     #: The housekeeping beside them, in the order the screen draws it. See `Chore`.
     housekeeping: list[Chore] = Field(default=[])
+    importing: int = Field(
+        default=0,
+        description="How many files are being imported: those the scans have still to read, and "
+        "those whose pictures are not created yet, each once. What the line over a wall says.",
+    )
     stepping_back: bool = Field(
         default=False,
         description="Whether fewer tasks are running than usual because somebody is using the "

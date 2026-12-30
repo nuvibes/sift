@@ -194,6 +194,22 @@ SELECT type, json_extract(payload, '$.products') AS products,
  GROUP BY 1, 2
 """
 
+# The files on their way in, each once: the live steps of what brings files, by the file, and the
+# import or download itself until its first step is queued. A picture created again for a file
+# already here heads its own family or a press's, so it is none; nor is what was put off to later.
+_BEING_IMPORTED = """
+SELECT COUNT(DISTINCT CASE WHEN j.id = j.root_id THEN j.id
+                           ELSE json_extract(j.payload, '$.asset_id') END) AS files
+  FROM jobs AS j INDEXED BY ix_jobs_by_type CROSS JOIN jobs AS top ON top.id = j.root_id
+ WHERE j.type IN (SELECT value FROM json_each(:kinds))
+   AND j.state IN ('queued', 'running')
+   AND NOT (j.state = 'queued' AND j.run_after IS NOT NULL AND j.run_after > :now)
+   AND CASE WHEN j.id = j.root_id
+            THEN j.type IN (SELECT value FROM json_each(:bring))
+                 AND NOT EXISTS (SELECT 1 FROM jobs AS step WHERE step.parent_id = j.id)
+            ELSE top.type IN (SELECT value FROM json_each(:from)) END
+"""
+
 # The live rows of some types, split by whether a person pressed them for some files or ran them
 # over some folders (the top names `roots`), grouped by products and "again" (the first
 # placeholder, `families.AGAIN`): so Activity describes a run over forty files by those files.
@@ -565,6 +581,22 @@ class Reads(SwitchboardReads):
             for kind in kinds:
                 found.setdefault(kind, set()).update(files)
         return found
+
+    async def being_imported(
+        self, steps: Sequence[str], *, bring: Sequence[str], walks: Sequence[str]
+    ) -> int:
+        """How many files have a task of these `steps` queued or running that an import or download
+        (`bring`) or a scan (`walks`) began, or are one of `bring` itself (`_BEING_IMPORTED`)."""
+        asked = {
+            "kinds": json.dumps(sorted({*steps, *bring})),
+            "bring": json.dumps(sorted(bring)),
+            "from": json.dumps(sorted({*bring, *walks})),
+            "now": int(self._now()),
+        }
+        (row,) = await self._kept_read(
+            ("being_imported",), lambda: self._db.fetch_all(_BEING_IMPORTED, asked)
+        )
+        return int(row["files"])
 
     async def newest_of(self, job_type: str, *, limit: int) -> list[Job]:
         """The newest rows of a type that is always a few, in any state (`_NEWEST_OF_TYPE`)."""

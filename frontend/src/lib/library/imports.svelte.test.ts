@@ -28,7 +28,7 @@ function job(
 }
 
 function push(...jobs: Row[]) {
-	imports.apply({ jobs, working: 0 });
+	imports.apply({ jobs, working: 0, importing: 0 });
 }
 
 beforeEach(() => {
@@ -67,17 +67,12 @@ describe('how busy Sift looks', () => {
 });
 
 describe('the files arriving, which is what "Importing N files" says', () => {
-	it('counts a file once, however many of its steps are in flight', () => {
-		push(
-			job('scan', 'scan', 'running'),
-			job('p1', 'probe', 'running', 'scan', 'file-1'),
-			job('t1', 'thumbnail', 'queued', 'p1', 'file-1'),
-			job('v1', 'preview', 'queued', 'p1', 'file-1'),
-			job('p2', 'probe', 'queued', 'scan', 'file-2'),
-			job('drop', 'import', 'running')
-		);
-
-		expect(imports.arriving).toBe(3);
+	it("is the server's count, whatever the page of the queue holds", () => {
+		const one = job('p1', 'probe', 'running', 'scan', 'file-1');
+		imports.apply({ jobs: [one], working: 60, importing: 1200 });
+		expect(imports.arriving).toBe(1200);
+		imports.apply({ jobs: [], working: 3, importing: 0 });
+		expect(imports.arriving).toBe(0);
 	});
 
 	it('hands over the one file by name, and none for several or one that may not be named', () => {
@@ -85,54 +80,23 @@ describe('the files arriving, which is what "Importing N files" says', () => {
 			...job(id, 'probe', 'running', 'scan', file),
 			subject
 		});
-		push(step('p1', 'file-1', null), step('t1', 'file-1', 'clip.mp4'));
+		const reads = (importing: number, ...jobs: Row[]) =>
+			imports.apply({ jobs, working: 2, importing });
+		reads(1, step('p1', 'file-1', null), step('t1', 'file-1', 'clip.mp4'));
 		expect(imports.arrivingFile).toEqual({ id: 'file-1', name: 'clip.mp4' });
 
-		push(step('p1', 'file-1', null));
+		reads(1, step('p1', 'file-1', null));
 		expect(imports.arrivingFile).toBeNull();
 
-		push(step('p1', 'file-1', 'clip.mp4'), step('p2', 'file-2', 'other.mp4'));
-		expect(imports.arrivingFile).toBeNull();
-	});
-
-	it('says how many only where the page holds every task still to do', () => {
-		const two = [
-			job('p1', 'probe', 'running', 'scan', 'file-1'),
-			job('p2', 'probe', 'queued', 'scan', 'file-2'),
-			job('d1', 'probe', 'done', 'scan', 'file-3')
-		];
-		imports.apply({ jobs: two, working: 2, counts: { queued: 1, running: 1, done: 900 } });
-		expect([imports.arriving, imports.arrivingWhole]).toEqual([2, true]);
-
-		imports.apply({ jobs: two, working: 60, counts: { queued: 59, running: 1, done: 900 } });
-		expect([imports.arriving, imports.arrivingWhole]).toEqual([2, false]);
-	});
-
-	it('names no one file while other tasks are off the page', () => {
-		const one = { ...job('p1', 'probe', 'running', 'scan', 'file-1'), subject: 'clip.mp4' };
-		imports.apply({ jobs: [one], working: 60, counts: { queued: 59, running: 1 } });
-		expect(imports.arriving).toBe(1);
+		reads(2, step('p1', 'file-1', 'clip.mp4'), step('p2', 'file-2', 'other.mp4'));
 		expect(imports.arrivingFile).toBeNull();
 	});
 
-	it('does not count a picture made again for a file already here', () => {
-		/* A still cut again, "Rebuild thumbnails", a new hover clip shape: rows of the same types as
-		 * a file arriving, asked for on their own rather than as a step of one. */
-		push(
-			job('t1', 'thumbnail', 'queued', null, 'file-1'),
-			job('v1', 'preview', 'running', null, 'file-1'),
-			job('s2', 'sprite', 'queued', null, 'file-2'),
-			job('p3', 'probe', 'running', null, 'file-3')
-		);
-
-		expect(imports.arriving).toBe(0);
-		expect(imports.busy, 'the tiles still know a picture is coming').toBe(4);
-	});
-
-	it('does not count a step that has finished', () => {
-		push(job('t1', 'thumbnail', 'done', 'p1', 'file-1'), job('d', 'download', 'failed'));
-
-		expect(imports.arriving).toBe(0);
+	it('names no file whose picture is created again beside the one imported', () => {
+		const again = { ...job('t1', 'thumbnail', 'queued', null, 'file-9'), subject: 'old.mp4' };
+		imports.apply({ jobs: [again], working: 2, importing: 1 });
+		expect(imports.arrivingFile).toBeNull();
+		expect(imports.busy, 'the tiles still know a picture is coming').toBe(1);
 	});
 });
 
@@ -162,12 +126,12 @@ describe('background work, which is what turns the gear', () => {
 	it("reads the whole queue's figure, not the page in hand", () => {
 		/* A queue longer than a page: the newest fifty rows can all be waiting their moment or
 		 * done while Smart Search runs further down, and the gear still turns. */
-		imports.apply({ jobs: [job('a', 'face_scan', 'done')], working: 7 });
+		imports.apply({ jobs: [job('a', 'face_scan', 'done')], working: 7, importing: 0 });
 
 		expect(imports.working).toBe(7);
 		expect(imports.busy, 'background work is still not "importing files"').toBe(0);
 
-		imports.apply({ jobs: [job('b', 'face_scan', 'running')], working: 0 });
+		imports.apply({ jobs: [job('b', 'face_scan', 'running')], working: 0, importing: 0 });
 
 		expect(imports.working, 'nor counted again off the page').toBe(0);
 	});

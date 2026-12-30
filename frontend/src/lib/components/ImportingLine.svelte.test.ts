@@ -47,7 +47,6 @@ beforeEach(() => {
 afterEach(() => {
 	void unmount(drawn);
 	imports.arriving = 0;
-	imports.arrivingWhole = true;
 	imports.page = null;
 	document.body.innerHTML = '';
 	vi.useRealTimers();
@@ -77,14 +76,6 @@ describe('the importing line', () => {
 		reading(noEnd('first_files'));
 		flushSync();
 		expect(tip()).toBe(`Importing 12 files. ${CALCULATING_FIRST_FILES}.`);
-	});
-
-	it('never gives a part of the count as the whole', () => {
-		imports.arrivingWhole = false;
-		flushSync();
-		pointAt('.what');
-		expect(line().querySelector('a')!.textContent?.trim()).toBe('files');
-		expect(tip()).toBe('Importing at least 12 files');
 	});
 
 	it('opens for the keyboard, on the link', () => {

@@ -64,6 +64,7 @@ const PAGE: JobsPage = {
 	working: 0,
 	password_wanted: 1,
 	failed_task: null,
+	importing: 0,
 	paused: false
 };
 

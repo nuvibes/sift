@@ -46,9 +46,8 @@ type JobRow = Pick<
 	Partial<Pick<components['schemas']['JobView'], 'subject' | 'subject_id'>>;
 
 /* What the counters below actually read. `working` is the whole queue's, downloads left out;
- * `counts` is every row the list could draw, by its state: more in flight than the page holds is a
- * page that can't say how many files are arriving. */
-type Counted = Pick<JobsPage, 'working'> & Partial<Pick<JobsPage, 'counts'>> & { jobs: JobRow[] };
+ * `importing` is the server's count of files, whatever this page of the queue holds. */
+type Counted = Pick<JobsPage, 'working' | 'importing'> & { jobs: JobRow[] };
 
 /* How many job ids to remember having seen before starting again. */
 const REMEMBERED = 500;
@@ -62,12 +61,8 @@ export class Imports {
 	/** How many pieces of work are in flight that will end in something new to look at. */
 	busy = $state(0);
 
-	/** How many FILES are on their way into the library, as far as the queue's first page shows:
-	 * what "Importing N files" says where `arrivingWhole`. */
+	/** How many FILES are being imported: what "Importing N files" says. */
 	arriving = $state(0);
-
-	/** Whether that page held every task still to do, so `arriving` is all of them. */
-	arrivingWhole = $state(true);
 
 	/** The one file on its way in, by name, once Sift has it and this user may be shown it. */
 	arrivingFile = $state<{ id: string; name: string } | null>(null);
@@ -294,7 +289,6 @@ export class Imports {
 	#quiet(): void {
 		this.busy = 0;
 		this.arriving = 0;
-		this.arrivingWhole = true;
 		this.arrivingFile = null;
 		this.downloading = 0;
 		this.working = 0;
@@ -319,13 +313,10 @@ export class Imports {
 		this.busy = page.jobs.filter(
 			(job) => ARRIVING.has(job.type) && IN_FLIGHT.has(job.state)
 		).length;
-		const arriving = page.jobs.filter(arrives);
-		this.arriving = new Set(arriving.map((job) => job.subject_id ?? job.id)).size;
-		const inFlight = [...IN_FLIGHT].reduce((sum, state) => sum + (page.counts?.[state] ?? 0), 0);
-		this.arrivingWhole = inFlight <= this.#active.size;
+		this.arriving = page.importing ?? 0;
 		const only =
-			this.arriving === 1 && this.arrivingWhole
-				? arriving.find((job) => job.subject_id && job.subject)
+			this.arriving === 1
+				? page.jobs.filter(arrives).find((job) => job.subject_id && job.subject)
 				: null;
 		this.arrivingFile =
 			only?.subject_id && only.subject ? { id: only.subject_id, name: only.subject } : null;

@@ -456,6 +456,7 @@ async def _page(
             for key, one in tasks.families.items()
         },
         housekeeping=tasks.chores,
+        importing=tasks.importing,
         **_stepping_back_now(),
         working=await _timed("working", queue.working([_DOWNLOAD, *upkeep])),
         password_wanted=sum(tasks.sealed.values()),

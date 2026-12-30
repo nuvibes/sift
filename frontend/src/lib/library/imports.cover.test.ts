@@ -23,6 +23,7 @@ afterEach(() => {
 const quiet = {
 	jobs: [{ id: 'j1', parent_id: null, type: 'import', state: 'running', run_after: null }],
 	working: 1,
+	importing: 1,
 	password_wanted: 2,
 	families: { identify: passOf('Identify', record({ left: { on_request: 3 } })) }
 } as unknown as JobsPage;

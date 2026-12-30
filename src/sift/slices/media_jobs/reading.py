@@ -29,7 +29,7 @@ from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import one_reading
-from sift.kernel.jobs.task_state import Failed, LastRun, Standings, last_of_pass
+from sift.kernel.jobs.task_state import Doing, Failed, LastRun, Standings, last_of_pass
 from sift.kernel.jobs.work_ahead import Ahead
 from sift.kernel.log import timing_hook
 from sift.slices.media_jobs.activity_chores import _housekeeping
@@ -41,6 +41,7 @@ from sift.slices.media_jobs.activity_families import (
 )
 from sift.slices.media_jobs.activity_waits import Away, over_folders
 from sift.slices.media_jobs.activity_wire import Chore, KindOfWork, NamedFolder
+from sift.slices.media_jobs.job_types import PREVIEW, PROBE, SPRITE, THUMBNAIL
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.presses import read_presses
 from sift.slices.media_jobs.share_pace import _paced_by, _pool_bound
@@ -238,6 +239,21 @@ PAGE_PART_SLOW_MS = 250.0
 _T = TypeVar("_T")
 
 
+#: What a file goes through on its way in, by job type, and what brings one that is not a walk.
+_STEPS_IN = (PROBE, THUMBNAIL, PREVIEW, SPRITE)
+_BRING = ("import", "download")
+
+
+async def _importing(queue: JobQueue, unread: FilesToRead | None) -> int:
+    """How many files are being imported: those the scans have still to read, and those read whose
+    pictures are not created yet. No file is both, as its first task is queued once it is taken in."""
+    walks = [one for one, family in registered_families().items() if family is Family.SCAN]
+    under_way = await queue.being_imported(
+        _STEPS_IN, bring=_BRING, walks=[one for one in walks if one != PROBE]
+    )
+    return under_way + (0 if unread is None else round(sum(unread.by_kind.values())))
+
+
 class TasksRead(NamedTuple):
     """Every pass and chore as one reading of the queue and the library has them."""
 
@@ -247,6 +263,7 @@ class TasksRead(NamedTuple):
     families: dict[str, FamilyOfWork]
     chores: list[Chore]
     sealed: Mapping[str, int]
+    importing: int
 
 
 async def read_the_tasks(
@@ -267,7 +284,11 @@ async def read_the_tasks(
         "families", _families_and_holds(queue, work, ledger, pool, listed, counted, library, unread)
     )
     chores = await _timed("housekeeping", _housekeeping(queue, summary, ledger, pool, *holds))
-    return TasksRead(summary, work, listed, families, chores, holds.sealed)
+    scan = families.get(Family.SCAN.value)
+    # A scan that is held or put off is importing nothing now, whatever it has left.
+    reading = scan is not None and scan.record.state in (Doing.WORKING, Doing.DUE)
+    importing = await _timed("importing", _importing(queue, unread if reading else None))
+    return TasksRead(summary, work, listed, families, chores, holds.sealed, importing)
 
 
 async def standings(

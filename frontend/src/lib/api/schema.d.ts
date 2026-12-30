@@ -18117,6 +18117,12 @@ export interface components {
              * @default []
              */
             housekeeping: components["schemas"]["Chore"][];
+            /**
+             * Importing
+             * @description How many files are being imported: those the scans have still to read, and those whose pictures are not created yet, each once. What the line over a wall says.
+             * @default 0
+             */
+            importing: number;
             /** Jobs */
             jobs: components["schemas"]["JobView"][];
             /**
