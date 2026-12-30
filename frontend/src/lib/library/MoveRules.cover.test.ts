@@ -292,7 +292,7 @@ describe('a folder to move to that is not in the library', () => {
 
 		await press(MOVE_COPY.addTarget);
 		await until(() => expect(sheet()).toBeNull());
-		expect(post).toHaveBeenCalledExactlyOnceWith('/library/roots', {
+		expect(post).toHaveBeenCalledWith('/library/roots', {
 			body: { abs_path: TO, scan: true }
 		});
 		expect(put).toHaveBeenCalledTimes(2);
@@ -355,4 +355,18 @@ describe('a step with no folder picked', () => {
 		await whyGreyed(MOVE_COPY.save);
 		expect(put).not.toHaveBeenCalled();
 	});
+});
+
+it('says whom a rule shows files to, on its row and in the sheet before it is saved', async () => {
+	const someones = { yours: false, someones: true, guests: [] };
+	rules = [{ ...rule('incoming'), into_sight: someones } as (typeof rules)[number]];
+	post.mockResolvedValue({ yours: true, someones: false, guests: [] });
+	await draw();
+	expect(document.body.textContent).toContain("Files in a User's Hidden");
+	await chooseBoth();
+	await until(() => expect(sheet()!.textContent).toContain('Files in Hidden will show on Browse'));
+	expect(post.mock.calls.at(-1)).toEqual([
+		'/organize/rules/into-sight',
+		{ body: { folder_path: FROM, target_path: TO } }
+	]);
 });

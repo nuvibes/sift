@@ -8,6 +8,7 @@
 	import FolderPicker from '$lib/library/FolderPicker.svelte';
 	import { Picker } from '$lib/library/picker.svelte';
 	import RuleFields from './RuleFields.svelte';
+	import SightNote from './SightNote.svelte';
 	import SettingGroup from '$lib/settings-ui/SettingGroup.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
@@ -99,6 +100,9 @@
 	{#each rules.rules as rule (rule.id)}
 		<LabelledRow label={rule.path || MOVE_COPY.gone} help={ruleHelp(rule)} wide>
 			{#snippet foot()}
+				{#if rule.into_sight && !ruleGone(rule)}
+					<SightNote answer={rule.into_sight} />
+				{/if}
 				{#if rule.said && !ruleGone(rule)}
 					<p class="said" class:waiting={rule.waiting}>{rule.said}</p>
 				{/if}
@@ -151,7 +155,7 @@
 		{#if step === 'from'}
 			<MoreAbout text={`${MOVE_COPY.held} ${MOVE_COPY.kept}`} />
 		{:else}
-			<RuleFields bind:timing bind:checked />
+			<RuleFields bind:timing bind:checked {from} to={picker.selected?.path} />
 		{/if}
 		{#if problem}
 			<Problem message={problem} />
