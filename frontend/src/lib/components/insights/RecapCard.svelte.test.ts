@@ -263,6 +263,12 @@ describe("a tile's room", () => {
 	});
 });
 
+it('sets a figure whose lines have no room by the smallest size', () => {
+	expect(source).toMatch(
+		/\.tile \.words:global\(\[data-tight\]\) \.number\.number \{[^}]*--text-figure: var\(--tile-text-hero-far\);/
+	);
+});
+
 it('gives the label of the smallest square two lines', () => {
 	expect(source).toMatch(
 		/\.tile\[data-shape='1x1'\] \.number :global\(\.label\) \{[^}]*white-space: normal;[^}]*-webkit-line-clamp: 2;/

@@ -28,6 +28,7 @@
 {#if read?.running}
 	<PerformanceWait
 		left={read.seconds_left}
+		most={!read.whole_timed}
 		{read}
 		jobId={read.job_id}
 		stop="skip"

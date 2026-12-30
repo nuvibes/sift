@@ -129,6 +129,28 @@ describe("a tile's words at the card's edge", () => {
 		expect(block.style.getPropertyValue('--said-lines')).toBe('');
 	});
 
+	it('sets the figure a step smaller only where its lines still run past the card', () => {
+		observed();
+		const block = words(100, ['headline', 'later']);
+		const [first, last] = [...block.children] as HTMLElement[];
+		const card = block.closest<HTMLElement>('.card')!;
+		const stretched = (high: number) => {
+			card.getBoundingClientRect = () => box(0, high);
+			block.getBoundingClientRect = () => box(0, high);
+		};
+		first.getBoundingClientRect = () => box(0, 40);
+		// The figure on two lines, and on one once it is smaller.
+		last.getBoundingClientRect = () => box(40, block.hasAttribute('data-tight') ? 90 : 130);
+		stretched(100);
+		shedToFit(block, LEAST);
+		expect(block.hasAttribute('data-tight')).toBe(true);
+		resized?.();
+		expect(block.hasAttribute('data-tight'), 'measured again, the same').toBe(true);
+		stretched(200);
+		resized?.();
+		expect(block.hasAttribute('data-tight')).toBe(false);
+	});
+
 	it('does nothing where nothing may be given up', () => {
 		const seen = observed();
 		const block = words(40);

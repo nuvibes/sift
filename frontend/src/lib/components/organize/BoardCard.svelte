@@ -22,13 +22,14 @@
 	import { SvelteSet } from 'svelte/reactivity';
 
 	import { Button, SectionHeading, Skeleton } from '$lib/components/common';
+	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
 	import { counted as figureOf } from '$lib/entity/entity-counts';
 	import type { IconName } from '$lib/design/icons';
 	import { titleOf } from '$lib/organize/bands';
-	import { wayIn } from '$lib/organize/panels';
+	import { drawnOnAPhone, ON_A_WIDER_WINDOW, wayIn } from '$lib/organize/panels';
 	import type { Queue } from '$lib/organize/organize.svelte';
 
 	/* Six across, two rows, each a sixth of the card; a still that cannot be drawn is skipped. */
@@ -40,7 +41,9 @@
 
 	const queue = $derived(card.lead);
 	const title = $derived(titleOf(card));
-	const opens = $derived(wayIn(queue));
+	/* On a phone, the first of its piles drawn there: a contact sheet's page only refuses. */
+	const opened = $derived(phoneWidth.yes ? drawnOnAPhone(card.queues) : queue);
+	const opens = $derived(opened ? wayIn(opened) : null);
 	const purpose = $derived(queue.purpose ?? '');
 	/* One of its piles has never been counted: no figure and no stills until it is. */
 	const loading = $derived(counting(card));
@@ -99,6 +102,9 @@
 						/>
 					{/each}
 				</span>
+			{/if}
+			{#if opened === undefined && !settled(card)}
+				<p class="elsewhere">{ON_A_WIDER_WINDOW}</p>
 			{/if}
 		{/if}
 	</DecisionCard>
@@ -172,8 +178,9 @@
 		font: var(--text-display);
 	}
 
-	/* The card at nought: its one line where the stills would be. */
-	.caught-up {
+	/* The card at nought, its one line where the stills would be; and a phone's, for its button. */
+	.caught-up,
+	.elsewhere {
 		margin: 0;
 		font: var(--text-body-sm);
 		color: var(--sift-ink-2);

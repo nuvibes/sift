@@ -12,6 +12,8 @@
 	interface Props {
 		/** The server's time left; null while it cannot say. */
 		left: number | null | undefined;
+		/** That it is the most the run can take, on a device never fully run. */
+		most?: boolean;
 		/** The answer `left` came with, so the same figure said again still sets the count. */
 		read?: unknown;
 		/** The benchmark job, which the press cancels. */
@@ -22,7 +24,7 @@
 		onstopped?: () => void;
 	}
 
-	let { left, read, jobId, stop, bar = true, onstopped }: Props = $props();
+	let { left, most = false, read, jobId, stop, bar = true, onstopped }: Props = $props();
 
 	/* Counted down by this tab's clock between answers; each answer sets it again, so it moves
 	   up only by what the server corrects. */
@@ -69,7 +71,7 @@
 					label={COPY.measure.name}
 				/>
 			{:else}
-				<p class="said" data-testid="benchmark-left">{COPY.measure.left(seconds)}</p>
+				<p class="said" data-testid="benchmark-left">{COPY.measure.left(seconds, most)}</p>
 			{/if}
 		</div>
 		{#if jobId}
@@ -79,7 +81,7 @@
 		{/if}
 	</div>
 	{#if bar}
-		<p class="said" data-testid="benchmark-left">{COPY.measure.left(seconds)}</p>
+		<p class="said" data-testid="benchmark-left">{COPY.measure.left(seconds, most)}</p>
 	{/if}
 	{#if stop === 'skip'}
 		<p class="said">{COPY.measure.skipHelp}</p>

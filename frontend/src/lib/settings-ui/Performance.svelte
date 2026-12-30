@@ -437,6 +437,7 @@
 						<PerformanceWait
 							bar={!encoding}
 							left={selfTest.seconds_left}
+							most={!selfTest.whole_timed}
 							read={selfTest}
 							jobId={null}
 							stop="cancel"

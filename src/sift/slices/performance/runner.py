@@ -563,14 +563,14 @@ class SelfTestRunner:
         return None if self.budget is None else selftest_time.seconds_left(self.budget)
 
     async def estimated_left(self) -> float | None:
-        """The run going's time left as this device's last full run says it; None when none goes
-        or nothing honest can be said (`selftest_time.estimated_left`)."""
+        """The run going's time left as this device's last full run says it, or the most it can
+        still take where there was none; None when none goes (`selftest_time.left_or_limit`)."""
         budget = self.budget
         if budget is None:
             return None
         kept = await self._rates.load(self._hardware.profile)
         lengths = kept.lengths if kept is not None else {}
-        return selftest_time.estimated_left(budget, lengths, kind=WHOLE_KIND)
+        return selftest_time.left_or_limit(budget, lengths, kind=WHOLE_KIND)
 
     async def whole_length(self) -> tuple[float, bool]:
         """How long a full run took here last, and True; the run's limit and False where it never

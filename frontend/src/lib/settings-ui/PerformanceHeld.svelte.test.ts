@@ -22,7 +22,7 @@ import { COPY } from './Performance.search';
 let host: HTMLElement;
 let instance: ReturnType<typeof mount> | null = null;
 
-const running = { running: true, seconds_left: 120, job_id: 'bench-1' };
+const running = { running: true, seconds_left: 120, whole_timed: false, job_id: 'bench-1' };
 
 beforeEach(() => {
 	post.mockReset();
@@ -46,6 +46,7 @@ it('offers Skip while the benchmark runs, and the import goes on once it is pres
 	instance = mount(PerformanceHeld, { target: host });
 	await vi.waitFor(() => expect(skip()).toBeTruthy());
 	expect(host.textContent).toContain(COPY.measure.skipHelp);
+	expect(host.textContent, 'a first run: its limit').toContain('Up to 2 minutes left.');
 
 	fetchSelfTest.mockResolvedValue({ ...running, running: false, seconds_left: null });
 	skip()?.click();

@@ -47,3 +47,10 @@ def estimated_left(budget: Budget, lengths: Mapping[str, float], *, kind: str) -
     begun = {one.name for one in budget.stages}
     rest = max(0.0, took - (budget.clock() - current.began))
     return rest + sum(value or 0.0 for name, value in kept.items() if name not in begun)
+
+
+def left_or_limit(budget: Budget, lengths: Mapping[str, float], *, kind: str) -> float | None:
+    """`estimated_left`, or the time to the run's fixed end on a device never fully run."""
+    if kind not in lengths:
+        return seconds_left(budget)
+    return estimated_left(budget, lengths, kind=kind)

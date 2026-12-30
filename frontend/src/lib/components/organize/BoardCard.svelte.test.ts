@@ -11,6 +11,8 @@ import { goto } from '$app/navigation';
 import BoardProbe from './BoardProbe.test.svelte';
 import boardSource from './BoardCard.svelte?raw';
 import { CAUGHT_UP, REVIEW, settled } from './BoardCard.svelte';
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import { ON_A_WIDER_WINDOW } from '$lib/organize/panels';
 import { words } from '$lib/design/testing.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
@@ -197,6 +199,47 @@ describe('the one button', () => {
 		expect(host.querySelector('.board-card button')).toBeNull();
 		expect(host.querySelector('.card.opens')).toBeNull();
 		expect(host.textContent).toContain('Something newer');
+	});
+});
+
+describe('on a phone', () => {
+	beforeEach(() => (phoneWidth.yes = true));
+	afterEach(() => (phoneWidth.yes = false));
+
+	const button = () => host.querySelector<HTMLButtonElement>('.board-card button');
+
+	it('says where a pile compared side by side is reviewed, and opens nothing', async () => {
+		await draw(queue({ name: 'duplicates', title: 'Near duplicates' }));
+
+		expect(button()).toBeNull();
+		expect(host.querySelector('.card.opens')).toBeNull();
+		expect(host.textContent).toContain(ON_A_WIDER_WINDOW);
+		expect(host.querySelector('.n')?.textContent).toBe('4');
+	});
+
+	it('says only Nothing to review where that pile is empty', async () => {
+		await draw(queue({ name: 'duplicates', title: 'Near duplicates', count: 0 }));
+
+		expect(host.textContent).toContain(CAUGHT_UP);
+		expect(host.textContent).not.toContain(ON_A_WIDER_WINDOW);
+	});
+
+	it('opens the first pile of a group that a phone draws', async () => {
+		await draw(
+			queue({ name: 'faces-to-name', group: 'faces', group_title: 'Faces' }),
+			queue({ name: 'faces', title: 'Faces to review', group: 'faces' })
+		);
+
+		expect(host.textContent).not.toContain(ON_A_WIDER_WINDOW);
+		button()?.click();
+		expect(goto).toHaveBeenCalledWith('/organize/faces');
+	});
+
+	it('opens every other pile as on a computer', async () => {
+		await draw(queue());
+
+		button()?.click();
+		expect(goto).toHaveBeenCalledWith('/organize/studios');
 	});
 });
 

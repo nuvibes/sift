@@ -79,18 +79,13 @@ async def list_libraries(
 ) -> LibrariesView:
     """Every library the server knows of: the running one, the ones in its libraries folder, and
     the ones kept elsewhere that it has switched away from."""
-    service = _service(request)
-    return LibrariesView(
-        folder=str(service.folder),
-        can_switch=service.can_switch(),
-        libraries=[LibraryEntry(**one) for one in await service.listed()],
-    )
+    return await _the_list(_service(request))
 
 
 async def _the_list(service: LibrariesService) -> LibrariesView:
     """The list as the page reads it, answered by every write that changes it."""
     return LibrariesView(
-        folder=str(service.folder),
+        folder=await service.folder_shown(),
         can_switch=service.can_switch(),
         libraries=[LibraryEntry(**one) for one in await service.listed()],
     )

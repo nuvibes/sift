@@ -786,7 +786,9 @@
 		--text-figure: var(--tile-text-hero-wide);
 	}
 
-	.tile .number.far {
+	/* And a figure whose lines have no room (`whole.ts`). */
+	.tile .number.far,
+	.tile .words:global([data-tight]) .number.number {
 		--text-figure: var(--tile-text-hero-far);
 	}
 

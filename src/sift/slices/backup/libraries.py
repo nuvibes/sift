@@ -447,6 +447,10 @@ class LibrariesService:
     def folder(self) -> Path:
         return libraries_folder(self._settings.data_dir)
 
+    async def folder_shown(self) -> str:
+        """The libraries folder for the screen, found off the event loop: it reads small files."""
+        return str(await asyncio.to_thread(lambda: self.folder))
+
     def can_switch(self) -> bool:
         """Whether anything would start this process again. Asked before anything is made."""
         return self._can_restart()
@@ -493,7 +497,7 @@ class LibrariesService:
     async def listed(self) -> list[dict[str, Any]]:
         """The list for the screen, each with what its database says about itself."""
         known = await asyncio.to_thread(self._known)
-        opening = await asyncio.to_thread(_read_opening, self.folder)
+        opening = await asyncio.to_thread(lambda: _read_opening(self.folder))
         opens = library_id(Path(opening["data_dir"])) if opening is not None else None
         answer: list[dict[str, Any]] = []
         for index, one in enumerate(known):

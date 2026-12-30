@@ -74,13 +74,14 @@ export const COPY = {
 			timed
 				? `The last benchmark took ${sayDuration(seconds) ?? 'a moment'}, and a benchmark never takes more than 10 minutes. The computer running Sift is busy while the benchmark runs.`
 				: 'The benchmark takes up to 10 minutes and keeps the computer running Sift busy while it runs.',
-		/* Whole minutes counted down from this device's last full run; the last one in Activity's
-		   words, and Activity's Calculating where nothing honest can be said yet. */
-		left: (seconds?: number | null): string => {
+		/* Whole minutes counted down from this device's last full run, or from the most a first one
+		   can take; the last one in Activity's words, and Activity's Calculating before a figure. */
+		left: (seconds?: number | null, most = false): string => {
 			if (seconds === null || seconds === undefined) return `Time left: ${CALCULATING}`;
 			if (seconds < 60) return `${capitalized(sayWindow(seconds, seconds))} left.`;
 			const minutes = Math.ceil(seconds / 60);
-			return `${counted(minutes)} ${minutes === 1 ? 'minute' : 'minutes'} left.`;
+			const said = `${counted(minutes)} ${minutes === 1 ? 'minute' : 'minutes'} left.`;
+			return most ? `Up to ${said}` : said;
 		},
 		/* Before a run: what the person can do for a truer result. */
 		quiet:

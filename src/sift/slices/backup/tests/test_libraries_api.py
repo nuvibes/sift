@@ -28,7 +28,7 @@ from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import WorkerPool
 from sift.kernel.wiring import DATABASE, part_of_app, provide
 from sift.main import create_app
-from sift.slices.backup import sizes
+from sift.slices.backup import libraries, sizes
 from sift.slices.backup.libraries import (
     LIBRARIES,
     REGISTRY_FILENAME,
@@ -98,6 +98,27 @@ def app(
         client.headers[CSRF_HEADER_NAME] = csrf
         yield client
     get_settings.cache_clear()
+
+
+def test_the_libraries_folder_is_never_looked_for_on_the_thread_that_answers(
+    app: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    looked: list[int] = []
+    real = libraries.libraries_folder
+
+    def seen(data_dir: Path) -> Path:
+        looked.append(threading.get_ident())
+        return real(data_dir)
+
+    portal = app.portal
+    assert portal is not None
+    answering = portal.call(threading.get_ident)
+    monkeypatch.setattr(libraries, "libraries_folder", seen)
+
+    assert app.get(LIBS).status_code == 200
+    assert app.put(f"{LIBS}/opens-at-start", json={"library": None}).status_code == 200
+
+    assert looked and answering not in looked
 
 
 def test_the_list_names_the_running_library_first_and_whether_a_switch_can_happen(

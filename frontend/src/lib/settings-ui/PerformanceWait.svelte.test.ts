@@ -20,6 +20,7 @@ const props = $state<{
 	read?: unknown;
 	jobId: string | null;
 	stop: 'cancel' | 'skip';
+	most?: boolean;
 }>({
 	left: 90,
 	jobId: 'job-1',
@@ -39,7 +40,7 @@ const press = () => [...host.querySelectorAll('button')].find((one) => one.textC
 beforeEach(() => {
 	vi.useFakeTimers();
 	post.mockReset();
-	Object.assign(props, { left: 90, read: undefined, jobId: 'job-1', stop: 'cancel' });
+	Object.assign(props, { left: 90, read: undefined, jobId: 'job-1', stop: 'cancel', most: false });
 });
 
 afterEach(() => {
@@ -102,4 +103,16 @@ it('says so when the cancel is refused, and offers no press without a job', asyn
 	props.jobId = null;
 	draw();
 	expect(host.querySelector('button')).toBeNull();
+});
+
+it('says up to where the figure is the most a run can take', () => {
+	Object.assign(props, { left: 540, most: true });
+	draw();
+	expect(left()).toBe('Up to 9 minutes left.');
+	vi.advanceTimersByTime(480_000);
+	flushSync();
+	expect(left()).toBe('Up to 1 minute left.');
+	vi.advanceTimersByTime(30_000);
+	flushSync();
+	expect(left()).toBe('Under a minute left.');
 });

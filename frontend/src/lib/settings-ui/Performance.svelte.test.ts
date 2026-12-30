@@ -911,7 +911,7 @@ describe('testing this machine', () => {
 		expect(panel()?.querySelector('[role="progressbar"]')?.getAttribute('aria-valuemax')).toBe(
 			String(RUN_SECONDS)
 		);
-		expect(left()?.trim()).toBe('2 minutes left.');
+		expect(left()?.trim()).toBe('Up to 2 minutes left.');
 		expect(panel()?.textContent).not.toContain(COPY.measure.quiet);
 		const buttons = [...(panel()?.querySelectorAll('button') ?? [])];
 		expect(buttons.some((one) => one.textContent?.trim() === 'Cancel')).toBe(true);
@@ -929,6 +929,11 @@ describe('testing this machine', () => {
 		);
 		expect(at('self-test-step')).toBeUndefined();
 		expect(left()?.trim()).toBe('Under a minute left.');
+
+		await withTest({ ...MEASURED, whole_timed: false, running: true, seconds_left: 500 });
+		expect(left()?.trim(), 'the limit, on a device never fully run').toBe('Up to 9 minutes left.');
+		await withTest({ ...MEASURED, whole_timed: true, running: true, seconds_left: 500 });
+		expect(left()?.trim()).toBe('9 minutes left.');
 		const after = [...(panel()?.querySelectorAll('button') ?? [])];
 		expect(after.some((one) => one.textContent?.trim() === 'Cancel')).toBe(false);
 	});

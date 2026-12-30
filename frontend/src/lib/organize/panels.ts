@@ -109,6 +109,9 @@ export const WIDER_WINDOW = {
 	body: 'Comparing a whole group side by side needs a larger screen. Open this page on a computer or a tablet.'
 };
 
+/** What a contact sheet's card on the board says on a phone, in place of its button. */
+export const ON_A_WIDER_WINDOW = 'Review these on a computer or a tablet.';
+
 /* And how to draw ONE ITEM of a queue, for the queues that have something worth opening. */
 const DETAILS: Record<string, Component> = {
 	[TO_NAME]: PileDetail,
@@ -168,4 +171,11 @@ export function canOpen(queue: string): boolean {
 export function wayIn(queue: { name: string; opens?: string | null }): string | null {
 	if (queue.opens) return queue.opens;
 	return canOpen(queue.name) ? `/organize/${queue.name}` : null;
+}
+
+/** The first of a card's piles that a phone draws, or undefined where it draws none of them. */
+export function drawnOnAPhone<T extends { name: string; pending: boolean }>(
+	queues: readonly T[]
+): T | undefined {
+	return queues.find((one) => one.pending && !needsWiderWindow(one.name));
 }
