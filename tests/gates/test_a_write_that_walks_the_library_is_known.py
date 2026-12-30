@@ -36,7 +36,6 @@ _AT = re.compile(r"\[.*|\(.*")
 
 _AT_START = "a schema step or a repair at start: it runs once, before anything else saves"
 _REBUILT = "the stored answers rebuilt whole by a schema step at start, before anything else saves"
-_A_BATCH = "takes a batch a write, from the front of a table that is being emptied"
 
 #: Each such write by where it is and what it writes, with why it may walk.
 KNOWN: Mapping[str, str] = {
@@ -55,12 +54,6 @@ KNOWN: Mapping[str, str] = {
         "a cleanup somebody presses, of every converted copy at once: its rows go in one write"
     ),
     "closest_query insert:kept_files": "into a reader's own temporary table: no save waits for it",
-    "slices.faces.forget_all.TABLES delete:face_confirmations": _A_BATCH,
-    "slices.faces.forget_all.TABLES delete:face_detections": _A_BATCH,
-    "slices.faces.forget_all.TABLES delete:face_rejected": _A_BATCH,
-    "slices.faces.forget_all.TABLES delete:face_rejections": _A_BATCH,
-    "slices.faces.forget_all.TABLES delete:face_scans": _A_BATCH,
-    "slices.faces.forget_all.TABLES delete:face_tracks": _A_BATCH,
 }
 
 
