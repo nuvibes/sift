@@ -63,6 +63,11 @@ class SettingsReader(Protocol):
     async def get_app(self, key: str) -> Any: ...
 
 
+def _locked(viewer: Viewer | None) -> str | None:
+    """The user whose hidden files a count leaves out: a viewer with Hidden locked."""
+    return None if viewer is None or viewer.show_hidden else viewer.id
+
+
 class WatermarkService:
     def __init__(
         self,
@@ -148,11 +153,12 @@ class WatermarkService:
             installed.append(weight.id)
         return installed
 
-    async def read_files(self) -> int:
-        return await self._store.read_count(weights.REVISION)
+    async def read_files(self, viewer: Viewer | None = None) -> int:
+        """Files read; for a viewer with Hidden locked, less their hidden files."""
+        return await self._store.read_count(weights.REVISION, less_hidden_of=_locked(viewer))
 
-    async def marks_found(self) -> int:
-        return await self._store.found_count()
+    async def marks_found(self, viewer: Viewer | None = None) -> int:
+        return await self._store.found_count(less_hidden_of=_locked(viewer))
 
     def follow_folders(self, within: Callable[[], Awaitable[Within | None]]) -> None:
         """Where the folders' answers come from: a file only in a folder refusing this read is

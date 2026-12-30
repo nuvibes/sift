@@ -19,14 +19,16 @@ import pytest
 # arriving is written to. `initialize_schema()` creates only what is registered.
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import media
+from sift.kernel.access.viewer import Role
 from sift.kernel.config import Settings
 from sift.kernel.db import Database
 from sift.kernel.hardware import HardwareReport
-from sift.slices.watermarks import frames, weights
+from sift.slices.watermarks import frames, signatures, weights
 from sift.slices.watermarks import settings as watermark_settings
 from sift.slices.watermarks.reader import Line, Reader
 from sift.slices.watermarks.service import FROM_WATERMARK, WatermarkService
 from sift.slices.watermarks.store import Store
+from sift.testing.fixtures import create_user
 
 pytestmark = [pytest.mark.anyio]
 
@@ -376,3 +378,38 @@ async def test_nothing_is_opened_while_the_feature_is_off(
     monkeypatch.setattr(media, "resolve_decodable", resolve)
     assert await _service(models=Models(), on=False).read_asset(A_STILL) is None
     assert opened == []
+
+
+async def test_a_locked_viewers_counts_leave_out_their_hidden_files(tmp_path: Path) -> None:
+    database = await _library(tmp_path)
+    try:
+        store = Store(database)
+        keeper = await create_user(database, Role.ADMIN)
+        async with database.write() as connection:
+            await connection.executemany(
+                "INSERT INTO watermark_scans (asset_id, revision, identity, found, scanned_at)"
+                " VALUES (?, ?, '', 1, 0)",
+                [(A_STILL, weights.REVISION), (A_CLIP, weights.REVISION)],
+            )
+            await connection.executemany(
+                "INSERT INTO watermark_reads"
+                " (asset_id, text, site, confidence, revision, matcher_version, read_at)"
+                " VALUES (?, 'm', 's', 1.0, ?, ?, 0)",
+                [
+                    (A_STILL, weights.REVISION, signatures.MATCHER_VERSION),
+                    (A_CLIP, weights.REVISION, signatures.MATCHER_VERSION),
+                ],
+            )
+            await connection.executemany(
+                "INSERT OR REPLACE INTO viewer_assets (user_id, asset_id, concealed)"
+                " VALUES (?, ?, ?)",
+                [(keeper.id, A_STILL, 0), (keeper.id, A_CLIP, 1)],
+            )
+        assert await store.read_count(weights.REVISION) == 2
+        assert await store.read_count(weights.REVISION, less_hidden_of=keeper.id) == 1
+        assert (await store.found_count(), await store.found_count(less_hidden_of=keeper.id)) == (
+            2,
+            1,
+        )
+    finally:
+        await database.close()

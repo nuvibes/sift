@@ -18,9 +18,11 @@ from typing import Any
 
 import pytest
 
+from sift.kernel.access.viewer import Role
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.slices.semantic.records import Records
+from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.integration
 
@@ -307,3 +309,23 @@ async def test_nothing_described_by_this_model_is_nothing_to_compare_against(
 
 async def test_an_empty_work_list_has_described_nothing(records: Records) -> None:
     assert await records.describes_anything(NEW) is False
+
+
+async def test_a_locked_viewers_count_leaves_out_the_hidden_files_described(
+    temp_db: Database, records: Records
+) -> None:
+    await seed(temp_db, "a", "b", "c")
+    for one in ("a", "b", "c"):
+        await records.mark(one, revision=NEW, frames=3, at_ms=1)
+    await records.mark("c", revision=OLD, frames=3, at_ms=1)
+    keeper = await create_user(temp_db, Role.ADMIN)
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            "INSERT OR REPLACE INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, ?)",
+            [(keeper.id, "a", 0), (keeper.id, "b", 1), (keeper.id, "c", 1)],
+        )
+
+    assert await records.described_count(NEW) == 3
+    assert await records.described_hidden(keeper.id, NEW) == 2
+    assert await records.described_hidden(keeper.id, OLD) == 1
+    assert await records.described_hidden("nobody", NEW) == 0

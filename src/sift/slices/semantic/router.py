@@ -98,7 +98,7 @@ async def read_status(
             family=readiness.family,
             device=readiness.device,
             indexed_frames=await service.indexed_frames(),
-            described_files=await service.described_count(),
+            described_files=await service.described_count(viewer),
             counted=waiting is not None,
             waiting_files=waiting or 0,
             unread_files=await service.unread_count() if readiness.ready else 0,

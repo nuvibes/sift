@@ -9,6 +9,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 
 from sift.kernel.access import catalog
+from sift.kernel.access.arrivals import HIDDEN_FILES
 from sift.kernel.access.merging import staying
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.access.viewer import ObjectType
@@ -26,6 +27,17 @@ PAGE = 500
 _AT_A_TIME = 500
 
 _COUNT_READ = "SELECT COUNT(*) AS total FROM watermark_scans WHERE revision = ?"
+_COUNT_READ_HIDDEN = splice(
+    "SELECT COUNT(*) AS total FROM ({{HIDDEN}}) h"
+    " CROSS JOIN watermark_scans s ON s.asset_id = h.asset_id AND s.revision = ?",
+    HIDDEN=HIDDEN_FILES,
+)
+_COUNT_FOUND_HIDDEN = splice(
+    "SELECT COUNT(*) AS total FROM ({{HIDDEN}}) h"
+    " CROSS JOIN watermark_reads r ON r.asset_id = h.asset_id"
+    " AND r.revision = ? AND r.matcher_version = ?",
+    HIDDEN=HIDDEN_FILES,
+)
 #: Only readings the current models and matcher stand behind.
 _COUNT_FOUND = (
     "SELECT COUNT(*) AS total FROM watermark_reads WHERE revision = ? AND matcher_version = ?"
@@ -167,14 +179,24 @@ class Store:
         """Not read at this revision, as one term of the catch-up count (see `_LACKS_READING`)."""
         return Lack(_LACKS_READING, (revision, signatures.MATCHER_VERSION))
 
-    async def read_count(self, revision: str) -> int:
+    async def read_count(self, revision: str, *, less_hidden_of: str | None = None) -> int:
+        """How many files were read; `less_hidden_of` leaves out that user's hidden files."""
         row = await self._db.fetch_one(_COUNT_READ, (revision,))
-        return int(row["total"]) if row else 0
+        read = int(row["total"]) if row else 0
+        if less_hidden_of is None:
+            return read
+        held = await self._db.fetch_one(_COUNT_READ_HIDDEN, (less_hidden_of, revision))
+        return read - (int(held["total"]) if held else 0)
 
-    async def found_count(self) -> int:
+    async def found_count(self, *, less_hidden_of: str | None = None) -> int:
         """How many files carry a reading the loaded models and matcher stand behind."""
-        row = await self._db.fetch_one(_COUNT_FOUND, (weights.REVISION, signatures.MATCHER_VERSION))
-        return int(row["total"]) if row else 0
+        stands = (weights.REVISION, signatures.MATCHER_VERSION)
+        row = await self._db.fetch_one(_COUNT_FOUND, stands)
+        found = int(row["total"]) if row else 0
+        if less_hidden_of is None:
+            return found
+        held = await self._db.fetch_one(_COUNT_FOUND_HIDDEN, (less_hidden_of, *stands))
+        return found - (int(held["total"]) if held else 0)
 
     async def unattributed_on(self, connection: Connection, site: str) -> str | None:
         found = await (await connection.execute(_UNATTRIBUTED_ON.sql, (site,))).fetchone()

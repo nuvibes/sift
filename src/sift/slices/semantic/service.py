@@ -566,10 +566,14 @@ class SemanticService:
         embedder = await self.embedder()
         return self._records.lack(embedder.revision)
 
-    async def described_count(self) -> int:
-        """How many files the configured model has described; an older model's do not count."""
+    async def described_count(self, viewer: Viewer | None = None) -> int:
+        """How many files the configured model has described; an older model's do not count.
+        For a viewer with Hidden locked, less their hidden files, as the walls count."""
         embedder = await self.embedder()
-        return await self._records.described_count(embedder.revision)
+        described = await self._records.described_count(embedder.revision)
+        if viewer is None or viewer.show_hidden:
+            return described
+        return described - await self._records.described_hidden(viewer.id, embedder.revision)
 
     async def described_by_others(self) -> int:
         """How many files a previous model described: counted among what is still to do."""

@@ -135,3 +135,9 @@ async def file_names(fetch: FetchListed, ids: Sequence[str]) -> Sequence[Row]:
 
 #: Whether a file is still in the library, `{file}` its id, for a reader that keeps its own rows.
 STILL_HERE = "EXISTS (SELECT 1 FROM assets still WHERE still.id = {file})"
+
+#: One user's hidden files, the user bound first: the small side to count a table's rows from.
+HIDDEN_FILES = (
+    "SELECT hid.asset_id FROM viewer_assets hid INDEXED BY ix_viewer_assets_concealed"
+    " WHERE hid.user_id = ? AND hid.concealed = 1"
+)

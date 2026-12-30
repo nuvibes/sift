@@ -7,12 +7,14 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from sift.kernel.access.arrivals import HIDDEN_FILES
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.content import Lack
 from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database, in_clause
 from sift.kernel.ledger import Actor, record_event
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
 from sift.slices.semantic import weights
 from sift.slices.semantic.settings import ENABLED_KEY
@@ -42,6 +44,12 @@ _FORGET_SOME_OF = (
 _FORGET_BATCH = 500
 
 _COUNT_DESCRIBED = "SELECT files AS total FROM semantic_counts WHERE revision = ?"
+
+_COUNT_DESCRIBED_HIDDEN = splice(
+    "SELECT COUNT(*) AS total FROM ({{HIDDEN}}) h"
+    " CROSS JOIN semantic_indexed s ON s.asset_id = h.asset_id AND s.revision = ?",
+    HIDDEN=HIDDEN_FILES,
+)
 
 _ANY_DESCRIBED = "SELECT 1 AS found FROM semantic_indexed WHERE revision = ? LIMIT 1"
 
@@ -199,6 +207,11 @@ class Records:
     async def described_count(self, revision: str) -> int:
         """How many files this model has described; an older model's numbers do not count."""
         row = await self._database.fetch_one(_COUNT_DESCRIBED, (revision,))
+        return int(row["total"]) if row is not None else 0
+
+    async def described_hidden(self, user_id: str, revision: str) -> int:
+        """How many of this user's hidden files this model has described."""
+        row = await self._database.fetch_one(_COUNT_DESCRIBED_HIDDEN, (user_id, revision))
         return int(row["total"]) if row is not None else 0
 
     async def library_set(self) -> LibrarySet:
