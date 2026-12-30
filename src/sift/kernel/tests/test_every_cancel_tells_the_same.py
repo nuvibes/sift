@@ -9,7 +9,7 @@ import pytest
 
 import sift.main  # noqa: F401 (every schema, the history's among them, is registered by it)
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue, JobState, queue_controls
+from sift.kernel.jobs import JobQueue, JobState, queue_controls, queue_rows
 from sift.kernel.jobs.schedules import register_schedule
 from sift.kernel.tests.jobs_helpers import WORKER, noop_handler
 from sift.kernel.tests.test_task_timing import (  # noqa: F401 (the fixture)
@@ -156,7 +156,7 @@ async def test_what_a_cancel_took_is_told_of_when_a_later_part_of_it_fails(
         told.append(job_id)
 
     job_queue.listen_for_settled("scan", hears)
-    fetch, asked = queue_controls._fetch, []
+    fetch, asked = queue_rows._fetch, []
 
     async def fails_the_second(*args: object) -> object:
         asked.append(args)
