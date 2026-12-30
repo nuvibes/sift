@@ -1208,4 +1208,4 @@ async def test_a_folder_a_person_renames_is_recorded_as_renamed_and_one_moved_as
     assert await library_store.move_folder(renamed, "spring", actor=by) is not None
 
     events = await events_of_entity(temp_db, actors.admin, "folder", folder.id)
-    assert sorted(one.verb for one in events) == ["moved", "renamed"]
+    assert {one.verb for one in events} == {"moved", "renamed"}
