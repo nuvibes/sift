@@ -14,6 +14,7 @@ from pathlib import Path
 from sift.kernel import media, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import tool_path
 
 log = get_logger(__name__)
 
@@ -102,7 +103,7 @@ def args(source: Path, into: Path, *, settings: Settings) -> list[str]:
         settings.ffmpeg_path,
         *media.BASE_FLAGS,
         "-i",
-        str(source),
+        tool_path(source),
         "-vn",
         "-map",
         "0:a:0",
@@ -112,7 +113,7 @@ def args(source: Path, into: Path, *, settings: Settings) -> list[str]:
         FP_FORMAT_RAW,
         "-algorithm",
         str(ALGORITHM),
-        str(into),
+        tool_path(into),
     ]
 
 

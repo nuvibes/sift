@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from sift.kernel import lanes, library_write
+from sift.kernel import lanes, library_write, long_paths
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Root
 from sift.kernel.ingress import Origin
@@ -43,7 +43,7 @@ STEPS: dict[str, tuple[Any, str, bool]] = {
     "the room on the disk": (shutil, "disk_usage", False),
     "the name is not claimed": (os, "open", False),
     "the name is claimed and nothing said": (os, "open", True),
-    "the copy is there and nothing says so": (Path, "stat", True),
+    "the copy is there and nothing says so": (os, "stat", True),
 }
 
 
@@ -96,7 +96,7 @@ async def test_a_staged_file_that_stops_answering_never_marks_the_library_stuck(
     staged = tmp_path / "staging" / "clip.mp4"
     staged.parent.mkdir()
     staged.write_bytes(b"the bytes")
-    disks.hangs(Path, "open", about=staged)
+    disks.hangs(long_paths, "open", about=staged)
     to = Destination(root=root, rel_dir="", folder_id="top")
     with pytest.raises(lanes.StoppedAnswering) as stopped:
         await pipeline._copied_in(staged, to)

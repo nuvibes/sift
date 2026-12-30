@@ -18,6 +18,7 @@ from sift.kernel.archives import is_archive
 from sift.kernel.config import Settings
 from sift.kernel.lanes import MAX_READS_AT_ONCE
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import tool_path
 from sift.kernel.sizes import size_said
 from sift.kernel.subprocess import Priority
 from sift.kernel.wiring import Part
@@ -192,7 +193,7 @@ async def build_clip(into: Path, settings: Settings) -> Path:
             "veryfast",
             "-pix_fmt",
             "yuv420p",
-            str(target),
+            tool_path(target),
         ],
         time_limit=120.0,
     )
@@ -235,7 +236,7 @@ async def _encode_once(
                 "-y",
                 *cap,
                 "-i",
-                str(source),
+                tool_path(source),
                 "-c:v",
                 "libx264",
                 # Slower than a preview's preset, so the encodes of a level overlap.

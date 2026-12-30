@@ -11,6 +11,7 @@ import re
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator
+from contextlib import suppress
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
@@ -34,6 +35,7 @@ from sift.kernel.jobs import DEFAULT_PRIORITY, JobContext
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import open_whole, plain_path, system_path
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.storage_waits import Abandoned, Waited, between, copy_bytes
@@ -194,18 +196,21 @@ async def _kept_for_the_passes(
         return
     incoming = settings.cache_dir / "incoming"
     try:
-        await asyncio.to_thread(incoming.mkdir, parents=True, exist_ok=True)
-        scratch = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="landed-", dir=incoming))
+        await asyncio.to_thread(os.makedirs, system_path(incoming), exist_ok=True)
+        made = await asyncio.to_thread(
+            tempfile.mkdtemp, prefix="landed-", dir=system_path(incoming)
+        )
     except OSError:
         return
+    scratch = Path(plain_path(made))
     try:
         copy = scratch / landed_at.name
-        await asyncio.to_thread(shutil.copyfile, source, copy)
+        await asyncio.to_thread(shutil.copyfile, system_path(source), system_path(copy))
         await ctx.content.keep_local_copy(asset.id, copy)
     except OSError as error:
         log.warning("capture.local_copy_not_kept", asset_id=asset.id, reason=str(error))
     finally:
-        await asyncio.to_thread(shutil.rmtree, scratch, True)
+        await asyncio.to_thread(shutil.rmtree, system_path(scratch), True)
 
 
 async def _already_here(checked: IngressResult, ctx: JobContext) -> ImportOutcome | None:
@@ -279,16 +284,18 @@ def _landed_in_time(
     landed = root_path / rel_path
     try:
         with there:
-            return rel_path, landed.stat()
+            return rel_path, os.stat(system_path(landed))
     finally:
         if there.abandoned:
-            landed.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+            with suppress(FileNotFoundError):
+                # nosemgrep: sift-no-file-removal-outside-delete-trash
+                os.unlink(system_path(landed))
 
 
 def _nearest_folder(root_path: Path, rel_dir: str) -> Path:
     """The destination folder, or the nearest folder above it that is there. Blocking."""
     here = root_path / rel_dir if rel_dir else root_path
-    while here != root_path and not here.is_dir():
+    while here != root_path and not os.path.isdir(system_path(here)):
         here = here.parent
     return here
 
@@ -301,7 +308,7 @@ def _copy_into_folder(
     here, there = sides or (Waited(), Waited())
     root_path = Path(root.abs_path)
     with here:
-        size = source.stat().st_size
+        size = os.stat(system_path(source)).st_size
     with there:
         base = _made_folder(root, root_path, rel_dir, size)
         target = _claim_unique_path(base, safe_name(source.name))
@@ -311,7 +318,8 @@ def _copy_into_folder(
             copy_bytes(reading, writing, here, there)
     except (OSError, Abandoned) as error:
         # This path was created by O_EXCL above, so it holds only our half-written bytes.
-        target.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        with suppress(FileNotFoundError):
+            os.unlink(system_path(target))  # nosemgrep: sift-no-file-removal-outside-delete-trash
         if is_disk_full(error):
             raise WaitingForSpace(_no_room(root.name)) from error
         raise
@@ -321,17 +329,17 @@ def _copy_into_folder(
 def _made_folder(root: Root, root_path: Path, rel_dir: str, size: int) -> Path:
     """The destination folder, made, on a disk with room for `size` bytes. Blocking."""
     # Checked first: mkdir(parents=True) on a vanished root would try to recreate the library.
-    if not root_path.is_dir():
+    if not os.path.isdir(system_path(root_path)):
         raise NoDestination(
             f'Sift can\'t see the folder "{root.name}" any more, so the file has no location to '
             "go to. Check that the folder's drive is still attached, then try again."
         )
 
-    if shutil.disk_usage(root_path).free < size + ROOM_TO_SPARE:
+    if shutil.disk_usage(system_path(root_path)).free < size + ROOM_TO_SPARE:
         raise WaitingForSpace(_no_room(root.name))
 
     base = root_path / rel_dir if rel_dir else root_path
-    base.mkdir(parents=True, exist_ok=True)
+    os.makedirs(system_path(base), exist_ok=True)
 
     # A symlinked subfolder could point outside the root; the lexical check below cannot see that.
     try:
@@ -346,10 +354,10 @@ def _both_open(
     source: Path, target: Path, here: Waited, there: Waited
 ) -> Iterator[tuple[BinaryIO, BinaryIO]]:
     with here:
-        reading = source.open("rb")
+        reading = open_whole(source, "rb")
     with reading:
         with there:
-            writing = target.open("wb")
+            writing = open_whole(target, "wb")
         with writing:
             yield reading, writing
             with there:
@@ -374,7 +382,7 @@ def _claim_unique_path(directory: Path, name: str) -> Path:
     attempt = 0
     while True:
         try:
-            handle = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            handle = os.open(system_path(candidate), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
         except FileExistsError:
             attempt += 1
             candidate = directory / f"{stem}-{attempt}{suffix}"

@@ -11,6 +11,7 @@ from pathlib import Path
 from sift.kernel import device_load, media
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import tool_path
 from sift.kernel.subprocess import Priority
 from sift.slices.performance import choosing
 
@@ -72,7 +73,7 @@ async def _decode_once(source: Path, settings: Settings) -> float:
             settings.ffmpeg_path,
             *media.background_flags(settings),
             "-i",
-            str(source),
+            tool_path(source),
             "-f",
             "null",
             "-",
@@ -87,7 +88,7 @@ async def _seek_run(source: Path, ats: Sequence[float], settings: Settings) -> f
     """Seconds to take a frame at each of `ats` by seeking, as `media.moments_to_files` does."""
     argv = [settings.ffmpeg_path, *media.background_flags(settings)]
     for at in ats:
-        argv += ["-ss", f"{at:.3f}", "-i", str(source)]
+        argv += ["-ss", f"{at:.3f}", "-i", tool_path(source)]
     for index in range(len(ats)):
         argv += ["-map", f"{index}:v", "-frames:v", "1", "-f", "null", "-"]
     started = time.monotonic()

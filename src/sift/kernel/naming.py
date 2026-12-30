@@ -3,10 +3,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, tzinfo
 from pathlib import Path
+
+from sift.kernel.long_paths import system_path
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,13 +141,13 @@ def free_name(path: Path, stem: str) -> Path | None:
     target = path.with_name(f"{stem}{path.suffix}")
     if target == path:
         return None  # already called what the template asks for
-    if not target.exists():
+    if not os.path.exists(system_path(target)):
         return target
     for nth in range(1, MOST_COLLISIONS + 1):
         candidate = path.with_name(f"{numbered(stem, nth)}{path.suffix}")
         if candidate == path:
             return None
-        if not candidate.exists():
+        if not os.path.exists(system_path(candidate)):
             return candidate
     return None
 

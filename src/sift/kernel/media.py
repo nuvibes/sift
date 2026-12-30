@@ -19,6 +19,7 @@ from typing import Any
 from sift.kernel import lanes, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media_card import CARD_SMALLEST_SIDE as CARD_SMALLEST_SIDE
 from sift.kernel.media_card import ENCODER_PREFERENCE as ENCODER_PREFERENCE
 from sift.kernel.media_card import GIVE_UP_AFTER as GIVE_UP_AFTER
@@ -126,7 +127,7 @@ def cover_picture_args(
         f"scale=-2:min({height}\\,ih)",
         "-q:v",
         str(quality),
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -143,7 +144,7 @@ def cover_frame_args(
         settings.ffmpeg_path,
         *background_flags(settings),
         "-i",
-        str(source),
+        tool_path(source),
         "-frames:v",
         "1",
         "-map_metadata",
@@ -153,7 +154,7 @@ def cover_frame_args(
         crop,
         "-q:v",
         str(quality),
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -231,7 +232,7 @@ _FIRST_FRAME = "trim=end_frame=1,setpts=PTS-STARTPTS"
 def chunk_size(source: Path, moments: Sequence[Moment]) -> int:
     """How many moments one command may name for this file, from what each costs on the line."""
     longest = max((sum(len(one) + 1 for one in moment.seek) for moment in moments), default=0)
-    per_moment = len(str(source)) + longest + _PER_MOMENT_OVERHEAD + GUARD_CHARS
+    per_moment = len(tool_path(source)) + longest + _PER_MOMENT_OVERHEAD + GUARD_CHARS
     return max(1, (COMMAND_LINE_BUDGET - _FIXED_OVERHEAD) // per_moment)
 
 
@@ -276,7 +277,7 @@ async def _reading_of(
         ":format=start_time,format_name:format_tags=major_brand",
         "-of",
         "json",
-        str(source),
+        tool_path(source),
     ]
     try:
         said = await run_json(argv, time_limit=30, priority=priority, reads=source)
@@ -406,7 +407,7 @@ def _inputs(source: Path, moments: Sequence[Moment], settings: Settings) -> list
     share = str(SEEK_THREADS)
     argv: list[str] = []
     for moment in moments:
-        argv += [*moment.seek, "-threads", share, "-i", str(source)]
+        argv += [*moment.seek, "-threads", share, "-i", tool_path(source)]
     return argv
 
 
@@ -465,7 +466,7 @@ def raw_frame_args(
         *background_flags(settings),
         *moment.seek,
         "-i",
-        str(source),
+        tool_path(source),
         *(("-map", f"0:{_picked(stream)}") if stream else ()),
         "-frames:v",
         "1",
@@ -874,9 +875,9 @@ def decode_once_args(
         settings.ffmpeg_path,
         *background_flags(settings),
         "-i",
-        str(source),
+        tool_path(source),
         "-filter_complex_script",
-        str(script),
+        tool_path(script),
     ]
     for r, request in enumerate(requests):
         for m, moment in enumerate(request.moments):

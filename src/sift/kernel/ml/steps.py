@@ -35,6 +35,7 @@ import numpy as np
 
 from sift.kernel import foreground, long_lived
 from sift.kernel.log import get_logger, level_name, note_step_wait, redacts_personal
+from sift.kernel.long_paths import tool_path
 from sift.kernel.ml import shared
 from sift.kernel.ml.child import (
     ChildStopped,
@@ -168,7 +169,7 @@ def placed(picture: Picture) -> Iterator[dict[str, Any] | None]:
         yield None
         return
     if isinstance(picture, PictureFile):
-        yield {"file": str(picture.path)}
+        yield {"file": tool_path(picture.path)}
         return
     if isinstance(picture, SharedBlock):
         yield _wire(picture.described)

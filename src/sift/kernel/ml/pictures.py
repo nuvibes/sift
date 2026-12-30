@@ -29,6 +29,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
 from sift.kernel.jobs.failure_words import format_refused
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media_refusals import refused_for_good, refused_format
 
 log = get_logger(__name__)
@@ -132,9 +133,9 @@ def still_args(
         settings.ffmpeg_path,
         *media.background_flags(settings),
         "-i",
-        str(source),
+        tool_path(source),
         "-filter_complex_script",
-        str(script),
+        tool_path(script),
     ]
     for index, request in enumerate(requests):
         argv += ["-map", f"[o{index}]", "-frames:v", "1", "-pix_fmt", request.pixel_format]

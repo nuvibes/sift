@@ -18,6 +18,7 @@ from sift.kernel import lanes, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import real_path, tool_path
 
 log = get_logger(__name__)
 
@@ -83,8 +84,8 @@ def decode_args(source: Path, destination: Path) -> list[str]:
         "-B",
         "-c",
         _DECODE,
-        str(source.resolve()),
-        str(destination.resolve()),
+        tool_path(real_path(source)),
+        tool_path(real_path(destination)),
         str(COPY_QUALITY),
     ]
 

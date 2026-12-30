@@ -16,6 +16,7 @@ from typing import Any
 from sift.kernel import media
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import real_path, tool_path
 
 # The shared half is the kernel's, since `player` needs it too; this slice's own builders stay here.
 from sift.kernel.media import (
@@ -152,7 +153,7 @@ def probe_args(path: Path, *, settings: Settings, still: bool = False) -> list[s
         "-show_format",
         *(("-show_frames", "-read_intervals", "%+#1") if still else ()),
         # Absolute, so a name beginning `-` is a path, not an option.
-        str(path.resolve()),
+        tool_path(real_path(path)),
     ]
 
 
@@ -365,7 +366,7 @@ def stash_box_still_args(
         *background_flags(settings),
         *stash_box_moment(at_seconds).seek,
         "-i",
-        str(path),
+        tool_path(path),
         "-frames:v",
         "1",
         "-vf",
@@ -407,7 +408,7 @@ def all_frames_args(path: Path, *, size: int, settings: Settings, stream: int = 
         settings.ffmpeg_path,
         *background_flags(settings),
         "-i",
-        str(path),
+        tool_path(path),
         *(("-map", f"0:v:{stream}") if stream else ()),
         "-vf",
         f"scale={size}:{size}:flags=bilinear",
@@ -440,13 +441,13 @@ def still_args(
         *background_flags(settings),
         *_seek(timestamp_ms),
         "-i",
-        str(source),
+        tool_path(source),
         "-frames:v",
         "1",
         "-vf",
         square + still_filter(height=height, width=width),
         *still_output(quality),
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -475,12 +476,12 @@ def all_tiles_args(
         settings.ffmpeg_path,
         *background_flags(settings),
         "-i",
-        str(source),
+        tool_path(source),
         "-vf",
         f"scale=min({width}\\,iw):-2",
         "-q:v",
         str(quality),
-        str(pattern),
+        tool_path(pattern),
     ]
 
 
@@ -563,7 +564,7 @@ def preview_args(
         str(background_threads(settings)),
         "-movflags",
         "+faststart",
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -608,7 +609,7 @@ def _preview_inputs(source: Path, pieces: Sequence[Piece], decode: Sequence[str]
             "-t",
             seconds(piece.length_ms),
             "-i",
-            str(source),
+            tool_path(source),
         ]
     return inputs
 
@@ -654,7 +655,7 @@ def tile_args(
         "1",
         "-q:v",
         str(tuning.SPRITE_QUALITY),
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -698,12 +699,12 @@ def remux_args(source: Path, destination: Path, *, settings: Settings) -> list[s
         settings.ffmpeg_path,
         *background_flags(settings),
         "-i",
-        str(source),
+        tool_path(source),
         "-map",
         "0",
         "-c",
         "copy",
         "-movflags",
         "+faststart",
-        str(destination),
+        tool_path(destination),
     ]

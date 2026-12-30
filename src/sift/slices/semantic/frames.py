@@ -11,6 +11,7 @@ import numpy as np
 from sift.kernel import lanes, media, sampling
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import tool_path
 from sift.kernel.ml import pictures
 from sift.kernel.subprocess import Priority, SubprocessError
 from sift.kernel.subprocess import capture as subprocess_capture
@@ -85,7 +86,7 @@ def all_frames_args(path: Path, *, settings: Settings, stream: int = 0) -> list[
         settings.ffmpeg_path,
         *media.background_flags(settings),
         "-i",
-        str(path),
+        tool_path(path),
         *(("-map", f"0:v:{stream}") if stream else ()),
         "-sws_flags",
         "bilinear",

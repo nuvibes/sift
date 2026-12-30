@@ -11,6 +11,7 @@ from typing import Any
 
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media import FFmpegError, run_json
 from sift.kernel.subprocess import Priority
 
@@ -80,7 +81,7 @@ def orientation_args(path: Path, *, settings: Settings) -> list[str]:
         "-show_frames",
         "-of",
         "json",
-        str(path),
+        tool_path(path),
     ]
 
 

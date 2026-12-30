@@ -17,6 +17,7 @@ from sift.kernel import lanes, media, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.content import Asset, ContentStore, DerivativeKind
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import real_path, tool_path
 
 log = get_logger(__name__)
 
@@ -137,7 +138,7 @@ async def dump_frames(
 
 
 def _inspect_args(path: Path, settings: Settings) -> list[str]:
-    return [settings.webpinfo_path, str(path.resolve())]
+    return [settings.webpinfo_path, tool_path(real_path(path))]
 
 
 def _dump_args(path: Path, into: Path, settings: Settings) -> list[str]:
@@ -145,10 +146,10 @@ def _dump_args(path: Path, into: Path, settings: Settings) -> list[str]:
     return [
         settings.anim_dump_path,
         "-folder",
-        str(into.resolve()),
+        tool_path(real_path(into)),
         "-prefix",
         _FRAME_PREFIX,
-        str(path.resolve()),
+        tool_path(real_path(path)),
     ]
 
 
@@ -164,7 +165,7 @@ def encode_args(frames_in: Path, destination: Path, *, fps: float, settings: Set
         "-framerate",
         f"{fps:.4f}",
         "-i",
-        str(frames_in / _FRAME_PATTERN),
+        tool_path(frames_in / _FRAME_PATTERN),
         "-vf",
         "scale=ceil(iw/2)*2:ceil(ih/2)*2",
         "-c:v",
@@ -176,7 +177,7 @@ def encode_args(frames_in: Path, destination: Path, *, fps: float, settings: Set
         "-pix_fmt",
         "yuv420p",
         "-an",
-        str(destination),
+        tool_path(destination),
     ]
 
 

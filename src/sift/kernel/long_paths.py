@@ -62,6 +62,18 @@ def open_whole(path: Path, mode: str) -> BinaryIO:
     return cast("BinaryIO", open(system_path(path), mode))
 
 
+def read_bytes(path: Path) -> bytes:
+    """The whole of a small file."""
+    with open_whole(path, "rb") as reading:
+        return bytes(reading.read())
+
+
+def write_bytes(path: Path, data: bytes) -> None:
+    """`data` as the whole of a file, created or replaced."""
+    with open_whole(path, "wb") as writing:
+        writing.write(data)
+
+
 def listed(folder: Path) -> Iterator[tuple[Path, os.DirEntry[str]]]:
     """Each entry of a folder with its ordinary path: its own `path` can be the extended one."""
     with os.scandir(system_path(folder)) as entries:

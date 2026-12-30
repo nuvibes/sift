@@ -14,9 +14,11 @@ import stat
 import uuid
 import zipfile
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
+from sift.kernel.long_paths import open_whole, system_path
 from sift.kernel.paths import O_NONBLOCK, PathEscape, confine
 
 __all__ = [
@@ -82,7 +84,7 @@ def is_archive(path: Path) -> bool:
 def inspect(archive: Path, *, wanted: frozenset[str]) -> list[Member]:
     """What is worth indexing in an archive, refusing the whole archive from its index alone."""
     try:
-        with zipfile.ZipFile(archive) as opened:
+        with zipfile.ZipFile(system_path(archive)) as opened:
             entries = opened.infolist()
     except (zipfile.BadZipFile, OSError) as broken:
         raise ArchiveRefused("this file isn't a readable archive") from broken
@@ -127,7 +129,7 @@ def _cache_place(destination: Path, cache_dir: Path) -> Path:
     the moment it is made: the cache's keeper removes a picture's folder with its last picture."""
     for attempt in range(1, _PLACE_TRIES + 1):
         try:
-            destination.parent.mkdir(parents=True, exist_ok=True)
+            os.makedirs(system_path(destination.parent), exist_ok=True)
             return confine(cache_dir, destination)
         except (PathEscape, OSError) as failed:
             going = not isinstance(failed, PathEscape) or isinstance(failed.__cause__, OSError)
@@ -152,7 +154,7 @@ class OpenArchive:
     def zip(self) -> zipfile.ZipFile:
         """The archive, opened on first asking. Blocking."""
         if self._zip is None:
-            self._zip = zipfile.ZipFile(self.path)
+            self._zip = zipfile.ZipFile(system_path(self.path))
         return self._zip
 
     def close(self) -> None:
@@ -184,11 +186,11 @@ def extract_member(
     try:
         with contextlib.ExitStack() as closing:
             if opened is None:
-                zipped = closing.enter_context(zipfile.ZipFile(archive))
+                zipped = closing.enter_context(zipfile.ZipFile(system_path(archive)))
             else:
                 zipped = opened.zip()
             declared = zipped.getinfo(member).file_size
-            with zipped.open(member) as inside, part.open("wb") as out:
+            with zipped.open(member) as inside, open_whole(part, "wb") as out:
                 for chunk in iter(lambda: inside.read(_CHUNK), b""):
                     moved()
                     written += len(chunk)
@@ -200,13 +202,16 @@ def extract_member(
         if written != declared:
             raise ArchiveRefused("that file inside the archive isn't the size the archive claimed")
         # The cache's own part file into its place.
-        os.replace(part, target)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        # nosemgrep: sift-no-file-removal-outside-delete-trash
+        os.replace(system_path(part), system_path(target))
     except (KeyError, zipfile.BadZipFile, OSError) as broken:
         # Only the half-written file this call created, never anything indexed.
-        part.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        with suppress(FileNotFoundError):
+            os.unlink(system_path(part))  # nosemgrep: sift-no-file-removal-outside-delete-trash
         raise ArchiveRefused("that file couldn't be read out of the archive") from broken
     except ArchiveRefused:
-        part.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        with suppress(FileNotFoundError):
+            os.unlink(system_path(part))  # nosemgrep: sift-no-file-removal-outside-delete-trash
         raise
     return written
 
@@ -224,7 +229,7 @@ def copy_settled(
     Opened non-blocking and checked on the descriptor, as the gate does, so a named pipe cannot
     hang it. `destination` is written under its own name and renamed into place.
     """
-    fd = os.open(source, os.O_RDONLY | O_NONBLOCK | getattr(os, "O_BINARY", 0))
+    fd = os.open(system_path(source), os.O_RDONLY | O_NONBLOCK | getattr(os, "O_BINARY", 0))
     with os.fdopen(fd, "rb") as handle:
         before = os.fstat(handle.fileno())
         if not stat.S_ISREG(before.st_mode):
@@ -234,7 +239,7 @@ def copy_settled(
         part = _part_of(destination)
         copied = 0
         try:
-            with part.open("wb") as out:
+            with open_whole(part, "wb") as out:
                 while copied < size:
                     chunk = handle.read(min(COPY_CHUNK, size - copied))
                     if not chunk:
@@ -250,9 +255,11 @@ def copy_settled(
             ):
                 raise CopyChanged(f"{source.name} is still being written to")
             # The cache's own part file into its place.
-            os.replace(part, destination)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+            # nosemgrep: sift-no-file-removal-outside-delete-trash
+            os.replace(system_path(part), system_path(destination))
         except BaseException:
-            part.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+            with suppress(FileNotFoundError):
+                os.unlink(system_path(part))  # nosemgrep: sift-no-file-removal-outside-delete-trash
             raise
     return copied
 

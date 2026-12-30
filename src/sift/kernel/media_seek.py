@@ -15,6 +15,7 @@ from pathlib import Path
 from sift.kernel import lanes, media, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media_frames import _output_of
 
 log = get_logger(__name__)
@@ -54,7 +55,7 @@ def seek_once_args(
 ) -> list[str]:
     """Every moment of `moments` seeked once, each request's frames written under `workspace`."""
     argv = [settings.ffmpeg_path, *media.seek_flags(), *media._inputs(source, moments, settings)]
-    argv += ["-filter_complex_script", str(script)]
+    argv += ["-filter_complex_script", tool_path(script)]
     for r, request in enumerate(requests):
         for m, moment in enumerate(request.moments):
             # A moment asked twice is read once, as its first.

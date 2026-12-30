@@ -12,6 +12,7 @@ from typing import Any, Final
 from urllib.parse import urlsplit
 
 from sift.kernel.config import Settings
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media import FFmpegError, run_json
 from sift.kernel.subprocess import Priority
 from sift.kernel.urls import INSTAGRAM_WORDS
@@ -54,7 +55,7 @@ def probe_args(path: Path, *, settings: Settings) -> list[str]:
         f"frame_tags={','.join(FIELDS)}",
         "-of",
         "json",
-        str(path),
+        tool_path(path),
     ]
 
 

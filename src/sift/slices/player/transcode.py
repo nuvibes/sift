@@ -14,6 +14,7 @@ from pathlib import Path
 
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media import HDR_TO_SDR, Encoder, FFmpegError
 from sift.kernel.media import run as run_tool
 from sift.slices.player import tuning
@@ -73,7 +74,7 @@ def segment_args(spec: SegmentSpec, *, settings: Settings) -> list[str]:
         argv += ["-ss", f"{spec.start_seconds:.3f}"]
 
     # Used as handed over, never resolved here: an argv builder does no I/O.
-    argv += ["-i", str(spec.source), "-t", f"{spec.duration_seconds:.3f}"]
+    argv += ["-i", tool_path(spec.source), "-t", f"{spec.duration_seconds:.3f}"]
 
     argv += _encode_args(spec)
 
@@ -88,7 +89,7 @@ def segment_args(spec: SegmentSpec, *, settings: Settings) -> list[str]:
         f"{spec.start_seconds:.3f}",
         "-muxdelay",
         "0",
-        str(spec.destination),
+        tool_path(spec.destination),
     ]
     return argv
 

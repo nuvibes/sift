@@ -19,6 +19,7 @@ import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 from pathlib import Path, PurePath
 from typing import Any
 
@@ -26,6 +27,7 @@ import filetype
 
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger, hashed, security_event
+from sift.kernel.long_paths import real_path, system_path, tool_path, write_bytes
 from sift.kernel.numbers import as_int
 from sift.kernel.paths import O_NONBLOCK
 from sift.kernel.subprocess import Priority, SubprocessError
@@ -346,7 +348,7 @@ def read_ends(path: Path) -> tuple[bytes, bytes, int]:
 
     Opened non-blocking and checked on the descriptor, so a named pipe in a library cannot hang it.
     """
-    fd = os.open(path, os.O_RDONLY | O_NONBLOCK)
+    fd = os.open(system_path(path), os.O_RDONLY | O_NONBLOCK)
     if not stat.S_ISREG(os.fstat(fd).st_mode):
         os.close(fd)
         raise OSError(f"{path.name} is not a regular file")
@@ -368,8 +370,9 @@ NOTE_SUFFIX = ".why.json"
 def _write_note(destination: Path, note: dict[str, object], handle: str) -> None:
     """Say why this file is here beside the file itself: the note travels with it, unlike a row."""
     try:
-        destination.with_name(destination.name + NOTE_SUFFIX).write_text(
-            json.dumps(note, indent=1), encoding="utf-8"
+        write_bytes(
+            destination.with_name(destination.name + NOTE_SUFFIX),
+            json.dumps(note, indent=1).encode("utf-8"),
         )
     except OSError as exc:
         log.error("ingress.quarantine_note_failed", handle=handle, error=str(exc))
@@ -388,15 +391,15 @@ def _quarantine(
     destination = directory / f"{handle}-{safe_name}"
 
     try:
-        directory.mkdir(parents=True, exist_ok=True)
+        os.makedirs(system_path(directory), exist_ok=True)
 
         # Two files under one temporary name collide; the earlier one is evidence.
         attempt = 1
-        while destination.exists():
+        while os.path.exists(system_path(destination)):
             destination = directory / f"{handle}-{attempt}-{safe_name}"
             attempt += 1
 
-        shutil.move(str(path), str(destination))
+        shutil.move(system_path(path), system_path(destination))
     except OSError as exc:
         log.error("ingress.quarantine_failed", handle=handle, error=str(exc))
         return None
@@ -451,7 +454,7 @@ _SAID_OF_A_GONE_FILE = frozenset({Reason.NOT_DECODABLE, Reason.ANIMATED_WEBP_UNR
 
 def _is_gone(path: Path) -> bool:
     try:
-        path.stat()
+        os.stat(system_path(path))
     except FileNotFoundError:
         return True
     except OSError:
@@ -478,7 +481,7 @@ def _reject(
     the exception."""
     # Read before the move; None, not zero, where it cannot be read.
     try:
-        size = path.stat().st_size
+        size = os.stat(system_path(path)).st_size
     except OSError:
         size = None
 
@@ -530,9 +533,9 @@ async def verify_format(
     from sift.kernel import lanes
 
     # Absolute: ffprobe has no `--`, so a file named `-i` would read as a flag.
-    target = await lanes.ask(result.path, result.path.resolve)
+    target = await lanes.ask(result.path, partial(real_path, result.path))
     argv = [settings.ffprobe_path, "-v", "error", "-probesize", "32", "-analyzeduration", "0"]
-    argv += ["-show_entries", "stream=codec_name", "-of", "csv=p=0", str(target)]
+    argv += ["-show_entries", "stream=codec_name", "-of", "csv=p=0", tool_path(target)]
     try:
         probe = await run_tool(
             argv, time_limit=_PROBE_TIMEOUT_SECONDS, priority=Priority.BACKGROUND
@@ -557,7 +560,7 @@ async def verify_decodable(result: IngressResult, *, settings: Settings) -> None
     from sift.kernel import lanes
 
     # Absolute: ffprobe has no `--`, so a file named `-i` would read as a flag.
-    target = await lanes.ask(result.path, result.path.resolve)
+    target = await lanes.ask(result.path, partial(real_path, result.path))
 
     argv = [
         settings.ffprobe_path,
@@ -569,7 +572,7 @@ async def verify_decodable(result: IngressResult, *, settings: Settings) -> None
         "stream=codec_type,width,height",
         "-of",
         "csv=p=0",
-        str(target),
+        tool_path(target),
     ]
 
     handle = hashed(str(result.path))

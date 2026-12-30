@@ -16,6 +16,7 @@ import json
 import re
 from collections.abc import Iterator
 from functools import cache
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -91,11 +92,14 @@ _PATH_METHODS = frozenset(
 
 #: Objects that are not a path, whose method has a path method's name.
 _NOT_A_PATH = {
+    ("archives.py", "entry.is_dir"),
     ("batch.py", "self._organizer.rename"),
     ("changing.py", "self._changes.open"),
     ("opened.py", "opened.stat"),
     ("opened.py", "self.stat"),
-    # Files of Linux's own, never a library's.
+    # Sift's own source, and files of Linux's own: never a library's.
+    ("ingress.py", "module.read_text"),
+    ("ingress.py", "source_root.rglob"),
     ("mounts.py", "_MOUNTS.read_text"),
     ("mounts.py", "rotational.read_text"),
     ("router.py", "organizer.rename"),
@@ -288,6 +292,35 @@ def test_every_other_file_that_calls_the_disk_says_why_it_may() -> None:
     assert not held & listed, f"held, so no longer excused: {sorted(held & listed)}"
     assert not {*RECORD["own"]} & {*RECORD["owed"]}
     assert all(RECORD["own"].values())
+
+
+def bare_inputs(source: str) -> Iterator[int]:
+    """The lines where ffmpeg is told to read a path as `str(...)` writes it."""
+    for node in ast.walk(ast.parse(source)):
+        words = node.args if isinstance(node, ast.Call) else getattr(node, "elts", [])
+        for word, told in pairwise(words):
+            if ast.unparse(word) == "'-i'" and ast.unparse(told).startswith("str("):
+                yield told.lineno
+
+
+#: Whose slice is still owed.
+_INPUTS_OWED = {
+    "slices/media_edit/encode.py",
+    "slices/media_edit/operations.py",
+    "slices/swap/transfer.py",
+}
+
+
+def test_a_program_is_told_a_path_it_can_open() -> None:
+    found = {
+        f"{path.relative_to(SOURCE).as_posix()}:{line}"
+        for path in SOURCE.rglob("*.py")
+        if "tests" not in path.parts and path.relative_to(SOURCE).as_posix() not in _INPUTS_OWED
+        for line in bare_inputs(path.read_text(encoding="utf-8"))
+    }
+    assert not found, f"name the input `tool_path(path)`: {sorted(found)}"
+    assert list(bare_inputs("argv += ['-i', str(source)]")) == [1]
+    assert not list(bare_inputs("argv += ['-i', tool_path(source)]"))
 
 
 @pytest.mark.parametrize(

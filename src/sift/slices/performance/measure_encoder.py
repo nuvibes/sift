@@ -18,6 +18,7 @@ from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.lanes import storage_for
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media import Encoder
 from sift.kernel.subprocess import Priority
 from sift.slices.performance import choosing
@@ -209,7 +210,7 @@ async def build_source(into: Path, settings: Settings) -> Path:
             "veryfast",
             "-pix_fmt",
             "yuv420p",
-            str(target),
+            tool_path(target),
         ],
         time_limit=180.0,
     )
@@ -286,7 +287,7 @@ async def _read_video(path: Path, settings: Settings) -> Video | None:
                 "format=duration,size:stream=codec_name",
                 "-of",
                 "json",
-                str(path),
+                tool_path(path),
             ],
             time_limit=PROBE_SECONDS,
             priority=Priority.BACKGROUND,
