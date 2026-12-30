@@ -41,6 +41,9 @@ _QUERY_LANGUAGE = {
     "/api/collections/{collection_id}/items",
 }
 
+#: Keeping a selection reads the same language, to keep what a wall shows.
+_KEEPS_A_SELECTION = ("POST", "/api/selections")
+
 
 def _recognised_filters() -> set[str]:
     """Every name the query language answers to, read from the parser's enum."""
@@ -132,7 +135,7 @@ def discarded_in(text: str, schema: dict[str, object]) -> list[tuple[int, str, s
         allowed = declared.get((verb, template)) if template else None
         if template is None or allowed is None:
             continue
-        if template in _QUERY_LANGUAGE:
+        if template in _QUERY_LANGUAGE or (verb, template) == _KEEPS_A_SELECTION:
             allowed = allowed | _recognised_filters()
         unknown = sorted(keys - allowed)
         if unknown:
@@ -163,7 +166,7 @@ def test_the_filter_engine_knows_every_parameter_of_the_reads_that_hand_it_their
     empty a wall; one it knows that no route declares would be dropped in silence again."""
     declared = declared_parameters(json.loads(SCHEMA.read_text(encoding="utf-8")))
     own = {"/api/loops": LOOPS_OWN, "/api/selections": {NAMED}}
-    reads = [("GET", one) for one in sorted(_QUERY_LANGUAGE)] + [("POST", "/api/selections")]
+    reads = [("GET", one) for one in sorted(_QUERY_LANGUAGE)] + [_KEEPS_A_SELECTION]
     beside: set[str] = set()
     for read in reads:
         beside |= declared[read] - own.get(read[1], set()) - FILTER_NAMES
