@@ -69,11 +69,8 @@ OWED: Mapping[str, str] = {
             ("/api/people/{id}/history", _PERSONS_ROWS),
         )
     },
-    "admin GET /api/faces/fingerprints/waiting": _EVERY_PERSON,
-    "admin GET /api/faces/identified/people/{id}": _PERSONS_ROWS,
     "admin GET /api/faces/known": _EVERY_PERSON,
     "admin GET /api/faces/known typed": _EVERY_PERSON,
-    "admin GET /api/faces/references/strength": "reads every face and every picture kept of one",
     "admin GET /api/faces/settings": _EVERY_REFERENCE,
     **statement_asks_kept.OWED,
 }
