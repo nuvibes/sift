@@ -79,6 +79,8 @@
 
 	/* A picture has no playhead and no sound: those controls dim rather than vanish. */
 	const still = $derived(cell.playing !== null && cell.playing.media_type !== 'video');
+	/* The player's own sentences for a picture (`StillView`). */
+	const NO_SOUND = 'This picture has no sound';
 	const timed = $derived(cell.playing !== null && cell.playing.media_type === 'video');
 
 	/* Over plain http a GIF is an `<img>` a hold cannot stop, so the held cells say so. */
@@ -119,15 +121,23 @@
 		cell.loop.mark(cell.playing.id, position);
 	}
 
-	const abLabel = $derived(mine ? cell.loop.nextAction : 'Set the loop start');
+	const abLabel = $derived(
+		still ? "You can't loop a picture" : mine ? cell.loop.nextAction : 'Set the loop start'
+	);
 
 	/* The marked stretch, saved as a Loop, as the player does (`clipTheStretch`). */
 	let saving = $state(false);
 
-	const savable = $derived(mine && cell.loop.running && !saving);
+	const savable = $derived(!still && mine && cell.loop.running && !saving);
 
 	const saveLabel = $derived(
-		savable ? ACTS.saveLoop : saving ? 'Saving the Loop' : 'Mark both ends of a loop to save it'
+		savable
+			? ACTS.saveLoop
+			: saving
+				? 'Saving the Loop'
+				: still
+					? 'A picture has no loop to save'
+					: 'Mark both ends of a loop to save it'
 	);
 
 	async function saveLoop() {
@@ -181,6 +191,7 @@
 	scrubberLabel="Position in cell {number}"
 	seekable={!still}
 	sound={!still}
+	soundWhy={still ? NO_SOUND : undefined}
 	{timed}
 	playing={!held}
 	onplay={togglePlay}
@@ -252,16 +263,21 @@
 		stage={pictured?.stage ?? null}
 		portalTo={stage.whatFillsTheWindow}
 	/>
-	<Tooltip label={abLabel} placement="top">
+	<Hint
+		heading={still ? 'Set the loop start' : abLabel}
+		sentence={still ? sentenceOf(abLabel) : ''}
+		placement="top"
+	>
 		<Button
 			{...aims}
 			tone="ghost"
 			icon="all_inclusive"
 			aria-label={abLabel}
-			pressed={mine && cell.loop.running}
+			pressed={!still && mine && cell.loop.running}
+			disabled={still}
 			onclick={markNext}
 		/>
-	</Tooltip>
+	</Hint>
 
 	<!-- Always drawn, dimmed until both ends are marked (`unsavable`). -->
 	<Hint
@@ -338,15 +354,16 @@
 		/>
 	</Tooltip>
 
-	<Tooltip label="Hear only this cell" placement="top">
+	<Hint heading="Hear only this cell" sentence={still ? sentenceOf(NO_SOUND) : ''} placement="top">
 		<Button
 			{...aims}
 			tone="ghost"
 			icon="hearing"
-			aria-label="Hear only cell {number}"
+			aria-label={still ? NO_SOUND : `Hear only cell ${number}`}
+			disabled={still}
 			onclick={() => wall.solo(index)}
 		/>
-	</Tooltip>
+	</Hint>
 
 	<!-- Two controls for a choice with two answers; which is lit is the answer. -->
 	{#each MEDIA_KINDS as kind (kind)}
@@ -356,12 +373,8 @@
 				tone="ghost"
 				icon={kind === 'video_gif' ? 'videocam' : 'video_camera_back_add'}
 				aria-label={MEDIA_KIND_LABELS[kind]}
-				pressed={cell.mediaKind === kind}
-				onclick={() =>
-					acting.forEach((one) => {
-						one.mediaKind = kind;
-						void one.restart();
-					})}
+				pressed={cell.kindPlayed === kind}
+				onclick={() => acting.forEach((one) => one.playOnly(kind))}
 			/>
 		</Tooltip>
 	{/each}

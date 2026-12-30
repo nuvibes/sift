@@ -319,7 +319,13 @@ export class Wall {
 		this.all.splice(index + 1, 0, spare);
 		// A handed cell's copy goes on through the same list, one ahead, rather than its filter.
 		const list = source.listAfter;
-		void spare.takeOver(source.saved, list === null ? source.plays : null, 0, list);
+		void spare.takeOver(
+			source.saved,
+			list === null ? source.plays : null,
+			0,
+			list,
+			source.kindPlayed
+		);
 		this.reshape(next);
 	}
 
@@ -364,7 +370,11 @@ export class Wall {
 				const at = cell.position > 0 ? cell.position : (cell.resumeAt ?? 0);
 				return { id: plays.file.id, ...loop, plays, at, seed: cell.seed };
 			}),
-			runs: this.cells.map((cell) => ({ empty: cell.state === 'empty', list: cell.listAfter })),
+			runs: this.cells.map((cell) => ({
+				empty: cell.state === 'empty',
+				list: cell.listAfter,
+				kind: cell.kindPlayed
+			})),
 			draws: this.#draws,
 			focused: this.focused,
 			vaultOpen: vault.unlocked
@@ -394,8 +404,8 @@ export class Wall {
 				const kept: Handed = was.loop
 					? { kind: 'loop', id: was.loop }
 					: { kind: 'file', id: was.id };
-				void cell.resumeOn(saved, kept, was.at, list);
-			} else void cell.takeOver(saved, was?.plays ?? null, was?.at ?? 0, list);
+				void cell.resumeOn(saved, kept, was.at, list, run?.kind);
+			} else void cell.takeOver(saved, was?.plays ?? null, was?.at ?? 0, list, run?.kind);
 			if (was !== null && was.seed !== null && cell.sort === RANDOM) cell.seed = was.seed;
 		});
 	}

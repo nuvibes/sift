@@ -240,12 +240,9 @@
 		{#each MEDIA_KINDS as kind (kind)}
 			<ContextMenuItem
 				label={MEDIA_KIND_LABELS[kind]}
-				checked={cell.mediaKind === kind}
+				checked={cell.kindPlayed === kind}
 				oneOf
-				onselect={() => {
-					cell.mediaKind = kind;
-					void cell.restart();
-				}}
+				onselect={() => cell.playOnly(kind)}
 			/>
 		{/each}
 	</ContextMenuItem>

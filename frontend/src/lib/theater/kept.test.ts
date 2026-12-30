@@ -43,6 +43,13 @@ describe('the wall kept in the tab', () => {
 		expect(takeStoredWall('a'), 'it was read twice').toBeNull();
 	});
 
+	it('keeps Video and GIF chosen over a handed list, and plays all of an older wall', () => {
+		const kept = wall();
+		kept.runs = [{ ...kept.runs[0], kind: 'video_gif' }, kept.runs[0]];
+		storeWall('a', kept);
+		expect(takeStoredWall('a')?.runs.map((run) => run.kind)).toEqual(['video_gif', undefined]);
+	});
+
 	it('keeps the Loop a cell carried by id, and reads a wall without one as files', () => {
 		const kept = wall();
 		kept.playing = [

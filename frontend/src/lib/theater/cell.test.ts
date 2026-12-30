@@ -17,7 +17,7 @@ import { resolve } from 'node:path';
 import { api, ApiError } from '$lib/api/client';
 import { RANDOM } from '$lib/grid/sort-state.svelte';
 import { Cell, PLAN_UNASKED } from './cell.svelte';
-import { asFile } from './plays';
+import { asFile, handedFiles } from './plays';
 import { loudness } from '$lib/player/loudness.svelte';
 
 /** One tile, as `/assets` sends it. The size is on the row, which is where a cell reads it from. */
@@ -941,6 +941,18 @@ describe('a codec this window has played', () => {
 		expect(localStorage.getItem('sift.played-codecs')).toBeNull();
 	});
 
+	it('is not remembered from a picture, which no video decoder drew', async () => {
+		served.page = { items: [{ ...file('a'), media_type: 'image' }], total: 1 };
+		detail('hevc', 8);
+		const cell = new Cell();
+		cell.orderBy(null);
+		await cell.restart();
+		cell.started();
+		await vi.waitFor(() => expect(cell.facts?.vcodec).toBe('hevc'));
+
+		expect(localStorage.getItem('sift.played-codecs')).toBeNull();
+	});
+
 	it('is forgotten when a file of it is refused', async () => {
 		served.page = page(['a', 'b']);
 		detail('hevc', 8);
@@ -1050,6 +1062,20 @@ describe('what a cell will wait for', () => {
 		expect(cell.playing?.id, 'a wall shuffling into transcodes queues behind itself').toBe(
 			'plays-here'
 		);
+	});
+
+	it('keeps the order of a handed list where a converted file is ready, and passes only a waiting one', async () => {
+		vi.mocked(api.get).mockImplementation(async (path: string) => file(path.split('/')[2]));
+		plans.converted = plan('transcode');
+		plans.waiting = plan('transcode', false);
+		const cell = new Cell();
+
+		await cell.playList(handedFiles(['converted', 'waiting', 'direct']));
+		expect(cell.playing?.id).toBe('converted');
+		await cell.advance();
+		expect(cell.playing?.id).toBe('direct');
+		await cell.advance();
+		expect(cell.playing?.id, 'the file passed over was dropped').toBe('waiting');
 	});
 
 	it('takes what it can get rather than searching forever', async () => {

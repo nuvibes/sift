@@ -497,18 +497,63 @@ describe('what a wall waits for', () => {
 		expect(cell.state).toBe('stopped');
 	});
 
-	it('leaves out a handed file the account may not see, and a picture under Video and GIF', async () => {
-		library([file('a'), file('p', 'image'), file('c')]);
+	it('leaves out a handed file the account may not see, and nothing else', async () => {
+		library([file('a'), file('c')]);
 		const wall = new Wall();
 		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
 		await wall.open();
 
-		wall.playList(handedFiles(['a', 'gone', 'p', 'c']));
+		wall.playList(handedFiles(['a', 'gone', 'c']));
 		const cell = wall.cells[0];
 		await vi.waitFor(() => expect(cell.playing?.id).toBe('a'));
 		await cell.advance();
 
 		expect(cell.playing?.id).toBe('c');
+	});
+
+	it('plays a mixed pick in its order across the cells, every picture included', async () => {
+		library([
+			file('p1', 'image'),
+			file('v1'),
+			file('p2', 'image'),
+			file('v2'),
+			file('p3', 'image'),
+			file('g1', 'gif')
+		]);
+		const wall = new Wall();
+		await wall.open();
+
+		wall.playList(handedFiles(['p1', 'v1', 'p2', 'v2', 'p3', 'g1']));
+		await vi.waitFor(() =>
+			expect(wall.cells.map((cell) => cell.playing?.id)).toEqual(['p1', 'v1', 'p2'])
+		);
+		for (const cell of wall.cells) await cell.advance();
+
+		expect(wall.cells.map((cell) => cell.playing?.id)).toEqual(['v2', 'p3', 'g1']);
+		expect(wall.cells[0].kindPlayed, 'the Media type shown is not what plays').toBe('all');
+		expect(wall.cells[0].query.screen_media, 'the filter was widened to pictures').toBe(
+			'video|gif'
+		);
+	});
+
+	it('leaves the pictures of a handed cell out once Video and GIF is pressed, and in its copy', async () => {
+		library([file('p1', 'image'), file('v1'), file('v2')]);
+		const wall = new Wall();
+		wall.reshape(LAYOUTS.find((one) => one.shape.slots.length === 1)!.shape);
+		await wall.open();
+		wall.playList(handedFiles(['p1', 'v1', 'v2']));
+		const cell = wall.cells[0];
+		await vi.waitFor(() => expect(cell.playing?.id).toBe('p1'));
+
+		cell.playOnly('video_gif');
+		await vi.waitFor(() => expect(cell.playing?.id).toBe('v1'));
+		wall.duplicate(0);
+		const copy = wall.cells[1];
+		await vi.waitFor(() => expect(copy.playing?.id).toBe('v2'));
+		await copy.advance();
+
+		expect(copy.playing?.id, 'the copy brought the pictures back').toBe('v1');
+		expect(wall.kept.runs[0].kind).toBe('video_gif');
 	});
 
 	it('copies a handed cell onto the same files, from the one after the original', async () => {
@@ -1121,7 +1166,8 @@ describe('building the wall', () => {
 			expect.objectContaining({ source: 'in:holiday' }),
 			asFile(showing),
 			0,
-			null
+			null,
+			'video_gif'
 		);
 		expect(adopting, 'adopt would have picked a different file').not.toHaveBeenCalled();
 		/* Put back by hand: these two are on the CLASS, and this file has no `restoreMocks`, so
@@ -1409,7 +1455,11 @@ describe('leaving Theater and coming back', () => {
 
 			expect(back.cells).toHaveLength(2);
 			expect(back.focused).toBe(1);
-			expect(resumeOn.mock.calls[0].slice(1)).toEqual([{ kind: 'file', id: 'clip-1' }, 40, null]);
+			expect(resumeOn.mock.calls[0].slice(1, 4)).toEqual([
+				{ kind: 'file', id: 'clip-1' },
+				40,
+				null
+			]);
 			expect(sessionStorage.getItem(STORED), 'the stored wall was taken up twice').toBeNull();
 			showing.drop(false);
 		});

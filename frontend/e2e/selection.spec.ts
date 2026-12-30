@@ -1,4 +1,4 @@
-import { type Locator, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 
@@ -339,38 +339,6 @@ test('the bar reads: what is picked, the rest of the question, then what can be 
 	expect(text, 'the rating is the mark alone in the bar').not.toContain('Rating');
 });
 
-test('a menu is as wide with a long second line as without one', async ({ page }) => {
-	/* The files' menu over four videos, then over the same and two pictures, whose Theater row says
-	 * why they are left out. The sentence wraps inside the width the labels made. */
-	await openGrid(page);
-	const menuOver = async (tiles: number[]) => {
-		for (const index of tiles) {
-			await page
-				.locator('.tile')
-				.nth(index)
-				.click({ modifiers: ['ControlOrMeta'] });
-		}
-		await page.locator('.tile').first().click({ button: 'right' });
-		const menu = page.getByRole('menu');
-		await expect(menu.getByRole('menuitem', { name: /in Theater/ })).toBeVisible();
-		return menu;
-	};
-	const widthOf = (menu: Locator) => menu.evaluate((node) => (node as HTMLElement).offsetWidth);
-
-	const plain = await widthOf(await menuOver([0, 1, 3, 4]));
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('menu')).toHaveCount(0);
-
-	const menu = await menuOver([2, 5]);
-	const why = menu.getByText('2 pictures are left out', { exact: false });
-	await expect(why).toBeVisible();
-	expect(await widthOf(menu)).toBe(plain);
-	expect(
-		await why.evaluate((node) => node.scrollWidth <= node.clientWidth),
-		'the sentence is cut rather than wrapped'
-	).toBe(true);
-});
-
 /* The bar at every width from the widest window to the narrowest that is not a phone, over a pick
  * whose question is far bigger than the page, the longest line it draws. */
 for (const width of [2286, 1400, 1100, 960, 768]) {
@@ -581,7 +549,7 @@ test('Play is a press and an arrow: the arrow opens Open in Theater, and the dot
 
 	await bar(page).getByRole('button', { name: 'More ways to play' }).click();
 	const row = page.getByRole('menuitem', { name: 'Open in Theater' });
-	await expect(row).toContainText('1 picture is left out');
+	await expect(row).not.toContainText('left out');
 	await row.click();
 	await expect(page).toHaveURL(/\/theater$/);
 });

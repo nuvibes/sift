@@ -45,7 +45,7 @@ describe('what a cell plays of it', () => {
 			return { id: path.replace('/assets/', ''), media_type: 'video' };
 		});
 
-		const page = await listedPage(handedFiles(['a', 'hidden', 'b']), 0, 'video_gif');
+		const page = await listedPage(handedFiles(['a', 'hidden', 'b']), 0, 'all');
 
 		expect(asked).toEqual(['/assets/a', '/assets/hidden', '/assets/b']);
 		expect(page.items.map((one) => one.file.id)).toEqual(['a', 'b']);

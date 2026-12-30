@@ -13,7 +13,7 @@ A wall holds up to four cells. Each cell plays one file after another from its f
 
 With autoplay off, a wall you open with nothing chosen asks how to start. **Play random files** fills every cell from the whole library. **Open a Saved Layout** is there once you have saved one.
 
-To play files you picked, select them on any wall of files, press the arrow beside **Play** and choose **Open in Theater**. It's also on the menu when you right-click the selection. The cells take the files in the order you picked them, and pictures are left out, because Theater plays videos and GIFs only.
+To play files you picked, select them on any wall of files, press the arrow beside **Play** and choose **Open in Theater**. It's also on the menu when you right-click the selection. The cells take the files in the order you picked them, pictures included. A picture stays on screen for two seconds, and then the cell plays its next file.
 
 An empty cell says **Choose what plays here**. Press those words to open the filter panel on that cell.
 
@@ -37,7 +37,7 @@ To change what a cell plays, use **Filter** on the bar above the wall, or **Choo
 - **Set the loop start**, **Set the loop end** and **Clear the loop** are the three steps of one button that repeats a stretch.
 - **Save as Loop**: saves the marked stretch to [Loops](/library/loops/#save-a-loop), once both ends are marked.
 - **Hear only this cell**: mutes every other cell.
-- **Video and GIF** or **Everything**: whether the cell plays pictures too.
+- **Video and GIF** or **Everything**: whether the cell plays pictures too. Files you opened in Theater yourself all play until you press **Video and GIF**.
 - **Play the next file after**: how many seconds a cell shows a file before it plays the next.
 
 ## What a cell's menu does

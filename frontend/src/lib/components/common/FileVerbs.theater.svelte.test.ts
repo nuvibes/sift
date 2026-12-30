@@ -1,6 +1,6 @@
 /*
  * Open in Theater over picked files: the picks go to the wall in the order picked, carried in memory,
- * never in the address; a picture and a locked tile stay out, and the pictures are counted first.
+ * never in the address; pictures go with the rest and only a locked tile stays out.
  */
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -84,18 +84,16 @@ afterEach(() => {
 });
 
 describe('Open in Theater on the selection bar', () => {
-	it('hands the picks to the wall in their order, leaving out a picture and a locked tile', () => {
+	it('hands the picks to the wall in their order, pictures with the rest, leaving out a locked tile', () => {
 		const ids = ['f-gif', 'f-photo', 'f-clip', 'f-locked'];
 		const theater = bar()(ids).find((verb) => verb.id === 'theater');
 		expect(theater?.label).toBe('Open in Theater');
-		expect(theater?.note).toBe('1 picture is left out, because Theater plays videos and GIFs only');
+		expect(theater?.note, 'something was said to be left out').toBeUndefined();
 
 		theater?.run?.(ids);
 
-		expect(handed).toHaveBeenCalledWith(handedFiles(['f-gif', 'f-clip']));
-		expect(said).toHaveBeenCalledWith(
-			'1 picture is left out, because Theater plays videos and GIFs only'
-		);
+		expect(handed).toHaveBeenCalledWith(handedFiles(['f-gif', 'f-photo', 'f-clip']));
+		expect(said, 'a message over the wall').not.toHaveBeenCalled();
 		expect(went, 'the ids went into the address').toHaveBeenCalledWith('/theater');
 	});
 });
@@ -113,9 +111,9 @@ describe("Open in Theater on one file's menu", () => {
 		expect(went).toHaveBeenCalledWith('/theater');
 	});
 
-	it('is not drawn on a picture or on a locked tile', () => {
+	it('is drawn on a picture, and not on a locked tile', () => {
 		const menu = doors().menu;
-		expect(menu(['f-photo'], 'f-photo').map((verb) => verb.id)).not.toContain('theater');
+		expect(menu(['f-photo'], 'f-photo').map((verb) => verb.id)).toContain('theater');
 		expect(menu(['f-locked'], 'f-locked').map((verb) => verb.id)).not.toContain('theater');
 	});
 });

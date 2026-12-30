@@ -34,7 +34,9 @@ vi.mock('$lib/player/playback', async () => {
 });
 
 vi.mock('$lib/api/client', () => ({
-	api: { get: vi.fn(async () => ({ items: [], total: 0 })), post: vi.fn(async () => ({})) }
+	api: { get: vi.fn(async () => ({ items: [], total: 0 })), post: vi.fn(async () => ({})) },
+	/* The still view asks whether a file it could not draw is there: it is. */
+	fetchInSession: vi.fn(async () => ({ ok: true }))
 }));
 
 import CellView from './CellView.svelte';
@@ -44,6 +46,7 @@ import { Cell, type Playable } from '$lib/theater/cell.svelte';
 import { Wall } from '$lib/theater/wall.svelte';
 import { fileFacts } from '$lib/design/testing.svelte';
 import { ASSUMED } from '$lib/theater/fit';
+import { PICTURE_SECONDS } from '$lib/player/dwell.svelte';
 import { STALL_MS, STALLED_WORDS } from '$lib/theater/stall';
 import { REPAIRED_WORDS } from '$lib/player/facts';
 import { CHOOSE_WORDS } from './CellSays.svelte';
@@ -322,7 +325,137 @@ describe('pressing the picture', () => {
 	});
 });
 
+/** The picture in the cell arrives with a size, which jsdom never gives one. */
+function pictureLoads(): void {
+	const image = host.querySelector('.still img') as HTMLImageElement;
+	Object.defineProperty(image, 'naturalWidth', { value: 600, configurable: true });
+	Object.defineProperty(image, 'naturalHeight', { value: 800, configurable: true });
+	image.dispatchEvent(new Event('load'));
+	flushSync();
+}
+
 describe('a photograph on a cell', () => {
+	/* Shown, playing, and told apart from what the cell does about it. */
+	function showing() {
+		const { wall, cell } = show('image');
+		const ended = vi.spyOn(cell, 'ended').mockResolvedValue(undefined);
+		wall.paused = false;
+		flushSync();
+		return { wall, cell, ended };
+	}
+
+	it('rests as long as the player rests on one, from the moment it is on screen, and ends', () => {
+		const { ended } = showing();
+		vi.advanceTimersByTime(60_000);
+		expect(ended, 'it rested before there was a picture').not.toHaveBeenCalled();
+
+		pictureLoads();
+		vi.advanceTimersByTime(PICTURE_SECONDS * 1000 - 1);
+		expect(ended).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(ended).toHaveBeenCalledTimes(1);
+	});
+
+	for (const [who, hold] of [
+		['the wall', (wall: Wall, _cell: Cell, on: boolean) => (wall.paused = on)],
+		['its cell', (_wall: Wall, cell: Cell, on: boolean) => (cell.paused = on)]
+	] as const) {
+		it(`stays while ${who} is paused, and gets its whole rest again when played`, () => {
+			const { wall, cell, ended } = showing();
+			pictureLoads();
+			vi.advanceTimersByTime(PICTURE_SECONDS * 1000 - 1);
+			hold(wall, cell, true);
+			flushSync();
+			vi.advanceTimersByTime(3_600_000);
+			expect(ended, 'a paused picture moved on').not.toHaveBeenCalled();
+
+			hold(wall, cell, false);
+			flushSync();
+			vi.advanceTimersByTime(PICTURE_SECONDS * 1000 - 1);
+			expect(ended).not.toHaveBeenCalled();
+			vi.advanceTimersByTime(1);
+			expect(ended).toHaveBeenCalledTimes(1);
+		});
+	}
+
+	it('ends again after an end that left it in place, so a later choice is taken up', async () => {
+		const { ended } = showing();
+		pictureLoads();
+		await vi.advanceTimersByTimeAsync(PICTURE_SECONDS * 3000);
+		expect(ended).toHaveBeenCalledTimes(3);
+	});
+
+	it('stays as long as the timer of its cell instead, where one is set', () => {
+		const { cell, ended } = showing();
+		const advance = vi.spyOn(cell, 'advance').mockResolvedValue(undefined);
+		cell.timerSeconds = 9;
+		flushSync();
+		pictureLoads();
+		vi.advanceTimersByTime(8_999);
+		expect(ended).not.toHaveBeenCalled();
+		expect(advance).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(1);
+		expect(advance).toHaveBeenCalledTimes(1);
+	});
+
+	it('looks for the next file while it is on screen, and leaves no playhead to skip', () => {
+		const { cell } = showing();
+		const started = vi.spyOn(cell, 'started');
+		pictureLoads();
+		expect(started).toHaveBeenCalledTimes(1);
+		expect(cell.seek).toBeNull();
+	});
+
+	it("fills the screen with the wall on two presses, never with the cell's picture alone", () => {
+		const onfullscreen = vi.fn();
+		showing();
+		void unmount(running);
+		const wall = new Wall();
+		wall.all[0].playing = playable('a', 'image');
+		wall.all[0].plan = PLAN;
+		wall.all[0].state = 'ready';
+		running = mount(CellView, {
+			target: host,
+			props: {
+				wall,
+				cell: wall.all[0],
+				index: 0,
+				marksUp: true,
+				chromeUp: true,
+				numbered: true,
+				onpick: () => {},
+				onfullscreen,
+				place: '1 / 1 / span 1 / span 1'
+			}
+		});
+		flushSync();
+		const alone = vi.fn(async () => {});
+		Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+			value: alone,
+			configurable: true
+		});
+		host.querySelector('.still img')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		expect(onfullscreen).toHaveBeenCalledTimes(1);
+		expect(alone).not.toHaveBeenCalled();
+	});
+
+	it('is told to the cell as failed once neither the file nor its copy can be drawn', async () => {
+		const { cell } = showing();
+		const refused = vi.spyOn(cell, 'refused').mockResolvedValue(undefined);
+		const failing = () => host.querySelector('.still img')?.dispatchEvent(new Event('error'));
+
+		failing();
+		await vi.advanceTimersByTimeAsync(0);
+		flushSync();
+		expect(host.querySelector('.still img')?.getAttribute('src')).toContain('/rendition');
+		await vi.advanceTimersByTimeAsync(PICTURE_SECONDS * 2000);
+		expect(refused, 'given up on while the copy was still coming').not.toHaveBeenCalled();
+
+		failing();
+		await vi.advanceTimersByTimeAsync(PICTURE_SECONDS * 1000);
+		expect(refused).toHaveBeenCalledTimes(1);
+	});
+
 	it('is a button named as the cell is, since it holds only the picture', () => {
 		const { wall } = show('image');
 		wall.focused = 1;
@@ -802,8 +935,7 @@ describe('what a cell records about the picture it showed', () => {
 			wall.paused = false;
 			flushSync();
 
-			(host.querySelector('img.picture') as HTMLImageElement).dispatchEvent(new Event('load'));
-			flushSync();
+			pictureLoads();
 			clock += 5_000;
 			void unmount(running);
 			running = undefined as unknown as Record<string, unknown>;
@@ -821,8 +953,7 @@ describe('what a cell records about the picture it showed', () => {
 		const { wall } = show('image');
 		expect(wall.paused).toBe(true);
 
-		(host.querySelector('img.picture') as HTMLImageElement).dispatchEvent(new Event('load'));
-		flushSync();
+		pictureLoads();
 		clock += 60_000;
 		void unmount(running);
 		running = undefined as unknown as Record<string, unknown>;

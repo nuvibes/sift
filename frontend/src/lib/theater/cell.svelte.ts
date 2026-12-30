@@ -19,8 +19,8 @@ import { DEFAULT_ASPECT, isAspect, ratioOf, type AspectId } from './aspects';
 import { anotherRound, showingOrder } from './orders';
 import type { SpriteSheet } from '$lib/player/trickplay';
 import { filteredPage, type CellPage } from './filtered';
-import { listedPage } from './listed';
-import { asFile, carried, isHanded, keptPlays, keyOf, titleOf } from './plays';
+import { listAfter, listedPage, shuffled } from './listed';
+import { asFile, carried, keptPlays, keyOf, titleOf } from './plays';
 import type { CarriedLoop, Handed, Plays } from './plays';
 import type { components } from '$lib/api/schema';
 
@@ -230,6 +230,20 @@ export class Cell {
 	/* Files or Loops handed over in order (`Wall.playList`), played instead of the filter until one is set. */
 	#list = $state.raw<Handed[] | null>(null);
 
+	/* What of that list plays: all of it, whatever the cell's filter draws, until a person chooses. */
+	#listKind = $state<MediaKind>('all');
+
+	/** The kinds playing here now, which the Media type controls show and `playOnly` changes. */
+	get kindPlayed(): MediaKind {
+		return this.#list === null ? this.mediaKind : this.#listKind;
+	}
+
+	/** A Media type chosen for this cell, for its filter and for what it was handed. */
+	playOnly(kind: MediaKind): void {
+		this.mediaKind = this.#listKind = kind;
+		void this.restart();
+	}
+
 	/** Whether this cell plays what was handed to it rather than its filter. */
 	get listed(): boolean {
 		return this.#list !== null;
@@ -239,6 +253,7 @@ export class Cell {
 	async playList(handed: readonly Handed[]): Promise<void> {
 		this.#pending = null;
 		this.#list = [...handed];
+		this.#listKind = 'all';
 		this.orderBy(null);
 		await this.restart();
 	}
@@ -247,9 +262,7 @@ export class Cell {
 	get listAfter(): Handed[] | null {
 		const list = this.#list;
 		if (list === null) return null;
-		const now = this.#started;
-		const at = now === null ? -1 : list.findIndex((one) => isHanded(one, now));
-		return [...list.slice(at + 1), ...list.slice(0, at + 1)];
+		return listAfter(list, this.#started);
 	}
 
 	/** The order this cell draws in; a fresh cell is Random with its own seed. */
@@ -424,9 +437,10 @@ export class Cell {
 		saved: SavedCell,
 		plays: Plays | null,
 		at = 0,
-		list: readonly Handed[] | null = null
+		list: readonly Handed[] | null = null,
+		listKind: MediaKind = 'all'
 	): Promise<void> {
-		this.#take(saved, list);
+		this.#take(saved, list, listKind);
 		if (plays === null) {
 			await this.restart();
 			return;
@@ -448,18 +462,7 @@ export class Cell {
 	async #begin(plays: Plays, at: number): Promise<void> {
 		const { file } = plays;
 		const era = ++this.#era;
-		this.#queue = [];
-		this.#ahead = null;
-		this.#history = [];
-		this.#historyLength = 0;
-		this.#missed = 'none';
-		this.#passed.clear();
-		this.#direct.clear();
-		this.#shownRound = [];
-		this.#offset = 0;
-		this.#last = null;
-		this.#more = true;
-		this.#failures = 0;
+		this.#forgetRun();
 		this.problem = null;
 		this.unreachable = false;
 		this.state = 'loading';
@@ -493,9 +496,10 @@ export class Cell {
 		saved: SavedCell,
 		kept: Handed,
 		at = 0,
-		list: readonly Handed[] | null = null
+		list: readonly Handed[] | null = null,
+		listKind: MediaKind = 'all'
 	): Promise<void> {
-		this.#take(saved, list);
+		this.#take(saved, list, listKind);
 		const era = ++this.#era;
 		// Out of `empty` now, or the wall's opening draw fills this cell too (`Wall.open`).
 		this.state = 'loading';
@@ -504,9 +508,14 @@ export class Cell {
 		await (plays === null ? this.restart() : this.#begin(plays, at));
 	}
 
-	#take(saved: SavedCell, list: readonly Handed[] | null = null): void {
+	#take(
+		saved: SavedCell,
+		list: readonly Handed[] | null = null,
+		listKind: MediaKind = 'all'
+	): void {
 		this.#pending = null;
 		this.#list = list === null ? null : [...list];
+		this.#listKind = listKind;
 		this.source = saved.source;
 		this.mediaKind = isMediaKind(saved.media_kind) ? saved.media_kind : 'video_gif';
 		this.endBehaviour = isLoopMode(saved.end_behaviour) ? saved.end_behaviour : 'loop_all';
@@ -517,9 +526,8 @@ export class Cell {
 		this.aspect = isAspect(saved.aspect) ? saved.aspect : DEFAULT_ASPECT;
 	}
 
-	/** Point the cell at something else and start from the top; a new run is a new draw. */
-	async restart(avoiding: string | null = null): Promise<void> {
-		const era = ++this.#era;
+	/** What was lined up, shown and stepped over, all from the top again. */
+	#forgetRun(): void {
 		this.#queue = [];
 		this.#ahead = null;
 		this.#history = [];
@@ -532,6 +540,12 @@ export class Cell {
 		this.#last = null;
 		this.#more = true;
 		this.#failures = 0;
+	}
+
+	/** Point the cell at something else and start from the top; a new run is a new draw. */
+	async restart(avoiding: string | null = null): Promise<void> {
+		const era = ++this.#era;
+		this.#forgetRun();
 		if (this.sort === RANDOM) this.seed = mintSeed();
 		this.plan = null;
 		this.playing = this.coming = null;
@@ -749,7 +763,7 @@ export class Cell {
 		}
 		// A Loop goes round whatever the end rule says: the rule is about a file's end.
 		if (this.endBehaviour === 'loop_one' || this.plays?.kind === 'loop') {
-			// A still has no replay and needs none: a GIF loops on its own.
+			// A still has no replay and needs none: a picture stays and a GIF loops on its own.
 			this.replay?.();
 			return;
 		}
@@ -827,10 +841,11 @@ export class Cell {
 		await this.failed(null, true);
 	}
 
-	/** Something is playing: the only honest end to a run of failures. */
+	/** Something is playing, or a picture is on screen: the only honest end to a run of failures. */
 	started(): void {
 		this.#failures = 0;
-		this.#startedOn = this.playing?.id ?? null;
+		// A picture is drawn, never decoded as a video, so it proves no codec.
+		this.#startedOn = this.playing?.media_type === 'video' ? this.playing.id : null;
 		this.#prove();
 		/* Found on the element starting, so the opening draw has no four cells asking together. */
 		void this.#lookAhead();
@@ -890,7 +905,8 @@ export class Cell {
 
 	/**
 	 * The next file this cell can play: direct preferred among a few, and those passed over go back
-	 * to the front in order (`showingOrder` predicts it).
+	 * to the front in order (`showingOrder` predicts it). A handed list plays in the order it was
+	 * picked, so there only a file still waiting to be converted is passed over.
 	 */
 	async #nextPlayable(): Promise<Choice | null> {
 		const era = this.#era;
@@ -912,6 +928,12 @@ export class Cell {
 		const picked = chosen.plays;
 		this.#queue.unshift(...looked.filter((one) => one !== picked));
 		return chosen;
+	}
+
+	/** Played now rather than passed over. A handed list keeps its order, shuffled ones apart. */
+	#takes(plan: PlaybackPlan): boolean {
+		if (this.#list === null || this.sort === RANDOM) return plan.route === 'direct';
+		return plan.route === 'direct' || plan.streamable;
 	}
 
 	async #gather(
@@ -958,7 +980,7 @@ export class Cell {
 			this.#passed.delete(key);
 			if (this.#round !== null) this.#direct.set(key, plan.route === 'direct');
 			looked.push(one);
-			if (plan.route === 'direct') {
+			if (this.#takes(plan)) {
 				chosen = { plays: one, plan };
 				break;
 			}
@@ -989,7 +1011,7 @@ export class Cell {
 	async #page(): Promise<CellPage> {
 		if (this.#list !== null) {
 			if (this.#offset === 0 && this.sort === RANDOM) this.#list = shuffled(this.#list);
-			const page = await listedPage(this.#list, this.#offset, this.mediaKind);
+			const page = await listedPage(this.#list, this.#offset, this.#listKind);
 			return { ...page, total: this.#list.length, refusal: null };
 		}
 		return filteredPage(this.query, this.#last, this.#offset);
@@ -1027,14 +1049,4 @@ export class Cell {
 			if (this.#filling === era) this.#filling = null;
 		}
 	}
-}
-
-/* A handed list in another order, for Randomize and Shuffle on a cell that plays one. */
-function shuffled<T>(handed: readonly T[]): T[] {
-	const out = [...handed];
-	for (let at = out.length - 1; at > 0; at -= 1) {
-		const other = Math.floor(Math.random() * (at + 1));
-		[out[at], out[other]] = [out[other], out[at]];
-	}
-	return out;
 }

@@ -610,7 +610,8 @@
 		'theater.loop': () => {
 			/* The A-B mark, on the ONE cell whose timeline the bar draws: a loop belongs to one clip. */
 			const cell = here();
-			if (!cell?.playing) return true;
+			// A picture has no stretch to mark, and its button on the bar is greyed.
+			if (cell?.playing?.media_type !== 'video') return true;
 			cell.loop.mark(cell.playing.id, cell.position);
 			/* Read AFTER the mark: what it did is where the pair stands now. */
 			echo([cell], {

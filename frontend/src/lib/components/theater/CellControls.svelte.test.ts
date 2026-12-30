@@ -389,6 +389,26 @@ describe('the drawer keeps one shape', () => {
 		]);
 	});
 
+	it('dims what a picture does not have, each with its reason, and keeps the rest', () => {
+		const wall = draw();
+		wall.all[0].playing = { id: 'p1', media_type: 'image' } as unknown as NonNullable<
+			(typeof wall.all)[0]['playing']
+		>;
+		flushSync();
+		expect(drawer()).toHaveLength(13);
+		const off = [...host.querySelectorAll<HTMLButtonElement>('button:disabled')].map((one) =>
+			one.getAttribute('aria-label')
+		);
+		expect(off).toEqual([
+			'This picture has no sound',
+			'Only a video can be clipped',
+			"You can't loop a picture",
+			'A picture has no loop to save',
+			'Pictures and GIFs play at one size',
+			'This picture has no sound'
+		]);
+	});
+
 	it('is the same thirteen once a clip has sizes', () => {
 		const wall = draw();
 		const cell = wall.all[0];

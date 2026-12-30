@@ -3,7 +3,7 @@
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
-import type { Playable, SavedCell } from './cell.svelte';
+import type { MediaKind, Playable, SavedCell } from './cell.svelte';
 import type { StoredShape } from './layouts';
 import type { Handed, Plays } from './plays';
 
@@ -23,6 +23,8 @@ interface KeptRun {
 	empty: boolean;
 	/** From the one after what it played, so the way back goes on. */
 	list: Handed[] | null;
+	/** Which kinds of that list play. Absent in an older wall, where all of it does. */
+	kind?: MediaKind;
 }
 
 /** A wall put away: the saved-wall shape, plus each cell's file, place and shuffle. */
@@ -109,8 +111,12 @@ function isCell(value: unknown): value is SavedCell {
 }
 
 function readRun(value: unknown): KeptRun {
-	const { empty, list } = (value ?? {}) as Record<string, unknown>;
-	return { empty: empty === true, list: Array.isArray(list) ? list.filter(isHandedId) : null };
+	const { empty, list, kind } = (value ?? {}) as Record<string, unknown>;
+	return {
+		empty: empty === true,
+		list: Array.isArray(list) ? list.filter(isHandedId) : null,
+		...(kind === 'video_gif' ? { kind } : {})
+	};
 }
 
 function isHandedId(value: unknown): value is Handed {

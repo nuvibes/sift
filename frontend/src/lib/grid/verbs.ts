@@ -17,7 +17,6 @@ import { autoEnrichRows, songAgainRow, songLookupRow } from '$lib/entity/enrichm
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { RunNowGroup } from '$lib/jobs/run-now.svelte';
 import { THEATER_ON_A_PHONE } from '$lib/components/shell/nav';
-import { counted } from '$lib/entity/entity-counts';
 import { askVerb } from '$lib/swap/requests';
 
 export { barVerbs, flatVerbs, menuVerbs } from '$lib/components/common/verbs';
@@ -92,8 +91,6 @@ interface FileVerbsContext {
 	} | null;
 	/** Save's wording differs for one. */
 	count: number;
-	/** How many of the picks are pictures, which a Theater cell does not play. */
-	pictures?: number;
 	rating?: number | null;
 	/** False leaves Move out rather than greying it. */
 	canMove?: boolean;
@@ -267,31 +264,20 @@ function playVerbs(context: FileVerbsContext): Verb[] {
 	return verbs;
 }
 
-/** At a width the Theater draws, and while at least one pick plays there. */
+/** At a width the Theater draws. */
 export function theaterOffered(): boolean {
 	return THEATER_ON_A_PHONE || !phoneWidth.yes;
 }
 
-/** The pictures left out, said before the press; nothing when none are. */
-export function picturesLeftOut(pictures: number): string | undefined {
-	if (pictures <= 0) return undefined;
-	const said =
-		pictures === 1 ? '1 picture is left out' : `${counted(pictures)} pictures are left out`;
-	return `${said}, because Theater plays videos and GIFs only`;
-}
-
 function theaterVerb(context: FileVerbsContext): Verb | null {
-	const { count, pictures = 0, handlers } = context;
-	const opening = handlers.theater;
-	if (!opening || !theaterOffered() || pictures >= count) return null;
-	const note = picturesLeftOut(pictures);
+	const opening = context.handlers.theater;
+	if (!opening || !theaterOffered()) return null;
 	return {
 		id: 'theater',
 		label: 'Open in Theater',
 		icon: 'interactive_space',
 		group: 'open',
 		otherWayTo: 'play',
-		...(note ? { note } : {}),
 		run: opening
 	};
 }

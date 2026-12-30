@@ -12,7 +12,7 @@ import { barShape, type Verb } from './verbs';
 const PICKED = ['f1', 'f2'];
 const play = vi.fn();
 const theater = vi.fn();
-const NOTE = '3 pictures are left out, because Theater plays videos and GIFs only';
+const NOTE = 'What this way of playing has to say';
 
 const VERBS: Verb[] = [
 	{ id: 'play', label: 'Play', icon: 'play_arrow', group: 'open', primary: true, run: play },
@@ -63,7 +63,7 @@ describe('Play and its arrow', () => {
 		expect(theater).not.toHaveBeenCalled();
 	});
 
-	it('opens Open in Theater from the arrow, saying what is left out, and playing nothing yet', async () => {
+	it('opens Open in Theater from the arrow, with its second line, and playing nothing yet', async () => {
 		const [, arrow] = draw(VERBS);
 		arrow.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 		const row = await vi.waitFor(() => {

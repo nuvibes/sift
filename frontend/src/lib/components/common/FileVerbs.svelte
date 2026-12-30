@@ -61,7 +61,6 @@
 	import {
 		fileVerbs,
 		menuVerbs,
-		picturesLeftOut,
 		type FileVerbHandlers,
 		type Verb,
 		type VerbId
@@ -150,23 +149,12 @@
 		around.selection.clear();
 	}
 
-	/* A picture has no end and a Theater cell does not play it, so it stays out of the hand-over. */
-	function isPicture(id: string): boolean {
-		const media = lookup(id)?.media_type ?? mediaOf?.(id);
-		return media !== undefined && media !== 'video' && media !== 'gif';
-	}
-
 	/* Across the Theater's cells in the order picked, carried in memory, never in the address. */
 	function openInTheater(ids: string[]): void {
-		const among = around.selection
-			.asPicked(ids)
-			.filter((id) => !lookup(id)?.concealed && !isPicture(id));
+		const among = around.selection.asPicked(ids).filter((id) => !lookup(id)?.concealed);
 		if (among.length === 0) return;
 		showing.hand(handedFiles(among));
 		around.selection.clear();
-		// Said after the press too: the selection bar draws no note under its buttons.
-		const left = picturesLeftOut(ids.filter(isPicture).length);
-		if (left) toasts.show(left);
 		void goto('/theater');
 	}
 
@@ -795,7 +783,6 @@
 						}
 					: null,
 				count: ids.length,
-				pictures: ids.filter(isPicture).length,
 				rating: sharedRating(ids),
 				allHidden: unhides(ids),
 				allLocked: allLocked(ids),

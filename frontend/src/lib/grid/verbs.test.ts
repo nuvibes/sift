@@ -1037,10 +1037,8 @@ describe("Open in Theater on one file's own menu", () => {
 		expect(ids({})).not.toContain('play');
 	});
 
-	it('is not offered on a picture, on a locked tile, or where the page opens no Theater', () => {
-		expect(ids({ pictures: 1, subject: { ...CLIP, media_type: 'image' } })).not.toContain(
-			'theater'
-		);
+	it('is offered on a picture, and not on a locked tile or where the page opens no Theater', () => {
+		expect(ids({ subject: { ...CLIP, media_type: 'image' } })).toContain('theater');
 		expect(ids({ subject: { ...CLIP, concealed: true } })).not.toContain('theater');
 		expect(ids({ allLocked: true })).not.toContain('theater');
 		expect(ids({ handlers: { ...HANDLERS, play: NOTHING } })).not.toContain('theater');
