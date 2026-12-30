@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Job } from './family';
 import type { Queue } from './queue.svelte';
-import { COLUMNS, type Declared } from '$lib/components/common/DataRows.svelte';
 import JobRow from './JobRow.svelte';
 
 let host: HTMLElement | undefined;
@@ -26,11 +25,6 @@ function deleted(state: Job['state'], error: string | null, maxAttempts: number)
 	};
 }
 
-const DECLARED: Declared = {
-	columns: ['name', 'status', 'left', 'bar', 'count'].map((id) => ({ id, width: '1fr' })),
-	actions: '4rem'
-};
-
 function draw(job: Job): HTMLElement {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -40,15 +34,18 @@ function draw(job: Job): HTMLElement {
 		props: {
 			...{ job, step: false, queue, compact: false, now: 1_700_000_100, unlocking: null },
 			...{ onunlock: () => {}, onretry: () => {}, oncancel: () => {} }
-		},
-		context: new Map<unknown, unknown>([[COLUMNS, DECLARED]])
+		}
 	});
+	flushSync();
+	host.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();
 	flushSync();
 	return host;
 }
 
 function said(drawnRow: HTMLElement): string {
-	return drawnRow.querySelector('.subject')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+	return [...drawnRow.querySelectorAll('.words, .detail > p')]
+		.map((one) => one.textContent?.replace(/\s+/g, ' ').trim())
+		.join(' ');
 }
 
 it('titles a finished delete in its confirm words and says what it did', () => {
@@ -60,7 +57,7 @@ it('titles a finished delete in its confirm words and says what it did', () => {
 it('says how many files failed on a delete that kept some, with no Try again', () => {
 	const row = draw(deleted('failed', '2 files failed.', 0));
 	expect(said(row)).toBe('Delete 3 files from disk');
-	expect(row.querySelector('.expansion .why')?.textContent).toBe('2 files failed.');
+	expect(row.querySelector('.detail .why')?.textContent).toBe('2 files failed.');
 	expect(row.querySelector('[aria-label^="Try again"]')).toBeNull();
 });
 
@@ -84,7 +81,7 @@ describe('a folded row that failed', () => {
 			failure: { name: 'Deleting a folder', reason: said, subject: null, attempts: 1 }
 		};
 		const row = draw({ ...deleted('failed', said, 0), steps, names });
-		return row.querySelector('.expansion .why')?.textContent?.trim();
+		return row.querySelector('.detail .why')?.textContent?.trim();
 	};
 
 	it('says its own line where the failure is its own, naming the file that stayed', () => {
@@ -123,8 +120,8 @@ it('links the file a row names and lists the files it counts', () => {
 		}
 	});
 
-	expect(row.querySelector('.what a')?.getAttribute('href')).toBe('/asset/f1');
-	expect(row.querySelector('.which summary')?.textContent).toBe('Show which');
-	const listed = [...row.querySelectorAll('.which a')].map((one) => one.getAttribute('href'));
+	expect(row.querySelector('.words a')?.getAttribute('href')).toBe('/asset/f1');
+	expect(row.querySelector('.detail summary')?.textContent).toBe('Show which');
+	const listed = [...row.querySelectorAll('.detail a')].map((one) => one.getAttribute('href'));
 	expect(listed).toEqual(['/asset/f1', '/asset/f2']);
 });

@@ -90,7 +90,7 @@ def register_handlers(*, service: DedupService) -> None:
     register_handler(
         DEDUP_SCAN,
         lambda context: dedup_scan(context, service=service),
-        name="Scanning for duplicates",
+        name="Find duplicate files",
         # One at a time: a second copy beside it repeats the same whole-library work.
         alone=True,
         # And one urgency, which `alone` needs: asked by a settle and by the button, two urgencies

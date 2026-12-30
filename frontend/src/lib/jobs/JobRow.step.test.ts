@@ -4,7 +4,6 @@ import { afterEach, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { Job } from './family';
 import type { Queue } from './queue.svelte';
-import { COLUMNS, type Declared } from '$lib/components/common/DataRows.svelte';
 import JobRow from './JobRow.svelte';
 
 let host: HTMLElement | undefined;
@@ -33,11 +32,6 @@ function scan(state: Job['state'], note: string | null = null): Job {
 	};
 }
 
-const DECLARED: Declared = {
-	columns: ['name', 'status', 'left', 'bar', 'count'].map((id) => ({ id, width: '1fr' })),
-	actions: '4rem'
-};
-
 function draw(job: Job): string {
 	host = document.createElement('div');
 	document.body.append(host);
@@ -47,11 +41,14 @@ function draw(job: Job): string {
 		props: {
 			...{ job, step: true, queue, compact: false, now: 1_700_000_100, unlocking: null },
 			...{ onunlock: () => {}, onretry: () => {}, oncancel: () => {} }
-		},
-		context: new Map<unknown, unknown>([[COLUMNS, DECLARED]])
+		}
 	});
 	flushSync();
-	return host.querySelector('.subject')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+	host.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();
+	flushSync();
+	return [...host.querySelectorAll('.words, .detail > p')]
+		.map((one) => one.textContent?.replace(/\s+/g, ' ').trim())
+		.join(' ');
 }
 
 it('titles a finished scan step by its folder and drops what it was doing', () => {

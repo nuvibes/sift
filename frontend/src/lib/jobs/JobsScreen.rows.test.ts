@@ -182,7 +182,7 @@ async function open(): Promise<void> {
 	host = document.createElement('div');
 	document.body.append(host);
 	screen = mount(JobsScreen, { target: host });
-	await vi.waitFor(() => expect(host.textContent).toContain('Identify'));
+	await vi.waitFor(() => expect(host.textContent).toContain('kestrel-vane.mp4'));
 	flushSync();
 }
 
@@ -190,7 +190,7 @@ const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]
 
 async function fromOptions(starts: string, also = ''): Promise<void> {
 	const door = [...host.querySelectorAll<HTMLElement>('button')].find((one) =>
-		one.textContent?.includes('Options')
+		one.getAttribute('aria-label')?.startsWith('What you can do')
 	)!;
 	door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	flushSync();
@@ -257,7 +257,7 @@ describe("a task's own row", () => {
 	it('tries a failed task again with its own press', async () => {
 		await open();
 		const again = [
-			...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Try again, "]')
+			...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Try again: "]')
 		][0];
 		expect(again, 'no Try again on a failed row').toBeDefined();
 
@@ -270,7 +270,7 @@ describe("a task's own row", () => {
 		refuse = true;
 		await open();
 
-		[...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Try again, "]')][0].click();
+		[...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Try again: "]')][0].click();
 
 		await vi.waitFor(() =>
 			expect(said()).toContain("Couldn't run the task \u201cChecking what to identify\u201d again")

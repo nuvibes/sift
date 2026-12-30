@@ -2,6 +2,7 @@
 /* The words `JobsScreen.svelte` adds to Tasks and Activity; each tab's contents bring their own. */
 
 import { currentShare, turboModeSays } from '$lib/components/shell/turbo-mode';
+import { allNamed, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted, filesSaid } from '$lib/entity/entity-counts';
 
 /* What starts a pass's files by themselves, by its task's When (`quiet_hours.WHENS`). */
@@ -23,45 +24,120 @@ function starting(pressed: number, others: number, when: string | undefined): st
 	return `${some} when you press Run now, ${counted(others)} ${starts}.`;
 }
 
+const someRuns = (n: number) => (n === 1 ? 'the 1 run' : `the ${counted(n)} runs`);
+
 export const COPY = {
 	tabs: { tasks: 'Tasks', history: 'App History', log: 'Logs' },
 	tabsLabel: 'Tasks and what Sift has been doing',
-	/* A bar's press, its pause, resume and cancel; and the whole queue's, on Options. */
+	/* A row's presses. */
 	runNow: 'Run now',
 	pause: 'Pause',
 	resume: 'Resume',
 	cancel: 'Cancel',
-	pauseAll: 'Pause all tasks',
-	resumeAll: 'Resume all tasks',
+	more: (title: string) => `More for ${title}`,
+	/* The four presses over the page, each with the number it reaches: Run all counts tasks, the
+	   other three count runs, and the hover says which. */
+	all: {
+		run: 'Run all',
+		pause: 'Pause all',
+		resume: 'Resume all',
+		cancel: 'Cancel all',
+		runs: (n: number) =>
+			`Starts ${n === 1 ? 'the 1 task that has' : `the ${counted(n)} tasks that have`} work to do.`,
+		pauses: (n: number) =>
+			n === 0
+				? 'Keeps any task from starting until you resume.'
+				: `Holds ${someRuns(n)}, and any task that would start, until you resume.`,
+		resumes: (n: number) =>
+			n === 0 ? 'Lets paused tasks start again.' : `Lets ${someRuns(n)} you paused go on.`,
+		cancels: (n: number) => `Cancels ${someRuns(n)}, after asking you.`,
+		/* After Run all: what started, and what could not with why, each a line under it. */
+		ran: (started: number, refused: number, idle: number) =>
+			[
+				started > 0 ? `Started ${counted(started)} ${started === 1 ? 'task' : 'tasks'}.` : null,
+				idle > 0 && started + refused > 0 ? `${counted(idle)} had nothing to do.` : null,
+				refused > 0 ? `${counted(refused)} couldn't start.` : null
+			]
+				.filter(Boolean)
+				.join(' ') || 'All tasks are up to date.',
+		benchmark: 'The benchmark runs first, once, and takes up to 10 minutes.',
+		turnedOff: 'Turned off. Turn the feature on under',
+		close: 'Close',
+		cannotRun: "Couldn't start the tasks",
+		cannotPause: "Couldn't pause the tasks",
+		cannotResume: "Couldn't resume the tasks",
+		cannotCancel: "Couldn't cancel the tasks",
+		group: 'All tasks',
+		/* The question Cancel all asks, over the runs it ends. */
+		title: (n: number) => (n === 1 ? 'Cancel the run?' : `Cancel all ${counted(n)} runs?`),
+		consequence:
+			"Running tasks are canceled too, so a running scan can't add the tasks back. Nothing is deleted, and a later scan picks up any file that was imported but not yet processed.",
+		confirm: 'Cancel all runs',
+		sum: (n: number) => `${counted(n)} ${n === 1 ? 'run' : 'runs'}`,
+		steps: (n: number, atLeast = false) =>
+			`${counted(n)}${atLeast ? '+' : ''} ${n === 1 && !atLeast ? 'step' : 'steps'}`,
+		list: 'The runs this cancels'
+	},
+	nothingRuns: 'No tasks are running or waiting.',
 	pausedAll: 'All tasks are paused: none starts until you resume them.',
 	cancelPass: (title: string) => `Cancel ${title}?`,
 	cancelPassSays:
 		"Every run that hasn't finished is canceled. Work already done is kept, and you can run the task again afterwards.",
-	/* The heads of the Activity tab's columns, over Library tasks and the queue. */
+	/* The heads of the table's columns, over every group of it. */
 	columns: {
 		task: 'Task',
+		status: 'Status',
 		progress: 'Progress',
 		left: 'Time left',
-		status: 'Status',
-		/* Over Other tasks, where Progress says how the last run went. */
-		last: 'Last run'
+		last: 'Last run',
+		when: 'When to run'
 	},
-	/* The group headings inside the one list, as the Tasks tab names its own groups. */
-	groups: { passes: 'Library tasks', housekeeping: 'Other tasks' },
-	/* The one list's name, for a screen reader. */
-	summaryLabel: 'Library tasks and other tasks',
+	/* The groups of the table, and its name for a screen reader. */
+	groups: { import: 'Import tasks', other: 'Other tasks' },
+	table: 'Tasks',
+	/* The one word or two of a state on the table; the sentence behind it is in the opened row. */
+	chip: {
+		scheduled: 'Scheduled',
+		settling: 'Waiting for changes',
+		putOff: 'Put off',
+		pausing: 'Pausing'
+	},
+	isPaused: 'Paused',
+	mixed: 'Mixed',
+	/* What a row does, where no task of the server's says it. */
+	does: {
+		fingerprint: 'Reads a fingerprint of each new file, so Sift can find copies of it.',
+		download: 'Downloads the files you ask for from Sites.',
+		transcode: "Converts videos your browser can't play into copies it can.",
+		swap_session: 'Sends files to other people who use Sift, and receives theirs.'
+	},
+	/* The opened row. */
+	about: (title: string) => `About ${title}`,
+	details: (title: string) => `the details of ${title}`,
+	whenLine: 'When to run',
+	lastLine: 'Last run',
+	never: 'Never',
+	runsQueued: (n: number) => `${counted(n)} runs queued`,
+	/* While a pause waits for what is in hand; a scan says what it finishes. */
+	scanStops: 'Scan stops after the file it is on.',
+	finishing: 'Finishing what it has in hand before the pause.',
+	filesFailed: (n: number) => `${filesSaid(n)} failed.`,
+	seeEach: 'See each one and why',
+	tryAgain: 'Try again',
+	tries: (n: number, most: number) => `Try ${n} of ${most}.`,
+	unlock: 'Unlock',
+	showSteps: 'Show its steps',
+	presses: 'Actions',
+	cannotPause: (title: string) => `Couldn't pause ${title}`,
+	cannotResume: (title: string) => `Couldn't resume ${title}`,
+	cannotCancel: (title: string) => `Couldn't cancel ${title}`,
 	/* The list under the two groups: its heading, and its narrowing by kind (History's Type). */
 	list: {
 		heading: 'Task Queue',
-		/* The fold the queue waits behind, counting what is in it: the line above it counts only the runs
-		   still to finish, so the ones that ended are said. */
-		fold: (n: number, ended: number) => {
-			if (n < 2) return 'Show the queue';
-			const some = ended > 0 && ended < n;
-			const those = some ? `, including ${ended === 1 ? 'one' : counted(ended)} that ended` : '';
-			return `Show the queue of ${counted(n)} runs${those}`;
-		},
-		/* Said over the queue whether it is open or shut: a failure is never folded away. */
+		all: 'All',
+		blockedWaits:
+			"Blocked: these tasks can't run until something they need is ready, such as your password",
+		/* Said over the page: a failure is never left to be scrolled to. */
 		failed: (n: number) => (n === 1 ? 'One run failed.' : `${counted(n)} runs failed.`),
 		/* The one failed run by its task, with the file or folder it was on between the two. */
 		failedOne: (task: string) => `\u201c${task}\u201d`,
@@ -77,7 +153,8 @@ export const COPY = {
 		/* Every kind this version no longer runs, as one choice. */
 		older: 'Runs from older versions',
 		noneOfType: 'No runs of this type.',
-		noneOfTypeInState: 'No runs of this type in this state.'
+		noneOfTypeInState: 'No runs of this type in this state.',
+		noneInState: 'No tasks in this state.'
 	},
 	/* Beside the running count in eco mode or turbo mode: the sidebar leaf's words. */
 	steppingBack: (state: 'less' | 'full') => `${turboModeSays(state, currentShare())}.`,
@@ -95,25 +172,15 @@ export const COPY = {
 		left > 0
 			? `${filesSaid(read)} read, ${counted(left)} still to read`
 			: `${filesSaid(read)} read`,
-	/* The folders a pass waits for, on a page the press on its state opens. */
-	waitingFolders: "Library folders that don't answer",
-	waitingFoldersDoor: 'Folders',
-	/* The files a pass's products gave up on, on the Failed chip beside its state. */
-	failedFiles: (n: number) => `${filesSaid(n)} failed`,
-	failedFilesWhy: (n: number) =>
-		`Sift couldn't finish ${n === 1 ? 'this file' : 'these files'} for this task. Press to see each one and why.`,
+	/* The folders a task waits for, each the way to it. */
+	waitsFor: (folders: readonly ToastPiece[]): ToastPiece[] => [
+		{ text: 'Waiting for ' },
+		...allNamed(folders),
+		{ text: ' to answer.' }
+	],
 	/* More of a family's steps than the first page held. */
 	moreSteps: 'Show more steps',
-	/* Why a task failed, on the hover of what says so. */
-	failedWhy: (why: string) =>
-		`${why.replace(/\.$/, '')}. Press to see this run among the failed runs.`,
-	/* The Hint's heading on a failed run. */
 	failed: 'Failed',
-	/* The Hint on a task's name, where the name alone does not say what it does. */
-	taskHint: {
-		identify:
-			'Finds faces, describes files for Smart Search and reads Site watermarks, so you can search by person, content or Site. Only the parts you turned on run.'
-	},
 	/* The Hint on a task's state chip: what the state means. */
 	stateHint: {
 		working: 'This task is working through your files now.',

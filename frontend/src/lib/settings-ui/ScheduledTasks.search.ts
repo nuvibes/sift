@@ -3,6 +3,7 @@
 import { counted } from '$lib/entity/entity-counts';
 import type { components } from '$lib/api/schema';
 import type { Searchable } from './search';
+import { COPY as TABLE } from '$lib/jobs/JobsScreen.search';
 
 export const COPY = {
 	lede: 'Choose when each task runs, and see what Sift is doing.',
@@ -18,18 +19,6 @@ export const COPY = {
 		allDay: 'Quiet hours are on all day, because they start and end at the same time.',
 		awakeNow: 'The computer running Sift is being kept awake for quiet-hours tasks.'
 	},
-	stages: {
-		heading: 'Import tasks',
-		help: "Choose when each imported file goes through Sift's three steps, listed in the order they happen."
-	},
-	others: {
-		name: 'When other tasks run',
-		help: 'Choose when Sift does work for the whole library, such as finding duplicates and creating backups.'
-	},
-	activity: {
-		heading: 'Activity',
-		help: 'See what Sift is working on now, what is waiting, and how each task ended.'
-	},
 	other: {
 		name: 'Other settings',
 		help: "Change the task settings that don't belong to any task above."
@@ -37,10 +26,15 @@ export const COPY = {
 	/* The row, wherever it is drawn. */
 	when: {
 		choose: (title: string) => `When to run: ${title}`,
-		run: 'Run now',
 		atQuiet: 'Run during quiet hours',
-		/* The press's menu: when it runs, the rarer ways to run it, and part of it. */
-		more: (title: string) => `When to run ${title}, and more ways to run it`,
+		/* A row's menu: when it runs, the rarer ways to run it, and part of it. */
+		/** Each answer explained, by the server's value for it. */
+		notes: {
+			work: "Starts by itself as soon as there's work, or at its scheduled time",
+			quiet: 'Waits for quiet hours to begin, and pauses when they end',
+			press: 'Never starts by itself'
+		},
+		settings: 'Settings',
 		whenHeading: 'When to run',
 		parts: 'Parts to run',
 		folders: 'Folders to include',
@@ -107,20 +101,25 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'quiet hours night pause tasks schedule'
 	},
 	{
-		name: COPY.stages.heading,
+		name: TABLE.groups.import,
 		key: 'tasks.stages',
 		section: 'tasks',
-		keywords: 'import tasks scan generate identify stages'
+		keywords: 'import tasks scan generate fingerprint identify stages activity progress'
 	},
 	{
-		name: COPY.activity.heading,
+		name: TABLE.groups.other,
+		key: 'tasks.others',
+		section: 'tasks',
+		keywords: 'other tasks duplicates suggestions backup music downloads swaps when to run'
+	},
+	{
+		name: TABLE.all.run,
 		key: 'tasks.activity',
 		section: 'tasks',
-		keywords: 'activity task queue running waiting queued failed canceled done jobs progress'
+		keywords: 'run all pause all resume all cancel all tasks activity stop start everything'
 	},
 	{
-		/* Activity's list, folded: a search for it opens the fold (`JobsScreen`). */
-		name: 'Task Queue',
+		name: TABLE.list.heading,
 		key: 'tasks.queue',
 		section: 'tasks',
 		keywords: 'task queue list failed canceled done retry try again clear jobs rows'

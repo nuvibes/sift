@@ -80,6 +80,8 @@ def _record(
     later: Later | None,
     ends: Ends,
     run: TaskRun | None,
+    *,
+    on: bool,
 ) -> TaskRecord:
     """The chore's record, its work counted in runs."""
     error = None if run is None else run.error
@@ -90,6 +92,7 @@ def _record(
     )
     return record_of(
         Facts(
+            on=on,
             held=None if by is None else NO_ROOM_HELD if by is HeldBy.NO_ROOM else HeldWork(by=by),
             later=later,
             running=running,
@@ -152,7 +155,8 @@ async def _housekeeping(
         by = _held_by(paused=paused, no_room=waits and not room, quiet=quiet, locked=locked)
         running = states.get(JobState.RUNNING.value, 0)
         ends = _ends(chore, quick, slow, a_person=own is not None and own.waiting)
-        record = _record(one, running, by, later, ends, run)
+        on = not await queue.switchboard.shown_off(chore.job_type)
+        record = _record(one, running, by, later, ends, run, on=on)
         rows.append(
             Chore(job_type=chore.job_type, label=chore.label, record=record, task=chore.task)
         )

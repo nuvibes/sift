@@ -54,6 +54,7 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		rows: [],
 		record: record(),
 		press: 'Run now',
+		types: [],
 		reads: [],
 		off: null,
 		parts: [],
@@ -134,32 +135,4 @@ it('says the task could not be loaded only once the list has failed', async () =
 	await draw([], true);
 	expect(host.textContent).toContain(COPY.when.cannotLoad);
 	expect(host.querySelector('button')).toBeNull();
-});
-
-it('keeps letters typed in the filter to the filter, and lets the arrow keys through', async () => {
-	await draw([task({ parts: [{ key: 'one', label: 'Part one', path: '' }] })], true);
-	const buttons = host.querySelectorAll<HTMLButtonElement>('.press button');
-	buttons[buttons.length - 1].dispatchEvent(
-		new PointerEvent('pointerdown', { bubbles: true, button: 0 })
-	);
-	await settle();
-	const menu = await vi.waitFor(() => {
-		const found = document.querySelector<HTMLElement>('[role="menu"]');
-		expect(found).not.toBeNull();
-		return found!;
-	});
-	const box = menu.querySelector('input')!;
-	const heard: string[] = [];
-	const hear = (event: KeyboardEvent) => heard.push(event.key);
-	window.addEventListener('keydown', hear);
-	try {
-		for (const key of ['p', 'ArrowDown']) {
-			box.focus();
-			box.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-			await settle();
-		}
-	} finally {
-		window.removeEventListener('keydown', hear);
-	}
-	expect(heard).toEqual(['ArrowDown']);
 });

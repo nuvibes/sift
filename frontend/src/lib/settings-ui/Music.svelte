@@ -71,7 +71,7 @@
 	{#snippet when()}
 		{#if lookup.state?.on}
 			<SettingGroup id="music.acoustid-when">
-				<TaskWhen task="music-lookup" label={COPY.lookup.label} press={false} more={owed} />
+				<TaskWhen task="music-lookup" label={COPY.lookup.label} more={owed} />
 				<ActionRow
 					id="music.acoustid-again"
 					label={COPY.again.label}
@@ -94,7 +94,7 @@
 			heading={COPY.fingerprints.heading}
 			help={COPY.fingerprints.help}
 		>
-			<TaskWhen task="music" label={COPY.fingerprints.when.label} press={false} />
+			<TaskWhen task="music" label={COPY.fingerprints.when.label} />
 		</SettingGroup>
 	{/snippet}
 </MusicLookupSection>

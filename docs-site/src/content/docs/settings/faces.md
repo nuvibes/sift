@@ -137,11 +137,11 @@ Turned on, Sift also creates people from the fingerprints you added before. Sift
 
 <a id="faces.subscribe"></a>
 
-### Check subscribed facial fingerprints files
+### Check subscribed face fingerprints
 
 Asks each address you subscribed to for a newer facial fingerprints file, and sends it nothing about your library.
 
-- **Path**: [Settings > Faces > Check subscribed facial fingerprints files](/settings/faces#faces.subscribe)
+- **Path**: [Settings > Faces > Check subscribed face fingerprints](/settings/faces#faces.subscribe)
 - **Default**: On a schedule
 - **Choices**: On a schedule, During quiet hours, Only when you press Run now
 - **Who sets it**: an admin, for everyone on this Sift

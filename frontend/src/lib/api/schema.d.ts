@@ -5246,7 +5246,8 @@ export interface paths {
         put?: never;
         /**
          * Resume Work
-         * @description Start again what a pause held, for the same pass, sub-task or whole queue.
+         * @description Start again what a pause held, for the same pass, sub-task or whole queue. One named while
+         *     the whole queue is paused goes on alone: every other type is held on its own from then.
          */
         post: operations["resume_work_api_jobs_resume_post"];
         delete?: never;
@@ -28000,6 +28001,11 @@ export interface components {
             setting_keys: string[];
             /** Title */
             title: string;
+            /**
+             * Types
+             * @description The job types its work is, its own first: what a pause or a cancel of a task that is no pass on Activity names.
+             */
+            types: string[];
             /**
              * Unit
              * @description What its work is counted in, said once: file, or run.

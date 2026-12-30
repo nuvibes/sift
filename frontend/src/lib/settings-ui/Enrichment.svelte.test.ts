@@ -36,6 +36,8 @@ import { noServerAt, pressWithMouse } from '../../test-setup';
 
 /* Left unanswered on purpose: the settings values, read on the way past. */
 noServerAt('/api/settings');
+// How the task stands is read with its When, and is no part of these tests.
+noServerAt('/api/jobs');
 
 function entry(key: string, over: Partial<SettingEntry> = {}): SettingEntry {
 	return { key, value: false, default: false, label: key, ...over };

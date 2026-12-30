@@ -6,7 +6,10 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
 import type { SemanticStatus, SemanticSwitch } from '$lib/search/semantic.svelte';
 import { asTheFeed, jobChanges } from '$lib/library/changes.svelte';
-import { pressWithMouse } from '../../test-setup';
+import { noServerAt, pressWithMouse } from '../../test-setup';
+
+// How the task stands is read with its When, and is no part of these tests.
+noServerAt('/api/jobs');
 import { drilldown } from './drilldown.svelte';
 import DrilldownPage from './DrilldownPage.svelte';
 import Semantic from './Semantic.svelte';

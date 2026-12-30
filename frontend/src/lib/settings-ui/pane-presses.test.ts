@@ -121,9 +121,3 @@ it('marks every row holding a field beside a press, so the press takes the field
 	}
 	expect(unmarked).toEqual([]);
 });
-
-it("gives a stage's Edit beside its When the choice's height", () => {
-	const markup = markupOf('TaskWhen');
-	expect(markup).toMatch(/<LabelledRow[^>]*\bbesideField\b/);
-	expect(markup).toContain('{@render beside()}');
-});

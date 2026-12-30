@@ -11,6 +11,8 @@ import { noServerAt } from '../../test-setup';
 import { COPY } from './Watermarks.search';
 
 noServerAt('/api/performance/models');
+// How the task stands is read with its When, and is no part of these tests.
+noServerAt('/api/jobs');
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),

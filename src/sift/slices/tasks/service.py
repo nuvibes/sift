@@ -144,6 +144,8 @@ class TaskState:
     #: of the row); and, for a task with no row there, how it stands.
     rows: tuple[tuple[str, tuple[str, ...]], ...] = ()
     record: TaskRecord | None = None
+    #: The job types its work is, its own first.
+    types: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -454,7 +456,7 @@ class TasksService:
             )
             rows = self._rows(task)
             record = None if rows else self._record(state, quiet)
-            answers.append(replace(state, rows=rows, record=record))
+            answers.append(replace(state, rows=rows, record=record, types=self.governed(task)))
         return answers
 
     def _rows(self, task: ScheduledTask) -> tuple[tuple[str, tuple[str, ...]], ...]:

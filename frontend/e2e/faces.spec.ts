@@ -91,7 +91,8 @@ test('with nothing found, the sections say what they are for rather than looking
 /** Where the recognition switches stand; the Faces pane links there. */
 async function theIdentifyPage(page: Page): Promise<void> {
 	await page.goto('/settings/tasks');
-	await page.getByRole('button', { name: 'Edit Identify' }).click();
+	await page.getByRole('button', { name: 'More for Identify', exact: true }).click();
+	await page.getByRole('menuitem', { name: 'Settings' }).click();
 }
 
 async function theFacesPane(page: Page): Promise<void> {

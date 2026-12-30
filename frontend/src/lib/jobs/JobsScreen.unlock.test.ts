@@ -168,11 +168,12 @@ describe('a benchmark Sift stopped for other work', () => {
 		host = document.createElement('div');
 		document.body.append(host);
 		screen = mount(JobsScreen, { target: host });
-		await vi.waitFor(() => expect(host.textContent).toContain(STOPPED));
+		await vi.waitFor(() => expect(host.querySelectorAll('.queue .task-row')).toHaveLength(2));
+		host.querySelector<HTMLElement>('.queue .caret [aria-expanded]')!.click();
 		flushSync();
 
 		const why = [...host.querySelectorAll('.why')];
 		expect(why.map((one) => one.textContent)).toEqual([STOPPED]);
-		expect(host.querySelector('.doing')).toBeNull();
+		expect(host.querySelectorAll('.queue .caret [aria-expanded]')).toHaveLength(1);
 	});
 });

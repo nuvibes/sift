@@ -34,6 +34,12 @@ const MOST_PER_READ = 200;
  * the pager under the list can name its pages by number. */
 export const QUEUE_PAGE = 20;
 
+/** The states a run is not over in, as Cancel all lists them. */
+const UNFINISHED: readonly JobState[] = ['running', 'blocked', 'paused', 'queued'];
+
+/** How many runs of each state that list reads; the rest are counted. */
+const LISTED_TO_CANCEL = 50;
+
 /** What a pause or a cancel names: a pass by its key, a sub-task by its job type, or neither. */
 export type Which = components['schemas']['WhichWork'];
 
@@ -258,21 +264,53 @@ export class Queue {
 		return { count: stopped, task };
 	}
 
-	/* A pass, one of its sub-tasks, or with neither the whole queue: what a pause, a resume or a
-	   cancel acts on. */
-	async pause(which: Which, paused: boolean): Promise<void> {
-		await api.post(paused ? '/jobs/pause' : '/jobs/resume', { body: which });
+	/* What a row's pause or resume names, or with `{}` the whole queue. */
+	async pause(which: readonly Which[], paused: boolean): Promise<void> {
+		try {
+			for (const one of which)
+				await api.post(paused ? '/jobs/pause' : '/jobs/resume', { body: one });
+		} finally {
+			await this.refresh();
+		}
+	}
+
+	/** Everything paused goes on: the whole queue, and whatever was paused on its own. */
+	async resumeAll(): Promise<void> {
+		await api.post('/jobs/resume-all');
 		await this.refresh();
 	}
 
-	/* Every unfinished task of a pass or of one sub-task, called off. */
-	async cancelWork(which: Which): Promise<Took> {
-		const { stopped, task } = await api.post<components['schemas']['Stopped']>(
-			'/jobs/cancel-work',
-			{ body: which }
+	/* Every unfinished run of what a row names, called off. */
+	async cancelWork(which: readonly Which[]): Promise<Took> {
+		const took: Took = { count: 0, task: null };
+		try {
+			for (const one of which) {
+				const { stopped, task } = await api.post<components['schemas']['Stopped']>(
+					'/jobs/cancel-work',
+					{ body: one }
+				);
+				took.count += stopped;
+				took.task = task ?? took.task;
+			}
+		} finally {
+			await this.refresh();
+		}
+		return took;
+	}
+
+	/** The runs still to finish, newest state first: what Cancel all lists. A page of each state. */
+	async unfinished(): Promise<JobsPage['jobs']> {
+		const pages = await Promise.all(
+			UNFINISHED.map((state) =>
+				api.get<JobsPage>('/jobs', { query: { fold: true, state, limit: LISTED_TO_CANCEL } })
+			)
 		);
-		await this.refresh();
-		return { count: stopped, task };
+		return pages.flatMap((page) => page.jobs);
+	}
+
+	/** The runs still to finish and those a pause holds, whichever list is shown. */
+	get runs(): JobsPage['runs'] {
+		return this.#page?.runs ?? null;
 	}
 
 	/** Whether somebody paused the whole queue. */

@@ -450,10 +450,11 @@
 	],
 
 	"allowed_sentences": {
-		"_why": "Sentences where a wrong word is right. A phrase rather than a file, so an exemption covers the sentence somebody argued for. Both are the stash-box connections pane saying how a box files its entries: the one place whose SUBJECT is somebody else's vocabulary.",
+		"_why": "Sentences where a wrong word is right. A phrase rather than a file, so an exemption covers the sentence somebody argued for. \"Check subscribed face fingerprints\" is that task's name, chosen for it. The first two are the stash-box connections pane saying how a box files its entries: the one place whose SUBJECT is somebody else's vocabulary.",
 		"phrases": [
       "lists creators as studios",
       "calls a person a performer and a Site a studio",
+      "Check subscribed face fingerprints",
       "Tunnel server",
       "Discord server",
       "Your tunnel and theirs leave from the same server. Choose a tunnel on another server."
@@ -849,6 +850,7 @@
 		},
 		"not_a_status": [
 			{ "word": "Started", "file": "lib/components/swap/receipt.ts", "why": "what the host did before the first file, beside Joined; a verb in a sentence, not a state" },
+			{ "word": "Started", "file": "lib/jobs/JobsScreen.search.ts", "why": "what Run all did, beside how many couldn't start; a verb in a sentence, not a state" },
 			{ "word": "Sent", "file": "lib/settings-ui/Swaps.search.ts", "why": "which way a past swap went, beside Received and Sent and received; a direction, not a state" },
 			{ "word": "Waiting", "file": "lib/components/organize/TaggerPanel.svelte", "why": "which half of the questions is listed, beside Answered: the ones waiting for an answer; a filter, not the state of work" }
 		]

@@ -4,7 +4,7 @@
  * the server's, so a value with no words fails the type check. */
 
 import type { components } from '$lib/api/schema';
-import { LABELS } from '$lib/components/common/Badge.svelte';
+import { LABELS, type BadgeState } from '$lib/components/common/Badge.svelte';
 import { counted } from '$lib/entity/entity-counts';
 import { clockHour, NOT_ENOUGH_TO_SAY, sayAgo, sayWhen, sayWindow } from '$lib/shell/when';
 import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './calculating';
@@ -26,7 +26,7 @@ export type Tone = 'good' | 'warn' | 'accent' | 'plain';
 export const UP_TO_DATE = 'Up to date';
 
 /** What a task counted in runs says before its first: nothing says it has nothing to do. */
-export const NOT_RUN_YET = 'Not run yet';
+const NOT_RUN_YET = 'Not run yet';
 
 /** What a task or a sub-task switched off says. */
 export const TURNED_OFF = 'Turned off';
@@ -148,6 +148,63 @@ export function stateOf(
 	return STATES[record.state](record, now, pass);
 }
 
+/** A state as the table's one chip: its mark and colour, and a word or two. */
+export interface Chip {
+	state: BadgeState;
+	word: string;
+}
+
+/** What a run with a moment of its own waits for, as a chip says it, on a task and on its run. */
+export const LATER_CHIP: Record<Schemas['LaterFor'], string> = {
+	schedule: COPY.chip.scheduled,
+	quiet_hours: COPY.chip.scheduled,
+	settling: COPY.chip.settling,
+	put_off: COPY.chip.putOff
+};
+
+/* What holds a task, as its chip says it; the sentence is in the opened row (`heldSaid`). */
+const HELD_CHIP: Record<Schemas['HeldBy'], Chip> = {
+	paused: { state: 'paused', word: LABELS.paused },
+	quiet_hours: { state: 'queued', word: COPY.chip.scheduled },
+	window: { state: 'queued', word: COPY.chip.scheduled },
+	benchmark: { state: 'paused', word: LABELS.paused },
+	database_check: { state: 'paused', word: LABELS.paused },
+	no_room: { state: 'blocked', word: LABELS.blocked },
+	password: { state: 'blocked', word: LABELS.blocked },
+	other_tasks: { state: 'queued', word: LABELS.queued }
+};
+
+/** The chip of a task's row, and whether a press would start it sooner than it will by itself. */
+export function chipOfTask(
+	record: TaskRecord,
+	now: number,
+	pass: boolean
+): { chip: Chip; starts: boolean } {
+	const { state, held, later } = record;
+	if (state === 'held' && held) {
+		const pausing = held.by === 'paused' && record.running > 0;
+		const chip = pausing ? { ...HELD_CHIP.paused, word: COPY.chip.pausing } : HELD_CHIP[held.by];
+		return { chip, starts: held.by === 'quiet_hours' || held.by === 'window' };
+	}
+	if (state === 'later' && later)
+		return { chip: { state: 'queued', word: LATER_CHIP[later.why] }, starts: true };
+	if (state === 'working')
+		return { chip: { state: 'running', word: LABELS.running }, starts: false };
+	const { word, tone } = stateOf(record, now, pass);
+	const mark: BadgeState = tone === 'good' ? 'done' : tone === 'warn' ? 'blocked' : 'queued';
+	return { chip: { state: mark, word }, starts: false };
+}
+
+/** What holds a task, as a sentence without its full stop. */
+export function heldSaid(held: Held): string {
+	return HELD[held.by](held);
+}
+
+/** What work with a moment of its own waits for, as a sentence without its full stop. */
+export function laterSaid(later: Later, now: number): string {
+	return LATER[later.why](later, now);
+}
+
 /** An end as a figure standing alone, in lower case: a range, or why there is none; null where
  * nothing counts down to one. */
 export function endSaid(ends: Ends | null | undefined, eco = false): string | null {
@@ -169,8 +226,16 @@ export function farEnd(ends: Ends | null): number | null {
 
 /** How a task's last run went, or that it never ran. */
 export function lastSaid(record: TaskRecord, now: number): string {
-	if (!record.last) return 'Never';
-	const { ended_at, seconds, outcome } = record.last;
+	return lastRunSaid(record.last ?? null, now);
+}
+
+/** The same, of the run itself. */
+export function lastRunSaid(
+	last: Pick<Schemas['LastRunView'], 'ended_at' | 'seconds' | 'outcome'> | null,
+	now: number
+): string {
+	if (!last) return COPY.never;
+	const { ended_at, seconds, outcome } = last;
 	const took = seconds === null || seconds === undefined ? null : sayDuration(seconds);
 	const said = ENDED[outcome](sayAgo(ended_at, now), took);
 	return said.charAt(0).toUpperCase() + said.slice(1);

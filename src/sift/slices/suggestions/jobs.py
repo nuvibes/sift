@@ -38,7 +38,7 @@ def register_handlers(*, service: SuggestionService) -> None:
     register_handler(
         SUGGESTION_SCAN,
         lambda context: suggestion_scan(context, service=service),
-        name="Scanning for People to suggest",
+        name="Suggest People from your folders",
         # ONE AT A TIME. This reads every folder in the library and writes one answer, so a second
         # copy beside it repeats the first one's work (see `register_handler`).
         alone=True,

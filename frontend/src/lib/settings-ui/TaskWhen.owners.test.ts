@@ -59,10 +59,6 @@ it('draws no row for upkeep nobody times, on any pane', () => {
 	expect(drawn).toEqual([]);
 });
 
-/* Presses live on Tasks. Every other pane that draws a task's row draws it without the press, so
- * a task is started from one place and the owning pane keeps the choice and the facts. */
-const ON_TASKS = ['ScheduledTasks.svelte', 'Importing.svelte'];
-
 it('is told by no pane that its task is paused: the row reads the task', () => {
 	const told = readdirSync('src/lib/settings-ui')
 		.filter((name) => name.endsWith('.svelte'))
@@ -72,22 +68,4 @@ it('is told by no pane that its task is paused: the row reads the task', () => {
 			)
 		);
 	expect(told).toEqual([]);
-});
-
-it('draws a press on no pane but Tasks', () => {
-	expect(markupOf('ScheduledTasks')).toMatch(/<Importing\b/);
-	const panes = readdirSync('src/lib/settings-ui').filter(
-		(name) => name.endsWith('.svelte') && !ON_TASKS.includes(name)
-	);
-	const rows = panes.flatMap((pane) =>
-		(markupOf(pane.replace(/\.svelte$/, '')).match(/<TaskWhen\b[\s\S]*?\/>/g) ?? []).map((tag) => ({
-			pane,
-			tag
-		}))
-	);
-	// The guard reads something: the owning panes draw rows today (Music's two, at least).
-	expect(rows.length).toBeGreaterThan(1);
-	expect(rows.filter(({ tag }) => !/\bpress=\{false\}/.test(tag)).map(({ pane }) => pane)).toEqual(
-		[]
-	);
 });

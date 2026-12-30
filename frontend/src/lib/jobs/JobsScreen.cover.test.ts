@@ -1,13 +1,12 @@
 /* The queue on Tasks and Activity read again by itself, narrowed to one type, paged by number and
- * drawn compact, the screen's own tabs pressed, and a cancel the server refuses. */
+ * drawn compact, and the screen's own tabs pressed. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { words } from '$lib/design/testing.svelte';
+import { jobChanges } from '$lib/library/changes.svelte';
 import { imports } from '$lib/library/imports.svelte';
-import { toasts } from '$lib/shell/toasts.svelte';
 import { pressWithMouse } from '../../test-setup';
 import type { Job, JobsPage } from './family';
-import { passOf, record } from './testing-records';
 import JobsScreen from './JobsScreen.svelte';
 
 function job(id: string, over: Partial<Job> = {}): Job {
@@ -38,20 +37,13 @@ function job(id: string, over: Partial<Job> = {}): Job {
 	};
 }
 
-type Family = JobsPage['families'][string];
-
-const IDENTIFY: Family = passOf(
-	'Identify',
-	record({ state: 'working', running: 1, left: { queued: 270 }, done: 9000, total: 9270 }),
-	{ types: ['face_scan'], runs: [{ task: 'identify', parts: null }] }
-);
-
 function page(over: Partial<JobsPage> = {}): JobsPage {
 	return {
 		jobs: [job('quillmoss')],
 		total: 1,
 		counts: { running: 1 },
 		tallies: { running: 1, all: 1 },
+		runs: { unfinished: 1, paused: 0 },
 		by_type: {},
 		names: { thumbnail: 'Making a preview', face_scan: 'Looking for faces' },
 		older: [],
@@ -64,7 +56,6 @@ function page(over: Partial<JobsPage> = {}): JobsPage {
 		step_back_over: [],
 		turbo_mode: false,
 		importing: { files: 0, asset_id: null, name: null },
-		runs: null,
 		failed_task: null,
 		paused: false,
 		...over
@@ -79,7 +70,6 @@ if (typeof Element.prototype.hasPointerCapture !== 'function') {
 let answer: (asked: URLSearchParams) => JobsPage;
 /** The question of every read of the queue, oldest first. */
 let reads: URLSearchParams[] = [];
-let posted: string[] = [];
 let host: HTMLElement;
 let screen: Record<string, unknown> | null = null;
 
@@ -87,7 +77,6 @@ beforeEach(() => {
 	history.replaceState(null, '', '/settings/tasks');
 	localStorage.clear();
 	reads = [];
-	posted = [];
 	answer = () => page();
 	imports.page = null;
 	imports.tasks = null;
@@ -98,8 +87,7 @@ beforeEach(() => {
 		'fetch',
 		vi.fn(async (address: URL, init?: RequestInit) => {
 			const url = new URL(address.toString(), 'http://sift.invalid');
-			if (init?.method === 'POST') posted.push(url.pathname);
-			else if (url.pathname === '/api/jobs') {
+			if (init?.method !== 'POST' && url.pathname === '/api/jobs') {
 				reads.push(url.searchParams);
 				return { ok: true, status: 200, json: async () => answer(url.searchParams) } as Response;
 			}
@@ -130,11 +118,11 @@ async function open(): Promise<void> {
 	flushSync();
 	await vi.waitFor(() => {
 		flushSync();
-		expect(host.querySelector('.filters [role="tab"] .count')).not.toBeNull();
+		expect(host.querySelector('.queue [role="tab"] .count')).not.toBeNull();
 	});
 }
 
-const list = () => host.querySelector<HTMLElement>('details[id="tasks.queue"] [role="tabpanel"]');
+const list = () => host.querySelector<HTMLElement>('.queue [role="tabpanel"]');
 const last = () => reads[reads.length - 1];
 
 function tab(label: string): HTMLElement | undefined {
@@ -144,26 +132,17 @@ function tab(label: string): HTMLElement | undefined {
 }
 
 describe('reading the queue again', () => {
-	it('is by itself every five seconds while a task is outstanding', async () => {
+	it('is never by itself: a task that moves rings for it', async () => {
 		vi.useFakeTimers();
-		await open();
-		const before = reads.length;
-
-		await vi.advanceTimersByTimeAsync(5000);
-		expect(reads).toHaveLength(before + 1);
-		await vi.advanceTimersByTimeAsync(5000);
-		expect(reads).toHaveLength(before + 2);
-	});
-
-	it('is never by itself while nothing is outstanding', async () => {
-		vi.useFakeTimers();
-		answer = () => page({ jobs: [], total: 0, counts: { done: 4 }, tallies: { done: 4, all: 4 } });
 		await open();
 		const before = reads.length;
 
 		await vi.advanceTimersByTimeAsync(30_000);
-
 		expect(reads).toHaveLength(before);
+
+		jobChanges.changed();
+		await vi.advanceTimersByTimeAsync(100);
+		expect(reads).toHaveLength(before + 1);
 	});
 
 	it('is on coming back to the window, and not while the page is hidden', async () => {
@@ -203,7 +182,7 @@ it('puts Activity away on another tab of its own, and reads it afresh on the way
 
 describe('the Type choice', () => {
 	async function pick(label: string) {
-		const door = host.querySelector<HTMLElement>('.filters [aria-label="Type"]');
+		const door = host.querySelector<HTMLElement>('.queue [aria-label="Type"]');
 		pressWithMouse(door);
 		await vi.waitFor(() => {
 			flushSync();
@@ -245,7 +224,7 @@ describe('the Type choice', () => {
 				? page({ jobs: [], total: 0, tallies: { all: 0 } })
 				: page();
 		await open();
-		[...host.querySelectorAll<HTMLElement>('.filters [role="tab"]')]
+		[...host.querySelectorAll<HTMLElement>('.queue [role="tab"]')]
 			.find((one) => words(one).includes('In progress'))
 			?.click();
 		await vi.waitFor(() => expect(last().get('state')).toBe('running'));
@@ -309,8 +288,8 @@ describe('the pages of the queue', () => {
 
 it('draws the rows compact from Options, and full again', async () => {
 	await open();
-	const door = [...host.querySelectorAll<HTMLElement>('.filters button')].find((one) =>
-		words(one).includes('Options')
+	const door = [...host.querySelectorAll<HTMLElement>('.queue .narrow button')].find((one) =>
+		one.getAttribute('aria-label')?.startsWith('What you can do')
 	);
 	door?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	const choice = () =>
@@ -322,36 +301,15 @@ it('draws the rows compact from Options, and full again', async () => {
 		expect(choice()).toBeTruthy();
 	});
 	expect(choice()?.getAttribute('aria-checked')).toBe('false');
-	expect(list()?.querySelector('.subject.compact')).toBeNull();
+	expect(list()?.querySelector('.task-row.compact')).toBeNull();
 
 	choice()?.click();
 	await settle();
-	expect(list()?.querySelector('.subject.compact')).not.toBeNull();
+	expect(list()?.querySelector('.task-row.compact')).not.toBeNull();
 
 	// The menu stays up on a checked row, so the way back is the same press.
 	expect(choice()?.getAttribute('aria-checked')).toBe('true');
 	choice()?.click();
 	await settle();
-	expect(list()?.querySelector('.subject.compact')).toBeNull();
-});
-
-it('names the pass whose tasks could not be canceled', async () => {
-	answer = () => page({ families: { identify: IDENTIFY } });
-	await open();
-	await vi.waitFor(() => {
-		flushSync();
-		expect(host.querySelector('[aria-label="Cancel: Identify"]')).not.toBeNull();
-	});
-	host.querySelector<HTMLButtonElement>('[aria-label="Cancel: Identify"]')?.click();
-	await vi.waitFor(() => {
-		flushSync();
-		expect(document.querySelector('[role="alertdialog"] .confirm')).not.toBeNull();
-	});
-	document.querySelector<HTMLButtonElement>('[role="alertdialog"] .confirm')?.click();
-
-	await vi.waitFor(() =>
-		expect(toasts.items.map((one) => one.message)).toContain("Couldn't cancel Identify")
-	);
-	expect(posted).toEqual(['/api/jobs/cancel-work']);
-	toasts.clear();
+	expect(list()?.querySelector('.task-row.compact')).toBeNull();
 });

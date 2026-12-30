@@ -90,7 +90,7 @@ describe('the one-press-height gate', () => {
 			expect.arrayContaining([
 				'a Notice',
 				'a toast',
-				'a row of Library tasks',
+				"a row of the tasks' table",
 				'a row of Downloads',
 				"the mini player's bar"
 			])

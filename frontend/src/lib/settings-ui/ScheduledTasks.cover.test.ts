@@ -68,6 +68,7 @@ const TIDY: TaskView = {
 	rows: [],
 	record: record(),
 	press: 'Run now',
+	types: [],
 	reads: [],
 	off: null,
 	parts: [],
@@ -138,7 +139,7 @@ async function flip(key: string): Promise<void> {
 }
 
 it.each([
-	["a task's own setting under its row", DRAWN],
+	["a task's own setting, where no other pane schedules it", DRAWN],
 	['a setting no task claims', LOOSE]
 ])('saves %s when it is changed', async (_what, key) => {
 	await flip(key);
@@ -152,14 +153,4 @@ it('saves whether the computer stays awake, from the page behind quiet hours', a
 	await settle();
 	await flip(AWAKE);
 	expect(mocks.saveSettings).toHaveBeenCalledExactlyOnceWith({ [AWAKE]: true });
-});
-
-it("answers a link to a setting the task's answer hides by ringing that answer", async () => {
-	expect(row(HIDDEN)).toBeNull();
-	await expect(revealSetting(HIDDEN)).resolves.toBe(true);
-
-	expect(mocks.show).toHaveBeenCalledExactlyOnceWith(
-		hiddenWhile('Time of day', 'Tidy up', 'Only when you press')
-	);
-	await vi.waitFor(() => expect(row('tasks.tidy.when')?.dataset.siftFound).toBe(''));
 });

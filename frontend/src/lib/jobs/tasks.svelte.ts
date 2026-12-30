@@ -26,6 +26,15 @@ export type Only = Partial<Pick<components['schemas']['RunTask'], 'parts' | 'loc
 /** The three stages a file goes through as it arrives, each one task, in the order they happen. */
 export const STAGES = ['scan', 'generate', 'identify'] as const;
 
+/** A task whose schedule another pane holds: its row here runs it and links there, so one setting
+ * is changed in one place. */
+export const SET_ON: Readonly<Record<string, { section: string; setting: string } | undefined>> = {
+	backup: { section: 'backup', setting: 'tasks.backup.when' }
+};
+
+/** What Run all came to, task by task. */
+export type RanAll = components['schemas']['RanAll'];
+
 /** The stored value of the When that waits for quiet hours: `quiet_hours.WHEN_QUIET` on the server. */
 const WHEN_QUIET = 'quiet';
 
@@ -152,6 +161,13 @@ class TaskList {
 				Object.entries(this.pressing).filter(([pressed]) => pressed !== id)
 			);
 		}
+	}
+
+	/** Run each of these tasks now; one that can't start stops none of the others. */
+	async runAll(tasks: readonly string[]): Promise<RanAll> {
+		const ran = await api.post<RanAll>(`${TASKS}/run-all`, { body: { tasks } });
+		void this.load();
+		return ran;
 	}
 
 	#patch(id: string, change: Partial<TaskView>): void {

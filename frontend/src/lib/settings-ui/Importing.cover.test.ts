@@ -104,6 +104,7 @@ const taskRow = (id: string): TaskView => ({
 	rows: ROWS[id],
 	record: null,
 	press: 'Run now',
+	types: [],
 	reads: [],
 	off: null
 });
@@ -160,14 +161,10 @@ async function draw() {
 		mount(DrilldownPage, { target: host, props: { behind: 'Tasks' } })
 	];
 	await settle();
-	await vi.waitFor(() => {
-		flushSync();
-		expect(host.querySelector('[id="tasks.identify.when"]')).not.toBeNull();
-	});
 }
 
 async function openEdit(stage: string) {
-	host.querySelector<HTMLElement>(`[aria-label="${COPY.editStage(stage)}"]`)?.click();
+	drilldown.reveal(`importing.${stage.toLowerCase()}-settings`);
 	await settle();
 }
 
@@ -277,53 +274,5 @@ describe("a stage's Edit page", () => {
 			refusal instanceof ApiError ? refusal.detail : "That setting couldn't be saved.",
 			{ tone: 'error', failure: expect.anything() }
 		);
-	});
-});
-
-describe('trying again the files a product gave up on', () => {
-	/** The press at the end of the thumbnails' own sentence. */
-	const again = () =>
-		host.querySelector<HTMLButtonElement>('[id="tasks.generate.when"] .with-press button');
-
-	beforeEach(() => {
-		answers(page(2));
-		imports.hold(page(2), imports.sent());
-	});
-
-	it('offers them once more, says so while it does, and counts them again', async () => {
-		let done: () => void = () => {};
-		mocks.retryBuild.mockReturnValue(new Promise<void>((resolve) => (done = resolve)));
-		await draw();
-		expect(again()?.textContent?.trim()).toBe(COPY.tryAgain);
-
-		again()?.click();
-		await settle();
-		expect(mocks.retryBuild).toHaveBeenCalledExactlyOnceWith(['thumbnails']);
-		expect(again()?.textContent?.trim()).toBe(COPY.tryingAgain);
-
-		// A second press while the first is out asks for nothing more.
-		again()?.click();
-		await settle();
-		expect(mocks.retryBuild).toHaveBeenCalledOnce();
-
-		answers(page());
-		done();
-		await settle();
-		expect(again()).toBeNull();
-	});
-
-	it('says when they could not be offered, and leaves the press to try once more', async () => {
-		mocks.retryBuild.mockRejectedValue(new ApiError(409, 'Conflict', 'A pass is running.'));
-		await draw();
-
-		again()?.click();
-		await settle();
-
-		expect(mocks.show).toHaveBeenCalledExactlyOnceWith('A pass is running.', {
-			tone: 'error',
-			failure: expect.anything()
-		});
-		expect(again()?.textContent?.trim()).toBe(COPY.tryAgain);
-		expect(again()?.disabled).toBe(false);
 	});
 });

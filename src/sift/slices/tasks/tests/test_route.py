@@ -618,3 +618,23 @@ def test_run_all_says_what_a_pause_holds_and_refuses_a_task_no_screen_draws(
     assert client.get("/api/jobs").json()["total"] == before, "nothing started beside the refusal"
     sign_in(client, "guest")
     assert client.post(f"{TASKS}/run-all", json={"tasks": ["duplicates"]}).status_code == 403
+
+
+def test_a_task_has_one_name_wherever_it_is_said(client: TestClient) -> None:
+    """Its row on Activity, its run in the queue and its History line are its title on Tasks."""
+    from sift.kernel.jobs import registered_job_names
+    from sift.kernel.jobs.families import FAMILY_LABELS, HOUSEKEEPING, Family
+
+    sign_in(client, "admin")
+    titles = {one["id"]: one["title"] for one in client.get(TASKS).json()["tasks"]}
+    names = registered_job_names()
+    for chore in HOUSEKEEPING:
+        declared = None if chore.task is None else get_schedule(chore.task)
+        if declared is None:
+            continue
+        assert chore.label == titles[declared.id] == declared.title
+        assert names[declared.job_type or ""] == declared.title
+    assert FAMILY_LABELS[Family.SEMANTIC] == titles["smart-search"]
+    checked = get_schedule("face-subscriptions")
+    assert checked is not None and checked.title == "Check subscribed face fingerprints"
+    assert names[checked.job_type or ""] == checked.title

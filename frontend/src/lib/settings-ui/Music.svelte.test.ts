@@ -52,6 +52,7 @@ function task(id: string, title: string, explain: string): TaskView {
 		rows: [],
 		record: record(),
 		press: 'Run now',
+		types: [],
 		reads: [],
 		off: null,
 		parts: [],

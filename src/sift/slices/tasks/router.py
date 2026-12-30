@@ -153,6 +153,10 @@ class TaskView(Wire):
     record: TaskRecord | None = Field(
         description="How it stands, for a task with no row on Activity; else null: its `rows` say."
     )
+    types: list[str] = Field(
+        description="The job types its work is, its own first: what a pause or a cancel of a task "
+        "that is no pass on Activity names."
+    )
     unit: str = Field(description="What its work is counted in, said once: file, or run.")
     units: str = Field(description="The same, said of several: files, or runs.")
     off: SwitchedOff | None = Field(
@@ -380,6 +384,7 @@ async def _tasks(viewer: Viewer, service: TasksService, pause: Pause) -> Tasks:
                 next_run=state.next_run,
                 rows=[RowView(key=key, parts=list(parts)) for key, parts in state.rows],
                 record=state.record,
+                types=list(state.types),
                 unit=state.task.unit[0],
                 units=state.task.unit[1],
                 off=_switched_off(state),

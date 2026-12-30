@@ -358,12 +358,12 @@ const SCREENS: readonly Screen[] = [
 	// The wall plays files picked at random, each cell sized to its file.
 	{ name: 'theater', path: '/theater', also: 'main .stalls' },
 	{ name: 'downloads', path: '/downloads' },
-	// The queue under it stays folded, and its line counts the runs in it.
+	// The runs of the queue are this machine's own; the table over them is what is compared.
 	{
 		name: 'activity',
 		path: '/settings/tasks',
-		also: '[id="tasks.queue"]',
-		from: '[id="tasks.activity"]'
+		also: '.queue',
+		from: '[id="tasks.stages"]'
 	},
 	{ name: 'settings-general', path: '/settings/general' },
 	{ name: 'settings-appearance', path: '/settings/appearance' },

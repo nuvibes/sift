@@ -15,13 +15,16 @@ export class OneRead {
 			return this.#reading;
 		}
 		this.#reading = (async () => {
-			do {
-				this.#again = false;
-				await this.#read();
-			} while (this.#again);
-		})().finally(() => {
-			this.#reading = null;
-		});
+			try {
+				do {
+					this.#again = false;
+					await this.#read();
+				} while (this.#again);
+			} finally {
+				// In the same turn as the last look at who asked: a read asked for after it is a new one.
+				this.#reading = null;
+			}
+		})();
 		return this.#reading;
 	}
 

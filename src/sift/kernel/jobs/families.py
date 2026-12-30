@@ -25,7 +25,7 @@ FAMILY_LABELS: dict[Family, str] = {
     Family.GENERATE: "Generate",
     Family.FINGERPRINT: "Fingerprint",
     Family.IDENTIFY: "Identify",
-    Family.SEMANTIC: "Smart Search",
+    Family.SEMANTIC: "Describe files for Smart Search",
     Family.OTHER: "Other",
 }
 
@@ -45,8 +45,7 @@ class Chore:
 
     job_type: str
     label: str
-    """What it is called on screen. Not the job's own name, which describes the act a row is
-    doing ("Looking for duplicates"); this names the thing, so it can head a column."""
+    """What it is called on screen: its task's own title, where it is a task."""
     task: str | None = None
     """The task this chore IS on the Tasks screen, by its id (where it is run and scheduled),
     or None for work that is no task (a download, a transcode). Activity's row links to that task's
@@ -81,15 +80,15 @@ def own_estimate(job_type: str) -> OwnEstimate | None:
 
 #: Work outside the passes still worth watching on Activity; a test holds it to the registry.
 HOUSEKEEPING: tuple[Chore, ...] = (
-    Chore("dedup_scan", "Near duplicates", task="duplicates"),
-    Chore("suggestion_scan", "Folder suggestions", task="suggestions"),
-    Chore("stash_box_scan", "Enrichment", task="enrichment"),
+    Chore("dedup_scan", "Find duplicate files", task="duplicates"),
+    Chore("suggestion_scan", "Suggest People from your folders", task="suggestions"),
+    Chore("stash_box_scan", "Look up new files on stash-boxes", task="enrichment"),
     Chore("download", "Downloads"),
     Chore("transcode", "Video conversions"),
     # A swap, watched like a download.
     Chore("swap_session", "Swaps", priced=False),
     # Pressed or on its schedule, one row; its time is its own run's pace.
-    Chore("backup_run", "Backups", task="backup", priced=False),
+    Chore("backup_run", "Automatic backup", task="backup", priced=False),
 )
 
 

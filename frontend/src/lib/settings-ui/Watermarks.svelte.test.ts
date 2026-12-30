@@ -8,6 +8,8 @@ import { noServerAt } from '../../test-setup';
 
 /* Left unanswered: where Automatic settled, read for the device row; its own file is ModelsOffer's. */
 noServerAt('/api/performance/models');
+// How the task stands is read with its When, and is no part of these tests.
+noServerAt('/api/jobs');
 noServerAt('/api/settings');
 
 const mocks = vi.hoisted(() => ({

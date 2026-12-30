@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/* The table of tasks: each once, its state in a word, its figures from its own record. */
+import { describe, expect, it } from 'vitest';
+
+import type { JobsPage } from './family';
+import { tableOf, toRun, whatIsOff, type TaskRow } from './task-table';
+import { choreOf, held, later, noEnd, passOf, range, record } from './testing-records';
+import { FAMILIES, NOW, queuePage, TASKS, taskOf } from './testing-tasks';
+import type { TaskRecord } from './standing';
+
+const every = (page: JobsPage | null = queuePage(), tasks = TASKS) =>
+	tableOf(page, tasks, NOW).flatMap((one) => one.rows);
+const row = (id: string, page?: JobsPage | null, tasks = TASKS): TaskRow =>
+	every(page, tasks).find((one) => one.id === id)!;
+
+/** The page with one pass's record changed. */
+const withPass = (key: string, standing: TaskRecord): JobsPage =>
+	queuePage({ families: { ...FAMILIES, [key]: { ...FAMILIES[key], record: standing } } });
+const scan = (standing: TaskRecord) => row('scan', withPass('scan', standing));
+const chore = (standing: TaskRecord) =>
+	row(
+		'duplicates',
+		queuePage({ housekeeping: [choreOf('dedup_scan', 'x', standing, 'duplicates')] })
+	);
+
+describe('which rows there are', () => {
+	it('names every task once, a stage of several with each under it', () => {
+		const [stages, others] = tableOf(queuePage(), TASKS, NOW);
+		expect(stages.rows.map((one) => one.title)).toEqual([
+			...['Scan', 'Generate', 'Fingerprint', 'Identify']
+		]);
+		expect(others.rows.map((one) => one.title)).toEqual([
+			...['Find duplicate files', 'Automatic backup', 'Generate music fingerprints'],
+			...['Name songs with AcoustID', 'Downloads']
+		]);
+		expect(row('identify').parts.map((one) => one.title)).toEqual([
+			...['Identify faces', 'Describe files for Smart Search']
+		]);
+		expect(row('generate').parts.map((one) => one.title)).toEqual([
+			...['Files with a thumbnail', 'Files with a hover preview']
+		]);
+	});
+
+	it('draws a row for every task before the queue is read, with nothing claimed of it', () => {
+		const waiting = row('scan', null);
+		expect(waiting).toMatchObject({ chip: null, count: null, going: false, ready: false });
+		expect(row('generate', null).title).toBe('Generate');
+	});
+
+	it('gives every task its sentence, its When and what its presses name', () => {
+		expect(row('generate')).toMatchObject({
+			...{ help: 'What Generate does.', when: 'As files are imported' },
+			...{ which: [{ family: 'generate' }, { type: 'fingerprint_file' }] },
+			run: { task: 'generate', parts: null }
+		});
+		expect(row('fingerprint').run).toEqual({ task: 'generate', parts: ['fingerprints'] });
+		expect(row('fingerprint').help).toContain('fingerprint of each new file');
+		expect(row('identify').which).toEqual([{ family: 'identify' }, { family: 'semantic' }]);
+		expect(row('music').which).toEqual([{ type: 'audio_fingerprint' }]);
+		expect(row('music-lookup').which).toEqual([{ type: 'walk' }, { type: 'look_up' }]);
+		expect(row('download')).toMatchObject({ run: null, task: null, which: [{ type: 'download' }] });
+		const mixed = [taskOf('scan', 'Scan', { when: 'mixed' })];
+		expect(row('scan', null, mixed).when).toBe('Mixed');
+	});
+});
+
+describe('the state of a row', () => {
+	it.each([
+		['working', record({ state: 'working', running: 3 }), 'running', 'In progress'],
+		['queued', record({ state: 'due', waiting: 1 }), 'queued', 'Queued'],
+		['scheduled', later('schedule'), 'queued', 'Scheduled'],
+		['held for quiet hours', held('quiet_hours'), 'queued', 'Scheduled'],
+		['waiting for the library', later('settling'), 'queued', 'Waiting for changes'],
+		['put off', later('put_off'), 'queued', 'Put off'],
+		['paused', held('paused'), 'paused', 'Paused'],
+		['pausing', { ...held('paused'), running: 1 }, 'paused', 'Pausing'],
+		['held by the benchmark', held('benchmark'), 'paused', 'Paused'],
+		['held by the database check', held('database_check'), 'paused', 'Paused'],
+		['with no room', held('no_room', { room: '5 GB' }), 'blocked', 'Blocked'],
+		['waiting for the password', held('password'), 'blocked', 'Blocked'],
+		['behind other tasks', held('other_tasks', { tasks: ['Scan'] }), 'queued', 'Queued'],
+		['not able to run', record({ state: 'cannot_run' }), 'blocked', 'Blocked'],
+		['off', record({ state: 'off' }), 'queued', 'Turned off'],
+		['at rest', record({ done: 5, total: 5 }), 'done', 'Up to date'],
+		[
+			'at rest with files left',
+			record({ left: { coming: 3 }, total: 3 }),
+			'queued',
+			'3 files left'
+		],
+		['still counted', record({ ends: noEnd('counting') }), 'queued', 'Calculating']
+	] as const)('is one chip of a word or two: %s', (_name, standing, state, word) => {
+		expect(scan(standing as TaskRecord).chip).toEqual({ state, word });
+	});
+
+	it('is Failed where a run or a file of it failed, and opens by itself', () => {
+		const files = scan(record({ refused: { thumbnails: 12 }, done: 50, total: 50 }));
+		expect(files).toMatchObject({ chip: { state: 'failed', word: 'Failed' }, opens: true });
+		const runs = chore(record({ failed: { runs: 2, why: 'No room', retry_helps: true } }));
+		expect(runs).toMatchObject({ chip: { word: 'Failed' }, failedRuns: 2, reasons: ['No room.'] });
+		// Under way again, it says so: what failed is in the opened row.
+		expect(scan(record({ state: 'working', refused: { thumbnails: 12 } })).chip?.word).toBe(
+			'In progress'
+		);
+		expect(scan(held('no_room')).opens).toBe(true);
+		expect(scan(record()).opens).toBe(false);
+	});
+
+	it("is Turned off by the feature's switch, and by nothing else", () => {
+		expect(row('music-lookup')).toMatchObject({
+			...{ chip: { word: 'Turned off' }, run: null, opens: false }
+		});
+		// Only a press starts it, which is not off: it has its files left, and its press.
+		expect(row('music')).toMatchObject({
+			chip: { word: '12 files left' },
+			count: { said: '0 of 12 files' },
+			run: { task: 'music', parts: null },
+			ready: true
+		});
+	});
+
+	it('is Turned off of a stage whose every part is, and not blocked by what they lack', () => {
+		const off = { key: 'x', section: 'Faces' };
+		const tasks = TASKS.map((one) =>
+			['faces', 'smart-search'].includes(one.id) ? { ...one, off } : one
+		);
+		const stage = row('identify', queuePage(), tasks);
+		expect(stage).toMatchObject({ chip: { word: 'Turned off' }, opens: false, run: null });
+		expect(whatIsOff(stage).map((one) => one.id)).toEqual(['faces', 'smart-search']);
+		expect(whatIsOff(row('scan'))).toEqual([]);
+	});
+
+	it('of a stage that is several passes is the first any of them is in, counted by the slowest', () => {
+		const stage = row('identify');
+		expect(stage.chip?.word).toBe('Blocked');
+		expect(stage.count?.said).toBe('0 of 50 files');
+		expect(stage.reasons).toEqual(["The models aren't here."]);
+		const working = withPass('identify', record({ state: 'working', running: 1, total: 50 }));
+		expect(row('identify', working).chip?.word).toBe('In progress');
+	});
+});
+
+describe('the figures of a row', () => {
+	it('are its own record: how much is done, and the bar of it', () => {
+		expect(row('scan').count).toEqual({ said: '40 of 50 files', share: 80 });
+		expect(row('download').count).toEqual({ said: '3 runs queued' });
+		expect(row('backup').count).toBeNull();
+		expect(row('generate').parts[1].count).toEqual({ said: '5 of 10 files', share: 50 });
+	});
+
+	it('say what is read while a folder is still counted, with no whole to be a share of', () => {
+		const counting = record({ state: 'working', done: 40, total: 60, ends: noEnd('counting') });
+		const read = scan({ ...counting, left: { queued: 20, coming: 0, on_request: 0 } });
+		expect(read.count).toEqual({ said: '40 files read', share: null });
+		expect(read.left).toBe('Calculating');
+		expect(read.reasons).toEqual([
+			'40 files read, 20 still to read.',
+			'Calculating: counting the files in your library.'
+		]);
+	});
+
+	it('hold a time or that one is worked out, and leave every other answer to the opened row', () => {
+		const working = (ends: TaskRecord['ends']) => scan(record({ state: 'working', ends }));
+		expect(working(range(7200, 18_000)).left).toMatch(/^About 2 to 5 hours$/);
+		expect(working(noEnd('measuring')).left).toBe('Calculating');
+		expect(working(noEnd('first_files')).left).toBe('Calculating');
+		expect(working(noEnd('stalled'))).toMatchObject({
+			...{ left: '', reasons: ['Waiting for other work.'] }
+		});
+		expect(chore(later('schedule', { at: NOW + 7200 })).left).toBe('In 2 hours');
+		const settling = later('settling', { at: NOW + 60, said: 'x' });
+		expect(chore(settling)).toMatchObject({
+			...{ left: '', reasons: ['Waiting for changes to the library to finish.'] }
+		});
+	});
+
+	it('take the newest last run of the passes a stage is', () => {
+		const last = (ended_at: number) => ({
+			...{ ended_at, seconds: 60, outcome: 'done' as const, said: null }
+		});
+		const page = queuePage({
+			families: {
+				...FAMILIES,
+				identify: passOf('Identify', record({ last: last(100) })),
+				semantic: passOf('Describe files for Smart Search', record({ last: last(200) }))
+			}
+		});
+		expect(row('identify', page).last?.ended_at).toBe(200);
+	});
+
+	it('name the folders a task waits for, apart from its sentences', () => {
+		const folders = [{ id: 'f', name: 'Films' }];
+		expect(scan(later('put_off', { folders, said: 'x' }))).toMatchObject({
+			...{ waitingFor: folders, reasons: [] }
+		});
+		expect(scan(later('put_off', { said: 'Tried again soon.' })).reasons).toEqual([
+			...['Tried again soon.']
+		]);
+	});
+
+	it('say what a pause waits for, a scan the file it is on', () => {
+		const pausing = { ...held('paused'), running: 1 };
+		expect(scan(pausing).reasons).toEqual(['Scan stops after the file it is on.']);
+		expect(chore(pausing).reasons).toEqual(['Finishing what it has in hand before the pause.']);
+		expect(scan(held('paused')).reasons).toEqual([]);
+	});
+});
+
+describe('what the presses reach', () => {
+	it('pauses and cancels a row that is going, and neither one at rest', () => {
+		expect(row('scan')).toMatchObject({ going: true, paused: false, cancels: true });
+		expect(row('backup')).toMatchObject({ going: false, cancels: false });
+		const paused = scan({ ...held('paused'), left: { queued: 4, coming: 0, on_request: 0 } });
+		expect(paused).toMatchObject({ paused: true, cancels: true });
+		expect(scan(held('paused'))).toMatchObject({ paused: true, cancels: false });
+	});
+
+	it('counts under Run all every task that would start, and asks of the blocked why not', () => {
+		const { rows, tasks } = toRun(tableOf(queuePage(), TASKS, NOW));
+		expect(rows.map((one) => one.id)).toEqual(['duplicates', 'backup', 'music']);
+		expect(tasks).toEqual(['duplicates', 'backup', 'music', 'identify']);
+	});
+
+	it('reaches a run waiting for its hour or for changes, and none queued, paused or up to date', () => {
+		const ready = (standing: TaskRecord) => chore(standing).ready;
+		expect([later('settling'), later('schedule'), held('quiet_hours')].map(ready)).toEqual([
+			...[true, true, true]
+		]);
+		expect([held('paused'), held('benchmark'), record({ state: 'due' })].map(ready)).toEqual([
+			...[false, false, false]
+		]);
+		const upToDate = withPass('generate', record({ done: 5, total: 5 }));
+		expect(row('generate', upToDate).ready).toBe(false);
+		// A scan always has folders to look at.
+		expect(scan(record({ done: 5, total: 5 })).ready).toBe(true);
+	});
+
+	it('asks a task of two rows once', () => {
+		const idle = record({ left: { on_request: 5 }, total: 5 });
+		const page = queuePage({
+			families: {
+				generate: passOf('Generate', idle),
+				fingerprint: passOf('Fingerprint', idle, {
+					runs: [{ task: 'generate', parts: ['fingerprints'] }]
+				})
+			}
+		});
+		const { rows, tasks } = toRun(tableOf(page, [TASKS[1]], NOW));
+		expect(rows).toHaveLength(2);
+		expect(tasks).toEqual(['generate']);
+	});
+});

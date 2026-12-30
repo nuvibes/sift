@@ -819,7 +819,7 @@ def register_handlers(
     register_handler(
         STASH_SWEEP,
         lambda context: sweep(context, service=service, deps=deps),
-        name="Looking for files the stash-boxes know",
+        name="Look up new files on stash-boxes",
         # One at a time: a settle asks for the sweep as well as a press.
         alone=True,
     )

@@ -64,6 +64,7 @@ function task(id: string, over: Partial<TaskView> = {}): TaskView {
 		rows: [],
 		record: record(),
 		press: 'Run now',
+		types: [],
 		reads: [],
 		off: null,
 		...over
@@ -139,15 +140,17 @@ const QUIET = [
 	entry('tasks.keep_awake')
 ];
 
-it('draws quiet hours first, as one row saying the range', async () => {
-	await draw(tasks(task('scan')), [{ name: SECTION, settings: QUIET }]);
+it('draws the table it is handed, then quiet hours as one row saying the range', async () => {
+	const activity = svelte.createRawSnippet(() => ({
+		render: () => '<div data-probe="table">the table</div>'
+	}));
+	await draw(tasks(task('scan')), [{ name: SECTION, settings: QUIET }], { activity });
 
 	const quiet = host.querySelector<HTMLElement>('[id="tasks.quiet-hours"]');
-	const scan = host.querySelector('[id="tasks.scan.when"]');
+	const table = host.querySelector('[data-probe="table"]');
 	// The words every "During quiet hours" on a task row carries after it.
 	expect(quiet?.textContent).toContain('11 PM to 7 AM');
-	// Above every task: the range is what every "During quiet hours" below is read against.
-	expect(quiet!.compareDocumentPosition(scan!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	expect(quiet!.compareDocumentPosition(table!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
 	expect(quiet?.textContent).toContain('Quiet hours are on now');
 	expect(quiet?.textContent).toContain('The computer running Sift is being kept awake');
 	// The two times are the row's page, not rows on the pane.
@@ -172,127 +175,7 @@ it("opens the two times and the keep-awake switch on the row's page, for a link 
 	drilldown.close();
 });
 
-it('puts the three stages first and folds every other task under them', async () => {
-	await draw(
-		tasks(task('scan'), task('generate'), task('identify'), task('faces'), task('backup')),
-		[{ name: SECTION, settings: [] }]
-	);
-
-	const stages = host.querySelector('[id="tasks.stages"]')?.closest('section.group');
-	const fold = host.querySelector<HTMLDetailsElement>('details[id="tasks.others"]');
-	expect(stages, 'no Import tasks group').toBeTruthy();
-	for (const id of ['scan', 'generate', 'identify']) {
-		expect(stages?.querySelector(`[id="tasks.${id}.when"]`), id).toBeTruthy();
-	}
-	for (const id of ['faces', 'backup']) {
-		expect(fold?.querySelector(`[id="tasks.${id}.when"]`), id).not.toBeNull();
-	}
-	expect(fold?.open).toBe(false);
-	expect(fold?.querySelector('summary')?.textContent).toBe('When other tasks run');
-	/* A folder's own settings are on Folders: here only the last row of Import tasks says how many,
-	   with a link, and the group itself is not drawn. */
-	const pointer = stages?.querySelector('[id="tasks.folder-settings"]');
-	expect(pointer?.querySelector('a')?.getAttribute('href')).toBe(
-		'/settings/library#importing.folders'
-	);
-	expect(host.querySelector('[id="importing.folders"]')).toBeNull();
-	expect(stages!.compareDocumentPosition(fold!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-	// The one fold, not a disclosure drawn by hand.
-	expect(fold?.classList.contains('fold')).toBe(true);
-});
-
-it('draws Activity right under Other tasks, when the screen hands it in', async () => {
-	const activity = svelte.createRawSnippet(() => ({
-		render: () => '<div data-probe="queue">the queue</div>'
-	}));
-	await draw(
-		tasks(task('scan'), task('faces')),
-		[{ name: SECTION, settings: [entry('x.loose')] }],
-		{
-			activity
-		}
-	);
-
-	const heading = host.querySelector('[id="tasks.activity"]');
-	expect(heading?.textContent).toBe('Activity');
-	const fold = host.querySelector('details[id="tasks.others"]')!;
-	const queue = host.querySelector('[data-probe="queue"]')!;
-	const loose = host.querySelector('[id="x.loose"]')!;
-	const after = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & 4);
-	expect(after(fold, heading!)).toBe(true);
-	expect(after(heading!, queue)).toBe(true);
-	/* Other settings stays last, under the queue. */
-	expect(after(queue, loose)).toBe(true);
-});
-
-it('draws no Activity heading when nothing is handed in', async () => {
-	await draw(tasks(task('scan')), [{ name: SECTION, settings: [] }]);
-	expect(host.querySelector('[id="tasks.activity"]')).toBeNull();
-});
-
-it('gives every task its row, addressed by its own When key', async () => {
-	await draw(tasks(task('scan'), task('backup'), task('faces')), [{ name: SECTION, settings: [] }]);
-
-	for (const id of ['scan', 'backup', 'faces']) {
-		expect(host.querySelector(`[id="tasks.${id}.when"]`), id).not.toBeNull();
-	}
-});
-
-it("draws a task's own settings under its row, and nothing a task claims twice", async () => {
-	await draw(
-		tasks(
-			task('tidy', {
-				setting_keys: ['tidy.every_days', 'tidy.at'],
-				drawn_keys: ['tidy.every_days', 'tidy.at']
-			})
-		),
-		[
-			{
-				name: SECTION,
-				settings: [
-					entry('tidy.every_days', { value: 1, default: 1 }),
-					entry('tidy.at', { value: '03:00', default: '03:00' }),
-					entry('tasks.tidy.when', { value: 'work', default: 'press' })
-				]
-			}
-		]
-	);
-
-	expect(host.querySelectorAll('[id="tidy.every_days"]')).toHaveLength(1);
-	expect(host.querySelectorAll('[id="tidy.at"]')).toHaveLength(1);
-	// The When is the task's row, never also a plain setting row under "Other settings".
-	expect(host.querySelectorAll('[id="tasks.tidy.when"]')).toHaveLength(1);
-	expect(host.textContent).not.toContain('Other settings');
-});
-
-it('draws only the settings the server says mean something under the When', async () => {
-	/* During quiet hours the range's opening is the time, so the task's Time of day is not
-	   drawn; and a row the task claims but does not draw never falls through to Other settings. */
-	await draw(
-		tasks(
-			task('tidy', {
-				when: 'quiet',
-				setting_keys: ['tidy.every_days', 'tidy.at'],
-				drawn_keys: ['tidy.every_days']
-			})
-		),
-		[
-			{
-				name: SECTION,
-				settings: [
-					entry('tidy.every_days', { value: 7, default: 1 }),
-					entry('tidy.at', { value: '03:00', default: '03:00' })
-				]
-			}
-		]
-	);
-
-	expect(host.querySelector('[id="tidy.every_days"]')).not.toBeNull();
-	expect(host.querySelector('[id="tidy.at"]')).toBeNull();
-	expect(host.textContent).not.toContain('Other settings');
-});
-
-it("draws the backup task's row with a link to Backup and restore, and none of its settings", async () => {
+it('leaves the settings of a task another pane schedules to that pane', async () => {
 	await draw(
 		tasks(
 			task('backup', {
@@ -312,11 +195,6 @@ it("draws the backup task's row with a link to Backup and restore, and none of i
 		]
 	);
 
-	const row = host.querySelector('[id="tasks.backup.when"]');
-	expect(row).not.toBeNull();
-	const link = row?.querySelector('[data-fact="set-on"] a');
-	expect(link?.textContent?.trim()).toBe('Backup and restore');
-	expect(link?.getAttribute('href')).toBe('/settings/backup#tasks.backup.when');
 	expect(host.querySelector('[id="backup.every_days"]')).toBeNull();
 	expect(host.querySelector('[id="backup.at"]')).toBeNull();
 	// Claimed by the task all the same: neither falls through to "Other settings".
@@ -374,32 +252,6 @@ it('draws nothing under Other settings until the list of tasks has come back', a
 	// The backup task claims it once the list is here; until then it is nobody's to draw.
 	expect(host.querySelector('[id="backup.every_days"]')).toBeNull();
 	expect(host.textContent).not.toContain('Other settings');
-});
-
-it('opens Other tasks and rings the row for a link that arrives before the list does', async () => {
-	/* A cold load of /settings/schedule#tasks.faces.when: the settings answer first, the list
-	   after. */
-	const scrolled = vi.fn();
-	Element.prototype.scrollIntoView = scrolled;
-	let answer: (value: TasksView) => void = () => {};
-	mocks.get.mockReturnValue(new Promise<TasksView>((settle) => (answer = settle)));
-	mocks.fetchSettings.mockResolvedValue([
-		{ name: SECTION, settings: [...QUIET, entry('tasks.faces.when', { value: 'work' })] }
-	]);
-	const { default: ScheduledTasks } = await import('./ScheduledTasks.svelte');
-	const { revealSetting } = await import('$lib/settings-ui/settings-anchor.svelte');
-	drawn = svelte.mount(ScheduledTasks, { target: host }) as Record<string, unknown>;
-	const found = revealSetting('tasks.faces.when');
-	await vi.waitFor(() => expect(mocks.fetchSettings).toHaveBeenCalled());
-	await svelte.tick();
-
-	answer(tasks(task('scan'), task('faces')));
-	await expect(found).resolves.toBe(true);
-	const row = host.querySelector<HTMLElement>('[id="tasks.faces.when"]');
-	expect(row?.closest('details[id="tasks.others"]')).not.toBeNull();
-	expect(host.querySelector<HTMLDetailsElement>('details[id="tasks.others"]')?.open).toBe(true);
-	await vi.waitFor(() => expect(row?.dataset.siftFound).toBe(''));
-	expect(host.querySelectorAll('[id="tasks.faces.when"]')).toHaveLength(1);
 });
 
 it('says the start of quiet hours once, in the range, while they are not on', async () => {

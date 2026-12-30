@@ -68,6 +68,7 @@ register_schedule(
         when_default=WHEN_PRESS,
         set_in="stash-boxes",
         unit=PER_FILE,
+        switch=SCAN_KEY,
     )
 )
 

@@ -303,6 +303,10 @@ def _declare_switches(queue: JobQueue, hub: settings_hub.SettingsService) -> Non
         ),
         stash_boxes.STASH_SWEEP,
     )
+    # The feature's own switch, which Activity's row says apart from when it runs.
+    queue.switchboard.declare_shown(
+        partial(hub.get_app, stash_boxes.SCAN_KEY), stash_boxes.STASH_SCAN
+    )
 
 
 async def _extra_copies_on(hub: settings_hub.SettingsService) -> bool:

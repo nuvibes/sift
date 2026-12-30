@@ -8,12 +8,12 @@ import type { TaskRecord } from './standing';
 import { leftOf } from './left';
 
 type Schemas = components['schemas'];
-type Task = Pick<Schemas['TaskView'], 'id' | 'title' | 'rows' | 'record'>;
+type Task = Pick<Schemas['TaskView'], 'id' | 'title' | 'rows' | 'record' | 'off'>;
 
 /** One row of Activity a card stands for. */
 export interface RowOfTask {
 	key: string;
-	/** What the row is called there, or the part of it that is this task's. */
+	/** What the row is called there. */
 	title: string;
 	/** Whether it is a pass over the library, whose work is files. */
 	pass: boolean;
@@ -27,32 +27,41 @@ export function partsApart(parts: Schemas['PassView']['parts']): Schemas['PassVi
 }
 
 /* The part of a pass that is one task's: its own files, at the state of the pass they are of. */
-function partOf(pass: Schemas['PassView'], key: string, types: readonly string[]): RowOfTask {
+function partOf(
+	task: Task,
+	pass: Schemas['PassView'],
+	key: string,
+	types: readonly string[]
+): RowOfTask {
 	const { record } = pass;
 	const parts = pass.parts.filter((one) => types.includes(one.type));
-	// By the name it has there: its own line's under the pass, or the pass's where no line is drawn.
-	const apart = partsApart(pass.parts).filter((one) => types.includes(one.type));
-	const caption = apart.length === 1 ? apart[0].caption : pass.label;
-	const title = caption.charAt(0).toUpperCase() + caption.slice(1);
-	const on = parts.filter((one) => one.on !== false);
-	const row = { key, title, pass: true };
+	/* A part that starts only on a press is left out of the pass, and is still this task's, with files
+	   left: only a switch turns it off. */
+	const off = task.off !== null && task.off !== undefined;
+	const on = off ? parts.filter((one) => one.on !== false) : parts;
+	const row = { key, title: pass.label, pass: true };
 	if (parts.length > 0 && on.length === 0)
 		return { ...row, record: { ...record, state: 'off', done: 0, total: 0 } };
+	const pressed = on.length > 0 && on.every((one) => one.on === false);
 	const total = on.reduce((sum, one) => sum + one.total, 0);
 	// Not counted yet: the pass says that itself.
 	if (total === 0) return { ...row, record };
 	const done = on.reduce((sum, one) => sum + Math.min(one.done, one.total), 0);
 	const left = total - done;
 	const paused = on.every((one) => one.paused);
+	const rests = (left === 0 || pressed) && !paused;
 	return {
 		...row,
 		record: {
 			...record,
 			...(paused ? { state: 'held', held: PAUSED } : {}),
 			// The rest of the pass is another task's: with nothing of its own left it is at rest.
-			...(left === 0 && !paused ? { state: 'idle', failed: null } : {}),
-			...(left === 0 || paused ? { ends: null, with_the_read: null } : {}),
-			left: left === leftOf(record) ? record.left : { queued: 0, coming: 0, on_request: left },
+			...(rests ? { state: 'idle', failed: null } : {}),
+			...(rests || paused ? { ends: null, with_the_read: null } : {}),
+			left:
+				left === leftOf(record) && !pressed
+					? record.left
+					: { queued: 0, coming: 0, on_request: left },
 			done,
 			total,
 			would_take: null
@@ -71,7 +80,7 @@ export function standingOf(task: Task, page: JobsPage | null): RowOfTask[] {
 		if (pass)
 			return [
 				parts.length > 0
-					? partOf(pass, key, parts)
+					? partOf(task, pass, key, parts)
 					: { key, title: pass.label, pass: true, record: pass.record }
 			];
 		const chore = page?.housekeeping?.find((one) => one.job_type === key);

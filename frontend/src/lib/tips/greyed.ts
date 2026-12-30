@@ -16,6 +16,11 @@ export const GREYED = {
 	/* Nothing to act on yet. */
 	nothingSelected: 'Select at least one first.',
 	nothingTicked: 'Tick at least one first.',
+	taskAtRest: 'Nothing of this task is running or waiting.',
+	noTaskToRun: 'No task has work waiting for a press.',
+	allPaused: 'All tasks are paused already.',
+	nonePaused: 'No task is paused.',
+	noRuns: 'No tasks are running or waiting.',
 	allSelected: 'You already have everything selected.',
 	noName: 'Enter a name first.',
 	noNameOrAddress: 'Enter a name and an address first.',

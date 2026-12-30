@@ -274,7 +274,7 @@
 		     and its two rows are the task's own, changed here and nowhere else: its row on Tasks
 		     runs it and links here. The When's row says when the last one finished, once. -->
 		<SettingGroup>
-			<TaskWhen task={BACKUP_TASK} label={COPY.when} help="" press={false} />
+			<TaskWhen task={BACKUP_TASK} label={COPY.when} help="" />
 			{#each scheduleKeys as key (key)}
 				{@const entry = declarations.entry(key)}
 				{#if entry}

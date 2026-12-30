@@ -17,7 +17,8 @@ const task = (rows: { key: string; parts: string[] }[]) => ({
 	id: 't',
 	title: 'T',
 	rows,
-	record: null
+	record: null,
+	off: null
 });
 const prints = (
 	over: Parameters<typeof record>[0],
@@ -48,17 +49,25 @@ it("says of a shared pass only what is the task's own part of it", () => {
 	});
 });
 
-it("names a part as Activity's line for it, or as its row where the row draws no lines", () => {
-	const named = (parts: ReturnType<typeof part>[]) => standingOf(PRINT, prints({}, parts))[0].title;
-	expect(named([part('print', 40, 40), part('music', 5, 40)])).toBe('Files of print');
-	expect(named([part('print', 40, 40), part('music', 0, 0)])).toBe('Fingerprint');
+it('names a part by the row it has', () => {
+	expect(standingOf(PRINT, prints({}))[0].title).toBe('Fingerprint');
 });
 
-it('says Paused of a part that is, and Turned off of one that is', () => {
-	const parts = [part('print', 1, 40, { paused: true }), part('music', 0, 40, { on: false })];
+it('leaves a part that only a press starts at rest with its files left, and off only by a switch', () => {
+	const parts = [part('print', 1, 40), part('music', 0, 40, { on: false })];
+	const page = prints({ state: 'working', left: { queued: 39 }, ends: range(60, 120) }, parts);
+	expect(recordOf(MUSIC, page)).toMatchObject({
+		...{ state: 'idle', done: 0, total: 40, ends: null },
+		left: { queued: 0, coming: 0, on_request: 40 }
+	});
+	const switched = { ...MUSIC, off: { key: 'music.on', section: 'Music' } };
+	expect(recordOf(switched, page)).toMatchObject({ state: 'off', total: 0 });
+});
+
+it('says Paused of a part that is', () => {
+	const parts = [part('print', 1, 40, { paused: true }), part('music', 0, 40)];
 	const page = prints({ state: 'idle' }, parts);
 	expect(recordOf(PRINT, page)).toMatchObject({ state: 'held', held: { by: 'paused' } });
-	expect(recordOf(MUSIC, page)?.state).toBe('off');
 	const all = prints({ ...held('paused'), left: { queued: 1 } }, [
 		part('print', 40, 40, { paused: true })
 	]);

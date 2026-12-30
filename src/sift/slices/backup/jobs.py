@@ -151,4 +151,4 @@ def register_handlers(*, service: BackupService, queue: JobQueue, pace: Pace | N
     async def handle(context: JobContext) -> None:
         await run_backup(context, service=service, pace=pace)
 
-    register_handler(BACKUP_RUN, handle, name="Backing up")
+    register_handler(BACKUP_RUN, handle, name="Automatic backup")

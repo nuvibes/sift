@@ -7,6 +7,8 @@ import type { SettingEntry } from '$lib/settings-ui/settings';
 import { noServerAt, pressWithMouse } from '../../test-setup';
 
 noServerAt('/api/performance/models');
+// How the task stands is read with its When, and is no part of these tests.
+noServerAt('/api/jobs');
 
 const mocks = vi.hoisted(() => ({
 	show: vi.fn(),

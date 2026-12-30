@@ -17,8 +17,6 @@ export const COPY = {
 	/* While that benchmark waits or runs, in Performance's own words. */
 	measuring: PERFORMANCE.measure.busy,
 	edit: 'Edit',
-	/** An Edit button's accessible name: which stage it opens, so the two are not both "Edit". */
-	editStage: (stage: string) => `Edit ${stage}`,
 	scan: {
 		heading: 'Scan',
 		pageTitle: 'Scan settings',
@@ -29,22 +27,13 @@ export const COPY = {
 			{ text: '.' }
 		]
 	},
-	/** The head of a line of files a product gave up on: "24 files failed", the press that lists
-	 * them, each with why. */
-	leftOut: (n: number) => `${filesSaid(n)} failed`,
 	generate: {
 		heading: 'Generate',
-		pageTitle: 'Generate settings',
-		cannot: (what: string, _files: number) => `Sift couldn't generate ${what}.`
+		pageTitle: 'Generate settings'
 	},
 	identify: {
 		heading: 'Identify',
-		pageTitle: 'Identify settings',
-		/* Faces and watermarks are looked for; a file is described for Smart Search. */
-		cannot: (what: string, files: number) =>
-			what === 'Smart Search'
-				? `Sift couldn't describe ${files === 1 ? 'it' : 'them'} for Smart Search.`
-				: `Sift couldn't check for ${what}.`
+		pageTitle: 'Identify settings'
 	},
 	/* The page a failed count opens: each file, and why. */
 	leftOutPage: (what: string) => `Failed: ${what}`,
@@ -52,9 +41,7 @@ export const COPY = {
 	leftOutAll: (n: number) => `Show all ${counted(n)} in Browse`,
 	leftOutCannotLoad: "Couldn't load the files that failed.",
 	aFile: 'A file',
-	noReason: 'Failed with no reason recorded.',
-	tryAgain: 'Try again',
-	tryingAgain: 'Trying again\u2026'
+	noReason: 'Failed with no reason recorded.'
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

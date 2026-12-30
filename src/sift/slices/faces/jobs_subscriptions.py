@@ -49,7 +49,7 @@ def register_subscription_handlers(subscriptions: Subscriptions) -> None:
     register_handler(
         FACE_SUBSCRIPTIONS,
         lambda context: check_all(context, subscriptions=subscriptions),
-        name="Checking subscribed facial fingerprints files",
+        name="Check subscribed face fingerprints",
         family=Family.OTHER,
         alone=True,
     )

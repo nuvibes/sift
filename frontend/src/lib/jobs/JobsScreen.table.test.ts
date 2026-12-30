@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/* Tasks and Activity on the screen: the table's rows and their presses, a row's menu, and the four
+ * presses over the page, each through the route it is meant to go. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync, mount, tick, unmount } from 'svelte';
+
+import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import { wordsOf } from '$lib/components/common/toast-pieces';
+import { words } from '$lib/design/testing.svelte';
+import { imports } from '$lib/library/imports.svelte';
+import { toasts } from '$lib/shell/toasts.svelte';
+import type { Job, JobsPage } from './family';
+import JobsScreen from './JobsScreen.svelte';
+import { held, record } from './testing-records';
+import { CHORES, FAMILIES, queuePage, taskOf, TASKS, tasksOf } from './testing-tasks';
+import { taskList, type TasksView } from './tasks.svelte';
+
+let page: JobsPage;
+let tasks: TasksView;
+let refuse = false;
+let posted: { path: string; body: unknown }[] = [];
+let asked: string[] = [];
+let answers: Record<string, unknown> = {};
+let host: HTMLElement;
+let screen: Record<string, unknown> | null = null;
+
+const run = (id: string, over: Partial<Job> = {}): Job => ({
+	...{ id, state: 'queued', name: 'Find duplicate files', type: 'dedup_scan', attempts: 0 },
+	...{ max_attempts: 3, created_at: 1, updated_at: 1, error: null, note: null, parent_id: null },
+	...{ position: null, progress: 0, run_after: null, subject: null, subject_id: null },
+	...{ steps: null, names: null, ending: null, later: null, waits_for_password: false },
+	...{ reason: null },
+	...over
+});
+
+beforeEach(() => {
+	history.replaceState(null, '', '/settings/tasks');
+	[page, tasks] = [queuePage(), tasksOf(TASKS)];
+	[refuse, posted, asked, answers] = [false, [], [], {}];
+	Object.assign(imports, { page: null, tasks: null, problem: null, live: false });
+	imports.forgetRefusal();
+	taskList.view = null;
+	Element.prototype.scrollIntoView = () => {};
+	vi.spyOn(toasts, 'show').mockImplementation(() => 0 as never);
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async (address: URL, init?: RequestInit) => {
+			const url = new URL(address.toString(), 'http://sift.invalid');
+			const path = url.pathname.replace(/^\/api/, '');
+			const reply = (body: unknown, status = 200) =>
+				({ ok: status < 400, status, json: async () => body }) as Response;
+			if (init?.method && init.method !== 'GET') {
+				posted.push({ path, body: init.body ? JSON.parse(String(init.body)) : null });
+				return refuse ? reply({ detail: 'no' }, 500) : reply(answers[path] ?? {});
+			}
+			asked.push(`${path}${url.search}`);
+			if (path === '/jobs') return reply(answers[`state=${url.searchParams.get('state')}`] ?? page);
+			if (path === '/tasks') return reply(tasks);
+			return reply({}, 503);
+		})
+	);
+});
+
+afterEach(async () => {
+	if (screen) await unmount(screen, { outro: false });
+	screen = null;
+	phoneWidth.yes = false;
+	document.body.innerHTML = '';
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+});
+
+async function open(): Promise<void> {
+	host = document.body.appendChild(document.createElement('div'));
+	screen = mount(JobsScreen, { target: host });
+	await taskList.load();
+	await vi.waitFor(() => {
+		flushSync();
+		expect(line('Scan')).toBeTruthy();
+		expect(line('Scan')!.querySelector('.badge')).not.toBeNull();
+	});
+}
+
+const table = () => host.querySelector('[role="table"][aria-label="Tasks"]')!;
+const line = (title: string) => table()?.querySelector(`[data-task-row="${title}"]`);
+const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => wordsOf(message));
+const press = (label: string | RegExp, within: ParentNode = host): HTMLButtonElement => {
+	const found = [...within.querySelectorAll<HTMLButtonElement>('button')].find((one) => {
+		const name = one.getAttribute('aria-label') ?? words(one);
+		return typeof label === 'string' ? name === label : label.test(name);
+	});
+	expect(found, String(label)).toBeTruthy();
+	return found!;
+};
+/** What stands under an opened row, down to the next row of the table. */
+function opened(title: string): string {
+	let at = line(title)?.nextElementSibling;
+	let text = '';
+	while (at && !(at.matches('.task-row:not(.part)') || at.matches('.group'))) {
+		text += ` ${words(at)}`;
+		at = at.nextElementSibling;
+	}
+	return text;
+}
+const settle = async () => {
+	for (let turn = 0; turn < 10; turn += 1) await tick();
+	flushSync();
+};
+async function menu(title: string): Promise<(label: string) => HTMLElement | undefined> {
+	const door = press(`More for ${title}`);
+	door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('[role="menu"]')).not.toBeNull();
+	});
+	return (label) =>
+		[...document.querySelectorAll<HTMLElement>('[role="menu"] [role^="menuitem"]')].find((one) =>
+			words(one).startsWith(label)
+		);
+}
+async function confirm(label: string): Promise<void> {
+	await vi.waitFor(() => {
+		flushSync();
+		expect(document.querySelector('[role="alertdialog"] .confirm')).not.toBeNull();
+	});
+	press(label, document.querySelector('[role="alertdialog"]')!).click();
+	await settle();
+}
+
+describe('a row of the table', () => {
+	it('draws every task once, under the one set of headings', async () => {
+		await open();
+		const titles = [...table().querySelectorAll('.task-row:not(.part) .words')].map(words);
+		expect(titles).toEqual([
+			...['Scan', 'Generate', 'Fingerprint', 'Identify', 'Find duplicate files'],
+			...['Automatic backup', 'Generate music fingerprints', 'Name songs with AcoustID'],
+			'Downloads'
+		]);
+		expect([...table().querySelectorAll('[role="columnheader"]')].map(words)).toEqual([
+			...['Task', 'Status', 'Progress', 'Time left', 'Last run', 'When to run', 'Actions']
+		]);
+	});
+
+	it('keeps what a task does behind the mark after its name, held up by a tap', async () => {
+		await open();
+		expect(words(host)).not.toContain('What Scan does.');
+		press('About Scan').click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words(document.body)).toContain('What Scan does.');
+		});
+	});
+
+	it('opens to why, when it runs, its last run and its parts, and by itself where blocked', async () => {
+		await open();
+		expect(opened('Generate')).toBe('');
+		press('Show more: the details of Generate').click();
+		flushSync();
+		expect(opened('Generate')).toContain('When to run: As files are imported.');
+		expect(opened('Generate')).toContain('Last run: Never.');
+		expect(opened('Generate')).toContain('Files with a hover preview');
+		expect(opened('Identify')).toContain("The models aren't here.");
+		press('Show less: the details of Identify').click();
+		flushSync();
+		expect(opened('Identify')).toBe('');
+	});
+
+	it("says where a feature that is off is turned on, and where another pane holds a task's When", async () => {
+		await open();
+		press('Show more: the details of Name songs with AcoustID').click();
+		press('Show more: the details of Automatic backup').click();
+		flushSync();
+		expect(opened('Name songs with AcoustID')).toContain('Turn the feature on under Music');
+		expect(opened('Automatic backup')).toContain(
+			'You set when this task runs on Backup and restore'
+		);
+	});
+
+	it('pauses, resumes and cancels all of what it is', async () => {
+		answers = { '/jobs/cancel-work': { stopped: 2, task: null } };
+		await open();
+		press('Pause: Generate').click();
+		await vi.waitFor(() => expect(posted).toHaveLength(2));
+		expect(posted).toEqual([
+			{ path: '/jobs/pause', body: { family: 'generate' } },
+			{ path: '/jobs/pause', body: { type: 'fingerprint_file' } }
+		]);
+		posted = [];
+		press('Cancel: Scan').click();
+		await confirm('Cancel task');
+		await vi.waitFor(() => expect(said()).toContain('2 tasks were canceled'));
+		expect(posted).toEqual([{ path: '/jobs/cancel-work', body: { family: 'scan' } }]);
+	});
+
+	it('resumes a paused row, and says so when it could not', async () => {
+		page = queuePage({
+			families: { ...FAMILIES, scan: { ...FAMILIES.scan, record: held('paused') } }
+		});
+		await open();
+		refuse = true;
+		press('Resume: Scan').click();
+		await vi.waitFor(() => expect(said()).toContain("Couldn't resume Scan"));
+		expect(posted).toEqual([{ path: '/jobs/resume', body: { family: 'scan' } }]);
+	});
+
+	it('runs a task at rest, and offers no press to one that is off', async () => {
+		answers = { '/tasks/duplicates/run': { job_ids: ['j1'], starts_at: null } };
+		await open();
+		press('Run now: Find duplicate files').click();
+		await vi.waitFor(() => expect(said()[0]).toContain('Started. Follow the task in Activity'));
+		expect(posted).toEqual([{ path: '/tasks/duplicates/run', body: { at: 'now' } }]);
+		expect(line('Name songs with AcoustID')!.querySelector('.presses button')).toBeNull();
+	});
+
+	it('offers files that failed again, and opens the list of them', async () => {
+		const failed = record({ refused: { thumbnails: 12 }, done: 50, total: 50 });
+		page = queuePage({
+			families: { ...FAMILIES, generate: { ...FAMILIES.generate, record: failed } }
+		});
+		await open();
+		expect(opened('Generate')).toContain('12 files failed.');
+		press('See each one and why');
+		press('Try again: Generate').click();
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		expect(posted[0]).toEqual({
+			path: '/importing/build/retry',
+			body: { products: ['thumbnails'] }
+		});
+		// The products' names are read for the list, and again after the press.
+		await vi.waitFor(() =>
+			expect(asked.filter((one) => one === '/importing/build').length).toBeGreaterThan(1)
+		);
+	});
+
+	it('leads from a failed run to the failed runs of the queue', async () => {
+		const failed = record({ failed: { runs: 1, why: 'The disk is full', retry_helps: true } });
+		page = queuePage({ housekeeping: [{ ...CHORES[0], record: failed }, ...CHORES.slice(1)] });
+		await open();
+		expect(opened('Find duplicate files')).toContain('The disk is full.');
+		press('Show the failed runs').click();
+		await vi.waitFor(() => expect(asked.some((one) => one.includes('state=failed'))).toBe(true));
+	});
+
+	it('puts every press behind the dots on a phone', async () => {
+		phoneWidth.yes = true;
+		await open();
+		expect(line('Scan')!.querySelector('.presses')).toBeNull();
+		const item = await menu('Scan');
+		expect(['Run now', 'Pause', 'Cancel', 'When to run'].map((one) => Boolean(item(one)))).toEqual([
+			...[true, true, true, true]
+		]);
+		item('Pause')!.click();
+		await vi.waitFor(() =>
+			expect(posted[0]).toEqual({ path: '/jobs/pause', body: { family: 'scan' } })
+		);
+	});
+});
+
+describe("a row's menu", () => {
+	it('greys what a task at rest has nothing for, and leads to the pane that holds a schedule', async () => {
+		await open();
+		const item = await menu('Automatic backup');
+		expect(item('Pause')?.getAttribute('aria-disabled')).toBe('true');
+		expect(item('Cancel')?.getAttribute('aria-disabled')).toBe('true');
+		expect(item('When to run')?.closest('a')?.getAttribute('href')).toContain('backup');
+	});
+
+	it('runs a task during quiet hours, and works out what it would do', async () => {
+		tasks = tasksOf([...TASKS.slice(0, 8), taskOf('sort', 'Sort files', { dry: true })]);
+		answers = { '/tasks/sort/run': { job_ids: ['j'], starts_at: null, dry: true } };
+		await open();
+		(await menu('Sort files'))('Dry run')!.click();
+		await vi.waitFor(() => expect(said()[0]).toContain('Dry run started.'));
+		expect(posted[0].body).toEqual({ at: 'now', dry: true });
+		await settle();
+		(await menu('Sort files'))('Run during quiet hours')!.click();
+		await vi.waitFor(() => expect(posted).toHaveLength(2));
+		expect(posted[1].body).toEqual({ at: 'quiet' });
+	});
+});
+
+describe("the lists behind a row's menu", () => {
+	const PARTS = [
+		{ key: 'thumbnails', label: 'Thumbnails', path: '' },
+		{ key: 'previews', label: 'Hover previews', path: '' }
+	];
+	const FOLDERS = [{ key: 'root-a', label: 'Holidays', path: 'D:/Holidays' }];
+
+	/** A row of an open menu, however deep, by how its words begin. */
+	const item = (label: string) =>
+		[...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((one) =>
+			words(one).startsWith(label)
+		);
+	async function into(title: string, door: string, first: string): Promise<void> {
+		await menu(title);
+		// A phone opens a row's list on a tap, as its own sheet.
+		item(door)!.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(item(first)).toBeTruthy();
+		});
+	}
+
+	beforeEach(() => {
+		phoneWidth.yes = true;
+		const generate = { ...TASKS[1], parts: PARTS, locations: true, dry: true };
+		tasks = tasksOf([TASKS[0], generate], { folders: FOLDERS });
+	});
+
+	it('run the ticked parts and folders alone, or work out what they would do', async () => {
+		answers = { '/tasks/generate/run': { job_ids: ['j'], starts_at: null, named: 'Thumbnails' } };
+		await open();
+		await into('Generate', 'Parts to run', "Run what's ticked now");
+		expect(item("Run what's ticked now")?.getAttribute('aria-disabled')).toBe('true');
+		item('Thumbnails')!.click();
+		item('Holidays')!.click();
+		await settle();
+		item("Run what's ticked now")!.click();
+		await vi.waitFor(() => expect(posted).toHaveLength(1));
+		expect(posted[0].body).toEqual({ at: 'now', parts: ['thumbnails'], locations: ['root-a'] });
+	});
+
+	it('narrow by what is typed, and keep the letters from the menu', async () => {
+		await open();
+		await into('Generate', 'Parts to run', 'Thumbnails');
+		const box = document.querySelector<HTMLInputElement>('.narrowing input')!;
+		box.value = 'hover';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		expect([Boolean(item('Thumbnails')), Boolean(item('Hover previews'))]).toEqual([false, true]);
+		box.value = 'nothing like it';
+		box.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		expect(words(document.body)).toContain('Nothing matches.');
+		const heard: string[] = [];
+		const hear = (event: KeyboardEvent) => heard.push(event.key);
+		window.addEventListener('keydown', hear);
+		for (const key of ['p', 'ArrowDown'])
+			box.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+		window.removeEventListener('keydown', hear);
+		expect(heard).toEqual(['ArrowDown']);
+	});
+
+	it('change when a task runs, and put it back with why where it was refused', async () => {
+		await open();
+		await into('Scan', 'When to run', 'During quiet hours');
+		expect(words(item('During quiet hours')!)).toContain('11 PM to 7 AM');
+		expect(item('As files are imported')?.getAttribute('aria-checked')).toBe('true');
+		item('During quiet hours')!.click();
+		await vi.waitFor(() =>
+			expect(posted).toEqual([
+				{ path: '/settings', body: { values: { 'tasks.scan.when': 'quiet' } } }
+			])
+		);
+		await settle();
+		refuse = true;
+		await into('Scan', 'When to run', 'Only on a press');
+		item('Only on a press')!.click();
+		await vi.waitFor(() => expect(said().length).toBeGreaterThan(0));
+	});
+
+	it("open a stage's settings on their own page", async () => {
+		await open();
+		const { drilldown } = await import('$lib/settings-ui/drilldown.svelte');
+		(await menu('Scan'))('Settings')!.click();
+		await vi.waitFor(() => expect(drilldown.title).toBe('Scan settings'));
+		drilldown.close();
+	});
+});
+
+describe('the four presses over the page', () => {
+	const many = () => [...host.querySelectorAll('.four button')].map((one) => words(one));
+
+	it('say what they reach: tasks for Run all, runs for the others', async () => {
+		page = queuePage({ runs: { unfinished: 5, paused: 2 }, counts: { queued: 1494 } });
+		await open();
+		expect(many()).toEqual(['Run all 3', 'Pause all 5', 'Resume all 2', 'Cancel all 5']);
+	});
+
+	it('are greyed where there is nothing for them, and a pause of an idle queue is not', async () => {
+		page = queuePage({ housekeeping: [], families: {} });
+		tasks = tasksOf([TASKS[1]]);
+		host = document.body.appendChild(document.createElement('div'));
+		screen = mount(JobsScreen, { target: host });
+		await vi.waitFor(() => {
+			flushSync();
+			expect(words(host.querySelector('.glance'))).toBe('No tasks are running or waiting.');
+		});
+		expect(press(/^Pause all/).disabled).toBe(false);
+		expect(press(/^Run all/).disabled).toBe(true);
+		expect(press(/^Resume all/).disabled).toBe(true);
+		expect(press(/^Cancel all/).disabled).toBe(true);
+	});
+
+	it('pause the whole queue, and resume whatever was paused', async () => {
+		await open();
+		page = queuePage({ paused: true, runs: { unfinished: 5, paused: 5 } });
+		press(/^Pause all/).click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(many().slice(1, 3)).toEqual(['Pause all 0', 'Resume all 5']);
+		});
+		expect(words(host)).toContain('All tasks are paused: none starts until you resume them.');
+		press(/^Resume all/).click();
+		await vi.waitFor(() => expect(posted).toHaveLength(2));
+		expect(posted).toEqual([
+			{ path: '/jobs/pause', body: {} },
+			{ path: '/jobs/resume-all', body: null }
+		]);
+	});
+
+	it('run every task with work, and say what started and why the rest did not', async () => {
+		const ran = (task: string, title: string, outcome: string, why: string | null = null) => ({
+			...{ task, title, outcome, said: why }
+		});
+		answers = {
+			'/tasks/run-all': {
+				benchmark_first: true,
+				tasks: [
+					ran('duplicates', 'Find duplicate files', 'started'),
+					ran('backup', 'Automatic backup', 'started'),
+					ran('music', 'Generate music fingerprints', 'up_to_date'),
+					ran('identify', 'Identify', 'refused', "The models aren't here.")
+				]
+			}
+		};
+		await open();
+		press(/^Run all/).click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(host.querySelector('.ran')).not.toBeNull();
+		});
+		expect(posted[0].body).toEqual({ tasks: ['duplicates', 'backup', 'music', 'identify'] });
+		const box = words(host.querySelector('.ran'));
+		expect(box).toContain("Started 2 tasks. 1 had nothing to do. 2 couldn't start.");
+		expect(box).toContain('The benchmark runs first, once, and takes up to 10 minutes.');
+		expect(box).toMatch(/Identify\s+The models aren't here\./);
+		expect(box).toMatch(
+			/Name songs with AcoustID\s+Turned off\. Turn the feature on under\s+Music/
+		);
+		press('Close').click();
+		flushSync();
+		expect(host.querySelector('.ran')).toBeNull();
+	});
+
+	it('ask before canceling every run, over a list of them and the sum', async () => {
+		const steps = { count: 1000, by_state: { queued: 1000 }, at_least: true, cap: 1000 };
+		const whole = { ...steps, state: 'queued' as const, subject: null, subject_id: null };
+		const big = run('a', { subject: 'made-a', steps: { ...whole, failure: null } });
+		page = queuePage({
+			...{ runs: { unfinished: 7, paused: 0 }, counts: { queued: 2005, done: 9 } },
+			tallies: { queued: 7, all: 7 }
+		});
+		answers = {
+			'state=queued': {
+				...page,
+				jobs: [big, ...['b', 'c', 'd', 'e', 'f', 'g'].map((id) => run(id))]
+			},
+			'/jobs/cancel-all': { stopped: 2005, task: null }
+		};
+		await open();
+		press(/^Cancel all/).click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('.to-cancel li.sum')).not.toBeNull();
+		});
+		const dialog = document.querySelector('[role="alertdialog"]')!;
+		expect(words(dialog)).toContain('Cancel all 7 runs?');
+		const lines = [...dialog.querySelectorAll('.to-cancel li')].map(words);
+		expect(lines).toHaveLength(6);
+		expect(lines[0]).toMatch(/^made-a\s*1,000\+ steps$/);
+		expect(lines[5]).toMatch(/^7 runs\s*2,005 steps$/);
+		press(/Show 2 more/, dialog);
+		expect(posted).toEqual([]);
+		await confirm('Cancel all runs');
+		await vi.waitFor(() => expect(said()).toContain('2,005 tasks were canceled'));
+	});
+
+	it('say so when they could not', async () => {
+		page = queuePage({ runs: { unfinished: 1, paused: 1 } });
+		await open();
+		refuse = true;
+		press(/^Run all/).click();
+		await vi.waitFor(() => expect(said()).toContain("Couldn't start the tasks"));
+		await settle();
+		press(/^Resume all/).click();
+		await vi.waitFor(() => expect(said()).toContain("Couldn't resume the tasks"));
+		await settle();
+		press(/^Pause all/).click();
+		await vi.waitFor(() => expect(said()).toContain("Couldn't pause the tasks"));
+	});
+});
+
+describe('a run of the queue', () => {
+	it('is paused with the task it is all of, and a run that shares its kind is only canceled', async () => {
+		page = queuePage({
+			jobs: [run('j1'), run('j2', { type: 'scan', name: 'Scan', subject: 'made-a' })],
+			...{ total: 2, tallies: { queued: 2, all: 2 }, runs: { unfinished: 2, paused: 0 } }
+		});
+		await open();
+		const queue = host.querySelector('[role="table"][aria-label="Task Queue"]')!;
+		press('Cancel: made-a', queue);
+		expect(queue.querySelector('[aria-label="Pause: made-a"]')).toBeNull();
+		press('Pause: Find duplicate files', queue).click();
+		await vi.waitFor(() =>
+			expect(posted).toEqual([{ path: '/jobs/pause', body: { type: 'dedup_scan' } }])
+		);
+	});
+});

@@ -287,3 +287,27 @@ def test_the_page_counts_the_runs_a_press_over_everything_reaches(client: TestCl
     assert runs()["paused"] == 2
     assert client.post("/api/jobs/resume-all").json() == {"paused": False, "types": []}
     assert runs()["paused"] == 0
+
+
+def test_one_task_resumed_while_every_task_is_paused_goes_on_alone(client: TestClient) -> None:
+    """Resume on a row is no press that does nothing: that task starts and the others stay held."""
+    from sift.kernel import wiring
+
+    seed(client, "01HX00000000000000000000F1", state="queued", job_type="dedup_scan")
+    seed(client, "01HX00000000000000000000F2", state="queued", job_type="suggestion_scan")
+    sign_in(client, "admin")
+    client.post("/api/jobs/pause", json={})
+
+    held = client.post("/api/jobs/resume", json={"type": "dedup_scan"}).json()
+    assert held["paused"] is False
+    assert "dedup_scan" not in held["types"] and "suggestion_scan" in held["types"]
+    pool = wiring.part_of_app(client.app, wiring.POOL)  # type: ignore[arg-type]
+    pause = pool.holding.pause
+    assert not pause.holds("dedup_scan")
+    assert pause.holds("suggestion_scan") and pause.holds("generate_file", ["thumbnails"])
+    assert not pause.holds("swap_session"), "what a person is watching goes on, as under the whole"
+    page = client.get("/api/jobs", params={"fold": "true"}).json()
+    assert page["runs"]["paused"] == page["runs"]["unfinished"] - 1
+
+    client.post("/api/jobs/resume-all")
+    assert client.get("/api/jobs", params={"fold": "true"}).json()["runs"]["paused"] == 0

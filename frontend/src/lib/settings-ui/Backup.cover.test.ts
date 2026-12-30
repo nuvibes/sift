@@ -111,6 +111,7 @@ const TASK: TaskView = {
 	rows: [],
 	record: record(),
 	press: 'Run now',
+	types: [],
 	reads: [],
 	off: null
 };

@@ -2,8 +2,14 @@ import type { components } from '$lib/api/schema';
 import type { BadgeState } from '$lib/components/common/Badge.svelte';
 import type { HistoryPiece } from '$lib/components/common/history';
 import { pieceOf, type ToastPiece } from '$lib/components/common/toast-pieces';
+import { counted } from '$lib/entity/entity-counts';
+import { toasts } from '$lib/shell/toasts.svelte';
 import { stepsLeft, subjectPiece, type Job } from './family';
+import { COPY } from './JobsScreen.search';
 import { startsIn } from './labels';
+import { LABELS } from '$lib/components/common/Badge.svelte';
+import { LATER_CHIP, type Chip } from './standing';
+import type { Count } from './task-table';
 
 /* The words on a row of the queue. */
 
@@ -30,10 +36,10 @@ export function whyOf(job: Job): string | null {
 	return job.reason ?? job.error ?? null;
 }
 
-/** Whether a row says its note: while it runs, and once it is done or canceled, where it is what
- * the task did. The server drops a running task's note as it is canceled. */
+/** Whether a row says its note: while it runs or is paused, and once it is done or canceled, where
+ * it is what the task did. The server drops a running task's note as it is canceled. */
 function saysItsNote(job: Job): boolean {
-	return job.state === 'running' || job.state === 'done' || job.state === 'canceled';
+	return ['running', 'paused', 'done', 'canceled'].includes(job.state);
 }
 
 /** The second line: what is being done, a running or ended job's note, and on a folded row what is
@@ -90,23 +96,56 @@ const ENDED: Record<components['schemas']['Ending'], { state: BadgeState; label:
 	no_longer_applies: { state: 'skipped', label: 'No longer needed' }
 };
 
-/* A queued run with a moment of its own is waiting for that, and not in the line. */
-const LATER: Record<components['schemas']['LaterFor'], string> = {
-	schedule: 'Scheduled',
-	quiet_hours: 'Scheduled',
-	settling: 'Waiting for changes',
-	put_off: 'Put off'
-};
-
-/** When a waiting row starts, where that is an hour that stays, or else what it waits for. */
+/** When a waiting row starts, where that is an hour that stays; else what it waits for is a
+ * sentence of its own (`waitsFor`). */
 export function startsSaid(later: components['schemas']['Later'], now: number): string | null {
-	const stays = later.why === 'schedule' || later.why === 'quiet_hours';
-	return stays ? startsIn(later.at, now) : later.said.replace(/\.$/, '');
+	if (later.why !== 'schedule' && later.why !== 'quiet_hours') return null;
+	const said = startsIn(later.at, now)?.replace(/^starts /, '');
+	return said ? said.charAt(0).toUpperCase() + said.slice(1) : null;
+}
+
+/** What a waiting row waits for, where it is no hour. */
+export function waitsFor(job: Job): string | null {
+	return job.later && startsSaid(job.later, 0) === null ? job.later.said : null;
+}
+
+/** How far a run is: of the steps it started, or of its own one. */
+export function countOf(job: Job, state: Job['state']): Count | null {
+	const { steps } = job;
+	if (steps && steps.count > 0) {
+		const left = stepsLeft(steps);
+		if (steps.at_least)
+			return { said: COPY.all.steps(steps.count, true), share: left ? null : 100 };
+		const done = steps.count - left;
+		if (left === 0) return { said: COPY.all.steps(steps.count) };
+		return {
+			said: `${counted(done)} of ${COPY.all.steps(steps.count)}`,
+			share: (done / steps.count) * 100
+		};
+	}
+	if (state !== 'running') return null;
+	const share = Math.round(job.progress * 100);
+	return share > 0 ? { said: `${share}%`, share } : { said: '', share: null };
+}
+
+/** What a cancel took. None is a real answer: the runs can finish while the question is open. */
+export function sayCanceled(count: number, task: Parameters<typeof oneTask>[0]): void {
+	if (count === 0) {
+		toasts.show('There were no tasks left to cancel');
+		return;
+	}
+	toasts.show(
+		count === 1 ? [...oneTask(task), ' was canceled'] : `${counted(count)} tasks were canceled`,
+		{ tone: 'success' }
+	);
 }
 
 /** The chip a row wears: its state, how a finished run ended, or what a queued one waits for. */
-export function chipOf(job: Job, state: Job['state']): { state: BadgeState; label?: string } {
-	if (state === 'done' && job.ending) return ENDED[job.ending];
-	if (state === 'queued' && job.later) return { state, label: LATER[job.later.why] };
-	return { state };
+export function chipOf(job: Job, state: Job['state']): Chip {
+	if (state === 'done' && job.ending) {
+		const { state: mark, label } = ENDED[job.ending];
+		return { state: mark, word: label };
+	}
+	const word = state === 'queued' && job.later ? LATER_CHIP[job.later.why] : LABELS[state];
+	return { state, word };
 }

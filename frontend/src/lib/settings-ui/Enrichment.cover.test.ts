@@ -4,7 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 import type { SettingEntry } from '$lib/settings-ui/settings';
-import { pressWithMouse } from '../../test-setup';
+import { noServerAt, pressWithMouse } from '../../test-setup';
+
+// How the task stands is read with its When, and is no part of these tests.
+noServerAt('/api/jobs');
 
 const mocks = vi.hoisted(() => ({ fetchSettings: vi.fn(), saveSettings: vi.fn() }));
 

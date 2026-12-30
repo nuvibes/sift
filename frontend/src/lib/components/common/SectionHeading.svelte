@@ -45,6 +45,8 @@
 		leading?: Snippet;
 		/** The heading over a strip or a block inside a page, rather than over a group. See above. */
 		band?: boolean;
+		/** False where the block it heads draws its own line over it (a table's group). */
+		ruled?: boolean;
 		/** Where the heading's words lead, making them a link. See above. */
 		href?: string;
 		/** Run on a press of that link, before it is followed. */
@@ -53,7 +55,18 @@
 		tip?: string;
 	}
 
-	let { children, id, level, actions, leading, band = false, href, onclick, tip }: Props = $props();
+	let {
+		children,
+		id,
+		level,
+		actions,
+		leading,
+		band = false,
+		ruled = true,
+		href,
+		onclick,
+		tip
+	}: Props = $props();
 	const outline = $derived(level ?? (band ? 3 : 2));
 
 	/* The heading's words as drawn, for the settings path its copy button puts on the clipboard. */
@@ -76,7 +89,7 @@
 {/snippet}
 
 <div class="section-heading" class:band>
-	{#if !band}<Separator class="section-rule" />{/if}
+	{#if !band && ruled}<Separator class="section-rule" />{/if}
 	<!-- `heading-line`, so a caller's own `.line` is not found first. -->
 	<div class="heading-line path-host">
 		<!-- Inside Settings only: elsewhere there is no settings path and it draws nothing. -->

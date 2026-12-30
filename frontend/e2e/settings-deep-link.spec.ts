@@ -130,9 +130,9 @@ test('a row on a SUB-PAGE opens the sub-page and rings it', async ({ page }) => 
 	await rung(page, 'enrich.person.name');
 });
 
-test("a task's When, chosen in the menu beside Run now, opens that menu", async ({ page }) => {
-	/* The row is rung and its answers are behind the chevron: the ring opens the menu, with the
-	   answer in force under the focus, so nobody is left wondering where to press. */
+test("a task's When, chosen in its row's menu, opens that menu", async ({ page }) => {
+	/* The row is rung and its When is behind the dots: the ring opens the menu, so nobody is left
+	   wondering where to press. */
 	await page.goto('/settings/schedule#tasks.duplicates.when');
 
 	await rung(page, 'tasks.duplicates.when');
@@ -141,7 +141,8 @@ test("a task's When, chosen in the menu beside Run now, opens that menu", async 
 	);
 	await expect(door).toHaveAttribute('aria-expanded', 'true');
 	await expect(page.getByRole('menu')).toBeVisible();
-	await expect(page.getByRole('menuitemcheckbox', { checked: true }).first()).toBeVisible();
+	await page.getByRole('menuitem', { name: 'When to run' }).click();
+	await expect(page.getByRole('menuitemradio', { checked: true })).toBeVisible();
 });
 
 test('a task row named on the old Activity address opens the Tasks tab and rings it', async ({

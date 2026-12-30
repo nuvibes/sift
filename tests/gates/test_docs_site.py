@@ -151,6 +151,19 @@ def test_the_vocabulary_offers_the_docs_the_screens_word() -> None:
     assert loose[r"\bMeasuring\ this\ device\b"] == "Benchmarking this device"
 
 
+def test_a_name_that_ends_on_a_wrong_word_is_allowed_whole_and_nowhere_else() -> None:
+    loose, _ = docs_vale_rules.swaps(
+        {
+            "wrong_words": [{"word": "face packs", "instead": "facial fingerprints"}],
+            "allowed_sentences": {"phrases": ["Check face packs"]},
+            "banned_everywhere": {"entries": []},
+        }
+    )
+    (pattern,) = loose
+    assert re.search(pattern, "Check face packs") is None
+    assert re.search(pattern, "Share your face packs")
+
+
 def test_the_client_declarations_are_read() -> None:
     panes = {pane.id: pane for pane in docs_client.panes()}
     assert len(panes) > 20 and panes["sites"].label == "Sites and Tunnels"

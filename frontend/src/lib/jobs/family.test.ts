@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { checkColumns } from '$lib/components/common/DataRows.svelte';
 import {
-	ACTIVITY_ACTIONS,
-	ACTIVITY_COLUMNS,
 	nowState,
 	passTime,
 	pile,
@@ -16,8 +12,6 @@ import {
 	type Steps
 } from './family';
 import { noEnd, passOf, range, record } from './testing-records';
-
-const appCss = readFileSync('src/app.css', 'utf8');
 
 /* ONE ROW PER FAMILY: what a folded row says about the work under it. */
 
@@ -125,59 +119,6 @@ describe('what a cancel on a folded row calls off', () => {
 	it('counts the steps still to finish, and not the finished ones', () => {
 		expect(stepsLeft(steps({ by_state: { done: 5, running: 1, queued: 2, blocked: 1 } }))).toBe(4);
 		expect(stepsLeft(null)).toBe(0);
-	});
-});
-
-describe("the Now tab's columns", () => {
-	/* One declaration, read by both lists: a track sized by its content would stand the two
-	   lists' columns at different x. */
-	it('are sized by the column, never by what is in them', () => {
-		expect(() => checkColumns(ACTIVITY_COLUMNS, ACTIVITY_ACTIONS)).not.toThrow();
-		for (const column of ACTIVITY_COLUMNS) {
-			expect(column.width, column.id).not.toMatch(/auto|content/);
-		}
-	});
-
-	it('read Task, Progress, Time left, Status, the count beside its bar under Progress', () => {
-		expect(ACTIVITY_COLUMNS.map((one) => one.id)).toEqual([
-			'name',
-			'bar',
-			'count',
-			'left',
-			'status'
-		]);
-		expect(ACTIVITY_COLUMNS.map((one) => one.label ?? '')).toEqual([
-			'Task',
-			'Progress',
-			'',
-			'Time left',
-			'Status'
-		]);
-		// Every column starts where its heading starts: a count ending at a far edge would stand
-		// apart from its bar.
-		expect(ACTIVITY_COLUMNS.filter((column) => column.align === 'end')).toEqual([]);
-	});
-
-	it('give Time left a range on two lines and the status its longest words, less in a narrow list', () => {
-		const floor = (id: string) => {
-			const width = ACTIVITY_COLUMNS.find((one) => one.id === id)!.width;
-			const [, rem, share] = /^minmax\(min\(([\d.]+)rem, (\d+)%\)/.exec(width)!;
-			return { px: Number(rem) * 16, share: Number(share) };
-		};
-		// Measured in the page's faces: a range is at most 298px, a state with its mark 324px.
-		expect(floor('left').px).toBeGreaterThanOrEqual(298 / 2 + 16);
-		expect(floor('status').px).toBeGreaterThanOrEqual(324);
-		// On the whole sheet, whose list is 306px narrower than the sheet, each has its whole line.
-		const sheet = /--settings-sheet-width: (\d+)rem;/.exec(appCss)![1];
-		const share = (id: string) =>
-			Number(/([\d.]+)fr/.exec(ACTIVITY_COLUMNS.find((one) => one.id === id)!.width)![1]);
-		const all = ACTIVITY_COLUMNS.reduce((sum, one) => sum + share(one.id), 0);
-		// Less the row's inset, its five gaps and the actions' track.
-		const room = Number(sheet) * 16 - 306 - 20 - 5 * 16 - parseFloat(ACTIVITY_ACTIONS) * 16;
-		expect((room * share('left')) / all).toBeGreaterThanOrEqual(298);
-		expect((room * share('status')) / all).toBeGreaterThanOrEqual(324);
-		// The floors never take the whole of a narrow list, or the name is left nothing.
-		expect(floor('left').share + floor('status').share).toBeLessThan(60);
 	});
 });
 

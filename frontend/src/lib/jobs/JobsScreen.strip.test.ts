@@ -113,12 +113,12 @@ async function open() {
 	document.body.append(host);
 	screen = mount(JobsScreen, { target: host });
 	await vi.waitFor(() =>
-		expect(host.querySelector('.filters [role="tablist"]')?.textContent).toContain('9')
+		expect(host.querySelector('.queue [role="tablist"]')?.textContent).toContain('9')
 	);
 	flushSync();
 	/* The state row, which filters the queue, under the screen's own tabs, which are a row of
 	   the same kind and are not what these tests are about. */
-	const tabs = () => [...host.querySelectorAll('.filters [role="tab"]')] as HTMLButtonElement[];
+	const tabs = () => [...host.querySelectorAll('.queue [role="tab"]')] as HTMLButtonElement[];
 	return {
 		tabs,
 		tabFor: (label: string) => tabs().find((one) => one.textContent?.includes(label))!,
@@ -201,12 +201,15 @@ describe('a task waiting for its time', () => {
 		const waiting = { ...queued, run_after: at, later } as Job;
 		vi.stubGlobal(
 			'fetch',
-			vi.fn(async () => ({ ok: true, status: 200, json: async () => page([waiting]) }) as Response)
+			vi.fn(async (url: URL) => {
+				const ok = url.toString().includes('/api/jobs');
+				return { ok, status: ok ? 200 : 503, json: async () => page([waiting]) } as Response;
+			})
 		);
 		await open();
 
-		const line = host.querySelector<HTMLElement>('.scheduled');
-		expect(line?.textContent?.trim()).toBe('starts in 20 hours');
+		const line = host.querySelector<HTMLElement>('.queue .left .wrap span');
+		expect(line?.textContent?.trim()).toBe('In 20 hours');
 
 		line?.closest('.wrap')?.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
 		await vi.waitFor(() => {
@@ -259,7 +262,11 @@ describe("a running or done row's note", () => {
 		failed.note = 'Not a doing';
 		try {
 			await open();
-			const doing = [...host.querySelectorAll('.doing')].map((one) => one.textContent).join(' | ');
+			host
+				.querySelectorAll<HTMLElement>('.task-row [aria-expanded="false"]')
+				.forEach((one) => one.click());
+			flushSync();
+			const doing = [...host.querySelectorAll('.opened')].map((one) => one.textContent).join(' | ');
 
 			expect(doing).toContain('Swap with device ABCD-EFGH');
 			expect(doing).toContain(unread);
@@ -299,12 +306,12 @@ describe('the steps behind the tabs, under the strip', () => {
 	it('says how many steps the tasks still to finish hold', async () => {
 		await open();
 		// In progress and Blocked, three and two tasks, are thirty and twenty rows; Failed is done.
-		expect(host.querySelector('.folding')?.textContent).toContain(
+		expect(host.querySelector('.glance')?.textContent).toContain(
 			'5 runs still to finish, 50 with their steps.'
 		);
 	});
 
-	it('is not said where the tasks fold nothing', async () => {
+	it('are not said where the tasks fold nothing', async () => {
 		const flat = { ...EVERYTHING, counts: { running: 3, blocked: 2, failed: 40 } };
 		vi.stubGlobal(
 			'fetch',
@@ -316,7 +323,7 @@ describe('the steps behind the tabs, under the strip', () => {
 		);
 		await open();
 		// The failed count is still said there: only the steps sentence goes.
-		expect(host.querySelector('.folding')?.textContent).not.toContain('still to finish');
-		expect(host.querySelector('.folding')?.textContent).toContain('4 runs failed.');
+		expect(host.querySelector('.glance')?.textContent).toContain('5 runs still to finish.');
+		expect(host.querySelector('.glance')?.textContent).toContain('4 runs failed.');
 	});
 });

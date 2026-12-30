@@ -9,19 +9,11 @@ vi.mock('$lib/player/asset-view', async (real) => ({
 	openAssetInstead: mocks.openAsset
 }));
 
-import { COLUMNS, type Declared } from '$lib/components/common/DataRows.svelte';
 import { words } from '$lib/design/testing.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { Job, StepsPage } from './family';
 import JobRow from './JobRow.svelte';
 import type { Queue } from './queue.svelte';
-
-const DECLARED: Declared = {
-	columns: ['name', 'bar', 'count', 'left', 'status'].map((id) => ({ id, width: '1fr' })),
-	actions: '4rem',
-	folds: true
-};
-const ON_A_PHONE: Declared = { ...DECLARED, columns: [{ id: 'card', width: '1fr' }] };
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;
@@ -94,13 +86,18 @@ function draw(row: Job, opened: StepsPage | null | 'shut' = 'shut'): void {
 			onunlock: () => {},
 			onretry,
 			oncancel
-		},
-		context: new Map<unknown, unknown>([[COLUMNS, phoneWidth.yes ? ON_A_PHONE : DECLARED]])
+		}
 	}) as Record<string, unknown>;
 	flushSync();
 }
 
-const steps = () => host.querySelector<HTMLElement>('[aria-label="Steps of Scan the library"]');
+const steps = () => [...host.querySelectorAll('.task-row.part')];
+/** What the opened row says, sentence by sentence. */
+const detail = () => [...host.querySelectorAll('.detail > p')].map(words);
+function open(): void {
+	host.querySelector<HTMLElement>('[aria-expanded="false"]')?.click();
+	flushSync();
+}
 const more = () =>
 	[...host.querySelectorAll('button')].find((one) => words(one) === 'Show more steps');
 
@@ -119,18 +116,25 @@ afterEach(async () => {
 describe('a family of steps', () => {
 	const page = (jobs: Job[], total = jobs.length): StepsPage => ({ at_least: false, jobs, total });
 
-	it('stays folded, its steps counted, until its arrow is pressed', () => {
+	it('counts its steps on the row, says why it failed under it, and reads them when asked', () => {
 		draw(FAMILY);
-		expect(words(host.querySelector('.doing'))).toBe('2 steps: 1 done, 1 failed');
-		expect(steps()).toBeNull();
-		host.querySelector<HTMLElement>('button[aria-expanded="false"]')!.click();
+		expect(words(host.querySelector('.figure'))).toBe('2 steps');
+		expect(detail()).toContain('2 steps: 1 done, 1 failed');
+		expect(steps()).toHaveLength(0);
+		[...host.querySelectorAll('button')].find((one) => words(one) === 'Show its steps')!.click();
+		expect(toggle).toHaveBeenCalledExactlyOnceWith('top');
+	});
+
+	it('reads its steps as its arrow opens it, and lets them go as it folds', () => {
+		draw({ ...FAMILY, steps: { ...FAMILY.steps!, state: 'running' }, state: 'running' });
+		open();
 		expect(toggle).toHaveBeenCalledExactlyOnceWith('top');
 	});
 
 	it('holds a place for its steps while they are read', () => {
 		draw(FAMILY, null);
-		expect(host.querySelector('.steps-note .bone')).not.toBeNull();
-		expect(steps()).toBeNull();
+		expect(host.querySelector('.under .bone')).not.toBeNull();
+		expect(steps()).toHaveLength(0);
 	});
 
 	it('lists its steps by name, each tried again or canceled on its own', () => {
@@ -139,12 +143,12 @@ describe('a family of steps', () => {
 			job('second', { state: 'queued', attempts: 0 })
 		];
 		draw(FAMILY, page([failed, queued]));
-		expect([...steps()!.querySelectorAll('.what')].map(words)).toEqual([
+		expect(steps().map((one) => words(one.querySelector('.words')))).toEqual([
 			'first clip',
 			'second clip'
 		]);
 		expect(more(), 'more was offered past the last step').toBeUndefined();
-		host.querySelector<HTMLElement>('[aria-label="Try again, first clip"]')!.click();
+		host.querySelector<HTMLElement>('[aria-label="Try again: first clip"]')!.click();
 		expect(onretry).toHaveBeenCalledExactlyOnceWith(failed);
 		host.querySelector<HTMLElement>('[aria-label="Cancel: second clip"]')!.click();
 		expect(oncancel).toHaveBeenCalledExactlyOnceWith(queued);
@@ -160,7 +164,7 @@ describe('a family of steps', () => {
 describe("a row's name", () => {
 	it('leads a download to its row on Downloads', () => {
 		draw(job('d1', { type: 'download', subject_id: 'f1' }));
-		const link = host.querySelector<HTMLAnchorElement>('a.what')!;
+		const link = host.querySelector<HTMLAnchorElement>('a.opens')!;
 		expect(link.getAttribute('href')).toBe('/downloads?job=d1');
 		expect(words(link)).toBe('d1 clip');
 	});
@@ -168,7 +172,7 @@ describe("a row's name", () => {
 	it('opens the file of a finished row in place', () => {
 		draw(job('t1', { subject_id: 'f1' }));
 		mocks.openAsset.mockImplementation((event: MouseEvent) => event.preventDefault());
-		const link = host.querySelector<HTMLAnchorElement>('a.what')!;
+		const link = host.querySelector<HTMLAnchorElement>('a.opens')!;
 		expect(link.getAttribute('href')).toBe('/asset/f1');
 		expect(words(link)).toBe('t1 clip');
 		link.click();
@@ -177,18 +181,17 @@ describe("a row's name", () => {
 
 	it('leads nowhere while the row still runs', () => {
 		draw(job('t1', { state: 'running', subject_id: 'f1' }));
-		expect(host.querySelector('a.what')).toBeNull();
-		expect(words(host.querySelector('.what'))).toBe('t1 clip');
+		expect(host.querySelector('a.opens')).toBeNull();
+		expect(words(host.querySelector('.words'))).toBe('t1 clip');
 	});
 });
 
-it('says why a row failed whole, under its cells rather than in the narrow Task column', () => {
+it('opens a failed row by itself, and says why whole under its cells', () => {
 	const said = 'This task needs to know which moment of the file to picture.';
 	draw(job('one', { state: 'failed', error: said, reason: said }));
 	const why = host.querySelector('.why')!;
 	expect(why.textContent).toBe(said);
-	expect(why.closest('.cell')).toBeNull();
-	expect(why.closest('.expansion')).not.toBeNull();
+	expect(why.closest('.opened')).not.toBeNull();
 });
 
 describe('a reason too long for two lines', () => {
@@ -247,28 +250,33 @@ describe('a reason too long for two lines', () => {
 	});
 });
 
-/** How far each cell of the row runs. */
-const runs = () =>
-	[...host.querySelectorAll<HTMLElement>('.cell:not(.do)')].map((one) => one.style.gridColumnEnd);
-
-it('runs when a row ended on under Time left, and keeps that for a row waiting for its moment', () => {
-	draw(job('one'));
-	expect(runs()).toEqual(['span 2', 'span 2', '']);
-	host.innerHTML = '';
-	const later = { at: 1_700_000_160, why: 'settling', said: 'Waiting.', folders: [] } as const;
-	draw(job('two', { state: 'queued', later: { ...later, folders: [] } }));
-	expect(runs()).toEqual(['span 2', '', '', '']);
-});
-
-it("runs a row's name on under the empty bar, and keeps a running row's bar under Progress", () => {
+it('has a bar while it runs, and when it ended under Last run after that', () => {
 	draw(job('one', { state: 'running', progress: 0.4 }));
-	expect(runs()).toEqual(['span 2', '', '', '']);
 	expect(host.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
+	expect(words(host.querySelector('.figure'))).toBe('40%');
+	expect(words(host.querySelector('.last'))).toBe('');
+	host.innerHTML = '';
+	draw(job('two'));
+	expect(host.querySelector('[role="progressbar"]')).toBeNull();
+	expect(words(host.querySelector('.last'))).toBe('2 minutes ago');
 });
 
-it('keeps why a row waits beside its name', () => {
-	draw(job('one', { state: 'queued', error: 'Waiting for space.' }));
-	expect(host.querySelector('.why')!.closest('.cell')).not.toBeNull();
+it('says how far a run of steps is, and a floor where the count stopped', () => {
+	const steps = { ...FAMILY.steps!, state: 'running' as const, count: 1108 };
+	draw({ ...FAMILY, state: 'done', steps: { ...steps, by_state: { done: 197, queued: 911 } } });
+	expect(words(host.querySelector('.figure'))).toBe('197 of 1,108 steps');
+	host.innerHTML = '';
+	const many = { ...steps, count: 1000, at_least: true, by_state: { queued: 1000 } };
+	draw({ ...FAMILY, state: 'done', steps: many });
+	expect(words(host.querySelector('.figure'))).toBe('1,000+ steps');
+});
+
+it('says why a row waits, and how often it was tried, once it is opened', () => {
+	draw(job('one', { state: 'queued', error: 'Waiting for space.', attempts: 2 }));
+	expect(host.querySelector('.opened')).toBeNull();
+	open();
+	expect(words(host.querySelector('.why'))).toBe('Waiting for space.');
+	expect(detail()).toContain('Try 2 of 3.');
 });
 
 it('says why a row failed with the file it names as a link', () => {
@@ -300,9 +308,9 @@ it.each([
 	phoneWidth.yes = phone;
 	const note = 'Deleted 192 files from disk. Stopped with 808 files still to do.';
 	draw(job('one', { subject: null, name: 'Delete 1,000 files', state: 'canceled', note }));
-	expect(words(host.querySelector('.what'))).toBe('Delete 1,000 files');
-	expect(words(host.querySelector('.doing'))).toBe(note);
-	expect(host.querySelector('.card') !== null).toBe(phone);
+	expect(words(host.querySelector('.words'))).toBe('Delete 1,000 files');
+	open();
+	expect(detail()).toEqual([note]);
 });
 
 describe('how a run ended, and what a waiting one waits for', () => {
@@ -322,10 +330,7 @@ describe('how a run ended, and what a waiting one waits for', () => {
 		const at = 1_700_000_100 + 14 * 3600;
 		const later = { at, why: 'schedule', said: 'Waiting.', folders: [] } as const;
 		draw(job('one', { state: 'queued', run_after: at, later: { ...later, folders: [] } }));
-		expect([chip(), words(host.querySelector('.scheduled'))]).toEqual([
-			'Scheduled',
-			'starts in 14 hours'
-		]);
+		expect([chip(), words(host.querySelector('.left'))]).toEqual(['Scheduled', 'In 14 hours']);
 	});
 
 	it('says a run a press put off to quiet hours starts when they begin', () => {
@@ -337,16 +342,13 @@ describe('how a run ended, and what a waiting one waits for', () => {
 			folders: []
 		} as const;
 		draw(job('one', { state: 'queued', later: { ...later, folders: [] } }));
-		expect([chip(), words(host.querySelector('.scheduled'))]).toEqual([
-			'Scheduled',
-			'starts in 6 hours'
-		]);
+		expect([chip(), words(host.querySelector('.left'))]).toEqual(['Scheduled', 'In 6 hours']);
 	});
 
 	it('gives a canceled run no start, whatever hour it had', () => {
 		draw(job('one', { state: 'canceled', run_after: 1_700_000_100 + 6 * 3600 }));
 		expect(chip()).toBe('Canceled');
-		expect(host.querySelector('.scheduled')).toBeNull();
+		expect(words(host.querySelector('.left'))).toBe('');
 	});
 
 	it('says what a run put off waits for, with no countdown to a moment that moves', () => {
@@ -359,9 +361,8 @@ describe('how a run ended, and what a waiting one waits for', () => {
 				later: { at, why: 'settling', said, folders: [] }
 			})
 		);
-		expect([chip(), words(host.querySelector('.scheduled'))]).toEqual([
-			'Waiting for changes',
-			'Waiting for changes to the library to finish'
-		]);
+		expect([chip(), words(host.querySelector('.left'))]).toEqual(['Waiting for changes', '']);
+		open();
+		expect(detail()).toContain(said);
 	});
 });

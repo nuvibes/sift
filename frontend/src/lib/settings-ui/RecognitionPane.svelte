@@ -116,7 +116,7 @@
 	<SettingGroup>
 		{#if on}
 			{@render thorough?.()}
-			<TaskWhen {task} label={WHEN_LABEL} press={false} />
+			<TaskWhen {task} label={WHEN_LABEL} />
 		{/if}
 		{@render rows?.()}
 	</SettingGroup>

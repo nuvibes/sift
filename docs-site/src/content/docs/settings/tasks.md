@@ -11,20 +11,23 @@ Use Tasks and Activity to run a task now, change when it runs, and find out what
 
 ## The tabs
 
-- **Tasks**: every task, its **Edit** and its **Run now** press and its When. A When is **As files are imported**, **On a schedule**, **During quiet hours** or **Only when you press Run now**, as each task offers. Under the tasks, **Activity**: what is running and what ran, with each task's status, time left and progress, and the **Task Queue**. While a scan is still counting folders, the Scan row and every task after it show **Calculating: counting the files in your library**. When a network share holds the reading back, the Scan row names the library folders on that share. **Run now** on a bar opens that task's row.
+- **Tasks** lists every task once, in one table, with its status, progress, time left, last run and when it runs. The **Task Queue** under it has every run, made or still to make. While a scan is still counting folders, the Scan row and every task after it show **Calculating**.
 - <a id="activity.history"></a>**App History**: everything Sift and you have done in your library, newest first. Select a name to open what it happened to.
 - <a id="activity.log"></a>**Logs**: a record of what Sift did. Read it first when something goes wrong.
 
 ## On the Tasks tab
 
-- <a id="tasks.quiet-hours"></a>**Quiet hours**: a stretch of each day when the computer running Sift is usually free. A task set to run during quiet hours waits for it to begin and pauses when it ends. **Edit** changes the hours.
-- <a id="tasks.stages"></a>**Import tasks**: Scan, Generate and Identify, the three things Sift does with each file as it's imported, in the order Sift runs them. Each row shows when it runs and how many files are queued for it, and **Edit** opens the stage's settings. The count of files that failed opens them, each with the reason.
+- <a id="tasks.activity"></a>**Run all**, **Pause all**, **Resume all** and **Cancel all**: act on every task, and each shows the number it reaches. **Run all** counts tasks, and says which ones couldn't start and why. The other three count runs in the Task Queue. **Cancel all** lists the runs first and asks.
+- **A row**: point at the mark after a task's name, or tap it, to see what the task does. Open the row to see its parts, what the task waits for and how its last run ended. A **Blocked** or **Failed** task opens by itself. Every running or waiting task has **Pause** and **Cancel**. The three dots hold everything else: **When to run**, **Parts to run**, **Run during quiet hours**, **Dry run** and **Settings**, as each task offers.
+- **When to run**: **As files are imported**, **On a schedule**, **During quiet hours** or **Only when you press Run now**, as each task offers.
+- <a id="tasks.stages"></a>**Import tasks**: Scan, Generate, Fingerprint and Identify, the things Sift does with each file as it's imported, in the order Sift runs them.
 - <a id="importing.scan-stage"></a>**Scan**: finds new, changed and removed files in your library folders.
-- <a id="importing.generate-stage"></a>**Generate**: creates thumbnails, hover previews, scrubber strips and fingerprints for new files.
+- <a id="importing.generate-stage"></a>**Generate**: creates thumbnails, hover previews and scrubber strips for new files. **Fingerprint** has a row of its own and runs with it.
 - <a id="importing.identify-stage"></a>**Identify**: recognizes faces, describes files for Smart Search and reads watermarks. Its settings say whether each recognition feature is on, with a link to the pane where its switch is.
+- <a id="tasks.others"></a>**Other tasks**: work Sift does for the whole library, such as finding duplicates and creating backups. Downloads, video conversions and swaps are here too.
+- <a id="tasks.queue"></a>**Task Queue**: every run, twenty a page, with the tabs over it for one state and **Type** for one type of task. The three dots beside them try the failed runs again, resume or clear the canceled ones and draw the rows closer.
+- <a id="tasks.quiet-hours"></a>**Quiet hours**: a stretch of each day when the computer running Sift is usually free. A task set to run during quiet hours waits for it to begin and pauses when it ends. **Edit** changes the hours.
 - **Folder-specific import settings**: says how many library folders have settings of their own. **Open Folders** goes to where they're set.
-- **When other tasks run**: work Sift does for the library as a whole, such as finding duplicates and creating backups.
-- <a id="tasks.activity"></a>**Activity**: what is running and what ran, under **Library tasks** and **Other tasks**. An idle task shows how many files it has left (**48 files left**), or **Up to date**. It can also show what starts them, such as pressing **Run now** or importing files. When files failed, it shows how many (**1 file failed**), which opens them. Time left shows nothing for work nothing has started. Under it the <a id="tasks.queue"></a>**Task Queue**, folded until you open it, twenty a page, with **Options** and **Type** to show one type of task. While it's folded, the number of failed runs stays in sight over it, with **Show the failed runs**.
 - **Other settings**: settings filed with the tasks that belong to no task above.
 
 ## On the App History tab
@@ -74,7 +77,7 @@ Saves a copy of your library you can restore, and keeps some from each day, week
 
 ### Generate
 
-Generates thumbnails, hover previews, scrubber strips and fingerprints for new files.
+Generates thumbnails, hover previews and scrubber strips for new files.
 
 - **Path**: [Settings > Tasks and Activity > Generate](/settings/tasks#tasks.generate.when)
 - **When to run**: As files are imported

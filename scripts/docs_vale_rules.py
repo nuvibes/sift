@@ -46,6 +46,15 @@ def _compiles(pattern: str) -> bool:
     return True
 
 
+def _allowed_before(vocab: dict[str, Any], word: str) -> str:
+    """The pattern of a wrong word, passing over it where an allowed sentence ends on it."""
+    found = r"\b" + re.escape(word) + r"\b"
+    for phrase in vocab.get("allowed_sentences", {}).get("phrases", []):
+        if phrase.endswith(f" {word}"):
+            found = f"(?<!{re.escape(phrase.removesuffix(word))})" + found
+    return found
+
+
 def swaps(vocab: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     """`(ignoring case, as written)`: every pattern a docs page must also obey."""
     loose: dict[str, str] = {}
@@ -55,7 +64,7 @@ def swaps(vocab: dict[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
     for entry in vocab["wrong_words"]:
         if entry["word"].strip() in kept:
             continue
-        loose[r"\b" + re.escape(entry["word"].strip()) + r"\b"] = entry["instead"]
+        loose[_allowed_before(vocab, entry["word"].strip())] = entry["instead"]
     for name, field in PATTERN_LISTS.items():
         for entry in vocab.get(name, []):
             if _compiles(entry["pattern"]):

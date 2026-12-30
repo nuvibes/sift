@@ -15,7 +15,7 @@ export const KEPT = {
 	'lib/components/common/Notice.svelte': 'a Notice',
 	'lib/tips/HintPress.svelte': 'the press a Hint hangs from',
 	'lib/components/common/Toaster.svelte': 'a toast',
-	'lib/jobs/JobRow.svelte': 'a row of Library tasks',
+	'lib/jobs/GridRow.svelte': "a row of the tasks' table",
 	'routes/downloads/DownloadRow.svelte': 'a row of Downloads',
 	'lib/components/player/MiniPlayer.svelte': "the mini player's bar",
 	'lib/components/FacesInThis.svelte': "a face card's own presses"

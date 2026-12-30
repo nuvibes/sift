@@ -22,9 +22,9 @@ from sift.kernel.jobs import (
     counted_as,
     registered_families,
 )
-from sift.kernel.jobs.families import CHECKS, Family, products_of
+from sift.kernel.jobs.families import CHECKS, PRODUCT_TYPES, Family, products_of
 from sift.kernel.jobs.holding import Pause
-from sift.kernel.jobs.registry import made_by
+from sift.kernel.jobs.registry import made_by, registered_handlers, watched_job_types
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_or_none
@@ -204,8 +204,13 @@ async def resume_work(
     pool: Annotated[WorkerPool, Depends(_running_pool)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> Held:
-    """Start again what a pause held, for the same pass, sub-task or whole queue."""
+    """Start again what a pause held, for the same pass, sub-task or whole queue. One named while
+    the whole queue is paused goes on alone: every other type is held on its own from then."""
     named = types_of(which)
+    if named is not None and pool.holding.held_all:
+        # Held before the whole is let go, so nothing else starts between the two.
+        pool.holding.hold(set(registered_handlers()) - watched_job_types(), PRODUCT_TYPES)
+        pool.holding.release()
     pool.holding.release(*(named or (None,)))
     return Held(paused=pool.holding.held_all, types=sorted(pool.holding.held))
 

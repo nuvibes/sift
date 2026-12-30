@@ -318,6 +318,7 @@
     "tasks.keep_awake",
     "tasks.music-lookup.when",
     "tasks.music.when",
+    "tasks.others",
     "tasks.queue",
     "tasks.quiet-hours",
     "tasks.quiet_from",

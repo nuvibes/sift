@@ -35767,6 +35767,14 @@
             "title": "Title",
             "type": "string"
           },
+          "types": {
+            "description": "The job types its work is, its own first: what a pause or a cancel of a task that is no pass on Activity names.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          },
           "unit": {
             "description": "What its work is counted in, said once: file, or run.",
             "title": "Unit",
@@ -35820,6 +35828,7 @@
           "next_run",
           "rows",
           "record",
+          "types",
           "unit",
           "units",
           "off",
@@ -51224,7 +51233,7 @@
     },
     "/api/jobs/resume": {
       "post": {
-        "description": "Start again what a pause held, for the same pass, sub-task or whole queue.",
+        "description": "Start again what a pause held, for the same pass, sub-task or whole queue. One named while\nthe whole queue is paused goes on alone: every other type is held on its own from then.",
         "operationId": "resume_work_api_jobs_resume_post",
         "requestBody": {
           "content": {

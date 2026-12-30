@@ -193,7 +193,7 @@ async function open(): Promise<void> {
 	host = document.createElement('div');
 	document.body.append(host);
 	screen = mount(JobsScreen, { target: host });
-	await vi.waitFor(() => expect(host.textContent).toContain('Identify'));
+	await vi.waitFor(() => expect(host.textContent).toContain('kestrel-vane.mp4'));
 	flushSync();
 }
 
@@ -201,7 +201,7 @@ const words = (one: Element) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]
 
 async function fromOptions(starts: string): Promise<void> {
 	const door = [...host.querySelectorAll<HTMLElement>('button')].find((one) =>
-		one.textContent?.includes('Options')
+		one.getAttribute('aria-label')?.startsWith('What you can do')
 	)!;
 	door.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
 	flushSync();
@@ -230,54 +230,7 @@ async function confirm(label: string): Promise<void> {
 
 const said = () => vi.mocked(toasts.show).mock.calls.map(([message]) => wordsOf(message));
 
-it('names the pass that could not be paused', async () => {
-	await open();
-	refuse = true;
-	const pause = host.querySelector<HTMLButtonElement>('button[aria-label="Pause: Identify"]');
-	expect(pause, 'no press on the pass').not.toBeNull();
-	pause!.click();
-	await vi.waitFor(() => expect(said()).toContain("Couldn't pause Identify"));
-});
-
-it('names the one task a canceled pass stopped, with its file', async () => {
-	await open();
-	const cancel = host.querySelector<HTMLButtonElement>('button[aria-label="Cancel: Identify"]');
-	expect(cancel, 'no Cancel on the pass').not.toBeNull();
-	cancel!.click();
-	flushSync();
-	await confirm('Cancel tasks');
-	await vi.waitFor(() =>
-		expect(said()).toContain('The task \u201cReading file\u201d on kestrel-vane.mp4 was canceled')
-	);
-});
-
-it('says there was nothing left to cancel when the pass had already ended', async () => {
-	const answer = ANSWERS['/api/jobs/cancel-work'];
-	ANSWERS['/api/jobs/cancel-work'] = { stopped: 0, task: null };
-	try {
-		await open();
-		host.querySelector<HTMLButtonElement>('button[aria-label="Cancel: Identify"]')!.click();
-		flushSync();
-		await confirm('Cancel tasks');
-		await vi.waitFor(() => expect(said()).toEqual(['There were no tasks left to cancel']));
-	} finally {
-		ANSWERS['/api/jobs/cancel-work'] = answer;
-	}
-});
-
 describe('the piles behind Options', () => {
-	it('cancels everything queued after asking, and says how many', async () => {
-		await open();
-
-		await fromOptions('Cancel the');
-		await confirm('Cancel all tasks');
-
-		await vi.waitFor(() =>
-			expect(said()).toContain('The task \u201cReading file\u201d on kestrel-vane.mp4 was canceled')
-		);
-		expect(posted).toContain('/api/jobs/cancel-all');
-	});
-
 	it('asks about one canceled task as one', async () => {
 		canceled = 1;
 		await open();
@@ -347,13 +300,9 @@ describe('the piles behind Options', () => {
 		Object.assign(ANSWERS, before);
 	});
 
-	it('says so when a pile could not be canceled, resumed or cleared', async () => {
+	it('says so when a pile could not be resumed or cleared', async () => {
 		await open();
 		refuse = true;
-
-		await fromOptions('Cancel the');
-		await confirm('Cancel all tasks');
-		await vi.waitFor(() => expect(said()).toContain("Couldn't cancel the tasks"));
 
 		await fromOptions('Resume the');
 		await confirm('Resume tasks');
