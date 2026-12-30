@@ -157,6 +157,11 @@ FIRST_PAGE = 50
 FIRST_COVERS = 5
 #: Folders whose newest file the first page finds again: each reads the files directly in it.
 FIRST_FOLDERS = 5
+#: The shortest rest worth sleeping, in seconds: a system clock can wake a sleeper a tick late, so
+#: shorter ones are added up.
+LEAST_REST = 0.015
+#: The most a late waking is taken off the rests after it, in seconds.
+MOST_AHEAD = 0.05
 
 
 class Paced:
@@ -173,6 +178,7 @@ class Paced:
         self.newest = PagePacer(FIRST_FOLDERS, most=vn.FIND_PAGE, apart=True)
         self.newest_within_ms = PAGE_HOLD_TARGET_MS
         self.pause = 0.0
+        self._rest_due = 0.0
 
     @classmethod
     def largest(cls) -> Paced:
@@ -191,6 +197,16 @@ class Paced:
     def held(self, pacer: PagePacer, began: float) -> None:
         pacer.held((time.monotonic() - began) * 1000)
         self.pause = pacer.pause
+
+    async def rest(self) -> None:
+        """The latest page's pause, kept as a share of the whole run: what a sleep ran over is
+        taken off the next."""
+        self._rest_due += self.pause
+        if self._rest_due < LEAST_REST:
+            return
+        began = time.monotonic()
+        await asyncio.sleep(self._rest_due)
+        self._rest_due = max(self._rest_due - (time.monotonic() - began), -MOST_AHEAD)
 
 
 #: The files a filing reads ahead of its pages: a page read by itself sorts every file of a library
@@ -322,7 +338,7 @@ async def until_no_move_waits(database: Database) -> None:
     while await database.fetch_one(vm.ANY_WAITING) is not None:
         # A move with no file left is let go by its page, so this ends.
         await next_page(database, paced)
-        await asyncio.sleep(paced.pause)
+        await paced.rest()
 
 
 #: Off in a test that drives the pages itself, one at a time.
@@ -412,7 +428,7 @@ async def _run(database: Database) -> None:
             _ASKED.discard(database)
             more = await _a_page(database, paced)
             while more:
-                await asyncio.sleep(paced.pause)
+                await paced.rest()
                 more = await _a_page(database, paced)
         _PRESSED.discard(database)
     except Exception as failure:
