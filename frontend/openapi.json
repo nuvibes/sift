@@ -14146,7 +14146,7 @@
           },
           "why": {
             "$ref": "#/components/schemas/LaterFor",
-            "description": "`schedule`: its schedule's next run. `settling`: it runs once the changes that asked for it have stopped, and `at` moves while they go on. `put_off`: it was put off, or is tried again, for the reason in `said`."
+            "description": "`schedule`: its schedule's next run. `quiet_hours`: when they begin. `settling`: it runs once the changes that asked for it have stopped, and `at` moves while they go on. `put_off`: it was put off, or is tried again, for the reason in `said`."
           }
         },
         "required": [
@@ -14159,9 +14159,10 @@
         "type": "object"
       },
       "LaterFor": {
-        "description": "Why a waiting row starts at a moment of its own: its schedule's, once the changes that asked\nfor it have stopped (`enqueue_when_settled`), or put off with words of its own.",
+        "description": "Why a waiting row starts at a moment of its own: its schedule's, when quiet hours begin, once\nthe changes that asked for it have stopped (`enqueue_when_settled`), or put off with words of its\nown.",
         "enum": [
           "schedule",
+          "quiet_hours",
           "settling",
           "put_off"
         ],

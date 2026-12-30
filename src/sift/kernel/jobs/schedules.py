@@ -42,10 +42,12 @@ from sift.kernel.settings_registry import (
 
 
 class LaterFor(StrEnum):
-    """Why a waiting row starts at a moment of its own: its schedule's, once the changes that asked
-    for it have stopped (`enqueue_when_settled`), or put off with words of its own."""
+    """Why a waiting row starts at a moment of its own: its schedule's, when quiet hours begin, once
+    the changes that asked for it have stopped (`enqueue_when_settled`), or put off with words of its
+    own."""
 
     SCHEDULE = "schedule"
+    QUIET_HOURS = "quiet_hours"
     SETTLING = "settling"
     PUT_OFF = "put_off"
 

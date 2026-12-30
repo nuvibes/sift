@@ -154,8 +154,8 @@ class JobView(Wire):
     #: (`partly`), had none (`nothing_to_do`), or was about what has left the library
     #: (`no_longer_applies`). `note` says which files and why.
     ending: Ending | None = None
-    #: When it starts and what it waits for, on a queued row whose `run_after` is still ahead; null
-    #: on every other.
+    #: When it starts and what it waits for, on a queued row whose moment is still ahead (its own, or
+    #: the start of the quiet hours it waits for); null on every other.
     later: Later | None = None
     #: The files and folders its lines name, for the row to link; null on most.
     names: RowNames | None = None

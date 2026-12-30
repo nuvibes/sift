@@ -12,6 +12,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.quiet_hours import AT_QUIET
 from sift.kernel.jobs.schedules import is_a_when
 from sift.kernel.log import get_logger
 
@@ -64,6 +65,14 @@ class QuietHold:
 
     open: bool = True
     types: frozenset[str] = frozenset()
+    #: When the range next opens, in unix seconds, where it is known.
+    opens_at: int | None = None
+
+    def until(self, job_type: str, timing: str | None) -> int | None:
+        """When quiet hours let a waiting row of this type and timing go; None where they do not
+        hold it, or their hour is not known."""
+        held = timing == AT_QUIET or (timing is None and job_type in self.types)
+        return self.opens_at if held and not self.open else None
 
 
 NOTHING_HELD = QuietHold()

@@ -25,6 +25,7 @@ pytestmark = pytest.mark.integration
 __all__ = ["app", "client"]
 
 SCHEDULED = "Waiting for its scheduled time."
+QUIET = "Waiting for quiet hours."
 SETTLING = "Waiting for changes to the library to finish."
 
 SOURCE = Path(__file__).resolve().parents[3]
@@ -91,6 +92,34 @@ def test_the_page_says_when_scheduled_and_put_off_work_starts_and_why(
     assert client.post("/api/jobs/pause", json={}).is_success
     paused = client.get("/api/jobs", params={"type": "backup_run"}).json()["jobs"]
     assert [(one["state"], one["later"]) for one in paused] == [("paused", None)]
+
+
+def test_a_run_put_off_to_quiet_hours_says_when_they_begin_and_a_canceled_one_does_not(
+    client: TestClient,
+) -> None:
+    """Run during quiet hours pressed on a backup: its row starts when they begin, as the message
+    after the press said. Paused, or canceled, it has no start."""
+
+    def at(hours: int) -> str:
+        return time.strftime("%H:00", time.localtime(time.time() + hours * 3600))
+
+    sign_in(client, "admin")
+    hours = {"tasks.quiet_from": at(2), "tasks.quiet_until": at(3)}
+    assert client.put("/api/settings", json={"values": hours}).is_success
+    pressed = client.post("/api/tasks/backup/run", json={"at": "quiet"}).json()
+
+    def row() -> dict[str, Any]:
+        jobs = client.get("/api/jobs", params={"type": "backup_run"}).json()["jobs"]
+        return next(one for one in jobs if one["id"] in pressed["job_ids"])
+
+    starts = {"at": pressed["starts_at"], "why": "quiet_hours", "said": QUIET, "folders": []}
+    assert (row()["state"], row()["later"]) == ("queued", starts)
+    assert client.post("/api/jobs/pause", json={}).is_success
+    assert (row()["state"], row()["later"]) == ("paused", None)
+    assert client.post("/api/jobs/resume", json={}).is_success
+    job_id = pressed["job_ids"][0]
+    assert client.post(f"/api/jobs/{job_id}/cancel").is_success
+    assert (row()["state"], row()["later"]) == ("canceled", None)
 
 
 class _Queue:

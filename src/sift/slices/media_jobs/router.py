@@ -31,6 +31,7 @@ from sift.kernel.jobs import (
     JobPage,
     JobQueue,
     JobState,
+    LaterFor,
     WorkAhead,
     WorkerPool,
     by_itself_job_types,
@@ -46,7 +47,7 @@ from sift.kernel.jobs.failure_words import (
 from sift.kernel.jobs.families import BACKGROUND, LONG_PASSES, Family, products_of
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_enqueue import PRESS
-from sift.kernel.jobs.switchboard import one_reading
+from sift.kernel.jobs.switchboard import NOTHING_HELD, QuietHold, one_reading
 from sift.kernel.jobs.task_state import (
     Refused,
     with_refused,
@@ -59,6 +60,7 @@ from sift.kernel.wiring import ACCESS, DATABASE, LEDGER, LIBRARY, part_or_none
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_families import (
+    LATER_WORDS,
     Away,
     later_of,
 )
@@ -154,9 +156,16 @@ def _name_of(job: Job) -> str:
     return str(job.payload.get("title") or _named(job.type))
 
 
-def _later(job: Job) -> Later | None:
-    """When a queued row starts and what it waits for, where its moment is still ahead."""
-    if job.state is not JobState.QUEUED or job.run_after is None or job.run_after <= time.time():
+def _later(job: Job, quiet: QuietHold) -> Later | None:
+    """When a queued row starts and what it waits for, where its moment is still ahead: its own, or
+    the hour quiet hours begin where they hold it past that."""
+    if job.state is not JobState.QUEUED:
+        return None
+    opens = quiet.until(job.type, job.timing)
+    if opens is not None and opens >= max(time.time(), job.run_after or 0):
+        why = LaterFor.QUIET_HOURS
+        return Later(at=opens, why=why, said=LATER_WORDS[why])
+    if job.run_after is None or job.run_after <= time.time():
         return None
     why = later_for(job.type, words=job.error, scheduled=job.payload.get("scheduled") is True)
     return later_of([Away(job.error or "", None, job.run_after, why)])
@@ -169,6 +178,7 @@ def _view(
     position: int | None = None,
     steps: StepSummary | None = None,
     lines: RowLines | None = None,
+    quiet: QuietHold = NOTHING_HELD,
 ) -> JobView:
     said = lines or RowLines()
     # A line kept with nothing in it for this reader is that, and not the row's own words.
@@ -200,7 +210,7 @@ def _view(
         waits_for_password=job.state is JobState.BLOCKED and waits_for_password(job.error),
         reason=in_one_line(error) if job.state is JobState.FAILED and error else None,
         ending=job.ending,
-        later=_later(job),
+        later=_later(job, quiet),
         names=None
         if lines is None
         else RowNames(
@@ -315,6 +325,7 @@ def _views(
     places: Mapping[str, int],
     folded: Mapping[str, StepSummary],
     lines: Mapping[str, RowLines],
+    quiet: QuietHold,
 ) -> list[JobView]:
     """The page's rows as the screen draws them."""
     return [
@@ -325,6 +336,7 @@ def _views(
             places.get(job.id),
             folded.get(job.id),
             lines.get(job.id),
+            quiet,
         )
         for job in jobs
     ]
@@ -427,7 +439,8 @@ async def _page(
     failed = _task_named(database, await _one_failed(listing, page, folded, tallies), shown)
     lines = await _timed("lines", shown.lines(database, page.jobs))
     places = await _timed("places", queue.positions_of(_in_line(page.jobs)))
-    views = _views(page.jobs, subjects, assets, places, folded, lines)
+    quiet_hold = await queue.switchboard.quiet_hold()
+    views = _views(page.jobs, subjects, assets, places, folded, lines, quiet_hold)
     return JobsPage(
         jobs=held_views(views, page.jobs, pool),
         total=page.total,
@@ -620,6 +633,7 @@ async def list_steps(
         one: asset_id for one, asset_id in _subject_assets(page.jobs).items() if one in subjects
     }
     places = await queue.positions_of([job.id for job in page.jobs if job.state is JobState.QUEUED])
+    quiet = await queue.switchboard.quiet_hold()
     return StepsOfJob(
         jobs=[
             _view(
@@ -628,6 +642,7 @@ async def list_steps(
                 assets.get(job.id),
                 places.get(job.id),
                 lines=lines.get(job.id),
+                quiet=quiet,
             )
             for job in page.jobs
         ],

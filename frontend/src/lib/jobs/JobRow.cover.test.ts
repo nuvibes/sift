@@ -254,6 +254,21 @@ describe('how a run ended, and what a waiting one waits for', () => {
 		]);
 	});
 
+	it('says a run a press put off to quiet hours starts when they begin', () => {
+		const at = 1_700_000_100 + 6 * 3600;
+		const later = {
+			at,
+			why: 'quiet_hours',
+			said: 'Waiting for quiet hours.',
+			folders: []
+		} as const;
+		draw(job('one', { state: 'queued', later: { ...later, folders: [] } }));
+		expect([chip(), words(host.querySelector('.scheduled'))]).toEqual([
+			'Scheduled',
+			'starts in 6 hours'
+		]);
+	});
+
 	it('gives a canceled run no start, whatever hour it had', () => {
 		draw(job('one', { state: 'canceled', run_after: 1_700_000_100 + 6 * 3600 }));
 		expect(chip()).toBe('Canceled');

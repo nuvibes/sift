@@ -89,7 +89,7 @@ class Later(Wire):
 
     at: int = Field(description="The moment it may start, as unix seconds; the soonest of several.")
     why: LaterFor = Field(
-        description="`schedule`: its schedule's next run. `settling`: it runs once the changes that "
+        description="`schedule`: its schedule's next run. `quiet_hours`: when they begin. `settling`: it runs once the changes that "
         "asked for it have stopped, and `at` moves while they go on. `put_off`: it was put off, or "
         "is tried again, for the reason in `said`."
     )

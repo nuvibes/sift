@@ -43,6 +43,7 @@ WAITING_FOR_NAMED = "Waiting for {folders} to answer."
 #: Work whose moment is still ahead, with no words of its own (`schedules.LaterFor`).
 LATER_WORDS = {
     LaterFor.SCHEDULE: "Waiting for its scheduled time.",
+    LaterFor.QUIET_HOURS: "Waiting for quiet hours.",
     LaterFor.SETTLING: "Waiting for changes to the library to finish.",
 }
 

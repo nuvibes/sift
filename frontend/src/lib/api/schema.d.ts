@@ -18557,16 +18557,17 @@ export interface components {
              * @description What it waits for, in one sentence, with no time in it.
              */
             said: string;
-            /** @description `schedule`: its schedule's next run. `settling`: it runs once the changes that asked for it have stopped, and `at` moves while they go on. `put_off`: it was put off, or is tried again, for the reason in `said`. */
+            /** @description `schedule`: its schedule's next run. `quiet_hours`: when they begin. `settling`: it runs once the changes that asked for it have stopped, and `at` moves while they go on. `put_off`: it was put off, or is tried again, for the reason in `said`. */
             why: components["schemas"]["LaterFor"];
         };
         /**
          * LaterFor
-         * @description Why a waiting row starts at a moment of its own: its schedule's, once the changes that asked
-         *     for it have stopped (`enqueue_when_settled`), or put off with words of its own.
+         * @description Why a waiting row starts at a moment of its own: its schedule's, when quiet hours begin, once
+         *     the changes that asked for it have stopped (`enqueue_when_settled`), or put off with words of its
+         *     own.
          * @enum {string}
          */
-        LaterFor: "schedule" | "settling" | "put_off";
+        LaterFor: "schedule" | "quiet_hours" | "settling" | "put_off";
         /**
          * LatestAsked
          * @description Which tool to look up: only yt-dlp, the one that goes stale in weeks.

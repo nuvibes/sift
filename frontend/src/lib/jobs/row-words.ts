@@ -93,13 +93,15 @@ const ENDED: Record<components['schemas']['Ending'], { state: BadgeState; label:
 /* A queued run with a moment of its own is waiting for that, and not in the line. */
 const LATER: Record<components['schemas']['LaterFor'], string> = {
 	schedule: 'Scheduled',
+	quiet_hours: 'Scheduled',
 	settling: 'Waiting for changes',
 	put_off: 'Put off'
 };
 
 /** When a waiting row starts, where that is an hour that stays, or else what it waits for. */
 export function startsSaid(later: components['schemas']['Later'], now: number): string | null {
-	return later.why === 'schedule' ? startsIn(later.at, now) : later.said.replace(/\.$/, '');
+	const stays = later.why === 'schedule' || later.why === 'quiet_hours';
+	return stays ? startsIn(later.at, now) : later.said.replace(/\.$/, '');
 }
 
 /** The chip a row wears: its state, how a finished run ended, or what a queued one waits for. */

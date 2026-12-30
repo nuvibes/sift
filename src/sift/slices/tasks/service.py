@@ -350,7 +350,12 @@ class TasksService:
         for task in registered_schedules().values():
             if str(await self._read(task.when_key)) == WHEN_QUIET:
                 held.update(self.governed(task))
-        return QuietHold(open=is_open(start, end, int(self._now())), types=frozenset(held))
+        now = int(self._now())
+        return QuietHold(
+            open=is_open(start, end, now),
+            types=frozenset(held),
+            opens_at=next_opening(start, end, now),
+        )
 
     # --- keeping the device awake --------------------------------------------------------------
 

@@ -54,6 +54,7 @@ const HELD: Record<Schemas['HeldBy'], (held: Held) => string> = {
  * library to go quiet has none to count down to, since the moment moves while changes go on. */
 const LATER: Record<Schemas['LaterFor'], (later: Later, now: number) => string> = {
 	schedule: ({ at }, now) => `Starts ${sayWhen(at, now)}`,
+	quiet_hours: ({ at }, now) => `Starts ${sayWhen(at, now)}`,
 	settling: () => 'Waiting for changes to the library to finish',
 	put_off: ({ said, folders }) =>
 		folders.length > 0
