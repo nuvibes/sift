@@ -8,6 +8,8 @@ that takes `asset_ids` takes `selection` in its place (`FilesAsked`), and hands 
 
 from __future__ import annotations
 
+from fastapi import Request
+
 from sift.kernel.selections import schema
 from sift.kernel.selections.acting import Action, Actions, Press, Words
 from sift.kernel.selections.asked import FilesAsked, SelectionAsked
@@ -20,9 +22,15 @@ from sift.kernel.selections.store import (
     WithTask,
 )
 from sift.kernel.selections.tasks import register_handlers
-from sift.kernel.wiring import Part
+from sift.kernel.wiring import Part, part_of
 
 ACTIONS: Part[Actions] = Part("selection_actions")
+
+
+def actions_of(request: Request) -> Actions:
+    """What a route hands a whole selection to."""
+    return part_of(request, ACTIONS)
+
 
 __all__ = [
     "ACTIONS",
@@ -37,6 +45,7 @@ __all__ = [
     "Selections",
     "WithTask",
     "Words",
+    "actions_of",
     "every_file",
     "register_handlers",
     "schema",

@@ -319,6 +319,7 @@ def test_tagging_moves_no_file_and_changes_no_location(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
         "only": {"id": library.shared, "name": "shared.mp4"},
     }
 
@@ -343,6 +344,7 @@ def test_one_call_tags_a_whole_selection(client: TestClient, library: Library) -
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
         "only": None,
     }
     assert len(read(db_path(client), "SELECT * FROM asset_tags")) == 4
@@ -362,6 +364,7 @@ def test_tagging_something_twice_changes_nothing_the_second_time(
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
         "only": None,
     }
     assert len(read(db_path(client), "SELECT * FROM asset_tags")) == 1
@@ -378,6 +381,7 @@ def test_a_tag_can_be_taken_off_again(client: TestClient, library: Library) -> N
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
         "only": None,
     }
 
@@ -681,6 +685,7 @@ def test_a_selection_with_one_file_in_the_vault_tags_the_rest_and_says_what_it_l
         "reason": "This item is in Hidden. Unlock Hidden to include it.",
         "reason_many": "These items are in Hidden. Unlock Hidden to include them.",
         "vault_locked": True,
+        "job_id": None,
         "only": {"id": library.shared, "name": "shared.mp4"},
     }
     tagged = {

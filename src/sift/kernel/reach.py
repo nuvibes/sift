@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Sequence
+from typing import Self
 
 from fastapi import HTTPException, status
 
@@ -90,7 +91,7 @@ class BulkWriteDone(Wire):
     vault_locked: bool = False
 
     @classmethod
-    def after(cls, actionable: Actionable, changed: int) -> BulkWriteDone:
+    def after(cls, actionable: Actionable, changed: int) -> Self:
         """The reply from what access allowed; the vault wins, the only reason one can act on."""
         if actionable.concealed:
             reason: str | None = VAULT_LOCKED
@@ -106,6 +107,13 @@ class BulkWriteDone(Wire):
             reason_many=many,
             vault_locked=bool(actionable.concealed),
         )
+
+
+class BulkWriteStarted(BulkWriteDone):
+    """The reply of a write that takes a whole selection as well, which a task does."""
+
+    #: The task, with nothing done yet; None for a list of files, done before this answered.
+    job_id: str | None = None
 
 
 class FileLeft(Wire):
@@ -140,15 +148,21 @@ class FilesAdded(BulkWriteDone):
     only: FileNamed | None = None
 
 
+class FilesAddedStarted(FilesAdded):
+    """`BulkWriteStarted` for a press that puts files on or in one thing."""
+
+    job_id: str | None = None
+
+
 async def naming_the_one(
     database: Database, done: BulkWriteDone, landed: Collection[str]
-) -> FilesAdded:
+) -> FilesAddedStarted:
     """The reply, naming the file that landed where exactly one did. `landed` is among the files
     access allowed this viewer, so its name is theirs to read."""
     files = list(set(landed))
     names = await names_for_assets(database, files) if len(files) == 1 else {}
     only = FileNamed(id=files[0], name=names[files[0]]) if names else None
-    return FilesAdded(**done.model_dump(), only=only)
+    return FilesAddedStarted(**{**done.model_dump(), "only": only})
 
 
 class ConcealedByVault(Exception):
@@ -191,6 +205,7 @@ __all__ = [
     "VAULT_LOCKED",
     "VAULT_LOCKED_MANY",
     "BulkWriteDone",
+    "BulkWriteStarted",
     "ConcealedByVault",
     "FileLeft",
     "conceals",

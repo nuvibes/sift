@@ -56,8 +56,15 @@ from sift.kernel.db import Database
 from sift.kernel.http import IN_WORDS
 from sift.kernel.ledger import Actor
 from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
-from sift.kernel.reach import BulkWriteDone, FilesAdded, naming_the_one, require_reachable
+from sift.kernel.reach import (
+    BulkWriteDone,
+    BulkWriteStarted,
+    FilesAddedStarted,
+    naming_the_one,
+    require_reachable,
+)
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, ReindexSeam, StillSeam
+from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
 from sift.kernel.wire import FacetCounts, FacetValue
 from sift.kernel.wiring import part_of
@@ -82,6 +89,7 @@ from sift.slices.tags_ratings.models import (
     VaultWrite,
 )
 from sift.slices.tags_ratings.service import SERVICE, DuplicateTag, Tag, TagLoop, TagService
+from sift.slices.tags_ratings.whole_selection import FAVORITE, PIN, RATING, TAGS
 
 router = APIRouter(tags=["tags"])
 
@@ -676,14 +684,18 @@ async def assign_tags(
     service: Annotated[TagService, Depends(_service)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     database: Annotated[Database, Depends(wiring.database)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> FilesAdded:
-    """Attach or detach tags on files, moving none; an unresolved file is skipped and counted."""
-    actionable = await access.actionable_of(viewer, body.asset_ids)
-
+) -> FilesAddedStarted:
+    """Attach or detach tags on files, moving none; an unresolved file is skipped and counted. A
+    whole selection is handed to a task."""
     for tag_id in body.tag_ids:
         if await service.get(viewer, tag_id) is None:
             raise _missing()
+    if body.selection is not None:
+        asked = {"tag_ids": body.tag_ids, "add": body.add}
+        return FilesAddedStarted(job_id=await actions.start(viewer, body.selection, TAGS, asked))
+    actionable = await access.actionable_of(viewer, body.asset_ids)
 
     landed: list[str] = []
     changed = (
@@ -755,17 +767,21 @@ async def set_o_count(
 async def set_rating_many(
     body: RatingMany,
     access: Annotated[Repository, Depends(wiring.access)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     user_state: Annotated[UserStateStore, Depends(wiring.user_state)],
-) -> BulkWriteDone:
+) -> BulkWriteStarted:
     """The same stars, over a selection, in one request; files not acted on are counted."""
+    if body.selection is not None:
+        asked = {"rating": body.rating}
+        return BulkWriteStarted(job_id=await actions.start(viewer, body.selection, RATING, asked))
     actionable = await access.actionable_of(viewer, body.asset_ids)
     changed = (
         await user_state.set_rating_many(actionable.allowed, viewer.id, body.rating)
         if actionable.allowed
         else 0
     )
-    return BulkWriteDone.after(actionable, changed)
+    return BulkWriteStarted.after(actionable, changed)
 
 
 @router.put("/assets/{asset_id}/pin", dependencies=[Depends(csrf_protect)])
@@ -793,17 +809,21 @@ async def set_asset_pinned(
 async def set_asset_pinned_many(
     body: PinMany,
     access: Annotated[Repository, Depends(wiring.access)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     user_state: Annotated[UserStateStore, Depends(wiring.user_state)],
-) -> BulkWriteDone:
+) -> BulkWriteStarted:
     """Pin a selection, or take the pins off it, in one request."""
+    if body.selection is not None:
+        asked = {"pinned": body.pinned}
+        return BulkWriteStarted(job_id=await actions.start(viewer, body.selection, PIN, asked))
     actionable = await access.actionable_of(viewer, body.asset_ids)
     changed = (
         await user_state.set_pinned_many(actionable.allowed, viewer.id, body.pinned)
         if actionable.allowed
         else 0
     )
-    return BulkWriteDone.after(actionable, changed)
+    return BulkWriteStarted.after(actionable, changed)
 
 
 @router.put("/assets/{asset_id}/favorite", dependencies=[Depends(csrf_protect)])
@@ -831,14 +851,18 @@ async def set_favorite(
 async def set_favorite_many(
     body: FavoriteMany,
     access: Annotated[Repository, Depends(wiring.access)],
+    actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
     user_state: Annotated[UserStateStore, Depends(wiring.user_state)],
-) -> BulkWriteDone:
+) -> BulkWriteStarted:
     """The heart, over a selection, in one request; the stars are left as they were."""
+    if body.selection is not None:
+        asked = {"favorite": body.favorite}
+        return BulkWriteStarted(job_id=await actions.start(viewer, body.selection, FAVORITE, asked))
     actionable = await access.actionable_of(viewer, body.asset_ids)
     changed = (
         await user_state.set_favorite_many(actionable.allowed, viewer.id, body.favorite)
         if actionable.allowed
         else 0
     )
-    return BulkWriteDone.after(actionable, changed)
+    return BulkWriteStarted.after(actionable, changed)

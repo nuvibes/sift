@@ -734,15 +734,17 @@ class TagService:
         box_id: str | None = None,
         actor: Actor,
         landed: list[str] | None = None,
+        acts: dict[str, str] | None = None,
     ) -> int:
         """Attach or detach tags and touch no file on disk; `source` None means a person did it. A
         paced page of files per write: a dropped link can bring thousands. `landed` is given each
-        file that changed, once per tag."""
+        file that changed, once per tag. `acts`, a press's one act per tag, is kept by a caller
+        whose press is several calls."""
         # One stamp for the whole press: it happened at one moment.
         decided_at = self._now()
         named = await self._names_of(tag_ids)
         # One act per tag for the whole press, each page adding the files it wrote.
-        acts: dict[str, str] = {}
+        acts = {} if acts is None else acts
         written = 0
         wanted = list(asset_ids)
         pacer = PagePacer(ASSIGN_FIRST_PAGE, most=ASSIGN_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)

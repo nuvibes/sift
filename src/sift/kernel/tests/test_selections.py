@@ -543,6 +543,7 @@ async def test_an_action_for_admins_stops_for_one_who_is_an_admin_no_longer(
     assert marks.files == []
 
 
+@pytest.mark.parametrize("one_is_gone", [True, False])
 async def test_a_row_counts_no_file_a_readers_hidden_holds(
     temp_db: Database,
     access: Repository,
@@ -553,9 +554,10 @@ async def test_a_row_counts_no_file_a_readers_hidden_holds(
     marks: Marks,
     job_queue: JobQueue,
     small_pages: None,
+    one_is_gone: bool,
 ) -> None:
-    """The guest's file in their own Hidden is one the admin acts on: the admin's row says all of
-    them, and a reader whose Hidden holds one is told of the rest."""
+    """A file in another admin's Hidden is one this admin acts on: their row says all of them, and
+    a reader whose Hidden holds one is told of the rest."""
     other = await create_user(temp_db, Role.ADMIN)
     await plain_files(temp_db, world.leaf, 3)
     kept = await selections.make(actors.admin, EVERYTHING, wall="", files=3)
@@ -567,7 +569,8 @@ async def test_a_row_counts_no_file_a_readers_hidden_holds(
     await temp_db.execute(_SHARE, (new_id(), world.leaf, actors.guest.id))
     job_id = await actions.start(actors.admin, SelectionAsked(id=kept.id), "mark", {})
     marks.unchanged = 1
-    await temp_db.execute("DELETE FROM assets WHERE id = ?", (listed[-1],))
+    if one_is_gone:
+        await temp_db.execute("DELETE FROM assets WHERE id = ?", (listed[-1],))
     context = await _claimed(job_queue)
 
     await actions.run(context)
@@ -583,7 +586,7 @@ async def test_a_row_counts_no_file_a_readers_hidden_holds(
         other.id: f"Mark {kept.files - 1} files",
     }
     assert job.note is not None and "needed no change" not in job.note
-    assert job.note.endswith(" Files Sift couldn't reach were left as they were.")
+    assert ("Files Sift couldn't reach were left as they were." in job.note) is one_is_gone
 
 
 def test_files_are_named_by_id_or_by_a_selection_and_not_both() -> None:

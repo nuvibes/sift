@@ -7,6 +7,7 @@ from sift.kernel.settings_registry import ReadBy, register_setting
 from sift.slices.tags_ratings.enrich import TagWriter
 from sift.slices.tags_ratings.router import router
 from sift.slices.tags_ratings.service import SERVICE, DuplicateTag, Tag, TagLoop, TagService
+from sift.slices.tags_ratings.whole_selection import register_actions
 
 RATING_SCALE_KEY = "ratings.scale"
 
@@ -36,5 +37,6 @@ __all__ = [
     "TagLoop",
     "TagService",
     "TagWriter",
+    "register_actions",
     "router",
 ]

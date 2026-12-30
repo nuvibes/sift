@@ -306,6 +306,7 @@ def test_one_call_hearts_the_whole_selection(client: TestClient, library: Librar
         "reason": None,
         "reason_many": None,
         "vault_locked": False,
+        "job_id": None,
     }
     assert _seen(client, library.shared)["favorite"] is True
     assert _seen(client, library.private)["favorite"] is True

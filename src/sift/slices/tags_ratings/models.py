@@ -9,6 +9,7 @@ from pydantic import Field, field_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
+from sift.kernel.selections import FilesAsked
 from sift.kernel.text import clean_name
 from sift.kernel.wire import ReaderRecord, Wire
 
@@ -97,10 +98,10 @@ class TagWrite(Wire):
         return clean_name(value, what="a tag's name")
 
 
-class TagAssignment(Wire):
+class TagAssignment(FilesAsked):
     """Which assets, which tags, and whether they are going on or coming off."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
     tag_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_TAGS)
     add: bool = True
 
@@ -129,24 +130,24 @@ class FavoriteWrite(Wire):
     favorite: bool
 
 
-class FavoriteMany(Wire):
+class FavoriteMany(FilesAsked):
     """The heart over a whole selection, one target state for all of them."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
     favorite: bool
 
 
-class RatingMany(Wire):
+class RatingMany(FilesAsked):
     """One rating across a selection, or null to clear it across all of them."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
     rating: int | None = Field(default=None, ge=MIN_RATING, le=MAX_RATING)
 
 
-class PinMany(Wire):
+class PinMany(FilesAsked):
     """The pin over a whole selection, one target state for all of them."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
     pinned: bool
 
 
