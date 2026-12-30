@@ -1,10 +1,13 @@
 {
  "added or written again since this list began, and no step of the walk reaches it yet: a debt, not a decision": {
   "kernel.access.arrivals select:json_each": 2,
+  "kernel.access.held_follows select:held_carried": 1,
   "kernel.access.history_feed select:json_each": 1,
   "kernel.access.history_held select:json_each": 1,
   "kernel.access.into_sight select:folder_ancestry": 1,
-  "kernel.access.into_sight with:json_each": 3,
+  "kernel.access.into_sight with:json_each": 2,
+  "kernel.access.into_sight with:json_each walks asset_locations": 1,
+  "kernel.access.made_person select:workbench_decision_subjects": 1,
   "kernel.access.ranked select:viewer_assets": 2,
   "kernel.access.repository.wall_loops with:json_each": 3,
   "kernel.access.shared_files select:users": 1,
@@ -19,7 +22,9 @@
   "slices.insights.metrics_record select:site_user_state": 1,
   "slices.organize.made_folders select:workbench_decision_subjects": 1,
   "slices.organize.receipts update:workbench_decisions": 1,
-  "slices.people.merge_paged select:usernames": 1
+  "slices.people.merge_paged select:usernames": 1,
+  "slices.people.on_files delete:asset_people": 1,
+  "slices.tags_ratings.on_files delete:asset_tags": 1
  },
  "not run by the walk when this list began: a debt, not a decision": {
   "_capped_count_query with:json_each": 1,
@@ -463,7 +468,7 @@
   "kernel.jobs.run_failures select:viewer_assets walks viewer_assets": 1,
   "kernel.jobs.run_files select:users": 1,
   "kernel.ledger select:workbench_decisions": 1,
-  "kernel.ledger update:workbench_decisions": 2,
+  "kernel.ledger update:workbench_decisions": 1,
   "kernel.messages select:json_each": 2,
   "kernel.presses insert:workbench_decision_subjects": 1,
   "kernel.presses insert:workbench_decisions": 1,

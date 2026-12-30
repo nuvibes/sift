@@ -468,6 +468,27 @@
    },
    "why": "rebuilding the search index and scanning a folder: a page or a row at a time"
   },
+  "delete:backlog_counts#053e288e": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
+  },
+  "delete:backlog_files#1b678fc3": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
+  },
+  "delete:backlog_terms#5c260a2c": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
+  },
   "delete:dedup_blocks#ebfda712@pass": {
    "stage": "db.write",
    "steps": {
@@ -5863,6 +5884,22 @@
     "80000": 0
    }
   },
+  "select:undo_rows#8f8eb80d": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/assets/tags"
+  },
+  "select:undo_rows#8f8eb80d@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "new to the record, or written again since: asked by pass act_on_selection"
+  },
   "select:user_settings#09d14425": {
    "stage": "db.read",
    "steps": {
@@ -6931,6 +6968,22 @@
     "80000": 0
    }
   },
+  "select:workbench_decisions#4d79e72b": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin POST /api/assets/tags"
+  },
+  "select:workbench_decisions#4d79e72b@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by pass act_on_selection"
+  },
   "select:workbench_decisions#6f2862c5": {
    "stage": "db.read",
    "steps": {
@@ -7098,6 +7151,13 @@
     "20000": 336
    },
    "why": "reading files' kinds again: a page or a row at a time"
+  },
+  "update:backlog_files#bfb14810": {
+   "stage": "db.write",
+   "steps": {
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/semantic/status"
   },
   "update:backlog_terms#db96fd1a": {
    "stage": "db.write",
@@ -7762,6 +7822,14 @@
    },
    "why": "a merge re-points the decisions on the losing person: more steps on this schema, one more index on the table; flat with the library",
    "per": "library"
+  },
+  "update:workbench_decisions#872a825b@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 1600,
+    "80000": 1600
+   },
+   "why": "new to the record, or written again since: asked by pass act_on_selection"
   },
   "with:acl_grants#1aca894c": {
    "stage": "db.read",
