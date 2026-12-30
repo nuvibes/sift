@@ -22,8 +22,13 @@ from sift.kernel.access.repository.views import (
     _like_anywhere,
     _loop_from_row,
 )
+from sift.kernel.access.repository.wall_loops import LoopsOf
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
+
+
+def _which(asset_id: str | None) -> LoopsOf:
+    return LoopsOf.EVERY_FILE if asset_id is None else LoopsOf.ONE_FILE
 
 
 class LoopReads(RepositoryCore):
@@ -70,7 +75,7 @@ class LoopReads(RepositoryCore):
 
         where, bound = asset_filter.predicate()
         rows = await self._db.fetch_all(
-            loops_query(where),
+            loops_query(where, _which(asset_id)),
             {
                 **bound,
                 **self._loop_params(
@@ -93,7 +98,7 @@ class LoopReads(RepositoryCore):
         (`loop_reach`). None either way."""
         where, bound = NO_FILTER.predicate()
         rows = await self._db.fetch_all(
-            loops_query(where),
+            loops_query(where, LoopsOf.ITSELF),
             {
                 **bound,
                 **self._loop_params(
@@ -163,7 +168,7 @@ class LoopReads(RepositoryCore):
 
         where, bound = asset_filter.predicate()
         rows = await self._db.fetch_all(
-            loops_position(where),
+            loops_position(where, _which(asset_id)),
             {
                 **bound,
                 **self._loop_params(

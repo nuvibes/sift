@@ -8,7 +8,7 @@ from dataclasses import replace
 import pytest
 
 from sift.kernel.access import Role
-from sift.kernel.access.ranked import VIEWER_FILES, ranked_among
+from sift.kernel.access.ranked import VIEWER_FILES, files_of_viewer, ranked_among
 from sift.kernel.db import Database
 from sift.testing.fixtures import create_user
 
@@ -53,7 +53,9 @@ async def _share_and_hide(db: Database, user_id: str) -> None:
 
 async def _ranked(db: Database, binds: object) -> set[str]:
     rows = await db.fetch_all(VIEWER_FILES, binds)  # type: ignore[arg-type]
-    return {str(row["asset_id"]) for row in rows}
+    found = {str(row["asset_id"]) for row in rows}
+    assert await files_of_viewer(db, binds) == found  # type: ignore[arg-type]
+    return found
 
 
 async def test_a_guest_ranks_their_own_files_and_the_vault_only_while_open(

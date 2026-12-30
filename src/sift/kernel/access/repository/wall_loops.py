@@ -3,10 +3,21 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
+
 from sift.kernel.access.default_covers import LOOP_ART_MARKS
 from sift.kernel.access.entity_facets import tag_seen
 from sift.kernel.access.loop_reach import loop_shown
-from sift.kernel.access.repository.walls import _cut, _filtered, _position, _wall
+from sift.kernel.access.repository.walls import (
+    _ORDER_AT,
+    _PAGE_AT,
+    _SELECT_AT,
+    _cut,
+    _filtered,
+    _one_seam,
+    _position,
+    _wall,
+)
 from sift.kernel.access.visibility_verdict import (
     ANY_COPY_MISSING,
     CONCEALED_BY_THIS_FILE,
@@ -149,8 +160,8 @@ SELECT l.id, l.asset_id, l.name, l.start_ms, l.end_ms, l.created_at, l.created_b
   JOIN viewer_assets v ON v.asset_id = l.asset_id AND v.user_id = :viewer
   JOIN assets a ON a.id = l.asset_id
   LEFT JOIN asset_user_state h ON h.asset_id = l.asset_id AND h.user_id = :viewer
- WHERE (:loop_id IS NULL OR l.id = :loop_id)
-   AND (:loop_asset_id IS NULL OR l.asset_id = :loop_asset_id)
+ WHERE 1 = 1
+   -- The Loops asked about are named here. See `LoopsOf`.
    -- The search box asks after what the tile is CALLED: the Loop's own name, or a name of its file
    -- (a Loop with no name is drawn under its file's). Read through `v`, so a Loop of a file the
    -- viewer may not see is never asked, whatever the join order.
@@ -207,15 +218,49 @@ SELECT l.id, l.asset_id, l.name, l.start_ms, l.end_ms, l.created_at, l.created_b
     TAG_SEEN=tag_seen("t.id", "ts"),
     ART_MARKS=LOOP_ART_MARKS.format(loop="l"),
 )
-_LOOPS_HEAD, _LOOPS_ACCESS = _cut(_VISIBLE_LOOPS, "_VISIBLE_LOOPS")
-#: The loops wall in pieces. The one of the five with no ROW filter seam (a Loop has no facets
-#: of its own), so `loops_position` splices at the file filter alone, exactly as `loops_query`
-#: does.
-_LOOPS = _wall(_VISIBLE_LOOPS, "_VISIBLE_LOOPS")
-LOOPS_POSITION = _position(_LOOPS)
 
 
-def loops_query(where: str) -> str:
+class LoopsOf(StrEnum):
+    """Which Loops a statement asks about, written into it so each is found by its own index."""
+
+    EVERY_FILE = "every_file"
+    ONE_FILE = "one_file"
+    ITSELF = "itself"
+
+
+_FROM_LOOPS = "\n  JOIN viewer_assets v ON"
+_ASKED = " WHERE 1 = 1\n   -- The Loops asked about are named here. See `LoopsOf`.\n"
+
+#: Every file's are read from the Loops, which are few beside the files a viewer may see. One
+#: file is looked for among the viewer's own, so the Loops on a file they may not see cost nothing.
+_BY_WHICH = {
+    LoopsOf.EVERY_FILE: ("\n  CROSS JOIN viewer_assets v ON", " WHERE 1 = 1\n"),
+    LoopsOf.ONE_FILE: (
+        _FROM_LOOPS,
+        " WHERE v.asset_id = :loop_asset_id AND l.asset_id = :loop_asset_id\n",
+    ),
+    LoopsOf.ITSELF: (_FROM_LOOPS, " WHERE l.id = :loop_id\n"),
+}
+
+
+def _asking(which: LoopsOf) -> str:
+    joined, asked = _BY_WHICH[which]
+    statement = _one_seam(_VISIBLE_LOOPS, "_VISIBLE_LOOPS", _FROM_LOOPS, joined)
+    return _one_seam(statement, "_VISIBLE_LOOPS", _ASKED, asked)
+
+
+_TOTAL = "COUNT(*) OVER () AS total_count"
+
+#: Each in pieces. The one wall with no ROW filter seam (a Loop has no facets of its own), so
+#: both reads splice at the file filter alone.
+_LOOPS = {which: _wall(_asking(which), "_VISIBLE_LOOPS") for which in LoopsOf}
+#: The rules and the order a page's second read asks again, over the ids the first one chose.
+_PAGED = _LOOPS[LoopsOf.ITSELF]
+_DRAWN = _one_seam(_PAGED.columns, "_VISIBLE_LOOPS", _TOTAL, "pg.total_count AS total_count")
+_POSITIONS = {which: _position(wall) for which, wall in _LOOPS.items()}
+
+
+def loops_query(where: str, which: LoopsOf = LoopsOf.EVERY_FILE) -> str:
     """Loops this viewer may see, filtered to what a filter reaches.
 
     The filter filters which FILES the loops are cut from, which is what makes "the loops on
@@ -226,15 +271,39 @@ def loops_query(where: str) -> str:
     carries it, or the video does), and the statement's own final WHERE answers both, per Loop,
     from `:loop_tag`. So the caller hands the tag over as `tag` and leaves it out of the filter.
 
+    The page's Loops are chosen on their ids first and drawn after, so a tile's pictures and tags
+    are read for that page alone. The second read asks every rule again: it can drop a Loop, never
+    add one. The choice does read every Loop the filter leaves, since the total is this viewer's
+    alone and a pin puts a Loop before any index's order.
+
     Not by widening the seam to `(<filter>) OR <a Loop of this file carries the tag>`: the OR would
     let a video with a tagged Loop past EVERY other condition in the filter, so on a tag's Loops tab
     with the bar set to `media:image`, or on `?person=P&tag=T`, the Loops of videos the filter had
     ruled out would come back. The final WHERE already says everything such a widening would.
     """
-    return _filtered(_LOOPS_HEAD, _LOOPS_ACCESS, where)
+    wall = _LOOPS[which]
+    head, rest = _cut(wall.body, "_VISIBLE_LOOPS")
+    return (
+        wall.ctes
+        + "\n, paged(loop_id, total_count) AS MATERIALIZED (\nSELECT l.id, COUNT(*) OVER ()"
+        + wall.from_at
+        + _filtered(head, rest, where)
+        + _ORDER_AT
+        + wall.order
+        + _PAGE_AT
+        + ")"
+        + _SELECT_AT
+        + _DRAWN
+        + "\n  FROM paged pg\n  CROSS JOIN "
+        + _PAGED.source
+        + _PAGED.body.replace("l.id = :loop_id", "l.id = pg.loop_id")
+        + _ORDER_AT
+        + _PAGED.order
+        + _PAGED.tail
+    )
 
 
-def loops_position(where: str) -> str:
+def loops_position(where: str, which: LoopsOf = LoopsOf.EVERY_FILE) -> str:
     """Where one Loop sits in that same wall.
 
     The same seam the listing splices, with the same filter: a wall ranked any other way would put a
@@ -243,5 +312,5 @@ def loops_position(where: str) -> str:
     text. One argument rather than two, because this wall has no row filtering to splice: a Loop
     has no facets of its own.
     """
-    head, rest = _cut(LOOPS_POSITION, "LOOPS_POSITION")
+    head, rest = _cut(_POSITIONS[which], "_POSITIONS")
     return _filtered(head, rest, where)

@@ -10,7 +10,7 @@ from enum import StrEnum
 from typing import Literal
 
 from sift.kernel.access import Viewer
-from sift.kernel.access.ranked import FINGERPRINTS_OF_VIEWER, VIEWER_FILES, ranked_among
+from sift.kernel.access.ranked import FINGERPRINTS_OF_VIEWER, files_of_viewer, ranked_among
 from sift.kernel.content import perceptual
 from sift.kernel.content.duplicates import DuplicateReads, Fingerprint
 from sift.kernel.db import Database
@@ -78,8 +78,7 @@ class SimilarFinder:
     ) -> Similar:
         """Anybody but an admin: ranked among their own files from the start, so a file they may
         not see costs nothing, however near it sits."""
-        rows = await database.fetch_all(VIEWER_FILES, binds)
-        theirs = frozenset(str(row["asset_id"]) for row in rows)
+        theirs = await files_of_viewer(database, binds)
         if asset_id not in theirs:
             return Similar(tier=Tier.MATCHES, neighbours=())
         near = await prints_kept_for(database).near(database, asset_id, theirs)

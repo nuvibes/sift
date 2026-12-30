@@ -116,6 +116,8 @@ _PROBE_CURRENT = (
 
 #: Read files whose reading is not kept (or kept under an older `PROBE_VERSION`, which is how a
 #: change to the reading reaches files already read), for the one-ffprobe-a-file catch-up.
+# The plus keeps the read off the index on `added_at`: with none lacking every file is read, and
+# in that order each is fetched from another part of the disk.
 _ASSETS_LACKING_PROBE_ROWS = """
 SELECT a.id FROM assets a
 WHERE a.probed_at IS NOT NULL
@@ -123,7 +125,7 @@ WHERE a.probed_at IS NOT NULL
                    WHERE p.asset_id = a.id AND p.probe_version >= ?
                      AND (p.probe_version >= ? OR a.mime IS NOT 'image/jpeg'
                           OR a.media_type IS NOT 'image'))
-ORDER BY a.added_at, a.id
+ORDER BY +a.added_at, a.id
 LIMIT ?
 """
 

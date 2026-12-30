@@ -16,7 +16,7 @@ import numpy as np
 import numpy.typing as npt
 
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
-from sift.kernel.access.ranked import VIEWER_FILES, ranked_among
+from sift.kernel.access.ranked import VIEWER_FILES, files_of_viewer, ranked_among
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce_now, who_may_see_these_files
@@ -560,10 +560,9 @@ class VectorStore:
     async def _seen_by(self, among: Mapping[str, object], asset_ids: list[str] | None) -> set[str]:
         """Which of these files the viewer `among` binds may see; with None, all of them."""
         if asset_ids is None:
-            rows = await self._database.fetch_all(VIEWER_FILES, among)
-        else:
-            asked = {**among, "ids": json.dumps(asset_ids)}
-            rows = await self._database.fetch_all(_SEEN_AMONG, asked)
+            return set(await files_of_viewer(self._database, among))
+        asked = {**among, "ids": json.dumps(asset_ids)}
+        rows = await self._database.fetch_all(_SEEN_AMONG, asked)
         return {str(row["asset_id"]) for row in rows}
 
     async def describes(self, asset_id: str, *, revision: str) -> list[float]:

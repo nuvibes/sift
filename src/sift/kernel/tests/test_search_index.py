@@ -9,6 +9,8 @@ unscoped: who may see a row is decided when it is READ, against the person askin
 from __future__ import annotations
 
 import json
+from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -371,6 +373,26 @@ async def test_the_kept_unindexed_count_follows_every_way_the_map_and_the_librar
     await index_assets(temp_db, rebuild=True)
     assert await _kept_agrees(temp_db) == 0
     assert await anything_unindexed(temp_db) is False
+
+
+async def test_a_pass_says_how_many_files_wait_without_counting_the_library(
+    temp_db: Database, world: World
+) -> None:
+    async def steps() -> int:
+        counted = Counted(Path(temp_db.path))
+        try:
+            await search_index.unindexed_count(cast(Database, counted))
+            return counted.steps
+        finally:
+            counted.connection.close()
+
+    few = await steps()
+    async with temp_db.write() as connection:
+        await connection.executemany(
+            _INSERT, [(new_id(), f"digest-{n}", f"{n}.mp4") for n in range(300)]
+        )
+
+    assert await steps() == few
 
 
 async def test_a_trigger_lost_with_its_table_is_put_back_and_the_count_redone(

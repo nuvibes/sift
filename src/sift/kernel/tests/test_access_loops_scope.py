@@ -74,12 +74,17 @@ async def _shaped(temp_db: Database, shape: str) -> None:
 
 
 async def _steps(
-    db: Database, viewer: Viewer, called: str | None = None, tag: str | None = None
+    db: Database,
+    viewer: Viewer,
+    called: str | None = None,
+    tag: str | None = None,
+    asset_id: str | None = None,
+    limit: int = 60,
 ) -> tuple[int, list[str]]:
     counted: Any = Counted(db.path)
     try:
         page = await LoopReads(counted, _NO_STORE).list_loops(
-            viewer, limit=60, called=called, tag=tag
+            viewer, limit=limit, called=called, tag=tag, asset_id=asset_id
         )
         return counted.steps, [one.id for one in page.items]
     finally:
@@ -93,6 +98,8 @@ async def test_a_guest_pays_nothing_for_loops_on_files_they_may_not_see(
 ) -> None:
     """Forty hidden Loops answering the guest's word or tag cost exactly what none do."""
     await _shaped(temp_db, shape)
+    many: dict[str, Any]
+    one: dict[str, Any]
     many, one = (
         ({"called": "zqxv"}, {"called": "zqxw"})
         if ask == "called"
@@ -106,3 +113,38 @@ async def test_a_guest_pays_nothing_for_loops_on_files_they_may_not_see(
     every = await _steps(temp_db, actors.admin, **many)
     assert len(every[1]) == _HIDDEN + 1
     assert every[0] != (await _steps(temp_db, actors.admin, **one))[0]
+
+
+async def _more_loops(temp_db: Database, asset_id: str, count: int) -> None:
+    async with temp_db.write() as connection:
+        await connection.executemany(_LOOP, [(new_id(), asset_id, "more") for _ in range(count)])
+
+
+async def test_a_page_reads_a_tiles_pictures_for_its_own_loops_alone(
+    actors: Actors, library: _Library, temp_db: Database, world: World
+) -> None:
+    """A Loop past the page costs its place in the order and the total, not a tile."""
+    more = 120
+    first = await _steps(temp_db, actors.admin, limit=1)
+    await _more_loops(temp_db, world.loose, more)
+    after = await _steps(temp_db, actors.admin, limit=1)
+    assert (after[0] - first[0]) / more < 100
+    assert len((await _steps(temp_db, actors.admin, limit=200))[1]) == _HIDDEN + 1 + more
+
+
+@pytest.mark.parametrize("shape", sorted(_SHAPES))
+async def test_one_files_loops_cost_nothing_for_any_other_file(
+    actors: Actors, library: _Library, temp_db: Database, world: World, shape: str
+) -> None:
+    """Asked by the player for every file it opens. A guest pays the same for a file they may not
+    see however many Loops it holds."""
+    await _shaped(temp_db, shape)
+    for viewer, asset_id, shown in (
+        (actors.admin, world.solo, [library.shared]),
+        (actors.guest, world.solo, [library.shared]),
+        (actors.guest, world.twin, []),
+    ):
+        before = await _steps(temp_db, viewer, asset_id=asset_id)
+        await _more_loops(temp_db, world.loose if asset_id == world.solo else asset_id, 100)
+        assert await _steps(temp_db, viewer, asset_id=asset_id) == before
+        assert before[1] == shown

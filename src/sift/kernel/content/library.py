@@ -437,13 +437,20 @@ SELECT * FROM folders
  ORDER BY rel_path
 """
 
-# Keyset paged, as OFFSET slows and skips rows while the scanner writes; an empty prefix means
-# the whole root, so one statement serves both and a folder scan never sweeps wider.
+# Keyset paged, as OFFSET slows and skips rows while the scanner writes; by path, which is the
+# order the root's own index holds, so a page is read from where the last one ended. A file that
+# moves meanwhile is on the disk, whichever side of the cursor its row lands.
 _LOCATIONS_IN_ROOT_AFTER = """
 SELECT * FROM asset_locations
- WHERE root_id = ? AND status = 'present' AND id > ?
-   AND substr(rel_path, 1, ?) = ?
- ORDER BY id
+ WHERE root_id = ? AND rel_path > ? AND status = 'present'
+ ORDER BY rel_path
+ LIMIT ?
+"""
+
+_LOCATIONS_UNDER_AFTER = """
+SELECT * FROM asset_locations
+ WHERE root_id = ? AND rel_path > ? AND rel_path < ? AND status = 'present'
+ ORDER BY rel_path
  LIMIT ?
 """
 
@@ -915,18 +922,21 @@ class LibraryStore:
     async def iter_locations_in_root(
         self, root_id: str, *, under: str = ROOT_REL_PATH, batch: int = 500
     ) -> AsyncIterator[Location]:
-        """Every location believed present under `under`, a batch at a time in id order."""
-        prefix = subtree_prefix(under)
-        cursor = ""
+        """Every location believed present under `under`, a batch at a time in path order."""
+        cursor = subtree_prefix(under)
         while True:
-            rows = await self._db.fetch_all(
-                _LOCATIONS_IN_ROOT_AFTER, (root_id, cursor, len(prefix), prefix, batch)
-            )
+            if under == ROOT_REL_PATH:
+                rows = await self._db.fetch_all(_LOCATIONS_IN_ROOT_AFTER, (root_id, cursor, batch))
+            else:
+                # "0" is the character after "/", so the range is the folder's own.
+                rows = await self._db.fetch_all(
+                    _LOCATIONS_UNDER_AFTER, (root_id, cursor, under + "0", batch)
+                )
             if not rows:
                 return
             for row in rows:
                 yield location_from_row(row)
-            cursor = str(rows[-1]["id"])
+            cursor = str(rows[-1]["rel_path"])
 
     async def _require_root_folder(self, connection: Connection, root_id: str) -> FolderRow:
         rows = list(await connection.execute_fetchall(_FOLDER_AT, (root_id, ROOT_REL_PATH)))

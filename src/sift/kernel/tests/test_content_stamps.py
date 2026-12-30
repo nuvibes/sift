@@ -33,6 +33,7 @@ from sift.kernel.content import hashing, identity_probes
 from sift.kernel.content import schema as content_schema
 from sift.kernel.content.identity import (
     PROBE_VERSION,
+    PROBE_VERSION_NOT_A_JPEG,
     RECIPE_VERSIONS,
     ContentStore,
     DerivativeKind,
@@ -40,12 +41,14 @@ from sift.kernel.content.identity import (
     lacks_derivative,
     lacks_fingerprint,
 )
+from sift.kernel.content.identity_probes import _ASSETS_LACKING_PROBE_ROWS
 from sift.kernel.content.perceptual import FINGERPRINT_VERSION
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.landing import registered_landings
 from sift.testing.fixtures import LibraryRoot
 from sift.testing.owed import wanting
+from sift.testing.statement_plans import plan_of
 
 pytestmark = pytest.mark.regression
 
@@ -276,6 +279,26 @@ async def test_the_catch_up_offers_only_files_whose_reading_was_never_kept(
 
     assert await store.assets_lacking_probe_rows(10) == [waiting]
     assert await store.assets_lacking_probe_rows_count() == 1
+
+
+async def test_the_catch_up_offers_the_oldest_first_and_reads_the_files_as_they_lie(
+    store: ContentStore, temp_db: Database
+) -> None:
+    """Every start asks this of every file read, and in the order of `added_at` each is fetched
+    from another part of the disk."""
+    newest, oldest, middle = [await _one_video(temp_db) for _ in range(3)]
+    for asset_id, at in ((newest, 30), (oldest, 10), (middle, 20)):
+        await temp_db.execute(
+            "UPDATE assets SET probed_at = 1, added_at = ? WHERE id = ?", (at, asset_id)
+        )
+
+    assert await store.assets_lacking_probe_rows(2) == [oldest, middle]
+    plan = plan_of(
+        Path(temp_db.path),
+        _ASSETS_LACKING_PROBE_ROWS,
+        (PROBE_VERSION_NOT_A_JPEG, PROBE_VERSION, 2),
+    )
+    assert not any("ix_assets_added_id" in step for step in plan)
 
 
 async def test_the_catch_up_writes_the_answer_and_the_sound_together(

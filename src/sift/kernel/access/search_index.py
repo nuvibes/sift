@@ -152,8 +152,8 @@ INSERT INTO assets_fts
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
-#: Whether any asset has no row yet: one read of the number triggers keep (`search_unindexed`).
-_ANY_UNINDEXED = "SELECT n FROM search_unindexed WHERE id = 1"
+#: How many assets have no row yet: one read of the number triggers keep (`search_unindexed`).
+_UNINDEXED_COUNT = "SELECT n FROM search_unindexed WHERE id = 1"
 
 _NOT_YET_INDEXED = """
 SELECT a.id FROM assets a
@@ -347,23 +347,15 @@ async def _write_page(
         await connection.execute(_REMEMBER_ROWS, (json.dumps(rowids),))
 
 
-_UNINDEXED_COUNT = """
-SELECT COUNT(*) AS waiting FROM assets a
- WHERE NOT EXISTS (SELECT 1 FROM assets_fts_rows m WHERE m.asset_id = a.id)
-"""
-
-
 async def unindexed_count(database: Database) -> int:
-    """How many assets have no row in the index yet, counted whole, for the pass about to do the
-    work."""
+    """How many assets have no row in the index yet, read off the kept number."""
     rows = await database.fetch_all(_UNINDEXED_COUNT)
-    return int(rows[0]["waiting"]) if rows else 0
+    return max(0, int(rows[0]["n"])) if rows else 0
 
 
 async def anything_unindexed(database: Database) -> bool:
-    """Whether any asset has no row in the index yet, read off the kept number."""
-    rows = await database.fetch_all(_ANY_UNINDEXED)
-    return bool(rows) and int(rows[0]["n"]) > 0
+    """Whether any asset has no row in the index yet."""
+    return await unindexed_count(database) > 0
 
 
 async def index_new_assets(database: Database, *, limit: int = 2_000) -> int:

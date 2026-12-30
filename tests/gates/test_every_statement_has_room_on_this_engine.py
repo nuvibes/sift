@@ -46,6 +46,7 @@ from sift.kernel.access.constraints import ENTITY_FACETS, PREDICATES
 from sift.kernel.access.repository import assets
 from sift.kernel.access.repository.asset_facets import FACETS
 from sift.kernel.access.repository.asset_orders import SORT_KEYS
+from sift.kernel.access.repository.wall_loops import LoopsOf
 from sift.kernel.content import identity_counts
 from sift.kernel.content.backlog import Term
 from sift.kernel.content.identity_models import DerivativeKind, Lack, Within
@@ -120,6 +121,7 @@ GIVEN: dict[str, Sequence[object]] = {
     "indexed": (True, False),
     "short": (True, False),
     "slot": (1,),
+    "which": tuple(LoopsOf),
     "user": (None, ":user"),
     "params": ({}, {"job_type": "scan"}, {"job_type": "scan", "state": "queued"}),
 }

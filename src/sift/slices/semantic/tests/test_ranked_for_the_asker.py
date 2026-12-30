@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import SIMILARITY, Repository, Role, Viewer
-from sift.kernel.access.ranked import VIEWER_FILES
+from sift.kernel.access.ranked import _FILES_AT_ONCE
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.ids import new_id
 from sift.slices.search.filters import FilterCompiler
@@ -384,5 +384,5 @@ async def test_a_guests_look_search_reads_their_own_files_once_wherever_they_sit
         return [run.sql for run in runs if "viewer_assets" in run.sql]
 
     # Their own files, ranked by themselves: one ask, never a second for files nearer than theirs.
-    assert asked(near) == asked(far) == asked(large) == [VIEWER_FILES]
+    assert asked(near) == asked(far) == asked(large) == [_FILES_AT_ONCE]
     assert [run.name for run in near] == [run.name for run in far] == [run.name for run in large]

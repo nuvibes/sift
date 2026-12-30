@@ -20,6 +20,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -51,6 +52,7 @@ from sift.kernel.ledger import Actor
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.tests.silent_disk import SilentDisk
 from sift.testing.fixtures import Actors, create_user, hide
+from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.usefixtures("library_store")
 
@@ -679,6 +681,55 @@ async def test_the_enumerator_stays_inside_its_root(
     seen = [location.rel_path async for location in library_store.iter_locations_in_root(one.id)]
 
     assert seen == ["a.mp4"]
+
+
+async def _scattered(
+    store: LibraryStore, database: Database, library: Path, folders: dict[str, int]
+) -> str:
+    """A library folder with this many files in each of these folders, added in no path order."""
+    root = await store.create_root(name="Videos", abs_path=library)
+    rows = {path: (await store.upsert_folder(root.id, path)).id for path in folders}
+    names = [(path, f"{path}/{n:03}.mp4") for path, count in folders.items() for n in range(count)]
+    for path, rel_path in sorted(names, key=lambda one: one[1][::-1]):
+        await make_asset(database, root.id, rows[path], rel_path)
+    return root.id
+
+
+async def test_the_enumerator_reads_one_folder_whatever_sorts_beside_it(
+    library_store: LibraryStore, temp_db: Database, library: Path
+) -> None:
+    beside = {"clips": 5, "clips/more": 2, "clips-2": 2, "clips0": 2, "Clips": 2, "clip": 2}
+    root_id = await _scattered(library_store, temp_db, library, beside)
+
+    seen = [
+        one.rel_path
+        async for one in library_store.iter_locations_in_root(root_id, under="clips", batch=2)
+    ]
+
+    assert seen == [f"clips/{n:03}.mp4" for n in range(5)] + [
+        f"clips/more/{n:03}.mp4" for n in range(2)
+    ]
+
+
+async def test_a_sweep_reads_each_row_once_however_many_pages_it_takes(
+    library_store: LibraryStore, temp_db: Database, library: Path
+) -> None:
+    """A page that began again at the root's first row read and sorted all of them each time."""
+    root_id = await _scattered(library_store, temp_db, library, {"clips": 6, "photos": 240})
+
+    async def steps(under: str, batch: int) -> int:
+        counted = Counted(Path(temp_db.path))
+        try:
+            store = LibraryStore(cast(Database, counted), Settings())
+            async for _ in store.iter_locations_in_root(root_id, under=under, batch=batch):
+                pass
+            return counted.steps
+        finally:
+            counted.connection.close()
+
+    whole = await steps("", 500)
+    assert await steps("", 10) < 2 * whole
+    assert await steps("clips", 500) < whole / 10
 
 
 # --- the schema says the same thing the code does --------------------------------------------

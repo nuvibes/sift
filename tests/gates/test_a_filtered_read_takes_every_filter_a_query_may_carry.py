@@ -36,6 +36,7 @@ from sift.kernel.access.constraints import _ARITY, _SET_VALUED, ENTITY_FACETS, P
 from sift.kernel.access.repository import assets
 from sift.kernel.access.repository.asset_facets import CODED_FACETS, FACETS, SEARCHED_NAMES
 from sift.kernel.access.repository.asset_orders import SORT_KEYS
+from sift.kernel.access.repository.wall_loops import LoopsOf
 from sift.kernel.access.repository.walls import ENTITY_SORT_KEYS
 from sift.kernel.db import Database, HeldRead
 from sift.kernel.db_functions import register
@@ -72,6 +73,7 @@ GIVEN: dict[str, Sequence[object]] = {
     ),
     **dict.fromkeys(("total", "matched", "among", "before", "indexed", "short"), (False, True)),
     "plain": (None, "name_az"),
+    "which": tuple(LoopsOf),
     "rows": ("1",),
     "start": (None,),
     "also": ("",),
