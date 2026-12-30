@@ -205,6 +205,7 @@ def _view(
         steps=steps,
         waits_for_password=job.state is JobState.BLOCKED and waits_for_password(job.error),
         reason=in_one_line(error) if job.state is JobState.FAILED and error else None,
+        ending=job.ending,
         later=_later(job),
         names=None
         if lines is None

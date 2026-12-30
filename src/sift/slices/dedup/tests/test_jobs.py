@@ -15,7 +15,14 @@ import pytest
 
 from sift.kernel.content.duplicates import DuplicateReads, Fingerprint
 from sift.kernel.db import Database
-from sift.kernel.jobs import Family, JobContext, JobQueue, register_handler, registered_handlers
+from sift.kernel.jobs import (
+    Family,
+    JobContext,
+    JobHeld,
+    JobQueue,
+    register_handler,
+    registered_handlers,
+)
 from sift.slices.dedup import matcher as matcher_module
 from sift.slices.dedup import schema
 from sift.slices.dedup import service as service_module
@@ -23,6 +30,7 @@ from sift.slices.dedup.grouping import group_pairs
 from sift.slices.dedup.jobs import (
     DEDUP_SCAN,
     POSTPONED_LONGEST_SECONDS,
+    WAITING_FOR_FILES,
     dedup_scan,
     register_handlers,
 )
@@ -108,10 +116,20 @@ async def _a_pass(
     await job_queue.enqueue(DEDUP_SCAN, {}, requested_by=requested_by)
     claimed = await job_queue.claim("worker-one")
     assert claimed is not None and claimed.type == DEDUP_SCAN
-    await dedup_scan(
-        JobContext(job=claimed, worker_id="worker-one", queue=job_queue), service=service, **kwargs
-    )
-    await job_queue.complete(claimed.id, "worker-one")
+    try:
+        ended = await dedup_scan(
+            JobContext(job=claimed, worker_id="worker-one", queue=job_queue),
+            service=service,
+            **kwargs,
+        )
+    except JobHeld as held:
+        assert held.one_waits
+        assert await job_queue.hold(
+            claimed.id, "worker-one", str(held), retry_in=held.retry_in, one_waits=True
+        )
+        return str(held)
+    said = None if ended is None else ended.said
+    await job_queue.complete(claimed.id, "worker-one", said=said)
     row = await job_queue.get(claimed.id)
     return str(row.note) if row is not None else ""
 
@@ -244,12 +262,16 @@ async def test_an_import_in_flight_puts_the_scan_off_and_its_end_compares_once(
     writing = await job_queue.enqueue("fingerprint_file", {"asset_id": first.asset.id})
     await temp_db.execute("UPDATE jobs SET state = 'running' WHERE id = ?", (writing,))
 
-    assert await _a_pass(job_queue, service) == "Waiting for the files still being read."
+    assert await _a_pass(job_queue, service) == WAITING_FOR_FILES
     assert compared == []
+    done = await temp_db.fetch_all(
+        "SELECT id FROM jobs WHERE type = ? AND state = 'done'", (DEDUP_SCAN,)
+    )
+    assert done == [], "a run that only put itself off is no run"
     waiting = await temp_db.fetch_all(
         "SELECT id FROM jobs WHERE type = ? AND state = 'queued'", (DEDUP_SCAN,)
     )
-    assert len(waiting) == 1, "asked again, for when the import settles"
+    assert len(waiting) == 1, "the same row, for when the import settles"
     await temp_db.execute("UPDATE jobs SET state = 'done' WHERE id = ?", (writing,))
     await temp_db.execute("UPDATE jobs SET run_after = NULL WHERE id = ?", (str(waiting[0]["id"]),))
     claimed = await job_queue.claim("worker-one")
@@ -291,11 +313,11 @@ async def test_a_scan_is_put_off_an_hour_at_most_and_a_press_never(
         await temp_db.execute("DELETE FROM jobs WHERE type = ?", (DEDUP_SCAN,))
         return await _a_pass(job_queue, service, requested_by, clock=lambda: now[0])
 
-    assert await at(0) == "Waiting for the files still being read."
-    assert await at(POSTPONED_LONGEST_SECONDS - 1) == "Waiting for the files still being read."
+    assert await at(0) == WAITING_FOR_FILES
+    assert await at(POSTPONED_LONGEST_SECONDS - 1) == WAITING_FOR_FILES
     assert await at(0, requested_by="u1") == "Found no new pairs to review."
     assert compared == [1], "a press compares while the import runs"
-    assert await at(10) == "Waiting for the files still being read.", "the wait starts again"
+    assert await at(10) == WAITING_FOR_FILES, "the wait starts again"
     assert await at(10 + POSTPONED_LONGEST_SECONDS) == "Found no new pairs to review."
     assert compared == [1], "compared nothing: no fingerprint moved since the press"
 

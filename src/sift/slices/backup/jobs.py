@@ -11,6 +11,7 @@ from sift.kernel.access import Viewer
 from sift.kernel.jobs import (
     JobCanceled,
     JobContext,
+    JobHeld,
     JobQueue,
     JobState,
     register_handler,
@@ -28,6 +29,9 @@ BACKUP_RUN = "backup_run"
 #: What a run says while it runs: which kind of backup it is.
 BY_HAND = "Saved by hand."
 ON_SCHEDULE = "On schedule."
+
+#: What one that waits for that work says.
+AFTER_THAT = "Waiting for other work on this library to finish."
 
 #: How long a backup that comes due during a restore, duplicate or switch waits.
 BUSY_RETRY_SECONDS = 10 * 60
@@ -95,7 +99,7 @@ class Pace:
 
 
 async def run_backup(
-    context: JobContext, *, service: BackupService, queue: JobQueue, pace: Pace | None = None
+    context: JobContext, *, service: BackupService, pace: Pace | None = None
 ) -> None:
     """Take one backup and rotate the folder; a press runs whatever the schedule says."""
     if context.job.timing is None and not await service.starts_on_its_own():
@@ -119,16 +123,10 @@ async def run_backup(
             report=report,
             stopped=context.called_off,
         )
-    except Busy:
-        # Put back with the same timing and presser: a press stays one, and no second run is placed.
+    except Busy as busy:
+        # The same row, so a press stays one and no second run is placed.
         log.info("backup.deferred_while_busy", seconds=BUSY_RETRY_SECONDS)
-        await queue.enqueue(
-            BACKUP_RUN,
-            run_after=int(service.now()) + BUSY_RETRY_SECONDS,
-            at=context.job.timing,
-            requested_by=context.job.requested_by,
-        )
-        return
+        raise JobHeld(AFTER_THAT, retry_in=BUSY_RETRY_SECONDS) from busy
     except PackingStopped as stopped:
         # Stopped or Sift closing: the half-made archive is already gone.
         raise JobCanceled from stopped
@@ -151,6 +149,6 @@ def register_handlers(*, service: BackupService, queue: JobQueue, pace: Pace | N
     estimate_itself(BACKUP_RUN, pace.time_left)
 
     async def handle(context: JobContext) -> None:
-        await run_backup(context, service=service, queue=queue, pace=pace)
+        await run_backup(context, service=service, pace=pace)
 
     register_handler(BACKUP_RUN, handle, name="Backing up")

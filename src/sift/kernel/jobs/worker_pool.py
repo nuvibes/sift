@@ -31,11 +31,13 @@ from sift.kernel.jobs.queue import (
     STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
     TERMINAL_STATES,
+    Ended,
     Ending,
     Job,
     JobBlocked,
     JobCanceled,
     JobFailedPermanently,
+    JobHeld,
     JobPaused,
     JobQueue,
     JobState,
@@ -186,7 +188,7 @@ def _check_limits(limits: Mapping[str, int] | None) -> None:
             )
 
 
-Handler = Callable[[JobContext], Awaitable[None]]
+Handler = Callable[[JobContext], Awaitable[Ended | None]]
 
 
 @dataclass(slots=True)
@@ -607,10 +609,12 @@ class WorkerPool:
             return
 
         with costing(cost):
+            error = runner.exception()
             outcome = await self._record(
                 job,
                 worker_id,
-                runner.exception(),
+                error,
+                ended=_ended_as(runner.result() if error is None else error),
                 took_ms=(time.monotonic() - began) * 1000,
                 units=context.units_done,
                 arrived=context.files_arrived,
@@ -619,7 +623,6 @@ class WorkerPool:
                 made=frozenset(context.made),
                 handed_back=context.stopping() == STOP_TO_HAND_BACK,
             )
-        error = runner.exception()
         await self._said(job, cost, _summarized(job, cost, outcome, worker_id, error, pace=pace))
         await self._sweep_workspace(context)
 
@@ -677,6 +680,7 @@ class WorkerPool:
         worker_id: str,
         error: BaseException | None,
         *,
+        ended: Ended | None = None,
         took_ms: float = 0.0,
         units: int = 1,
         arrived: int = 0,
@@ -698,7 +702,7 @@ class WorkerPool:
         try:
             landed, paused, held, state, outcome = await through_a_busy_database(
                 job,
-                lambda: self._settle_row(job, worker_id, error, pressed),
+                lambda: self._settle_row(job, worker_id, error, pressed, ended),
                 stopping=self._stop.is_set,
             )
         finally:
@@ -716,7 +720,7 @@ class WorkerPool:
             and not isinstance(error, JobBlocked)
             and not paused
             and not held
-            and not isinstance(error, NoLongerApplies)
+            and not (ended is not None and ended.ending is Ending.NO_LONGER_APPLIES)
         ):
             await self._account(
                 self._ledger,
@@ -727,13 +731,18 @@ class WorkerPool:
                 arrived=arrived,
                 failed_with=stored(error) if state is JobState.FAILED and error else None,
                 gone=isinstance(error, JobFailedPermanently) and error.expected,
-                noted=noted,
+                noted=noted if ended is None else ended.said or noted,
                 made=made,
             )
         return outcome
 
     async def _settle_row(
-        self, job: Job, worker_id: str, error: BaseException | None, pressed: Pressed | None
+        self,
+        job: Job,
+        worker_id: str,
+        error: BaseException | None,
+        pressed: Pressed | None,
+        ended: Ended | None = None,
     ) -> tuple[bool, bool, bool, JobState | None, str]:
         """The one write that settles a finished job's row: (landed, paused, held, state, word)."""
         paused = False
@@ -754,19 +763,24 @@ class WorkerPool:
                 job.id, worker_id, str(error) or _PAUSED_MID_JOB
             )
             paused = landed
-        elif error is None:
+        elif error is None or ended is not None:
             # Finished work is done, whatever pause was asked meanwhile.
-            landed = await self._queue.complete(job.id, worker_id, pressed=pressed)
-        elif isinstance(error, NoLongerApplies):
+            how = ended or Ended(None)
             landed = await self._queue.complete(
-                job.id, worker_id, ending=Ending.NO_LONGER_APPLIES, said=str(error)
+                job.id, worker_id, pressed=pressed, ending=how.ending, said=how.said
             )
-            outcome = Ending.NO_LONGER_APPLIES.value
+            outcome = how.ending or outcome
         elif isinstance(error, JobBlocked):
             landed = await self._queue.block(job.id, worker_id, str(error) or _WAITING_FOR_LOGIN)
             outcome = "blocked"
         elif (hold := held_for(error)) is not None:
-            held = await self._queue.hold(job.id, worker_id, str(error), retry_in=hold)
+            held = await self._queue.hold(
+                job.id,
+                worker_id,
+                str(error),
+                retry_in=hold,
+                one_waits=isinstance(error, JobHeld) and error.one_waits,
+            )
             landed = held
             outcome = "held"
         elif isinstance(error, JobFailedPermanently) or cannot_change(error):
@@ -826,7 +840,7 @@ class WorkerPool:
             products=products_named(job.type, job.payload),
         )
 
-    async def _invoke(self, handler: Handler, context: JobContext) -> None:
+    async def _invoke(self, handler: Handler, context: JobContext) -> Ended | None:
         # So the timing hook files each stage against its run, unknown to the handler.
         token = CURRENT_FAMILY.set(family_of(context.job.type))
         asked_at = ASKED_AT.set(context.hands_out_at)
@@ -842,10 +856,9 @@ class WorkerPool:
             ):
                 try:
                     if context.job.type in exclusive_job_types():
-                        await handler(context)
-                    else:
-                        with may_give_way(context.job.id, context.job.priority):
-                            await handler(context)
+                        return await handler(context)
+                    with may_give_way(context.job.id, context.job.priority):
+                        return await handler(context)
                 except JobFailedPermanently as error:
                     if error.gone:
                         await self._mark_gone(context, error)
@@ -883,6 +896,13 @@ class WorkerPool:
                 context.told_to_stop(STOP_TO_CANCEL)
                 return
             context.told_to_stop(beat.stop)
+
+
+def _ended_as(answer: Ended | BaseException | None) -> Ended | None:
+    """How a handler ended where it did not fail: what it returned, or that it no longer applies."""
+    if isinstance(answer, NoLongerApplies):
+        return Ended(Ending.NO_LONGER_APPLIES, str(answer))
+    return answer if isinstance(answer, Ended) else None
 
 
 async def _unless_refused(write: Callable[[], Awaitable[object]]) -> None:

@@ -220,11 +220,11 @@ async def test_an_archive_moves_whole_once_every_picture_in_it_is_finished(
     kept = next(iter(shoot))
     await _attach(temp_db, kept)
     task = _Task({"rule_id": rule})
-    await mover.run(task)  # type: ignore[arg-type]
+    ended = await mover.run(task)  # type: ignore[arg-type]
 
     landed = Path(far.abs_path) / "shoot.zip"
     assert _files(root_path, Path(far.abs_path)) == [landed]
-    assert task.notes[-1].startswith("Moved 1 file")
+    assert ended is not None and (ended.said or "").startswith("Moved 1 file")
     assert await _places(temp_db) == {
         asset: "shoot.zip/" + path.rsplit("/", 1)[1] for asset, path in shoot.items()
     }

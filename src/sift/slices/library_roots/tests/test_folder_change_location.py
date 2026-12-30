@@ -467,9 +467,9 @@ async def test_a_long_change_gives_a_waiting_move_its_turn_and_goes_again_behind
     task.job = SimpleNamespace(requested_by="someone")  # type: ignore[attr-defined]
     monkeypatch.setattr(changing, "TURN", 0)
 
-    await mover.run(task)  # type: ignore[arg-type]
+    ended = await mover.run(task)  # type: ignore[arg-type]
 
-    assert task.notes[-1].endswith(GAVE_WAY)
+    assert ended is not None and (ended.said or "").endswith(GAVE_WAY)
     waiting = await job_queue.queued_payloads(MOVE_FILES)
     assert task.payload in waiting
     assert await FolderChanges(temp_db).open() != []
@@ -717,9 +717,9 @@ async def test_what_has_no_row_and_cannot_move_holds_the_change(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     task = await _start(mover, library_store, root, tmp_path / "elsewhere" / "italy")
-    monkeypatch.setattr(
-        transfer, "carry_loose", lambda *args: (0, 1, "notes.txt is open in another program.")
-    )
+    stayed = transfer.Stayed()
+    stayed.add("notes.txt is open in another program.")
+    monkeypatch.setattr(transfer, "carry_loose", lambda *args: (0, stayed))
 
     with pytest.raises(JobHeld, match=r"notes\.txt is open in another program"):
         await mover.run(task)  # type: ignore[arg-type]
@@ -740,9 +740,9 @@ async def test_a_change_with_no_other_move_waiting_keeps_its_turn(
     task = await _start(mover, library_store, root, target)
     monkeypatch.setattr(changing, "TURN", 0)
 
-    await mover.run(task)  # type: ignore[arg-type]
+    ended = await mover.run(task)  # type: ignore[arg-type]
 
-    assert not task.notes[-1].endswith(GAVE_WAY)
+    assert ended is not None and not (ended.said or GAVE_WAY).endswith(GAVE_WAY)
     assert (target / "a.mp4").is_file() and await FolderChanges(temp_db).open() == []
 
 

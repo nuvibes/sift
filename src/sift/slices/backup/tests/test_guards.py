@@ -18,7 +18,7 @@ from sift.kernel.changes import About
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
-from sift.kernel.jobs import DEFAULT_PRIORITY, PRESSED_PRIORITY, JobQueue, JobState
+from sift.kernel.jobs import DEFAULT_PRIORITY, PRESSED_PRIORITY, JobHeld, JobQueue, JobState
 from sift.kernel.jobs.schedules import when_key
 from sift.slices.backup import service as service_module
 from sift.slices.backup.jobs import BACKUP_RUN, BUSY_RETRY_SECONDS, register_handlers, run_backup
@@ -135,8 +135,17 @@ async def test_a_backup_due_while_busy_waits_as_what_it_was_instead_of_failing(
         def called_off(self) -> bool:
             return False
 
+    job_id = await queue.enqueue(BACKUP_RUN, {}, at=timing, requested_by=presser)
+    claimed = await queue.claim("worker")
+    if claimed is None:
+        # Held to quiet hours, which this test is not about.
+        await queue._db.execute(
+            "UPDATE jobs SET state = 'running', claimed_by = 'worker' WHERE id = ?", (job_id,)
+        )
     async with backup.exclusively(DUPLICATING):
-        await run_backup(Context(), service=backup, queue=queue)  # type: ignore[arg-type]
+        with pytest.raises(JobHeld) as held:
+            await run_backup(Context(), service=backup)  # type: ignore[arg-type]
+    assert await queue.hold(job_id, "worker", str(held.value), retry_in=held.value.retry_in)
 
     waiting = await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED, limit=5)
     assert waiting.total == 1

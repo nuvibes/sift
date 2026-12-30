@@ -40,6 +40,7 @@ from sift.kernel.library_write import (
     LibraryWriteRefused,
     Placed,
     Staged,
+    because,
     check_folder_may_change,
     require_root,
 )
@@ -54,14 +55,15 @@ from sift.slices.organize.asking import rename as rename_file
 from sift.slices.organize.move_rows import move_row
 from sift.slices.organize.receipts import MoveKind, record_act
 from sift.slices.organize.receipts import rename_receipt as rename_receipt
-from sift.slices.organize.transfer import WORKING_SUFFIX as WORKING_SUFFIX
 from sift.slices.organize.transfer import (
+    SAME_NAME,
     Carried,
     Transferer,
     TransferRefused,
     name_taken,
     nothing_carried,
 )
+from sift.slices.organize.transfer import WORKING_SUFFIX as WORKING_SUFFIX
 from sift.slices.organize.transfer import working_name as working_name
 
 log = get_logger(__name__)
@@ -154,10 +156,10 @@ def claim_and_move(
     try:
         handle = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     except FileExistsError as exists:
-        raise NameTaken(taken(destination.name)) from exists
+        raise NameTaken(taken(destination.name), counted=SAME_NAME) from exists
     except OSError as failure:
         raise OrganizeRefused(
-            f"Sift couldn't move the file to that folder ({failure.strerror}). Check that Sift is allowed "
+            f"Sift couldn't move the file to that folder{because(failure)}. Check that Sift is allowed "
             "to write to this folder."
         ) from failure
     os.close(handle)
@@ -169,7 +171,7 @@ def claim_and_move(
         with contextlib.suppress(OSError):
             os.unlink(destination)
         raise OrganizeRefused(
-            f"Sift couldn't move that file ({failure.strerror}). Check that it isn't open in "
+            f"Sift couldn't move that file{because(failure)}. Check that it isn't open in "
             "another program and that Sift is allowed to write to this folder."
         ) from failure
 
@@ -406,7 +408,7 @@ class Organizer:
         folder: str | None,
     ) -> None:
         if await ask(destination.parent, partial(os.path.lexists, destination)):
-            raise OrganizeRefused(name_taken(destination.name))
+            raise OrganizeRefused(name_taken(destination.name), counted=SAME_NAME)
         try:
             await self._transfers.move_archive(
                 members,
@@ -417,7 +419,7 @@ class Organizer:
                 to_folder_id=folder,
             )
         except TransferRefused as refused:
-            raise OrganizeRefused(str(refused)) from refused
+            raise OrganizeRefused(str(refused), counted=refused.counted) from refused
 
     async def _path_of_archive(self, member: Location) -> Path:
         """The archive file itself, never a picture pulled out of it."""
@@ -823,7 +825,7 @@ class Organizer:
     ) -> Location:
         """A move a rename cannot make: copied, checked, named, repointed, then removed."""
         if await ask(destination.parent, partial(os.path.lexists, destination)):
-            raise OrganizeRefused(name_taken(destination.name))
+            raise OrganizeRefused(name_taken(destination.name), counted=SAME_NAME)
         try:
             return await self._transfers.move(
                 location,
@@ -834,7 +836,7 @@ class Organizer:
                 to_folder_id=folder,
             )
         except TransferRefused as refused:
-            raise OrganizeRefused(str(refused)) from refused
+            raise OrganizeRefused(str(refused), counted=refused.counted) from refused
 
     async def settle_moves(self) -> int:
         """Finish or take back the moves between disks a stop interrupted; how many are left."""

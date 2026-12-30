@@ -29,7 +29,7 @@ def test_every_file_with_no_row_moves_and_a_file_with_one_is_left_alone(
 ) -> None:
     old, new = folders
 
-    assert transfer.carry_loose(old, new, "t", {"a.mp4"}) == (2, 0, None)
+    assert _carried(old, new, {"a.mp4"}) == (2, 0, None)
 
     assert (new / "notes.txt").read_text() == "kept with the folder"
     assert (new / "inner" / "list.txt").read_text() == "a list"
@@ -43,7 +43,7 @@ def test_a_file_already_there_with_the_same_bytes_is_a_stops_work_finished(
     old, new = folders
     (new / "notes.txt").write_text("kept with the folder")
 
-    assert transfer.carry_loose(old, new, "t", {"a.mp4", "inner/list.txt"}) == (1, 0, None)
+    assert _carried(old, new, {"a.mp4", "inner/list.txt"}) == (1, 0, None)
 
     assert not (old / "notes.txt").exists()
     assert (new / "notes.txt").read_text() == "kept with the folder"
@@ -55,11 +55,19 @@ def test_a_different_file_under_the_same_name_is_never_written_over(
     old, new = folders
     (new / "notes.txt").write_text("somebody else's notes")
 
-    moved, left, why = transfer.carry_loose(old, new, "t", {"a.mp4", "inner/list.txt"})
-
-    assert (moved, left, why) == (0, 1, transfer.name_taken("notes.txt"))
+    assert _carried(old, new, {"a.mp4", "inner/list.txt"}) == (0, 1, _one("notes.txt"))
     assert (new / "notes.txt").read_text() == "somebody else's notes"
     assert (old / "notes.txt").read_text() == "kept with the folder"
+
+
+def _carried(old: Path, new: Path, kept: set[str]) -> tuple[int, int, str | None]:
+    """How many moved, how many stayed, and what is said of those."""
+    moved, stayed = transfer.carry_loose(old, new, "t", kept)
+    return moved, stayed.files, stayed.words()
+
+
+def _one(name: str) -> str:
+    return f"1 file stayed where it was: {transfer.name_taken(name)}"
 
 
 def _changed(source: Path, staging: Path) -> tuple[int, str]:
@@ -87,7 +95,8 @@ FAILURES: dict[str, tuple[str, Any, str]] = {
     "a file that cannot be read": (
         "copy_checked",
         _unreadable,
-        "Sift couldn't copy notes.txt to that folder (Access is denied).",
+        "Sift couldn't copy notes.txt to that folder because Sift isn't allowed to change the "
+        "folder, or another program is using the file.",
     ),
 }
 
@@ -100,16 +109,18 @@ def test_a_file_that_cannot_be_carried_whole_stays_with_its_sentence_and_no_stag
     name, replacement, said = FAILURES[failure]
     monkeypatch.setattr(transfer, name, replacement)
 
-    assert transfer.carry_loose(old, new, "t", {"a.mp4", "inner/list.txt"}) == (0, 1, said)
+    whole = f"1 file stayed where it was: {said}"
+    assert _carried(old, new, {"a.mp4", "inner/list.txt"}) == (0, 1, whole)
 
     assert (old / "notes.txt").read_text() == "kept with the folder"
     assert list(new.iterdir()) == []
 
 
-def test_the_first_reason_is_the_one_said(
+def test_files_that_stay_for_one_reason_are_counted_under_it(
     folders: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     old, new = folders
     monkeypatch.setattr(transfer, "copy_checked", _changed)
 
-    assert transfer.carry_loose(old, new, "t", {"a.mp4"}) == (0, 2, transfer.CHANGED)
+    said = f"2 files stayed where they were: {transfer.CHANGED}"
+    assert _carried(old, new, {"a.mp4"}) == (0, 2, said)

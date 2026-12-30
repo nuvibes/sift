@@ -21,13 +21,43 @@ from sift.kernel.content.library import (
     check_folder_writable,
 )
 from sift.kernel.filenames import InvalidFilename, check_folder_name
+from sift.kernel.log import get_logger
 from sift.kernel.paths import Making
+
+log = get_logger(__name__)
 
 
 class LibraryWriteRefused(Exception):
-    """A write into a library folder will not be carried out; the message is for the person."""
+    """A write into a library folder will not be carried out; the message is for the person.
+    `counted` is the same reason naming no file, for a run that counts the files it left by it."""
 
     for_a_person = True
+
+    def __init__(self, message: str = "", *, counted: str | None = None) -> None:
+        super().__init__(message)
+        self.counted = counted or message
+
+
+#: Why the system refused a change to a file or a folder, by the kind of failure it is. Its own
+#: words are for the log: they name the wrong thing as often as the right one.
+_REFUSED_BECAUSE = {
+    "missing": " because the file or the folder couldn't be found",
+    "refused-write": (
+        " because Sift isn't allowed to change the folder, or another program is using the file"
+    ),
+    "disk-full": " because the disk is full",
+}
+
+
+def because(failure: OSError) -> str:
+    """The end of a sentence that says why the system refused, or nothing where that is not known."""
+    from sift.kernel.jobs.failure_words import kind_of
+
+    number = failure.errno
+    code = getattr(failure, "winerror", None)
+    log.info("library.change_refused", error=type(failure).__name__, errno=number, winerror=code)
+    kind = kind_of(f"{type(failure).__name__}: [errno {number}] [winerror {code}]")
+    return "" if kind is None else _REFUSED_BECAUSE.get(kind.name, "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,7 +149,7 @@ async def create_directory(directory: Path, name: str) -> Path:
         await asyncio.to_thread(made.mkdir)
     except OSError as failure:
         raise LibraryWriteRefused(
-            f'Sift couldn\'t create a folder called "{wanted}" there ({failure.strerror}).'
+            f'Sift couldn\'t create a folder called "{wanted}" there{because(failure)}.'
         ) from failure
     return made
 
@@ -198,6 +228,6 @@ async def move_directory(source: Path, destination: Path) -> None:
         await _rename_once_free(source, destination)
     except OSError as failure:
         raise LibraryWriteRefused(
-            f"Sift couldn't move that folder ({failure.strerror}). Check that nothing in it is open "
+            f"Sift couldn't move that folder{because(failure)}. Check that nothing in it is open "
             "in another program, and try again."
         ) from failure

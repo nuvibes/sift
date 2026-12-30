@@ -19,7 +19,7 @@ import pytest
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobContext, JobHeld, JobPaused, JobQueue
+from sift.kernel.jobs import Ended, Ending, JobContext, JobHeld, JobPaused, JobQueue
 from sift.kernel.sizes import size_said
 from sift.kernel.storage_waits import digest_past_cache
 from sift.kernel.vocabulary import Subject
@@ -225,7 +225,7 @@ async def test_the_folders_below_the_ruled_one_are_kept_at_the_target(
     (second_managed.path / "kept").mkdir()
     task = _Task({"rule_id": rule.id})
 
-    await mover.run(task)  # type: ignore[arg-type]
+    ended = await mover.run(task)  # type: ignore[arg-type]
 
     assert _files(second_managed.path) == ["kept/a/b/x.mp4"]
     assert _files(managed.path) == []
@@ -236,7 +236,7 @@ async def test_the_folders_below_the_ruled_one_are_kept_at_the_target(
     assert folder is not None
     assert (await content_store.locations(added.asset.id))[0].folder_id == folder.id
     assert task.units == [1] and task.reported == [1.0]
-    assert task.notes == [f"Moved 1 file ({size_said(added.location.size_bytes or 0)})."]
+    assert ended == Ended(None, f"Moved 1 file ({size_said(added.location.size_bytes or 0)}).")
     assert told == [[added.asset.id]]
     assert (await mover.rules.get(rule.id)) == rule
 
@@ -357,8 +357,8 @@ async def test_a_rule_with_nothing_ready_says_so(
 ) -> None:
     rule = await _rule(mover, library_store, managed, second_managed)
     task = _Task({"rule_id": rule.id})
-    await mover.run(task)  # type: ignore[arg-type]
-    assert task.notes == [moving.NOTHING_READY]
+    ended = await mover.run(task)  # type: ignore[arg-type]
+    assert ended == Ended(Ending.NOTHING_TO_DO, moving.NOTHING_READY)
 
 
 async def test_a_rule_gone_or_whose_folder_went_moves_nothing(
@@ -375,10 +375,9 @@ async def test_a_rule_gone_or_whose_folder_went_moves_nothing(
         )
     gone, moved = _Task({"rule_id": "no-such-rule"}), _Task({"rule_id": rule.id})
 
-    await mover.run(gone)  # type: ignore[arg-type]
-    await mover.run(moved)  # type: ignore[arg-type]
-
-    assert gone.notes == [moving.RULE_GONE] and moved.notes == [moving.FOLDER_GONE]
+    for task, why in ((gone, moving.RULE_GONE), (moved, moving.FOLDER_GONE)):
+        ended = await mover.run(task)  # type: ignore[arg-type]
+        assert ended == Ended(Ending.NO_LONGER_APPLIES, why)
     assert await mover.look() == 0
 
 
@@ -480,9 +479,8 @@ async def test_a_file_the_target_refuses_stays_and_the_rule_says_why(
     rule = await _rule(mover, library_store, managed, second_managed)
     await add_file(managed, "a.mp4")
     (second_managed.path / "a.mp4").write_bytes(b"somebody else's")
-    task = _Task({"rule_id": rule.id})
 
-    await mover.run(task)  # type: ignore[arg-type]
+    ended = await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
 
     assert (second_managed.path / "a.mp4").read_bytes() == b"somebody else's"
     assert _files(managed.path) == ["a.mp4"]
@@ -492,7 +490,7 @@ async def test_a_file_the_target_refuses_stays_and_the_rule_says_why(
         '1 file stayed where it was: A file or folder named "a.mp4" is already in that folder, '
         "so the file stays where it is."
     )
-    assert task.notes == [f"Moved 0 files (0 B). {said.said}"]
+    assert ended == Ended(Ending.PARTLY, f"Moved 0 files (0 B). {said.said}")
 
 
 async def test_several_files_the_target_refuses_are_counted_in_the_plural(
@@ -511,7 +509,39 @@ async def test_several_files_the_target_refuses_are_counted_in_the_plural(
 
     said = await mover.rules.get(rule.id)
     assert said is not None and said.said is not None
-    assert said.said.startswith("2 files stayed where they were: ")
+    assert said.said == f"2 files stayed where they were: {transfer.SAME_NAME}"
+
+
+async def test_files_that_stay_for_different_reasons_are_counted_by_each(
+    mover: Mover,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Any,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first reason was said for all of them, and in the system's own words."""
+    rule = await _rule(mover, library_store, managed, second_managed)
+    names = {"a.mp4": "accepted.mp4", "b.webm": "accepted.webm", "c.mkv": "accepted.mkv"}
+    for name, source in names.items():
+        await add_file(managed, name, source)
+    (second_managed.path / "a.mp4").write_bytes(b"somebody else's")
+
+    def not_there(source: Path, staging: Path) -> tuple[int, str]:
+        raise FileNotFoundError(2, "No such file or directory", str(staging))
+
+    monkeypatch.setattr(transfer, "copy_checked", not_there)
+
+    ended = await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
+
+    said = await mover.rules.get(rule.id)
+    assert said is not None and said.said == (
+        "3 files stayed where they were. 2 files: Sift couldn't copy the file to that folder "
+        "because the file or the folder couldn't be found, so the file stays where it was. "
+        '1 file: A file or folder named "a.mp4" is already in that folder, so the file stays '
+        "where it is."
+    )
+    assert ended == Ended(Ending.PARTLY, f"Moved 0 files (0 B). {said.said}")
 
 
 async def test_a_pause_between_two_files_loses_no_file(
@@ -713,10 +743,9 @@ async def test_a_pressed_move_for_somebody_gone_or_a_folder_gone_moves_nothing(
     nobody = _Task({"actor_id": "nobody", "folder_id": "x", "asset_ids": [added.asset.id]})
     nowhere = _Task({"actor_id": admin.id, "folder_id": "x", "asset_ids": "not a list"})
 
-    await mover.run(nobody)  # type: ignore[arg-type]
-    await mover.run(nowhere)  # type: ignore[arg-type]
-
-    assert nobody.notes == [moving.NOBODY] and nowhere.notes == [moving.FOLDER_GONE]
+    for task, why in ((nobody, moving.NOBODY), (nowhere, moving.FOLDER_GONE)):
+        ended = await mover.run(task)  # type: ignore[arg-type]
+        assert ended == Ended(Ending.NO_LONGER_APPLIES, why)
     assert _files(managed.path) == ["a.mp4"]
 
 
@@ -963,11 +992,11 @@ async def test_a_long_move_gives_a_waiting_move_its_turn_and_goes_again_behind_i
     await mover.queue_move([other.asset.id], folder_id=local, by=admin.id, location_id=None)
     monkeypatch.setattr(moving, "TURN", 0)
 
-    task = _Task({"rule_id": rule.id})
-    await mover.run(task)  # type: ignore[arg-type]
+    ended = await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
 
     # Nothing moved this run: the waiting move goes first, and the rule's own task is behind it.
-    assert task.notes[-1].endswith(moving.GAVE_WAY)
+    assert ended is not None and ended.ending is None
+    assert (ended.said or "").endswith(moving.GAVE_WAY)
     waiting = await queue.queued_payloads(MOVE_FILES)
     assert [one.get("rule_id") for one in waiting] == [None, rule.id]
 

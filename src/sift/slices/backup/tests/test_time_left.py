@@ -74,7 +74,7 @@ async def test_a_run_tells_its_pace_and_activity_reads_it(
     monkeypatch.setattr("sift.slices.backup.jobs.register_handler", lambda *a, **k: None)
     register_handlers(service=service, queue=None, pace=pace)  # type: ignore[arg-type]
     ran = Ran(pressed=True)
-    await run_backup(ran, service=service, queue=None, pace=pace)  # type: ignore[arg-type]
+    await run_backup(ran, service=service, pace=pace)  # type: ignore[arg-type]
 
     # 0.4 in 4 seconds: the 0.4 left takes 4 more.
     assert seen == [OwnEstimate(seconds=4)]

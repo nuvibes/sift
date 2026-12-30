@@ -39,7 +39,7 @@ from sift.kernel.content.mounts import is_remote
 from sift.kernel.content.transfers import FolderChange, FolderChanges, FolderStep
 from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobContext, JobHeld, JobQueue
+from sift.kernel.jobs import Ended, JobContext, JobHeld, JobQueue
 from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
 from sift.slices.organize import transfer
@@ -207,7 +207,7 @@ class FolderChanger:
 
     # --- the task -----------------------------------------------------------------------------
 
-    async def run(self, context: JobContext) -> None:
+    async def run(self, context: JobContext) -> Ended | None:
         """Register the change if it is not yet, then move every file of the folder."""
         change_id = context.require_str(FOLDER_CHANGE, "This task needs the change it carries out.")
         self._active.add(change_id)
@@ -215,8 +215,7 @@ class FolderChanger:
             change = await self._changes.get(change_id)
             if change is not None and change.step is FolderStep.INTENT:
                 change = await self._register(context, change)
-            if change is not None:
-                await self._carry(context, change)
+            return None if change is None else await self._carry(context, change)
         finally:
             self._active.discard(change_id)
 
@@ -278,7 +277,7 @@ class FolderChanger:
 
     # --- the files ----------------------------------------------------------------------------
 
-    async def _carry(self, context: JobContext, change: FolderChange) -> None:
+    async def _carry(self, context: JobContext, change: FolderChange) -> Ended | None:
         """Every file of the folder to the new library folder, oldest first; then whatever is left
         in it that the library has no row for; then the empty folders it leaves."""
         target = await self._library.get_root(change.to_root_id)
@@ -313,10 +312,9 @@ class FolderChanger:
         except Held as held:
             self._held(change)
             raise JobHeld(str(held), retry_in=waited(self._waits[change.id])) from held
-        if tally.gave_way:
-            await context.set_note(tally.said())
-            return
-        await self._finish(context, change, source, tally)
+        if not tally.gave_way:
+            await self._finish(change, source, tally)
+        return tally.ended()
 
     async def _one(
         self,
@@ -341,7 +339,7 @@ class FolderChanger:
             else:
                 await self._repoint_only(one, target, to_rel_path)
         except OrganizeRefused as refused:
-            tally.left(str(refused))
+            tally.stayed.add(refused.counted, str(refused))
             return
         await tally.moved([one.asset_id], size)
 
@@ -385,18 +383,15 @@ class FolderChanger:
         try:
             await answered(old, partial(check_folder_may_change, old))
         except LibraryWriteRefused as refusal:
-            tally.left(str(refusal))
+            tally.stayed.add(refusal.counted, str(refusal))
             return False
-        _moved, left, why = await transfer.carry_the_loose(
+        _moved, stayed = await transfer.carry_the_loose(
             old, Path(change.to_abs_path), change.id, kept
         )
-        for _ in range(left):
-            tally.left(why or STILL_THERE)
+        tally.stayed.add_all(stayed)
         return await transfer.prune(old)
 
-    async def _finish(
-        self, context: JobContext, change: FolderChange, source: Root, tally: _Tally
-    ) -> None:
+    async def _finish(self, change: FolderChange, source: Root, tally: _Tally) -> None:
         """What has no row moves too, the folders left empty go, and the change is done; while
         anything stays, the task waits and tries again."""
         old = Path(source.abs_path) / change.from_rel_path
@@ -412,12 +407,11 @@ class FolderChanger:
             gone = True
         if kept or not gone:
             self._held(change)
-            said = tally.what_stayed() or STILL_THERE
+            said = tally.stayed.words() or STILL_THERE
             raise JobHeld(f"{said} {STILL_THERE}", retry_in=waited(self._waits[change.id]))
         await self._changes.finish(change.id)
         self._waits.pop(change.id, None)
         await self._arrived(change.to_root_id, True, change.requested_by)
-        await context.set_note(tally.said())
         log.info("organize.folder_changed", change_id=change.id)
 
     # --- settling -----------------------------------------------------------------------------

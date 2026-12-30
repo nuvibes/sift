@@ -25,6 +25,8 @@ from sift.kernel.jobs import (
     BACKGROUND_PRIORITY,
     DEFAULT_PRIORITY,
     WAITED_ON_PRIORITY,
+    Ended,
+    Ending,
     JobContext,
     JobQueue,
     JobState,
@@ -130,7 +132,7 @@ async def count_ahead(
         )
 
 
-async def count_scan(context: JobContext, *, service: LibraryService) -> None:
+async def count_scan(context: JobContext, *, service: LibraryService) -> Ended | None:
     """Walk the folder of a scan still waiting and write how many files it will read onto its row.
 
     The scan lists the folder again when it runs, so this only ever sets the number sooner."""
@@ -141,7 +143,7 @@ async def count_scan(context: JobContext, *, service: LibraryService) -> None:
     waiting = await context.queue.get(scan_id)
     if waiting is None or waiting.state is not JobState.QUEUED:
         log.info("library.count_not_needed", scan_id=scan_id)
-        return
+        return Ended(Ending.NOTHING_TO_DO)
     root = await context.library.get_root(str(waiting.payload.get("root_id")))
     try:
         under = None if root is None else await _scope(context, root.id, waiting.payload)
@@ -150,11 +152,11 @@ async def count_scan(context: JobContext, *, service: LibraryService) -> None:
     if root is None or under is None:
         # The scan ends as nothing to do when it runs.
         log.info("library.count_not_needed", scan_id=scan_id)
-        return
+        return Ended(Ending.NOTHING_TO_DO)
     counted = await count_to_read(context, service, root, under=under)
     if counted is None:
         await context.set_note("The library folder gave no answer, so nothing was counted.")
-        return
+        return None
     written = await context.queue.set_waiting_units(scan_id, counted.files)
     await context.queue.set_to_read(scan_id, counted.kinds, nbytes=counted.size)
     await context.set_note(
@@ -169,6 +171,7 @@ async def count_scan(context: JobContext, *, service: LibraryService) -> None:
         written=written,
         waited_seconds=max(0, int(time.time()) - waiting.created_at),
     )
+    return None
 
 
 #: A recurring job, so a server up for months still ages out refused bytes kept in the clear.
@@ -410,7 +413,7 @@ async def _say_handed_out(
     await context.set_note(plain(note))
 
 
-async def scan_everything(context: JobContext) -> None:
+async def scan_everything(context: JobContext) -> Ended | None:
     """Scan every library folder, as ONE job with a scan of each hanging off it.
 
     The roots are read here, now, so a folder added since the screen loaded is not missed. The parts
@@ -453,9 +456,8 @@ async def scan_everything(context: JobContext) -> None:
     # A pass that handed out nothing says so; see `JobContext.set_note`.
     if roots:
         await _say_handed_out(context, handed=handed, folders=len(roots), again=again)
-    else:
-        await context.set_note("There are no library folders to scan.")
     log.info("library.scan_everything", folders=len(roots), handed=handed, scanned_again=len(again))
+    return None if roots else Ended(Ending.NOTHING_TO_DO, "There are no library folders to scan.")
 
 
 async def _whole_walk_coming(context: JobContext, root_id: str) -> bool:

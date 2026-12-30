@@ -35,6 +35,8 @@ from sift.kernel.content.tree import TreeReads
 from sift.kernel.db import Database
 from sift.kernel.jobs import (
     STOP_TO_PAUSE,
+    Ended,
+    Ending,
     JobContext,
     JobHeld,
     JobPaused,
@@ -116,7 +118,7 @@ class Changing(Protocol):
 
     async def start(self, folder_id: str, typed: str, *, by: str | None) -> str: ...
 
-    async def run(self, context: JobContext) -> None: ...
+    async def run(self, context: JobContext) -> Ended | None: ...
 
     async def settle(self) -> int: ...
 
@@ -321,7 +323,7 @@ class Mover:
 
     # --- the task -----------------------------------------------------------------------------
 
-    async def run(self, context: JobContext) -> None:
+    async def run(self, context: JobContext) -> Ended | None:
         """One task: a rule's finished files, a Move somebody pressed, or a folder changing
         location."""
         # One left part way (by a stop, or a disk that stopped answering) is finished or taken back
@@ -329,25 +331,22 @@ class Mover:
         await self._organizer.settle_moves()
         rule_id = context.payload.get("rule_id")
         if self.changer is not None and isinstance(context.payload.get(FOLDER_CHANGE), str):
-            await self.changer.run(context)
-        elif isinstance(rule_id, str):
-            await self._drain(context, rule_id)
-        else:
-            await self._carry(context)
+            return await self.changer.run(context)
+        if isinstance(rule_id, str):
+            return await self._drain(context, rule_id)
+        return await self._carry(context)
 
-    async def _drain(self, context: JobContext, rule_id: str) -> None:
+    async def _drain(self, context: JobContext, rule_id: str) -> Ended | None:
         """Every finished file of one rule, oldest first, each checked at the target."""
         rule = await self._rules.get(rule_id)
         placed = None if rule is None else await self._rules.placed(rule)
         if placed is None:
-            await context.set_note(RULE_GONE if rule is None else FOLDER_GONE)
-            return
+            return Ended(Ending.NO_LONGER_APPLIES, RULE_GONE if rule is None else FOLDER_GONE)
         root = await self._library.get_root(placed.target.root_id)
         ready = await self.ready(placed)
         if not ready:
             await self._rules.say(rule_id, None, now=self._organizer.now())
-            await context.set_note(NOTHING_READY)
-            return
+            return Ended(Ending.NOTHING_TO_DO, NOTHING_READY)
         tally = _Tally(context, total=sum(one.size for one in ready))
         await context.set_units(len(ready))
         started = self._organizer.now()
@@ -381,8 +380,8 @@ class Mover:
             await self._touched(tally.assets)
             raise
         await self._touched(tally.assets)
-        await self._rules.say(rule_id, tally.what_stayed(), now=self._organizer.now())
-        await context.set_note(tally.said())
+        await self._rules.say(rule_id, tally.stayed.words(), now=self._organizer.now())
+        return tally.ended()
 
     async def _turn_over(self, rule: Rule, started: int) -> bool:
         """Whether this rule has had its turn while another move waits: it is queued again, behind
@@ -405,7 +404,7 @@ class Mover:
         except OrganizeRefused as refused:
             if (why := await self._cannot_take(root, one.to_rel_path, 0)) is not None:
                 raise _Wait(why) from refused
-            tally.left(str(refused))
+            tally.stayed.add(refused.counted, str(refused))
             return
         await tally.moved(moved, one.size)
 
@@ -423,7 +422,7 @@ class Mover:
             )
         return [moved.asset_id]
 
-    async def _carry(self, context: JobContext) -> None:
+    async def _carry(self, context: JobContext) -> Ended | None:
         """A Move somebody pressed whose files go to another disk, small files several at once."""
         actor = await self._access.load_viewer(
             context.require_str("actor_id", "This task needs to know who asked."),
@@ -432,8 +431,7 @@ class Mover:
         folder_id = context.require_str("folder_id", "This task needs the folder to move to.")
         folder = await self._library.get_folder(folder_id)
         if actor is None or folder is None:
-            await context.set_note(NOBODY if actor is None else FOLDER_GONE)
-            return
+            return Ended(Ending.NO_LONGER_APPLIES, NOBODY if actor is None else FOLDER_GONE)
         raw = context.payload.get("asset_ids")
         asset_ids = [one for one in raw if isinstance(one, str)] if isinstance(raw, list) else []
         location_id = context.payload.get("location_id")
@@ -483,7 +481,7 @@ class Mover:
             raise
         self._waits.pop(folder.root_id, None)
         await self._touched(tally.assets)
-        await context.set_note(tally.said())
+        return tally.ended()
 
     async def _one_pressed(
         self,
@@ -498,7 +496,7 @@ class Mover:
         try:
             await self._organizer.move(asset_id, folder_id=folder_id, actor=actor, location_id=copy)
         except OrganizeRefused as refused:
-            tally.left(str(refused))
+            tally.stayed.add(refused.counted, str(refused))
             return
         await tally.moved([asset_id], size)
 
@@ -573,8 +571,7 @@ class _Tally:
         self._done = 0
         self._files = 0
         self.assets: list[str] = []
-        self._left = 0
-        self._why: str | None = None
+        self.stayed = transfer.Stayed()
         #: Another move waited, so the rest goes after it.
         self.gave_way = False
 
@@ -585,25 +582,14 @@ class _Tally:
         self._done += size
         await self._context.report_progress(self._done / self._total if self._total else 1.0)
 
-    def left(self, why: str) -> None:
-        self._left += 1
-        self._why = self._why or why
-
-    def what_stayed(self) -> str | None:
-        """What a rule says after a run: the files it left, and the first reason."""
-        if not self._left:
-            return None
-        stayed = (
-            "1 file stayed where it was"
-            if self._left == 1
-            else f"{self._left} files stayed where they were"
-        )
-        return f"{stayed}: {self._why}"
+    def ended(self) -> Ended | None:
+        """How the task ends: done in part where a file stayed."""
+        return Ended(Ending.PARTLY if self.stayed.files else None, self.said())
 
     def said(self) -> str:
         moved = self._files
         head = f"Moved {'1 file' if moved == 1 else f'{moved} files'} ({size_said(self._done)})."
-        stayed = self.what_stayed()
+        stayed = self.stayed.words()
         said = head if stayed is None else f"{head} {stayed}"
         return f"{said} {GAVE_WAY}" if self.gave_way else said
 

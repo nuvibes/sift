@@ -134,6 +134,21 @@ UPDATE jobs
 RETURNING id
 """
 
+# Held while a row just like it waits already: that one does the work, so this one goes. Never one a
+# person pressed, one with a family, or one that began a plan.
+_LEAVE_TO_THE_ONE_WAITING = """
+DELETE FROM jobs
+ WHERE id = ? AND state = 'running' AND claimed_by = ?
+   AND parent_id IS NULL AND requested_by IS NULL
+   AND NOT EXISTS (SELECT 1 FROM jobs child WHERE child.parent_id = jobs.id)
+   AND NOT EXISTS (SELECT 1 FROM job_plan p WHERE p.job_id = jobs.id)
+   AND EXISTS (SELECT 1 FROM jobs other
+                WHERE other.type = jobs.type AND other.payload = jobs.payload
+                  AND other.state IN ('queued', 'running', 'blocked', 'paused')
+                  AND other.state = 'queued')
+RETURNING id
+"""
+
 # Gave way on a full lane (`lanes.GaveWay`): back in the line as it was, its attempt handed back,
 # marked with the storage so the claim passes it over until that lane has a place. A pause asked
 # meanwhile wins, as it does over a hold.
@@ -500,12 +515,25 @@ class Settling(HandOffs):
         log.info("job.blocked", job_id=job_id, worker_id=worker_id)
         return True
 
-    async def hold(self, job_id: str, worker_id: str, reason: str, *, retry_in: float) -> bool:
-        """Put a running job back in the line for `retry_in` seconds, its attempt handed back.
-        See `JobHeld`. False if it was not ours."""
+    async def hold(
+        self,
+        job_id: str,
+        worker_id: str,
+        reason: str,
+        *,
+        retry_in: float,
+        one_waits: bool = False,
+    ) -> bool:
+        """Put a running job back in the line for `retry_in` seconds, its attempt handed back, or
+        with `one_waits` leave the work to a row just like it that waits already. See `JobHeld`.
+        False if it was not ours."""
         now = self._now()
         async with self._writing() as connection:
-            rows = await _fetch(
+            rows = (
+                await _fetch(connection, _LEAVE_TO_THE_ONE_WAITING, (job_id, worker_id))
+                if one_waits
+                else []
+            ) or await _fetch(
                 connection,
                 _HOLD,
                 (_for_the_record(reason), int(now + retry_in), now, job_id, worker_id),

@@ -240,9 +240,8 @@ async def test_the_task_waits_for_the_target_and_goes_back_in_line_for_the_sourc
     with pytest.raises(lanes.StoppedAnswering):
         await mover.run(_Task(payload))  # type: ignore[arg-type]
     await disks.answers()
-    task = _Task(payload)
-    await mover.run(task)  # type: ignore[arg-type]
-    assert task.notes[0].startswith("Moved 1 file")
+    ended = await mover.run(_Task(payload))  # type: ignore[arg-type]
+    assert ended is not None and (ended.said or "").startswith("Moved 1 file")
     assert _files(two_folders["first"].path) == []
     assert _files(two_folders["second"].path) == ["clip.mp4"]
 
@@ -337,7 +336,8 @@ async def test_a_folder_s_other_files_and_its_empty_folders_are_given_up_too(
         await transfer.carry_the_loose(old, new, "t", set())
     assert stopped.value.storage == "second"
     await disks.answers()
-    assert await transfer.carry_the_loose(old, new, "t", set()) == (1, 0, None)
+    moved, stayed = await transfer.carry_the_loose(old, new, "t", set())
+    assert (moved, stayed.files) == (1, 0)
     assert _files(old, new) == ["notes.txt"]
     assert await transfer.prune(old)
 

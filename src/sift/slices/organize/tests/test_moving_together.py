@@ -139,13 +139,13 @@ async def test_a_rules_small_files_go_together_oldest_first(
     rule = await _rule(mover, library_store, managed, second_managed)
     task = _Task({"rule_id": rule.id})
 
-    await mover.run(task)  # type: ignore[arg-type]
+    ended = await mover.run(task)  # type: ignore[arg-type]
 
     assert started == list(reversed(ids))
     assert copies.together.most == 4
     assert _names(second_managed.path) == names and _names(managed.path) == []
     assert task.reported == sorted(task.reported) and task.reported[-1] == 1.0
-    assert task.notes[-1].startswith("Moved 8 files")
+    assert ended is not None and (ended.said or "").startswith("Moved 8 files")
     assert await TransferStore(temp_db).open() == []
 
 

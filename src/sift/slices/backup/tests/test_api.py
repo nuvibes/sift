@@ -111,7 +111,7 @@ def run_the_backup(client: TestClient, job_id: str, user_id: str) -> None:
         assert job is not None
         context = JobContext(job=job, worker_id="test", queue=queue, pressed_by=user_id)
         service = part_of_app(client.app, SERVICE)  # type: ignore[arg-type]
-        await run_backup(context, service=service, queue=queue)
+        await run_backup(context, service=service)
 
     portal.call(run)
 

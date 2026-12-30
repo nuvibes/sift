@@ -206,7 +206,7 @@ async def test_the_press_answers_while_the_archive_writer_is_held(
     assert job is not None
     assert (job.type, job.timing, job.state) == (BACKUP_RUN, "now", JobState.QUEUED)
 
-    run = asyncio.ensure_future(run_backup(Pressed(actors.admin.id), service=backup, queue=queue))  # type: ignore[arg-type]
+    run = asyncio.ensure_future(run_backup(Pressed(actors.admin.id), service=backup))  # type: ignore[arg-type]
     try:
         await asyncio.to_thread(entered.wait, EVENTUALLY_SECONDS)
         with pytest.raises(Busy) as refused:
@@ -256,7 +256,7 @@ async def test_a_task_called_off_mid_archive_is_canceled_and_leaves_nothing(
     pressed.off = True
 
     with pytest.raises(JobCanceled):
-        await run_backup(pressed, service=backup, queue=queue)  # type: ignore[arg-type]
+        await run_backup(pressed, service=backup)  # type: ignore[arg-type]
 
     assert list(elsewhere.iterdir()) == []
     assert backup.working is None

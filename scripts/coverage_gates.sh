@@ -344,7 +344,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_a_pressed_walk_is_served_first.py \
     src/sift/kernel/tests/test_jobs_a_pause_spares_watched_work.py \
     src/sift/kernel/tests/test_jobs_a_storage_that_stopped_answering.py \
-    src/sift/kernel/tests/test_jobs_recorded.py \
+    src/sift/kernel/tests/test_jobs_recorded.py src/sift/kernel/tests/test_jobs_how_a_run_ends.py \
     src/sift/kernel/tests/test_run_failures.py \
     src/sift/kernel/tests/test_file_gone.py src/sift/kernel/tests/test_jobs_pool_gone_copies.py \
     src/sift/slices/library_roots/tests/test_a_scan_of_a_removed_folder.py \

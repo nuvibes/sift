@@ -10,6 +10,7 @@ from pydantic import Field
 from sift.kernel.attention import Cause
 from sift.kernel.budget import STEP_BACK_SHARE
 from sift.kernel.jobs import (
+    Ending,
     JobState,
     LaterFor,
 )
@@ -176,6 +177,10 @@ class JobView(Wire):
     waits_for_password: bool = False
     #: Why it failed, in one line (see `FailureLine.reason`); null for a row that did not fail.
     reason: MayQuoteAPath | None = None
+    #: How a done row ended, or null where it did what it was asked: it left some of its work
+    #: (`partly`), had none (`nothing_to_do`), or was about what has left the library
+    #: (`no_longer_applies`). `note` says which files and why.
+    ending: Ending | None = None
     #: When it starts and what it waits for, on a queued row whose `run_after` is still ahead; null
     #: on every other.
     later: Later | None = None

@@ -123,7 +123,7 @@ async def test_a_run_writes_a_backup_and_leaves_its_next_run_to_the_scheduler(
     register_handlers(service=backup, queue=queue)
 
     ran = Ran()
-    await run_backup(ran, service=backup, queue=queue)  # type: ignore[arg-type]
+    await run_backup(ran, service=backup)  # type: ignore[arg-type]
 
     (saved,) = list(elsewhere.iterdir())
     assert (await queue.list(job_type=BACKUP_RUN, state=JobState.QUEUED)).total == 0
@@ -141,7 +141,7 @@ async def test_a_run_nobody_pressed_while_only_a_press_runs_it_backs_nothing_up(
     await preferences.apply(actors.admin, {WHEN: "press", FOLDER_KEY: str(elsewhere)})
     register_handlers(service=backup, queue=queue)
 
-    await run_backup(Ran(), service=backup, queue=queue)  # type: ignore[arg-type]
+    await run_backup(Ran(), service=backup)  # type: ignore[arg-type]
 
     assert list(elsewhere.iterdir()) == []
 
@@ -159,7 +159,7 @@ async def test_a_pressed_run_backs_up_whatever_the_schedule_says(
     register_handlers(service=backup, queue=queue)
 
     ran = Ran(pressed=True)
-    await run_backup(ran, service=backup, queue=queue)  # type: ignore[arg-type]
+    await run_backup(ran, service=backup)  # type: ignore[arg-type]
 
     (saved,) = list(elsewhere.iterdir())
     # Told apart on Activity from a run on its schedule, while it runs and after.
@@ -182,12 +182,12 @@ async def test_a_pressed_run_is_kept_as_a_backup_saved_by_hand_and_deletes_nothi
     register_handlers(service=backup, queue=queue)
     library = await backup.library_mark()
 
-    await run_backup(Ran(), service=backup, queue=queue)  # type: ignore[arg-type]
+    await run_backup(Ran(), service=backup)  # type: ignore[arg-type]
     (automatic,) = list(elsewhere.iterdir())
     assert is_backup_filename(automatic.name, library=library)
 
     fake_clock.advance(60)
-    await run_backup(Ran(pressed=True), service=backup, queue=queue)  # type: ignore[arg-type]
+    await run_backup(Ran(pressed=True), service=backup)  # type: ignore[arg-type]
     (pressed,) = [one for one in elsewhere.iterdir() if one != automatic]
     assert SAVED_MARK in pressed.name
     assert not is_backup_filename(pressed.name, library=library)
@@ -195,7 +195,7 @@ async def test_a_pressed_run_is_kept_as_a_backup_saved_by_hand_and_deletes_nothi
     assert automatic.exists()
 
     fake_clock.advance(60)
-    await run_backup(Ran(), service=backup, queue=queue)  # type: ignore[arg-type]
+    await run_backup(Ran(), service=backup)  # type: ignore[arg-type]
     left = {one.name for one in elsewhere.iterdir()}
     assert pressed.name in left
     assert automatic.name not in left
@@ -219,7 +219,7 @@ async def test_run_now_is_said_on_history_as_the_person_s_saved_backup_and_a_sch
 
     for run in (Ran(), Ran(pressed=True, by="nobody"), Ran(pressed=True, by=actors.admin.id)):
         fake_clock.advance(60)
-        await run_backup(run, service=backup, queue=queue)  # type: ignore[arg-type]
+        await run_backup(run, service=backup)  # type: ignore[arg-type]
 
     rows = await prepared_db.fetch_all(
         "SELECT d.actor_id AS who, d.payload AS payload, s.kind AS kind, s.subject_id AS id"

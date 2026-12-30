@@ -38,8 +38,21 @@ TERMINAL_STATES = frozenset({JobState.DONE, JobState.FAILED, JobState.CANCELED})
 class Ending(StrEnum):
     """How a run that did not fail ended, where "done" would say too much (`jobs.ending`)."""
 
+    #: What it was asked to do was done already, or there was none of it.
+    NOTHING_TO_DO = "nothing_to_do"
+    #: It did some of its work and left the rest, its note saying how much for each reason.
+    PARTLY = "partly"
     #: What it was about has left the library.
     NO_LONGER_APPLIES = "no_longer_applies"
+
+
+@dataclass(frozen=True, slots=True)
+class Ended:
+    """What a handler returns where it ended but "done" would say too much; None is done."""
+
+    ending: Ending | None
+    #: The row's note, or None for the one it has.
+    said: str | None = None
 
 
 #: States a job can be cancelled out of; `paused` is one, or a Stop would leave paused rows.
@@ -78,11 +91,13 @@ def waits_for_password(error: str | None) -> bool:
 
 class JobHeld(Exception):
     """Raised by a handler whose work cannot be done just now, for a reason that passes on its own:
-    the job goes back into the line, its attempt handed back, for `retry_in` seconds."""
+    the job goes back into the line, its attempt handed back, for `retry_in` seconds. With
+    `one_waits`, a row just like it asked for meanwhile does the work instead."""
 
-    def __init__(self, message: str, *, retry_in: float) -> None:
+    def __init__(self, message: str, *, retry_in: float, one_waits: bool = False) -> None:
         super().__init__(message)
         self.retry_in = retry_in
+        self.one_waits = one_waits
 
 
 class JobFailedPermanently(Exception):

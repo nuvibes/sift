@@ -31,7 +31,7 @@ from sift.kernel.content.transfers import Step, Transfer, TransferStore
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.retrying import is_disk_full
-from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
+from sift.kernel.library_write import LibraryWriteRefused, because, check_folder_may_change
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.storage_waits import (
@@ -96,6 +96,52 @@ def name_taken(name: str) -> str:
     return (
         f'A file or folder named "{name}" is already in that folder, so the file stays where it is.'
     )
+
+
+#: `name_taken` for a run that counts the files it left.
+SAME_NAME = (
+    "A file or folder with the same name is already in the folder the file goes to, so the file "
+    "stays where it is."
+)
+
+
+class Stayed:
+    """The files a move left where they were, counted by why: each reason with no file's name in
+    it, and the sentence of the first file that stayed for it."""
+
+    def __init__(self) -> None:
+        self._why: dict[str, tuple[int, str]] = {}
+
+    def add(self, counted: str, said: str | None = None, *, files: int = 1) -> None:
+        so_far, first = self._why.get(counted, (0, said or counted))
+        self._why[counted] = (so_far + files, first)
+
+    def add_all(self, other: Stayed) -> None:
+        for counted, (files, said) in other._why.items():
+            self.add(counted, said, files=files)
+
+    @property
+    def files(self) -> int:
+        return sum(files for files, _said in self._why.values())
+
+    def words(self) -> str | None:
+        """How many stayed and why, the most common reason first; None where none did."""
+        if not self._why:
+            return None
+        whole = _stayed(self.files)
+        reasons = sorted(self._why.items(), key=lambda one: -one[1][0])
+        if len(reasons) == 1:
+            ((counted, (files, said)),) = reasons
+            return f"{whole}: {said if files == 1 else counted}"
+        each = [
+            f"{'1 file' if files == 1 else f'{files:,} files'}: {said if files == 1 else counted}"
+            for counted, (files, said) in reasons
+        ]
+        return " ".join([f"{whole}.", *each])
+
+
+def _stayed(files: int) -> str:
+    return "1 file stayed where it was" if files == 1 else f"{files:,} files stayed where they were"
 
 
 #: What the copy on this thread asks: the disk it reads, and the disk it writes. Set by `_asking`.
@@ -326,7 +372,7 @@ class Transferer:
             await lanes.ask(destination, partial(place, staging, destination))
         except FileExistsError as taken:
             await self._take_back(transfer, staging)
-            raise TransferRefused(name_taken(destination.name)) from taken
+            raise TransferRefused(name_taken(destination.name), counted=SAME_NAME) from taken
         except _Changed as changed:
             await self._take_back(transfer, staging)
             raise TransferRefused(CHANGED) from changed
@@ -338,7 +384,7 @@ class Transferer:
             if is_disk_full(failure):
                 raise TransferRefused(NO_ROOM) from failure
             raise TransferRefused(
-                f"Sift couldn't copy the file to that folder ({failure.strerror}), so the file stays where it was."
+                f"Sift couldn't copy the file to that folder{because(failure)}, so the file stays where it was."
             ) from failure
 
     async def _take_back(self, transfer: Transfer, staging: Path) -> None:
@@ -506,7 +552,7 @@ class Transferer:
 
 async def carry_the_loose(
     source_dir: Path, target_dir: Path, token: str, kept: set[str]
-) -> tuple[int, int, str | None]:
+) -> tuple[int, Stayed]:
     """`carry_loose`, given up when either disk stops answering."""
     work = partial(carry_loose, source_dir, target_dir, token, kept)
     return await _between(source_dir / "any", target_dir / "any", work)
@@ -519,31 +565,29 @@ async def prune(directory: Path) -> bool:
 
 def carry_loose(
     source_dir: Path, target_dir: Path, token: str, kept: set[str]
-) -> tuple[int, int, str | None]:
+) -> tuple[int, Stayed]:
     """Move every file under `source_dir` the library has no row for (`kept` are paths inside it
     that do, left alone) to the same place under `target_dir`: copied under a staging name, read
     back and compared, named without overwriting, then removed. A file already at the target with
-    the same bytes is a stop's work finished. How many moved, how many stayed, and the first
-    reason. Blocking."""
-    moved = left = 0
-    why: str | None = None
+    the same bytes is a stop's work finished. How many moved, and those that stayed.
+    Blocking."""
+    moved, stayed = 0, Stayed()
     for here, names in _walked(source_dir, _sides()[0]):
         for name in sorted(names):
             source = Path(here) / name
             inside = source.relative_to(source_dir).as_posix()
             if name.endswith(WORKING_SUFFIX) or inside in kept:
                 continue
-            said = _carry_one(source, target_dir / inside, token)
-            if said is None:
+            try:
+                _carry_one(source, target_dir / inside, token)
                 moved += 1
-            else:
-                left += 1
-                why = why or said
-    return moved, left, why
+            except TransferRefused as refused:
+                stayed.add(refused.counted, str(refused))
+    return moved, stayed
 
 
-def _carry_one(source: Path, destination: Path, token: str) -> str | None:
-    """One file with no row: moved, or the sentence why it stayed. Blocking."""
+def _carry_one(source: Path, destination: Path, token: str) -> None:
+    """One file with no row: moved, or refused with why it stays. Blocking."""
     here, there = _sides()
     staging = destination.parent / working_name(destination.name, token)
     with there:
@@ -554,27 +598,30 @@ def _carry_one(source: Path, destination: Path, token: str) -> str | None:
             _unlink_quietly(staging)
         if taken:
             if digest_of(source, here) != digest_of(destination, there):
-                return name_taken(destination.name)
+                raise TransferRefused(name_taken(destination.name), counted=SAME_NAME)
             with here:
                 os.unlink(source)
-            return None
+            return
         try:
             size, digested = copy_checked(source, staging)
             if read_back(staging) != (size, digested):
-                return NOT_THE_SAME
+                raise TransferRefused(NOT_THE_SAME)
             with there:
                 place(staging, destination)
-        except _Changed:
-            return CHANGED
+        except _Changed as changed:
+            raise TransferRefused(CHANGED) from changed
         finally:
             _unlink_quietly(staging)
         with here:
             os.unlink(source)
-    except FileExistsError:
-        return name_taken(destination.name)
+    except FileExistsError as taken_since:
+        raise TransferRefused(name_taken(destination.name), counted=SAME_NAME) from taken_since
     except OSError as failure:
-        return f"Sift couldn't copy {source.name} to that folder ({failure.strerror})."
-    return None
+        why = because(failure)
+        raise TransferRefused(
+            f"Sift couldn't copy {source.name} to that folder{why}.",
+            counted=f"Sift couldn't copy the file to that folder{why}.",
+        ) from failure
 
 
 def _walked(directory: Path, side: Waited) -> Iterator[tuple[str, list[str]]]:
