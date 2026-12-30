@@ -317,8 +317,16 @@ class Chosen:
         return self.before != self.after
 
 
-async def choose(connection: Connection, asset_id: str, name: str | None, *, made: Maker) -> Chosen:
+async def choose(
+    connection: Connection,
+    asset_id: str,
+    name: str | None,
+    *,
+    made: Maker,
+    besides: Sequence[str] = (),
+) -> Chosen:
     """A person sets a file's song by its name, or takes it off with nothing. What it changed.
+    `besides` are songs the name is not to mean, as for `song_called`.
 
     The song the name means is found or made (`song_called`); the file moves onto it by hand, so
     the membership says no source. A file already on that song is left as it is: choosing what is
@@ -333,7 +341,7 @@ async def choose(connection: Connection, asset_id: str, name: str | None, *, mad
         else:
             await connection.execute(_EMPTY_THE_FIELD, (asset_id,))
         return Chosen(before=before, after=None)
-    after = await song_called(connection, cleaned, made=made)
+    after = await song_called(connection, cleaned, made=made, besides=besides)
     if after is None or after == before:
         return Chosen(before=before, after=before)
     if before is None:

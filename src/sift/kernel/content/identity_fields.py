@@ -112,13 +112,29 @@ class Fields(StoreCore):
         cleaned = (code or "").strip()
         await self._write_record(_SET_SITE_CODE, (cleaned or None, asset_id), of=asset_id)
 
+    async def songs_called(self, name: str | None) -> list[str]:
+        """Every song of a name, the one the name means first; none for a blank name."""
+        cleaned = songs.cleaned_song(name or "")
+        if not cleaned:
+            return []
+        rows = await self._db.fetch_all(songs.SONGS_CALLED, (cleaned,))
+        return [str(row["id"]) for row in rows]
+
     async def set_music(
-        self, asset_id: str, music: str | None, *, by_user: str | None = None
+        self,
+        asset_id: str,
+        music: str | None,
+        *,
+        by_user: str | None = None,
+        besides: Sequence[str] = (),
     ) -> songs.Chosen:
         """The song this file carries, as somebody typed it; blank takes it off. The name finds
-        or makes the song (`songs.choose`), and what changed is answered for the caller to say."""
+        or makes the song (`songs.choose`), and what changed is answered for the caller to say.
+        `besides` are songs the name is not to mean: those whoever typed it may not be shown."""
         async with self._db.write() as connection:
-            chosen = await songs.choose(connection, asset_id, music, made=songs.by_user(by_user))
+            chosen = await songs.choose(
+                connection, asset_id, music, made=songs.by_user(by_user), besides=besides
+            )
             if chosen.changed:
                 announce(await who_may_see_these_files(connection, [asset_id]), About.LIBRARY)
             return chosen

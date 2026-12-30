@@ -142,6 +142,23 @@ def test_a_name_passes_over_the_hidden_song_for_the_shown_one_of_that_name(
     assert rows == [{"song_id": held}]
 
 
+def test_a_hidden_songs_name_in_a_files_music_field_makes_a_song_of_its_own(
+    client: TestClient, clips: Clips
+) -> None:
+    """The file stays in sight: on the hidden song it would leave with it, which says it is there."""
+    sign_in(client)
+    held = named_by_acoustid(client, clips.first, HIDDEN, "rec-1")
+    hide_for_caller(client, "song", held)
+
+    put = client.put(f"/api/assets/{clips.second}", json={"music": HIDDEN})
+    assert put.status_code in (200, 204), put.text
+
+    assert client.get(f"/api/assets/{clips.second}").status_code == 200
+    assert field_of(client, clips.second) == HIDDEN
+    rows = read(db_path(client), "SELECT song_id FROM song_files ORDER BY rowid")
+    assert len(rows) == 2 and rows[0] == {"song_id": held} and rows[1]["song_id"] != held
+
+
 @pytest.mark.parametrize(("kind", "made"), [("tag", 409), ("site", 404)])
 def test_a_name_the_table_holds_once_is_refused_to_a_second(
     client: TestClient, kind: str, made: int

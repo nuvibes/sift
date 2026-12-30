@@ -563,8 +563,14 @@ class BrowseService:
         if not isinstance(site_code, Unchanged):
             await self._content.set_site_code(asset_id, site_code)
         if not isinstance(music, Unchanged):
-            # A song somebody typed is made by them where no song is called that yet.
-            await self._content.set_music(asset_id, music, by_user=viewer.id)
+            # A song somebody typed is made by them where no song is called that yet. A song
+            # they may not be shown is not one the name means: the file would leave their sight.
+            besides = [
+                song
+                for song in await self._content.songs_called(music)
+                if await self._access.visible_song(viewer, song) is None
+            ]
+            await self._content.set_music(asset_id, music, by_user=viewer.id, besides=besides)
         if not isinstance(links, Unchanged):
             # A form that cleared every row sends nothing, so None is an empty list.
             await self._content.set_links(asset_id, links or [])
