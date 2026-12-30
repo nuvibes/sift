@@ -37,12 +37,16 @@ from sift.kernel.content.backlog import BUILD_TASK
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_base import DATABASE_FILENAME
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.file_gone import let_walks_go
+from sift.kernel.jobs.registry import folder_job_types
 from sift.kernel.jobs.tuning import PRIORITY_MIN
 from sift.kernel.log import root_handed_back
 from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.auth.tuning import SESSION_TOUCH_INTERVAL_SECONDS
+from sift.slices.faces.store_people import PeopleStore
 from sift.slices.importing.jobs import RUNS
 from sift.slices.messages.jobs import ASKING_TASK
 from sift.testing.auth import TEST_PIN, establish_session, give_pin
@@ -526,6 +530,13 @@ def presses(lib: FixtureLibrary) -> list[Ask]:
             {"asset_ids": gone}),
         Ask("admin", "POST /api/assets/delete", "POST", "/api/assets/delete",
             {"asset_ids": gone, "mode": "sift"}),
+        Ask("admin", "PUT /api/sharing/selection", "PUT", "/api/sharing/selection",
+            {"things": [{"object_type": "item", "object_id": file} for file in files[:3]],
+             "subject_user_id": lib.guests[1], "effect": "share"}),
+        Ask("admin", "POST /api/sharing/selection/revoke", "POST",
+            "/api/sharing/selection/revoke",
+            {"things": [{"object_type": "item", "object_id": file} for file in files[:3]],
+             "subject_user_id": lib.guests[1], "effect": "share"}),
     ]  # fmt: skip
 
 
@@ -584,6 +595,7 @@ def walk(
                     statuses[f"{ask.who} {ask.label}"] = answer.status_code
                     client.portal.call(_behind_done)
                 client.portal.call(_a_job_step, app)
+                client.portal.call(_what_no_ask_reaches, app, lib, where / "data")
             asyncio.run(_ask_the_probe(where, lib))
         seen = _tallied(heard.by_request)
         planned = walked_by(db_path, [(one.sql, one.params) for one in seen.values()])
@@ -685,6 +697,36 @@ async def _a_job_step(app: Any) -> None:
         assert job is not None and job.id == top, "the walk's run was not the one claimed"
         assert await queue.add_to_weight(job.id, _WORKER, {"thumbnails": 2})
         assert await queue.complete(job.id, _WORKER)
+    finally:
+        _DURING.reset(token)
+
+
+#: Two more things the queue does with no request, and a read only a hidden name runs.
+LEFT_TO_ANOTHER = "job a run leaves its work to the one waiting"
+LET_GO = "job walks let go with their folder"
+NAMED = "faces a name whose person is hidden"
+_HELD_TYPE = "ledger_held"
+
+
+async def _what_no_ask_reaches(app: Any, lib: FixtureLibrary, data_dir: Path) -> None:
+    """A run giving way to its like, the walks of a folder that has gone, and who has a name."""
+    queue = part_of_app(app, QUEUE)
+    database = part_of_app(app, DATABASE)
+    walk = sorted(folder_job_types())[0]
+    for root in (lib.root, new_id()):
+        await queue.enqueue(walk, {"root_id": root}, require_handler=False)
+    held = await queue.enqueue(_HELD_TYPE, {}, priority=PRIORITY_MIN, require_handler=False)
+    running = await queue.claim(_WORKER)
+    assert running is not None and running.id == held, "the held run was not the one claimed"
+    await queue.enqueue(_HELD_TYPE, {}, require_handler=False)
+    token = _DURING.set(LEFT_TO_ANOTHER)
+    try:
+        assert await queue.hold(held, _WORKER, "waiting", retry_in=60, one_waits=True)
+        assert await queue.get(held) is None, "the held run was not left to the one waiting"
+        _DURING.set(LET_GO)
+        assert await let_walks_go(database) == 1, "one walk's folder has gone"
+        _DURING.set(NAMED)
+        await PeopleStore(database, data_dir=data_dir).people_of_a_name("Fixture person")
     finally:
         _DURING.reset(token)
 

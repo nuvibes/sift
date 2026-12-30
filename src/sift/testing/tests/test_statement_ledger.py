@@ -270,6 +270,11 @@ def test_a_running_steps_own_writes_are_priced(walked: ledger.Walk) -> None:
     assert weighed is not None and weighed.requests == {ledger.STEP} and weighed.steps > 0
 
 
+def test_what_no_request_asks_is_priced(walked: ledger.Walk) -> None:
+    asked = {request for one in walked.seen.values() for request in one.requests}
+    assert {ledger.LEFT_TO_ANOTHER, ledger.LET_GO, ledger.NAMED} <= asked
+
+
 def test_the_last_seen_stamp_is_priced_however_fast_the_walk_is(walked: ledger.Walk) -> None:
     """Written once an interval, so by each user's first request and not by the clock."""
     stamped = walked.seen.get(statement_name(_TOUCH_SESSION))

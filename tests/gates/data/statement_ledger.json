@@ -275,10 +275,10 @@
   "delete:acl_grants#ce2b7ada": {
    "stage": "db.write",
    "steps": {
-    "20000": 896,
-    "80000": 784
+    "20000": 1328,
+    "80000": 1408
    },
-   "why": "a share taken back deletes its grant; its triggers now also write the reader down as owed their files: 896 steps at 20,000 files and 912 at 80,000"
+   "why": "the walk now takes back a share that stands: before, it only asked for the opposite of a grant nobody had made, so no row went and no trigger ran. Taking one file's grant from one guest is 1,328 steps at 20,000 files and 1,408 at 80,000; the statement is unchanged"
   },
   "delete:acl_grants#e617b26b": {
    "stage": "db.write",
@@ -459,6 +459,22 @@
    },
    "why": "a merge takes back the 'shown as it went' row of a person who is still shown to that User through the one kept: by the person's key, 64 steps at both sizes"
   },
+  "delete:jobs#8665c456": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 416,
+    "80000": 416
+   },
+   "why": "a run told to wait goes where a row just like it waits already: its own row, sought by id, and one seek each for a child, a plan and the like row (ix_jobs_live_payload)"
+  },
+  "delete:jobs#da089144": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 384,
+    "80000": 384
+   },
+   "why": "the waiting walks of a library folder that has gone leave the queue, at most a set number a write, each sought by id"
+  },
   "delete:messages#0d2bbe35": {
    "stage": "db.write",
    "steps": {
@@ -466,6 +482,14 @@
     "80000": 32
    },
    "why": "past 500 unread a user's oldest unread go, read on the user index and capped at that many; flat with the library"
+  },
+  "delete:messages#37621fd0": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "a share taken back takes its message back, a thing of a selection at a time, sought by the reader and the thing"
   },
   "delete:messages#67e3bef3": {
    "stage": "db.write",
@@ -638,16 +662,16 @@
   "insert:asset_tags#84170590": {
    "stage": "db.write",
    "steps": {
-    "20000": 48208,
-    "80000": 48176
+    "20000": 6208,
+    "80000": 6016
    },
    "why": "the probe that tags one file: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 13,376 steps more at 20,000 files and 11,584 at 80,000, so the added cost is by the files the write touches and not by the library"
   },
   "insert:asset_user_state#05509c68": {
    "stage": "db.write",
    "steps": {
-    "20000": 49392,
-    "80000": 42624
+    "20000": 10400,
+    "80000": 10400
    },
    "why": "hiding one file: its trigger also keeps a filing under way whole, about a tenth more steps at the larger size"
   },
@@ -2051,6 +2075,14 @@
    },
    "why": "The queue page names the file each failed family failed on and keeps a quiet family listed while a step of it failed: one seek per family on ix_jobs_family."
   },
+  "select:jobs#261f5465": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 192,
+    "80000": 192
+   },
+   "why": "the rows put off, by type, taken off the Tasks page's live counts: read through their own index (ix_jobs_queued_later), only the rows put off. With them told apart inside the read of every live row that read was 1,728 steps here; it is 976 again and this one 192"
+  },
   "select:jobs#266fb86a": {
    "stage": "db.read",
    "steps": {
@@ -2064,6 +2096,14 @@
     "20000": 32,
     "80000": 32
    }
+  },
+  "select:jobs#2f2754dd": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "the read recorded before as select:jobs#a3def995, which now also reads whether a schedule made the row: 64 steps at both sizes, as before"
   },
   "select:jobs#39a5485f": {
    "stage": "db.read",
@@ -2087,6 +2127,14 @@
    },
    "per": "library",
    "why": "costs this before the ledger: a debt on the record, not a decision"
+  },
+  "select:jobs#53bedea1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "one task by its id: the walk asks it to see that the held run went"
   },
   "select:jobs#597de67a": {
    "stage": "db.read",
@@ -2115,6 +2163,14 @@
     "20000": 2800,
     "80000": 2896
    }
+  },
+  "select:jobs#7b512745": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 128,
+    "80000": 128
+   },
+   "why": "the waiting walks, each with the folder it names, read when a library folder goes: every waiting, blocked and paused row through the state index, so it is priced by the queue and not by the library"
   },
   "select:jobs#848f559e": {
    "stage": "db.read",
@@ -2169,15 +2225,6 @@
     "80000": 80
    }
   },
-  "select:jobs#a3def995": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 64,
-    "80000": 64
-   },
-   "why": "The same read as select:jobs#0950af6d on the record (kernel/jobs/queue_reads.py `_PUT_OFF`, run by `put_off`, called once by the Tasks page at media_jobs/router.py `_families_and_holds`), renamed because it now also reads the folder a put-off scan waits for (`json_extract(payload, '$.root_id')`), so the row can name that folder. Proven by taking that column out and naming what is left: select:jobs#0950af6d exactly. The Activity rows read the queue's put-off rows through their own index (ix_jobs_queued_later), at most 500 of them (LIMIT, PUT_OFF_READ). Measured 64 steps on 20,000 files and 64 on 80,000 (the old one: 32 and 32; the added column is read off each row already fetched).",
-   "per": "library"
-  },
   "select:jobs#a91e01d6": {
    "stage": "db.read",
    "steps": {
@@ -2215,6 +2262,14 @@
     "20000": 96,
     "80000": 256
    }
+  },
+  "select:jobs#dab36f42": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "the runs a let-go task was a step of, to take its weight off them, sought by id; none in the made queue"
   },
   "select:jobs#de108860": {
    "stage": "db.read",
@@ -2390,6 +2445,14 @@
     "80000": 0
    }
   },
+  "select:library_roots#97c17f56": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "which of the folders the waiting walks name the library still has: one seek an id in each of two tables"
+  },
   "select:library_roots#b8449464": {
    "stage": "db.read",
    "steps": {
@@ -2486,6 +2549,15 @@
     "20000": 48,
     "80000": 48
    }
+  },
+  "select:people#00ad5f29": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 688,
+    "80000": 2768
+   },
+   "why": "OWED: everybody of one name, asked when a name is typed for a face and its person is hidden from whoever typed it. It reads every person, since people.name has no index (songs has ix_songs_name for the same question): 688 steps for the 20,000-file library's people and 2,768 for the 80,000-file one's",
+   "per": "person"
   },
   "select:people#31b12123": {
    "stage": "db.read",
@@ -3305,6 +3377,15 @@
    },
    "why": "a guest's shuffled page of Browse reads the id of every file that guest is shown, by a seek on that guest: 7 steps a file (14,736 files at 20,000, about 26,640 at 80,000). Priced by the library because a guest can be shown all of it, and the smaller library cannot give a guest as many files as the larger shows them",
    "per": "library"
+  },
+  "select:viewer_assets#6b3137ba": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 304,
+    "80000": 1200
+   },
+   "why": "the files Smart Search counts out for the viewer who has Hidden locked: one index entry and one seek for each file that viewer hides, and no other file",
+   "per": "viewer"
   },
   "select:viewer_assets#7acff6a1": {
    "stage": "db.read",
@@ -4154,14 +4235,6 @@
     "80000": 16
    }
   },
-  "update:jobs#5c8e15f1": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 480,
-    "80000": 480
-   },
-   "why": "a job's step marks its own row done, sought by its id; one row"
-  },
   "update:jobs#63c6cd1a": {
    "stage": "db.write",
    "steps": {
@@ -4198,6 +4271,14 @@
     "20000": 16,
     "80000": 16
    }
+  },
+  "update:jobs#e8f2137d": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 480,
+    "80000": 480
+   },
+   "why": "the write recorded before as update:jobs#5c8e15f1, which now also says how the run ended: 480 steps at both sizes, as before"
   },
   "update:opinions#cc4a580b": {
    "stage": "db.write",
