@@ -17,6 +17,7 @@ from sift.kernel.content import DuplicateReads
 from sift.kernel.content.transfers import FolderChange
 from sift.kernel.db import Connection
 from sift.kernel.jobs import JobQueue
+from sift.kernel.selections import SELECTIONS
 from sift.kernel.wiring import provide
 from sift.slices import (
     dedup,
@@ -85,6 +86,24 @@ def _build_media_edit(
     )
 
 
+def _register_deletes(app: FastAPI, store: Storage, deleter: delete.Deleter) -> None:
+    """The tasks a large delete is handed to: of files, and of a folder."""
+    delete.register_handlers(
+        deleter=deleter,
+        content=store.content,
+        library=store.library,
+        access=store.access,
+        # Asked for as a delete runs: the kept selections are built after this.
+        whole=lambda: wiring.part_of_app(app, SELECTIONS),
+    )
+    delete.register_folder_task(
+        deleter=deleter,
+        access=store.access,
+        # Asked for as a delete ends: the saved filters are built after this.
+        forgets=lambda: wiring.part_of_app(app, wiring.FORGET_GONE),
+    )
+
+
 def build_file_actions(
     app: FastAPI,
     settings: Settings,
@@ -104,15 +123,7 @@ def build_file_actions(
         wiring.part_of_app(app, library_roots.SERVICE),
     )
     provide(app, delete.DELETER, deleter)
-    delete.register_handlers(
-        deleter=deleter, content=store.content, library=store.library, access=store.access
-    )
-    delete.register_folder_task(
-        deleter=deleter,
-        access=store.access,
-        # Asked for as a delete ends: the saved filters are built after this.
-        forgets=lambda: wiring.part_of_app(app, wiring.FORGET_GONE),
-    )
+    _register_deletes(app, store, deleter)
 
     # The one thing in Sift that renames or moves a file somebody else put there.
     # A moved archive takes what the scanner remembers of it along.

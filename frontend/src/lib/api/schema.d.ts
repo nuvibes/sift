@@ -58,8 +58,8 @@ export interface paths {
         put?: never;
         /**
          * Delete Several
-         * @description Delete a selection; refusals are counted, not fatal. A large one is handed to a task and
-         *     followed with `/assets/delete/progress`. Admin-only.
+         * @description Delete a selection; refusals are counted, not fatal. A large one, and one Sift keeps, is
+         *     handed to a task and followed with `/assets/delete/progress`. Admin-only.
          */
         post: operations["delete_several_api_assets_delete_post"];
         delete?: never;
@@ -14759,8 +14759,12 @@ export interface components {
         };
         /** DeleteCheck */
         DeleteCheck: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * DeleteDone
@@ -14840,7 +14844,10 @@ export interface components {
          * @description Several files, in one request, with one mode for all of them.
          */
         DeleteMany: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
             /**
              * Mode
@@ -14848,6 +14855,7 @@ export interface components {
              * @enum {string}
              */
             mode: "sift" | "disk";
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * DeleteProgress

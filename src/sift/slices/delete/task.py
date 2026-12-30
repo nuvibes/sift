@@ -41,8 +41,11 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.log import get_logger
+from sift.kernel.selections import SelectionAsked, SelectionRefused
 from sift.slices.delete.service import Deleter, Mode, Removal, WhyKept, _Tally
 from sift.slices.delete.unlinking import PAGE_FILES, HeldWait
+from sift.slices.delete.whole_selection import NAME as _NAME
+from sift.slices.delete.whole_selection import Whole, files_of, held_in
 
 log = get_logger(__name__)
 
@@ -115,10 +118,6 @@ _JOURNAL: Final = "unlinking.json"
 
 #: What the task has come to after each page, and the page after it, beside that list.
 _SO_FAR: Final = "so_far.json"
-
-
-#: The row's title for a reader whose Hidden held every file of it.
-_NAME: Final = "Deleting files"
 
 
 async def start(
@@ -446,11 +445,15 @@ class _Ended:
     run_again: Mapping[str, Any] = field(default_factory=dict)
 
 
-async def delete_files(context: JobContext, *, deleter: Deleter, access: Repository) -> None:
+async def delete_files(
+    context: JobContext, *, deleter: Deleter, access: Repository, whole: Whole | None = None
+) -> None:
     """Carry out a delete handed to a task. Stopped by a pause or a cancel, it keeps what it did
     and says so; Sift stopping hands it back with the files not yet reached."""
     called_off = asyncio.Event()
-    stretch = asyncio.create_task(_stretch(context, called_off, deleter=deleter, access=access))
+    stretch = asyncio.create_task(
+        _stretch(context, called_off, deleter=deleter, access=access, whole=whole)
+    )
     try:
         ended = await asyncio.shield(stretch)
     except asyncio.CancelledError:
@@ -467,13 +470,16 @@ async def delete_files(context: JobContext, *, deleter: Deleter, access: Reposit
 
 
 async def _stretch(
-    context: JobContext, called_off: asyncio.Event, *, deleter: Deleter, access: Repository
+    context: JobContext,
+    called_off: asyncio.Event,
+    *,
+    deleter: Deleter,
+    access: Repository,
+    whole: Whole | None,
 ) -> _Ended:
     """One run at the selection, as far as a stop or its end."""
     actor_id = context.require_str("actor_id", "This task needs to know who asked.")
     mode: Mode = "disk" if context.payload.get("mode") == "disk" else "sift"
-    asset_ids = _ids(context.payload.get("asset_ids"))
-    total = max(_count(context.payload.get("total")), len(asset_ids))
     # The vault open, as the files were chosen with it.
     actor = await access.load_viewer(actor_id, show_hidden=True)
     if actor is None or not actor.is_admin:
@@ -483,14 +489,33 @@ async def _stretch(
                 " delete."
             ]
         )
+    asked = context.payload.get("selection")
+    asset_ids = _ids(context.payload.get("asset_ids"))
+    if asked is not None and whole is not None:
+        try:
+            asset_ids = await files_of(
+                whole(),
+                SelectionAsked.model_validate(asked),
+                actor_id=actor_id,
+                job_id=context.job.id,
+            )
+        except SelectionRefused as refused:
+            return _Ended([str(refused.detail)], [str(refused.detail)])
+    total = max(_count(context.payload.get("total")), len(asset_ids))
     await context.set_units(total)
     run = await _resumed(context, called_off, deleter=deleter, actor=actor, mode=mode, total=total)
-    if run.cut_short is not None:
+    # A selection is read whole each time, so what an earlier stretch counted as staying is in it.
+    if run.cut_short is not None or asked is not None:
         asset_ids = [one for one in asset_ids if one not in run.counted_kept]
     # Checked again now, as when it was pressed: a file hidden since is counted out, and one no
     # longer there at all was finished by an earlier stretch.
     standing = await deleter.standing_of(asset_ids, actor=actor, tally=run.tally)
-    hidden = any(run.held.values()) or bool(await deleter.held_among(asset_ids))
+    in_hidden = await held_in(deleter, asset_ids)
+    if asked is not None:
+        parts = {**run.held, "left": in_hidden}
+        title = title_of(total, mode, held=_together(parts, *(set(parts) - {EXTRA})))
+        await context.keep({"title": plain(title), **kept(title=title, counting=_NAME)})
+    hidden = any(run.held.values()) or bool(in_hidden)
     run.counting = SoFar(context, total, mode, hidden)
     left = await run.carry_out(standing)
     return await _ended(context, deleter, run.tally, run.held, mode=mode, total=total, left=left)
@@ -640,10 +665,14 @@ async def _ended(
     said_held = {**held, "left": await deleter.held_among(left)}
     title, note, failed = _lines(removal, mode, total=total, held=said_held, left=len(left))
     names = _named(removal, title=title, note=note, error=failed)
+    # A selection is read again by its id, less what this one counted as staying.
+    whole = context.payload.get("selection") is not None
+    if whole:
+        names["title"] = plain(title)
     handed_back = None
     if left and context.stopping() == STOP_TO_HAND_BACK:
         handed_back = {
-            "asset_ids": left,
+            **({} if whole else {"asset_ids": left}),
             "total": total,
             **_carried(removal, held, by_sift=tally.by_sift),
         }
@@ -659,18 +688,18 @@ async def _ended(
     )
     went_held = {part: held[part] for part in ("went", EXTRA) if part in held}
     run_again = {
-        "asset_ids": [*left, *removal.kept],
+        **({} if whole else {"asset_ids": [*left, *removal.kept]}),
         "total": total,
         **_carried(went_only, went_held, by_sift=None),
     }
     return _Ended(note, failed, names, handed_back, run_again)
 
 
-def register(*, deleter: Deleter, access: Repository) -> None:
+def register(*, deleter: Deleter, access: Repository, whole: Whole | None = None) -> None:
     """Claim the delete task. Called once, at boot, beside the task that clears gone entries."""
 
     async def handle(context: JobContext) -> None:
-        await delete_files(context, deleter=deleter, access=access)
+        await delete_files(context, deleter=deleter, access=access, whole=whole)
 
     # One at a time: a second press waits behind the first rather than racing it for the writer.
     register_handler(DELETE_FILES, handle, name=_NAME, family=Family.OTHER, alone=True)

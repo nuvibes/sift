@@ -27,6 +27,7 @@ from sift.kernel.reach import (
     vault_locked,
 )
 from sift.kernel.seams import ForgetGoneSeam
+from sift.kernel.selections import SELECTIONS, FilesAsked, Selections
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
@@ -44,6 +45,8 @@ from sift.slices.delete.service import DELETER, Deleter, Mode, Removal, WhyKept
 from sift.slices.delete.task import DELETE_FILES, MOST_WHILE_WAITING, held_of, record
 from sift.slices.delete.task import start as start_task
 from sift.slices.delete.unlinking import held_by_sift, held_open
+from sift.slices.delete.whole_selection import reach_of_all
+from sift.slices.delete.whole_selection import start as start_whole
 
 log = get_logger(__name__)
 
@@ -55,6 +58,10 @@ MAX_BULK_ASSETS = 500
 
 def _deleter(request: Request) -> Deleter:
     return part_of(request, DELETER)
+
+
+def _selections(request: Request) -> Selections:
+    return part_of(request, SELECTIONS)
 
 
 def _refusal(error: DeleteRefused) -> HTTPException:
@@ -121,10 +128,10 @@ async def delete_asset(
 MOST_IN_ONE_PRESS = 20_000
 
 
-class DeleteMany(Wire):
+class DeleteMany(FilesAsked):
     """Several files, in one request, with one mode for all of them."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MOST_IN_ONE_PRESS)
+    asset_ids: list[str] = Field(default=[], max_length=MOST_IN_ONE_PRESS)
     mode: Mode = "sift"
 
 
@@ -161,10 +168,14 @@ async def delete_several(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
     access: Annotated[Repository, Depends(wiring.access)],
     database: Annotated[Database, Depends(wiring.database)],
+    selections: Annotated[Selections, Depends(_selections)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> DeleteDone:
-    """Delete a selection; refusals are counted, not fatal. A large one is handed to a task and
-    followed with `/assets/delete/progress`. Admin-only."""
+    """Delete a selection; refusals are counted, not fatal. A large one, and one Sift keeps, is
+    handed to a task and followed with `/assets/delete/progress`. Admin-only."""
+    if body.selection is not None:
+        job_id = await start_whole(queue, selections, body.selection, mode=body.mode, actor=viewer)
+        return DeleteDone(job_id=job_id)
     wanted = list(dict.fromkeys(body.asset_ids))
     if len(wanted) > MOST_WHILE_WAITING:
         held = await deleter.held_among(wanted)
@@ -259,8 +270,8 @@ async def delete_progress(
     )
 
 
-class DeleteCheck(Wire):
-    asset_ids: list[str] = Field(min_length=1, max_length=MOST_IN_ONE_PRESS)
+class DeleteCheck(FilesAsked):
+    asset_ids: list[str] = Field(default=[], max_length=MOST_IN_ONE_PRESS)
 
 
 class DeleteReach(Wire):
@@ -279,10 +290,14 @@ class DeleteReach(Wire):
 async def check_delete(
     body: DeleteCheck,
     deleter: Annotated[Deleter, Depends(_deleter)],
+    selections: Annotated[Selections, Depends(_selections)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> DeleteReach:
     """Whether the sheet may offer the disk tier for these files. Admin-only; writes nothing."""
-    found = await deleter.reach(body.asset_ids, actor=viewer)
+    if body.selection is None:
+        found = await deleter.reach(body.asset_ids, actor=viewer)
+    else:
+        found = await reach_of_all(deleter, selections, body.selection, actor=viewer)
     inside = found.inside_archives
     why = None if inside == 0 else INSIDE_AN_ARCHIVE if inside == 1 else INSIDE_AN_ARCHIVE_MANY
     return DeleteReach(

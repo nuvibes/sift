@@ -29,6 +29,7 @@ from sift.kernel.paths import PathEscape
 from sift.kernel.tidy import CLEAR_GONE
 from sift.slices.delete import task
 from sift.slices.delete.service import Deleter
+from sift.slices.delete.whole_selection import Whole
 
 log = get_logger(__name__)
 
@@ -228,9 +229,15 @@ def _note(cleared: _Cleared) -> list[Run]:
 
 
 def register_handlers(
-    *, deleter: Deleter, content: ContentStore, library: LibraryStore, access: Repository
+    *,
+    deleter: Deleter,
+    content: ContentStore,
+    library: LibraryStore,
+    access: Repository,
+    whole: Whole | None = None,
 ) -> None:
-    """Claim the task that clears these. Called once, at boot, by whoever built the deleter."""
+    """Claim the task that clears these. Called once, at boot, by whoever built the deleter.
+    `whole` reads a selection of everything a wall matched, for the large delete."""
 
     async def handle(context: JobContext) -> None:
         await clear_gone(context, deleter=deleter, content=content, library=library, access=access)
@@ -239,4 +246,4 @@ def register_handlers(
         CLEAR_GONE, handle, name="Deleting entries for files gone from disk", family=Family.OTHER
     )
     # The large delete, built from the same deleter.
-    task.register(deleter=deleter, access=access)
+    task.register(deleter=deleter, access=access, whole=whole)
