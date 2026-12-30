@@ -216,10 +216,10 @@ const picks = () =>
 const headed = () => words(document.querySelector('[role="menu"] .menu-heading'));
 
 describe("a tile's menu", () => {
-	it('selects the file it opens on, and says how many it acts on', async () => {
+	it('acts on the file it opens on without selecting it', async () => {
 		await wall();
 		await menuOn(tile('a1').querySelector('.tile')!, 'Hide');
-		expect(picks()).toEqual(['a1']);
+		expect(picks()).toEqual([]);
 		expect(headed()).toBe('1 file');
 	});
 
@@ -231,11 +231,11 @@ describe("a tile's menu", () => {
 		expect(headed()).toBe('2 files');
 	});
 
-	it('leaves a selection the file is no part of for the file alone', async () => {
+	it('acts on a file outside the selection alone, and keeps the selection', async () => {
 		await wall();
 		pick('a0', 'a2');
 		await menuOn(tile('a1').querySelector('.tile')!, 'Hide');
-		expect(picks()).toEqual(['a1']);
+		expect(picks()).toEqual(['a0', 'a2']);
 		expect(headed()).toBe('1 file');
 	});
 

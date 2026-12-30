@@ -182,11 +182,6 @@ export class TileGesture {
 		return picking;
 	}
 
-	/** The menu opening on a tile: it acts on what is selected, so a tile outside becomes that. */
-	menuOn(id: string): void {
-		if (!this.#selection.has(id)) this.#selection.only(id);
-	}
-
 	/** A click on a tile, from a capture-phase handler. */
 	clicked(id: string, event: MouseEvent | KeyboardEvent): void {
 		if (this.#held) {

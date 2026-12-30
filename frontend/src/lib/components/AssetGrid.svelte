@@ -745,13 +745,8 @@
 								onclickcapture={(event) =>
 									swapping ? swapClicked(item, event) : gesture.clicked(item.id, event)}
 							>
-								<!-- Selects nothing in swap mode, where whatever is selected is offered in the swap. -->
-								<ContextMenu
-									onOpenChange={(open) => {
-										reader.menuOpen(open);
-										if (open && !swapping) gesture.menuOn(item.id);
-									}}
-								>
+								<!-- Opening the menu selects nothing: it acts on this file, or on the selection the file is in. -->
+								<ContextMenu onOpenChange={(open) => reader.menuOpen(open)}>
 									<!-- Every address and every action here names the FILE the tile is a
 										     picture of, which is the row itself on an ordinary wall and the video
 										     a moment was cut from on a wall of moments. See `fileOf`. -->

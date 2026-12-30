@@ -866,10 +866,7 @@
 																	]}
 																/>
 															{/snippet}
-															<ContextMenu
-																items={tileMenu}
-																onOpenChange={(open) => open && gesture.menuOn(item.id)}
-															>
+															<ContextMenu items={tileMenu}>
 																<Tile
 																	{item}
 																	picked={selection.has(item.id)}
