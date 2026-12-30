@@ -10,7 +10,7 @@ import pytest
 
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobQueue, queue
+from sift.kernel.jobs import JobQueue, queue, queue_reads
 from sift.kernel.jobs import schema as jobs_schema
 from sift.kernel.jobs.queue_rows import WorkKind
 from sift.kernel.tests.jobs_helpers import noop_handler
@@ -120,7 +120,8 @@ async def test_the_dashboards_reads_never_walk_the_settled_rows(job_queue: JobQu
         await connection.execute("ANALYZE")
     for statement, params, index in (
         (queue._TALLIES, (), None),
-        (queue._LIVE_SUMMARY, (0, 0), None),
+        (queue._LIVE_SUMMARY, (0,), None),
+        (queue_reads._LATER_SUMMARY, (0, 0), "ix_jobs_queued_later"),
         (queue._SETTLED_IN_RUN, (2990,), "ix_jobs_settled_by_created"),
         (queue._DONE_LATELY, (2990,), "ix_jobs_done_by_updated"),
     ):
