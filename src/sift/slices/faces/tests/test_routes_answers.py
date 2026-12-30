@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from sift.kernel.access import Role, Viewer
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobQueue
+from sift.kernel.ml import child as ml_child
 from sift.slices.faces import jobs as faces_jobs
 from sift.slices.faces import jobs_refuse, router_answers
 from sift.slices.faces.jobs_agree import FACE_AGREE
@@ -1109,14 +1110,17 @@ def no_card_here(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     instead, and it stays for every test after it. On a machine with a card fitted, these two would
     then answer 202 rather than 409, and only in the runs where something else went first.
 
-    So the condition is made here. With no card visible the refusal is settled before the runtime
-    is consulted at all, which is the same answer on a machine with a card and on one without.
+    So the condition is made here: no card visible, and a runtime that has already answered, since
+    a press never waits for one that has not.
     """
     service = faces_of(client)
     # The same `type: ignore` the helpers above carry, and for the same reason: the running
     # application is untyped here, so what comes back off it is `object`.
     report = replace(service._hardware, cuda=False, rocm=False)  # type: ignore[attr-defined]
     monkeypatch.setattr(service, "_hardware", report)
+    answered = ml_child.DeviceQuestion(lambda _settings: ("CPUExecutionProvider",))
+    answered.ask(service._settings, "Faces")  # type: ignore[attr-defined]
+    monkeypatch.setattr(ml_child, "DEVICES", answered)
 
 
 def test_a_sweep_is_refused_when_the_device_it_would_run_on_is_not_there(
