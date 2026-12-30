@@ -136,7 +136,7 @@ SILENT: dict[str, str] = {
     "kernel.selections.store.list_files": "the files of a selection being listed; the screen that made it asks for it by its id",
     "kernel.selections.store.take_up": "which task is at a selection; the task's own row says it on Activity",
     "kernel.selections.store.drop": "a selection its User cleared, on the screen that cleared it",
-    "kernel.selections.store.sweep": "selections a day old, let go; no screen lists them",
+    "kernel.selections.store._let_go": "selections a newer one or a day takes the place of; no screen lists them",
     "kernel.selections.store.clear": "selections let go, which nothing reads anymore",
     "photo_sets.filling._page": "a page of a set being filled; add_on, which it calls on the same connection, announces to whoever may see the set",
     "photo_sets.service._add_page": "a page of files added to a set; add_on, which it calls on the same connection, announces to whoever may see the set",
