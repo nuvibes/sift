@@ -6,7 +6,8 @@
 
 import { untrack } from 'svelte';
 import { clipWasBuilt, previewUrl, rowStillUrl, thumbUrl } from '$lib/entity/art';
-import { gridAutoplay, type Grid, type GridItem, type RowSource } from '$lib/grid/grid.svelte';
+import { gridAutoplay } from '$lib/grid/autoplay.svelte';
+import type { Grid, GridItem, RowSource } from '$lib/grid/grid.svelte';
 import {
 	HOVER_RANK,
 	PreviewLoader,
@@ -60,13 +61,10 @@ export class WallMedia {
 	hovered = $state<string | null>(null);
 	private grid: Grid;
 	private fileOf: (item: GridItem) => string;
-	/** Told when the newest file on the page comes into view, which lets waiting arrivals in. */
-	private onNewestSeen: () => void;
 
-	constructor(grid: Grid, fileOf: (item: GridItem) => string, onNewestSeen: () => void) {
+	constructor(grid: Grid, fileOf: (item: GridItem) => string) {
 		this.grid = grid;
 		this.fileOf = fileOf;
-		this.onNewestSeen = onNewestSeen;
 		/* Offered again whenever the page is read: a tile whose clip was built while it sat in view
 		   never comes into view again. Asking again for a clip held costs nothing. */
 		$effect(() => {
@@ -137,9 +135,6 @@ export class WallMedia {
 	private tileVisible(id: string, visible: boolean, ratio: number): void {
 		if (visible) this.onScreen.set(id, ratio);
 		else this.onScreen.delete(id);
-
-		/* Scrolling back to the top is the other way waiting arrivals become takeable. */
-		if (id === this.grid.items[0]?.id) this.onNewestSeen();
 
 		if (!visible) {
 			// Leaving cancels the fetch, or a fast scroll queues one for every tile it crosses.

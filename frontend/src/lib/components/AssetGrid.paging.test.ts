@@ -152,32 +152,25 @@ async function press(label: string) {
 	await settle();
 }
 
-/** The newest file on the page is on screen, so arrivals may come in at the top. */
-function topOnScreen() {
-	const tile = host.querySelector(`[data-tile-id="${firstTile()}"]`);
-	for (const observer of FakeObserver.instances) {
-		if (tile && observer.observed.has(tile)) observer.fire(tile);
-	}
-}
-
 /* A whole wall is mounted and turned: seconds on a loaded runner. */
 vi.setConfig({ testTimeout: 30_000 });
 
 describe('a turned page while the library changes', () => {
-	it('stays turned when a file arrives just before Next and its wait ends mid-turn', async () => {
+	it('stays turned when a file is imported just before Next and again mid-turn', async () => {
 		vi.useFakeTimers();
 		await wall();
-		topOnScreen();
 		expect(firstTile()).toBe('a0');
 
 		server.ids = ['new0', ...server.ids];
 		arrivals.changed();
 		await settle();
 		await settle();
-		expect(firstTile(), 'one file moved the whole wall').toBe('a0');
+		expect(host.querySelector('[data-tile-id="new0"]')).not.toBeNull();
 
 		server.hold = true;
 		await press('Next page');
+		server.ids = ['new1', ...server.ids];
+		arrivals.changed();
 		await vi.advanceTimersByTimeAsync(2000);
 		server.hold = false;
 		for (const release of server.held.splice(0)) release();
@@ -185,7 +178,7 @@ describe('a turned page while the library changes', () => {
 		await settle();
 
 		expect(firstTile(), 'Next was thrown back to the first page').not.toBe('a0');
-		expect(firstTile()).not.toBe('new0');
+		expect(host.querySelector('[data-tile-id^="new"]')).toBeNull();
 	});
 
 	it('is not re-read or moved by each kind of announcement', async () => {

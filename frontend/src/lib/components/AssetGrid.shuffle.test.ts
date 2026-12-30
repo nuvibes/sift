@@ -51,6 +51,7 @@ vi.mock('$app/navigation', () => ({
 vi.mock('$app/state', () => ({
 	navigating: { to: null, from: null, type: null, complete: null, delta: null, willUnload: false },
 	page: {
+		state: {},
 		get url() {
 			return at.url;
 		}

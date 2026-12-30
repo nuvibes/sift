@@ -20,7 +20,7 @@ import { noServerAt } from '../../../test-setup';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { PHONE_SHEET, screenBar } from './screen-bar.svelte';
 import { searchBox } from '$lib/search/search.svelte';
-import { gridAutoplay } from '$lib/grid/grid.svelte';
+import { gridAutoplay } from '$lib/grid/autoplay.svelte';
 import { pageTrail } from './trail.svelte';
 
 /* Left unanswered on purpose: whether Smart Search is ready, read on the way past. */

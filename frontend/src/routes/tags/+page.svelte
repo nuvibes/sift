@@ -2,7 +2,6 @@
 	import { goto } from '$app/navigation';
 	import { refusedMark } from '$lib/swap/refused';
 	import { HeldNewcomers, reloadOnLibraryChange } from '$lib/library/changes.svelte';
-	import { Button } from '$lib/components/common';
 	/* The tag screen: every tag, what it holds, and the editing of it. */
 	import { SectionHeading, Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -350,15 +349,6 @@
 			onlast={() => paging.last(tags.total)}
 			onjump={(position) => paging.goTo(position - 1, tags.total)}
 		/>
-	{/snippet}
-
-	<!-- After the count, so the line coming and going moves nothing. -->
-	{#snippet status()}
-		{#if held.waiting > 0}
-			<Button tone="secondary" icon="arrow_upward" onclick={() => held.letIn()}>
-				Show {held.waiting.toLocaleString()} new
-			</Button>
-		{/if}
 	{/snippet}
 
 	{#snippet controls()}

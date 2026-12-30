@@ -14,11 +14,7 @@ afterEach(() => {
 function media(): WallMedia {
 	let made: WallMedia | null = null;
 	stop = $effect.root(() => {
-		made = new WallMedia(
-			new Grid(),
-			(item) => item.id,
-			() => {}
-		);
+		made = new WallMedia(new Grid(), (item) => item.id);
 	});
 	return made as unknown as WallMedia;
 }

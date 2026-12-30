@@ -20,7 +20,6 @@
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		ActionBar,
-		Button,
 		Empty,
 		ContextMenu,
 		FileVerbs,
@@ -81,6 +80,7 @@
 	import { WallOrder } from './wall-order.svelte';
 	import { WallMedia, fileArriving, stillFor, stillMissing } from './wall-media.svelte';
 	import { WallCatchUp } from './wall-catch-up.svelte';
+	import { Reader } from './wall-reader.svelte';
 	import { JoinedWall } from './wall-joined.svelte';
 	import NextFilesFailed from './NextFilesFailed.svelte';
 	import WallScrubber from './WallScrubber.svelte';
@@ -378,16 +378,24 @@
 		pinnable: () => pinnable
 	});
 
-	/* Keeping the page current in place, and what the tiles draw and play. See `WallCatchUp` and
-	   `WallMedia`. */
+	/* Keeping the page current in place, for whoever is looking at it, and what the tiles draw and
+	   play. See `WallCatchUp`, `Reader` and `WallMedia`. */
+	const reader = new Reader({
+		grid,
+		shown,
+		media: () => media,
+		picking: () => selecting || swapping
+	});
 	const current = new WallCatchUp({
 		grid,
 		order,
 		source: () => source,
 		media: () => media,
+		reader,
+		shown,
 		remember: () => rememberWhereWeAre()
 	});
-	const media = new WallMedia(grid, fileOf, () => current.letThemIn());
+	const media = new WallMedia(grid, fileOf);
 
 	/* What this account may see has moved: re-read in place, not reset to the top. */
 	whenChanged(libraryChanges, current.pace);
@@ -708,6 +716,7 @@
 								{...{ [TILE_ID]: item.id }}
 								{@attach (element) => media.observe(element, item.id)}
 								class="placed"
+								class:came-in={grid.cameIn.has(item.id)}
 								style:width="{placed.width}px"
 								style:height="{placed.height}px"
 								style:transform="translate3d({placed.x}px, {placed.y}px, 0)"
@@ -737,7 +746,12 @@
 									swapping ? swapClicked(item, event) : gesture.clicked(item.id, event)}
 							>
 								<!-- Selects nothing in swap mode, where whatever is selected is offered in the swap. -->
-								<ContextMenu onOpenChange={(open) => open && !swapping && gesture.menuOn(item.id)}>
+								<ContextMenu
+									onOpenChange={(open) => {
+										reader.menuOpen(open);
+										if (open && !swapping) gesture.menuOn(item.id);
+									}}
+								>
 									<!-- Every address and every action here names the FILE the tile is a
 										     picture of, which is the row itself on an ordinary wall and the video
 										     a moment was cut from on a wall of moments. See `fileOf`. -->
@@ -844,18 +858,14 @@
 							<span class="paused" role="status">{liveLine}</span>
 						{/if}
 						<ImportingLine />
-						<!-- What has arrived or moved above this page, held still for somebody reading further down,
-						     and the press that takes it. The count is the label. -->
-						{#if current.offersTheNew}
-							<Button
-								tone="secondary"
-								icon="arrow_upward"
-								onclick={() => (grid.joins ? turnTo({ at: 0 }) : current.takeTheNewOnes())}
-							>
-								{grid.newer.toLocaleString()}
-								{grid.newerSaid}
-							</Button>
-						{/if}
+						<!-- Said once for each batch of files that comes in, and drawn nowhere. -->
+						<span class="unseen" role="status">
+							{#key reader.batch}
+								{#if reader.said > 0}
+									{reader.said.toLocaleString()} {reader.said === 1 ? picks : `${picks}s`} added
+								{/if}
+							{/key}
+						</span>
 					{/snippet}
 
 					{#snippet controls()}
@@ -874,7 +884,7 @@
 			     own menu inside it wins on a tile. -->
 
 			{#if background}
-				<ContextMenu triggerClass="wall-ground">
+				<ContextMenu triggerClass="wall-ground" onOpenChange={reader.menuOpen}>
 					{@render wall()}
 					{#snippet items()}{@render background()}{/snippet}
 				</ContextMenu>
@@ -991,6 +1001,14 @@
 		position: absolute;
 		inset-block-start: 0;
 		inset-inline-start: 0;
+	}
+
+	.came-in {
+		animation: rise var(--dur-fast) var(--ease);
+	}
+
+	:global(:root[data-motion='reduce']) .came-in {
+		animation: none;
 	}
 
 	/* Under the tile rather than over it, in the room the row keeps for it; its height is the

@@ -8,7 +8,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { flushSync } from 'svelte';
-import { gridAutoplay, previewWords } from './grid.svelte';
+import { gridAutoplay, previewWords } from './autoplay.svelte';
 
 describe('what pressing the preview control will do', () => {
 	test('from previewing on hover, it offers everything visible', () => {

@@ -6,7 +6,7 @@ import { refusalIn } from '$lib/search/refusal';
 import { readStored, writeStored } from '$lib/shell/remembered.svelte';
 import type { components } from '$lib/api/schema';
 import { filesLeaving, type OpinionPatch } from '$lib/library/changes.svelte';
-import { SvelteSet } from 'svelte/reactivity';
+import { tick } from 'svelte';
 import {
 	CAPTION_HEIGHT,
 	PAGE_SCREENS,
@@ -24,6 +24,15 @@ import {
 	type Layable,
 	type SizeStep
 } from './justify';
+import {
+	lastKept,
+	layPage,
+	movedBy,
+	newcomers,
+	seamFor,
+	withoutNewcomers,
+	type WallReader
+} from './coming-in';
 import { layJoined, lowered, movedSeam, roomAbove } from './joined';
 import { FAVORITED_ORDERS } from './sort-state.svelte';
 
@@ -87,54 +96,6 @@ class GridSize {
 }
 
 export const gridSize = new GridSize();
-
-/* Whether previews play under the pointer alone, or everywhere they can be seen. Not kept. */
-class GridAutoplay {
-	mode = $state<'hover' | 'visible'>('hover');
-
-	/* A count per wall, so a wall that goes away takes its share with it. */
-	#walls = new SvelteSet<() => number>();
-
-	toggle(): void {
-		this.mode = this.mode === 'hover' ? 'visible' : 'hover';
-	}
-
-	/* How many previews are playing NOW, counted off the walls' slots, which follow the scroll. */
-	get playing(): number {
-		let total = 0;
-		for (const moving of this.#walls) total += moving();
-		return total;
-	}
-
-	/** Count one wall's moving previews for as long as it is drawn. Returns the way to stop. */
-	counts(moving: () => number): () => void {
-		this.#walls.add(moving);
-		return () => this.#walls.delete(moving);
-	}
-}
-
-/** Where the press goes first (a tooltip is read just before pressing), then how many move. */
-export function previewWords(
-	mode: 'hover' | 'visible',
-	playing: number,
-	cap: number
-): { label: string; hint: string } {
-	if (mode === 'hover') {
-		const label = 'Preview everything visible';
-		return { label, hint: label };
-	}
-	const label = 'Preview on hover';
-	const now =
-		playing === 0
-			? 'No previews are playing now.'
-			: playing === 1
-				? '1 preview is playing now.'
-				: `${playing} previews are playing now.`;
-	const ceiling = playing >= cap ? ` Up to ${cap} play at a time, to keep the app responsive.` : '';
-	return { label, hint: `${label}. ${now}${ceiling}` };
-}
-
-export const gridAutoplay = new GridAutoplay();
 
 /* The server's page ceiling, mirrored so a larger request is split, not read as the end. */
 export const SERVER_PAGE_CAP = 200;
@@ -401,6 +362,24 @@ function askFor(
 	return asked;
 }
 
+/** How a page is read. */
+interface ReadOptions {
+	/** Nobody asked for it: the page stays as it is until the answer lands, and through a failure. */
+	quiet?: boolean;
+	/** Quiet, and reading the files before the page too rather than only the page again. */
+	fetches?: boolean;
+	/** Something was taken from this account: it lands whatever is open over the wall. */
+	taken?: boolean;
+}
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+/* Where a page begins, which the answer says of one asked for by its first file. */
+function beganAt(start: PageStart, answer?: AssetPage): number {
+	if ('at' in start) return Math.max(0, start.at);
+	return 'from' in start ? (answer?.offset ?? 0) : 0;
+}
+
 /** Everything loaded so far, and the layout over it. */
 export class Grid {
 	/** Where the rows come from. See `RowSource`; the default is the library itself. */
@@ -441,10 +420,14 @@ export class Grid {
 	 *  one would count a refused file as newer than the page. */
 	forgottenFirst: string | undefined;
 
-	/**
-	 * Where the page was ASKED to begin: files landing above raise `offset`; the gap is `newer`.
-	 */
-	askedAt = $state(0);
+	/** Whether the page was asked for from the wall's own start, so newer files come in over it. */
+	fromStart = $state(false);
+
+	/** Who is looking at this wall. With nobody, a read again lands as it comes. */
+	reader: WallReader | null = null;
+
+	/** The files that just came in, for the tiles drawn for them; not state, so read as they mount. */
+	cameIn = NOBODY;
 
 	/**
 	 * Which page is on screen; the wall's entrance is keyed on it, so a catch-up never replays it.
@@ -466,13 +449,8 @@ export class Grid {
 		return this.#said;
 	});
 
-	/** Files arrived above the page on screen, derived so it cannot drift from what is shown. */
-	readonly newer = $derived(Math.max(0, this.offset - this.askedAt));
-
-	/** The total when the page was asked for: `newer` with no growth since moved, never arrived. */
-	askedTotal = $state(0);
-	readonly newerArrived = $derived(this.total > this.askedTotal);
-	readonly newerSaid = $derived(this.newerArrived ? 'new' : 'moved');
+	/* The total when the page last landed, which says how many files a read again has to reach past. */
+	#landedTotal = 0;
 
 	/** One screenful of the grid area; the row height and page size come off this and the width. */
 	screenHeight = $state(0);
@@ -528,8 +506,10 @@ export class Grid {
 
 	/** Whether pages are joined into one scroll (`./joined`), a phone's wall, rather than turned. */
 	joins = $state(false);
-	/** Joined: the first file laid downwards; the ones before it are laid upwards from it. */
+	/** The first file laid downwards; the ones before it are laid upwards from it. */
 	seam = $state(0);
+	/** Turned: the last file kept drawn past a page's own rows, for somebody further down it. */
+	#until = $state<string | null>(null);
 	/** Joined: the room kept over the first row held, for the files before it. */
 	above = $state(0);
 	/** Joined: the list has said it holds no more files, whatever its total. */
@@ -579,9 +559,11 @@ export class Grid {
 			return layJoined(this.items, { ...shape, seam, first: offset === 0, last: this.atTheEnd });
 		}
 		if (this.#fromEnd) return fillRowsFromEnd(this.items, shape);
+		const [seam, until] = [this.seam, this.#until];
+		if (seam > 0 || until !== null)
+			return layPage(this.items, { ...shape, seam, until, last: this.atTheEnd });
 		const page = fillRows(this.items, shape);
-		const atTheEnd = this.complete && this.offset + this.items.length >= this.total;
-		if (!atTheEnd || page.used === this.items.length) return page;
+		if (!(this.complete && this.atTheEnd) || page.used === this.items.length) return page;
 		const tail = fillRows(this.items, { ...shape, rows: shape.rows + 1 });
 		return tail.used === this.items.length ? tail : page;
 	});
@@ -591,10 +573,10 @@ export class Grid {
 	/** One flat list, so a tile changing row is moved, not rebuilt (`wallOf`). */
 	readonly wall = $derived(lowered(wallOf(this.rows, this.gutter, this.caption), this.above));
 
-	/** Whether the last file held is the last there is. */
-	get atTheEnd(): boolean {
-		return this.ended || !this.complete || this.offset + this.items.length >= this.total;
-	}
+	/** Whether the last file held is the last there is. Derived, so a total that grows lays nothing out. */
+	readonly atTheEnd = $derived(
+		this.ended || !this.complete || this.offset + this.items.length >= this.total
+	);
 
 	/** Where the NEXT page begins: this page's surplus is its first row. */
 	readonly nextOffset = $derived(this.offset + this.filled.used);
@@ -619,9 +601,7 @@ export class Grid {
 		const updated = this.byId.get(id);
 		if (updated && !stillBelongs(updated)) {
 			this.#keep(this.items.filter((item) => item.id !== id));
-			this.total = Math.max(0, this.total - 1);
-			this.askedTotal = Math.max(0, this.askedTotal - 1);
-			this.totalBytes = null;
+			this.#fewer(1);
 		}
 	}
 
@@ -631,9 +611,13 @@ export class Grid {
 		this.items = items;
 	}
 
-	/** Joined: a page landed on its own, with room over it for the files before it. */
+	/* A page landed on its own; joined, with room over it for the files before it. */
 	#standAlone(fromEnd: boolean): void {
-		if (!this.joins) return;
+		this.#until = null;
+		if (!this.joins) {
+			this.seam = 0;
+			return;
+		}
 		this.seam = fromEnd ? this.items.length : 0;
 		this.ended = false;
 		if (!this.filling) this.above = this.roomAbove();
@@ -679,9 +663,8 @@ export class Grid {
 	}
 
 	/** A page somebody asked for has landed: where it begins, and what the wall is now showing. */
-	#show(query: WallQuery, offset: number, total: number): void {
-		this.askedAt = offset;
-		this.askedTotal = total;
+	#show(query: WallQuery, offset: number): void {
+		this.fromStart = offset === 0;
 		this.showing = `${JSON.stringify(query)}\n${offset}`;
 	}
 
@@ -716,7 +699,7 @@ export class Grid {
 	/* The page on its way, asked for as it was. */
 	#out: () => Promise<void> = () => Promise.resolve();
 
-	/** Ask again for the page on its way: the answer coming may be from before a change. */
+	/** Ask again for the page on its way: the answer coming may be from before something was taken. */
 	async askAgain(): Promise<void> {
 		if (this.reading) await this.#out();
 	}
@@ -727,21 +710,39 @@ export class Grid {
 		return this.loadAt(query, { at: this.offset }, { quiet: true });
 	}
 
-	/* Joined pages are read again as one, so a change moves nobody back to the first of them. */
-	#spanOf({ quiet }: { quiet?: boolean }): number {
-		return this.joins && quiet ? this.items.length : 0;
+	/* How many files a read again reaches past. Joined pages are read as one, so a change moves
+	   nobody back to the first of them; a turned page is read as far as it must stay drawn. */
+	#spanOf(start: PageStart, { quiet }: ReadOptions): number {
+		if (!quiet) return 0;
+		if (this.joins) return this.items.length;
+		const row = this.#keptRow();
+		if (row < 0) return 0;
+		const drawn = this.rows.slice(0, row + 1).reduce((sum, one) => sum + one.tiles.length, 0);
+		return drawn + ('at' in start ? Math.max(0, this.offset - start.at) : 0);
+	}
+
+	/* The last row that must stay drawn as files come in: the whole page while something is picked, a
+	   page's worth under somebody further down it, and none at the top, where the page keeps its size. */
+	#keptRow(): number {
+		if (!this.reader) return -1;
+		if (this.reader.picking()) return this.rows.length - 1;
+		const row = this.reader.row();
+		return row === 0 ? -1 : Math.min(this.rows.length - 1, row + this.pageRows);
+	}
+
+	/* A span with the files the list has gained at or past where it begins, which push it on. */
+	#pushedOn(span: number, began: number, total: number): number {
+		if (span === 0 || (this.joins && !this.reader?.picking())) return span;
+		const above = Math.max(0, began - this.offset);
+		return span + Math.max(0, total - this.#landedTotal - above);
 	}
 
 	/** Load the page that begins here; the generation check keeps an older answer from landing. */
-	async loadAt(
-		query: WallQuery,
-		start: PageStart,
-		options: { quiet?: boolean } = {}
-	): Promise<void> {
+	async loadAt(query: WallQuery, start: PageStart, options: ReadOptions = {}): Promise<void> {
 		// A catch-up nobody asked for never replaces a page somebody did: it waits for that page.
 		if (this.#holdsBack(options)) return;
 		const generation = ++this.#generation;
-		this.#out = () => this.loadAt(query, start, options);
+		this.#out = () => this.loadAt(query, start, { ...options, taken: true });
 		if (!options.quiet) this.loading = true;
 		this.reading = true;
 		this.failed = null;
@@ -749,11 +750,11 @@ export class Grid {
 		const endAt = this.#endOf(start);
 		const fromEnd = endAt > 0;
 
-		const span = this.#spanOf(options);
+		let span = this.#spanOf(start, options);
 		const reads = Math.max(MAX_FETCHES, Math.ceil(span / SERVER_PAGE_CAP));
 		const collected: GridItem[] = [];
 		const taken = new Set<string>();
-		let began = 'at' in start ? Math.max(0, start.at) : 0;
+		let began = beganAt(start);
 		let known = {
 			total: this.total,
 			totalBytes: this.totalBytes,
@@ -783,7 +784,10 @@ export class Grid {
 				heardWidth(query, answer);
 
 				known = knownFrom(answer);
-				if ('from' in start && attempt === 0) began = answer.offset;
+				if (attempt === 0) {
+					began = beganAt(start, answer);
+					span = this.#pushedOn(span, began, known.total);
+				}
 				/* Said as each answer lands, so it never describes the last question. */
 				this.total = known.total;
 				this.totalBytes = known.totalBytes;
@@ -806,6 +810,7 @@ export class Grid {
 			const landed = this.#landedAt(fromEnd, endAt, collected, began);
 			const shown = stillListed(collected);
 			known = { ...known, total: known.total - (collected.length - shown.length) };
+			if (this.#heldBack(shown, options)) return;
 
 			const answer: AssetPage = {
 				items: shown,
@@ -834,13 +839,32 @@ export class Grid {
 	}
 
 	/*
+	 * Whether an answer's new files wait: tiles may not be put in now, or it fell short of what must
+	 * stay drawn. The rest of what it says is taken.
+	 */
+	#heldBack(answer: GridItem[], { quiet, taken, fetches }: ReadOptions): boolean {
+		const { reader } = this;
+		if (!reader || !quiet || taken) return false;
+		const row = fetches ? this.#keptRow() : -1;
+		const last = this.rows[row]?.tiles.at(-1)?.id;
+		const short = last !== undefined && !answer.some((item) => item.id === last);
+		if (reader.still && !short) return false;
+		const kept = withoutNewcomers(this.items, answer);
+		if (kept === null) return false;
+		if (!this.#same(kept)) this.#keep(kept);
+		this.loaded = kept.length;
+		reader.left(short);
+		return true;
+	}
+
+	/*
 	 * Back to the last page when an anchor lands past the end; a count of 0 there may be windowed.
 	 */
 	async #stepBack(
 		query: WallQuery,
 		knownTotal: number,
 		generation: number,
-		options: { quiet?: boolean }
+		options: ReadOptions
 	): Promise<void> {
 		if (knownTotal <= 0) {
 			const front = await readList(this.source, query, { limit: 1, offset: 0 });
@@ -883,15 +907,16 @@ export class Grid {
 		read: { collected: GridItem[]; fromEnd: boolean; quiet?: boolean }
 	): void {
 		if (filesLeaving.size === 0) this.forgottenFirst = undefined;
+		this.#landedTotal = known.total;
 		/*
 		 * Nothing changed, so change nothing: a new equal array would redraw every tile. The total
 		 * is taken, not compared; the offset is not compared either.
 		 */
 		const alone = !read.quiet || read.fromEnd;
-		if (this.#fromEnd === read.fromEnd && this.#same(answer)) {
+		if (this.#fromEnd === read.fromEnd && this.#same(answer.items)) {
 			this.offset = answer.offset;
 			if (alone) this.#standAlone(read.fromEnd);
-			if (!read.quiet) this.#show(query, answer.offset, known.total);
+			if (!read.quiet) this.#show(query, answer.offset);
 			this.total = known.total;
 			this.totalBytes = known.totalBytes;
 			this.complete = known.complete;
@@ -899,18 +924,56 @@ export class Grid {
 			this.username = known.username;
 			return;
 		}
+		const looked = alone ? null : this.#lookedAt();
+		if (looked) this.#comeIn(looked.row, read.collected);
+		else this.#keep(read.collected);
 		this.#fromEnd = read.fromEnd;
-		this.#keep(read.collected);
 		this.offset = answer.offset;
 		this.ended = false;
 		if (alone) this.#standAlone(read.fromEnd);
-		if (!read.quiet) this.#show(query, answer.offset, known.total);
+		if (!read.quiet) this.#show(query, answer.offset);
 		this.loaded = read.collected.length;
 		this.total = known.total;
 		this.totalBytes = known.totalBytes;
 		this.complete = known.complete;
 		this.problems = known.problems;
 		this.username = known.username;
+		looked?.landed();
+	}
+
+	/* Where somebody is on the wall as a read again lands, and what tells them it has. */
+	#lookedAt(): { row: number; landed: () => void } | null {
+		const { reader } = this;
+		if (!reader) return null;
+		const row = reader.row();
+		const first = this.rows[row]?.tiles[0]?.id;
+		const { tiles } = this.wall;
+		const were = tiles.slice(
+			Math.max(
+				0,
+				tiles.findIndex((tile) => tile.id === first)
+			)
+		);
+		const held = this.items;
+		const landed = () => {
+			const files = newcomers(held, this.items);
+			this.cameIn = new Set(files.map((item) => item.id));
+			void tick().then(() => (this.cameIn = NOBODY));
+			// A joined wall puts its own scroll right (`JoinedWall`).
+			const by = row === 0 || this.joins ? 0 : movedBy(were, this.wall.tiles);
+			reader.cameIn(files.length, by);
+		};
+		return { row, landed };
+	}
+
+	/* The files of a read again, laid so the rows looked at stay as they are. */
+	#comeIn(row: number, items: GridItem[]): void {
+		// A joined wall read from further down keeps the seam it has.
+		if (this.joins && (row > 0 || this.offset > 0)) return this.#keep(items);
+		const page = { items: this.items, rows: this.rows, seam: this.seam };
+		this.#until = lastKept(page, this.#keptRow(), items);
+		this.seam = seamFor(page, row, items);
+		this.items = items;
 	}
 
 	/* The first block on screen before its top-up is read. */
@@ -924,9 +987,10 @@ export class Grid {
 		if (read.attempt > 0 || read.fromEnd || read.quiet || collected.length === 0) return;
 		this.#fromEnd = false;
 		this.items = stillListed([...collected]);
+		this.#landedTotal = known.total;
 		this.offset = began;
 		this.#standAlone(false);
-		this.#show(query, began, known.total);
+		this.#show(query, began);
 		this.loaded = this.items.length;
 		this.total = known.total - (collected.length - this.items.length);
 		this.totalBytes = known.totalBytes;
@@ -996,9 +1060,9 @@ export class Grid {
 	}
 
 	/* The same files, in order, saying the same things, the picture included; not the total. */
-	#same(answer: AssetPage): boolean {
-		if (answer.items.length !== this.items.length) return false;
-		return answer.items.every((fresh, index) => {
+	#same(items: readonly GridItem[]): boolean {
+		if (items.length !== this.items.length) return false;
+		return items.every((fresh, index) => {
 			const shown = this.items[index];
 			return (
 				shown !== undefined &&
@@ -1036,7 +1100,12 @@ export class Grid {
 		if (going.has(this.items[0].id)) this.forgottenFirst ??= this.items[0].id;
 		this.#keep(remaining);
 		this.loaded = remaining.length;
-		this.total = Math.max(0, this.total - dropped);
+		this.#fewer(dropped);
+	}
+
+	#fewer(files: number): void {
+		this.total = Math.max(0, this.total - files);
+		this.#landedTotal -= files;
 		this.totalBytes = null;
 	}
 }

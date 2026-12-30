@@ -22,7 +22,7 @@ const asked = vi.hoisted(() => ({ queries: [] as Record<string, unknown>[] }));
 /* A gate the mock waits behind, so a request can be left IN FLIGHT. Without it every ask
    resolves before the next is made and two can never overlap, which is the only state
    the in-flight guard exists for. */
-const hold = vi.hoisted(() => ({ open: null as null | (() => void) }));
+const hold = vi.hoisted(() => ({ open: null as null | (() => void), offset: 0 }));
 const at = vi.hoisted(() => ({ url: new URL('http://localhost/browse') }));
 
 vi.mock('$lib/api/client', () => ({
@@ -51,7 +51,7 @@ vi.mock('$lib/api/client', () => ({
 					],
 					total: 1,
 					limit: 50,
-					offset: 0,
+					offset: hold.offset,
 					complete: true
 				};
 			}
@@ -198,18 +198,16 @@ describe('a change that arrives while this window is behind another one', () => 
 });
 
 describe('how a catch-up asks for the page again', () => {
-	it('anchors on the file at the top, so the wall it is showing cannot move', async () => {
-		/* The request-level half of keeping the wall still. Re-reading the same OFFSET would show
-		 * the arrivals in place, and showing them in place re-lays-out every tile on screen,
-		 * so what has to be asserted is the SHAPE of the ask, not just that one was made. */
+	it("asks for the wall's start from its top, so the newest files are in the one answer", async () => {
+		/* Further down it is anchored on the page's first file (AssetGrid.coming-in.test.ts). */
 		await grid();
 
 		libraryChanges.changed();
 		await settle();
 
 		expect(asked.queries.length, 'no catch-up was made at all').toBe(1);
-		expect(asked.queries[0]).toMatchObject({ path: '/assets', from: 'one' });
-		expect(asked.queries[0]).not.toHaveProperty('offset');
+		expect(asked.queries[0]).toMatchObject({ path: '/assets', offset: 0 });
+		expect(asked.queries[0]).not.toHaveProperty('from');
 	});
 
 	it('does not anchor a wall whose source cannot resolve one', async () => {
@@ -231,15 +229,26 @@ describe('how a catch-up asks for the page again', () => {
 		);
 	});
 
-	it('anchors the wall of marks, whose route resolves a mark into its place', async () => {
-		await grid({ source: LOOP_SOURCE });
+	it('anchors a page opened at one of its rows, on files and on marks', async () => {
+		for (const [source, path] of [
+			[undefined, '/assets'],
+			[LOOP_SOURCE, '/loops']
+		] as const) {
+			at.url = new URL('http://localhost/browse?from=one&near=40');
+			hold.offset = 40;
+			await grid(source ? { source } : {});
+			libraryChanges.changed();
+			await settle();
+			at.url = new URL('http://localhost/browse');
+			hold.offset = 0;
 
-		libraryChanges.changed();
-		await settle();
-
-		expect(asked.queries.length, 'no catch-up was made at all').toBe(1);
-		expect(asked.queries[0]).toMatchObject({ path: '/loops', from: 'one' });
-		expect(asked.queries[0]).not.toHaveProperty('offset');
+			expect(asked.queries.length, 'no catch-up was made at all').toBe(1);
+			expect(asked.queries[0]).toMatchObject({ path, from: 'one', near: 40 });
+			expect(asked.queries[0]).not.toHaveProperty('offset');
+			await unmount(mounted!);
+			mounted = null;
+			host.remove();
+		}
 	});
 });
 
@@ -286,20 +295,17 @@ describe('opening and shutting Hidden', () => {
 		asked.queries = [];
 	});
 
-	it('unlocking asks once, anchored, and does not go back to the top', async () => {
+	it('unlocking asks once', async () => {
 		await grid();
 
 		expect(await vault.unlock('0000'), 'the unlock itself failed').toBeNull();
 		await settle();
 
 		expect(asked.queries.length, 'unlocking fired more than one read of the wall').toBe(1);
-		expect(asked.queries[0]).toMatchObject({ path: '/assets', from: 'one' });
-		expect(asked.queries[0], 'the wall was re-read from the beginning').not.toHaveProperty(
-			'offset'
-		);
+		expect(asked.queries[0]).toMatchObject({ path: '/assets' });
 	});
 
-	it('and shutting it again asks once, anchored, the same way', async () => {
+	it('and shutting it again asks once, the same way', async () => {
 		await grid();
 		await vault.unlock('0000');
 		await settle();
@@ -309,10 +315,7 @@ describe('opening and shutting Hidden', () => {
 		await settle();
 
 		expect(asked.queries.length, 'locking did not re-read the wall exactly once').toBe(1);
-		expect(asked.queries[0]).toMatchObject({ path: '/assets', from: 'one' });
-		expect(asked.queries[0], 'the wall was re-read from the beginning').not.toHaveProperty(
-			'offset'
-		);
+		expect(asked.queries[0]).toMatchObject({ path: '/assets' });
 	});
 });
 

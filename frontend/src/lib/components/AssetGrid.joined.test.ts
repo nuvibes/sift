@@ -406,7 +406,7 @@ describe('a place in the wall', () => {
 		});
 	});
 
-	it('stays where it is while files arrive above it', async () => {
+	it('stays where it is while files are imported above it, which join as it is scrolled up', async () => {
 		await wall();
 		for (let step = 0; step < 16; step += 1) await scrollBy(590);
 		const before = onScreen();
@@ -416,6 +416,25 @@ describe('a place in the wall', () => {
 		await settle();
 		expect([...onScreen()]).toEqual([...before]);
 		whole();
+		for (let step = 0; step < 40 && scroller().scrollTop > 0; step += 1) await scrollBy(-590);
+		expect(whole()).toBe(0);
+		expect(host.querySelector('[data-tile-id="b1"]')).not.toBeNull();
+	});
+
+	it('at its start, shows files imported since as they are, but never under a touch', async () => {
+		await wall();
+		const tile = host.querySelector('[data-tile-id="a1"]')!;
+		tile.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, buttons: 1 }));
+		server.ids = ['b1', ...server.ids];
+		arrivals.changed();
+		await settle();
+		await settle();
+		expect(host.querySelector('[data-tile-id="b1"]')).toBeNull();
+		window.dispatchEvent(new MouseEvent('pointerup'));
+		await settle();
+		await settle();
+		expect(host.querySelector('[data-tile-id="b1"]')).not.toBeNull();
+		expect(whole()).toBe(0);
 	});
 
 	it('is kept when the phone is turned on its side, into pages that are turned', async () => {

@@ -33,17 +33,18 @@ function wall() {
 		grid: {
 			reading: false,
 			loading: false,
-			newer: 0,
-			newerArrived: false,
+			fromStart: false,
+			joins: false,
 			items: [{ id: 'a' }],
 			rows: [],
 			offset: 0,
-			askedAt: 0,
 			loadAt
 		},
 		order: { byMeaning: false, fullQuery: {} },
 		source: () => ({ anchored: true }),
 		media: () => ({ onScreen: new Set(['a']), rearm: vi.fn() }),
+		reader: { row: () => 0, still: true, waiting: false, tooMany: false, picking: () => false },
+		shown: { view: { top: 0 }, height: 900 },
 		remember: vi.fn()
 	};
 	let made: WallCatchUp | null = null;
@@ -91,43 +92,70 @@ describe('an opinion that moves a file', () => {
 	});
 });
 
-describe('files that moved up rather than arrived', () => {
-	it('are never taken in by themselves at the top of the wall', () => {
-		const { current, loadAt } = wall();
-		const grid = (current as unknown as { wall: { grid: Record<string, unknown> } }).wall.grid;
-		grid.newer = 40;
-		current.letThemIn();
-		expect(loadAt, 'files that moved were taken in with nothing pressed').not.toHaveBeenCalled();
-
-		grid.newerArrived = true;
-		current.letThemIn();
-		expect(loadAt, 'arrivals at the top stopped coming in').toHaveBeenCalledTimes(1);
-	});
-});
-
 describe('a first file taken off at the press', () => {
 	it('anchors the re-read, so a delete that was refused puts it back where it was', () => {
 		const { current, loadAt } = wall();
 		const grid = (current as unknown as { wall: { grid: Record<string, unknown> } }).wall.grid;
 		grid.forgottenFirst = 'z';
 		current.catchUp();
-		expect(loadAt).toHaveBeenCalledWith({}, { from: 'z', near: 0 }, { quiet: true });
+		expect(loadAt).toHaveBeenCalledWith(
+			{},
+			{ from: 'z', near: 0 },
+			{ quiet: true, fetches: false, taken: false }
+		);
 	});
 });
 
-describe('a page somebody turned to', () => {
-	it('is never moved by arrivals while it is still on its way', () => {
-		const { current, loadAt } = wall();
-		const grid = (current as unknown as { wall: { grid: Record<string, unknown> } }).wall.grid;
-		grid.newer = 40;
-		grid.newerArrived = true;
-		grid.loading = true;
-		current.letThemIn();
-		expect(loadAt, 'arrivals came in over a page on its way').not.toHaveBeenCalled();
+describe('the files before a page read from the start', () => {
+	const view = { top: 450 };
 
-		grid.loading = false;
-		current.letThemIn();
+	function further(row = 3) {
+		const made = wall();
+		type Part = Record<string, unknown>;
+		const parts = (made.current as unknown as { wall: { grid: Part; reader: Part } }).wall;
+		Object.assign(parts.grid, { fromStart: true, offset: 70, pageSize: 50 });
+		Object.assign(parts.reader, { row: () => row });
+		return { ...made, grid: parts.grid, reader: parts.reader };
+	}
+
+	it('are asked for a page at a time as the top nears, and all the way from the top', () => {
+		const { current, loadAt } = further();
+		current.letThemIn({ top: 2250 });
+		expect(loadAt, 'asked for far from the top').not.toHaveBeenCalled();
+		current.letThemIn(view);
+		expect(loadAt).toHaveBeenLastCalledWith({}, { at: 20 }, { quiet: true, fetches: true });
+
+		stop?.();
+		const top = further(0);
+		top.current.letThemIn(view);
+		expect(top.loadAt.mock.lastCall?.slice(1)).toEqual([
+			{ at: 0 },
+			{ quiet: true, fetches: true, taken: false }
+		]);
+	});
+
+	it('are asked for once from one place, however the answer went', () => {
+		const { current, loadAt, grid } = further();
+		current.letThemIn(view);
+		current.letThemIn(view);
 		expect(loadAt).toHaveBeenCalledTimes(1);
+		grid.offset = 20;
+		current.letThemIn(view);
+		expect(loadAt).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		['a page is on its way', 'grid', { reading: true }],
+		['tiles may not be put in', 'reader', { still: false }],
+		['they would push off what is picked', 'reader', { tooMany: true }],
+		['it is a later page', 'grid', { fromStart: false }],
+		['the wall joins its own pages', 'grid', { joins: true }],
+		['there are none', 'grid', { offset: 0 }]
+	] as const)('are not asked for while %s', (_why, of, what) => {
+		const parts = further();
+		Object.assign(parts[of], what);
+		parts.current.letThemIn(view);
+		expect(parts.loadAt).not.toHaveBeenCalled();
 	});
 });
 

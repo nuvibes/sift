@@ -232,9 +232,7 @@ export class JoinedWall {
 		if (grid.items.length === 0 || view.height <= 0) return;
 		if (this.failed !== null && this.failedAt === view) return;
 		const room = view.height * AHEAD_SCREENS;
-		/* Files newer than the page asked for wait to be let in (`letThemIn`); those older are joined. */
-		if (grid.askedAt > 0 && grid.offset > 0 && view.top - grid.above < room)
-			void this.join('before', view);
+		if (grid.offset > 0 && view.top - grid.above < room) void this.join('before', view);
 		else if (!grid.atTheEnd && grid.wall.height - (view.top + view.height) < room)
 			void this.join('after', view);
 	}
@@ -300,7 +298,6 @@ export class JoinedWall {
 		grid.items = grid.items.slice(going);
 		grid.seam = Math.max(0, grid.seam - going);
 		grid.offset += going;
-		grid.askedAt += going;
 		grid.above += height;
 	}
 
@@ -313,7 +310,6 @@ export class JoinedWall {
 		grid.loaded = grid.items.length;
 		grid.seam += fresh.length;
 		grid.offset = from <= 0 ? 0 : was - fresh.length;
-		grid.askedAt = Math.max(0, grid.askedAt - (was - grid.offset));
 		const left = grid.above - (grid.wall.height - grid.above - tall);
 		if (grid.offset === 0) grid.above = 0;
 		else grid.above = left < shown.height * AHEAD_SCREENS ? grid.roomAbove() : left;

@@ -1,6 +1,6 @@
 /*
  * A file arriving must not disturb the wall: tiles keep their elements (asserted with `toBe` on the
- * node) and arrivals are counted, not packed in. jsdom's widths are stubbed.
+ * node) and take only the place they need. jsdom's widths are stubbed.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -141,8 +141,8 @@ describe('a file arriving at the front of the wall', () => {
 		expect(drawn.size, 'no tiles were drawn, so nothing below proves anything').toBe(12);
 	});
 
-	/* Driven by the press: identity, never appearance. */
-	it('leaves every tile that was already there in its own element when the new ones are taken', async () => {
+	/* Identity, never appearance. */
+	it('leaves every tile that was already there in its own element as the new one comes in', async () => {
 		page.items = library(12);
 		const before = tiles(await wall());
 
@@ -151,16 +151,8 @@ describe('a file arriving at the front of the wall', () => {
 		await settle();
 		await settle();
 
-		const take = [...host.querySelectorAll('button')].find((one) =>
-			/\bnew\b/.test(one.textContent ?? '')
-		);
-		expect(take, 'there was nothing to press, so nothing below is being tested').toBeDefined();
-		take?.click();
-		await settle();
-		await settle();
-
 		const after = tiles(host);
-		expect(after.get('new'), 'pressing it did not bring the new file in').toBeDefined();
+		expect(after.get('new'), 'the new file never came in').toBeDefined();
 
 		// One in pushes one off the end; the rest must be the SAME elements.
 		let kept = 0;
@@ -171,65 +163,5 @@ describe('a file arriving at the front of the wall', () => {
 			expect(now, `${id} was destroyed and rebuilt rather than moved`).toBe(element);
 		}
 		expect(kept, 'almost nothing survived, so identity was never really tested').toBeGreaterThan(8);
-	});
-
-	/* The page holds; what arrived above is counted, the count being the positive control. */
-	it('leaves every tile exactly where it was', async () => {
-		page.items = library(12);
-		const before = tiles(await wall());
-		const first = before.get('a0') as HTMLElement;
-		const was = first.style.transform;
-
-		page.items = [file('new', { width: 1920, height: 1080 }), ...library(12)];
-		arrivals.changed();
-		await settle();
-		await settle();
-
-		expect(
-			was,
-			'the tile was never placed, so holding still cannot be told from not drawing'
-		).not.toBe('');
-		expect(first.style.transform, 'the wall re-laid-out under somebody reading it').toBe(was);
-	});
-
-	it('says how many arrived rather than showing them', async () => {
-		page.items = library(12);
-		const where = await wall();
-
-		expect(where.textContent, 'a count was already showing before anything arrived').not.toMatch(
-			/\bnew\b/
-		);
-
-		page.items = [file('new', { width: 1920, height: 1080 }), ...library(12)];
-		arrivals.changed();
-		await settle();
-		await settle();
-
-		expect(
-			tiles(host).get('new'),
-			'the new file was drawn into the wall after all'
-		).toBeUndefined();
-		expect(host.textContent, 'nothing offered the file that arrived').toMatch(/1\s*new/);
-	});
-
-	/* A catch-up that finds the page changed must not zero the untaken arrivals. */
-	it('keeps counting the new ones when something on the page changes too', async () => {
-		page.items = library(12);
-		await wall();
-
-		const changed = library(12);
-		changed[0] = { ...changed[0], favorite: true };
-		page.items = [
-			file('n1', { width: 1920, height: 1080 }),
-			file('n2', { width: 1080, height: 1920 }),
-			...changed
-		];
-		arrivals.changed();
-		await settle();
-		await settle();
-
-		expect(host.textContent, 'the count reset when the page was rewritten under it').toMatch(
-			/2\s*new/
-		);
 	});
 });

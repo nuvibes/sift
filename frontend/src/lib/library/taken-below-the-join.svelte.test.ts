@@ -57,6 +57,8 @@ function mounted(remember: () => void = () => undefined) {
 			order: { byMeaning: false, fullQuery: {} },
 			source: () => grid.source,
 			media: () => ({ onScreen: new Set(), rearm: () => undefined }),
+			reader: { row: () => 0, still: true, waiting: false, tooMany: false, picking: () => false },
+			shown: { view: { top: 0 }, height: 900 },
 			remember
 		} as unknown as ConstructorParameters<typeof WallCatchUp>[0]);
 		whenChanged(libraryChanges, current.pace);

@@ -450,12 +450,12 @@ function scrollerOf(element: HTMLElement | null): HTMLElement | null {
 }
 
 /** A list's newcomers, let in immediately while its top is on screen (the rows below slide, see
- * `slideFrom`), and otherwise held back with a quiet "N new" line until the reader scrolls up or
- * presses it, so nothing under somebody reading further down moves. */
+ * `slideFrom`), and otherwise held back until the reader scrolls up to it, so nothing under somebody
+ * reading further down moves. */
 export class HeldNewcomers<T extends { id: string }> {
 	shown: T[] = $state([]);
-	/** How many arrived above and are held: the number the line says. */
-	waiting = $state(0);
+	/** How many arrived above and are held. */
+	waiting = 0;
 	#latest: T[] = [];
 	#wall: HTMLElement | null = null;
 

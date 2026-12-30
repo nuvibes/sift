@@ -28,6 +28,8 @@ export class WalkBack {
 	previous(pages: Pages, anchored: boolean): PageStart {
 		const page = this.#sizeOf(pages) === this.#size ? this.#left.pop() : undefined;
 		if (page === undefined) return { endingAt: pages.offset };
+		// The wall's start is a place of its own: what was imported since is on it.
+		if (page.near === 0) return { at: 0 };
 		return anchored ? page : { at: page.near };
 	}
 

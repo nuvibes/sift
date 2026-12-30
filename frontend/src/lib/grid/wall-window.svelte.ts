@@ -3,7 +3,7 @@
  * is several screenfuls, and a new order or a new question would otherwise build and throw away
  * every tile of all of them.
  */
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { tilesNear, viewInSteps, type Wall, type WallView } from './justify';
 
 export class WallWindow {
@@ -43,6 +43,17 @@ export class WallWindow {
 	/** The screen's own top, over the wall. */
 	toStart(): void {
 		if (this.#scroller) this.#scroller.scrollTop = 0;
+	}
+
+	/** The rows on screen now stand this much further down: they stay where they are seen, and
+	 *  their tiles stay mounted. */
+	follow(by: number): void {
+		if (by === 0) return;
+		this.#view = { ...this.#view, top: this.#view.top + by };
+		void tick().then(() => {
+			this.scrollTo(this.top + by);
+			this.look();
+		});
 	}
 
 	constructor(wall: () => Wall) {

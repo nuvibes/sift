@@ -1,7 +1,7 @@
 import { expect, test } from './test';
 import { signInAsAdmin } from './admin';
 import { csrfOf, removePhotos, seedPhotos } from './seed';
-import { agreed, resized, settled } from './settled';
+import { agreed, resized, settled, stillFor } from './settled';
 import { tileSizeSlider } from './tile-size';
 
 /* The grid drawing real tiles: a unit test has no layout engine, so only here do the widths reach
@@ -841,9 +841,7 @@ test('every piece of furniture on a tile is one size, at every size of tile', as
 	}
 });
 
-test('a file viewed elsewhere moves up behind a line that says so, not under the hand', async ({
-	page
-}) => {
+test('a file viewed elsewhere moves up by itself, and not under a press', async ({ page }) => {
 	const seeded = await seedPhotos(page, `moved-${Date.now()}`, 6);
 	try {
 		const tree = await page.request.get(`/api/library/folders?root=${seeded.rootId}`);
@@ -855,19 +853,83 @@ test('a file viewed elsewhere moves up behind a line that says so, not under the
 		const first = (await tiles.first().getAttribute('data-tile-id'))!;
 		const fifth = (await tiles.nth(4).getAttribute('data-tile-id'))!;
 
+		await tiles.first().hover();
+		await page.mouse.down();
+		const reread = page.waitForResponse((answer) => answer.url().includes('/api/assets?'));
 		const viewed = await page.request.post(`/api/assets/${fifth}/view`, {
 			data: { watch_ms: 1000 },
 			headers: { 'x-csrf-token': await csrfOf(page) }
 		});
 		expect(viewed.ok(), await viewed.text()).toBeTruthy();
-
-		const line = page.getByRole('button', { name: '1 moved', exact: true });
-		await expect(line).toBeVisible({ timeout: 20_000 });
+		await reread;
+		await stillFor(tiles.first());
 		await expect(tiles.first()).toHaveAttribute('data-tile-id', first);
-		await line.click();
+		await page.mouse.up();
 		await expect(tiles.first()).toHaveAttribute('data-tile-id', fifth);
-		await expect(line).toHaveCount(0);
 	} finally {
 		await removePhotos(page, seeded);
+	}
+});
+
+test('files imported while somebody reads further down join above, and nothing on screen moves', async ({
+	page
+}) => {
+	const stem = `joins-${Date.now()}`;
+	const seeded = [await seedPhotos(page, stem, 40)];
+	try {
+		await page.setViewportSize({ width: 700, height: 500 });
+		/* A file is listed before its shape is known: those on screen must have theirs. */
+		await expect
+			.poll(async () => {
+				const listed = await (await page.request.get('/api/assets?limit=60')).json();
+				return listed.items.filter((one: { width: number | null }) => !one.width).length;
+			})
+			.toBe(0);
+		await page.goto('/browse?sort=newest');
+		const box = page.locator('.frame-body');
+		await expect(page.locator('.frame-body [data-tile-id]').first()).toBeVisible();
+		await box.evaluate((one) => one.scrollTo({ top: 700 }));
+		await stillFor(box);
+
+		/* One tile's place on the screen, read on every frame from here on. */
+		const id = await box.evaluate((one) => {
+			const { top, height } = one.getBoundingClientRect();
+			const seen = [...one.querySelectorAll<HTMLElement>('[data-tile-id]')].find(
+				(tile) => tile.getBoundingClientRect().top > top + height / 3
+			)!;
+			const said = window as unknown as { places: Set<number> };
+			said.places = new Set();
+			const look = () => {
+				said.places.add(Math.round(seen.getBoundingClientRect().top));
+				requestAnimationFrame(look);
+			};
+			look();
+			return seen.dataset.tileId!;
+		});
+		const was = await box.evaluate((one) => one.scrollTop);
+
+		seeded.push(await seedPhotos(page, `${stem}-more`, 12));
+		await expect
+			.poll(() => box.evaluate((one) => one.scrollTop), { timeout: 30_000 })
+			.toBeGreaterThan(was);
+		await stillFor(box);
+		const places = await page.evaluate(() => [
+			...(window as unknown as { places: Set<number> }).places
+		]);
+		expect(Math.max(...places) - Math.min(...places), `${id} moved on screen`).toBeLessThanOrEqual(
+			1
+		);
+
+		await box.evaluate((one) => one.scrollTo({ top: 0 }));
+		const newest = new Set(seeded[1].assetIds);
+		await expect
+			.poll(async () =>
+				newest.has(
+					(await page.locator('.frame-body [data-tile-id]').first().getAttribute('data-tile-id'))!
+				)
+			)
+			.toBe(true);
+	} finally {
+		for (const one of seeded) await removePhotos(page, one);
 	}
 });

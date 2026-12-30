@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-import { Grid, gridAutoplay, type GridItem } from '$lib/grid/grid.svelte';
+import { gridAutoplay } from '$lib/grid/autoplay.svelte';
+import { Grid, type GridItem } from '$lib/grid/grid.svelte';
 import { VIDEO_POOL_CAP, VISIBLE_POOL_CAP } from '$lib/grid/viewport.svelte';
 import { WallMedia } from './wall-media.svelte';
 
@@ -23,11 +24,7 @@ beforeEach(() => {
 	grid.items = [row('a'), row('b'), row('still', false)];
 	/* Made during a component's setup, as a wall makes it: its effects belong to that component. */
 	const holder = () => {
-		wall = new WallMedia(
-			grid,
-			(item) => item.id,
-			() => {}
-		);
+		wall = new WallMedia(grid, (item) => item.id);
 		return {};
 	};
 	drawn = mount(holder, { target: document.body });

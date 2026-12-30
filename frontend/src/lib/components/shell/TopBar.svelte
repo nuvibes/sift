@@ -44,7 +44,8 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { searchBox } from '$lib/search/search.svelte';
 	import { stage } from './stage.svelte';
-	import { gridAutoplay, gridSize, previewWords } from '$lib/grid/grid.svelte';
+	import { gridAutoplay, previewWords } from '$lib/grid/autoplay.svelte';
+	import { gridSize } from '$lib/grid/grid.svelte';
 	import { VISIBLE_POOL_CAP } from '$lib/grid/viewport.svelte';
 	import AddButton from './AddButton.svelte';
 	import Breadcrumbs from '$lib/components/common/Breadcrumbs.svelte';

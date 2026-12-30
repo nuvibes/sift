@@ -13,13 +13,13 @@ function at(first: string | undefined, offset: number, width = 1200) {
 }
 
 describe('Previous after Next', () => {
-	it('returns to each page left, newest first, by its first file', () => {
+	it("returns to each page left by its first file, and to the wall's start by its place", () => {
 		const walk = new WalkBack();
 		expect(walk.next(at('a0', 0))).toEqual({ at: 45 });
 		walk.next(at('a45', 45));
 
 		expect(walk.previous(at('a90', 90), true)).toEqual({ from: 'a45', near: 45 });
-		expect(walk.previous(at('a45', 45), true)).toEqual({ from: 'a0', near: 0 });
+		expect(walk.previous(at('a45', 45), true)).toEqual({ at: 0 });
 		expect(walk.previous(at('a0', 0), true)).toEqual({ endingAt: 0 });
 	});
 

@@ -12,7 +12,8 @@ vi.mock('$lib/shell/session.svelte', () => ({
 	}
 }));
 
-import { gridAutoplay, gridSize } from '$lib/grid/grid.svelte';
+import { gridAutoplay } from '$lib/grid/autoplay.svelte';
+import { gridSize } from '$lib/grid/grid.svelte';
 import { vault, vaultPrompt } from '$lib/shell/vault.svelte';
 import { noServerAt } from '../../../test-setup';
 import { rail } from './rail-state.svelte';

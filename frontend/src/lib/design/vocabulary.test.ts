@@ -335,7 +335,7 @@ describe('the vocabulary file is read the same way here as in Python', () => {
 		for (const right of [
 			'New questions appear here as files are imported',
 			'5 files were imported yesterday',
-			'newerArrived'
+			'wallArrivals'
 		]) {
 			expect(offences('wrong_words', right), right).toEqual([]);
 		}

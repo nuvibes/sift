@@ -16,17 +16,18 @@ beforeEach(() => {
 		grid: {
 			reading: false,
 			loading: false,
-			newer: 0,
-			newerArrived: false,
+			fromStart: false,
+			joins: false,
 			items: [{ id: 'a1' }],
 			rows: [],
 			offset: 40,
-			askedAt: 40,
 			loadAt
 		},
 		order: { byMeaning: false, fullQuery: { q: 'reed' } },
 		source: () => ({ anchored: true }),
 		media: () => ({ onScreen: new Set(), rearm: vi.fn() }),
+		reader: { row: () => 0, still: true, waiting: false, tooMany: false, picking: () => false },
+		shown: { view: { top: 0 }, height: 900 },
 		remember: vi.fn()
 	};
 	// A wall makes one as it is set up, so its effects have an owner here too.
@@ -52,7 +53,9 @@ it('reads the page again, where it is, when work finishes, and not on arrival', 
 	imports.settled += 1;
 	flushSync();
 
-	expect(loadAt.mock.calls).toEqual([[{ q: 'reed' }, { from: 'a1', near: 40 }, { quiet: true }]]);
+	expect(loadAt.mock.calls).toEqual([
+		[{ q: 'reed' }, { from: 'a1', near: 40 }, { quiet: true, fetches: false, taken: false }]
+	]);
 });
 
 it('keeps a placeholder until the page with its file has been read, and the others after it', async () => {

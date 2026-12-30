@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { HeldNewcomers, reloadOnLibraryChange } from '$lib/library/changes.svelte';
-	import { Button } from '$lib/components/common';
 	/* The collections screen: every collection, what it holds, and the making of one. */
 	import { Selection, TileGesture, VerbMenuItems } from '$lib/components/common';
 	import EntityCard from '$lib/components/entity/EntityCard.svelte';
@@ -319,15 +318,6 @@
 			onlast={() => paging.last(collections.total)}
 			onjump={(position) => paging.goTo(position - 1, collections.total)}
 		/>
-	{/snippet}
-
-	<!-- After the count, so the line coming and going moves nothing. -->
-	{#snippet status()}
-		{#if held.waiting > 0}
-			<Button tone="secondary" icon="arrow_upward" onclick={() => held.letIn()}>
-				Show {held.waiting.toLocaleString()} new
-			</Button>
-		{/if}
 	{/snippet}
 
 	{#snippet controls()}

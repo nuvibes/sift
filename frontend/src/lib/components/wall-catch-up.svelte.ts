@@ -2,10 +2,11 @@
  * Keeping a wall of files current while somebody looks at it: re-reading the page showing, in
  * place, whenever files arrive, leave or gain a picture.
  *
- * A re-read is anchored on the file at the top of the page and never moves the reader: one file
- * arriving at the head re-rows the whole justified wall, so the page holds its files and the server
- * counts what is newer, and the newer files come in by themselves only while the top of the page is
- * on screen. Constructed while the wall initialises, because it keeps effects of its own.
+ * New files come in by themselves. At the top of the wall a re-read asks for its start, so the newest
+ * are there as it lands. Further down, and on a later page, it is anchored on the page's first file:
+ * the page keeps its files, the pager says where they now stand, and those before it come in as the
+ * top nears (`letThemIn`). What an answer may put in, and when, is `Reader`'s to say. Constructed
+ * while the wall initialises, because it keeps effects of its own.
  */
 
 import { untrack } from 'svelte';
@@ -15,11 +16,13 @@ import type { Grid, PageStart, RowSource } from '$lib/grid/grid.svelte';
 import { arrivals, WalkingPace, whenChanged } from '$lib/library/changes.svelte';
 import { imports } from '$lib/library/imports.svelte';
 import { mini } from '$lib/player/mini.svelte';
+import type { WallWindow } from '$lib/grid/wall-window.svelte';
 import type { WallMedia } from './wall-media.svelte';
 import type { WallOrder } from './wall-order.svelte';
+import type { Reader } from './wall-reader.svelte';
 
-/** How long a few arrivals wait for more while files are pouring in. */
-const SETTLED_MS = 1500;
+/** How many screenfuls from the top of a page the files before it are asked for. */
+const AHEAD_SCREENS = 2;
 
 /** Whether this tab's own player is open over the wall: the popout, or the corner panel. */
 function playerOver(): boolean {
@@ -32,6 +35,8 @@ interface WallParts {
 	order: WallOrder;
 	source(): RowSource;
 	media(): WallMedia;
+	reader: Reader;
+	shown: WallWindow;
 	/** Write the page's first file into the address once a page lands. */
 	remember(): void;
 }
@@ -41,12 +46,10 @@ export class WallCatchUp {
 	/* A re-read that could not be made when asked (a read in flight, or a hidden window), made
 	   when it can be: dropped, a hidden window would go on showing deleted files. */
 	private owed = false;
-	private settling: ReturnType<typeof setTimeout> | undefined;
+	private tried: { view: unknown; offset: number } | null = null;
 	private settledWas: number;
 	/** An opinion re-read held while this tab's own player was over the wall. */
 	private heldForPlayer = $state(false);
-	/** A take of the newer files is on its way, so the line offering them is not drawn for it. */
-	takingIn = $state(false);
 	/* The read asked in this flush: one live message rings several bells together, and a read asked
 	   after them all covers each. A later ask while it is out is owed, never joined. */
 	private askedThisTurn: Promise<unknown> | undefined;
@@ -59,18 +62,17 @@ export class WallCatchUp {
 
 	constructor(wall: WallParts) {
 		this.wall = wall;
-		const grid = wall.grid;
+		const { grid, reader, shown } = wall;
+		/* The moment a menu closes, a press ends or a preview stops, what waited comes in. */
 		$effect(() => {
-			void grid.reading;
+			void [grid.reading, reader.waiting && reader.still];
 			untrack(() => this.payWhatIsOwed());
 		});
-		/* Whenever the count of what is waiting changes, and the take itself, which returns it to
-		   nought and stands the timer down. */
 		$effect(() => {
-			void grid.newer;
-			untrack(() => this.letThemIn());
+			const view = shown.view;
+			void [grid.reading, grid.offset, reader.still, reader.tooMany];
+			untrack(() => this.letThemIn(view));
 		});
-		$effect(() => () => clearTimeout(this.settling));
 		$effect(() => {
 			if (!this.heldForPlayer || playerOver()) return;
 			untrack(() => {
@@ -110,19 +112,20 @@ export class WallCatchUp {
 
 	/** Make a re-read that is owed, if one is and it can be made now. */
 	payWhatIsOwed(): void {
-		const grid = this.wall.grid;
-		if (!this.owed || grid.reading || document.visibilityState !== 'visible') return;
-		this.owed = false;
+		const { grid, reader } = this.wall;
+		if (!this.owed && !(reader.waiting && reader.still)) return;
+		if (grid.reading || document.visibilityState !== 'visible') return;
+		this.owed = reader.waiting = false;
 		void this.catchUp();
 		this.wall.media().rearm();
 	}
 
-	/** Re-read the page showing, where it is. Returns the ask, for the placeholder handover. With
-	 *  something `taken`, a page still on its way is asked for again and its first answer dropped. */
+	/** Re-read the page showing, where it is, or the wall's start from its top. Returns the ask, for
+	 *  the placeholder handover. With something `taken`, a page still on its way is asked for again
+	 *  and its first answer dropped. */
 	catchUp(taken = false): Promise<unknown> | undefined {
 		if (this.askedThisTurn) return this.askedThisTurn;
-		const { grid, order } = this.wall;
-		const source = this.wall.source();
+		const { grid } = this.wall;
 		const visible = document.visibilityState === 'visible';
 		if (!visible || (grid.reading && !taken)) {
 			this.owed = true;
@@ -134,15 +137,35 @@ export class WallCatchUp {
 			const again = grid.askAgain();
 			return this.askedNow(turned ? again.then(() => this.wall.remember()) : again);
 		}
-		/* Not anchored when asking by meaning (an anchor deep in the ranking is not in the set), nor
-		   where the source cannot be anchored. */
-		const anchor =
-			order.byMeaning || !source.anchored ? undefined : (grid.forgottenFirst ?? grid.items[0]?.id);
-		// With where the page is, so a first file deleted since is not a jump to the top: `near`.
-		const start: PageStart =
-			anchor === undefined ? { at: grid.offset } : { from: anchor, near: grid.offset };
 		// Quiet: nobody asked for this one. See `loadAt`.
-		return this.askedNow(untrack(() => grid.loadAt(order.fullQuery, start, { quiet: true })));
+		return this.askedNow(
+			untrack(() => {
+				const fetches = this.atTheStart();
+				const start = fetches ? { at: 0 } : this.whereItIs();
+				return grid.loadAt(this.wall.order.fullQuery, start, { quiet: true, fetches, taken });
+			})
+		);
+	}
+
+	/** Whether what is on screen is the wall's own start. */
+	private atTheStart(): boolean {
+		const { grid, reader } = this.wall;
+		if (reader.tooMany || reader.row() > 0) return false;
+		return grid.joins ? grid.offset === 0 : grid.fromStart;
+	}
+
+	private whereItIs(): PageStart {
+		const { grid, order } = this.wall;
+		/* Not anchored when asking by meaning (an anchor deep in the ranking is not in the set), nor
+		   where the source cannot be anchored. The first file DRAWN: a page filled backwards holds
+		   some it does not draw. */
+		const first = grid.joins ? undefined : grid.rows[0]?.tiles[0]?.id;
+		const anchor =
+			order.byMeaning || !this.wall.source().anchored
+				? undefined
+				: (grid.forgottenFirst ?? first ?? grid.items[0]?.id);
+		// With where the page is, so a first file deleted since is not a jump to the top: `near`.
+		return anchor === undefined ? { at: grid.offset } : { from: anchor, near: grid.offset };
 	}
 
 	private askedNow(asked: Promise<unknown>): Promise<unknown> {
@@ -158,56 +181,21 @@ export class WallCatchUp {
 		else void this.catchUp();
 	}
 
-	/* Take the files that arrived since this page was chosen, from where the page was ASKED to
-	   start, so a page further down catches up without jumping to the top. Not quiet: it was pressed. */
-	takeTheNewOnes(): void {
-		const { grid, order } = this.wall;
-		this.takingIn = true;
-		void grid
-			.loadAt(order.fullQuery, { at: grid.askedAt })
-			.then(() => this.wall.remember())
-			.finally(() => (this.takingIn = false));
-	}
-
-	/** The "new" or "moved" line, for what a take does not already have on its way; a lone
-	 *  newcomer waits behind it even at the top, since nothing on a page moves by itself. */
-	get offersTheNew(): boolean {
-		const grid = this.wall.grid;
-		return grid.newer > 0 && !this.takingIn;
-	}
-
-	/** Whether the newest file this page holds is on screen; no before the observer has run. */
-	private atTheTop(): boolean {
-		const newest = this.wall.grid.items[0]?.id;
-		return newest !== undefined && this.wall.media().onScreen.has(newest);
-	}
-
-	/** Enough files to move the wall for: whatever fills its first row. */
-	private aRowsWorth(): number {
-		return Math.max(1, this.wall.grid.rows[0]?.tiles.length ?? 1);
-	}
-
-	/* A row's worth comes in by itself at the top of the page, fewer once a scan stops pouring them
-	   in, and otherwise waits behind its line: re-rowing a justified wall is a strobe by its rate.
-	   Only arrivals: files that moved up wait for the press. */
-	letThemIn(): void {
-		const grid = this.wall.grid;
-		clearTimeout(this.settling);
-		this.settling = undefined;
-		// Never over a page somebody asked for that is still on its way.
-		if (grid.newer === 0 || !grid.newerArrived || grid.loading || !this.atTheTop()) return;
-		// Joined, what is above a wall read from further down is joined as it is scrolled to.
-		if (grid.joins && grid.askedAt > 0) return;
-		if (grid.newer >= this.aRowsWorth()) {
-			this.takeTheNewOnes();
+	/** The files before a page read from the wall's start come in as somebody nears its top: a page
+	 *  of them at a time over the rows on screen, and at the top the newest there are. */
+	letThemIn(view: { top: number }): void {
+		const { grid, order, reader, shown } = this.wall;
+		if (grid.joins || !grid.fromStart || grid.offset === 0) return;
+		if (grid.reading || !reader.still || reader.tooMany) return;
+		if (view.top > shown.height * AHEAD_SCREENS) return;
+		// Asked once from one place, so an answer that failed is not asked for in a loop.
+		if (this.tried?.view === view && this.tried.offset === grid.offset) return;
+		this.tried = { view, offset: grid.offset };
+		if (reader.row() === 0) {
+			void this.catchUp();
 			return;
 		}
-		if (imports.busy === 0) return;
-		this.settling = setTimeout(() => {
-			this.settling = undefined;
-			// Asked again: a page can be turned or scrolled in the wait.
-			if (grid.newer > 0 && grid.newerArrived && !grid.loading && this.atTheTop())
-				this.takeTheNewOnes();
-		}, SETTLED_MS);
+		const at = Math.max(0, grid.offset - grid.pageSize);
+		void grid.loadAt(order.fullQuery, { at }, { quiet: true, fetches: true });
 	}
 }
