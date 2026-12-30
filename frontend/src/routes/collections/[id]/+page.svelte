@@ -621,15 +621,18 @@
 		flex-direction: column;
 		block-size: 100%;
 		min-block-size: 0;
-		/* An OUTLINE inside the edge, never a border: a border takes a pixel of room on every
-		   side, and would put the identity band and the tab strip on this tab 1px lower than on
-		   every other tab of the page. */
-		outline: 1px solid transparent;
-		outline-offset: -1px;
-		border-radius: var(--radius-md);
+		position: relative;
 	}
 
-	.drop.dropping {
-		outline-color: var(--sift-accent);
+	/* Drawn on a layer of its own over the wall, whose backdrop and tiles would cover an outline of
+	   the box itself, and taking no room, so nothing on the tab moves. */
+	.drop.dropping::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: var(--z-popover);
+		border: 1px solid var(--sift-accent);
+		border-radius: var(--radius-md);
+		pointer-events: none;
 	}
 </style>

@@ -64,10 +64,18 @@ describe('the band above an entity page heading row', () => {
 	});
 
 	it("keeps a Collection's drop edge out of the layout", () => {
-		// A border takes a pixel on every side; the drop edge is an outline drawn over the box.
+		// A border takes a pixel on every side; the drop edge lies over the wall, taking none.
 		const style = page('collections').split('<style>')[1] ?? '';
 		const drop = (style.match(/\.drop\s*\{[^}]*\}/)?.[0] ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
 		expect(drop).not.toMatch(/\bborder\s*:/);
-		expect(drop).toMatch(/outline:/);
+		expect(drop).toMatch(/position: relative/);
+		const edge = style.match(/\.drop\.dropping::after\s*\{[^}]*\}/)?.[0] ?? '';
+		for (const said of [
+			'position: absolute',
+			'inset: 0',
+			'z-index: var(--z-',
+			'pointer-events: none'
+		])
+			expect(edge).toContain(said);
 	});
 });
