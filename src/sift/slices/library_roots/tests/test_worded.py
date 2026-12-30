@@ -38,6 +38,17 @@ def test_a_file_at_the_top_of_a_library_folder_names_no_folder() -> None:
     assert said.said == (DOER, " asked Sift to include beach-walk.jpg in the next scan")
 
 
+def test_files_that_may_not_be_named_are_still_said_with_who_asked() -> None:
+    """The receipt of a press on files in Hidden lists none of them, and says how many."""
+    several = _worded({"brought_back": 1200, "files": [], "roots": [], "unlisted": 1200})
+    assert several is not None
+    assert several.said == (DOER, " asked Sift to include 1,200 skipped files in the next scan")
+    one = _worded({"brought_back": 1, "files": [], "roots": [], "unlisted": 1})
+    assert one is not None
+    assert one.said == (DOER, " asked Sift to include a skipped file in the next scan")
+    assert several.listed is None and one.listed is None
+
+
 def test_a_record_with_no_path_keeps_its_stored_title() -> None:
     assert _worded({"root_id": "01R"}) is None
 

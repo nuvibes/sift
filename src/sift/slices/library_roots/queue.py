@@ -130,7 +130,12 @@ class SkippedQueue:
             )
         path = held.get("rel_path")
         if not isinstance(path, str) or not path.strip():
-            return None
+            brought = held.get("brought_back")
+            if not isinstance(brought, int) or brought < 1:
+                return None
+            # Every file was in Hidden when the press was recorded, so none is named or listed.
+            what = "a skipped file" if brought == 1 else f"{brought:,} skipped files"
+            return Worded(said=(DOER, f" asked Sift to include {what} in the next scan"))
         name = PurePosixPath(path.replace("\\", "/")).name or path
         folder = _folder_said(recorded, path)
         if folder is None:
