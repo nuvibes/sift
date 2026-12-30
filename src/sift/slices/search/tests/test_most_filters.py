@@ -7,6 +7,7 @@ An empty page without the reason would read as a library that holds no such file
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from types import SimpleNamespace
 from typing import cast
 
@@ -105,7 +106,7 @@ def test_every_read_names_a_search_past_the_most(
 
 
 #: What each page of files is, as the filter it asks its own files with.
-PAGES = {
+PAGES: dict[str, Callable[[World], dict[str, str]]] = {
     "Favorites": lambda world: {"fav": "yes"},
     "Loops": lambda world: {"loops": "any"},
     "a person": lambda world: {"people": world.person},

@@ -29,6 +29,7 @@ ANNOUNCES = frozenset({"announce", "announce_taken"})
 EXCUSED: dict[str, str] = {
     # A helper that hands the audience back; every caller announces it.
     "slices/suggestions/service_base.py:_told": "returns the audience; every caller announces it",
+    "kernel/access/visibility_hiding.py:finish_at_start": "at the start, with nobody connected",
     # One page of a paced press, its audience handed back to the one write that announces it.
     "slices/collections/service.py:_add_rows": "returns the audience; `_add_page` announces it",
     "slices/collections/service.py:_remove_rows": (
