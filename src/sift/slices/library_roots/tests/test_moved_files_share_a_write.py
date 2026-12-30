@@ -394,23 +394,14 @@ async def left_old(
 
 
 class Kept(PagePacer):
-    """Pages of four, each followed by the same pause; what it was told they held."""
+    """Pages of four, each followed by the same pause."""
 
     def __init__(self) -> None:
         super().__init__(4, most=4, least=4)
         self.pause = 0.2
-        self.told: list[float] = []
 
     def held(self, held_ms: float, *, carried: int | None = None) -> None:
-        self.told.append(held_ms)
-
-
-async def test_a_short_page_says_nothing_of_how_long_a_whole_one_holds(
-    left_old: list[MovedFile], content_store: ContentStore
-) -> None:
-    pacer = Kept()
-    assert await content_store.place_unread(left_old, pacer=pacer) == set(names(6))
-    assert len(pacer.told) == 1
+        pass
 
 
 async def test_the_writer_is_left_free_for_the_pause_between_two_pages(

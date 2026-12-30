@@ -403,6 +403,7 @@ class Places(LocalCopies):
                 done = await self._place_page(connection, page, record)
                 if done:
                     announce_arrival()
+            pacer.held((time.monotonic() - began) * 1000, carried=len(page))
             for one, location, kept in done:
                 placed.add(one.rel_path)
                 log.info(
@@ -411,9 +412,6 @@ class Places(LocalCopies):
                     location_id=location.id,
                     kept=kept,
                 )
-            # A page cut short by the end of the files says nothing of a whole one.
-            if len(page) == pacer.size:
-                pacer.held((time.monotonic() - began) * 1000)
             if at < len(moved):
                 await asyncio.sleep(pacer.pause)
         return placed

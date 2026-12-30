@@ -191,14 +191,23 @@ async def test_a_file_placed_elsewhere_meanwhile_is_left_to_be_read(
     assert [row["rel_path"] for row in rows] == ["new/0.mp4"]
 
 
-async def test_a_short_page_says_nothing_of_how_long_a_whole_one_holds(
-    content_store: ContentStore, library_root: LibraryRoot
+@pytest.mark.parametrize(("slow_ms", "after"), [(0, 8), (200, 1)])
+async def test_a_short_page_makes_the_next_smaller_and_never_larger(
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    temp_db: Database,
+    slow_ms: int,
+    after: int,
 ) -> None:
-    pacer = Told(2)
+    async with temp_db.write() as connection:
+        await connection.create_function("slowly", 0, lambda: time.sleep(slow_ms / 1000))
+    pacer = PagePacer(8, most=200, target_ms=100 if slow_ms else 10_000)
     await content_store.place_unread(
-        to_new(await recorded(content_store, library_root, 3)), pacer=pacer
+        to_new(await recorded(content_store, library_root, 2)),
+        pacer=pacer,
+        record=lambda *_: ("SELECT slowly()", ()),
     )
-    assert len(pacer.told) == 1
+    assert pacer.size == after and pacer.pause > 0
 
 
 async def test_every_place_a_file_left_goes_when_it_takes_its_new_one(
