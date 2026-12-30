@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.queue import JobState
 from sift.kernel.jobs.switchboard import NOTHING_HELD, QuietHold
@@ -131,7 +132,9 @@ def faces_can_run(app: Any, patch: pytest.MonkeyPatch) -> None:
     patch.setattr(faces, "device_checking", told)
     patch.setattr(weights, "installed", lambda settings, weight: True)
     patch.setattr(
-        forget_all.Turns, "took", lambda turns, rows, seconds: setattr(turns, "size", _ROWS_A_WRITE)
+        forget_all,
+        "PagePacer",
+        lambda _first, **_more: PagePacer(_ROWS_A_WRITE, most=_ROWS_A_WRITE, least=_ROWS_A_WRITE),
     )
 
     async def nothing_held() -> QuietHold:
