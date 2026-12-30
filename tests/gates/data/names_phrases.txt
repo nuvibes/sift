@@ -576,7 +576,9 @@ United Arab Emirates
 Unlock Hidden
 Unlock Sift
 Unlocking Hidden
+Update Favorites
 Update Sift
+Updated Favorites
 Use Theirs
 User Management
 Usernames Waiting
