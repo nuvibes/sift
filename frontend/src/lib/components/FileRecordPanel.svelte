@@ -189,9 +189,9 @@
 		{/if}
 	{:else}
 		<div class="thread">
-			<!-- Oldest first, newest at the bottom, through the one row every history uses.
-		     A stash-box disagreeing with this file sits at the top of its thread, as on
-		     every entity's History tab, an admin's to settle. -->
+			<!-- Newest first, through the one row every history uses. A stash-box disagreeing
+		     with this file sits at the top of its thread, as on every entity's History tab,
+		     an admin's to settle. -->
 			{#if session.isAdmin}
 				<Disagreements subject="asset" localId={shownId} onwritten={() => void onreload()} />
 			{/if}
@@ -200,8 +200,17 @@
 			{:else if thread.events === null}
 				<Empty scope="block" busy>Reading the history of {name}</Empty>
 			{:else}
+				<HistoryList
+					events={[...thread.events].reverse()}
+					undoing={thread.undoing}
+					onundo={(event) => {
+						if (event.undo) void thread.undo(event.undo, event, onreload);
+					}}
+					own={{ kind: 'asset', id: shownId }}
+					emptyText="Nothing has been recorded about {name} yet."
+				/>
 				{#if thread.mayGoFurther}
-					<!-- A word at the thread's cut end. -->
+					<!-- A word at the thread's cut end, under its oldest line. -->
 					<Button
 						tone="link"
 						busy={thread.widening}
@@ -212,15 +221,6 @@
 							: 'events'}
 					</Button>
 				{/if}
-				<HistoryList
-					events={thread.events}
-					undoing={thread.undoing}
-					onundo={(event) => {
-						if (event.undo) void thread.undo(event.undo, event, onreload);
-					}}
-					own={{ kind: 'asset', id: shownId }}
-					emptyText="Nothing has been recorded about {name} yet."
-				/>
 			{/if}
 		</div>
 	{/if}

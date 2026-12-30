@@ -695,11 +695,8 @@ describe('the file moving under an open pane', () => {
 		expect(pane().textContent).not.toContain('the first file');
 	});
 
-	it('draws what happened OLDEST first, the newest at the bottom', async () => {
-		/*
-		 * History is listed oldest to newest, the order the read answers in, so the pane keeps no
-		 * second, reversed copy.
-		 */
+	it('draws what happened NEWEST first, the oldest at the bottom', async () => {
+		// The read answers oldest first; the pane draws it the other way round.
 		served.history = [
 			{
 				kind: 'added',
@@ -731,7 +728,7 @@ describe('the file moving under an open pane', () => {
 		});
 
 		const said = pane().textContent ?? '';
-		expect(said.indexOf('Added first')).toBeLessThan(said.indexOf('Renamed last'));
+		expect(said.indexOf('Renamed last')).toBeLessThan(said.indexOf('Added first'));
 	});
 });
 
@@ -831,8 +828,8 @@ describe('a write made while the pane is open', () => {
 
 describe('Show earlier, at the cut end of a long history', () => {
 	it('is offered while the server holds more, says how many, and asks for them', async () => {
-		/* The read keeps the NEWEST events and answers them oldest first, so with the newest at the
-		   bottom what a long history is missing is its top, and the word to reach it goes there. */
+		/* The read keeps the NEWEST events, drawn newest first, so what a long history is missing
+		   is its foot, and the word to reach it goes there. */
 		served.history = Array.from({ length: 60 }, (_, at) => line(`Event ${at}`, at));
 		await show();
 		press('History');
@@ -848,10 +845,10 @@ describe('Show earlier, at the cut end of a long history', () => {
 			one.textContent?.includes('Show 10 earlier')
 		);
 		if (!(earlier instanceof HTMLElement)) throw new Error('no Show earlier');
-		// And it sits above the thread, at the end that is cut.
+		// And it sits under the thread, at the end that is cut.
 		expect(
 			earlier.compareDocumentPosition(pane().querySelector('li') as Node) &
-				Node.DOCUMENT_POSITION_FOLLOWING
+				Node.DOCUMENT_POSITION_PRECEDING
 		).toBeTruthy();
 
 		earlier.click();
