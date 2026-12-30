@@ -123,6 +123,7 @@ function page(paused: boolean): JobsPage {
 		step_back_over: [],
 		turbo_mode: false,
 		importing: { files: 0, asset_id: null, name: null },
+		runs: null,
 		failed_task: null,
 		paused
 	} as JobsPage;

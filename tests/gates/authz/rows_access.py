@@ -155,6 +155,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/jobs/clear-failed"): Case(Policy.ADMIN, destructive=True),
     ("POST", "/api/jobs/pause"): Case(Policy.ADMIN, body={}),
     ("POST", "/api/jobs/resume"): Case(Policy.ADMIN, body={}),
+    ("POST", "/api/jobs/resume-all"): Case(Policy.ADMIN),
     ("POST", "/api/jobs/cancel-work"): Case(Policy.ADMIN, destructive=True, body={"type": "scan"}),
     ("POST", "/api/jobs/cancel-all"): Case(Policy.ADMIN, destructive=True),
     ("POST", "/api/jobs/retry-canceled"): Case(Policy.ADMIN, destructive=True),
@@ -172,6 +173,7 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/jobs/rebuild-previews"): Case(Policy.ADMIN),
     # Every task acts on the whole installation, and the reply names its schedule.
     ("GET", "/api/tasks"): Case(Policy.ADMIN),
+    ("POST", "/api/tasks/run-all"): Case(Policy.ADMIN, body={"tasks": ["scan"]}),
     ("POST", "/api/tasks/{task_id}/run"): Case(
         Policy.ADMIN, params={"task_id": "backup"}, body={"at": "quiet"}
     ),

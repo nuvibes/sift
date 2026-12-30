@@ -29,6 +29,7 @@ const PAGE = {
 	step_back_for: null,
 	step_back_over: [],
 	turbo_mode: false,
+	runs: null,
 	paused: false
 } as unknown as JobsPage;
 

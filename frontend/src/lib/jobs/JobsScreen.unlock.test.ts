@@ -61,6 +61,7 @@ const PAGE: JobsPage = {
 	step_back_for: null,
 	step_back_over: [],
 	turbo_mode: false,
+	runs: null,
 	failed_task: null,
 	importing: { files: 0, asset_id: null, name: null },
 	paused: false

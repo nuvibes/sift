@@ -37,6 +37,7 @@ function page(failed: number): JobsPage {
 		...{
 			turbo_mode: false,
 			importing: { files: 0, asset_id: null, name: null },
+			runs: null,
 			failed_task: null,
 			paused: false
 		}

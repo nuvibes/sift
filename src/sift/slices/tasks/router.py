@@ -273,7 +273,7 @@ class RunAll(Wire):
 
 
 class RanTask(Wire):
-    """What Run all came to for one task."""
+    """How one task answered the press that runs them all."""
 
     task: str
     title: str
@@ -285,7 +285,7 @@ class RanTask(Wire):
 
 
 class RanAll(Wire):
-    """What Run all came to, task by task, in the order they were named."""
+    """How each task answered a press that runs them all, in the order they were named."""
 
     tasks: list[RanTask]
     benchmark_first: bool = Field(description="As on `TaskStarted`, for any of them.")

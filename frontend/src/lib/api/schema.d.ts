@@ -22736,7 +22736,7 @@ export interface components {
         };
         /**
          * RanAll
-         * @description What Run all came to, task by task, in the order they were named.
+         * @description How each task answered a press that runs them all, in the order they were named.
          */
         RanAll: {
             /**
@@ -22749,7 +22749,7 @@ export interface components {
         };
         /**
          * RanTask
-         * @description What Run all came to for one task.
+         * @description How one task answered the press that runs them all.
          */
         RanTask: {
             /**

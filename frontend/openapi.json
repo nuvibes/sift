@@ -23096,7 +23096,7 @@
         "type": "object"
       },
       "RanAll": {
-        "description": "What Run all came to, task by task, in the order they were named.",
+        "description": "How each task answered a press that runs them all, in the order they were named.",
         "properties": {
           "benchmark_first": {
             "description": "As on `TaskStarted`, for any of them.",
@@ -23119,7 +23119,7 @@
         "type": "object"
       },
       "RanTask": {
-        "description": "What Run all came to for one task.",
+        "description": "How one task answered the press that runs them all.",
         "properties": {
           "outcome": {
             "description": "`started`: queued. `up_to_date`: it had nothing to do. `paused`: queued, and it starts at Resume. `refused`: it can't run now (`said`).",
