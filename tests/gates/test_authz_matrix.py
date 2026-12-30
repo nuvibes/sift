@@ -78,6 +78,7 @@ from sift.testing.library import (
     seed_username,
     share_folder,
 )
+from sift.testing.no_internet import no_internet
 from sift.testing.settings import set_app_setting
 from sift.wiring.routes import API_PREFIX
 from tests.gates.authz import (
@@ -345,6 +346,7 @@ def own_library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Tes
     drive is told it has none.
     """
     monkeypatch.setattr(recycle, "has_recycle_bin", lambda _place: False)
+    no_internet(monkeypatch)
     with booted(tmp_path, seed_the_library) as client:
         yield client
 

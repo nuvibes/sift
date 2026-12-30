@@ -11,7 +11,6 @@ import re
 import socket
 from collections.abc import Iterator
 from pathlib import Path
-from typing import NoReturn
 
 import pytest
 from fastapi import FastAPI, HTTPException
@@ -28,13 +27,13 @@ from sift.kernel.wiring import part_of_app
 from sift.main import _add_refusal_handler
 from sift.slices.diagnosis import kept
 from sift.slices.diagnosis.tests.scene import Scene, cid
-from sift.slices.download.sources.net import GuardedResolver
 from sift.slices.insights.metrics import METRICS_VERSION
 from sift.slices.performance.runner import SELF_TEST_RUNNER
 from sift.slices.performance.selftest import Measurement, SelfTest, StorageCurve
 from sift.testing.auth import establish_session
 from sift.testing.authz import booted
 from sift.testing.library import write_rows
+from sift.testing.no_internet import no_internet
 from sift.testing.outside import from_outside, open_to_outside
 from sift.testing.settings import set_app_setting
 from tests.gates.authz.seeds import (
@@ -246,15 +245,11 @@ def _acted(db_path: Path, user_id: str) -> dict[str, str]:
     return presses
 
 
-async def _no_internet(_self: GuardedResolver, host: str, *_: object, **__: object) -> NoReturn:
-    raise OSError(f"could not resolve {host!r}")
-
-
 @pytest.fixture
 def signed_in(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """An admin signed in on an app whose public address is set."""
     monkeypatch.setattr(socket, "gethostname", lambda: MACHINE)
-    monkeypatch.setattr(GuardedResolver, "resolve", _no_internet)
+    no_internet(monkeypatch)
     with booted(tmp_path, _holding_paths) as client:
         db_path = client.app.state.database.path  # type: ignore[attr-defined]
         user_id, token, csrf = establish_session(

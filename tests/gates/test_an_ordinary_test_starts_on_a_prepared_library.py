@@ -123,6 +123,8 @@ PER_START: dict[str, set[str]] = {
     # A task's random id, and the times it was queued at and is due.
     "jobs": {"id", "root_id", "created_at", "updated_at", "run_after"},
     "job_family_tallies": {"root_id"},
+    # When the start looked for numbers an earlier benchmark had stored.
+    "benchmark_numbers_settled": {"settled_at"},
 }
 
 
