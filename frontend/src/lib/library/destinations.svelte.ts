@@ -13,6 +13,7 @@ import {
 } from '$lib/library/changes.svelte';
 import type { components } from '$lib/api/schema';
 import { disambiguate, recentFirst } from '$lib/library/folder-names';
+import { writableFolders } from '$lib/library/writable-folders';
 import { recentFolders, RECENT_FOLDERS_KEPT } from '$lib/shell/interface-state.svelte';
 
 type Folder = Pick<components['schemas']['FolderView'], 'id' | 'name' | 'rel_path'>;
@@ -136,11 +137,8 @@ export class Destinations {
 		if (this.#loaded) return;
 		this.#loaded = true;
 		try {
-			const body = await api.get<components['schemas']['FoldersView']>('/library/folders', {
-				query: { writable: true }
-			});
 			// Only folders Sift may write in: any other would be a row that fails at the save.
-			this.folders = (body?.folders ?? []).filter((folder) => folder.writable !== false);
+			await writableFolders((folders) => (this.folders = folders));
 			this.#read = 'read';
 		} catch {
 			// Not worth a toast: the default download folder still works without the chooser.

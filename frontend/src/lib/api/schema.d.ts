@@ -5632,7 +5632,7 @@ export interface paths {
          * @description The folder tree, flat, and only what this viewer may see; a hidden folder is absent, not a
          *     403.
          *     `parent` and `root` narrow one read together. `writable` asks the disk, for a chooser of
-         *     where files land.
+         *     where files land; without `wait` no share is asked, and its folders say null.
          */
         get: operations["list_folders_api_library_folders_get"];
         put?: never;
@@ -20313,7 +20313,8 @@ export interface components {
         };
         /**
          * MoveRuleView
-         * @description One folder's rule, both folders as the computer running Sift names them.
+         * @description One folder's rule, both folders as the computer running Sift names them, or '' for one that
+         *     has left the library.
          */
         MoveRuleView: {
             /**
@@ -37157,6 +37158,7 @@ export interface operations {
                 root?: string | null;
                 parent?: string | null;
                 writable?: boolean;
+                wait?: boolean;
             };
             header?: never;
             path?: never;

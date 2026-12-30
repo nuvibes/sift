@@ -177,6 +177,12 @@
 		min-width: 0;
 	}
 
+	/* Each can hold a path or a file's name: one with no break still wraps inside its cell. */
+	.named,
+	.foot {
+		overflow-wrap: anywhere;
+	}
+
 	/* The name carries weight as well as size and ink; global too, for a caller's own `name`. */
 	.name,
 	.named :global(.name) {
@@ -185,8 +191,6 @@
 		font-weight: 600;
 		color: var(--sift-ink);
 		line-height: 1.3;
-		/* A name can hold a file's: one with no break still wraps inside its cell. */
-		overflow-wrap: anywhere;
 	}
 
 	.help {

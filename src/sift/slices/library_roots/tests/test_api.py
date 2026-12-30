@@ -1158,6 +1158,33 @@ def test_a_folder_on_another_machine_is_still_asked_behind_the_guard(
     assert listed["presence"] == "silent"
 
 
+def test_folders_can_be_listed_before_their_shares_say_whether_sift_may_write(
+    client: TestClient, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A chooser of where files go lists them first: a share's folders say null, none is asked."""
+    sign_in(client, "admin")
+    near = tmp_path / "near"
+    near.mkdir()
+    here, share = add_root(client, near), add_root(client, library)
+    db_path = client.app.state.database.path  # type: ignore[attr-defined]
+    write_rows(db_path, [("UPDATE library_roots SET kind = 'nas' WHERE id = ?", (share["id"],))])
+    asked: list[Path] = []
+
+    def may_write(path: Path) -> bool:
+        asked.append(path)
+        return True
+
+    monkeypatch.setattr(sys.modules["sift.slices.library_roots.router"], "is_writable", may_write)
+
+    def said(**more: str) -> dict[str, object]:
+        listed = client.get("/api/library/folders", params={"writable": "true", **more}).json()
+        return {one["root_id"]: one["writable"] for one in listed["folders"]}
+
+    assert said(wait="false") == {here["id"]: True, share["id"]: None}
+    assert asked == [near]
+    assert said() == {here["id"]: True, share["id"]: True}
+
+
 def test_the_list_can_be_read_without_asking_a_share(
     client: TestClient, library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

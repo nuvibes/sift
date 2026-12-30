@@ -177,7 +177,8 @@ class MoveRuleRequest(Wire):
 
 
 class MoveRuleView(Wire):
-    """One folder's rule, both folders as the computer running Sift names them."""
+    """One folder's rule, both folders as the computer running Sift names them, or '' for one that
+    has left the library."""
 
     id: str
     folder_id: str

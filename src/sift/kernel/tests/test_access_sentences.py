@@ -623,6 +623,33 @@ def test_a_folder_a_scan_finds_elsewhere_is_said_as_found_not_moved_by_sift() ->
     assert by_hand.what == "You moved the folder clips/winter"
 
 
+def test_a_folder_a_person_renamed_is_said_as_renamed_by_its_own_old_name() -> None:
+    """Never by the folders above it, which the reader may not be shown."""
+    folder = say.thing("folder", "f1", "clips/winter")
+    payload = {"before": "clips/summer"}
+    subjects = (("folder", folder),)
+    line = say.feed_line("renamed", by="You", subjects=subjects, payload=payload)
+    assert line.what == "You renamed the folder clips/winter from summer"
+    on_page = say.event_said(
+        "renamed",
+        by="You",
+        here=say.VANTAGE_ENTITY,
+        own=folder,
+        about_kind="folder",
+        payload=payload,
+    )
+    assert on_page.what == line.what
+    many = say.feed_folded(
+        "renamed",
+        by="You",
+        acts=2,
+        subjects=subjects,
+        subject_counts={"folder": 2},
+        payload=payload,
+    )
+    assert many.what == "You renamed 2 folders"
+
+
 # --- what a stash-box filled in, named, value by value -----------------------------------------
 
 

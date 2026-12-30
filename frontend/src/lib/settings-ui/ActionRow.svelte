@@ -165,6 +165,8 @@
 	}
 
 	.named {
+		/* A folder's name with no break in it wraps, as in a setting row. */
+		overflow-wrap: anywhere;
 		position: relative;
 		min-width: 0;
 	}

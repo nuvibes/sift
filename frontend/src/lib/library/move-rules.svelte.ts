@@ -40,6 +40,10 @@ export const MOVE_COPY = {
 	checkedMore:
 		"When this check is off, Sift checks only each copy's size and its first and last 4 MB. Damage in the middle of a large file isn't caught.",
 	unchecked: 'copies not checked',
+	gone: 'A folder no longer in your library',
+	goneFrom: "Nothing moves, because the folder to move files from isn't in your library.",
+	goneTo: "Nothing moves, because the folder to move files to isn't in your library.",
+	goneBoth: 'Nothing moves, because neither folder is in your library.',
 	toward: (target: string) => `To ${target}`,
 	asTheyFinish: 'as files finish',
 	onlyPressed: 'only when you ask',
@@ -51,8 +55,17 @@ export const MOVE_COPY = {
 	failed: "Sift couldn't read your rules for moving files."
 };
 
-/** The line under a rule's name: where its files go and when. */
+/** Whether a folder of the rule has left the library. One added again is another folder to a rule,
+ * so the rule never moves a file again. */
+export function ruleGone(rule: MoveRule): boolean {
+	return !rule.path || !rule.target_path;
+}
+
+/** The line under a rule's name: where its files go and when, or why they go nowhere. */
 export function ruleHelp(rule: MoveRule): string {
+	if (!rule.path && !rule.target_path) return MOVE_COPY.goneBoth;
+	if (!rule.path) return `${MOVE_COPY.toward(rule.target_path)}. ${MOVE_COPY.goneFrom}`;
+	if (!rule.target_path) return MOVE_COPY.goneTo;
 	const when = rule.timing === 'finished' ? MOVE_COPY.asTheyFinish : MOVE_COPY.onlyPressed;
 	const checked = rule.checked === false ? `, ${MOVE_COPY.unchecked}` : '';
 	return `${MOVE_COPY.toward(rule.target_path)}, ${when}${checked}.`;

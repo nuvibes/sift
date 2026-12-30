@@ -82,6 +82,7 @@ from sift.kernel.access.sentences_things import (
 from sift.kernel.access.sentences_who import pressed_act, today_words
 from sift.kernel.text import non_empty_str
 from sift.kernel.vocabulary import FINGERPRINTS_EMPTY, Subject
+from sift.kernel.where import folder_name
 
 
 def event_said(
@@ -287,6 +288,13 @@ def _object_slot(kind: str | None, one: Piece | None) -> dict[str, Line]:
     return slot("object", lambda with_kind: with_its_kind(kind, one) if with_kind else said(one))
 
 
+def _name_before(kind: str | None, payload: Mapping[str, object]) -> str | None:
+    """The name a renamed thing had. A folder's is recorded as its whole path, whose folders above
+    are not the reader's to know from here, so it is said by its own name."""
+    was = non_empty_str(payload.get("before"))
+    return folder_name(was) if was and kind == "folder" else was
+
+
 def _said_from_template(
     *,
     verb: str,
@@ -327,7 +335,7 @@ def _said_from_template(
         has_object = obj is not None
     first = subjects[0].kind if subjects else about_kind
     template = _template(verb, object_kind, first, has_object, payload, by=by)
-    was = non_empty_str(payload.get("before"))
+    was = _name_before(first, payload)
     # A group's rename carries the name it had as its object, and is worded with the group's lines.
     if verb == "renamed" and GUEST_GROUP not in (object_kind, first):
         template = FEED["renamed"].line if was else FEED["renamed"].alone or template
@@ -683,7 +691,7 @@ def _feed_template_line(
     template = _template(
         verb, object_kind, kept[0][0] if kept else None, object_piece is not None, payload, by=by
     )
-    was = non_empty_str(payload.get("before"))
+    was = _name_before(kept[0][0] if kept else None, payload)
     if verb == "renamed" and GUEST_GROUP not in (object_kind, kept[0][0] if kept else None):
         template = FEED["renamed"].line if was else FEED["renamed"].alone or template
     line = _fill(

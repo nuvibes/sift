@@ -83,7 +83,7 @@
 	consequence={`This moves ${things} to another folder on your disk and keeps ${count === 1 ? 'its' : 'their'} tags, People and ratings. To undo the move, open the file and press Undo move.`}
 	confirmLabel="Move"
 	destructive={false}
-	confirmDisabled={chosen === ''}
+	confirmDisabled={!options.some((one) => one.value === chosen)}
 	onconfirm={() => onconfirm(chosen, copy)}
 >
 	{#snippet extra()}

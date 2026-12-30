@@ -80,7 +80,7 @@ it('lists only the folders Sift may write in, as the server answers when asked',
 	const chooser = new Destinations();
 	await chooser.load();
 
-	expect(get).toHaveBeenCalledWith('/library/folders', { query: { writable: true } });
+	expect(get).toHaveBeenCalledWith('/library/folders', { query: { writable: true, wait: false } });
 	expect(chooser.folders.map((one) => one.id)).toEqual(['f2']);
 });
 

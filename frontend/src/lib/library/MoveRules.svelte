@@ -11,7 +11,7 @@
 	import SettingGroup from '$lib/settings-ui/SettingGroup.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { MOVE_COPY, MoveRules, ruleHelp, type Timing } from './move-rules.svelte';
+	import { MOVE_COPY, MoveRules, ruleGone, ruleHelp, type Timing } from './move-rules.svelte';
 	import { GREYED } from '$lib/tips/greyed';
 
 	const rules = new MoveRules();
@@ -97,19 +97,21 @@
 		<Problem message={rules.failed} />
 	{/if}
 	{#each rules.rules as rule (rule.id)}
-		<LabelledRow label={rule.path} help={ruleHelp(rule)} wide>
+		<LabelledRow label={rule.path || MOVE_COPY.gone} help={ruleHelp(rule)} wide>
 			{#snippet foot()}
-				{#if rule.said}
+				{#if rule.said && !ruleGone(rule)}
 					<p class="said" class:waiting={rule.waiting}>{rule.said}</p>
 				{/if}
 			{/snippet}
 			<div class="presses">
-				<Button
-					icon="drive_file_move"
-					onclick={() => void said(rules.moveNow(rule.id), MOVE_COPY.queued)}
-				>
-					{MOVE_COPY.moveNow}
-				</Button>
+				{#if !ruleGone(rule)}
+					<Button
+						icon="drive_file_move"
+						onclick={() => void said(rules.moveNow(rule.id), MOVE_COPY.queued)}
+					>
+						{MOVE_COPY.moveNow}
+					</Button>
+				{/if}
 				<Button tone="quiet" icon="delete" onclick={() => void said(rules.remove(rule.id))}>
 					{MOVE_COPY.remove}
 				</Button>
@@ -118,7 +120,7 @@
 	{/each}
 	<LabelledRow label={MOVE_COPY.add} help={MOVE_COPY.addHelp} wide>
 		<div class="presses">
-			{#if rules.rules.length > 1}
+			{#if rules.rules.filter((rule) => !ruleGone(rule)).length > 1}
 				<Button onclick={() => void said(rules.moveNow(), MOVE_COPY.queued)}>
 					{MOVE_COPY.moveAll}
 				</Button>

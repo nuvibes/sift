@@ -39,8 +39,29 @@ it('leaves out a folder the server says Sift may not write in', async () => {
 	movable.forget();
 	await movable.ensure();
 
-	expect(get).toHaveBeenCalledWith('/library/folders', { query: { writable: true } });
+	expect(get).toHaveBeenCalledWith('/library/folders', { query: { writable: true, wait: false } });
+	expect(get).toHaveBeenCalledTimes(2);
 	expect(movable.folders).toEqual([{ id: 'a', name: 'Clips', path: 'Media/Clips' }]);
+});
+
+it('lists the folders before their shares have answered, then leaves out what may not be written in', async () => {
+	const folder = (id: string, writable: boolean | null) => ({
+		...{ id, root_id: 'r1', parent_id: null, name: id, rel_path: id, writable }
+	});
+	let shares: (value: unknown) => void = () => {};
+	get.mockImplementation((path: string, asked?: { query?: { wait?: boolean } }) => {
+		if (path === '/library/roots') return Promise.resolve({ roots: [{ id: 'r1', name: 'Nas' }] });
+		if (asked?.query?.wait === false)
+			return Promise.resolve({ folders: [folder('near', true), folder('share', null)] });
+		return new Promise((resolve) => (shares = resolve));
+	});
+	movable.forget();
+	await movable.ensure();
+	expect(movable.folders.map((one) => one.id)).toEqual(['near', 'share']);
+
+	shares({ folders: [folder('near', true), folder('share', false)] });
+	await movable.heard;
+	expect(movable.folders.map((one) => one.id)).toEqual(['near']);
 });
 
 it('says a failed read, and takes a refusal as a list read with nothing in it', async () => {

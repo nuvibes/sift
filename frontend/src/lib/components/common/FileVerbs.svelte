@@ -533,17 +533,22 @@
 			toasts.show(FOLDERS_UNREAD, { tone: 'error' });
 			return;
 		}
-		if (!movable.possible) {
-			// Said, since the reason is a setting somebody can change.
-			toasts.show(
-				"Sift can't move files because all your library folders are read-only. Give Sift write access to one of those folders first.",
-				{
-					tone: 'error'
-				}
-			);
-			return;
-		}
+		if (!movable.possible) return nowhereToMove();
 		moveOpen = true;
+		// Every share has answered, and none of the folders offered may be written in.
+		await movable.heard;
+		if (moveOpen && !movable.possible) {
+			moveOpen = false;
+			nowhereToMove();
+		}
+	}
+
+	/** Said, since the reason is a setting somebody can change. */
+	function nowhereToMove(): void {
+		toasts.show(
+			"Sift can't move files because all your library folders are read-only. Give Sift write access to one of those folders first.",
+			{ tone: 'error' }
+		);
 	}
 
 	function askToCompress(ids: string[]) {

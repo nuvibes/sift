@@ -1192,3 +1192,20 @@ async def test_a_folder_moved_says_where_it_was(
     (event,) = await events_of_entity(temp_db, actors.admin, "folder", folder.id)
     assert (event.verb, event.actor_kind, event.actor_id) == ("moved", "sift", "folder")
     assert '"before": "clips/summer"' in event.payload
+
+
+async def test_a_folder_a_person_renames_is_recorded_as_renamed_and_one_moved_as_moved(
+    library_store: LibraryStore, temp_db: Database, library: Path, actors: Actors
+) -> None:
+    root = await library_store.create_root(name="Videos", abs_path=library)
+    await library_store.upsert_folder(root.id, "clips")
+    folder = await library_store.upsert_folder(root.id, "clips/summer")
+    by = Actor.user(actors.admin.id)
+
+    renamed = await library_store.move_folder(folder, "clips/winter", actor=by)
+    assert renamed is not None
+    # To another folder, under a new name too: that is a move.
+    assert await library_store.move_folder(renamed, "spring", actor=by) is not None
+
+    events = await events_of_entity(temp_db, actors.admin, "folder", folder.id)
+    assert sorted(one.verb for one in events) == ["moved", "renamed"]

@@ -18081,7 +18081,7 @@
         "type": "object"
       },
       "MoveRuleView": {
-        "description": "One folder's rule, both folders as the computer running Sift names them.",
+        "description": "One folder's rule, both folders as the computer running Sift names them, or '' for one that\nhas left the library.",
         "properties": {
           "checked": {
             "default": true,
@@ -51211,7 +51211,7 @@
     },
     "/api/library/folders": {
       "get": {
-        "description": "The folder tree, flat, and only what this viewer may see; a hidden folder is absent, not a\n403.\n`parent` and `root` narrow one read together. `writable` asks the disk, for a chooser of\nwhere files land.",
+        "description": "The folder tree, flat, and only what this viewer may see; a hidden folder is absent, not a\n403.\n`parent` and `root` narrow one read together. `writable` asks the disk, for a chooser of\nwhere files land; without `wait` no share is asked, and its folders say null.",
         "operationId": "list_folders_api_library_folders_get",
         "parameters": [
           {
@@ -51253,6 +51253,16 @@
             "schema": {
               "default": false,
               "title": "Writable",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "wait",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Wait",
               "type": "boolean"
             }
           }

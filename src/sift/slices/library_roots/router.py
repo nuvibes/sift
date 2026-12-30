@@ -173,11 +173,16 @@ def _folder_view(
     )
 
 
-async def _writable_roots(library: LibraryStore, root_ids: set[str]) -> dict[str, bool]:
-    """Whether Sift may write in each of these libraries, asked of the disk now and never stored."""
+async def _writable_roots(
+    library: LibraryStore, root_ids: set[str], *, wait: bool
+) -> dict[str, bool | None]:
+    """Whether Sift may write in each of these libraries, asked of the disk now and never stored;
+    None for a share where nobody `wait`s for it."""
     roots = [root for root in await library.roots() if root.id in root_ids]
 
-    async def asked(root: Root) -> bool:
+    async def asked(root: Root) -> bool | None:
+        if root.kind == RootKind.NAS and not wait:
+            return None
         try:
             return await asyncio.wait_for(
                 asyncio.to_thread(is_writable, Path(root.abs_path)), _REACHABLE_TIMEOUT
@@ -693,16 +698,19 @@ async def list_folders(
     root: str | None = None,
     parent: str | None = None,
     writable: bool = False,
+    wait: Annotated[bool, Query()] = True,
 ) -> FoldersView:
     """The folder tree, flat, and only what this viewer may see; a hidden folder is absent, not a
     403.
     `parent` and `root` narrow one read together. `writable` asks the disk, for a chooser of
-    where files land."""
+    where files land; without `wait` no share is asked, and its folders say null."""
     folders = await access.visible_folders(viewer, root_id=root, parent_id=parent)
     marks = await access.visible_marks(viewer, ObjectType.FOLDER, [folder.id for folder in folders])
     refused = await marked_folders(database) if viewer.is_admin else {}
     may_write = (
-        await _writable_roots(library, {folder.root_id for folder in folders}) if writable else {}
+        await _writable_roots(library, {folder.root_id for folder in folders}, wait=wait)
+        if writable
+        else {}
     )
     return FoldersView(
         folders=[

@@ -37,7 +37,7 @@ from sift.kernel.db import (
 )
 from sift.kernel.forgetting import forget_gone_folders
 from sift.kernel.ids import is_id, new_id
-from sift.kernel.ledger import Actor, record_event
+from sift.kernel.ledger import ACTOR_USER, Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.paths import Making, Writability, is_writable, mount_is_readonly, writability
 from sift.kernel.text import clean_stored_text
@@ -846,11 +846,14 @@ class LibraryStore:
             await connection.execute(_MOVE_PHOTO_SETS, moved)
             # A folder's name is drawn by whoever is shown files under it.
             announce_arrival(await who_may_see_this_thing(connection, "folder", folder.id))
+            # A new name in the same folder is a rename, but for what a scan found: its line says
+            # moved or renamed.
+            renamed_here = actor.kind == ACTOR_USER and above == old.rpartition("/")[0]
             # The only record of where the folder was; the old path rides in the payload.
             await record_event(
                 connection,
                 actor=actor,
-                verb="moved",
+                verb="renamed" if renamed_here else "moved",
                 subject=Subject(kind="folder", id=folder.id, name=new_rel_path),
                 payload=json.dumps({"before": old}),
             )

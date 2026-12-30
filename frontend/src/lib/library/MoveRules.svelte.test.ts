@@ -78,6 +78,29 @@ it("opens the sheet on what the step asks, in the shared help's ink, the caveats
 	expect(more!.textContent).toContain(MOVE_COPY.kept);
 });
 
+it.each([
+	[{ path: '' }, 'A folder no longer in your library', MOVE_COPY.goneFrom],
+	[{ target_path: '' }, RULE.path, MOVE_COPY.goneTo],
+	[{ path: '', target_path: '' }, 'A folder no longer in your library', MOVE_COPY.goneBoth]
+])(
+	'says a rule whose folder left the library moves nothing, and offers to remove it: %o',
+	async (gone, name, why) => {
+		vi.spyOn(api, 'get').mockResolvedValue({ rules: [{ ...RULE, ...gone }] });
+		mounted = mount(MoveRules, { target: document.body });
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.body.textContent).toContain(why);
+		});
+		const said = document.body.textContent ?? '';
+		expect(said).toContain(name);
+		expect(said).not.toContain('To ,');
+		expect(said).not.toContain(RULE.said);
+		expect(said).not.toContain('Move now');
+		press('Remove');
+		await vi.waitFor(() => expect(del).toHaveBeenCalledWith('/organize/rules/r1'));
+	}
+);
+
 it('moves one rule now, and takes a rule away', async () => {
 	await drawn();
 	press('Move now');

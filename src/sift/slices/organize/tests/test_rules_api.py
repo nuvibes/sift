@@ -94,6 +94,26 @@ def test_a_guest_is_refused_every_rule_route_and_learns_no_path(
         assert str(other.name) not in one.text and str(library.name) not in one.text
 
 
+def test_a_rule_whose_folders_left_the_library_names_neither(
+    client: TestClient, library: Path, tmp_path: Path
+) -> None:
+    """An empty path is the one way a rule says its folder is gone: a folder kept is never ''."""
+    other = _two_libraries(client, library, tmp_path)
+    sign_in(client, "admin")
+    paths = {"folder_path": str(library), "target_path": str(other)}
+    assert client.put("/api/organize/rules", json=paths).status_code == 200
+
+    def held() -> tuple[bool, bool]:
+        (rule,) = client.get("/api/organize/rules").json()["rules"]
+        return bool(rule["path"]), bool(rule["target_path"])
+
+    assert held() == (True, True)
+    assert client.delete(f"/api/library/roots/{OTHER_ROOT}").status_code < 300
+    assert held() == (True, False)
+    assert client.delete(f"/api/library/roots/{ROOT_ID}").status_code < 300
+    assert held() == (False, False)
+
+
 def test_an_admin_sets_a_rule_sees_both_paths_presses_it_and_takes_it_away(
     client: TestClient, library: Path, tmp_path: Path
 ) -> None:
