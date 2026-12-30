@@ -106,6 +106,8 @@ class Organized:
     filename: str
     folder_id: str | None
     move_id: str
+    #: Its line on App History; empty where it has none.
+    act_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -808,9 +810,9 @@ class Organizer:
         if moved is None:  # pragma: no cover - the row was read moments ago in the same request
             raise OrganizeRefused("That file is no longer in your library.")
 
-        move_id = ""
+        move_id = act_id = ""
         if record:
-            move_id = await self._record(
+            move_id, act_id = await self._record(
                 location, moved, kind=kind, mover=mover, reason=reason, batched=batched
             )
 
@@ -827,6 +829,7 @@ class Organizer:
             filename=moved.filename,
             folder_id=moved.folder_id,
             move_id=move_id,
+            act_id=act_id,
         )
 
     async def _across_disks(
@@ -870,10 +873,10 @@ class Organizer:
         mover: str | None,
         reason: str | None = None,
         batched: bool = False,
-    ) -> str:
+    ) -> tuple[str, str]:
         """Write the history line for a move, which can take it back; `mover` None is Sift's own
-        move, which App History leaves out."""
-        move_id = new_id()
+        move, which App History leaves out. The move's id, and its App History line's or none."""
+        move_id, act_id = new_id(), ""
         async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
             await connection.execute(
                 *move_row(
@@ -888,8 +891,8 @@ class Organizer:
                 )
             )
             if mover is not None and not batched:
-                await record_act(connection, move_id, before, after, kind=kind, by=mover)
-        return move_id
+                act_id = await record_act(connection, move_id, before, after, kind=kind, by=mover)
+        return move_id, act_id
 
     async def _unreachable(self, actor: Viewer, asset_id: str) -> OrganizeRefused:
         """Why this file could not be reached, asked only on refusal; the asker's own vault is told so."""

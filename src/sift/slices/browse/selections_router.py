@@ -10,15 +10,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.history_feed import press_of
 from sift.kernel.access.job_lines import lines_for
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.db import Database
 from sift.kernel.http import IN_WORDS
-from sift.kernel.jobs import TERMINAL_STATES
+from sift.kernel.jobs import TERMINAL_STATES, Job
 from sift.kernel.seams import FilterEngine
-from sift.kernel.selections import SELECTIONS, Kept, Selections
+from sift.kernel.selections import SELECTIONS, UNDO, Kept, Selections
 from sift.kernel.selections.store import LIST_FILES, Lister, title_of
-from sift.kernel.wire import MayQuoteAPath, Wire
+from sift.kernel.wire import MayQuoteAPath, UndoPoint, Wire
 from sift.kernel.wiring import FILTER_ENGINE, part_of
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.browse.service import SERVICE, BrowseService
@@ -41,6 +42,8 @@ class SelectionTask(Wire):
     progress: float
     #: How far it is while it runs, and what it did once it has ended.
     note: MayQuoteAPath | None = None
+    #: How what it did is taken back, once it has ended: History's own Undo of it, where it has one.
+    undo: UndoPoint | None = None
 
 
 class SelectionView(Wire):
@@ -77,6 +80,18 @@ def _filters(request: Request) -> FilterEngine:
     return part_of(request, FILTER_ENGINE)
 
 
+async def _undo_of(job: Job, database: Database, viewer: Viewer) -> UndoPoint | None:
+    """History's own Undo of what a task did, or None. A move's is its line's, offered only where
+    that line is this task's files and no others: a line folds what one person moved to one folder
+    within a minute, and parts where a file took longer."""
+    kept = job.payload.get(UNDO)
+    if job.state not in TERMINAL_STATES or not isinstance(kept, dict):
+        return None
+    if kept["kind"] == "press" and kept["of"] != len(await press_of(database, viewer, kept["id"])):
+        return None
+    return UndoPoint(kind=kept["kind"], id=kept["id"])
+
+
 async def _view(
     kept: Kept, selections: Selections, access: Repository, database: Database, viewer: Viewer
 ) -> SelectionView:
@@ -94,6 +109,7 @@ async def _view(
             state=str(job.state),
             progress=job.progress,
             note=note or None,
+            undo=await _undo_of(job, database, viewer),
         )
     state: Literal["listing", "ready", "failed"] = "ready" if kept.listed else "listing"
     if await selections.couldnt_list(kept):

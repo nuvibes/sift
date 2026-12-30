@@ -12,7 +12,9 @@ import pytest
 from pydantic import ValidationError
 
 from sift.kernel.access import AssetFilter, Repository, Role, Viewer, Where
-from sift.kernel.access.job_lines import lines_for
+from sift.kernel.access.job_lines import Kept as ThingKept
+from sift.kernel.access.job_lines import kept as kept_lines
+from sift.kernel.access.job_lines import lines_for, plain
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -375,7 +377,15 @@ async def test_a_second_action_is_refused_with_the_name_of_the_first(
     assert refused.value.status_code == 409
     assert '"Working on selected files"' in refused.value.detail
 
+    # Once its row names something, the refusal does too, as the message over it says it.
     context = await _claimed(job_queue)
+    await temp_db.execute("UPDATE tags SET name = 'dunes' WHERE id = ?", (world.tag,))
+    said = ["Add ", ThingKept("tag", world.tag, "a tag"), " to 2 files"]
+    await context.keep({"title": plain(said), **kept_lines(title=said)})
+    with pytest.raises(SelectionRefused) as named:
+        await actions.start(actors.admin, asked, "mark", {})
+    assert '"Add the tag dunes to 2 files"' in named.value.detail
+
     await actions.run(context)
     await job_queue.complete(first, "worker")
     assert await actions.start(actors.admin, asked, "mark", {}) != first

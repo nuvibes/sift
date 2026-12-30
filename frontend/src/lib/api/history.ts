@@ -135,7 +135,7 @@ export type UndoDoor = NonNullable<HistoryEvent['undo']>;
 /** The line an Undo was pressed on: what a toast says went back. */
 export type UndoneLine = Parameters<typeof undoneOf>[0];
 
-/** What a run's Undo says where some of its matches could not go back. */
+/** What an Undo of several acts says where some of them could not go back. */
 function undoneOfRun(undone: number, of: number): string | null {
 	if (undone === of) return null;
 	return `${undone.toLocaleString()} of ${of.toLocaleString()} undone. ${(of - undone).toLocaleString()} couldn't be undone`;
@@ -166,6 +166,14 @@ async function leftBy(door: UndoDoor): Promise<ToastWords | null> {
 			{}
 		);
 		return done?.said ?? null;
+	}
+	/* Every act of one press, as Undo all on its App History line. */
+	if (door.kind === 'press') {
+		const done = await api.post<components['schemas']['UndoneFoldView']>(
+			`/ledger/${id}/undo-all`,
+			{}
+		);
+		return undoneOfRun(done.undone, done.of);
 	}
 	/* One run's matches of a person, each put back through its own undo. */
 	if (door.kind === 'recognized_run') {

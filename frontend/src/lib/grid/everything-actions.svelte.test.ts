@@ -160,6 +160,37 @@ describe('its task', () => {
 		expect(api.del).toHaveBeenCalledTimes(1);
 	});
 
+	it.each([
+		['photo_set_change', '/photo-sets/changes/act/undo', null, 'Undone: Added 4,999 files'],
+		[
+			'press',
+			'/ledger/act/undo-all',
+			{ undone: 4990, of: 4999 },
+			"4,990 of 4,999 undone. 9 couldn't be undone"
+		]
+	])('offers the Undo that History has of it (%s)', async (kind, to, answer, words) => {
+		await acts.move(all(), 'd-reeds');
+		server.task = task({
+			state: 'done',
+			note: 'Added 4,999 files.',
+			undo: { kind, id: 'act' }
+		});
+		await passes();
+		vi.mocked(api.post).mockResolvedValueOnce(answer);
+		expect(said()?.action?.label).toBe('Undo');
+		said()!.action!.run();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(api.post).toHaveBeenLastCalledWith(to, {});
+		expect(said()?.message).toBe(words);
+	});
+
+	it('offers no Undo of what History takes back nowhere', async () => {
+		await acts.rate(all(), 4);
+		server.task = task({ state: 'done', note: 'Saved the ratings of 4,999 files.' });
+		await passes();
+		expect(said()?.action).toBeUndefined();
+	});
+
 	it('is said to go on where a newer selection of the wall took the place of its own', async () => {
 		await acts.rate(all(), 4);
 		server.lost = true;

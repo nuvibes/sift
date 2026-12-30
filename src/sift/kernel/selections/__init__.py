@@ -16,6 +16,7 @@ from sift.kernel.selections.asked import FilesAsked, SelectionAsked
 from sift.kernel.selections.listing import every_file
 from sift.kernel.selections.store import (
     SELECTIONS,
+    UNDO,
     Kept,
     SelectionRefused,
     Selections,
@@ -35,6 +36,7 @@ def actions_of(request: Request) -> Actions:
 __all__ = [
     "ACTIONS",
     "SELECTIONS",
+    "UNDO",
     "Action",
     "Actions",
     "FilesAsked",

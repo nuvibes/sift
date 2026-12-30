@@ -4,8 +4,8 @@ page. They go in at the end, newest first."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Final
+from collections.abc import Mapping, Sequence
+from typing import Any, Final
 
 from sift.kernel.access import Repository
 from sift.kernel.access.job_lines import Kept
@@ -38,6 +38,10 @@ def register_actions(actions: Actions, *, service: PhotoSetService, access: Repo
     def thing(photo_set_id: str) -> Kept:
         return Kept("photo_set", photo_set_id, "a Photo Set")
 
+    def taken_back(carried: Mapping[str, Any]) -> tuple[str, str] | None:
+        # One act however many pages, as the press is of one Photo Set.
+        return next(("photo_set_change", act) for act in carried["acts"].values())
+
     actions.register(
         Action(
             name=PHOTO_SET_ITEMS,
@@ -45,5 +49,6 @@ def register_actions(actions: Actions, *, service: PhotoSetService, access: Repo
             title=lambda asked: words_of_one_thing(thing(asked["photo_set_id"]), asked, done=False),
             done=lambda asked: words_of_one_thing(thing(asked["photo_set_id"]), asked, done=True),
             carry_out=items,
+            undo=taken_back,
         )
     )

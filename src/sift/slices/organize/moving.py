@@ -31,6 +31,8 @@ from typing import Any, Protocol
 
 from sift.kernel import lanes
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.job_lines import held_among
+from sift.kernel.access.sentences_pieces import files as files_said
 from sift.kernel.content import ContentStore, LibraryStore, Location, Root
 from sift.kernel.content.tree import TreeReads
 from sift.kernel.db import Database
@@ -50,7 +52,14 @@ from sift.kernel.library_write import Room
 from sift.kernel.log import get_logger
 from sift.kernel.long_paths import system_path
 from sift.kernel.paths import same_filesystem
-from sift.kernel.selections import Kept, SelectionAsked, SelectionRefused, Selections, WithTask
+from sift.kernel.selections import (
+    UNDO,
+    Kept,
+    SelectionAsked,
+    SelectionRefused,
+    Selections,
+    WithTask,
+)
 from sift.kernel.sizes import size_said
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.vocabulary import MOVE_QUEUE
@@ -185,6 +194,7 @@ class Mover:
         self._library = library
         self._queue = queue
         self._access = access
+        self._db = database
         self._tree = TreeReads(database)
         self.finished: Finished = finished or NothingOwed()
         self._touched = touched
@@ -546,6 +556,9 @@ class Mover:
         root = await self._library.get_root(folder.root_id)
         tally = _Tally(context, total=sum(sizes.values()))
         await context.set_units(len(asset_ids))
+        whole = "selection" in context.payload
+        if whole and not await self._any_hidden(asset_ids):
+            tally.of = len(asset_ids)
         name = f"{folder.rel_path}/x" if folder.rel_path else "x"
         try:
             async with Flight(await pace_of(root)) as flight:
@@ -584,7 +597,17 @@ class Mover:
             raise
         self._waits.pop(folder.root_id, None)
         await self._touched(tally.assets)
+        if whole and tally.acts:
+            await context.keep({UNDO: {"kind": "press", "id": tally.act, "of": tally.acts}})
         return tally.ended()
+
+    async def _any_hidden(self, asset_ids: Sequence[str]) -> bool:
+        """Whether somebody's Hidden holds one of these: the row is every admin's, so it then
+        counts none of them."""
+        for start in range(0, len(asset_ids), PAGE):
+            if await held_among(self._db, asset_ids[start : start + PAGE]):
+                return True
+        return False
 
     async def _one_pressed(
         self,
@@ -597,10 +620,14 @@ class Mover:
     ) -> None:
         """One file of a Move somebody pressed, moved or left with the reason."""
         try:
-            await self._organizer.move(asset_id, folder_id=folder_id, actor=actor, location_id=copy)
+            moved = await self._organizer.move(
+                asset_id, folder_id=folder_id, actor=actor, location_id=copy
+            )
         except OrganizeRefused as refused:
             tally.stayed.refused(refused)
             return
+        if moved.act_id:
+            tally.act, tally.acts = moved.act_id, tally.acts + 1
         await tally.moved([asset_id], size)
 
 
@@ -677,6 +704,11 @@ class _Tally:
         self.stayed = transfer.Stayed()
         #: What a rule's run moved out, for the folders it leaves empty.
         self.out: list[Out] = []
+        #: How many files a Move of a whole selection is of, for the count beside its bar.
+        self.of: int | None = None
+        #: How many moves History has of it, and one of them.
+        self.acts = 0
+        self.act = ""
         #: Another move waited, so the rest goes after it.
         self.gave_way = False
 
@@ -685,7 +717,12 @@ class _Tally:
         self.assets.extend(asset_ids)
         self._files += 1
         self._done += size
-        await self._context.report_progress(self._done / self._total if self._total else 1.0)
+        done = self._done / self._total if self._total else 1.0
+        if self.of is None:
+            await self._context.report_progress(done)
+            return
+        reached = self._files + self.stayed.files
+        await self._context.report_progress(done, f"{reached:,} of {files_said(self.of)}")
 
     def ended(self) -> Ended | None:
         """How the task ends: done in part where a file stayed."""

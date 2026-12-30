@@ -29,7 +29,9 @@ def test_everything_goes_in_and_comes_out_again(client: TestClient, shoot: Shoot
 
     put = press_on_selection(client, f"/api/photo-sets/{made}/items", selected)
     held = contents(client, made)
+    added = client.get(f"/api/selections/{selected}").json()["task"]["undo"]
     took = press_on_selection(client, f"/api/photo-sets/{made}/items?remove=true", selected)
+    removed = client.get(f"/api/selections/{selected}").json()["task"]["undo"]
 
     assert put == "Added to the Photo Set dunes: 3 files."
     assert took == "Removed from the Photo Set dunes: 3 files."
@@ -43,8 +45,10 @@ def test_everything_goes_in_and_comes_out_again(client: TestClient, shoot: Shoot
     )
     assert [(one["verb"], one["touched"]) for one in lines] == [("linked", 3), ("unlinked", 3)]
 
-    # The one line's Undo puts every picture back where it stood, whichever page took it out.
-    undone = client.post(f"/api/photo-sets/changes/{lines[1]['id']}/undo")
+    # The task's own Undo is the one line's, and puts every picture back where it stood, whichever
+    # page took it out.
+    assert [added, removed] == [{"kind": "photo_set_change", "id": one["id"]} for one in lines]
+    undone = client.post(f"/api/photo-sets/changes/{removed['id']}/undo")
     assert undone.is_success, undone.text
     assert contents(client, made) == held
 

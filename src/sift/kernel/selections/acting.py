@@ -40,6 +40,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.selections.asked import SelectionAsked
 from sift.kernel.selections.store import (
     PAGE_FILES,
+    UNDO,
     SelectionRefused,
     Selections,
     WithTask,
@@ -106,6 +107,9 @@ class Action:
     #: What follows from it once for the files a run did, however many pages they were: the word
     #: index is written in a few large writes, as each small one makes a later one merge them.
     settle: Callable[[Sequence[str]], Awaitable[None]] | None = None
+    #: The History line's own Undo of it, as an `UndoPoint`'s kind and id, from `Press.carried`;
+    #: None for what History takes back nowhere.
+    undo: Callable[[Mapping[str, Any]], tuple[str, str] | None] | None = None
 
 
 @dataclass(slots=True)
@@ -234,7 +238,7 @@ class Actions:
             await run.settle()
         log.info("selections.acted", action=action.name, files=run.so_far.reached, more=more)
         note = run.note(more=more)
-        return _Ended(note, run.names(note), run.so_far.ending, more=more)
+        return _Ended(note, {**run.names(note), **run.undo()}, run.so_far.ending, more=more)
 
     async def _pages(self, run: _Run, called_off: asyncio.Event) -> bool:
         """The pages from where the run begins; whether a stop left some of them."""
@@ -358,6 +362,13 @@ class _Run:
             if count > 0:
                 said.append(Counted(count, f" {one}", f" {many}"))
         return said
+
+    def undo(self) -> dict[str, Any]:
+        """How what it did is taken back, for the row to keep; nothing where it is not."""
+        if self.action.undo is None or not self.so_far.changed:
+            return {}
+        point = self.action.undo(self.so_far.carried)
+        return {} if point is None else {UNDO: {"kind": point[0], "id": point[1]}}
 
     def names(self, note: Sequence[Run] = ()) -> dict[str, Any]:
         """What the row keeps: its lines by id, and where the next run begins. No note until a run

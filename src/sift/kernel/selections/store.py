@@ -18,6 +18,8 @@ from typing import Any, Final
 from fastapi import HTTPException, status
 
 from sift.kernel.access import Actionable, Concealment, Repository, Viewer
+from sift.kernel.access.job_lines import lines_for
+from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.db import Database, Row
 from sift.kernel.db_writer import PagePacer, timed_writes
 from sift.kernel.http import IN_WORDS
@@ -44,6 +46,10 @@ MOST_KEPT: Final = 8
 
 #: The task that lists the files of a large selection.
 LIST_FILES: Final = "list_selection"
+
+#: The payload's key for how what a task did is taken back, as History's own Undo of it: the kind
+#: and id of an `UndoPoint`. A `press` says how many acts it is `of`, which its line must hold.
+UNDO: Final = "undo"
 
 #: Kept pages per write, first and at most: later writes are sized by `PagePacer`.
 _FIRST_PAGES = 20
@@ -99,9 +105,10 @@ def title_of(job: Job) -> str:
     return str(job.payload.get("title") or job_name(job.type))
 
 
-def busy_with(job: Job) -> SelectionRefused:
-    """The refusal of a second action on one selection, naming the first."""
-    title = title_of(job)
+def busy_with(job: Job, title: str | None = None) -> SelectionRefused:
+    """The refusal of a second action on one selection, naming the first: by `title` as the one
+    who asked reads it, else with nothing named, for words every admin reads."""
+    title = title or title_of(job)
     return SelectionRefused(
         status.HTTP_409_CONFLICT,
         f'Sift is still working on that selection: "{title}". Wait for it to finish, then try again.',
@@ -279,6 +286,11 @@ class Selections:
         job = await self.task_of(kept)
         return None if job is None or job.state in TERMINAL_STATES else job
 
+    async def _title_for(self, viewer: Viewer, job: Job) -> str | None:
+        """A task's title as this viewer reads it, with what it names; None where it keeps none."""
+        lines = await lines_for(self._db, self._access, viewer, {job.id: job.payload})
+        return text_of(lines[job.id].title) if job.id in lines else None
+
     async def couldnt_list(self, kept: Kept) -> bool:
         """Whether the files were never listed and nothing is going to list them."""
         return not kept.listed and await self._held(kept) is None
@@ -300,7 +312,7 @@ class Selections:
                 raise SelectionRefused(status.HTTP_409_CONFLICT, NOTHING_IN_IT)
             held = await self._held(kept)
             if held is not None and held.type != LIST_FILES:
-                raise busy_with(held)
+                raise busy_with(held, await self._title_for(viewer, held))
             return await queued(kept, (_HELD_BY, (kept.id,)))
 
     async def take_up(self, asked: SelectionAsked, *, user_id: str, job_id: str) -> Kept:

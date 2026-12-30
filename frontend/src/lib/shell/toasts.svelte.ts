@@ -159,8 +159,15 @@ class Toasts {
 		);
 	}
 
-	/** The work is over: its presses go with the bar, since there is nothing left to stop. */
-	settle(id: number, words: ToastWords, tone: ToastTone = 'info', failure?: unknown): void {
+	/** The work is over: its presses go with the bar, since there is nothing left to stop, but for
+	 * the `action` that takes it back. */
+	settle(
+		id: number,
+		words: ToastWords,
+		tone: ToastTone = 'info',
+		failure?: unknown,
+		action?: ToastAction
+	): void {
 		if (!this.#items.some((toast) => toast.id === id)) return;
 		this.#items = this.#items.map((toast) =>
 			toast.id === id
@@ -169,7 +176,7 @@ class Toasts {
 						...saidOf(words, failure),
 						tone,
 						progress: undefined,
-						action: undefined,
+						action,
 						close: undefined
 					}
 				: toast

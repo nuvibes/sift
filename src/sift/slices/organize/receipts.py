@@ -33,11 +33,11 @@ async def record_act(
     *,
     kind: MoveKind,
     by: str,
-) -> None:
-    """A person's rename or move of one file, as its line on App History."""
+) -> str:
+    """A person's rename or move of one file, as its line on App History; the line's id."""
     if kind == "rename":
         title, payload = rename_receipt([move_id], {after.asset_id: before.filename})
-        await record_event(
+        return await record_event(
             connection,
             actor=Actor.user(by),
             verb="renamed",
@@ -45,9 +45,8 @@ async def record_act(
             payload=payload,
             receipt=Reversal(RENAME_QUEUE, title, "Undo puts the old name back."),
         )
-        return
     # One receipt a file: History folds a selection's into one line, and each keeps its own Undo.
-    await record_event(
+    return await record_event(
         connection,
         actor=Actor.user(by),
         verb="moved",

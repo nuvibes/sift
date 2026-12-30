@@ -156,6 +156,7 @@ def test_a_selection_says_what_the_task_at_it_is_doing(
         "state": "blocked",
         "progress": 0.0,
         "note": None,
+        "undo": None,
     }
     assert (done["title"], done["note"], done["state"]) == (
         "Tag 2 files",

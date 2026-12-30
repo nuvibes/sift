@@ -17,6 +17,7 @@ from sift.slices.organize.moving import MOVE_FILES, MOVER
 from sift.slices.organize.tests.test_api import (  # noqa: F401 (fixtures)
     OTHER_FILE,
     RIGHT_FOLDER,
+    TOP_FOLDER,
     _with_two_folders,
     app,
     app_history,
@@ -26,6 +27,7 @@ from sift.slices.organize.tests.test_api import (  # noqa: F401 (fixtures)
     sign_in,
     words,
 )
+from sift.testing.library import hide_for, share_folder
 from sift.testing.whole_selection import press_on_selection, select_everything
 
 pytestmark = [pytest.mark.integration]
@@ -45,12 +47,70 @@ def test_every_file_moves_in_one_task_and_is_one_line_in_history(
 
     press_on_selection(client, "/api/assets/move", selected, folder_id=RIGHT_FOLDER)
 
-    assert client.get(f"/api/selections/{selected}").json()["task"]["title"] == "Moving files"
+    task = client.get(f"/api/selections/{selected}").json()["task"]
+    assert task["title"] == "Moving files"
     assert sorted(one.name for one in (library / "right").iterdir()) == ["b.mp4", "clip.mp4"]
     (line,) = app_history(client)
     assert words(line) == "You moved 2 files to the folder right"
-    undone = client.post(f"/api/ledger/{line['id']}/undo-all").json()
+    # The task's own Undo is the line's, whichever of its files it names.
+    assert task["undo"]["kind"] == "press"
+    undone = client.post(f"/api/ledger/{task['undo']['id']}/undo-all").json()
     assert (undone["undone"], undone["of"]) == (2, 2)
+    assert sorted(one.name for one in (library / "left").iterdir()) == ["a.mp4", "b.mp4"]
+
+
+def test_a_line_of_more_than_the_task_moved_is_not_offered_as_its_undo(
+    client: TestClient,  # noqa: F811 (the fixture)
+    library: Path,  # noqa: F811 (the fixture)
+    tmp_path: Path,
+) -> None:
+    """History folds what one person moves to one folder within a minute into one line, and its
+    Undo takes all of it back: here a file moved by hand a moment before."""
+    _with_two_folders(client, library, tmp_path)
+    seed_a_second_file(client, library, tmp_path)
+    sign_in(client, "admin")
+    by_hand = {"asset_ids": [OTHER_FILE], "folder_id": RIGHT_FOLDER}
+    assert client.post("/api/assets/move", json=by_hand).json()["changed"] == 1
+    selected = select_everything(client)
+
+    press_on_selection(client, "/api/assets/move", selected, folder_id=RIGHT_FOLDER)
+
+    (line,) = app_history(client)
+    assert words(line) == "You moved 2 files to the folder right"
+    assert client.get(f"/api/selections/{selected}").json()["task"]["undo"] is None
+
+
+@pytest.mark.parametrize(
+    ("hidden", "said"), [(False, ["1 of 2 files", "2 of 2 files"]), (True, [None, None])]
+)
+def test_the_count_is_said_as_the_files_move_unless_one_is_in_somebodys_hidden(
+    client: TestClient,  # noqa: F811 (the fixture)
+    library: Path,  # noqa: F811 (the fixture)
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    hidden: bool,
+    said: list[str | None],
+) -> None:
+    """Every admin reads the row, so a count would tell them of a file they are not shown."""
+    _with_two_folders(client, library, tmp_path)
+    seed_a_second_file(client, library, tmp_path)
+    if hidden:
+        guest = sign_in(client, "guest")
+        path = client.app.state.database.path  # type: ignore[attr-defined]
+        share_folder(path, TOP_FOLDER, guest, grant_id=NEVER_EXISTED)
+        hide_for(path, "asset", OTHER_FILE, guest)
+    sign_in(client, "admin")
+    counts: list[str | None] = []
+
+    async def report(_self: JobContext, _fraction: float, note: str | None = None) -> None:
+        counts.append(note)
+
+    monkeypatch.setattr(JobContext, "report_progress", report)
+    press_on_selection(
+        client, "/api/assets/move", select_everything(client), folder_id=RIGHT_FOLDER
+    )
+
+    assert counts == said
 
 
 def test_a_file_unticked_stays_and_a_folder_nobody_has_is_refused(

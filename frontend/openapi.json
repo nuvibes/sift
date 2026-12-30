@@ -28309,6 +28309,16 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -28316,7 +28326,8 @@
           "title",
           "state",
           "progress",
-          "note"
+          "note",
+          "undo"
         ],
         "title": "SelectionTask",
         "type": "object"

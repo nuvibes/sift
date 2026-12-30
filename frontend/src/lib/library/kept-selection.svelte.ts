@@ -3,6 +3,7 @@
  * files are in it and which were unticked, and follows the task each action over it is. */
 
 import { api, ApiError, type ApiPath } from '$lib/api/client';
+import { undoAt, type UndoDoor } from '$lib/api/history';
 import type { components } from '$lib/api/schema';
 import type { FilesAsked } from '$lib/library/bulk';
 import { libraryChanges, recorded } from '$lib/library/changes.svelte';
@@ -151,7 +152,9 @@ export class KeptSelection {
 		recorded.changed();
 		libraryChanges.changed();
 		const { words, tone } = outcome(ended && { ...ended, note: wording(ended.note ?? '') });
-		if (toasts.has(toast)) toasts.settle(toast, words, tone);
+		const door = ended?.undo;
+		const undo = door ? { label: 'Undo', run: () => void takeBack(door, words) } : undefined;
+		if (toasts.has(toast)) toasts.settle(toast, words, tone, undefined, undo);
 		else if (tone === 'error') toasts.show(words, { tone });
 	}
 
@@ -184,6 +187,17 @@ const SENT = 'Working on the files you selected';
 async function cancel(jobId: string): Promise<void> {
 	// A task that ended meanwhile has nothing to stop, which is what was asked.
 	await api.post(`/jobs/${jobId}/cancel`).catch(() => undefined);
+}
+
+/** The Undo on a finished task's toast: the one its line has in History. */
+async function takeBack(door: UndoDoor, said: string): Promise<void> {
+	try {
+		toasts.show(await undoAt(door, { what: said }));
+	} catch (failure) {
+		toasts.show("Sift couldn't undo that change", { tone: 'error', failure });
+	}
+	recorded.changed();
+	libraryChanges.changed();
 }
 
 function outcome(task: TaskOverAll | null): { words: string; tone: ToastTone } {

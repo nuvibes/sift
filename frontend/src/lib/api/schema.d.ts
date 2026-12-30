@@ -24663,6 +24663,7 @@ export interface components {
             state: string;
             /** Title */
             title: string;
+            undo: components["schemas"]["UndoPoint"] | null;
         };
         /**
          * SelectionView
