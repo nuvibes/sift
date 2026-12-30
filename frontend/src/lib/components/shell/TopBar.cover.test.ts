@@ -134,6 +134,21 @@ describe('the size of the tiles', () => {
 		expect(slider().getAttribute('aria-valuetext')).toBe('1 of 4');
 	});
 
+	it('gives its room to the search box where the bar is shortest and nothing is resized', () => {
+		screenBar.tight = true;
+		draw({});
+		expect(slider()).toBeNull();
+		screenBar.tight = false;
+		flushSync();
+		expect(slider().disabled).toBe(true);
+	});
+
+	it('stays on the shortest bar where there are tiles to resize', () => {
+		screenBar.tight = true;
+		draw({ resizable: true });
+		expect(slider().disabled).toBe(false);
+	});
+
 	it('sits in the middle for a size no notch stands for', () => {
 		expect(nearestStep(440)).toBe(3);
 		expect(nearestStep(null)).toBe(2);

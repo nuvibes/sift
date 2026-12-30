@@ -280,7 +280,8 @@ class ScreenBar {
 	/** Short of the room for the end group beside that floor: the end group draws tighter. */
 	compact = $state(false);
 
-	/** Still short once `compact`: Add gives up its paste half too, as it does on a phone. */
+	/** Still short once `compact`: Add gives up its paste half, as on a phone, and the tile size
+	 *  goes where nothing is resized. */
 	tight = $state(false);
 
 	/** Watch the bar, its end group and its field: one row at every width. Hands back the teardown. */
@@ -308,6 +309,9 @@ class ScreenBar {
 		let full = 0;
 		let saved = 0;
 		let savedMore = 0;
+		/* Whether the tile size stands at every width: it changes what `tight` saves. */
+		const sizes = () => bar.querySelector('.size:not(.off)') !== null;
+		let sized = sizes();
 		const decide = () => {
 			const need = startWidth() + 2 * gapOf(bar) + this.centreFloor + full;
 			this.compact = !(phone?.matches ?? false) && width < need;
@@ -320,6 +324,15 @@ class ScreenBar {
 				if (entry.target === bar)
 					width = entry.contentBoxSize?.[0]?.inlineSize ?? entry.contentRect.width;
 			drawn = endWidth();
+			if (sizes() !== sized) {
+				sized = !sized;
+				savedMore = 0;
+				// Drawn whole first, so what it saves now is measured from there.
+				if (this.tight) {
+					this.tight = false;
+					return;
+				}
+			}
 			if (this.tight) savedMore ||= Math.max(0, full - saved - drawn);
 			else if (this.compact) saved ||= Math.max(0, full - drawn);
 			full = drawn + (this.compact ? saved : 0) + (this.tight ? savedMore : 0);

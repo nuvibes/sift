@@ -648,6 +648,38 @@ describe('the room on the top bar', () => {
 		expect(screenBar.compact).toBe(false);
 	});
 
+	it('measures what giving up saves again once the tile size comes or goes', () => {
+		const { bar, parts } = barNeeding611();
+		const drawnAt = (width: number) =>
+			(parts[1].getBoundingClientRect = () => ({ width }) as DOMRect);
+		screenBar.watchRoom(bar);
+		barIs(bar, 700);
+		barIs(bar, 500);
+		drawnAt(168);
+		barIs(bar, 500);
+		// Nothing to resize, so the tile size goes with the paste half: 100 saved, not 36.
+		drawnAt(68);
+		barIs(bar, 500);
+		expect(screenBar.tight).toBe(true);
+
+		const size = document.createElement('label');
+		size.className = 'size';
+		parts[1].append(size);
+		drawnAt(132);
+		barIs(bar, 500);
+		expect(screenBar.tight, 'it kept a saving that was measured without the tile size').toBe(false);
+		drawnAt(168);
+		barIs(bar, 500);
+		expect(screenBar.tight).toBe(true);
+		drawnAt(132);
+		barIs(bar, 500);
+		barIs(bar, 511);
+		expect(screenBar.tight, 'it stayed away with room for it').toBe(false);
+		drawnAt(168);
+		barIs(bar, 611);
+		expect(screenBar.compact, 'the whole group was taken for wider than it is').toBe(false);
+	});
+
 	it('gives back a teardown that stops watching', () => {
 		/* The bar is the only thing that observes, and it is drawn once, but an effect that reruns
 		   without this leaves an observer per run, all writing the same field from different

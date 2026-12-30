@@ -256,8 +256,9 @@
 			<!-- The signed-in User's own messages, on every screen; a phone's are at the top of More. -->
 			{#if !phoneWidth.yes}<Envelope />{/if}
 
-			<!-- Tile size, dimmed rather than hidden where there is nothing to resize; no phone has it. -->
-			{#if !phoneWidth.yes}
+			<!-- Tile size, dimmed rather than hidden where there is nothing to resize, until the bar is
+			     too short for the search box (`tight`); no phone has it. -->
+			{#if !phoneWidth.yes && (sizable || !screenBar.tight)}
 				<Hint
 					heading="Tile size"
 					sentence={sizable ? '' : sentenceOf(whyNot(screenBar.tools.resizable, NOT_HERE.resize))}
