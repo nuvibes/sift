@@ -36,7 +36,7 @@ import numpy as np
 from sift.kernel import lanes, media_share, subprocess
 from sift.kernel.config import Settings
 from sift.kernel.log import get_logger
-from sift.kernel.media_buffers import empty_buffers, read_into
+from sift.kernel.media_buffers import read_into
 from sift.kernel.media_frames import Pixels, PreparedFrames, RawFrames
 from sift.kernel.threads import in_turn
 
@@ -569,8 +569,6 @@ class _Pool:
             self._end(one)
         if self.idle:
             self.sweep = asyncio.get_running_loop().call_later(IDLE_SECONDS, self._sweep)
-        elif self.running == 0:
-            empty_buffers()
 
     def _end(self, decoder: Decoder) -> None:
         self.running -= 1
@@ -585,7 +583,6 @@ class _Pool:
             self._end(one)
         self.idle.clear()
         await asyncio.gather(*self.ending, return_exceptions=True)
-        empty_buffers()
 
 
 _POOLS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, _Pool] = weakref.WeakKeyDictionary()

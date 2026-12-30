@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import io
 import os
-import sys
 import threading
+import time
 from pathlib import Path
 from typing import IO, cast
 
@@ -20,14 +20,24 @@ KEPT_BYTES = 256 << 20
 #: Smaller ones are not kept.
 LEAST_BYTES = 1 << 20
 
+#: How long after the last one was handed out they are all let go.
+IDLE_SECONDS = 15.0
+
 _BUFFERS: list[bytearray] = []
 _LOCK = threading.Lock()
+_handed_out = 0.0
+_sweep: threading.Timer | None = None
 
 
-def _unseen(held: list[bytearray]) -> list[bytearray]:
-    """The buffers only `held` refers to: a view, or an array on one, holds one more."""
-    # Three: the list, `one` and the count's argument.
-    return [one for one in held if sys.getrefcount(one) == 3]
+def _unseen(one: bytearray) -> bool:
+    """Whether nothing looks at this buffer: Python refuses to resize one while a view of it, or
+    an array on one, lives. A byte off and on again moves nothing."""
+    try:
+        del one[-1:]
+    except BufferError:
+        return False
+    one.append(0)
+    return True
 
 
 def buffer_of(size: int) -> memoryview:
@@ -35,8 +45,12 @@ def buffer_of(size: int) -> memoryview:
     the view and everything made from it is gone."""
     if size < LEAST_BYTES:
         return memoryview(bytearray(size))
+    global _handed_out
     with _LOCK:
-        free = _unseen(_BUFFERS)
+        _handed_out = time.monotonic()
+        if _sweep is None:
+            _sweep_in(IDLE_SECONDS)
+        free = [one for one in _BUFFERS if _unseen(one)]
         found = next((one for one in free if size <= len(one) <= 2 * size), None)
         if found is None:
             _make_room(free, size)
@@ -77,6 +91,25 @@ def _make_room(free: list[bytearray], coming: int) -> None:
         held -= len(one)
         going.add(id(one))
     _BUFFERS[:] = [one for one in _BUFFERS if id(one) not in going]
+
+
+def _sweep_in(seconds: float) -> None:
+    """Look again after this long. Under the lock."""
+    global _sweep
+    _sweep = threading.Timer(seconds, _swept)
+    _sweep.daemon = True
+    _sweep.start()
+
+
+def _swept() -> None:
+    global _sweep
+    with _LOCK:
+        left = _handed_out + IDLE_SECONDS - time.monotonic()
+        if left > 0:
+            _sweep_in(left)
+            return
+        _sweep = None
+    empty_buffers()
 
 
 def empty_buffers() -> None:

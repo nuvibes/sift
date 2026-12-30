@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Iterator
 
 import numpy as np
@@ -41,6 +42,26 @@ def test_a_buffer_is_left_alone_while_an_array_cut_from_it_lives() -> None:
     del view
     media_buffers.buffer_of(SIZE)[:4] = b"over"
     assert piece.tobytes() == b"ke"
+
+
+def test_a_buffer_only_an_array_holds_is_left_alone() -> None:
+    held = np.frombuffer(media_buffers.buffer_of(SIZE), np.uint8)
+    at = int(held.ctypes.data)
+    assert _where(media_buffers.buffer_of(SIZE)) != at
+    del held
+    assert at in {_where(media_buffers.buffer_of(SIZE)) for _ in range(2)}
+
+
+def test_buffers_are_let_go_once_idle_whoever_used_them(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(media_buffers, "_sweep", None)
+    monkeypatch.setattr(media_buffers, "IDLE_SECONDS", 0.2)
+    media_buffers.buffer_of(SIZE)
+    assert len(media_buffers._BUFFERS) == 1
+    for _ in range(100):
+        if not media_buffers._BUFFERS:
+            break
+        time.sleep(0.05)
+    assert media_buffers._BUFFERS == [] and media_buffers._sweep is None
 
 
 def test_what_is_kept_stays_under_its_cap(monkeypatch: pytest.MonkeyPatch) -> None:

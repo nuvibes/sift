@@ -656,9 +656,11 @@ async def capture(
     wanted: int = 0,
 ) -> Pixels:
     """Run `argv` on threads and hand back all it wrote, uncapped; killed past `time_limit` or on
-    cancel. With `wanted`, that many bytes are read into a buffer used before (`buffer_of`). A non-zero exit raises `ToolFailed` with the end of what the tool said, unless a
+    cancel. A non-zero exit raises `ToolFailed` with the end of what the tool said, unless a
     mender rewrites the command and the rewrite succeeds (`mends_refusals`). `confined` and
-    `writes` are as `run` takes them."""
+    `writes` are as `run` takes them.
+
+    With `wanted`, that many bytes are read, into a buffer used before (`buffer_of`)."""
     try:
         return await _capture_once(
             argv,
