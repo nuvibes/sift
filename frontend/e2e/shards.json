@@ -76,6 +76,7 @@
 		"player-bar.spec.ts",
 		"player.spec.ts",
 		"search-dropdown.spec.ts",
+		"selection-everything.spec.ts",
 		"selection.spec.ts",
 		"settings-balance.spec.ts",
 		"settings-deep-link.spec.ts",
