@@ -17,7 +17,7 @@
     "music": 6,
     "stash_boxes": 21,
     "visibility": 47,
-    "gone_from_hidden": 1,
+    "gone_from_hidden": 2,
     "importing": 1,
     "player": 7,
     "theater": 8,
@@ -1446,6 +1446,21 @@
       },
       "constraints": [
         "primary key ( user_id , kind , thing_id )"
+      ],
+      "options": "without rowid"
+    },
+    "gone_held_through": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "kind": "text not null",
+        "thing_id": "text not null",
+        "holder_kind": "text not null",
+        "holder_id": "text not null",
+        "holds": "integer not null"
+      },
+      "constraints": [
+        "foreign key ( user_id , kind , thing_id ) references gone_from_hidden ( user_id , kind , thing_id ) on delete cascade deferrable initially deferred",
+        "primary key ( user_id , kind , thing_id , holder_kind , holder_id )"
       ],
       "options": "without rowid"
     },
@@ -4019,6 +4034,7 @@
     "ix_folders_kept_local": "create index ix_folders_kept_local on folders ( id ) where keep_local = 1",
     "ix_folders_parent": "create index ix_folders_parent on folders ( parent_id )",
     "ix_fus_hidden": "create index ix_fus_hidden on folder_user_state ( user_id , hidden ) where hidden = 1",
+    "ix_gone_held_through_holder": "create index ix_gone_held_through_holder on gone_held_through ( user_id , holder_kind , holder_id )",
     "ix_insight_days_split": "create index ix_insight_days_split on insight_days ( user_id , split_at )",
     "ix_jobs_by_type": "create index ix_jobs_by_type on jobs ( type , state , id )",
     "ix_jobs_claim_by_id": "create index ix_jobs_claim_by_id on jobs ( state , priority , id , run_after )",
@@ -4365,6 +4381,16 @@
     "gone_song_shown": "song_user_state",
     "gone_tag_departs": "tags",
     "gone_tag_shown": "tag_user_state",
+    "gone_through_collection_turned": "collection_user_state",
+    "gone_through_folder_hidden": "folder_user_state",
+    "gone_through_folder_turned": "folder_user_state",
+    "gone_through_person_turned": "person_user_state",
+    "gone_through_photo_set_turned": "photo_set_user_state",
+    "gone_through_root_hidden": "root_user_state",
+    "gone_through_root_turned": "root_user_state",
+    "gone_through_site_turned": "site_user_state",
+    "gone_through_song_turned": "song_user_state",
+    "gone_through_tag_turned": "tag_user_state",
     "insights_file_departs": "assets",
     "insights_redo_asset_people_in": "asset_people",
     "insights_redo_asset_people_out": "asset_people",

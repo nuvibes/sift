@@ -226,9 +226,8 @@ def test_a_folder_gone_since_is_still_held_by_the_one_above_it(
         assert "Sandbar" not in page and "Low Tide" not in page
 
     hide_for_caller(client, "folder", shelf.folders[ABOVE], hidden=False)
-    # Kept as held when it went: a line written with its id stays out while Hidden is locked.
     for page in _pages(client, shelf.asset):
-        assert (HELD in page) == (written == "stored")
+        assert HELD in page, "named again in both forms"
 
 
 @pytest.mark.parametrize("written", ["new", "stored"])

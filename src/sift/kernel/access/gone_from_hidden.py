@@ -13,6 +13,11 @@ before the thing itself calls `keep` first, while they still say what its counts
 not `held` until the delete itself makes them so, or a merge under way does (`goes`). An Undo that
 puts a thing back under its own id, and a merge that lets one go, call `forget`.
 
+A folder or a file that went is held through the places above it, and a file through what it belonged
+to in Hidden (`gone_held_through`): it is let go of once none of those is in the User's Hidden, and
+held again when one is put back. One with no such row, hidden itself or gone before they were kept,
+stays held whatever is shown.
+
 A merge leaves names behind (`alias_sources`), so `keep_never_shown` keeps, as `held` 2, each guest
 no file of the one going is shared with. History, which asks for 1, is not told of it.
 """
@@ -28,6 +33,7 @@ from typing import Final
 
 from sift.kernel.access.held_places import ANY_HELD, FOLDER_HELD
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
+from sift.kernel.access.visibility_verdict import _FILE_SITES
 from sift.kernel.audience import EVERY_VIEW
 from sift.kernel.changes import About, announce
 from sift.kernel.db import (
@@ -54,6 +60,28 @@ CREATE TABLE IF NOT EXISTS gone_from_hidden (
 ) WITHOUT ROWID
 """
 
+#: Every place above a thing that went and still there then, and each thing in Hidden a file belonged
+#: to: `holds` is whether it is in that User's Hidden, which its own hide says from then on. A holder
+#: that goes says no more, and holds as it did.
+#: Written before the row it belongs to, so the key is asked for at the end of the write.
+CREATE_THROUGH: Final = """
+CREATE TABLE IF NOT EXISTS gone_held_through (
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL,
+  thing_id    TEXT NOT NULL,
+  holder_kind TEXT NOT NULL,
+  holder_id   TEXT NOT NULL,
+  holds       INTEGER NOT NULL,
+  PRIMARY KEY (user_id, kind, thing_id, holder_kind, holder_id),
+  FOREIGN KEY (user_id, kind, thing_id) REFERENCES gone_from_hidden (user_id, kind, thing_id)
+    ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+) WITHOUT ROWID
+"""
+CREATE_THROUGH_INDEX: Final = """
+CREATE INDEX IF NOT EXISTS ix_gone_held_through_holder
+  ON gone_held_through (user_id, holder_kind, holder_id)
+"""
+
 #: The answer that nothing gone before this was kept was in anybody's Hidden: one row, or none.
 CREATE_ANSWER: Final = """
 CREATE TABLE IF NOT EXISTS gone_never_hidden (
@@ -72,6 +100,28 @@ THINGS: Final = {
     "song": ("songs", "song_user_state", "song_id"),
 }
 
+#: Whatever a gone thing can be held through: where a User's hide of it is.
+_HOLDERS: Final = {
+    "folder": ("folder_user_state", "folder_id"),
+    "root": ("root_user_state", "root_id"),
+    **{kind: (state, column) for kind, (_table, state, column) in THINGS.items()},
+}
+# Whether the User `u` has this `holder` in Hidden.
+_HOLDS = "CASE holder.kind {{KINDS}} END".replace(
+    "{{KINDS}}",
+    " ".join(
+        splice(
+            """
+         WHEN '{{KIND}}' THEN EXISTS (SELECT 1 FROM {{STATE}} h
+                WHERE h.{{COLUMN}} = holder.id AND h.user_id = u.id AND h.hidden = 1)""",
+            KIND=kind,
+            STATE=state,
+            COLUMN=column,
+        )
+        for kind, (state, column) in _HOLDERS.items()
+    ),
+)
+
 _NOT_KEPT = """NOT EXISTS (SELECT 1 FROM gone_from_hidden k
                     WHERE k.user_id = u.id AND k.kind = '{{KIND}}' AND k.thing_id = {{THING}})"""
 
@@ -87,10 +137,15 @@ SELECT u.id, '{{KIND}}', {{THING}}, {{HELD}} FROM users u
    AND {{NOT_KEPT}}"""
 
 
+# Whether a gone thing is held still: through one of its holders, or for good with none beside it.
+_STILL_HELD = """COALESCE((SELECT MAX(t.holds) FROM gone_held_through t
+                     WHERE t.user_id = gone_from_hidden.user_id AND t.kind = gone_from_hidden.kind
+                       AND t.thing_id = gone_from_hidden.thing_id), 1)"""
+
 # What was kept before its files were taken off it, now that it goes itself.
 _GOES = """
 UPDATE gone_from_hidden
-   SET held = CASE WHEN known = 1 THEN 1
+   SET held = CASE WHEN known = 1 THEN {{STILL}}
                    ELSE (SELECT p.pin_hash IS NOT NULL FROM users p WHERE p.id = user_id) END
  WHERE user_id IN (SELECT id FROM users) AND kind = '{{KIND}}' AND thing_id = {{THING}} AND held = 0"""
 
@@ -135,16 +190,37 @@ def _keep_thing(kind: str, thing: str, held: str) -> str:
     )
 
 
-# A folder and every one under it, which go with it.
+# A folder and every one under it, which go with it. No name here is one `FOLDER_HELD` uses inside.
+_FOLDERS_GOING = splice(
+    """{{ANY_HELD}} AND ({{FOLDER_HELD}}) AND {{NOT_KEPT}}""",
+    ANY_HELD=ANY_HELD.replace(":viewer", "u.id"),
+    FOLDER_HELD=splice(FOLDER_HELD, FOLDER="going.folder_id").replace(":viewer", "u.id"),
+    NOT_KEPT=splice(_NOT_KEPT, KIND="folder", THING="going.folder_id"),
+)
 _KEEP_FOLDERS = splice(
     """
 INSERT INTO gone_from_hidden (user_id, kind, thing_id)
-SELECT u.id, 'folder', an.folder_id
-  FROM users u CROSS JOIN folder_ancestry an ON an.ancestor_id = OLD.id
- WHERE {{ANY_HELD}} AND ({{FOLDER_HELD}}) AND {{NOT_KEPT}}""",
-    ANY_HELD=ANY_HELD.replace(":viewer", "u.id"),
-    FOLDER_HELD=splice(FOLDER_HELD, FOLDER="an.folder_id").replace(":viewer", "u.id"),
-    NOT_KEPT=splice(_NOT_KEPT, KIND="folder", THING="an.folder_id"),
+SELECT u.id, 'folder', going.folder_id
+  FROM users u CROSS JOIN folder_ancestry going ON going.ancestor_id = OLD.id
+ WHERE {{FOLDERS_GOING}}""",
+    FOLDERS_GOING=_FOLDERS_GOING,
+)
+# Of each not hidden by itself or by a folder going with it, every place that stays above it.
+_KEEP_FOLDERS_THROUGH = splice(
+    """
+INSERT INTO gone_held_through (user_id, kind, thing_id, holder_kind, holder_id, holds)
+SELECT u.id, 'folder', going.folder_id, holder.kind, holder.id, {{HOLDS}}
+  FROM users u CROSS JOIN folder_ancestry going ON going.ancestor_id = OLD.id
+       CROSS JOIN (SELECT 'folder' AS kind, up.ancestor_id AS id FROM folder_ancestry up
+                    WHERE up.folder_id = OLD.id AND up.depth > 0
+                   UNION ALL SELECT 'root', OLD.root_id) holder
+ WHERE {{FOLDERS_GOING}}
+   AND NOT EXISTS (SELECT 1 FROM folder_user_state h
+                     JOIN folder_ancestry own ON own.ancestor_id = h.folder_id
+                    WHERE h.user_id = u.id AND h.hidden = 1 AND own.folder_id = going.folder_id
+                      AND own.depth <= going.depth)""",
+    HOLDS=_HOLDS,
+    FOLDERS_GOING=_FOLDERS_GOING,
 )
 
 # A library folder, which History names as a folder: hidden itself or by its top folder.
@@ -163,11 +239,11 @@ SELECT u.id, 'folder', OLD.id FROM users u
 _KEEP_FOLDERS_OF_ROOT = splice(
     """
 INSERT INTO gone_from_hidden (user_id, kind, thing_id)
-SELECT u.id, 'folder', f.id FROM users u CROSS JOIN folders f ON f.root_id = OLD.id
+SELECT u.id, 'folder', going.id FROM users u CROSS JOIN folders going ON going.root_id = OLD.id
  WHERE {{ANY_HELD}} AND ({{FOLDER_HELD}}) AND {{NOT_KEPT}}""",
     ANY_HELD=ANY_HELD.replace(":viewer", "u.id"),
-    FOLDER_HELD=splice(FOLDER_HELD, FOLDER="f.id").replace(":viewer", "u.id"),
-    NOT_KEPT=splice(_NOT_KEPT, KIND="folder", THING="f.id"),
+    FOLDER_HELD=splice(FOLDER_HELD, FOLDER="going.id").replace(":viewer", "u.id"),
+    NOT_KEPT=splice(_NOT_KEPT, KIND="folder", THING="going.id"),
 )
 # What was not known of a file is, once it has a verdict: a row left as not known would be told of by
 # an answer that was never about it.
@@ -199,6 +275,64 @@ SELECT u.id, 'asset', v.asset_id, 0
     NOT_KEPT=splice(_NOT_KEPT, KIND="asset", THING="v.asset_id"),
 )
 
+# What holds a file in the Hidden of each User whose verdict says so, but for one who hid the file
+# itself: every place above each copy, and what it belongs to that is in Hidden. A folder the walk
+# never reached is held by nothing that can be shown, and so is a file with no copy left to say where
+# it was, or that none of these holds.
+_KEEP_FILE_THROUGH = """
+INSERT INTO gone_held_through (user_id, kind, thing_id, holder_kind, holder_id, holds)
+SELECT user_id, 'asset', {{FILE}}, kind, id, holds FROM (
+  SELECT u.id AS user_id, holder.kind AS kind, holder.id AS id, {{HOLDS}} AS holds
+    FROM users u CROSS JOIN viewer_assets v
+      ON v.user_id = u.id AND v.asset_id = {{FILE}} AND v.concealed = 1
+   CROSS JOIN (
+         SELECT 'folder' AS kind, an.ancestor_id AS id FROM asset_locations l
+           CROSS JOIN folder_ancestry an ON an.folder_id = l.folder_id WHERE l.asset_id = {{FILE}}
+         UNION SELECT 'root', l.root_id FROM asset_locations l WHERE l.asset_id = {{FILE}}
+         UNION SELECT 'person', person_id FROM asset_people WHERE asset_id = {{FILE}}
+         UNION SELECT 'tag', tag_id FROM asset_tags WHERE asset_id = {{FILE}}
+         UNION SELECT 'collection', collection_id FROM collection_items WHERE asset_id = {{FILE}}
+         UNION SELECT 'photo_set', photo_set_id FROM photo_set_items WHERE asset_id = {{FILE}}
+         UNION SELECT 'song', song_id FROM song_files WHERE asset_id = {{FILE}}
+         UNION SELECT 'site', up.site_id FROM ({{SITES}}) up) holder
+   WHERE {{NOT_KEPT}}
+     AND NOT EXISTS (SELECT 1 FROM asset_user_state s
+                      WHERE s.asset_id = {{FILE}} AND s.user_id = u.id AND s.hidden = 1)
+     AND EXISTS (SELECT 1 FROM asset_locations l WHERE l.asset_id = {{FILE}})
+     AND NOT EXISTS (SELECT 1 FROM asset_locations l
+                      WHERE l.asset_id = {{FILE}} AND l.folder_id IS NOT NULL
+                        AND NOT EXISTS (SELECT 1 FROM folder_ancestry own
+                                         WHERE own.folder_id = l.folder_id
+                                           AND own.ancestor_id = l.folder_id)))
+ WHERE holds = 1 OR kind IN ('folder', 'root')"""
+_HELD_BY_NONE = """
+DELETE FROM gone_held_through
+ WHERE user_id IN (SELECT u.id FROM users u WHERE {{NOT_KEPT}})
+   AND kind = 'asset' AND thing_id = {{FILE}}
+   AND NOT EXISTS (SELECT 1 FROM gone_held_through t
+                    WHERE t.user_id = gone_held_through.user_id AND t.kind = 'asset'
+                      AND t.thing_id = {{FILE}} AND t.holds = 1)"""
+
+
+def _keep_file_through(file: str) -> tuple[str, str]:
+    not_kept = splice(_NOT_KEPT, KIND="asset", THING=file)
+    sites = _FILE_SITES.replace("p.asset_id", file)
+    return (
+        splice(_KEEP_FILE_THROUGH, FILE=file, HOLDS=_HOLDS, SITES=sites, NOT_KEPT=not_kept),
+        splice(_HELD_BY_NONE, FILE=file, NOT_KEPT=not_kept),
+    )
+
+
+# Kept as the file lost an earlier last location, and found again since: its verdict now is what is
+# kept. Not of a location that goes with its file or its library folder, which were kept as they went.
+_FOUND_SINCE = """
+DELETE FROM gone_from_hidden
+ WHERE kind = 'asset' AND thing_id = OLD.asset_id
+   AND user_id IN (SELECT x.id FROM users x CROSS JOIN viewer_assets v
+                       ON v.user_id = x.id AND v.asset_id = OLD.asset_id)
+   AND EXISTS (SELECT 1 FROM assets a WHERE a.id = OLD.asset_id)
+   AND EXISTS (SELECT 1 FROM library_roots r WHERE r.id = OLD.root_id)"""
+
 # A file losing its last location is in nobody's sight from then on, and may be cleared much later.
 _KEEP_PLACELESS = splice(
     """
@@ -217,8 +351,9 @@ _KEEP_FILE: Final = splice(
   DELETE FROM gone_from_hidden
    WHERE kind = 'asset' AND thing_id = OLD.id
      AND user_id IN (SELECT x.id FROM users x CROSS JOIN viewer_assets v
-                         ON v.user_id = x.id AND v.asset_id = OLD.id AND v.concealed = 0);
+                         ON v.user_id = x.id AND v.asset_id = OLD.id);
   {{GOES}};
+  {{THROUGH}};
   INSERT INTO gone_from_hidden (user_id, kind, thing_id)
   SELECT u.id, 'asset', OLD.id FROM users u
    WHERE COALESCE((SELECT v.concealed FROM viewer_assets v
@@ -227,7 +362,8 @@ _KEEP_FILE: Final = splice(
                     WHERE s.asset_id = OLD.id AND s.user_id = u.id)) = 1
      AND {{NOT_KEPT}}""",
     KNOWN_NOW=splice(_KNOWN_NOW, OR_ITSELF=_OR_HIDDEN_ITSELF, WHICH="thing_id = OLD.id"),
-    GOES=splice(_GOES, KIND="asset", THING="OLD.id"),
+    GOES=splice(_GOES, KIND="asset", THING="OLD.id", STILL=_STILL_HELD),
+    THROUGH=";".join(_keep_file_through("OLD.id")),
     NOT_KEPT=splice(_NOT_KEPT, KIND="asset", THING="OLD.id"),
 )
 
@@ -247,7 +383,7 @@ TRIGGERS: Final[dict[str, tuple[str, str]]] = {
                 f"gone_{kind}_departs",
                 table,
                 _seen_since(kind, "OLD.id"),
-                splice(_GOES, KIND=kind, THING="OLD.id"),
+                splice(_GOES, KIND=kind, THING="OLD.id", STILL="1"),
                 _keep_thing(kind, "OLD.id", "1"),
             ),
         )
@@ -256,7 +392,7 @@ TRIGGERS: Final[dict[str, tuple[str, str]]] = {
     "gone_asset_departs": ("assets", _before_delete("gone_asset_departs", "assets", _KEEP_FILE)),
     "gone_folder_departs": (
         "folders",
-        _before_delete("gone_folder_departs", "folders", _KEEP_FOLDERS),
+        _before_delete("gone_folder_departs", "folders", _KEEP_FOLDERS_THROUGH, _KEEP_FOLDERS),
     ),
     "gone_root_departs": (
         "library_roots",
@@ -275,6 +411,8 @@ TRIGGERS: Final[dict[str, tuple[str, str]]] = {
             "gone_location_departs",
             "asset_locations",
             _PLACELESS_KNOWN_NOW,
+            _FOUND_SINCE,
+            *_keep_file_through("OLD.asset_id"),
             _KEEP_PLACELESS,
             when="\nWHEN NOT EXISTS (SELECT 1 FROM asset_locations l"
             " WHERE l.asset_id = OLD.asset_id AND l.id <> OLD.id)",
@@ -300,6 +438,44 @@ END
     for kind, (_table, state, column) in THINGS.items()
 )
 
+# A hide that goes with its row was not taken off: nothing is written of a delete.
+_HOLDER_TURNED = """
+CREATE TRIGGER IF NOT EXISTS gone_through_{{KIND}}_{{NAME}} AFTER {{EVENT}} ON {{STATE}}
+WHEN {{WHEN}}
+BEGIN
+  UPDATE gone_held_through SET holds = NEW.hidden
+   WHERE user_id = NEW.user_id AND holder_kind = '{{KIND}}' AND holder_id = NEW.{{COLUMN}};
+  UPDATE gone_from_hidden
+     SET held = {{STILL}}
+   WHERE user_id = NEW.user_id
+     AND (kind, thing_id) IN (SELECT t.kind, t.thing_id FROM gone_held_through t
+                               WHERE t.user_id = NEW.user_id AND t.holder_kind = '{{KIND}}'
+                                 AND t.holder_id = NEW.{{COLUMN}})
+     AND (kind <> 'asset' OR NOT EXISTS (SELECT 1 FROM assets a WHERE a.id = thing_id));
+END
+"""
+
+_TURNED = ("turned", "UPDATE OF hidden", "NEW.hidden <> OLD.hidden")
+#: What can hold a gone thing, put in a User's Hidden or taken out of it. A place is kept as a holder
+#: before it has a hide, so its first is told too.
+TURNED: Final = tuple(
+    splice(
+        _HOLDER_TURNED,
+        KIND=kind,
+        STATE=state,
+        COLUMN=column,
+        STILL=_STILL_HELD,
+        NAME=name,
+        EVENT=event,
+        WHEN=when,
+    )
+    for kind, (state, column) in _HOLDERS.items()
+    for name, event, when in (
+        *((("hidden", "INSERT", "NEW.hidden = 1"),) if kind not in THINGS else ()),
+        _TURNED,
+    )
+)
+
 #: A User's first PIN, or a PIN taken away by a copy put back: what is not known of follows it.
 PINNED: Final = """
 CREATE TRIGGER IF NOT EXISTS gone_pin_set AFTER UPDATE OF pin_hash ON users
@@ -312,7 +488,7 @@ END
 
 _SEEN: Final = {kind: _seen_since(kind, ":thing") for kind in THINGS}
 _KEEP: Final = {kind: _keep_thing(kind, ":thing", "0") for kind in THINGS}
-_GOES_NOW: Final = {kind: splice(_GOES, KIND=kind, THING=":thing") for kind in THINGS}
+_GOES_NOW: Final = {kind: splice(_GOES, KIND=kind, THING=":thing", STILL="1") for kind in THINGS}
 _FORGET = (
     "DELETE FROM gone_from_hidden WHERE user_id IN (SELECT id FROM users)"
     " AND kind = ? AND thing_id = ?"
@@ -549,7 +725,7 @@ def say_in_a_copy(database: Path, said_at: int, user_id: str) -> None:
 # --- the table and its triggers ------------------------------------------------------------------
 
 COMPONENT: Final = "gone_from_hidden"
-VERSION: Final = 1
+VERSION: Final = 2
 
 # Each trigger that is missing, or older than one of the verdict's on the same table: a delete runs
 # the newest first, and the verdict's take away what these read.
@@ -610,9 +786,13 @@ async def initialize(connection: Connection, on_disk: int) -> None:
             rows=before.rows,
             seconds=round(time.monotonic() - started, 3),
         )
-        await make_first(connection, TRIGGERS, TRIGGERS)
         for trigger in (*SHOWN, PINNED):
             await connection.execute(trigger)
+    # What was kept before has no holder written beside it, so it stays held.
+    if on_disk < 2:
+        for statement in (CREATE_THROUGH, CREATE_THROUGH_INDEX, *TURNED):
+            await connection.execute(statement)
+        await make_first(connection, TRIGGERS, TRIGGERS)
 
 
 register_schema_initializer(
