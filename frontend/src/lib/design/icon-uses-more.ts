@@ -386,7 +386,7 @@ export const MORE_ICON_USES = {
 	upload: {
 		what: 'Upload a file',
 		where:
-			'The file picker on the Add panel, for a cookie export or a tunnel config. Also every Import button, for a pack, a folder, a tunnel, a library or a Stash database. And the History line saying a library was created from a database file.'
+			'The file picker on the Add panel, for a cookie export or a tunnel config. Also every Import button, for a pack, a folder, a tunnel, a library or a Stash database. And the History line saying a library was created from a database file. And the line over a wall while files are being imported.'
 	},
 	visibility: {
 		what: 'Show it',

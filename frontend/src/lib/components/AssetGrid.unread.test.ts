@@ -128,7 +128,7 @@ describe('the header while files arrive', () => {
 		imports.arriving = 1;
 		imports.arrivingFile = { id: 'f1', name: 'clip.mp4' };
 		const where = await wall();
-		const line = () => where.querySelector('.working')!;
+		const line = () => where.querySelector('.working .what')!;
 		expect(line().textContent?.replace(/\s+/g, ' ').trim()).toBe('Importing clip.mp4');
 		expect(line().querySelector('a')?.getAttribute('href')).toBe('/asset/f1');
 
@@ -142,7 +142,8 @@ describe('the header while files arrive', () => {
 		imports.arriving = 50;
 		imports.arrivingWhole = false;
 		const where = await wall();
-		const line = () => where.querySelector('.working')!.textContent?.replace(/\s+/g, ' ').trim();
+		const line = () =>
+			where.querySelector('.working .what')!.textContent?.replace(/\s+/g, ' ').trim();
 		expect(line()).toBe('Importing files');
 
 		imports.arriving = 1;
