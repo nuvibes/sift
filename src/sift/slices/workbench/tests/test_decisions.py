@@ -200,7 +200,7 @@ async def test_a_fold_says_what_every_decision_in_it_said(
     async def reverse(*_given: object) -> Reversal:
         return next(answers)
 
-    queue.reverse = reverse  # type: ignore[method-assign]
+    queue.reverse = reverse  # type: ignore[method-assign, assignment]
     assert await service.undo_fold(admin, unlike) == FoldUndone(2, None)
 
 

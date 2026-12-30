@@ -465,7 +465,7 @@ async def test_a_long_change_gives_a_waiting_move_its_turn_and_goes_again_behind
 ) -> None:
     task = await _start(mover, library_store, root, tmp_path / "elsewhere" / "italy")
     await job_queue.enqueue(MOVE_FILES, {"rule_id": "another"})
-    task.job = SimpleNamespace(requested_by="someone")  # type: ignore[attr-defined]
+    task.job = SimpleNamespace(requested_by="someone")
     monkeypatch.setattr(changing, "TURN", 0)
 
     ended = await mover.run(task)  # type: ignore[arg-type]

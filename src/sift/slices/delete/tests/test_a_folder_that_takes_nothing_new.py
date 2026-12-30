@@ -14,7 +14,8 @@ import pytest
 from sift.kernel.access import Viewer
 from sift.kernel.content import LibraryStore
 from sift.kernel.library_write import LibraryWriteRefused, check_may_change
-from sift.slices.delete.service import Deleter, DeleteRefused
+from sift.slices.delete.refusals import DeleteRefused
+from sift.slices.delete.service import Deleter
 
 from .conftest import Library
 
