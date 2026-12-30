@@ -724,3 +724,9 @@ describe("the closed control's name", () => {
 		label.remove();
 	});
 });
+
+it('opens a list whose choices carry notes no narrower than a menu, however short its control', () => {
+	expect(source).toMatch(
+		/\.ui-select-content:has\(\.ui-select-item-note\)\) \{\s*min-inline-size: max\(var\(--bits-select-anchor-width\), var\(--menu-bar-width\)\);/
+	);
+});

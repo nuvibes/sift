@@ -659,6 +659,11 @@
 		box-shadow: var(--elev-3);
 	}
 
+	/* Notes wrap in the width the list has, so a list with any is never as narrow as a short control. */
+	:global(.ui-select-content:has(.ui-select-item-note)) {
+		min-inline-size: max(var(--bits-select-anchor-width), var(--menu-bar-width));
+	}
+
 	/* From the top bar: the bar's transition and `--menu-bar-width`. */
 	:global(.ui-select-content.from-bar) {
 		animation: none;
