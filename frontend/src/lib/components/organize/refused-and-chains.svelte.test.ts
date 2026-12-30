@@ -218,15 +218,17 @@ describe('Skipped Files', () => {
 	});
 
 	it('brings back every removed file from the count beside the selection', async () => {
-		answers['/library/quarantine'] = { moved: [], left_alone: [REMOVED_ROOT], keep_days: 0 };
+		/* More than a wall of files selects by id: one request takes them all. */
+		const many = { ...REMOVED_ROOT, rejections_total: 1300, removed_total: 1300 };
+		answers['/library/quarantine'] = { moved: [], left_alone: [many], keep_days: 0 };
 		const sent = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
 		const where = await draw(SkippedPanel);
 		(where.querySelector('[role="checkbox"]') as HTMLElement).click();
 		await settle();
 
-		button(document.body, 'Select all 2').click();
+		button(document.body, 'Select all 1,300').click();
 		await settle();
-		expect(said(document.body)).toContain('2 files selected');
+		expect(said(document.body)).toContain('1,300 files selected');
 		button(document.querySelector('[aria-label="Selection"]') as HTMLElement, 'Try again').click();
 		await settle();
 		expect(sent).toHaveBeenCalledWith('/library/rejections/bring-back', {

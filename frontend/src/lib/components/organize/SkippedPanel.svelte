@@ -173,6 +173,7 @@
 	noun="file"
 	total={refused.removedCount}
 	size={pickedBytes}
+	takesAll
 	onselectall={async () => {
 		everyRemoved = true;
 	}}

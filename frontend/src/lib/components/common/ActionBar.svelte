@@ -33,6 +33,8 @@
 		total?: number;
 		/** Pick every one of them, not just the loaded page; absent, not offered. */
 		onselectall?: () => Promise<void>;
+		/** The bar's actions take any number, so `onselectall` picks every one and its offer says so. */
+		takesAll?: boolean;
 		/** Pick every one of them on every page, however many: offered beside `onselectall` where
 		 * that one stops short. */
 		onselecteverything?: () => Promise<void>;
@@ -61,6 +63,7 @@
 		plural,
 		total,
 		onselectall,
+		takesAll = false,
 		onselecteverything,
 		listing = false,
 		onstartagain,
@@ -91,7 +94,7 @@
 	/* The offer states the cap (`MOST_SELECTED`) where the query is bigger, never a false "all": the
 	 * act, then the total, which a narrow bar leaves to the Label. */
 	const offer = $derived(
-		(total ?? 0) > MOST_SELECTED
+		(total ?? 0) > MOST_SELECTED && !takesAll
 			? {
 					act: `Select ${MOST_SELECTED.toLocaleString()}`,
 					of: `of ${(total ?? 0).toLocaleString()}`
