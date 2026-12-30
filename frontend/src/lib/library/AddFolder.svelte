@@ -351,11 +351,11 @@
 		color: var(--sift-ink-3);
 	}
 
-	/* One size, whatever is inside it. */
+	/* One size, whatever is inside it: tall enough for the rule's step whole, where the window is. */
 	:global(.add-sheet) {
 		display: flex;
 		flex-direction: column;
-		block-size: min(80vh, 42rem);
+		block-size: min(80vh, 56rem);
 	}
 
 	.add {
