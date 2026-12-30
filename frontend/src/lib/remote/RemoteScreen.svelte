@@ -178,6 +178,8 @@
 	const cellFiles = $derived(screen?.cell_files ?? []);
 	/* The cells that have come near the screen, whose pictures are asked for. */
 	const near = new SvelteSet<number>();
+	/* The files with no thumbnail yet, drawn as the empty cell is. */
+	const blank = new SvelteSet<string>();
 	const presets = $derived(screen?.presets ?? []);
 
 	function send(action: RemoteAction, value: number | null = null) {
@@ -512,11 +514,13 @@
 									onchoose={() => send('theater.cell', index)}
 								>
 									{#snippet preview()}
-										{#if shows?.file}
+										{#if shows?.file && !blank.has(shows.file)}
+											{@const file = shows.file}
 											<img
 												class="thumb"
-												src={near.has(index) ? thumbUrl({ id: shows.file }) : undefined}
+												src={near.has(index) ? thumbUrl({ id: file }) : undefined}
 												alt=""
+												onerror={() => blank.add(file)}
 												{@attach whenNear(() => near.add(index))}
 											/>
 										{:else if shows?.hidden}

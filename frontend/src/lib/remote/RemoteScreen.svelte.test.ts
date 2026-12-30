@@ -569,6 +569,18 @@ describe('the Remote screen', () => {
 		}
 	});
 
+	it('draws a file with no thumbnail yet as an empty cell, never a broken picture', async () => {
+		const root = await open(aWall());
+		const before = root.querySelectorAll('.cells .thumb').length;
+		const picture = root.querySelector<HTMLImageElement>('img.thumb')!;
+
+		picture.dispatchEvent(new Event('error'));
+		flushSync();
+
+		expect(picture.isConnected).toBe(false);
+		expect(root.querySelectorAll('.cells .thumb')).toHaveLength(before);
+	});
+
 	it("sends a wall's preset as its place in the wall's own list", async () => {
 		const root = await open(aWall());
 
