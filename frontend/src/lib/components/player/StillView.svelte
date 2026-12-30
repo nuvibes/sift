@@ -153,8 +153,13 @@
 		const heldAtStart = held;
 		void driveAnimation(`/api/assets/${wanted}/stream`, canvas, {
 			held: stopped,
-			onsize: (size) => onpicturesize?.(size),
-			onfail: () => (unreachable = true)
+			// A GIF replaced meanwhile, closed or still being read, says nothing of the one now here.
+			onsize: (size) => {
+				if (animating === wanted) onpicturesize?.(size);
+			},
+			onfail: () => {
+				if (animating === wanted) unreachable = true;
+			}
 		}).then((made) => {
 			// The picture moved on during the fetch: closed, not left decoding.
 			if (made === null) return;
