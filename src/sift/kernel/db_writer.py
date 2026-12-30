@@ -192,6 +192,21 @@ class WriterTime:
 JOB_PASSED_OVER_SECONDS = 2.0
 
 
+#: True around a write that a person is waiting to see the end of, made outside their request.
+_AHEAD_OF_JOBS: ContextVar[bool] = ContextVar("db_ahead_of_jobs", default=False)
+
+
+@contextmanager
+def ahead_of_jobs() -> Iterator[None]:
+    """Around background writes a person is waiting on (who may see a file, after a share): each
+    takes the writer's turn as a request's does."""
+    token = _AHEAD_OF_JOBS.set(True)
+    try:
+        yield
+    finally:
+        _AHEAD_OF_JOBS.reset(token)
+
+
 class WriteTurn:
     """The writer's one turn. A request's write is taken before the jobs' writes already waiting,
     so a press waits out the write running now and not the line behind it; a job passed over for
@@ -214,7 +229,7 @@ class WriteTurn:
             self._held = True
             return
         waiting: asyncio.Future[None] = asyncio.get_running_loop().create_future()
-        if foreground.serving():
+        if foreground.serving() or _AHEAD_OF_JOBS.get():
             self._requests.append(waiting)
         else:
             self._jobs.append((waiting, time.monotonic()))

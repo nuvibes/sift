@@ -51,6 +51,11 @@ def request_ended() -> None:
     _SERVING.set(False)
 
 
+def in_the_background() -> None:
+    """For a task a request started that outlives it."""
+    _SERVING.set(False)
+
+
 def answering() -> int:
     """How many requests are being answered now."""
     return _answering

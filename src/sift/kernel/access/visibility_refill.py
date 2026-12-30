@@ -24,6 +24,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from sift.kernel import foreground
 from sift.kernel.access import viewer_leftover
 from sift.kernel.access import visibility_deferred as vd
 from sift.kernel.access import visibility_moving as vm
@@ -31,7 +32,7 @@ from sift.kernel.access import visibility_newest as vn
 from sift.kernel.access import visibility_settled as vs
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection, Row, after_commit, before_commit
-from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PagePacer
+from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PagePacer, ahead_of_jobs
 from sift.kernel.log import get_logger
 
 if TYPE_CHECKING:
@@ -216,10 +217,12 @@ async def _filing_page(database: Database, filing: Row, paced: Paced) -> None:
         return
     limit = paced.filing.size
     files = await _page_of(database, filing, limit)
-    async with database.write() as connection:
-        began = time.monotonic()
-        await vd.file_page(connection, filing, files, limit)
-        announce(Audience.of_user(str(filing["user_id"])), About.LIBRARY)
+    # Somebody is waiting to see these files: the page goes before the jobs' writes.
+    with ahead_of_jobs():
+        async with database.write() as connection:
+            began = time.monotonic()
+            await vd.file_page(connection, filing, files, limit)
+            announce(Audience.of_user(str(filing["user_id"])), About.LIBRARY)
     paced.held(paced.filing, began)
 
 
@@ -350,6 +353,8 @@ def _start(database: Database) -> None:
 
 
 async def _run(database: Database) -> None:
+    # Started by whichever write left a page owed: a request's context would make every page its.
+    foreground.in_the_background()
     paced = PACED()
     try:
         while database in _ASKED:
