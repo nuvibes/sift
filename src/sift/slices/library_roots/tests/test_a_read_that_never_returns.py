@@ -4,7 +4,6 @@ scan reads on while the blocked read is still out."""
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Awaitable, Callable, Iterator
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from sift.kernel.content.mounts import Storage
 from sift.kernel.db import Database
 from sift.kernel.ingress import IngressResult, verify_ingress
 from sift.kernel.jobs import JobContext, JobQueue
+from sift.kernel.tests.silent_disk import Patience, Released
 from sift.slices.library_roots import jobs, taking_in
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.library_roots.tests.conftest import RecordingReindexer
@@ -35,10 +35,10 @@ def _pictures(directory: Path, count: int) -> None:
 
 
 @pytest.fixture
-def hung(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[threading.Event]:
+def hung(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Released]:
     """Every read under the hung share blocks until released; each library is its own storage."""
     share = tmp_path / "share"
-    released = threading.Event()
+    released = Released(Patience(monkeypatch))
     real = verify_ingress
 
     def gate(path: Path, **options: object) -> IngressResult:
@@ -51,13 +51,12 @@ def hung(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[threading.
 
     monkeypatch.setattr(taking_in, "verify_ingress", gate)
     monkeypatch.setattr(lanes, "storage_for", storage)
-    monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", 0.3)
     yield released
     released.set()
 
 
 async def test_a_read_that_never_returns_is_given_up_and_another_storage_reads_on(
-    hung: threading.Event,
+    hung: Released,
     tmp_path: Path,
     context_for: Context,
     library_store: LibraryStore,
@@ -74,6 +73,7 @@ async def test_a_read_that_never_returns_is_given_up_and_another_storage_reads_o
     on_share = await library_store.create_root(name="Share", abs_path=share)
     _pictures(root_path, 4)
 
+    hung.patience.short()
     first = await context_for(jobs.SCAN, {"root_id": on_share.id})
     await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
 
@@ -84,6 +84,8 @@ async def test_a_read_that_never_returns_is_given_up_and_another_storage_reads_o
     )
     assert not hung.is_set(), "the read given up on is still blocked"
 
+    # The other storage answers, so it is given the product's own waits.
+    hung.patience.own()
     second = await context_for(jobs.SCAN, {"root_id": root.id})
     await jobs.scan(second, settings=settings, service=service, reindexer=reindexer)
 

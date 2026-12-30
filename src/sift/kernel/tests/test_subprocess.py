@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 import weakref
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -908,6 +908,17 @@ async def test_a_tool_that_overruns_the_cap_is_still_watched_to_the_end(
 
 # --- the whole tree, on Windows ----------------------------------------------------------------
 
+type LeftOpen = Callable[[], list[object]]
+
+
+@pytest.fixture
+def left_open() -> LeftOpen:
+    """The tools this test started whose job is still open. A tool of an earlier test in this
+    process may still hold one, and is not this test's to answer for."""
+    before = set(sp._JOBS)
+    return lambda: [tool.args for tool in list(sp._JOBS) if tool not in before]
+
+
 WINDOWS_JOBS_ONLY = pytest.mark.skipif(
     not ON_WINDOWS,
     reason="a job object is the Windows answer to a launcher's child; elsewhere nothing is added",
@@ -943,7 +954,9 @@ async def _still_beating(heart: Path) -> bool:
 
 
 @WINDOWS_JOBS_ONLY
-async def test_a_killed_launcher_takes_its_child_with_it(tmp_path: Path) -> None:
+async def test_a_killed_launcher_takes_its_child_with_it(
+    tmp_path: Path, left_open: LeftOpen
+) -> None:
     """`process.kill()` on gallery-dl's one-file launcher would leave the real program (its
     child) downloading with nobody holding it. The kill ends the tool's job, which is the tool
     and everything it started."""
@@ -952,11 +965,13 @@ async def test_a_killed_launcher_takes_its_child_with_it(tmp_path: Path) -> None
         await sp.run([REAL_PYTHON, "-c", _LAUNCHER, _HEARTBEAT, str(heart), "hang"], time_limit=2.0)
     assert heart.exists(), "the grandchild never started, so this proved nothing"
     assert not await _still_beating(heart), "the launcher's child outlived the kill"
-    assert not sp._JOBS, "a job handle was left open"
+    assert not left_open(), "a job handle was left open"
 
 
 @WINDOWS_JOBS_ONLY
-async def test_a_child_left_behind_by_a_tool_that_exited_is_ended_with_it(tmp_path: Path) -> None:
+async def test_a_child_left_behind_by_a_tool_that_exited_is_ended_with_it(
+    tmp_path: Path, left_open: LeftOpen
+) -> None:
     """The same orphan by the other road: the tool leaves normally and its child is still going.
     Closing the job after the run ends it, because the job is made to kill on close."""
     heart = tmp_path / "heart"
@@ -966,7 +981,7 @@ async def test_a_child_left_behind_by_a_tool_that_exited_is_ended_with_it(tmp_pa
     assert result.returncode == 0
     assert heart.exists(), "the grandchild never started, so this proved nothing"
     assert not await _still_beating(heart), "the tool's child outlived the run"
-    assert not sp._JOBS
+    assert not left_open()
 
 
 # --- the memory a background tool may take -------------------------------------------------------
@@ -1007,7 +1022,9 @@ def test_a_background_tool_is_held_to_a_share_of_the_machine(
 @WINDOWS_JOBS_ONLY
 @pytest.mark.parametrize("launcher", ["run", "capture", "stream"])
 async def test_a_background_tool_that_asks_past_its_share_is_ended_and_says_so(
-    monkeypatch: pytest.MonkeyPatch, launcher: str
+    monkeypatch: pytest.MonkeyPatch,
+    launcher: str,
+    left_open: LeftOpen,
 ) -> None:
     monkeypatch.setattr(tool_priority, "_machine_memory", 800 * 2**20)
     argv = [REAL_PYTHON, "-c", _GREEDY]
@@ -1026,7 +1043,7 @@ async def test_a_background_tool_that_asks_past_its_share_is_ended_and_says_so(
                     priority=sp.Priority.BACKGROUND,
                 ):
                     pass
-    assert not sp._JOBS, "a job handle was left open"
+    assert not left_open(), "a job handle was left open"
 
 
 @WINDOWS_JOBS_ONLY
@@ -1090,7 +1107,9 @@ async def test_a_long_lived_child_ends_when_the_process_holding_it_is_killed(
     assert not await _still_beating(heart), "the child outlived the process that held it"
 
 
-async def test_a_long_lived_child_runs_until_it_is_stopped_and_is_reaped(tmp_path: Path) -> None:
+async def test_a_long_lived_child_runs_until_it_is_stopped_and_is_reaped(
+    tmp_path: Path, left_open: LeftOpen
+) -> None:
     """Started, still running when asked, stopped, reaped, and on Windows its job let go once it
     has, so nothing is held for a child that has gone."""
     heart = tmp_path / "heart"
@@ -1102,7 +1121,7 @@ async def test_a_long_lived_child_runs_until_it_is_stopped_and_is_reaped(tmp_pat
     await child.wait(time_limit=10)
     assert child.returncode is not None
     assert not await _still_beating(heart)
-    assert not sp._JOBS, "a job handle was left open for a child that has gone"
+    assert not left_open(), "a job handle was left open for a child that has gone"
 
 
 async def test_waiting_for_a_long_lived_child_is_bounded() -> None:
@@ -1125,6 +1144,7 @@ async def test_a_long_lived_child_that_will_not_start_is_reported() -> None:
 
 async def test_where_there_is_no_job_a_long_lived_child_still_runs(
     monkeypatch: pytest.MonkeyPatch,
+    left_open: LeftOpen,
 ) -> None:
     """There is no job to put it in anywhere but Windows, and a machine that will not make one is the same
     case: the child runs, uncontained, rather than the launch failing over a safety net."""
@@ -1132,7 +1152,7 @@ async def test_where_there_is_no_job_a_long_lived_child_still_runs(
     child = await sp.start_long_lived([REAL_PYTHON, "-c", "import time; time.sleep(60)"])
     try:
         assert child.returncode is None
-        assert not sp._JOBS
+        assert not left_open()
     finally:
         child.kill()
         await child.wait()

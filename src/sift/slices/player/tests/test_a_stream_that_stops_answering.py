@@ -15,6 +15,7 @@ import pytest
 
 from sift.kernel import lanes
 from sift.kernel.content.opened import OpenedFile, open_path
+from sift.kernel.tests.silent_disk import Patience, Released
 from sift.slices.player import service, tuning
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
@@ -22,7 +23,7 @@ from sift.testing.eventually import EVENTUALLY_SECONDS
 class _Blocks(OpenedFile):
     """A file whose second read blocks until released."""
 
-    def __init__(self, path: Path, released: threading.Event) -> None:
+    def __init__(self, path: Path, released: Released) -> None:
         super().__init__(path, os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0)))
         self.released = released
         self.reads = 0
@@ -35,6 +36,8 @@ class _Blocks(OpenedFile):
         if self.reads > 1:
             self.released.wait(EVENTUALLY_SECONDS)
         self.reading = False
+        # The next read hangs; this one had the product's own wait.
+        self.released.patience.short()
         return b"x" * wanted
 
     def close(self) -> None:
@@ -44,15 +47,14 @@ class _Blocks(OpenedFile):
 
 
 @pytest.fixture
-def released(monkeypatch: pytest.MonkeyPatch) -> Iterator[threading.Event]:
-    monkeypatch.setattr(lanes, "FIRST_ANSWER_SECONDS", 0.3)
-    event = threading.Event()
+def released(monkeypatch: pytest.MonkeyPatch) -> Iterator[Released]:
+    event = Released(Patience(monkeypatch))
     yield event
     event.set()
 
 
 async def test_a_stream_that_stops_answering_ends_and_closes_its_file_once_the_read_returns(
-    released: threading.Event, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    released: Released, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     clip = tmp_path / "clip.mp4"
     clip.write_bytes(b"x")
@@ -73,7 +75,7 @@ async def test_a_stream_that_stops_answering_ends_and_closes_its_file_once_the_r
 
 
 async def test_a_stream_whose_file_does_not_open_sends_nothing(
-    released: threading.Event, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    released: Released, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     clip = tmp_path / "clip.mp4"
     clip.write_bytes(b"x")
@@ -83,6 +85,7 @@ async def test_a_stream_whose_file_does_not_open_sends_nothing(
         return open_path(path)
 
     monkeypatch.setattr(service, "open_path", hangs)
+    released.patience.short()
     span = service.ByteRange(start=0, end=9, size=10)
 
     assert [chunk async for chunk in service.read_range(clip, span)] == []
