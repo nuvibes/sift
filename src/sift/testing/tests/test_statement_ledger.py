@@ -46,7 +46,6 @@ def _recorded(small: int, large: int, **more: object) -> dict[str, object]:
         "select:a#1": {
             "stage": "db.read",
             "steps": {str(SMALL): small, str(LARGE): large},
-            "count": 1,
             **more,
         }
     }
@@ -291,6 +290,20 @@ def test_the_record_only_falls_on_its_own() -> None:
     assert refused != []
 
 
+def test_the_record_keeps_nothing_a_slower_machine_would_change() -> None:
+    """The same walk seen twice, its paced work run in more pages the second time: one record."""
+    quick, slow = _walks(1000, 1000), _walks(1000, 1000)
+    for seen in slow.values():
+        seen["select:a#1"].count = 43
+    assert ledger.first_block(quick) == ledger.first_block(slow)
+    kept = ledger.first_block(quick)
+    assert ledger.updated(kept, slow, {}) == (kept, [])
+    assert ledger.updated(kept, slow, {"select:a#1": ledger.Raise("why")})[0]["select:a#1"] == {
+        **kept["select:a#1"],
+        "why": "why",
+    }
+
+
 def test_a_walk_before_ready_is_caught_unless_its_reason_is_recorded() -> None:
     walked = _walks(10, 10, scans=["folders"])
     walked[SMALL]["select:a#1"].requests.add(ledger.BOOT)
@@ -337,7 +350,7 @@ async def test_a_dropped_index_shows_as_a_rise(tmp_path: Path) -> None:
         statement_budget().heard = None
     name = before.name
     assert after.name == name
-    recorded = {name: {"stage": before.stage, "steps": {str(SMALL): before.steps}, "count": 1}}
+    recorded = {name: {"stage": before.stage, "steps": {str(SMALL): before.steps}}}
     walked = {SMALL: {name: ledger.Seen(stage=after.stage, steps=after.steps, requests={"probe"})}}
     assert ledger.rises(recorded, walked) != []
 

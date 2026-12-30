@@ -7,7 +7,8 @@ guest, with the budget hearing every statement (`StatementBudget.heard`), so eac
 with SQLite's own count of its work: the same on any machine and under any load, the queue's
 claim included once it reads over a made queue (`_a_made_queue`). The record
 (`tests/gates/data/statement_ledger.json`) keeps, per SQLite version, each statement's steps at
-both sizes, how many times one request runs it, and, where it may grow, what it is priced by.
+both sizes and, where it may grow, what it is priced by. How many times a request runs one is not
+kept: no rule holds it, and work paced by the clock runs it more often on a slower machine.
 """
 
 from __future__ import annotations
@@ -775,7 +776,6 @@ def entry(small: Seen | None, large: Seen | None) -> dict[str, Any]:
     found: dict[str, Any] = {
         "stage": either.stage,
         "steps": sizes,
-        "count": max(s.count for s in (small, large) if s is not None),
     }
     walked = sorted({table for s in (small, large) if s is not None for table in s.scans})
     if walked:
@@ -947,7 +947,6 @@ def _moved(
             else:
                 steps[size] = now
     moved["steps"] = steps
-    moved["count"] = fresh["count"]
     walked = set(fresh.get("scans", ()))
     new = walked - set(kept.get("scans", ()))
     if new and allowed is None:
