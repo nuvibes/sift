@@ -913,7 +913,7 @@ def test_a_runtime_that_was_slow_to_start_is_asked_again_and_not_at_once(
     """A wait that ran out says the computer was busy, not that the runtime is broken."""
     monkeypatch.setattr(ml_child, "_RUNNING", set())
     now = [1000.0]
-    monkeypatch.setattr(ml_child.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr("sift.kernel.ml.child.time.monotonic", lambda: now[0])
     asked: list[int] = []
     question = DeviceQuestion(_slow_once(asked))
 
