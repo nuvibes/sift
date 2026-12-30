@@ -15531,6 +15531,11 @@ export interface components {
             depth: string;
             /** Device */
             device: string;
+            /**
+             * Device Checking
+             * @default false
+             */
+            device_checking: boolean;
             /** Device Problem */
             device_problem: string | null;
             /** Enabled */
@@ -24697,6 +24702,11 @@ export interface components {
             described_files: number;
             /** Device */
             device: string;
+            /**
+             * Device Checking
+             * @default false
+             */
+            device_checking: boolean;
             /** Enabled */
             enabled: boolean;
             /** Family */

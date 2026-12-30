@@ -7355,6 +7355,11 @@
             "title": "Device",
             "type": "string"
           },
+          "device_checking": {
+            "default": false,
+            "title": "Device Checking",
+            "type": "boolean"
+          },
           "device_problem": {
             "anyOf": [
               {
@@ -7435,6 +7440,7 @@
           "device",
           "depth",
           "device_problem",
+          "device_checking",
           "last_run_at",
           "last_run_canceled",
           "measured_by_another_model",
@@ -28414,6 +28420,11 @@
             "title": "Device",
             "type": "string"
           },
+          "device_checking": {
+            "default": false,
+            "title": "Device Checking",
+            "type": "boolean"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -28504,6 +28515,7 @@
           "running_jobs",
           "problem",
           "why",
+          "device_checking",
           "described_by_another_model",
           "installed",
           "switch"
