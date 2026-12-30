@@ -28397,7 +28397,7 @@
         "type": "object"
       },
       "SelectionTask": {
-        "description": "The last task to act on a selection.",
+        "description": "A task that acts on a selection, or has.",
         "properties": {
           "job_id": {
             "title": "Job Id",
@@ -28455,6 +28455,17 @@
             "title": "Files",
             "type": "integer"
           },
+          "hidden": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hidden"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -28482,6 +28493,7 @@
         "required": [
           "id",
           "files",
+          "hidden",
           "state",
           "task"
         ],
@@ -59954,6 +59966,23 @@
             "schema": {
               "title": "Selection Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task"
             }
           }
         ],

@@ -43,6 +43,7 @@ export type VerbId =
 	| 'share'
 	| 'ask'
 	| 'hide'
+	| 'unhide'
 	| 'save'
 	| 'link'
 	| 'explorer'
@@ -75,6 +76,8 @@ interface FileVerbsContext {
 	runGroups?: readonly RunNowGroup[];
 	/** With the vault open hidden files sit on ordinary walls, so the screen alone cannot say. */
 	allHidden?: boolean;
+	/** Some of them hidden and some not: both ways are offered. */
+	someHidden?: boolean;
 	/**
 	 * A LOCKED TILE: Hide is false and Unhide needs the PIN, so the row offers the PIN or nothing.
 	 */
@@ -129,6 +132,8 @@ export interface FileVerbHandlers {
 	/** OPTIONAL: a guest's request for these in a swap into their own Sift. */
 	ask?: (ids: string[]) => void;
 	hide: (ids: string[]) => void;
+	/** OPTIONAL: the other way, where only some of them are hidden. */
+	unhide?: (ids: string[]) => void;
 	/** OPTIONAL: absent, a locked tile's menu has no row about hiding. */
 	unlock?: () => void;
 	save: (ids: string[]) => void;
@@ -555,7 +560,8 @@ function askVerbs(context: FileVerbsContext): Verb[] {
 }
 
 function hideVerbs(context: FileVerbsContext): Verb[] {
-	const { showingHidden, allHidden = false, allLocked = false, handlers } = context;
+	const { showingHidden, allHidden = false, someHidden = false } = context;
+	const { allLocked = false, handlers } = context;
 	const verbs: Verb[] = [];
 	const unhides = showingHidden || allHidden;
 	if (allLocked && !showingHidden) {
@@ -577,6 +583,14 @@ function hideVerbs(context: FileVerbsContext): Verb[] {
 			group: 'share',
 			run: handlers.hide
 		});
+		if (someHidden && !unhides && handlers.unhide)
+			verbs.push({
+				id: 'unhide',
+				label: 'Unhide',
+				icon: 'visibility',
+				group: 'share',
+				run: handlers.unhide
+			});
 	}
 	return verbs;
 }

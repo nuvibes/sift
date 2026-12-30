@@ -465,7 +465,18 @@ describe('which way the hide verb points', () => {
 		expect(mute.filter((verb) => verb.id === 'hide' || verb.id === 'unlock')).toEqual([]);
 	});
 
-	it('offers to hide when only some of what is picked is hidden', () => {
+	it('offers both ways when only some of what is picked is hidden', () => {
+		const ways = (overrides: Partial<Parameters<typeof fileVerbs>[0]>) =>
+			verbsFor({ handlers: { ...HANDLERS, unhide: NOTHING }, ...overrides })
+				.filter((verb) => verb.id === 'hide' || verb.id === 'unhide')
+				.map((verb) => verb.label);
+		expect(ways({ someHidden: true })).toEqual(['Hide', 'Unhide']);
+		expect(ways({ someHidden: true, allHidden: true })).toEqual(['Unhide']);
+		expect(ways({ someHidden: true, showingHidden: true })).toEqual(['Unhide']);
+		expect(ways({})).toEqual(['Hide']);
+	});
+
+	it('keeps Hide as the first of the two', () => {
 		/* A mixed selection has no single opposite, so it takes the plain meaning: hide the lot.
 		   That is the same rule the heart follows over a mixed set. */
 		expect(hideVerb({ allHidden: false })?.label).toBe('Hide');

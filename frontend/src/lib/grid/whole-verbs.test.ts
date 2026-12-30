@@ -28,6 +28,7 @@ function offered(isAdmin: boolean): Verb[] {
 			isAdmin,
 			canSave: true,
 			showingHidden: false,
+			someHidden: true,
 			count: 312_027,
 			canMove: true,
 			canCompress: true,

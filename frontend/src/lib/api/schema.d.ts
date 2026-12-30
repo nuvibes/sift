@@ -24777,7 +24777,7 @@ export interface components {
         };
         /**
          * SelectionTask
-         * @description The last task to act on a selection.
+         * @description A task that acts on a selection, or has.
          */
         SelectionTask: {
             /** Job Id */
@@ -24799,6 +24799,8 @@ export interface components {
         SelectionView: {
             /** Files */
             files: number;
+            /** Hidden */
+            hidden: number | null;
             /** Id */
             id: string;
             /**
@@ -42058,7 +42060,9 @@ export interface operations {
     };
     read_selection_api_selections__selection_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                task?: string | null;
+            };
             header?: never;
             path: {
                 selection_id: string;

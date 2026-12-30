@@ -18,7 +18,7 @@ from sift.kernel.http import IN_WORDS
 from sift.kernel.jobs import TERMINAL_STATES, Job
 from sift.kernel.seams import FilterEngine
 from sift.kernel.selections import SELECTIONS, UNDO, Kept, Selections
-from sift.kernel.selections.store import LIST_FILES, Lister, title_of
+from sift.kernel.selections.store import LIST_FILES, Lister
 from sift.kernel.wire import MayQuoteAPath, UndoPoint, Wire
 from sift.kernel.wiring import FILTER_ENGINE, part_of
 from sift.slices.auth import csrf_protect, current_viewer
@@ -34,7 +34,7 @@ WALL_LENGTH = 200
 
 
 class SelectionTask(Wire):
-    """The last task to act on a selection."""
+    """A task that acts on a selection, or has."""
 
     job_id: str
     title: str
@@ -51,6 +51,9 @@ class SelectionView(Wire):
 
     id: str
     files: int
+    #: How many of them were in this User's Hidden as it was made, for the way back a menu offers
+    #: beside Hide. None while Hidden is locked, and on a later read.
+    hidden: int | None = None
     #: `listing` while its files are still being written down: an action may be pressed and waits
     #: for them. `failed` where they could not be listed: the files are selected again.
     state: Literal["listing", "ready", "failed"]
@@ -93,19 +96,24 @@ async def _undo_of(job: Job, database: Database, viewer: Viewer) -> UndoPoint | 
 
 
 async def _view(
-    kept: Kept, selections: Selections, access: Repository, database: Database, viewer: Viewer
+    kept: Kept,
+    selections: Selections,
+    access: Repository,
+    database: Database,
+    viewer: Viewer,
+    *,
+    asked: str | None = None,
 ) -> SelectionView:
-    job = await selections.task_of(kept)
+    job = await selections.task_of(kept, asked)
     task = None
     if job is not None and job.type != LIST_FILES:
         lines = (await lines_for(database, access, viewer, {job.id: job.payload})).get(job.id)
         note = job.note
         if lines is not None and lines.note and job.state in TERMINAL_STATES:
             note = text_of(lines.note)
-        title = title_of(job)
         task = SelectionTask(
             job_id=job.id,
-            title=text_of(lines.title) if lines is not None and lines.title else title,
+            title=await selections.title_for(viewer, kept, job),
             state=str(job.state),
             progress=job.progress,
             note=note or None,
@@ -152,8 +160,21 @@ async def select_everything(
     )
     if page.total == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, NOTHING_HERE, headers=IN_WORDS)
+    in_hidden = None
+    if hidden:
+        in_hidden = page.total
+    elif viewer.show_hidden:
+        only = await service.page(
+            viewer,
+            limit=1,
+            offset=0,
+            hidden_only=True,
+            asset_filter=await asked.filter_for(engine, viewer),
+        )
+        in_hidden = only.total
     kept = await selections.make(viewer, asked.as_kept(), wall=wall, files=page.total)
-    return await _view(kept, selections, access, database, viewer)
+    view = await _view(kept, selections, access, database, viewer)
+    return view.model_copy(update={"hidden": in_hidden})
 
 
 @router.get("/selections/{selection_id}")
@@ -163,10 +184,12 @@ async def read_selection(
     access: Annotated[Repository, Depends(wiring.access)],
     database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
+    #: One task that was given it, by id; left out, the last one that was.
+    task: Annotated[str | None, Query(max_length=64)] = None,
 ) -> SelectionView:
     """A selection of this User's own, and how far the task acting on it is."""
     kept = await selections.of(viewer, selection_id)
-    return await _view(kept, selections, access, database, viewer)
+    return await _view(kept, selections, access, database, viewer, asked=task)
 
 
 @router.delete(

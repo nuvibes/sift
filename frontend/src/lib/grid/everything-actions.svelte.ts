@@ -104,10 +104,13 @@ export class EverythingActions {
 	}
 
 	/** Hide them, or bring them back. The task's row never says which way, so its note is told here;
-	 * with Hidden locked the note counts nothing. An Undo only where the wall held none hidden
-	 * before, or none that was not: it would move those too. */
+	 * with Hidden locked the note counts nothing. An Undo only where the selection held none hidden
+	 * before a hide, or none that was not before an unhide: it would move those too. */
 	hide(whole: Everything, hide: boolean): Promise<void> {
-		const locked = !vault.unlocked;
+		const held = whole.inHidden;
+		const allOneWay = hide
+			? held === 'none' || (held === 'unknown' && !vault.unlocked)
+			: held === 'all' || held === 'unknown';
 		const send = (vaulted: boolean) => () =>
 			overFiles(whole, (files) =>
 				api.post<FilesWritten>('/assets/vault', { body: { ...files, vault: vaulted } })
@@ -135,7 +138,7 @@ export class EverythingActions {
 		};
 		return this.#last(whole, send(hide), unsaid(hide), {
 			wording: wording(hide),
-			...(locked || !hide ? { undo: () => void undo() } : {})
+			...(allOneWay ? { undo: () => void undo() } : {})
 		});
 	}
 

@@ -53,6 +53,8 @@ export class KeptSelection {
 	readonly id: string;
 	files = $state(0);
 	state = $state<KeptAnswer['state']>('listing');
+	/** How many of its files were in Hidden as it was made; null where Hidden was locked. */
+	readonly hidden: number | null;
 
 	#following = 0;
 	#letGo = false;
@@ -61,6 +63,7 @@ export class KeptSelection {
 
 	private constructor(answer: KeptAnswer) {
 		this.id = answer.id;
+		this.hidden = answer.hidden ?? null;
 		this.#take(answer);
 	}
 
@@ -104,8 +107,8 @@ export class KeptSelection {
 		return this.state === 'ready';
 	}
 
-	/** Whether the server still has it: a newer one of this wall in this tab takes its place, and it
-	 * keeps only the newest few. */
+	/** Whether the server still has it: a newer one of this wall in this tab takes its place once no
+	 * task is at it, and it keeps only the newest few. */
 	async stillKept(): Promise<boolean> {
 		try {
 			await api.get<KeptAnswer>(addressOf(this.id));
@@ -195,7 +198,10 @@ export class KeptSelection {
 			await wait(FOLLOWED_EVERY_MS);
 			if (turn !== accountTurn()) return null;
 			try {
-				const { task } = await api.get<KeptAnswer>(addressOf(this.id));
+				/* By its own id: another action may have the selection the moment this one ends. */
+				const { task } = await api.get<KeptAnswer>(addressOf(this.id), {
+					query: { task: jobId }
+				});
 				missed = 0;
 				if (task?.job_id !== jobId) return null;
 				if (ENDED.includes(task.state)) return task;
@@ -262,5 +268,13 @@ export class Everything {
 		this.kept = kept;
 		this.asked = { id: kept.id, except_ids: [...unticked] };
 		this.count = kept.files - unticked.size;
+	}
+
+	/** How many of them Hidden holds: every one, none, or some; unknown while it is locked. */
+	get inHidden(): 'all' | 'none' | 'some' | 'unknown' {
+		const { hidden, files } = this.kept;
+		if (hidden === null) return 'unknown';
+		if (hidden === 0) return 'none';
+		return hidden >= files ? 'all' : 'some';
 	}
 }

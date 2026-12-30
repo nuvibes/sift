@@ -18,7 +18,7 @@ from typing import Any, Final
 from fastapi import HTTPException, status
 
 from sift.kernel.access import Actionable, Concealment, Repository, Viewer
-from sift.kernel.access.job_lines import lines_for
+from sift.kernel.access.job_lines import SAID, lines_for
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.db import Database, Row
 from sift.kernel.db_writer import PagePacer, timed_writes
@@ -44,6 +44,10 @@ KEPT_SECONDS: Final = 24 * 60 * 60
 #: The most selections one User keeps at once, whichever walls they were made on.
 MOST_KEPT: Final = 8
 
+#: How long after its task ended a selection stays, for the page that says how it went and offers
+#: its Undo: a browser slows a tab nobody is looking at to one question a minute.
+TOLD_SECONDS: Final = 10 * 60
+
 #: The task that lists the files of a large selection.
 LIST_FILES: Final = "list_selection"
 
@@ -62,6 +66,10 @@ NOTHING_IN_IT: Final = "There are no files in that selection. Select some files 
 #: The files a wall shows a viewer, from what it was asked.
 Lister = Callable[[Viewer, Mapping[str, Any]], Awaitable[Sequence[str]]]
 
+#: What a task that has not begun is called, as its payload will keep it, from that payload and how
+#: many files its selection has; empty for a task it does not know.
+Titles = Callable[[Mapping[str, Any], int], Mapping[str, Any]]
+
 #: A statement written with a task as it is queued: `JobQueue.enqueue`'s `with_row`.
 WithTask = tuple[str, tuple[Any, ...]]
 
@@ -70,16 +78,19 @@ _INSERT = (
     " (id, user_id, wall, created_at, files, question, show_hidden, concealment)"
     " VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
 )
-#: One a wall, and the newest few of all of them.
-_DROP_OLDER = """
-UPDATE selections SET dropped = 1
+#: What a new one takes the place of: one a wall, and the newest few of all of them.
+_OLDER = """
+SELECT id, job_id FROM selections
  WHERE user_id = :user AND dropped = 0 AND id <> :made
    AND (wall = :wall OR id NOT IN (SELECT id FROM selections WHERE user_id = :user
                                     AND dropped = 0 ORDER BY id DESC LIMIT :most))
 """
 _OF_ID = "SELECT * FROM selections WHERE id = ?"
 _DROP = "UPDATE selections SET dropped = 1 WHERE id = ? AND user_id = ?"
-_DROP_OLD = "UPDATE selections SET dropped = 1 WHERE dropped = 0 AND created_at < ?"
+_OLD = "SELECT id, job_id FROM selections WHERE dropped = 0 AND created_at < ?"
+_DROP_THESE = (
+    "UPDATE selections SET dropped = 1 WHERE id IN (SELECT value FROM json_each(?)) AND dropped = 0"
+)
 _DROPPED = "SELECT id, job_id FROM selections WHERE dropped = 1 ORDER BY id"
 _WRITE_PAGE = "INSERT INTO selection_pages (selection_id, page, files) VALUES (?, ?, ?)"
 _LISTED = "UPDATE selections SET files = ?, question = NULL WHERE id = ?"
@@ -171,6 +182,7 @@ class Selections:
         self._queue = queue
         self._clock = clock
         self._lister: Lister | None = None
+        self._titles: Titles | None = None
         #: Only one list at a time is held in memory, and two readers of one selection list it once.
         self._listing = asyncio.Lock()
         #: Between a selection found free and the task that takes it, and while one is let go: its
@@ -180,6 +192,10 @@ class Selections:
     def listed_by(self, lister: Lister) -> None:
         """Hand in what reads a wall's files. Called once, at start."""
         self._lister = lister
+
+    def titled_by(self, titles: Titles) -> None:
+        """Hand in what names a task that has not begun. Called once, at start."""
+        self._titles = titles
 
     async def make(
         self, viewer: Viewer, question: Mapping[str, Any], *, wall: str, files: int
@@ -219,9 +235,21 @@ class Selections:
         )
         async with self._db.write() as connection:
             await connection.execute(_INSERT, row)
-            await connection.execute(
-                _DROP_OLDER, {"user": viewer.id, "made": made, "wall": wall, "most": MOST_KEPT}
-            )
+        older = {"user": viewer.id, "made": made, "wall": wall, "most": MOST_KEPT}
+        await self._let_go(await self._db.fetch_all(_OLDER, older))
+
+    async def _let_go(self, rows: Sequence[Row]) -> None:
+        """Let these go, but for one a task is at or was a moment ago: the page that pressed reads
+        how the task went through it, and lets it go itself. Called while `_taking` is held."""
+        going = [str(row["id"]) for row in rows if not await self._still_told(row["job_id"])]
+        if going:
+            await self._db.execute(_DROP_THESE, (json.dumps(going),))
+
+    async def _still_told(self, job_id: str | None) -> bool:
+        job = None if job_id is None else await self._queue.get(job_id)
+        if job is None or job.type == LIST_FILES:
+            return False
+        return job.state not in TERMINAL_STATES or self._clock() - job.updated_at < TOLD_SECONDS
 
     async def _read(self, viewer: Viewer, question: Mapping[str, Any]) -> list[str]:
         if self._lister is None:
@@ -280,8 +308,13 @@ class Selections:
             raise SelectionRefused(status.HTTP_404_NOT_FOUND, GONE)
         return kept
 
-    async def task_of(self, kept: Kept) -> Job | None:
-        """The task listing a selection's files, or the last that acted on them."""
+    async def task_of(self, kept: Kept, job_id: str | None = None) -> Job | None:
+        """The task listing a selection's files, or the last that acted on them; with `job_id`,
+        that one, where it was given this selection."""
+        if job_id is not None:
+            job = await self._queue.get(job_id)
+            given = None if job is None else job.payload.get("selection")
+            return job if isinstance(given, dict) and given.get("id") == kept.id else None
         return None if kept.job_id is None else await self._queue.get(kept.job_id)
 
     async def _held(self, kept: Kept) -> Job | None:
@@ -289,10 +322,15 @@ class Selections:
         job = await self.task_of(kept)
         return None if job is None or job.state in TERMINAL_STATES else job
 
-    async def _title_for(self, viewer: Viewer, job: Job) -> str | None:
-        """A task's title as this viewer reads it, with what it names; None where it keeps none."""
-        lines = await lines_for(self._db, self._access, viewer, {job.id: job.payload})
-        return text_of(lines[job.id].title) if job.id in lines else None
+    async def title_for(self, viewer: Viewer, kept: Kept, job: Job) -> str:
+        """A task's title as the one whose selection it was given reads it, with what it names:
+        from the moment it is queued, before its row has counted whose Hidden its files are in."""
+        payload: Mapping[str, Any] = job.payload
+        if SAID not in payload and self._titles is not None:
+            payload = {**payload, **self._titles(payload, kept.files)}
+        lines = await lines_for(self._db, self._access, viewer, {job.id: payload})
+        said = text_of(lines[job.id].title) if job.id in lines else ""
+        return said or title_of(job)
 
     async def couldnt_list(self, kept: Kept) -> bool:
         """Whether the files were never listed and nothing is going to list them."""
@@ -315,7 +353,7 @@ class Selections:
                 raise SelectionRefused(status.HTTP_409_CONFLICT, NOTHING_IN_IT)
             held = await self._held(kept)
             if held is not None and held.type != LIST_FILES:
-                raise busy_with(held, await self._title_for(viewer, held))
+                raise busy_with(held, await self.title_for(viewer, kept, held))
             return await queued(kept, (_HELD_BY, (kept.id,)))
 
     async def take_up(self, asked: SelectionAsked, *, user_id: str, job_id: str) -> Kept:
@@ -392,7 +430,9 @@ class Selections:
 
     async def sweep(self) -> int:
         """Let go every selection older than a day; how many went."""
-        await self._db.execute(_DROP_OLD, (int(self._clock()) - KEPT_SECONDS,))
+        async with self._taking:
+            old = await self._db.fetch_all(_OLD, (int(self._clock()) - KEPT_SECONDS,))
+            await self._let_go(old)
         return await self.clear()
 
     async def clear(self) -> int:

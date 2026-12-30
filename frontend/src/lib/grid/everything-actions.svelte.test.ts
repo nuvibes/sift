@@ -14,6 +14,7 @@ const server = vi.hoisted(() => ({
 	task: null as Record<string, unknown> | null,
 	refused: null as string | null,
 	lost: false,
+	hidden: null as number | null,
 	on: { tags: { all: ['one'], some: [] }, collections: { all: [], some: [] } }
 }));
 
@@ -29,7 +30,8 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 			}),
 			post: vi.fn(async (path: string) => {
 				if (path === '/assets/memberships') return server.on;
-				if (path === '/selections') return { id: 'sel', files: 5000, state: 'ready', task: null };
+				if (path === '/selections')
+					return { id: 'sel', files: 5000, hidden: server.hidden, state: 'ready', task: null };
 				if (server.refused) {
 					const words = server.refused;
 					throw new real.ApiError(409, words, words, undefined, false, true);
@@ -58,7 +60,7 @@ let acts: EverythingActions;
 
 beforeEach(async () => {
 	vi.useFakeTimers();
-	Object.assign(server, { task: null, refused: null, lost: false });
+	Object.assign(server, { task: null, refused: null, lost: false, hidden: null });
 	session.viewer = { role: 'admin' } as Viewer;
 	toasts.clear();
 	picks = new WallPicks({
@@ -194,7 +196,25 @@ describe('hiding everything', () => {
 		expect(api.del).toHaveBeenCalled();
 	});
 
-	it('offers no Undo with Hidden open, when some were hidden before', async () => {
+	it.each([
+		[true, 0, true],
+		[true, 12, false],
+		[false, 12, false],
+		[false, 5000, true]
+	])(
+		'with Hidden open, hiding (%s) with %i hidden before offers an Undo: %s',
+		async (hide, hidden, offered) => {
+			vault.unlocked = true;
+			server.hidden = hidden;
+			await picks.pickEverything();
+			await acts.hide(all(), hide);
+			server.task = done('Updated Hidden for 4,999 files.');
+			await passes();
+			expect(said()?.action?.label).toBe(offered ? 'Undo' : undefined);
+		}
+	);
+
+	it('offers no Undo with Hidden open, when nobody knows what was hidden before', async () => {
 		vault.unlocked = true;
 		await acts.hide(all(), true);
 		server.task = done('Updated Hidden for 4,999 files.');
@@ -226,6 +246,12 @@ it('is not let go while a press is on its way', async () => {
 	expect(api.del).not.toHaveBeenCalled();
 	await vi.advanceTimersByTimeAsync(FOLLOWED_EVERY_MS);
 	expect(api.del).toHaveBeenCalledTimes(1);
+});
+
+it('is asked after by its own task, whichever has the selection now', async () => {
+	await acts.rate(all(), 4);
+	await passes();
+	expect(api.get).toHaveBeenCalledWith('/selections/sel', { query: { task: 'job' } });
 });
 
 describe('its task', () => {

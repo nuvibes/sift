@@ -54,7 +54,8 @@ def test_every_file_a_wall_shows_is_selected(client: TestClient, library: Librar
 
     assert made.status_code == 201, made.text
     body = made.json()
-    assert body == {"id": body["id"], "files": 2, "state": "ready", "task": None}
+    ready = {"id": body["id"], "files": 2, "hidden": None, "state": "ready", "task": None}
+    assert body == ready
     assert set(_files_in(client, body["id"])) == {library.shared, library.private}
     assert client.get(f"/api/selections/{body['id']}").json() == body
 
@@ -102,6 +103,25 @@ def test_hiddens_own_wall_selects_what_is_in_hidden(client: TestClient, library:
     assert locked.status_code == 409
     assert _files_in(client, outside["id"]) == [library.shared]
     assert _files_in(client, opened["id"]) == [library.private]
+
+
+def test_a_selection_says_how_many_of_its_files_hidden_holds_only_while_it_is_open(
+    client: TestClient, library: Library
+) -> None:
+    admin = sign_in(client, "admin")
+    assert client.post("/api/selections").json()["hidden"] is None
+    client.app.dependency_overrides[current_viewer] = lambda: Viewer(  # type: ignore[attr-defined]
+        id=admin, role=Role.ADMIN, show_hidden=True
+    )
+
+    def held(query: str = "") -> tuple[int, int]:
+        one = client.post(f"/api/selections{query}").json()
+        return one["files"], one["hidden"]
+
+    assert held() == (2, 0)
+    hide_for_caller(client, "asset", library.private)
+    assert held() == (2, 1)
+    assert held("?hidden=true") == (1, 1)
 
 
 def test_a_walls_username_narrows_it(client: TestClient, library: Library) -> None:
@@ -179,6 +199,7 @@ def test_a_selection_says_whether_its_files_are_listed(
     assert client.get(f"/api/selections/{made}").json() == {
         "id": made,
         "files": 2,
+        "hidden": None,
         "state": "listing",
         "task": None,
     }

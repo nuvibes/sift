@@ -21,6 +21,7 @@ const server = vi.hoisted(() => ({
 	/** What the selection answers next. */
 	state: 'ready' as 'listing' | 'ready' | 'failed',
 	files: 312_027,
+	hidden: null as number | null,
 	task: null as Record<string, unknown> | null,
 	refuse: null as Error | null,
 	posts: [] as { path: string; query?: Record<string, unknown>; body?: Record<string, unknown> }[],
@@ -90,7 +91,8 @@ vi.mock('$lib/api/client', async (importOriginal) => ({
 			) => {
 				if (path === '/selections') {
 					server.posts.push({ path, query: options?.query });
-					return { id: server.id, files: server.files, state: server.state, task: null };
+					const { id, files, hidden, state } = server;
+					return { id, files, hidden, state, task: null };
 				}
 				if (path === '/assets/delete/check') {
 					server.posts.push({ path, body: options?.body });
@@ -352,6 +354,23 @@ it('says a refusal in the server\u2019s words and keeps the selection it still h
 	(await row('Add to', 'Favorites')).click();
 	await until(() => expect(toasts.items.at(-1)?.message).toContain('still working on that'));
 	expect(bar()).toContain('312,027 files selected');
+});
+
+it.each([
+	['none in Hidden', 0, ['Hide'], 'Hide', true],
+	['all in Hidden', LIBRARY, ['Unhide'], 'Unhide', false],
+	['some in Hidden, taken out', 12, ['Hide', 'Unhide'], 'Unhide', false],
+	['some in Hidden, the rest put in', 12, ['Hide', 'Unhide'], 'Hide', true],
+	['Hidden locked', null, ['Hide'], 'Hide', true]
+])('with %s offers the way that changes something', async (_name, hidden, ways, press, vault) => {
+	server.hidden = hidden;
+	await everything();
+	const one = await row('More for', press);
+	const rows = [...document.querySelectorAll('[role="menuitem"]')].map(words);
+	expect(rows.filter((each) => each === 'Hide' || each === 'Unhide')).toEqual(ways);
+	one.click();
+	await until(() => expect(sent('/assets/vault')).toHaveLength(1));
+	expect(sent('/assets/vault')[0].body).toMatchObject({ vault });
 });
 
 it('greys a verb that takes fewer, with how many it takes', async () => {

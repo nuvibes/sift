@@ -668,6 +668,7 @@
 			);
 		},
 		hide: (ids: string[]) => void actions.hide(ids, !unhides(ids)),
+		unhide: (ids: string[]) => void actions.hide(ids, false),
 		unlock: () => vaultPrompt.ask(),
 		save: (ids: string[]) => void actions.save(ids),
 		link: (ids: string[]) => void actions.copyLink(ids[0]),
@@ -754,7 +755,8 @@
 		return {
 			...overAll.handlers(whole, places, !onlyFavorites),
 			...(pinnable ? { pin: (_ids, pinned) => void overAll.pin(whole, pinned) } : {}),
-			hide: () => void overAll.hide(whole, !showingHidden),
+			hide: () => void overAll.hide(whole, !allInHidden(whole)),
+			unhide: () => void overAll.hide(whole, false),
 			move: () => void askToMove([], whole),
 			remove: () => askToDelete([], whole)
 		};
@@ -765,6 +767,11 @@
 	/** Whether Hide would unhide these, read off the files, not the screen. */
 	function unhides(ids: string[]): boolean {
 		return showingHidden || (ids.length > 0 && ids.every((id) => lookup(id)?.hidden));
+	}
+
+	/** The same of everything the wall matches, whose files are not here to be read. */
+	function allInHidden(whole: Everything): boolean {
+		return showingHidden || whole.inHidden === 'all';
 	}
 
 	/** Whether every one of these is a locked tile: hidden, with the vault shut. See `allLocked`. */
@@ -792,11 +799,20 @@
 	const factsOf = (ids: string[]) => ({
 		count: ids.length,
 		allFavorite: allFavorited(ids),
+		allHidden: unhides(ids),
+		// A locked tile is not one: the PIN comes before Unhide.
+		someHidden: ids.some((id) => lookup(id)?.hidden && !lookup(id)?.concealed),
 		handlers: { ...handlers, ...pinHandler } as FileVerbHandlers
 	});
 
 	function builtOver(whole: Everything): Verb[] {
-		const facts = { ...factsOf([]), count: whole.count, allFavorite: onlyFavorites };
+		const facts = {
+			...factsOf([]),
+			count: whole.count,
+			allFavorite: onlyFavorites,
+			allHidden: allInHidden(whole),
+			someHidden: whole.inHidden === 'some'
+		};
 		const verbs = built([], undefined, {
 			...facts,
 			handlers: { ...facts.handlers, ...wholeHandlers(whole) }
@@ -838,7 +854,6 @@
 						}
 					: null,
 				rating: sharedRating(ids),
-				allHidden: unhides(ids),
 				allLocked: allLocked(ids),
 				allPinned: allArePinned(ids),
 				canMove: movable.possible && !(ids.length === 1 && unorganizable[ids[0]]),

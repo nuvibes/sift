@@ -160,6 +160,7 @@ class Actions:
         self._queue = queue
         self._selections = selections
         self._actions: dict[str, Action] = {}
+        selections.titled_by(self._title_before)
 
     def register(self, action: Action) -> None:
         """Declare an action. Called at start, by the feature whose service it calls."""
@@ -189,6 +190,15 @@ class Actions:
             )
 
         return await self._selections.hand_over(viewer, selection, queued)
+
+    def _title_before(self, payload: Mapping[str, Any], files: int) -> dict[str, Any]:
+        """What an action's row will be titled once it begins, for the one who asked for it."""
+        action = self._actions.get(str(payload.get("action")))
+        if action is None:
+            return {}
+        asked = SelectionAsked.model_validate(payload["selection"])
+        total = max(0, files - len(set(asked.except_ids)))
+        return kept(title=action.title(payload["asked"]).counting(total, {}), counting=NAME)
 
     async def run(self, context: JobContext) -> Ended:
         """Carry out the task: the page in hand is always finished, whoever asks it to stop."""

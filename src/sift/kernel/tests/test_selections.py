@@ -5,6 +5,7 @@ task that takes up where a stop left it."""
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
@@ -426,7 +427,8 @@ async def test_a_second_action_is_refused_with_the_name_of_the_first(
     with pytest.raises(SelectionRefused) as refused:
         await actions.start(actors.admin, asked, "mark", {})
     assert refused.value.status_code == 409
-    assert '"Working on selected files"' in refused.value.detail
+    # Named before its task has begun, when its row still keeps no line.
+    assert f'"Mark {kept.files} files"' in refused.value.detail
 
     # Once its row names something, the refusal does too, as the message over it says it.
     context = await _claimed(job_queue)
@@ -794,6 +796,68 @@ async def test_a_new_selection_on_a_wall_takes_the_old_ones_place(
     assert [str(row["id"]) for row in rows] == [made[2].id, made[3].id]
     pages = await temp_db.fetch_all("SELECT DISTINCT selection_id FROM selection_pages")
     assert len(pages) == 2
+
+
+@pytest.mark.parametrize("walls", [("one", "one"), ("one", "two", "three")])
+async def test_a_newer_selection_leaves_the_one_a_task_is_at_until_its_ending_is_told(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    actions: Actions,
+    job_queue: JobQueue,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+    walls: tuple[str, ...],
+) -> None:
+    """Whether the newer one is of the same wall or one too many."""
+    await _library(temp_db, world, 2)
+    monkeypatch.setattr(store, "MOST_KEPT", 2)
+    clock.now = time.time()
+    first = await selections.make(actors.admin, EVERYTHING, wall=walls[0], files=2)
+    job_id = await actions.start(actors.admin, SelectionAsked(id=first.id), "mark", {})
+    for wall in walls[1:]:
+        await selections.make(actors.admin, EVERYTHING, wall=wall, files=2)
+    # Not by a day's clearing either, where the task runs that long.
+    clock.now += store.KEPT_SECONDS + 1
+    await selections.sweep()
+    assert (await selections.of(actors.admin, first.id)).job_id == job_id
+
+    clock.now = time.time()
+    await actions.run(await _claimed(job_queue))
+    await job_queue.complete(job_id, "worker")
+    await selections.make(actors.admin, EVERYTHING, wall="one", files=2)
+    told = await selections.task_of(await selections.of(actors.admin, first.id))
+    assert told is not None and told.note is not None and told.note.startswith("Marked")
+
+    clock.now += store.TOLD_SECONDS + 1
+    await selections.make(actors.admin, EVERYTHING, wall="one", files=2)
+    with pytest.raises(SelectionRefused, match=GONE):
+        await selections.of(actors.admin, first.id)
+
+
+async def test_a_task_is_asked_after_by_its_id_once_another_has_the_selection(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    actions: Actions,
+    job_queue: JobQueue,
+) -> None:
+    await _library(temp_db, world, 2)
+    kept = await selections.make(actors.admin, EVERYTHING, wall="one", files=2)
+    other = await selections.make(actors.admin, EVERYTHING, wall="two", files=2)
+    asked = SelectionAsked(id=kept.id)
+    first = await actions.start(actors.admin, asked, "mark", {})
+    await actions.run(await _claimed(job_queue))
+    await job_queue.complete(first, "worker")
+    second = await actions.start(actors.admin, asked, "mark", {})
+
+    kept = await selections.of(actors.admin, kept.id)
+    found = [await selections.task_of(kept, one) for one in (None, first)]
+    assert [one and one.id for one in found] == [second, first]
+    # And never a task that was given another selection.
+    assert await selections.task_of(other, first) is None
 
 
 async def test_a_selection_cleared_while_a_task_is_at_it_is_kept_for_the_task(

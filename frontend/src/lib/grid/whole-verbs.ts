@@ -26,6 +26,7 @@ export const TAKES: Readonly<Record<string, Takes>> = {
 	move: 'everything',
 	delete: 'everything',
 	hide: 'everything',
+	unhide: 'everything',
 	play: upTo('play them'),
 	theater: upTo('open them in Theater'),
 	assign: upTo('add them to a person'),
