@@ -228,7 +228,8 @@ class WorkerPool:
         self._heartbeat_interval = heartbeat_interval
         self._shutdown_grace = shutdown_grace
         #: Rows queued before this are filled in by `keep_storages`.
-        queue.storages_of = storages_of
+        if storages_of is not None:
+            queue.storages_of = storages_of
         self._watchdog = watchdog
         self._watchdog_interval = watchdog_interval
         self._stale_after = stale_after
