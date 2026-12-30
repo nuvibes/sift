@@ -27,9 +27,10 @@
  */
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 import { clearEarlier } from './earlier.mjs';
@@ -89,28 +90,42 @@ mkdirSync(browseRoot, { recursive: true });
 /* NOT 5171. That is the port a real install runs on, and a machine running this suite may be
  * running one, so binding it either collides with somebody's library or, worse, hands the whole
  * run to it. The tests never touch a port a person would have open. */
-/* WARNING rather than the default INFO, and that is what makes the log worth forwarding at all.
- *
- * `playwright.config.ts` pipes this process's stdout into the run's output, because Playwright
- * drops a web server's stdout unless told not to, and Sift logs to stdout. At INFO the
- * application writes a line for every HTTP request, which over this suite is tens of thousands of
- * them. At WARNING what appears is a refusal, a rejected origin, a job that could not start: the
- * lines somebody chasing a failure actually wants.
+/* Every line Sift logs, a line a request among them, is kept in `test-results/server-<slot>.log`:
+ * a page that never got one of its files is read there, after the run. The run's own output gets
+ * warnings and worse, and whatever is not a log line; tens of thousands of requests would bury them.
  */
 const settings = {
 	SIFT_DATA_DIR: made[0],
 	SIFT_CACHE_DIR: made[1],
 	// Two ports a worker, as `portOf` in own.ts: the server takes the one after its own too.
 	SIFT_PORT: String(5399 + 2 * slot),
-	SIFT_LOG_LEVEL: 'WARNING',
+	SIFT_LOG_LEVEL: 'INFO',
 	/* This tree's server and client, even where its .venv is a link to another tree's. */
 	PYTHONPATH: [join(ROOT, 'src'), process.env.PYTHONPATH].filter(Boolean).join(delimiter)
 };
 
 const child = spawn(python, ['-m', 'sift.main'], {
 	cwd: ROOT,
-	stdio: 'inherit',
+	stdio: ['inherit', 'pipe', 'inherit'],
 	env: { ...process.env, ...settings }
+});
+
+const RESULTS = resolve(HERE, '../test-results');
+mkdirSync(RESULTS, { recursive: true });
+const kept = createWriteStream(join(RESULTS, `server-${slot}.log`));
+
+/** Whether a line belongs in the run's output: anything but an ordinary line of the log. */
+function worthSaying(line) {
+	try {
+		return !['info', 'debug'].includes(JSON.parse(line).level);
+	} catch {
+		return true;
+	}
+}
+
+createInterface({ input: child.stdout }).on('line', (line) => {
+	kept.write(`${line}\n`);
+	if (worthSaying(line)) console.log(line);
 });
 
 /*

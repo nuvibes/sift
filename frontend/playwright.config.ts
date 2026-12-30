@@ -171,9 +171,8 @@ export default defineConfig({
 				 * during a run (a refused live connection, a rejected origin, a job that could not start)
 				 * goes nowhere, and a failure has to be read off the browser alone.
 				 *
-				 * This is affordable because of `SIFT_LOG_LEVEL` in `e2e/serve.mjs`: the application logs
-				 * every request at INFO, which over a suite of this size is tens of thousands of lines. At
-				 * WARNING what comes through is what somebody would want to read.
+				 * `e2e/serve.mjs` passes on warnings and worse, and keeps every line, a line a request
+				 * among them, in `test-results/server-<slot>.log`.
 				 */
 				stdout: 'pipe' as const
 			}))
