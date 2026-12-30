@@ -1090,6 +1090,39 @@ async def test_a_folder_added_without_a_scan_gets_none_after_the_run(
     assert scans == []
 
 
+@pytest.mark.parametrize("everything", [False, True], ids=["skipped", "cancel all"])
+async def test_a_folder_is_read_after_a_skipped_run_and_not_after_everything_was_canceled(
+    job_queue: JobQueue, everything: bool
+) -> None:
+    """Cancel all takes a waiting scan, so it takes the one the run was holding too."""
+    register_handler(BENCHMARK, _nothing, name="Benchmarking the computer running Sift")
+    job_id = await job_queue.enqueue(BENCHMARK, {"root_id": "root-1", "scan": True})
+    scans: list[str] = []
+
+    async def scan(root_id: str, _by: str | None) -> None:
+        scans.append(root_id)
+
+    first = FirstBenchmark()
+    first.now(benchmark.AutomaticRun(job_id=job_id, state="waiting", said="Waiting."))
+    then = ThenScan(
+        queue=job_queue,
+        first=first,
+        scan=scan,
+        called_off=lambda: job_queue.called_off("scan"),
+    )
+    job_queue.listen_for_settled(BENCHMARK, then)
+
+    if everything:
+        await job_queue.cancel_everything()
+    else:
+        await job_queue.cancel(job_id)
+
+    assert scans == ([] if everything else ["root-1"])
+    assert first.run is not None and not first.run.going
+    said = benchmark.failed_sentence(benchmark.STOPPED) if everything else benchmark.SKIPPED
+    assert first.run.said == said
+
+
 # --- the queue to itself, and a real first folder with files -------------------------------------
 
 

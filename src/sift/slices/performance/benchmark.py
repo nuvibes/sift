@@ -397,7 +397,7 @@ class WhenQuiet:
     def listen(self) -> None:
         for kind in sorted(set(self._kinds()) - self._heard):
             self._heard.add(kind)
-            self._queue.listen_for_settled(kind, self)
+            self._queue.listen_for_settled(kind, self, once=True)
 
     async def __call__(self, _job_id: str) -> None:
         self.listen()
@@ -798,7 +798,8 @@ async def _storage_named(
 
 class ThenScan:
     """Once the benchmark has settled, the folder's own first scan: a settled listener, so a run
-    canceled before it was claimed, or one that raised, still lets the folder be read."""
+    canceled before it was claimed, or one that raised, still lets the folder be read; not where
+    the cancel took scans by name too (`called_off`)."""
 
     def __init__(
         self,
@@ -806,10 +807,12 @@ class ThenScan:
         queue: JobQueue,
         first: FirstBenchmark,
         scan: Callable[[str, str | None], Awaitable[None]],
+        called_off: Callable[[], bool] = lambda: False,
     ) -> None:
         self._queue = queue
         self._first = first
         self._scan = scan
+        self._called_off = called_off
 
     async def __call__(self, job_id: str) -> None:
         job = await self._queue.get(job_id)
@@ -818,12 +821,14 @@ class ThenScan:
         run = self._first.run
         root_id = job.payload.get("root_id")
         if run is not None and run.job_id == job_id and run.going:
-            if job.state is JobState.CANCELED and root_id:
+            if job.state is JobState.CANCELED and root_id and not self._called_off():
                 # A person's Skip: the folder goes on to its import on the usual settings.
                 ended = AutomaticRun(job_id=job_id, state="gave_way", said=SKIPPED, holds=False)
             else:
                 ended = AutomaticRun(job_id=job_id, state="failed", said=failed_sentence(STOPPED))
             self._first.now(ended)
+        if self._called_off():
+            return
         if job.payload.get("scan") and isinstance(root_id, str) and root_id:
             await self._scan(root_id, job.requested_by)
             log.info("performance.benchmark.scan_released", job_id=job_id, root_id=root_id)

@@ -124,8 +124,8 @@ class QueueCore:
         self._runs_recorded: dict[str, tuple[str, str, str]] = {}
         #: Those of them whose run with nothing to say writes none.
         self._quiet_unrecorded: set[str] = set()
-        #: Who is told that a job of a type has settled (`listen_for_settled`).
-        self._settled_listeners: dict[str, list[Callable[[str], Awaitable[None]]]] = {}
+        #: Who is told that a job of a type has settled, and whether once (`listen_for_settled`).
+        self._settled_listeners: dict[str, list[tuple[Callable[[str], Awaitable[None]], bool]]] = {}
         #: Who is told, once a cancel, that work of a type was canceled (`listen_for_canceled`).
         self._canceled_listeners: dict[str, list[Callable[[], Awaitable[None]]]] = {}
         #: Finished jobs whose settle waits on a busy database: never reclaimed meanwhile.

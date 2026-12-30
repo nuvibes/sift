@@ -258,6 +258,46 @@ async def test_a_cancel_still_landing_in_chunks_leaves_no_probe_unasked(
     assert {json.loads(row[0])["asset_id"] for row in asked} == assets
 
 
+@pytest.mark.parametrize("way", ["the scan", "its reads too", "all"])
+async def test_reads_canceled_by_name_are_not_asked_again_and_the_next_scan_asks_them(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    job_queue: JobQueue,
+    temp_db: Database,
+    reindexer: RecordingReindexer,
+    small_plan: None,
+    way: str,
+) -> None:
+    pictures(root_path, 3)
+    context = await context_for(jobs.SCAN, {"root_id": root.id})
+    await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
+
+    async def waiting() -> int:
+        (row,) = await rows(
+            temp_db,
+            "SELECT COUNT(*) FROM jobs WHERE type = ? AND state = 'queued'",
+            taking_in.PROBE,
+        )
+        return int(row[0])
+
+    assert await waiting() == 3
+    if way == "the scan":
+        await job_queue.cancel(context.job.id)
+    elif way == "its reads too":
+        await job_queue.stop_types([jobs.SCAN, taking_in.PROBE])
+    else:
+        await job_queue.cancel_everything()
+    await canceling.asked()
+
+    assert await waiting() == (3 if way == "the scan" else 0)
+    again = await context_for(jobs.SCAN, {"root_id": root.id})
+    await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
+    assert await waiting() == 3, "nothing is lost: the next scan asks for what was never read"
+
+
 async def test_a_resumed_walk_canceled_while_it_decides_owes_nothing_past_the_mark(
     context_for: Context,
     root: Root,

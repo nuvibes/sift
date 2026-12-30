@@ -51,7 +51,8 @@ async def owed_after_a_cancel(
 ) -> None:
     """A settle listener for walks: a walk canceled wherever it was (running, or waiting after a
     restart) has every probe it handed out, and the files a cut claim took in past its mark, asked
-    again from its rows, off the call that canceled it."""
+    again from its rows, off the call that canceled it. Reads the cancel took by name are left to
+    the next scan, which asks for every file never read."""
     task = asyncio.ensure_future(_owed_from_the_rows(queue, content, reindexer, job_id))
     _ASKING.add(task)
     task.add_done_callback(_ASKING.discard)
@@ -83,7 +84,9 @@ async def _owed_from_the_rows(
         if len(page.jobs) < MAX_PAGE_SIZE:
             break
         offset += MAX_PAGE_SIZE
-    asked = await _probes_asked_again(queue, content, sorted(owed))
+    asked = 0
+    if not queue.called_off(PROBE):
+        asked = await _probes_asked_again(queue, content, sorted(owed))
     steps, _ = await queue.plan_of(job_id)
     await queue.forget_plan(job_id, steps[-1].seq + 1 if steps else 0)
     log.info("library.scan_cancel_settled", root_id=root_id, probes_asked=asked)

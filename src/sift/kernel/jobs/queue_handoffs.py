@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
@@ -28,6 +30,20 @@ SELECT EXISTS (
           AND state IN ('queued', 'running', 'blocked', 'paused')
 ) AS going
 """
+
+
+#: The kinds of work the stop being told of named itself (None: every kind).
+_CALLED_OFF: ContextVar[Collection[str] | None] = ContextVar("sift_called_off", default=())
+
+
+@contextmanager
+def calling_off(kinds: Collection[str] | None) -> Iterator[None]:
+    """Around telling the listeners of a stop that named these kinds, or everything (None)."""
+    token = _CALLED_OFF.set(kinds)
+    try:
+        yield
+    finally:
+        _CALLED_OFF.reset(token)
 
 
 class HandOffs(QueueCore):
@@ -86,13 +102,23 @@ class HandOffs(QueueCore):
         if only_what_it_did:
             self._quiet_unrecorded.add(job_type)
 
-    def listen_for_settled(self, job_type: str, listener: Callable[[str], Awaitable[None]]) -> None:
+    def listen_for_settled(
+        self, job_type: str, listener: Callable[[str], Awaitable[None]], *, once: bool = False
+    ) -> None:
         """Be told the id of each job of this type that settles: done, failed for good, cancelled.
 
         After the commit, from the call that settled it: how a timed task's scheduler places its
-        next run without any handler queueing one. A listener that raises is logged.
+        next run without any handler queueing one. A listener that raises is logged. With `once`
+        it hears of one job where a cancel took many, of however many of its types.
         """
-        self._settled_listeners.setdefault(job_type, []).append(listener)
+        self._settled_listeners.setdefault(job_type, []).append((listener, once))
+
+    @staticmethod
+    def called_off(job_type: str) -> bool:
+        """For a settle listener: whether the cancel it hears of took this kind of work by name, a
+        pass's Cancel or Cancel all, so that the listener does not queue it again."""
+        kinds = _CALLED_OFF.get()
+        return kinds is None or job_type in kinds
 
     def listen_for_canceled(self, job_type: str, listener: Callable[[], Awaitable[None]]) -> None:
         """Be told that work of this type was canceled, waiting or running: once a cancel, however
@@ -119,8 +145,13 @@ class HandOffs(QueueCore):
             announce_now(EVERY_ADMIN, About.ENDED)
 
     async def _tell_settled(self, rows: Sequence[Row]) -> None:
+        told: list[Callable[[str], Awaitable[None]]] = []
         for row in rows:
-            for listener in self._settled_listeners.get(str(row["type"]), ()):
+            for listener, once in self._settled_listeners.get(str(row["type"]), ()):
+                if once:
+                    if listener in told:
+                        continue
+                    told.append(listener)
                 try:
                     await listener(str(row["id"]))
                 except Exception:

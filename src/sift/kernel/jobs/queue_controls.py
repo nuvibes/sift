@@ -10,8 +10,9 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce_now
 from sift.kernel.db import Row, in_clause
 from sift.kernel.jobs.holding import Pause
-from sift.kernel.jobs.queue_handoffs import HandOffs
+from sift.kernel.jobs.queue_handoffs import HandOffs, calling_off
 from sift.kernel.jobs.queue_rows import Acted, _fetch, _for_the_record, _to_job
+from sift.kernel.jobs.schedules import registered_schedules
 from sift.kernel.jobs.tuning import (
     PARKED_RETENTION_SECONDS,
     PRUNE_BATCH,
@@ -207,6 +208,15 @@ SELECT id, state, priority FROM jobs
  WHERE state IN ('queued', 'running', 'blocked', 'paused')
 """
 
+# A timed task's coming runs, which are no work under way: a pass's Cancel and Cancel all leave them
+# at their moment. Placed again from now instead, a weekly backup canceled weekly would never run.
+_PLACED_FOR_LATER = """
+SELECT id FROM jobs INDEXED BY ix_jobs_queued_later
+ WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > ?
+   AND timing IS NULL AND parent_id IS NULL AND requested_by IS NULL AND attempts = 0
+   AND type IN (SELECT value FROM json_each(?))
+"""
+
 # A family's Cancel: its types, and apart from them every step making only its products. Two
 # reads, so each starts from an index rather than one walking the table for the OR.
 _CANCEL_TYPES = """
@@ -289,28 +299,30 @@ class Controls(HandOffs):
         named: str | None = None,
         said: str | None = None,
         on_canceled: Callable[[set[str]], None] | None = None,
-        settled: bool = False,
+        kinds: Collection[str] | None = (),
     ) -> list[Row]:
         """Cancel these rows `_STOP_CHUNK` at a time, the writer given back between chunks, each
         chunk's running jobs told as soon as it lands. `on_canceled` hears each chunk's kinds before
-        its commit; `settled` writes the runs and tells the settle listeners, as a cancel does."""
+        its commit. The listeners are told after the last chunk, or the one before a failure;
+        `kinds` is what the stop named (`called_off`)."""
         canceled: list[Row] = []
-        for start in range(0, len(ids), _STOP_CHUNK):
-            sql, params = in_clause(_CANCEL_ROWS, ids[start : start + _STOP_CHUNK])
-            async with self._writing() as connection:
-                rows = await _fetch(connection, sql, (named, said, said, self._now(), *params))
-                if rows and on_canceled is not None:
-                    on_canceled({str(row["type"]) for row in rows})
-                if settled:
+        try:
+            for start in range(0, len(ids), _STOP_CHUNK):
+                sql, params = in_clause(_CANCEL_ROWS, ids[start : start + _STOP_CHUNK])
+                async with self._writing() as connection:
+                    rows = await _fetch(connection, sql, (named, said, said, self._now(), *params))
+                    if rows and on_canceled is not None:
+                        on_canceled({str(row["type"]) for row in rows})
                     await self._record_runs(connection, rows, "canceled")
-            if not rows:
-                continue
-            if settled:
-                await self._tell_settled(rows)
-            self._stop_asked([str(row["id"]) for row in rows])
-            canceled.extend(rows)
-        if canceled:
-            announce_now(EVERY_ADMIN, About.ENDED)
+                if rows:
+                    canceled.extend(rows)
+                    self._stop_asked([str(row["id"]) for row in rows])
+        finally:
+            if canceled:
+                announce_now(EVERY_ADMIN, About.ENDED)
+                with calling_off(kinds):
+                    await self._tell_settled(canceled)
+                    await self._tell_canceled(canceled)
         return canceled
 
     async def _stop(
@@ -320,18 +332,22 @@ class Controls(HandOffs):
         named: str | None = None,
         said: str | None = None,
         on_canceled: Callable[[set[str]], None] | None = None,
-        settled: bool = False,
+        kinds: Collection[str] | None = (),
     ) -> list[Row]:
         """Read the live rows a stop takes, off the writer, and cancel them in chunks, running
-        work first so what produces more is stopped before the rest."""
+        work first so what produces more is stopped before the rest. Every cancel comes here; one
+        that names no task (`named`) leaves the runs placed for later."""
         found: list[Row] = []
         for sql, params in reads:
             found.extend(await self._db.fetch_all(sql, params))
-        rows = await self._cancel_rows(
-            _stop_order(found), named=named, said=said, on_canceled=on_canceled, settled=settled
+        if named is None and found:
+            timed = {one.job_type for one in registered_schedules().values() if one.every}
+            asked = (self._now(), json.dumps(sorted(kind for kind in timed if kind)))
+            later = {row["id"] for row in await self._db.fetch_all(_PLACED_FOR_LATER, asked)}
+            found = [row for row in found if row["id"] not in later]
+        return await self._cancel_rows(
+            _stop_order(found), named=named, said=said, on_canceled=on_canceled, kinds=kinds
         )
-        await self._tell_canceled(rows)
-        return rows
 
     async def _acted(self, ids: Sequence[str]) -> Acted:
         """What a press took, by the rows that are still there."""
@@ -371,7 +387,6 @@ class Controls(HandOffs):
             named=job_id,
             said=said,
             on_canceled=on_canceled,
-            settled=True,
         )
         if not rows:
             return []
@@ -423,9 +438,9 @@ class Controls(HandOffs):
 
         Running and blocked work go too: work produces work, so stopping only what waits leaves the
         producer refilling the queue (`_CANCEL_EVERYTHING`). Nothing is deleted; what it costs is
-        the machine time already spent.
+        the machine time already spent. A timed task's coming run stays (`_PLACED_FOR_LATER`).
         """
-        rows = await self._stop([(_CANCEL_EVERYTHING, ())])
+        rows = await self._stop([(_CANCEL_EVERYTHING, ())], kinds=None)
         if not rows:
             return Acted(0)
         heads = sorted({str(row["root_id"]) for row in rows if row["root_id"] is not None})
@@ -455,7 +470,7 @@ class Controls(HandOffs):
             reads.append((_CANCEL_PRODUCTS, (making,)))
         if not reads:
             return Acted(0)
-        rows = await self._stop(reads)
+        rows = await self._stop(reads, kinds=frozenset(job_types))
         log.info("job.canceled_types", job_types=sorted(job_types), job_count=len(rows))
         return await self._acted([str(row["id"]) for row in rows])
 

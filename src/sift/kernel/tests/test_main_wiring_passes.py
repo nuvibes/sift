@@ -637,7 +637,7 @@ async def test_the_first_benchmark_reads_the_application_only_when_it_runs(
             self.settled: list[Any] = []
             self.off = False
 
-        def listen_for_settled(self, _job_type: str, listener: Any) -> None:
+        def listen_for_settled(self, _job_type: str, listener: Any, **_how: Any) -> None:
             self.settled.append(listener)
 
         async def enqueue(self, job_type: str, payload: dict[str, Any], **kwargs: Any) -> str:
@@ -799,7 +799,7 @@ async def test_the_self_test_reads_the_machine_only_when_it_runs(
     assert faces.installed(detector) and not search.installed(detector)
 
     class _Queue:
-        def listen_for_settled(self, _job_type: str, _listener: Any) -> None:
+        def listen_for_settled(self, _job_type: str, _listener: Any, **_how: Any) -> None:
             return None
 
     class _Workbench:

@@ -297,7 +297,12 @@ def build_benchmark(
     )
     queue.listen_for_settled(
         performance.BENCHMARK,
-        performance.ThenScan(queue=queue, first=first, scan=partial(_scan, queue)),
+        performance.ThenScan(
+            queue=queue,
+            first=first,
+            scan=partial(_scan, queue),
+            called_off=lambda: queue.called_off(library_roots.SCAN),
+        ),
     )
     quiet = performance.WhenQuiet(
         runner=runner,

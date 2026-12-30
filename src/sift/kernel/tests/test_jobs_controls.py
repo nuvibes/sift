@@ -1412,7 +1412,7 @@ async def test_a_chunk_already_finished_when_its_stop_lands_is_passed_over(
     told: list[list[str]] = []
     job_queue.listen_for_stops(lambda ids: told.append(list(ids)))
 
-    assert await job_queue._cancel_rows([finished], settled=True) == []
+    assert await job_queue._cancel_rows([finished]) == []
     assert told == []
 
 
