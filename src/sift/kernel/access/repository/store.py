@@ -68,16 +68,6 @@ from sift.kernel.vocabulary import Subject, SubjectKind
 log = get_logger(__name__)
 
 
-def _row_name(row: Row) -> str | None:
-    """What a resolved row was called, off whichever column that row keeps its name in."""
-    mapping = dict(row)
-    for column in ("title", "name", "original_filename", "filename"):
-        value = mapping.get(column)
-        if value:
-            return str(value)
-    return None
-
-
 @dataclass(frozen=True, slots=True)
 class Named:
     """A thing an event is about, as the record keeps it: its kind, its id, what it was CALLED.
@@ -246,7 +236,7 @@ class Repository(
                 Recording(
                     user_id=viewer.id,
                     verb="hidden" if vault else "revealed",
-                    subjects=(Named("folder", folder_id, _row_name(rows[0])),),
+                    subjects=(Named("folder", folder_id, str(rows[0]["name"])),),
                 )
             ],
             # And as this user's own opinion, which outlives `hidden_at` being cleared on a reveal.

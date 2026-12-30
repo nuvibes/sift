@@ -41,11 +41,12 @@ async def test_a_file_renamed_on_disk_is_recorded_by_its_present_name_alone_or_a
     assert names == ["solo.mp4", "solo.mp4"]
 
 
-async def test_a_folder_with_no_name_is_recorded_without_one(
+async def test_a_hidden_folder_is_recorded_by_its_name(
     access: Repository, actors: Actors, world: World, temp_db: Database
 ) -> None:
-    await temp_db.execute("UPDATE folders SET name = '' WHERE id = ?", (world.mid,))
+    [called] = await temp_db.fetch_all("SELECT name FROM folders WHERE id = ?", (world.mid,))
 
     assert await access.set_folder_vault(actors.admin, world.mid, vault=True) is True
 
-    assert [row["name"] for row in await temp_db.fetch_all(_FOLDER, (world.mid,))] == [None]
+    recorded = [row["name"] for row in await temp_db.fetch_all(_FOLDER, (world.mid,))]
+    assert recorded == [called["name"]] and called["name"]
