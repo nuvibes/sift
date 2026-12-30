@@ -252,7 +252,10 @@ DELETE FROM gone_from_hidden
 _OR_HIDDEN_ITSELF = """
         OR EXISTS (SELECT 1 FROM asset_user_state s
                     WHERE s.asset_id = thing_id AND s.user_id = gone_from_hidden.user_id
-                      AND s.hidden = 1)"""
+                      AND s.hidden = 1
+                      AND NOT EXISTS (SELECT 1 FROM held_carried c
+                                       WHERE c.asset_id = s.asset_id AND c.user_id = s.user_id
+                                         AND c.held = 'hidden'))"""
 # With what was kept as an earlier library folder of the file went, which was added again since.
 _OF_ROOT_KNOWN_NOW = splice(
     _KNOWN_NOW.replace("known = 0", "(known = 0 OR held = 0)"),
@@ -273,6 +276,8 @@ SELECT u.id, 'asset', v.asset_id, 0
     NOT_KEPT=splice(_NOT_KEPT, KIND="asset", THING="v.asset_id"),
 )
 
+# A hide Sift gave the file as it left a folder that hid it (`held_follows`) is not the User's own:
+# the file is held through that folder still.
 # What holds a file in the Hidden of each User whose verdict says so, but for one who hid the file
 # itself: every place above each copy, and what it belongs to that is in Hidden. A folder the walk
 # never reached is held by nothing that can be shown, and so is a file with no copy left to say where
@@ -295,7 +300,10 @@ SELECT user_id, 'asset', {{FILE}}, kind, id, holds FROM (
          UNION SELECT 'site', up.site_id FROM ({{SITES}}) up) holder
    WHERE {{NOT_KEPT}}
      AND NOT EXISTS (SELECT 1 FROM asset_user_state s
-                      WHERE s.asset_id = {{FILE}} AND s.user_id = u.id AND s.hidden = 1)
+                      WHERE s.asset_id = {{FILE}} AND s.user_id = u.id AND s.hidden = 1
+                      AND NOT EXISTS (SELECT 1 FROM held_carried c
+                                       WHERE c.asset_id = s.asset_id AND c.user_id = s.user_id
+                                         AND c.held = 'hidden'))
      AND EXISTS (SELECT 1 FROM asset_locations l WHERE l.asset_id = {{FILE}})
      AND NOT EXISTS (SELECT 1 FROM asset_locations l
                       WHERE l.asset_id = {{FILE}} AND l.folder_id IS NOT NULL
@@ -357,7 +365,10 @@ _KEEP_FILE: Final = splice(
    WHERE COALESCE((SELECT v.concealed FROM viewer_assets v
                     WHERE v.user_id = u.id AND v.asset_id = OLD.id),
                   (SELECT s.hidden FROM asset_user_state s
-                    WHERE s.asset_id = OLD.id AND s.user_id = u.id)) = 1
+                    WHERE s.asset_id = OLD.id AND s.user_id = u.id
+                      AND NOT EXISTS (SELECT 1 FROM held_carried c
+                                       WHERE c.asset_id = s.asset_id AND c.user_id = s.user_id
+                                         AND c.held = 'hidden'))) = 1
      AND {{NOT_KEPT}}""",
     KNOWN_NOW=splice(_KNOWN_NOW, OR_ITSELF=_OR_HIDDEN_ITSELF, WHICH="thing_id = OLD.id"),
     GOES=splice(_GOES, KIND="asset", THING="OLD.id", STILL=_STILL_HELD),
@@ -723,7 +734,7 @@ def say_in_a_copy(database: Path, said_at: int, user_id: str) -> None:
 # --- the table and its triggers ------------------------------------------------------------------
 
 COMPONENT: Final = "gone_from_hidden"
-VERSION: Final = 3
+VERSION: Final = 4
 
 # Each trigger that is missing, or older than one of the verdict's on the same table: a delete runs
 # the newest first, and the verdict's take away what these read.
@@ -790,10 +801,10 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 2:
         for statement in (CREATE_THROUGH, CREATE_THROUGH_INDEX, *TURNED):
             await connection.execute(statement)
+    # Every trigger written again: what a library folder's delete keeps of a file whose folder had
+    # gone before (3), and a hide given to a file by Sift not read as the User's own (4).
+    if on_disk < 4:
         await make_first(connection, TRIGGERS, TRIGGERS)
-    # What a library folder's delete keeps of a file whose folder had gone before.
-    elif on_disk < 3:
-        await make_first(connection, TRIGGERS, ["gone_root_departs"])
 
 
 register_schema_initializer(

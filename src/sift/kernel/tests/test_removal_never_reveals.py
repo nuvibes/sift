@@ -149,7 +149,7 @@ async def test_history_says_sift_kept_the_file_held_and_not_that_somebody_did(
     assert admin is not None
     told = repr(await history_of_asset(library.db, library.access, admin, library.file))
     assert "Sift kept " in told
-    assert " hidden when it left a hidden folder" in told
-    assert " when it left a folder kept private from them" in told
+    assert " hidden: the file left a hidden folder" in told
+    assert ": the file left a folder kept private from guest " in told
     assert "You hid" not in told
     assert "was kept private from" not in told

@@ -459,7 +459,8 @@ def kept_private(guest: Part, what: Part) -> Line:
         what,
         " private from guest ",
         guest,
-        " when it left a folder kept private from them",
+        ": the file left a folder kept private from guest ",
+        guest,
     )
 
 

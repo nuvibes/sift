@@ -1,6 +1,6 @@
 {
   "versions": {
-    "held_follows": 1,
+    "held_follows": 2,
     "identity": 4,
     "workbench": 24,
     "access": 6,
@@ -18,7 +18,7 @@
     "music": 6,
     "stash_boxes": 21,
     "visibility": 49,
-    "gone_from_hidden": 3,
+    "gone_from_hidden": 4,
     "importing": 1,
     "player": 7,
     "theater": 8,
@@ -4419,6 +4419,8 @@
     "gone_through_tag_turned": "tag_user_state",
     "held_copy_departs": "asset_locations",
     "held_folder_departs": "folders",
+    "held_hide_shown": "asset_user_state",
+    "held_restrict_lifted": "acl_grants",
     "held_root_departs": "library_roots",
     "insights_file_departs": "assets",
     "insights_redo_asset_people_in": "asset_people",

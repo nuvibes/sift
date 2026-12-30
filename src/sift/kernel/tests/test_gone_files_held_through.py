@@ -202,12 +202,14 @@ async def test_a_file_found_again_in_another_hidden_folder_is_held_through_that_
     assert await library.held() == 0
 
 
-async def test_a_file_found_again_and_shown_is_kept_of_no_more(library: Library) -> None:
+async def test_a_file_found_again_in_the_open_keeps_the_hide_it_was_given(library: Library) -> None:
+    """Its copy in the hidden folder went while the file stayed, so the hide is the file's own: a
+    copy found in an open folder does not show it, and it is held as it goes."""
     await library.hide("folder")
     await library.db.execute("DELETE FROM asset_locations")
     await library.placed(COVE, "cove/a.jpg")
     await library.go("copy first")
-    assert await library.held() is None
+    assert await library.held() == 1
 
 
 @pytest.mark.parametrize("goes", ["folder", "library folder", "tag", "the hide of a tag"])

@@ -200,8 +200,27 @@ TRIGGERS: Final[dict[str, tuple[str, str]]] = {
     ),
 }
 
+# A mark stands only while what it marks does: a person showing the file, or lifting the restrict,
+# ends it, so a later hide of their own is theirs.
+ENDED: Final = (
+    """
+CREATE TRIGGER IF NOT EXISTS held_hide_shown AFTER UPDATE OF hidden ON asset_user_state
+WHEN OLD.hidden = 1 AND NEW.hidden = 0
+BEGIN
+  DELETE FROM held_carried
+   WHERE asset_id = NEW.asset_id AND user_id = NEW.user_id AND held = 'hidden';
+END""",
+    """
+CREATE TRIGGER IF NOT EXISTS held_restrict_lifted AFTER DELETE ON acl_grants
+WHEN OLD.object_type = 'item' AND OLD.effect = 'restrict'
+BEGIN
+  DELETE FROM held_carried
+   WHERE asset_id = OLD.object_id AND user_id = OLD.subject_user_id AND held = 'restricted';
+END""",
+)
+
 COMPONENT: Final = "held_follows"
-VERSION: Final = 1
+VERSION: Final = 2
 
 
 async def keep_true(connection: Connection) -> None:
@@ -216,6 +235,9 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(CREATE)
         await gone_from_hidden.make_first(connection, TRIGGERS, TRIGGERS)
+    if on_disk < 2:
+        for trigger in ENDED:
+            await connection.execute(trigger)
 
 
 register_schema_initializer(
@@ -223,6 +245,7 @@ register_schema_initializer(
     VERSION,
     initialize,
     depends_on=["identity", "library", "content", "user_state", "access", "visibility"],
+    baseline=1,
 )
 # After the verdict's own start check, which may write its triggers again.
 register_schema_invariant(COMPONENT, keep_true, after=["visibility", gone_from_hidden.COMPONENT])
