@@ -1,4 +1,6 @@
 /* The line over a wall while files are imported: how many, a turning arc, and the time on a hover. */
+import type { TaskRecord } from '$lib/jobs/standing';
+import { noEnd, passOf, range, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { api } from '$lib/api/client';
@@ -11,12 +13,12 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn(), pushState: vi.fn(), replaceSt
 let drawn: Record<string, unknown>;
 
 /** The queue's page, with the Generate pass carrying this time. */
-function reading(generate: object) {
+function reading(ends: TaskRecord['ends']) {
 	imports.page = {
 		jobs: [],
 		housekeeping: [],
 		families: {
-			generate: { label: 'Generate', types: [], outstanding: 12, waiting: 12, ...generate }
+			generate: passOf('Generate', record({ state: 'working', running: 1, ends }))
 		}
 	} as unknown as typeof imports.page;
 }
@@ -63,7 +65,7 @@ describe('the importing line', () => {
 	});
 
 	it.each(['.spinner', '.what'])('says how many and how long at %s, and reads nothing', (part) => {
-		reading({ quick_seconds: 900, slow_seconds: 2100 });
+		reading(range(900, 2100));
 		pointAt(part);
 		expect(tip()).toBe('Importing 12 files. About 15 to 35 minutes left.');
 		expect(api.get).not.toHaveBeenCalled();
@@ -72,7 +74,7 @@ describe('the importing line', () => {
 	it('says why there is no time, and the count alone before the tasks are read', () => {
 		pointAt('.what');
 		expect(tip()).toBe('Importing 12 files');
-		reading({ time_unknown: CALCULATING_FIRST_FILES });
+		reading(noEnd('first_files'));
 		flushSync();
 		expect(tip()).toBe(`Importing 12 files. ${CALCULATING_FIRST_FILES}.`);
 	});

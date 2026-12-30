@@ -534,8 +534,10 @@ async def test_activity_and_tasks_say_one_last_run_for_a_chore_that_is_a_task(
     chores = await _housekeeping(queue, summary, None, None)
     activity = next(one for one in chores if one.task == "enrichment")
     swept = (await queue.last_finished_runs([task.job_type]))[task.job_type]
-    assert activity.last_state == "done", "the sweep, not a file's failed question"
-    assert activity.last_started_at == swept.started_at
+    last_run = activity.record.last
+    assert last_run is not None
+    assert last_run.outcome == "done", "the sweep, not a file's failed question"
+    assert last_run.ended_at == swept.finished_at
     assert tasks_last is not None and tasks_last.outcome == "done"
     assert tasks_last.ended_at == swept.finished_at
 
@@ -1398,7 +1400,8 @@ async def test_a_task_whose_job_hands_out_work_ran_for_as_long_as_its_family(
 
     chores = await _housekeeping(queue, WorkSummary(states={}, run={}, since=None), None, None)
     activity = next(one for one in chores if one.task == "enrichment")
-    assert activity.last_state == "canceled", "Activity's row reads the same run"
+    assert activity.record.last is not None
+    assert activity.record.last.outcome == "canceled", "Activity's row reads the same run"
 
 
 @pytest.mark.regression

@@ -350,7 +350,8 @@ async def test_the_run_is_not_pinned_by_work_that_is_waiting_for_a_time(
 
 @pytest.mark.integration
 async def test_the_whole_table_is_not_scanned_once_per_read(temp_db: Database) -> None:
-    """The summary is held for a few seconds, and this is the reason the screen is affordable.
+    """The summary is held for as long as it cost, many times over and a few seconds at most, and
+    this is the reason the screen is affordable.
 
     The Jobs screen re-reads whenever the queue says anything, so during an import, scanned once
     per request, it would scan once per finished job and slow the import to a crawl. A screen that

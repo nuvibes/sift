@@ -1,5 +1,7 @@
 /* Import tasks: what happens to a file as it arrives, and what is missing from the files here. */
 
+import { held, noEnd, range, record } from '$lib/jobs/testing-records';
+import type { TaskRecord } from '$lib/jobs/standing';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import taskWhenSource from './TaskWhen.svelte?raw';
@@ -13,8 +15,6 @@ import { taskList, type TaskView } from '$lib/jobs/tasks.svelte';
 import type { components } from '$lib/api/schema';
 import { sayWindow } from '$lib/shell/when';
 import { jobChanges } from '$lib/library/changes.svelte';
-
-type FamilyOfWork = components['schemas']['FamilyOfWork'];
 
 const mocks = vi.hoisted(() => ({
 	fetchSettings: vi.fn(),
@@ -106,7 +106,6 @@ function taskRow(id: string, over: Partial<TaskView> = {}): TaskView {
 		locations: false,
 		dry: false,
 		dry_run: null,
-		paused: false,
 		dry_running: false,
 		explain: `What ${id} does.`,
 		when_help: '',
@@ -124,9 +123,7 @@ function taskRow(id: string, over: Partial<TaskView> = {}): TaskView {
 		set_in: id === 'smart-search' ? 'semantic' : id,
 		last: null,
 		next_run: null,
-		waiting: 0,
-		held: 0,
-		running: false,
+		record: record(),
 		press: 'Run now',
 		reads: [],
 		off: null,
@@ -285,24 +282,31 @@ it('leaves a label with nothing to take off exactly as it is', async () => {
 	expect(await noteOf(IDENTIFY)).toContain('1 Smart Search');
 });
 
-/** Activity's page, as `/jobs` answers it, with these passes; the Tasks page for every other read. */
-function activity(families: Record<string, Partial<FamilyOfWork>>): void {
-	const page = {
-		jobs: [],
-		total: 0,
-		counts: {},
-		families: Object.fromEntries(
-			Object.entries(families).map(([id, over]) => [
-				id,
-				{ label: id, types: [], outstanding: 0, waiting: 0, done: 0, total: 0, ...over }
-			])
-		)
-	};
-	const tasks = mocks.get.getMockImplementation();
+/** The Tasks page with these stages as they stand; every other read as it was. */
+function standing(records: Record<string, TaskRecord>, paused = false): void {
+	const others = mocks.get.getMockImplementation();
 	mocks.get.mockImplementation((url: string, ...rest: unknown[]) =>
-		url === '/jobs' ? Promise.resolve(page) : tasks?.(url, ...rest)
+		url === '/jobs'
+			? Promise.resolve({ jobs: [], families: {}, housekeeping: [], paused })
+			: url === '/tasks'
+				? Promise.resolve({
+						quiet_hours: {
+							starts: '23:00',
+							ends: '07:00',
+							open: false,
+							opens_at: 0,
+							closes_at: null
+						},
+						keep_awake: true,
+						awake_now: false,
+						tasks: TASKS.map((id) => taskRow(id, { record: records[id] ?? record() }))
+					})
+				: others?.(url, ...rest)
 	);
 }
+
+const working = (over: Parameters<typeof record>[0] = {}) =>
+	record({ state: 'working', running: 1, left: { queued: 33 }, ...over });
 
 /* The faces, meaning and watermarks of a whole-library Identify at its last 33 files: the counts
    are the library's, the time is Activity's. */
@@ -312,20 +316,33 @@ const IDENTIFY_ROWS = [
 	row('watermarks', 'Watermarks', { files: 1788 })
 ];
 
-it("says the time Activity states for the stage's run going, never a second estimate", async () => {
+it('says the time of the files queued, and then of all the scan has still to bring', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: IDENTIFY_ROWS }));
-	activity({
-		identify: { outstanding: 33, waiting: 33, quick_seconds: 16, slow_seconds: 35 },
-		semantic: {}
-	});
-
+	standing({ identify: working({ ends: range(600, 1200) }) });
+	await taskList.load();
 	await draw();
-
-	await vi.waitFor(async () => expect(await noteOf(IDENTIFY)).toContain(sayWindow(16, 35)));
+	await vi.waitFor(async () => expect(await noteOf(IDENTIFY)).toContain(sayWindow(600, 1200)));
 	const note = await noteOf(IDENTIFY);
 	expect(note).toContain('1,785 faces');
-	expect(note).not.toContain('hour');
-	expect(note).not.toContain('tasks at the same time');
+	expect(note).not.toContain('scanned');
+
+	const coming = { queued: 7, coming: 400 };
+	standing({
+		identify: working({ left: coming, ends: range(5, 30), with_the_read: range(1200, 2400) })
+	});
+	jobChanges.changed();
+	await vi.waitFor(async () =>
+		expect(await noteOf(IDENTIFY)).toContain(
+			'under a minute. More files are still being scanned: about 20 to 40 minutes until the last one is done.'
+		)
+	);
+	standing({
+		identify: working({ left: coming, ends: noEnd('measuring'), with_the_read: noEnd('counting') })
+	});
+	jobChanges.changed();
+	await vi.waitFor(async () =>
+		expect(await noteOf(IDENTIFY)).toMatch(/Calculating\. More files are still being scanned\.$/)
+	);
 });
 
 it.each(['scan', 'generate', 'identify'])(
@@ -334,19 +351,8 @@ it.each(['scan', 'generate', 'identify'])(
 		mocks.fetchBuildSheet.mockResolvedValue(
 			sheet({ rows: [...IDENTIFY_ROWS, row('thumbnails', 'Thumbnails', { files: 678 })] })
 		);
-		const answers = (paused: boolean) =>
-			mocks.get.mockResolvedValue({
-				quiet_hours: { starts: '23:00', ends: '07:00', open: false, opens_at: 0, closes_at: null },
-				keep_awake: true,
-				awake_now: false,
-				tasks: TASKS.map((id) => taskRow(id, { running: true, paused: paused && id === stage }))
-			});
-		answers(true);
-		const work = { outstanding: 678, waiting: 678, quick_seconds: 600, slow_seconds: 1500 };
 		const fact = (name: string) => stageRow(stage).querySelector(`[data-fact="${name}"]`);
-
-		// Activity's page is read apart and may be behind: the chip and the time follow the task.
-		activity({ [stage]: work });
+		standing({ [stage]: held('paused') });
 		await taskList.load();
 		await draw();
 		await vi.waitFor(() => expect(fact('paused')?.textContent).toContain('Paused'));
@@ -355,8 +361,7 @@ it.each(['scan', 'generate', 'identify'])(
 		if (stage !== 'scan') await vi.waitFor(async () => expect(await noteOf(stage)).not.toBe(''));
 		expect(await noteOf(stage)).not.toContain('Paused');
 
-		answers(false);
-		activity({ [stage]: work });
+		standing({ [stage]: working({ ends: range(600, 1500) }) });
 		jobChanges.changed();
 		await vi.waitFor(() => expect(fact('running')?.textContent).toContain('In progress'));
 		expect(fact('paused')).toBeNull();
@@ -364,51 +369,23 @@ it.each(['scan', 'generate', 'identify'])(
 	}
 );
 
-it('with no run going, says the same pricing over what waits, until the last pass ends', async () => {
+it('with no run going, says what a run over what waits would take', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: IDENTIFY_ROWS }));
-	activity({
-		identify: { waiting: 90000, quick_seconds: 60000, slow_seconds: 80000 },
-		semantic: { waiting: 90000, quick_seconds: 64800, slow_seconds: 86400 }
+	standing({
+		identify: record({ left: { on_request: 90000 }, would_take: range(64800, 86400) })
 	});
-
+	await taskList.load();
 	await draw();
-
 	await vi.waitFor(async () => expect(await noteOf(IDENTIFY)).toContain('about 18 to 24 hours'));
 });
 
-it('says Calculating while a pass of the stage cannot state a range, never "Not enough"', async () => {
-	mocks.fetchBuildSheet.mockResolvedValue(
-		sheet({
-			rows: [
-				row('previews', 'Hover previews', { files: 449 }),
-				row('sprites', 'Scrubber strips', { files: 449 }),
-				row('fingerprints', 'Fingerprints', { files: 3985 })
-			]
-		})
-	);
-	activity({
-		generate: { waiting: 449, time_unknown: 'Measuring.' },
-		fingerprint: { waiting: 3985, quick_seconds: 600, slow_seconds: 1200 }
-	});
-
-	await draw();
-
-	await vi.waitFor(async () => expect(await noteOf(GENERATE)).toContain('Calculating'));
-	expect(await noteOf(GENERATE)).not.toMatch(/\d:\d\d/);
-	const note = await noteOf(GENERATE);
-	expect(note).toContain('3,985 fingerprints');
-	expect(note).not.toContain('Not enough');
-	expect(note).not.toContain('about');
-});
-
-it('and while nothing has finished to say how long until a range, says so', async () => {
+it('says Calculating, and what for, while the stage cannot say a range', async () => {
 	mocks.fetchBuildSheet.mockResolvedValue(
 		sheet({ rows: [row('thumbnails', 'Thumbnails', { files: 40 })] })
 	);
-	activity({ generate: { waiting: 40 } });
-
+	standing({ generate: working({ ends: noEnd('first_files') }) });
+	await taskList.load();
 	await draw();
-
 	await vi.waitFor(async () =>
 		expect(await noteOf(GENERATE)).toBe(
 			'40 thumbnails. Calculating: waiting for the first files to finish'
@@ -445,8 +422,8 @@ it('says Scan is up to date only where every library folder could be read', asyn
 });
 
 it.each([
-	['a run of it is queued', { waiting: 1 }],
-	['it runs', { running: true }]
+	['a run of it is queued', { record: record({ state: 'due', waiting: 1 }) }],
+	['it runs', { record: record({ state: 'working', running: 1 }) }]
 ])('never says a stage is up to date while %s', async (_when, over) => {
 	mocks.get.mockResolvedValue({ ...AT_REST, tasks: TASKS.map((id) => taskRow(id, over)) });
 	mocks.fetchBuildSheet.mockResolvedValue(sheet({ rows: [row('faces', 'Faces')] }));
@@ -696,7 +673,7 @@ it('makes the count of files a product left out open them, each with why, beside
 	// A name keeps its capitals inside the sentence.
 	const named = stageRow('identify').querySelector('[data-left-out="meaning"] button')!;
 	expect(named.closest('.sentence')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-		"8 files failed. Sift couldn't check for Smart Search. Try again"
+		"8 files failed. Sift couldn't describe them for Smart Search. Try again"
 	);
 
 	const tasks = mocks.get.getMockImplementation();

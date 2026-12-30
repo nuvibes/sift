@@ -121,9 +121,9 @@ def test_a_pass_waiting_for_a_folder_names_it_and_hands_over_the_way_to_it(
         ],
     )
 
-    scan = client.get("/api/jobs").json()["families"]["scan"]
-    assert scan["reason"] == "Waiting for Films to answer."
-    assert scan["waiting_for"] == [{"id": FOLDER_ID, "name": "Films"}]
+    later = client.get("/api/jobs").json()["families"]["scan"]["record"]["later"]
+    assert later["said"] == "Waiting for Films to answer."
+    assert later["folders"] == [{"id": FOLDER_ID, "name": "Films"}]
 
 
 def test_two_failed_runs_are_counted_and_neither_is_named(client: TestClient) -> None:

@@ -33,8 +33,8 @@ from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.switchboard import Readiness, Switch, Switchboard
 from sift.kernel.jobs.task_state import (
     Failed,
-    Held,
     HeldBy,
+    HeldWork,
     LastRun,
     NoEnd,
 )
@@ -58,13 +58,8 @@ from sift.slices.media_jobs.activity_waits import _held_by as _held_by
 from sift.slices.media_jobs.activity_waits import held_words as held_words
 from sift.slices.media_jobs.activity_waits import later_of as later_of
 from sift.slices.media_jobs.activity_waits import over_folders as over_folders
-from sift.slices.media_jobs.activity_wire import (
-    FamilyOfWork,
-    KindOfWork,
-    Later,
-    NamedFolder,
-    PartOfWork,
-)
+from sift.slices.media_jobs.activity_wire import KindOfWork, Later, NamedFolder, PartOfWork
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.pooled import FIRST_FILES, RAN_WITHIN, Priced, priced_together, say
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
 from sift.slices.media_jobs.presses import Presses
@@ -80,7 +75,6 @@ AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
 _HOLD: dict[str, object] = {
     "time_unknown": AFTER_THE_BENCHMARK,
     "no_end": None,
-    "for_task": None,
     "pace": None,
 }
 #: What the Scan row and every pass after it say in place of a time before the first count of
@@ -429,7 +423,6 @@ async def _family(
     family: Family, types: list[str], reads: _Reads
 ) -> tuple[FamilyOfWork, bool, int]:
     """One long pass's row, whether presses alone describe it, and its files waiting for a run."""
-    _left, carried_outstanding, _by = reads.carried
     off, priced, (left, counted_left, done, total, parts, outstanding) = await _own_work(
         family, types, reads
     )
@@ -440,7 +433,8 @@ async def _family(
         # A coordinator's live tasks are among the files the library's counts already hold.
         library_left = counted_left if parts else left
         left, done, total, parts = _with_presses(press, library_left, done, total, parts)
-    alone = outstanding > 0 and not carried_outstanding.get(family) and not (press and press.going)
+    walked = _walked(reads.lines, family)
+    alone = outstanding > 0 and not walked and not (press and press.going)
     if press is not None and press.alone:
         estimate, standing = await _of_presses(reads, family, priced, press, at_once), 0
     else:
@@ -466,7 +460,7 @@ async def _family(
         paused=paused,
         allowed=on and ready,
         # Asked only of a held family: the hour is the answer to "held until when".
-        window=Held(by=HeldBy.WINDOW, opens=await reads.board.window_opens(family))
+        window=HeldWork(by=HeldBy.WINDOW, opens=await reads.board.window_opens(family))
         if held_now
         else None,
         quiet=held_by(held_rows=reads.held_rows),
@@ -492,9 +486,9 @@ async def _family(
         done=min(done, total),
         total=total,
         parts=parts,
-        time_unknown=_for_task(for_task, more=False) if standing and standing >= left else None,
-        for_task=_for_task(for_task, more=True) if 0 < standing < left else None,
-        waiting_for_task=for_task,
+        # A run going over the library hands out the files no task is about yet.
+        waiting_for_task=0 if walked else for_task,
+        handed_out_later=for_task if walked else 0,
         paused=paused,
         held=held,
         reason=_reason(held, up_to_date=on and ready and left <= 0 and outstanding == 0),
@@ -507,11 +501,22 @@ async def _family(
     return _why_no_time(row, press, left), True, standing
 
 
-def _reason(held: Held | None, *, up_to_date: bool) -> str | None:
+def _reason(held: HeldWork | None, *, up_to_date: bool) -> str | None:
     """Why the pass is not running, in one sentence, or None while it is or could be."""
     if held is not None:
         return held_words(held)
     return NOTHING_WAITING if up_to_date else None
+
+
+def _walked(lines: Sequence[LiveProducts | LiveWork], family: Family) -> bool:
+    """Whether a run of this pass is going over the library: its page and the tasks it hands out
+    name their products. A file's own task on its way in names none, and reaches no other file."""
+    return any(
+        line.named
+        and not getattr(line, "pressed", False)
+        and any(PRODUCT_FAMILIES.get(key) is family for key in line.products)
+        for line in lines
+    )
 
 
 def _why_no_time(row: FamilyOfWork, press: Presses, left: float) -> FamilyOfWork:
@@ -625,18 +630,6 @@ def _live(reads: _Reads, family: Family, types: Sequence[str]) -> list[tuple[str
         if any(PRODUCT_FAMILIES.get(key) is family for key in line.products)
     ]
     return [*own, *brought]
-
-
-def _for_task(files: int, *, more: bool) -> str | None:
-    """What waits for its task's own run, said apart from the time left, or None for nothing."""
-    if files <= 0:
-        return None
-    said = f"{files:,} more" if more else f"{files:,}"
-    return (
-        f"{said} waits until its own task runs."
-        if files == 1
-        else f"{said} wait until their own task runs."
-    )
 
 
 async def _estimate(
@@ -763,7 +756,6 @@ _NOT_RUNNING: dict[str, object] = {
     "time_unknown": None,
     "no_end": None,
     "pace": None,
-    "for_task": None,
 }
 
 
@@ -796,7 +788,7 @@ def not_running(
         away = [one for job_type in row.types for one in put_off.get(job_type, ())]
         waiting_for: list[NamedFolder] = []
         later: Later | None = None
-        held: Held | None = None
+        held: HeldWork | None = None
         if away and len(away) >= row.outstanding:
             later = later_of(away)
             said, waiting_for = later.said, later.folders
@@ -807,7 +799,7 @@ def not_running(
             and now - _RAN.get(key, -math.inf) >= RAN_WITHIN
             and (ledger is None or ledger.open_run(Family(key)) is None)
         ):
-            held = Held(by=HeldBy.OTHER_TASKS, tasks=holders)
+            held = HeldWork(by=HeldBy.OTHER_TASKS, tasks=holders)
             said = held_words(held)
         else:
             continue

@@ -35,8 +35,8 @@ def test_a_pass_paused_with_nothing_waiting_still_says_paused(client: TestClient
     client.post("/api/jobs/pause", json={"family": "fingerprint"})
 
     families = client.get("/api/jobs").json()["families"]
-    assert families["fingerprint"]["paused"] is True
-    assert families["semantic"]["paused"] is False
+    assert families["fingerprint"]["record"]["held"]["by"] == "paused"
+    assert families["semantic"]["record"]["held"] is None
 
 
 def test_paused_work_says_no_time_and_says_one_again_after_resume(
@@ -55,11 +55,13 @@ def test_paused_work_says_no_time_and_says_one_again_after_resume(
         page = client.get("/api/jobs").json()
         rows = [page["families"]["scan"]]
         rows += [one for one in page["housekeeping"] if one["job_type"] == "dedup_scan"]
-        timed = ("quick_seconds", "slow_seconds", "time_unknown")
-        return [(one["reason"], any(one.get(key) for key in timed)) for one in rows]
+        return [
+            ((held := one["record"]["held"]) and held["by"], one["record"]["ends"] is not None)
+            for one in rows
+        ]
 
     assert said() == [(None, True), (None, True)]
     client.post("/api/jobs/pause", json={})
-    assert said() == [("Paused.", False), ("Paused.", False)]
+    assert said() == [("paused", False), ("paused", False)]
     client.post("/api/jobs/resume", json={})
     assert said() == [(None, True), (None, True)]

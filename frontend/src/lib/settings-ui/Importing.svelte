@@ -32,7 +32,8 @@
 	import { Button, HistorySentence, Note, SettingLink } from '$lib/components/common';
 	import { pieceOf, place, type ToastPiece } from '$lib/components/common/toast-pieces';
 	import { resolveAddress, settingsPath } from './sections';
-	import { stageTime } from '$lib/jobs/family';
+	import { inEcoMode } from '$lib/jobs/family';
+	import { endSaid } from '$lib/jobs/standing';
 	import { Queue } from '$lib/jobs/queue.svelte';
 	import { STAGES, taskList, type TaskView } from '$lib/jobs/tasks.svelte';
 	import { COPY as TASKS } from './ScheduledTasks.search';
@@ -70,7 +71,7 @@
 	const FOLDERS = settingsPath(resolveAddress('library'));
 	let retrying = $state<string | null>(null);
 	let generation = 0;
-	/* Activity's rows: a stage's time is the one Activity's Time left states. */
+	/* Activity's page: whether Sift is in eco mode, which every time says. */
 	const activity = new Queue();
 
 	onMount(() => {
@@ -143,7 +144,7 @@
 	}
 
 	/* What a stage's row says beside its button: how many of EACH thing is missing, by name, and
-	 * how long that takes as Activity's Time left says it, a range or Calculating. */
+	 * how long the ones queued take, and then all the scan has still to bring. */
 	function countNote(products: readonly string[], stage: string): string | undefined {
 		if (sheet === null) return undefined;
 		const missing = rowsOf(products).filter((row) => row.files > 0);
@@ -154,18 +155,23 @@
 		const parts = missing.map(
 			(row) => `${row.files.toLocaleString()} ${naming(row.label, row.files)}`
 		);
-		const about = stageTime(activity.page, products);
-		// Paused, the row's chip says why there is no time.
-		if (about === null || taskList.row(stage)?.paused) return `${parts.join(', ')}.`;
-		// A sentence of the pass's own (Calculating, or why it stopped) rather than a range.
-		if (/^[A-Z]/.test(about)) return COPY.untimed(parts.join(', '), about);
-		return COPY.about(parts.join(', '), about);
+		const record = taskList.row(stage)?.record;
+		const eco = inEcoMode(activity.page);
+		const about = endSaid(record?.ends ?? record?.would_take, eco);
+		if (!record || !about) return `${parts.join(', ')}.`;
+		// A sentence of its own (Calculating, or why it stopped) rather than a range.
+		const said = /^[A-Z]/.test(about)
+			? COPY.untimed(parts.join(', '), about)
+			: COPY.about(parts.join(', '), about);
+		if (!record.with_the_read) return said;
+		// These files, and then the ones the scan has still to bring: two times for two things.
+		return COPY.alsoComing(said, endSaid(record.with_the_read, eco));
 	}
 
 	/** Whether a stage's task runs or has runs queued, so nothing missing yet is not up to date. */
 	function underWay(stage: string): boolean {
 		const task = taskList.row(stage);
-		return task !== undefined && (task.running || task.waiting > 0);
+		return task !== undefined && (task.record.state === 'working' || task.record.waiting > 0);
 	}
 
 	/** The products in a stage a run has given up on, with how many files each. */
@@ -304,7 +310,7 @@
 	{#each cannotIn(products) as row (row.key)}
 		<!-- A sentence, so it wraps like one: only a fact (a count, a time) keeps to one line.
 		     DRESSED BY: .sentence (the foot line holds every fact but this one to one line) -->
-		{@const words = said(inSentence(row.label))}
+		{@const words = said(inSentence(row.label), row.cannot)}
 		{@const lastBreak = words.lastIndexOf(' ')}
 		<!-- The sentence's last word rides with the press, so a narrow line breaks inside the
 		     sentence and never leaves the press alone under it. -->

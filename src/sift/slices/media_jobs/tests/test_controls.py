@@ -45,9 +45,9 @@ def test_a_pass_a_sub_task_or_the_whole_queue_pauses_and_resumes(client: TestCli
     held = client.post("/api/jobs/pause", json={"family": "identify"}).json()
     assert held["paused"] is False and "face_scan" in held["types"]
     page = client.get("/api/jobs", params={"fold": "true", "limit": 100}).json()
-    assert page["families"]["identify"]["paused"] is True
-    assert page["families"]["identify"]["reason"] == "Paused."
-    assert page["families"]["scan"]["paused"] is False
+    # No models are here: it says that, since Resume alone would start nothing.
+    assert page["families"]["identify"]["record"]["state"] == "cannot_run"
+    assert page["families"]["scan"]["record"]["held"] is None
     row = {one["id"]: one for one in page["jobs"]}["01HX00000000000000000000C2"]
     assert row["steps"]["state"] == "paused"
     flat = client.get("/api/jobs", params={"type": "identify"}).json()["jobs"]

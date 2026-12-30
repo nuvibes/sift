@@ -25,7 +25,8 @@ from sift.slices.media_jobs.activity_families import (
     not_running,
     over_folders,
 )
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, Later, NamedFolder
+from sift.slices.media_jobs.activity_wire import Later, NamedFolder
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 
 UNREACHABLE = Away(
     "Waiting for the library folder to answer (The system cannot find the file specified)."

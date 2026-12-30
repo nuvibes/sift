@@ -17,8 +17,8 @@ from sift.kernel.jobs.task_state import (
     Ends,
     Facts,
     Failed,
-    Held,
     HeldBy,
+    HeldWork,
     Later,
     Left,
     NoEnd,
@@ -30,12 +30,8 @@ from sift.slices.media_jobs.activity_families import (
     WAITING_FOR_QUIET_HOURS as WAITING_FOR_QUIET_HOURS,
 )
 from sift.slices.media_jobs.activity_families import _running_together
-from sift.slices.media_jobs.activity_waits import HELD_WORDS, Away, later_of
+from sift.slices.media_jobs.activity_waits import NO_ROOM_HELD, Away, later_of
 from sift.slices.media_jobs.activity_wire import Chore
-
-#: A chore with work outstanding, none of it running, and some of it parked until somebody gives
-#: the password (`WaitingForPassword`): the row's own rows say which key, and the unlock bar asks.
-WAITING_FOR_UNLOCK = "Blocked: enter your password to continue."
 
 
 def _run_type(chore: HousekeepingChore) -> str:
@@ -94,7 +90,7 @@ def _record(
     )
     return record_of(
         Facts(
-            held=None if by is None else Held(by=by),
+            held=None if by is None else NO_ROOM_HELD if by is HeldBy.NO_ROOM else HeldWork(by=by),
             later=later,
             running=running,
             waiting=max(0, one.outstanding - running),
@@ -158,31 +154,6 @@ async def _housekeeping(
         ends = _ends(chore, quick, slow, a_person=own is not None and own.waiting)
         record = _record(one, running, by, later, ends, run)
         rows.append(
-            Chore(
-                job_type=chore.job_type,
-                label=chore.label,
-                record=record,
-                running=running,
-                outstanding=one.outstanding,
-                later=later,
-                failed=one.failed,
-                quick_seconds=quick,
-                slow_seconds=slow,
-                last_started_at=None if run is None else run.started_at,
-                last_seconds=None if run is None else run.seconds,
-                last_state=None if run is None else run.state.value,
-                last_error=None if run is None or run.error is None else in_plain_words(run.error),
-                last_job=None if run is None else run.id,
-                task=chore.task,
-                reason=WAITING_FOR_UNLOCK
-                if by is HeldBy.PASSWORD
-                else HELD_WORDS[by]
-                if by is not None
-                else chore.waiting
-                if own is not None and own.waiting
-                else None
-                if later is None
-                else later.said,
-            )
+            Chore(job_type=chore.job_type, label=chore.label, record=record, task=chore.task)
         )
     return rows

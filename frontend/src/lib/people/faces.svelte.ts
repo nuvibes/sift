@@ -2,7 +2,7 @@
 
 import { accountTurn } from '$lib/shell/account-scoped';
 import { isFinished, Queue } from '$lib/jobs/queue.svelte';
-import { stageTime } from '$lib/jobs/family';
+import { passTime } from '$lib/jobs/family';
 import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
 import { asked, type PageAsk } from '$lib/grid/anchor';
 import { api, ApiError } from '$lib/api/client';
@@ -611,7 +611,7 @@ class Sweep {
 
 	/** How long is left as Activity's Time left says it for faces: a range, or Calculating. */
 	get timeLeft(): string {
-		return stageTime(this.#activity.page, ['faces']) ?? CALCULATING_FIRST_FILES;
+		return passTime(this.#activity.page, 'identify') ?? CALCULATING_FIRST_FILES;
 	}
 
 	/* Read Activity's rows again, at most every few seconds. */

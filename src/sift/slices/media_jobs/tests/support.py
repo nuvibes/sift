@@ -21,7 +21,6 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.ml import steps
 from sift.slices.media_jobs import jobs, probing
-from sift.slices.media_jobs.activity_families import CALCULATING_THE_COUNT
 from sift.testing.eventually import until_here
 
 Context = Callable[[str, dict[str, object]], Awaitable[JobContext]]
@@ -33,8 +32,8 @@ def counted_page(client: TestClient, **params: object) -> dict[str, Any]:
 
     def counted() -> dict[str, Any] | None:
         body: dict[str, Any] = client.get("/api/jobs", params=params).json()
-        unknown = {one["time_unknown"] for one in body["families"].values()}
-        return None if CALCULATING_THE_COUNT in unknown else body
+        ends = [one["record"]["ends"] for one in body["families"].values()]
+        return None if any(one and one["unknown"] == "counting" for one in ends) else body
 
     return until_here(counted, "the first count after the start landed")
 

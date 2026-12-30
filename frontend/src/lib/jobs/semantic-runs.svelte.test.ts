@@ -1,5 +1,7 @@
 /* The two long-running things searching by meaning does, followed from outside any one screen. */
 
+import type { TaskRecord } from './standing';
+import { noEnd, passOf, range, record } from './testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { settingChanges } from '$lib/library/changes.svelte';
@@ -250,8 +252,8 @@ describe('reading a run while it goes', () => {
 
 describe('how long is left', () => {
 	/* One figure on every screen: Activity's Time left for meaning, never a rate of its own. */
-	const family = (over: Record<string, unknown>) => ({
-		families: { semantic: { label: 'Smart Search', types: [], done: 0, total: 0, ...over } }
+	const family = (ends: TaskRecord['ends']) => ({
+		families: { semantic: passOf('Smart Search', record({ state: 'working', ends })) }
 	});
 
 	it('says Calculating before Activity has a row to read', async () => {
@@ -265,7 +267,7 @@ describe('how long is left', () => {
 	});
 
 	it("says Activity's range for meaning, whatever the count did lately", async () => {
-		activity.page = family({ outstanding: 4, waiting: 90, quick_seconds: 600, slow_seconds: 900 });
+		activity.page = family(range(600, 900));
 		let left = 100;
 		semanticStatus.mockImplementation(async () =>
 			status({ described_files: 200 - left, waiting_files: left, running_jobs: 1 })
@@ -280,17 +282,13 @@ describe('how long is left', () => {
 	});
 
 	it("says the row's own words while Activity's row has stopped", async () => {
-		activity.page = family({
-			outstanding: 4,
-			waiting: 95,
-			time_unknown: 'Waiting for other work.'
-		});
+		activity.page = family(noEnd('stalled'));
 		semanticStatus.mockResolvedValue(
 			status({ described_files: 5, waiting_files: 95, running_jobs: 1 })
 		);
 		await attach();
 
-		expect(describing.timeLeft).toBe('Waiting for other work.');
+		expect(describing.timeLeft).toBe('Waiting for other work');
 	});
 });
 

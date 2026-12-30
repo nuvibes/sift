@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The Tasks pane's words, and what somebody can type to find them. */
 import { counted } from '$lib/entity/entity-counts';
+import type { components } from '$lib/api/schema';
 import type { Searchable } from './search';
 
 export const COPY = {
@@ -65,10 +66,17 @@ export const COPY = {
 		/* A task whose schedule is another pane's: the row says where, before the link. */
 		setOn: 'You set when this task runs on',
 		/* With how long it took where that is known, as Activity's Other tasks say it. */
-		lastRan: (when: string, took: string | null) =>
-			took ? `Last finished ${when}, ${took}` : `Last finished ${when}`,
-		lastFailed: (when: string) => `Last run failed ${when}`,
-		lastCanceled: (when: string) => `Last run canceled ${when}`,
+		last: {
+			done: (when, took) => (took ? `Last finished ${when}, ${took}` : `Last finished ${when}`),
+			partly: (when) => `Last finished ${when}, with some work left`,
+			nothing_to_do: (when) => `Last ran ${when}, with nothing to do`,
+			no_longer_applies: (when) => `Last run no longer needed ${when}`,
+			failed: (when) => `Last run failed ${when}`,
+			canceled: (when) => `Last run canceled ${when}`
+		} satisfies Record<
+			components['schemas']['Outcome'],
+			(when: string, took: string | null) => string
+		>,
 		next: (when: string) => `Next ${when}`,
 		/* The count says what it counts: "3 files queued", "1 run queued". */
 		waiting: (n: number, unit: string) => `${counted(n)} ${unit} queued`,

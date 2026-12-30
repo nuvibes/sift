@@ -34,8 +34,6 @@ function job(id: string, more: Partial<Job> = {}): Job {
 		type: 'thumbnail',
 		attempts: 1,
 		max_attempts: 3,
-		ending: null,
-		later: null,
 		created_at: 1_700_000_000,
 		updated_at: 1_700_000_000,
 		error: null,
@@ -48,6 +46,8 @@ function job(id: string, more: Partial<Job> = {}): Job {
 		subject_id: null,
 		steps: null,
 		names: null,
+		ending: null,
+		later: null,
 		waits_for_password: false,
 		reason: null,
 		...more
@@ -229,4 +229,44 @@ it.each([
 	expect(words(host.querySelector('.what'))).toBe('Delete 1,000 files');
 	expect(words(host.querySelector('.doing'))).toBe(note);
 	expect(host.querySelector('.card') !== null).toBe(phone);
+});
+
+describe('how a run ended, and what a waiting one waits for', () => {
+	const chip = () => words(host.querySelector('.badge'));
+
+	it.each([
+		[null, 'Done'],
+		['partly', 'Partly done'],
+		['nothing_to_do', 'Up to date'],
+		['no_longer_applies', 'No longer needed']
+	] as const)('says a done run that ended %s as %s', (ending, said) => {
+		draw(job('one', { state: 'done', ending }));
+		expect(chip()).toBe(said);
+	});
+
+	it('says a scheduled run is scheduled and when, and never Queued', () => {
+		const at = 1_700_000_100 + 14 * 3600;
+		const later = { at, why: 'schedule', said: 'Waiting.', folders: [] } as const;
+		draw(job('one', { state: 'queued', run_after: at, later: { ...later, folders: [] } }));
+		expect([chip(), words(host.querySelector('.scheduled'))]).toEqual([
+			'Scheduled',
+			'starts in 14 hours'
+		]);
+	});
+
+	it('says what a run put off waits for, with no countdown to a moment that moves', () => {
+		const said = 'Waiting for changes to the library to finish.';
+		const at = 1_700_000_160;
+		draw(
+			job('one', {
+				state: 'queued',
+				run_after: at,
+				later: { at, why: 'settling', said, folders: [] }
+			})
+		);
+		expect([chip(), words(host.querySelector('.scheduled'))]).toEqual([
+			'Waiting for changes',
+			'Waiting for changes to the library to finish'
+		]);
+	});
 });

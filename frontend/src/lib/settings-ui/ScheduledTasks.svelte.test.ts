@@ -1,6 +1,7 @@
 /* The Tasks pane: quiet hours as one row at the top, Import tasks, every other task folded under
  * them, Activity under that, and every setting filed here drawn. */
 
+import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import type { SettingEntry, SettingSection } from '$lib/settings-ui/settings';
@@ -43,7 +44,6 @@ function task(id: string, over: Partial<TaskView> = {}): TaskView {
 		locations: false,
 		dry: false,
 		dry_run: null,
-		paused: false,
 		dry_running: false,
 		explain: `What ${id} does.`,
 		when_help: '',
@@ -61,9 +61,7 @@ function task(id: string, over: Partial<TaskView> = {}): TaskView {
 		set_in: '',
 		last: null,
 		next_run: null,
-		waiting: 0,
-		held: 0,
-		running: false,
+		record: record(),
 		press: 'Run now',
 		reads: [],
 		off: null,

@@ -1,6 +1,7 @@
 /* The work queue's first page, read once for everybody who needs it, and reduced to what a
  * screen asks. */
 
+import { leftOf } from '$lib/jobs/left';
 import { api, ApiError } from '$lib/api/client';
 import { UNREACHABLE } from '$lib/shell/unreachable';
 import type { components } from '$lib/api/schema';
@@ -280,10 +281,8 @@ export class Imports {
 			this.#settling = null;
 		}
 		const families = Object.values(page.families ?? {});
-		if (families.some((one) => one.outstanding > 0)) return;
-		const unsettled = families.some(
-			(one) => one.waiting > 0 && one.on && one.ready && one.reason === null
-		);
+		if (families.some(({ record }) => record.state === 'working' || record.state === 'due')) return;
+		const unsettled = families.some(({ record }) => record.state === 'idle' && leftOf(record) > 0);
 		if (!unsettled) return;
 		this.#settling = setTimeout(() => {
 			this.#settling = null;

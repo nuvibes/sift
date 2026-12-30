@@ -17,13 +17,15 @@ from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
+from sift.kernel.jobs.task_state import Left
 from sift.kernel.jobs.time_left import MEASURING, RATIO, Steady
 from sift.slices.media_jobs import activity_families, pooled
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.job_types import PROBE
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.pooled import FIRST_FILES
 from sift.slices.media_jobs.presses import Presses
-from sift.slices.media_jobs.router import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.tests.replay import Clock
 
 pytestmark = pytest.mark.integration
@@ -123,7 +125,7 @@ async def test_while_only_arriving_files_run_the_time_left_is_theirs(
         )
         left = FINISHED - seconds
         assert row.quick_seconds is None or row.quick_seconds <= left <= (row.slow_seconds or 0)
-        assert row.for_task == "2,691 more wait until their own task runs."
+        assert row.waiting_for_task == STANDING
         assert row.waiting == waiting
 
     # With a pool and no rate of its own measured yet, the row says so rather than guess. The
@@ -143,7 +145,7 @@ async def test_while_only_arriving_files_run_the_time_left_is_theirs(
     priced = await _identify(book, 2727, 24, pool=_Pool(), states={"facing": {"running": 1}})
     whole = 27_270
     assert (priced.quick_seconds, priced.slow_seconds) == (int(whole / RATIO), int(whole * RATIO))
-    assert priced.for_task is None
+    assert priced.waiting_for_task == 0
 
 
 async def test_with_no_arriving_file_left_to_price_the_time_says_what_waits(
@@ -156,8 +158,8 @@ async def test_with_no_arriving_file_left_to_price_the_time_says_what_waits(
     row = await _identify(book, STANDING, 1, standing={"facing": STANDING}, arriving={})
 
     assert (row.quick_seconds, row.slow_seconds) == (None, None)
-    assert row.time_unknown == "2,691 wait until their own task runs."
-    assert row.for_task is None
+    assert row.record.left == Left(on_request=STANDING)
+    assert row.record.ends is None, "nothing that is left has started"
 
 
 async def test_a_pass_nobody_runs_and_a_run_of_its_task_price_everything_waiting(
@@ -181,7 +183,7 @@ async def test_a_pass_nobody_runs_and_a_run_of_its_task_price_everything_waiting
     both = await _identify(book, 2727, 24, presses={Family.IDENTIFY: beside}, **split)
 
     for row in (idle, pressed, running, both):
-        assert row.for_task is None and row.time_unknown is None
+        assert row.time_unknown is None
     assert idle.quick_seconds == both.quick_seconds == int(2727 * 0.2)
 
 
@@ -210,10 +212,10 @@ async def test_a_pass_says_how_many_of_its_waiting_files_nothing_will_start(
 
 @pytest.mark.parametrize(
     ("standing", "said"),
-    [({"preview": 4}, "4 more wait until their own task runs."), ({"thumbnail": 4}, None)],
+    [({"preview": 4}, 4), ({"thumbnail": 4}, 0)],
 )
 async def test_files_standing_for_work_not_counted_yet_are_not_said_as_none_waiting(
-    temp_db: Database, standing: dict[str, int], said: str | None
+    temp_db: Database, standing: dict[str, int], said: int
 ) -> None:
     """A row whose lines are made for the same files says how many wait by those lines alone."""
     for name in ("preview", "sprite", "thumbnail"):
@@ -227,7 +229,7 @@ async def test_files_standing_for_work_not_counted_yet_are_not_said_as_none_wait
     families = await _families(work, book, Switchboard(), held={}, standing=standing)
 
     row = families["generate"]
-    assert (row.waiting_files, row.for_task) == (5, said)
+    assert (row.waiting_files, row.waiting_for_task) == (5, said)
 
 
 #: What Generate has left of each type: a picture's thumbnail each, and strips for a few videos.
@@ -289,7 +291,7 @@ async def test_files_left_for_their_own_task_hold_no_time_back_from_the_files_ru
     last = rows[-1]
     assert (last.quick_seconds, last.slow_seconds) != (None, None), last.time_unknown
     assert (last.quick_seconds or 0) <= 1760 <= (last.slow_seconds or 0)
-    assert last.for_task == "40 more wait until their own task runs."
+    assert last.waiting_for_task == 40
 
 
 async def test_a_type_with_too_few_files_ever_to_price_holds_no_time_back(

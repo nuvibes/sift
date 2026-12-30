@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
+from time import monotonic
 from typing import Any
 
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import floor_at
 from sift.kernel.jobs.families import AGAIN, PRODUCT_TYPES, Family
 from sift.kernel.jobs.queue_claim import _EXCLUSIVE_HELD
+from sift.kernel.jobs.queue_core import KEPT_FOR_COST
 from sift.kernel.jobs.queue_rows import (
     MAX_PAGE_SIZE,
     UNLOCK_WAIT,
@@ -589,11 +591,12 @@ class Reads(SwitchboardReads):
         return {str(row["type"]): int(row["n"]) for row in rows}
 
     async def work_summary(self, *, window_seconds: int = RECENT_WORK_SECONDS) -> WorkSummary:
-        """What each kind has left, how much of the run it has done and how fast, held for a few
-        seconds; read from the tallies and the rows of this run, never the whole table."""
-        now = int(self._now())
+        """What each kind has left, how much of the run it has done and how fast; read from the
+        tallies and the rows of this run, never the whole table. Held for `KEPT_FOR_COST` times
+        what it cost and a few seconds at most, so on a short queue a press is seen immediately."""
+        moment, now, began = self._clock(), int(self._now()), monotonic()
         held = self._work_summary
-        if held is not None and now - held[0] < self._summary_fresh_for:
+        if held is not None and moment - held[0] < held[2]:
             return held[1]
         (start,) = await self._kept_read(
             ("burst_start",), lambda: self._db.fetch_all(_BURST_START, (now,))
@@ -632,7 +635,8 @@ class Reads(SwitchboardReads):
                 # Per minute: a rate under one a second would read as 0.0.
                 run[kind].per_minute = round(lately.get(kind, 0) * 60 / window_seconds, 2)
         answer = WorkSummary(states=states, run=run, since=since)
-        self._work_summary = (now, answer)
+        hold = min(float(self._summary_fresh_for), (monotonic() - began) * KEPT_FOR_COST)
+        self._work_summary = (moment, answer, hold)
         return answer
 
     async def counts_by_type(self) -> dict[str, dict[str, int]]:

@@ -387,7 +387,7 @@
 			.catch(() => null);
 		const job = page?.jobs?.[0];
 		lastCopy =
-			job && ['done', 'failed', 'canceled'].includes(job.state)
+			job && (job.state === 'done' || job.state === 'failed' || job.state === 'canceled')
 				? {
 						ended_at: job.updated_at,
 						outcome: job.state,

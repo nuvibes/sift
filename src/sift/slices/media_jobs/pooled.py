@@ -18,9 +18,10 @@ from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.task_state import Ends, NoEnd
 from sift.kernel.jobs.time_left import ANY_KIND, Import, Key
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.elsewhere import Elsewhere, ends_with, less
 from sift.slices.media_jobs.job_types import PROBE
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 
 #: What a row says in place of a time while it has stopped.
 STALLED = "Waiting for other work."
@@ -802,8 +803,7 @@ async def _priced_each(
 ) -> dict[str, FamilyOfWork]:
     """Each row at its own pace measured across its runs, else "Measuring."; `alone` rows keep their
     own. The time of a row still `counting` is the least the files counted so far take. What each
-    row was priced from goes in `figures`, for `say`.
-    `recount` is given while the count is older than a run's end: a row then keeps what it showed.
+    row was priced from goes in `figures`, for `say`. `recount` is given while the count is older than a run's end: a row then keeps what it showed.
     `queued` is each pass's share of its files left that has a task now."""
     figures = {} if figures is None else figures
     rows = {one: answer[one.value] for one in LONG_PASSES if one.value in answer}
@@ -836,9 +836,9 @@ async def _priced_each(
     by_itself = _with_no_read(ledger, rows, work, kinds, prices, own)
     spare = pool_bound and _spare(rows, workers)
     tasks = {family: _tasks_left(mine, rows[family], work) for family, mine in own.items()}
+    items = {family: sum(mine.values()) for family, mine in own.items()}
     price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
-    price = partial(price, uncounted=counting, alone=by_itself, spare=spare)
-    price = partial(price, items={family: sum(mine.values()) for family, mine in own.items()})
+    price = partial(price, uncounted=counting, alone=by_itself, spare=spare, items=items)
     figs: dict[Family, Priced] = {}
     for family, row in rows.items():
         types_left = _types_left(read if family is Family.SCAN else own.get(family, {}), row, work)
@@ -855,15 +855,16 @@ async def _priced_each(
             answer[family.value] = _said_stalled(row)
             figures[family.value] = said
             continue
-        others = family.value in alone or bool(row.time_unknown or row.reason)
+        at_rest = 0 < row.waiting_files <= row.waiting_for_task
+        others = family.value in alone or at_rest or bool(row.time_unknown or row.reason)
         if others or min(row.waiting, row.outstanding) <= 0 or recount is not None:
             _between(answer, family, row, now, ledger, others=others)
             continue
         if family is not Family.SCAN and family not in settled:
             said = said._replace(seconds=None)
         _shown(answer, family, row, said, now, ledger, bounds.get(family))
-        longest = _longest(own.get(family, {}), prices)
-        _shown_queued(answer, family, said, now, (queued or {}).get(family), longest)
+        share, longest = (queued or {}).get(family), _longest(own.get(family, {}), prices)
+        _shown_queued(answer, family, said, now, share, longest)
         figures[family.value] = said
     return answer
 
@@ -919,11 +920,10 @@ def _shown_queued(
     seconds = priced.seconds * share
     if priced.work and priced.pace:
         work, read = priced.work * share, priced.read
-        seconds = (
-            work / priced.pace
-            if read is None
-            else time_left.after_the_read(work, priced.pace, read, priced.freed or 0.0, None)
-        )
+        # With no read left to end, its pace now is the pace of all of it.
+        freed = priced.freed or 0.0
+        beside = time_left.after_the_read(work, priced.pace, read or math.inf, freed)
+        seconds = beside or 0.0
     seconds = min(priced.seconds, seconds + longest)
     swing = _missed(family, priced, now, 0.0)
     quick, slow = _QUEUED.show(family, now, seconds / swing, seconds * swing)

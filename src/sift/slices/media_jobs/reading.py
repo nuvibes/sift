@@ -40,7 +40,8 @@ from sift.slices.media_jobs.activity_families import (
     _held_for_quiet_hours,
 )
 from sift.slices.media_jobs.activity_waits import Away, over_folders
-from sift.slices.media_jobs.activity_wire import Chore, FamilyOfWork, KindOfWork, NamedFolder
+from sift.slices.media_jobs.activity_wire import Chore, KindOfWork, NamedFolder
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.presses import read_presses
 from sift.slices.media_jobs.share_pace import _paced_by, _pool_bound
 
@@ -116,8 +117,6 @@ async def _families_and_holds(
         lasts={} if ledger is None else await _last_runs(ledger),
         failed=failed,
     )
-    for key, one in failed.items():
-        families[key] = families[key].model_copy(update={"failed": one.runs, "last_error": one.why})
     return families, _Holds(held, sealed, await queue.switchboard.room(), away)
 
 

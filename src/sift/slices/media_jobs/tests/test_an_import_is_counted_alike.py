@@ -16,7 +16,9 @@ from sift.kernel.jobs.queue import LiveWork
 from sift.kernel.jobs.registry import products_of_job
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs.activity_families import WAITING_FOR_QUIET_HOURS, _families
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.activity_wire import KindOfWork
+from sift.slices.media_jobs.pass_row import FamilyOfWork
+from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.tests.test_api import app, client, sign_in
 from sift.testing.jobs import seed_job
 
@@ -33,8 +35,14 @@ FILES = [f"01HX00000000000000000000D{n}" for n in range(3)]
 
 def _said(client: TestClient) -> tuple[dict[str, Any], dict[str, Any]]:
     """The Tasks cards by id and Activity's passes, as each screen asks for them."""
-    cards = {one["id"]: one for one in client.get("/api/tasks").json()["tasks"]}
-    return cards, client.get("/api/jobs").json()["families"]
+    cards = {one["id"]: one["record"] for one in client.get("/api/tasks").json()["tasks"]}
+    families = client.get("/api/jobs").json()["families"]
+    return cards, {key: one["record"] for key, one in families.items()}
+
+
+def _counts(record: dict[str, Any]) -> tuple[int, int]:
+    """Its tasks waiting and running."""
+    return record["waiting"], record["running"]
 
 
 def _switch(client: TestClient, values: dict[str, bool]) -> None:
@@ -57,19 +65,19 @@ def test_the_card_and_the_row_count_an_imports_tasks_alike(client: TestClient) -
         seed_job(path, one, state="blocked", job_type="identify_file", payload=payload)
 
     cards, rows = _said(client)
-    assert cards["identify"]["waiting"] == rows["identify"]["outstanding"] == 0, "nothing is on"
+    assert _counts(cards["identify"]) == _counts(rows["identify"]) == (0, 0), "nothing is on"
 
+    # The models are not here, so none can run; they are counted all the same.
     # Queued before a switch moved, they are the work of what the switches say now.
     _switch(client, WATERMARKS)
     cards, rows = _said(client)
-    assert (cards["identify"]["waiting"], cards["identify"]["running"]) == (3, False)
-    assert rows["identify"]["outstanding"] == 3
-    assert rows["semantic"]["outstanding"] == 0
+    assert cards["identify"]["left"]["queued"] == 3
+    assert _counts(rows["identify"]) == (3, 0) and _counts(rows["semantic"]) == (0, 0)
 
     _switch(client, SMART_SEARCH)
     cards, rows = _said(client)
-    assert cards["identify"]["waiting"] == 3, "each file once, whatever it is read for"
-    assert (rows["identify"]["outstanding"], rows["semantic"]["outstanding"]) == (3, 3)
+    assert cards["identify"]["left"]["queued"] == 3, "each file once, whatever it is read for"
+    assert _counts(rows["identify"]) == _counts(rows["semantic"]) == (3, 0)
 
     _write(
         client,
@@ -78,9 +86,8 @@ def test_the_card_and_the_row_count_an_imports_tasks_alike(client: TestClient) -
         (FILES[0],),
     )
     cards, rows = _said(client)
-    assert (cards["identify"]["waiting"], cards["identify"]["running"]) == (2, True)
-    assert (rows["identify"]["outstanding"], rows["identify"]["running"]) == (3, 1)
-    assert (rows["semantic"]["outstanding"], rows["semantic"]["running"]) == (3, 1)
+    assert (cards["identify"]["state"], cards["identify"]["left"]["queued"]) == ("working", 2)
+    assert _counts(rows["identify"]) == _counts(rows["semantic"]) == (2, 1)
 
 
 async def test_a_row_is_the_work_of_what_it_names_before_what_its_kind_makes(
@@ -175,3 +182,47 @@ async def test_the_queues_grouped_reads_say_whose_an_unnamed_row_is(
     }
     waiting = await job_queue.waiting_files(["file"], frozenset())
     assert {one.work[0].products for one in waiting} == {("faces",), ("music",)}
+
+
+@pytest.mark.parametrize(("named", "left"), [(True, (2, 88, 0)), (False, (2, 0, 88))])
+async def test_only_a_run_over_the_library_reaches_the_files_no_task_is_about(
+    named: bool, left: tuple[int, int, int], clean_handlers: None
+) -> None:
+    """Ninety files lack faces and two have a task. Handed out by a run going over the library,
+    whose tasks name what they make, the rest are coming; a file's own task on its way in
+    reaches no other, and the rest wait for a press."""
+
+    async def nothing(_context: object) -> None:
+        return None
+
+    family: dict[str, Any] = {"name": "Test job", "family": Family.IDENTIFY}
+    register_handler("face_scan", nothing, **family)
+    register_handler("identify_file", nothing, **family, carries_products=True)
+    line = LiveWork(
+        type="identify_file",
+        pressed=False,
+        products=("faces",),
+        again=False,
+        count=2,
+        since=0,
+        named=named,
+    )
+    queue: Any = object()
+    rows = await _families(
+        {
+            "face_scan": KindOfWork(done=10, outstanding=0, failed=0, waiting=90, total=100),
+            "identify_file": KindOfWork(done=0, outstanding=2, failed=0),
+        },
+        None,
+        Switchboard(),
+        None,
+        queue,
+        held={},
+        live=[line],
+        standing={"face_scan": 88},
+        arriving={"face_scan": {"image": 2}},
+        presses={Family.IDENTIFY: Presses()},
+    )
+    found = rows["identify"].record
+    assert (found.left.queued, found.left.coming, found.left.on_request) == left
+    assert (found.done, found.total, found.with_the_read) == (10, 100, None)

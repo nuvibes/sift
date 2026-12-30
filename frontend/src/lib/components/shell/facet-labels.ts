@@ -68,7 +68,7 @@ const LABELS: Record<string, Record<string, string>> = {
 	left_out: {
 		thumbnails: 'Thumbnails',
 		previews: 'Hover previews',
-		sprites: 'Scrubbing strips',
+		sprites: 'Scrubber strips',
 		fingerprints: 'Fingerprints',
 		faces: 'Faces',
 		meaning: 'Smart Search',

@@ -9,9 +9,33 @@ import { settled } from './settled';
  * on what sets a pass's pace starts under Progress, never under the task's name. The longest words
  * are put into the server's own answer; everything else is the real screen. */
 
-const LONG_STATE = '94 waiting, runs as files are imported';
-const PAUSED = 'Paused while Sift runs the benchmark';
+const LONG_STATE = 'Waiting for quiet hours, which begin at 23:00';
 const PACE = 'Calculating: counting the files in your library';
+
+/** What holds a task, as the server's record says it. */
+const heldBy = (by: string, over: object = {}) => ({
+	state: 'held',
+	held: { by, opens: null, tasks: [], room: null, ...over },
+	later: null,
+	ends: null,
+	with_the_read: null
+});
+const NO_ROOM = heldBy('no_room', { room: '5.0 GB' });
+const under = (quick: number | null, slow: number | null, unknown: string | null = null) => ({
+	state: 'working',
+	held: null,
+	later: null,
+	running: 1,
+	left: { queued: 5, coming: 0, on_request: 0 },
+	ends: { quick, slow, unknown },
+	with_the_read: null
+});
+
+/** A pass of the answer with these facts put into its record. */
+function put(families: Record<string, { record: object }>, family: string, facts: object): void {
+	const one = families[family];
+	if (one) one.record = { ...one.record, ...facts };
+}
 
 async function longWords(page: Page): Promise<void> {
 	await page.route(
@@ -22,18 +46,15 @@ async function longWords(page: Page): Promise<void> {
 			const families = body.families ?? {};
 			// Two passes that can run on a new install: one long state with its pace line, one paused.
 			const [first, second] = ['generate', 'scan'].filter((one) => families[one]);
-			if (first) families[first] = { ...families[first], reason: LONG_STATE, pace: PACE };
-			if (second) families[second] = { ...families[second], reason: PAUSED };
+			if (first) {
+				families[first].pace = PACE;
+				put(families, first, {
+					...heldBy('window', { opens: '23:00' }),
+					refused: { thumbnails: 5 }
+				});
+			}
+			if (second) put(families, second, heldBy('benchmark'));
 			await route.fulfill({ response: answer, json: body });
-		}
-	);
-	await page.route(
-		(url) => url.pathname === '/api/importing/build',
-		async (route) => {
-			const answer = await reread(route);
-			const sheet = await answer.json();
-			sheet.rows = (sheet.rows ?? []).map((row: { key: string }) => ({ ...row, cannot: 5 }));
-			await route.fulfill({ response: answer, json: sheet });
 		}
 	);
 }
@@ -97,10 +118,10 @@ for (const width of [1100, 1600]) {
 
 /* The longest answer of each kind Time left can give, and the longest state. */
 const LONGEST: Record<string, object> = {
-	scan: { quick_seconds: 20 * 60, slow_seconds: 1000 * 86_400 },
-	generate: { quick_seconds: 45 * 60, slow_seconds: 47 * 3600, for_task: PACE },
-	fingerprint: { quick_seconds: null, slow_seconds: null, time_unknown: PACE },
-	semantic: { reason: 'Blocked: less than 5.0 GB free on the disk Sift works on.' }
+	scan: under(20 * 60, 1000 * 86_400),
+	generate: { ...under(45 * 60, 47 * 3600), left: { queued: 5, coming: 0, on_request: 9000 } },
+	fingerprint: under(null, null, 'counting'),
+	semantic: NO_ROOM
 };
 
 for (const width of [1920, 2286]) {
@@ -114,11 +135,7 @@ for (const width of [1920, 2286]) {
 			async (route) => {
 				const answer = await reread(route);
 				const body = await answer.json();
-				for (const [family, words] of Object.entries(LONGEST)) {
-					if (!body.families[family]) continue;
-					const still = { on: true, ready: true, outstanding: 5, running: 1, time_unknown: null };
-					body.families[family] = { ...body.families[family], ...still, reason: null, ...words };
-				}
+				for (const [family, facts] of Object.entries(LONGEST)) put(body.families, family, facts);
 				await route.fulfill({
 					response: answer,
 					json: { ...body, stepping_back: true, turbo_mode: false }
@@ -179,24 +196,9 @@ for (const width of [2286, 1100]) {
 			async (route) => {
 				const answer = await reread(route);
 				const body = await answer.json();
-				const still = { on: true, ready: true, outstanding: 5, paused: false, reason: null };
-				const { generate, semantic } = body.families;
-				body.families.generate = { ...generate, ...still, paused: true, left_out: 14 };
-				body.families.semantic = {
-					...semantic,
-					...still,
-					reason: 'Blocked: less than 5.0 GB free on the disk Sift works on.'
-				};
+				put(body.families, 'generate', { ...heldBy('paused'), refused: { thumbnails: 14 } });
+				put(body.families, 'semantic', NO_ROOM);
 				await route.fulfill({ response: answer, json: body });
-			}
-		);
-		await page.route(
-			(url) => url.pathname === '/api/importing/build',
-			async (route) => {
-				const answer = await reread(route);
-				const sheet = await answer.json();
-				sheet.rows = (sheet.rows ?? []).map((row: { key: string }) => ({ ...row, cannot: 14 }));
-				await route.fulfill({ response: answer, json: sheet });
 			}
 		);
 		await page.goto('/settings/tasks?show=now');

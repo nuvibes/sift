@@ -12,8 +12,8 @@ from sift.kernel.jobs.task_state import (
     Ends,
     Facts,
     Failed,
-    Held,
     HeldBy,
+    HeldWork,
     Later,
     Left,
     NoEnd,
@@ -27,8 +27,8 @@ from sift.kernel.jobs.task_state import (
 
 pytestmark = pytest.mark.unit
 
-PAUSED = Held(by=HeldBy.PAUSED)
-QUIET = Held(by=HeldBy.QUIET_HOURS)
+PAUSED = HeldWork(by=HeldBy.PAUSED)
+QUIET = HeldWork(by=HeldBy.QUIET_HOURS)
 TOMORROW = Later(at=90, why=LaterFor.SCHEDULE, said="Waiting for its scheduled time.")
 ENDS = Ends(quick=60, slow=120)
 FAILED = Failed(runs=2, why="It broke.", retry_helps=False)
@@ -51,6 +51,9 @@ FAILED = Failed(runs=2, why="It broke.", retry_helps=False)
         (Facts(later=TOMORROW), Doing.LATER),
         (Facts(later=TOMORROW, held=PAUSED), Doing.HELD),
         (Facts(on=False, waiting=1), Doing.OFF),
+        # Resume would start nothing of these, so they do not say Paused.
+        (Facts(on=False, held=PAUSED), Doing.OFF),
+        (Facts(ready=False, held=PAUSED), Doing.CANNOT_RUN),
         (Facts(on=False, running=1), Doing.WORKING),
         (Facts(ready=False, problem="No models."), Doing.CANNOT_RUN),
     ],
@@ -88,6 +91,27 @@ def test_a_reason_is_said_with_its_state_alone() -> None:
     assert due.with_the_read is None, "nothing is coming, so nothing ends with the read"
 
 
+def test_a_task_at_rest_is_not_up_to_date_before_its_files_are_counted() -> None:
+    counting = Ends(unknown=NoEnd.COUNTING)
+    assert record_of(Facts(ends=counting)).ends == counting
+    assert record_of(Facts(ends=Ends(unknown=NoEnd.MEASURING))).ends is None
+    assert record_of(Facts(on=False, ends=counting)).ends is None
+
+
+def test_a_task_at_rest_says_what_a_run_of_it_would_take_and_no_end() -> None:
+    """A press's price is known before the press; nothing counts down to it."""
+    left = Left(on_request=90)
+    resting = record_of(Facts(left=left, ends=ENDS))
+    assert (resting.ends, resting.would_take) == (None, ENDS)
+    assert record_of(Facts(ends=ENDS)).would_take is None, "with nothing left there is no run"
+    assert record_of(Facts(left=left, ends=Ends(unknown=NoEnd.MEASURING))).would_take is None
+    # Something else of the task is queued: that has an end of its own, these files have none.
+    beside = record_of(Facts(left=left, waiting=1, ends=ENDS))
+    assert (beside.state, beside.ends, beside.would_take) == (Doing.DUE, None, None)
+    slower = record_of(Facts(left=left, ends=Ends(quick=90, slow=400)))
+    assert together([resting, slower]).would_take == Ends(quick=90, slow=400)
+
+
 def _pass(**facts: object) -> TaskRecord:
     return record_of(Facts(**facts))  # type: ignore[arg-type]
 
@@ -110,13 +134,23 @@ def test_passes_that_make_products_of_the_same_files_are_one_task() -> None:
 
 def test_together_a_task_says_what_can_be_acted_on_before_what_is_at_rest() -> None:
     rest, off = _pass(failed=FAILED), _pass(on=False)
-    held = _pass(held=PAUSED, waiting=1, failed=FAILED)
+    held = _pass(held=QUIET, waiting=1, failed=FAILED)
     assert together([rest, off]).state is Doing.IDLE
     assert together([off, _pass(ready=False)]).state is Doing.CANNOT_RUN
     both = together([rest, held])
-    assert (both.state, both.held, both.ends) == (Doing.HELD, PAUSED, None)
+    assert (both.state, both.held, both.ends) == (Doing.HELD, QUIET, None)
     assert both.failed is not None and both.failed.runs == 4
     assert together([rest, _pass(running=1)]).failed is None, "a run under way may make it good"
+
+
+def test_a_task_of_two_passes_is_paused_where_its_press_would_wait() -> None:
+    held = _pass(held=PAUSED, waiting=1, ends=ENDS)
+    going = _pass(running=1, waiting=2, ends=ENDS)
+    assert together([held, going]).state is Doing.WORKING
+    assert together([held, _pass()]).state is Doing.IDLE, "its own press would start"
+    assert together([held, held]).held is None
+    paused = together([held, going], paused=True)
+    assert (paused.state, paused.held, paused.ends) == (Doing.HELD, PAUSED, None)
 
 
 def test_together_each_products_refused_files_are_kept_apart() -> None:

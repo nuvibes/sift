@@ -226,11 +226,15 @@
 		document.getElementById(listId)?.scrollIntoView({ block: 'start' });
 	}
 
-	/* One bar per family, from the page the socket pushes, with each task's When and the files its
-	   products left out; the arithmetic and the words are in `passes`, where a test can reach them. */
+	/* One bar per family, from the page the socket pushes, with each task's When; the words are in
+	   `standing`, where a test can reach them. */
 	const whens = $derived(Object.fromEntries(taskList.tasks.map((one) => [one.id, one.when])));
-	const queues = $derived(passes(queue.page, { whens, leftOut: leftOut.counts }));
-	$effect(() => leftOut.follow(queues.map((one) => one.moving).join()));
+	const queues = $derived(passes(queue.page, { whens }, now));
+	/* The products' names, for the page that lists the files one of them can't be made for. */
+	const anyLeftOut = $derived(queues.some((one) => one.leftOut > 0));
+	$effect(() => {
+		if (anyLeftOut) void leftOut.read();
+	});
 	const chored = $derived(chores(queue.page, now));
 
 	/* PAUSE, RESUME AND CANCEL, on a pass, a sub-task and (on Options) the whole queue. */

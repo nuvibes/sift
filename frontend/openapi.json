@@ -3328,14 +3328,8 @@
         "type": "object"
       },
       "Chore": {
-        "description": "One piece of housekeeping on the Activity screen: what it is, how it is going, its last run.\n\nBeside the passes rather than among them, because the question is the same (is this doing\nanything, and when will it be done?), and the answer comes from the same two places. What is\nNOT the same is the denominator: a pass is measured against the library, and a duplicate sweep\nor a folder pass is measured against nothing at all, so a chore says how its last run went\nrather than how far through it is.\n\nShown because housekeeping can take most of a machine's time (a folder pass or a long query),\nand the Activity screen is what answers \"what is Sift doing\". See `HOUSEKEEPING`.",
+        "description": "One piece of housekeeping on the Activity screen: what it is and how it stands.\n\nBeside the passes rather than among them: a pass is measured against the library, and a\nduplicate sweep or a folder pass is measured against nothing at all, so a chore's `left` counts\nruns and its row says how its last run went rather than how far through it is.",
         "properties": {
-          "failed": {
-            "default": 0,
-            "description": "How many have failed and are still on the table.",
-            "title": "Failed",
-            "type": "integer"
-          },
           "job_type": {
             "title": "Job Type",
             "type": "string"
@@ -3344,128 +3338,9 @@
             "title": "Label",
             "type": "string"
           },
-          "last_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why that run failed, in plain words keyed by the kind of failure (the tool's own text stays on the job's row in the Failed list), or null for a run that did not fail.",
-            "title": "Last Error"
-          },
-          "last_job": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The job that run was, by id, or null when there is none.",
-            "title": "Last Job"
-          },
-          "last_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How long that run took, or null when there is none.",
-            "title": "Last Seconds"
-          },
-          "last_started_at": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the last FINISHED run began, as unix seconds, or null for one that has never finished one: the run of the chore's task (its own job type where it is no task), read through the same function as that task's row on Tasks, so the two say one run. A finished job row is kept for a week, and each kind's newest run for as long as it is the newest.",
-            "title": "Last Started At"
-          },
-          "last_state": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How it ended: done, failed or canceled.",
-            "title": "Last State"
-          },
-          "later": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Later"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "With nothing of it due, when the next one put off starts and why, `said` being the row's `reason` unless something else holds it."
-          },
-          "outstanding": {
-            "default": 0,
-            "description": "How many are due and queued, running, blocked or held, all together. One put off to a later moment is not among them: see `later`.",
-            "title": "Outstanding",
-            "type": "integer"
-          },
-          "quick_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The quick end of how long the outstanding ones will take.",
-            "title": "Quick Seconds"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why this chore is not running, in one sentence, or null: 'Waiting for quiet hours.' while its outstanding work waits for them and the range is shut, 'Paused.' while a pause holds it, whether or not any of it waits. The same sentence a long pass carries in its own `reason`.",
-            "title": "Reason"
-          },
           "record": {
             "$ref": "#/components/schemas/TaskRecord",
             "description": "How this work stands, the same record its task has on Tasks."
-          },
-          "running": {
-            "default": 0,
-            "description": "How many of these are being worked on now.",
-            "title": "Running",
-            "type": "integer"
-          },
-          "slow_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The slow end of the same.",
-            "title": "Slow Seconds"
           },
           "task": {
             "anyOf": [
@@ -3484,19 +3359,7 @@
           "job_type",
           "label",
           "record",
-          "running",
-          "outstanding",
-          "later",
-          "failed",
-          "quick_seconds",
-          "slow_seconds",
-          "last_started_at",
-          "last_seconds",
-          "last_state",
-          "last_error",
-          "last_job",
-          "task",
-          "reason"
+          "task"
         ],
         "title": "Chore",
         "type": "object"
@@ -8001,314 +7864,6 @@
         "title": "Family",
         "type": "string"
       },
-      "FamilyOfWork": {
-        "description": "One of the long passes as a whole: which job types it is, and how it is going.\n\nThe families are declared where each handler is registered, so the screen draws whatever the\nserver says the families are rather than keeping a list of its own: a list kept on the screen\ncan leave a stage in no family, and a stage that takes a worker continuously is then invisible\non the screen that answers \"what is Sift doing\".",
-        "properties": {
-          "at_once": {
-            "default": 0,
-            "description": "How many workers this family can occupy, which the estimate divides by. It travels with the figure because the figure assumes it.",
-            "title": "At Once",
-            "type": "integer"
-          },
-          "done": {
-            "default": 0,
-            "description": "Files that have this family's work, counted from the library. With `total` it is the bar, and both are defined at rest, so a finished library draws a full bar rather than an empty one whenever nothing is outstanding.",
-            "title": "Done",
-            "type": "integer"
-          },
-          "failed": {
-            "default": 0,
-            "description": "This pass's failed runs in the Failed list that a person can still act on: none over a folder no longer in the library, and none a later run made good.",
-            "title": "Failed",
-            "type": "integer"
-          },
-          "for_task": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How many files wait for their task's own run, in one sentence said after the time left, or null: while only files being imported run, the time left is theirs alone.",
-            "title": "For Task"
-          },
-          "held": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/sift__kernel__jobs__task_state__Held"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "label": {
-            "title": "Label",
-            "type": "string"
-          },
-          "last_error": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the newest of them failed, in plain words, or null while none stands.",
-            "title": "Last Error"
-          },
-          "later": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Later"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Where every waiting task of this pass is put off: when the first of them starts and why, `said` being the row's `reason`."
-          },
-          "no_end": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/NoEnd"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "on": {
-            "default": true,
-            "description": "Whether this pass is switched on. True for a family with no switch, which is what having no switch means. The KEY is deliberately not sent: the settings screen draws every switch from the registry it is declared in, so a copy of the key here would be a field nothing reads.",
-            "title": "On",
-            "type": "boolean"
-          },
-          "outstanding": {
-            "default": 0,
-            "description": "Jobs of this family's own kinds still queued or running, PLUS every task of a product-carrying kind whose products belong to this family, so a Build narrowed to one product counts as that product's family, whatever its task is called. The screen reads this rather than summing `work` by type, which would put a pressed Smart Search under Identify.",
-            "title": "Outstanding",
-            "type": "integer"
-          },
-          "pace": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What sets the pace, in one sentence, or null: on a pass with a task running, the network share whose readers waited most of the last minute; on a pass after the read, the share whose files are read first. Each named by its library folders, two of them and the rest counted. A line of the row's own, never part of the time left.",
-            "title": "Pace"
-          },
-          "parts": {
-            "description": "Each kind of this family's work that has a count of its own, in the order the family's types are listed. `done` and `total` above are these added together; a screen drawing more than one part draws each on its own line rather than the sum.",
-            "items": {
-              "$ref": "#/components/schemas/PartOfWork"
-            },
-            "title": "Parts",
-            "type": "array"
-          },
-          "paused": {
-            "default": false,
-            "description": "Whether somebody paused this pass: no new task of it starts.",
-            "title": "Paused",
-            "type": "boolean"
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why it cannot run, in the feature's own words, or null. A family whose answer could not be read is `ready` with no problem: not known is not the same as broken.",
-            "title": "Problem"
-          },
-          "queued_ends": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Ends"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "quick_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The quick end of the estimate: what is left, priced at the first quarter of what an item has been costing, divided by the workers this family can occupy. Null when the sample cannot say: fewer than twenty items, or none since the settings changed.",
-            "title": "Quick Seconds"
-          },
-          "ready": {
-            "default": true,
-            "description": "Whether this family's work can run on this machine at all. False while a runtime or a set of model files is missing, or while the feature behind it is off.",
-            "title": "Ready",
-            "type": "boolean"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why this pass is not running, in one sentence, or null while it is. Said here rather than worked out on the screen: only the server knows whether a family's types are capped to nothing for the night or held behind another pass.",
-            "title": "Reason"
-          },
-          "record": {
-            "$ref": "#/components/schemas/TaskRecord",
-            "description": "How this pass stands, the same record its task has on Tasks."
-          },
-          "running": {
-            "default": 0,
-            "description": "How many of this pass's tasks are running now.",
-            "title": "Running",
-            "type": "integer"
-          },
-          "runs": {
-            "default": [],
-            "description": "What Run now on this pass presses: each task, or the part of it that is this pass's, leaving out a sub-task switched off.",
-            "items": {
-              "$ref": "#/components/schemas/RunPress"
-            },
-            "title": "Runs",
-            "type": "array"
-          },
-          "sample": {
-            "default": 0,
-            "description": "How many finished items the estimate was priced from. Nought is no estimate, and it is the honest answer rather than a whole library priced from one file.",
-            "title": "Sample",
-            "type": "integer"
-          },
-          "slow_seconds": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The slow end of the same estimate. Equal to the quick end where the sample is runs' own means and there is only one run, which is a figure rather than a range.",
-            "title": "Slow Seconds"
-          },
-          "task": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The task this pass IS on the Tasks screen, by its id (where it is run and when it runs is chosen), or null for a pass that is more than one task (Identify is faces and watermarks) or none.",
-            "title": "Task"
-          },
-          "time_unknown": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The sentence the time left says instead of a time, or null: while a folder waits to be counted, nothing after the walk has a total to price; while nothing of a run has finished, it waits for the first files; \"Measuring.\" once some have and no rate is quoted yet. Never a clock: when a rate is quoted is the work's.",
-            "title": "Time Unknown"
-          },
-          "total": {
-            "default": 0,
-            "description": "Files that want this family's work at all, done or not.",
-            "title": "Total",
-            "type": "integer"
-          },
-          "types": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Types",
-            "type": "array"
-          },
-          "waiting": {
-            "default": 0,
-            "description": "The work this family still has, a file once for each part that wants it: counted from the library where a kind can be and from the queue where it cannot, attributed the same way as `outstanding`. What the time left is priced over.",
-            "title": "Waiting",
-            "type": "integer"
-          },
-          "waiting_files": {
-            "default": 0,
-            "description": "The files that still need this family's work, each counted once however many of its parts want it: what the row says is waiting.",
-            "title": "Waiting Files",
-            "type": "integer"
-          },
-          "waiting_for": {
-            "description": "The library folders that do not answer, where `reason` is that every waiting task of this pass is about one of them.",
-            "items": {
-              "$ref": "#/components/schemas/NamedFolder"
-            },
-            "title": "Waiting For",
-            "type": "array"
-          },
-          "waiting_for_task": {
-            "default": 0,
-            "description": "Of `waiting`, the files nothing queued or on its way is about: none starts until its task is run (Run now), whatever the task's When. A pass with nothing outstanding and every waiting file among these starts nothing by itself.",
-            "title": "Waiting For Task",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "label",
-          "record",
-          "held",
-          "no_end",
-          "queued_ends",
-          "outstanding",
-          "waiting",
-          "waiting_files",
-          "types",
-          "on",
-          "ready",
-          "problem",
-          "quick_seconds",
-          "slow_seconds",
-          "sample",
-          "at_once",
-          "done",
-          "total",
-          "parts",
-          "reason",
-          "later",
-          "waiting_for",
-          "task",
-          "time_unknown",
-          "pace",
-          "for_task",
-          "waiting_for_task",
-          "failed",
-          "last_error",
-          "running",
-          "paused",
-          "runs"
-        ],
-        "title": "FamilyOfWork",
-        "type": "object"
-      },
       "FavoriteMany": {
         "description": "The heart over a whole selection, one target state for all of them.",
         "properties": {
@@ -12408,6 +11963,28 @@
         "title": "HardwareView",
         "type": "object"
       },
+      "Held": {
+        "description": "What is paused after a press: the whole queue, and the job types paused one by one.",
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paused",
+          "types"
+        ],
+        "title": "Held",
+        "type": "object"
+      },
       "HeldBackFile": {
         "description": "A file the new models haven't described, which holds the switch back.",
         "properties": {
@@ -12552,6 +12129,54 @@
           "name"
         ],
         "title": "HeldFrom",
+        "type": "object"
+      },
+      "HeldWork": {
+        "description": "What keeps waiting work from starting.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/HeldBy"
+          },
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `window`, the hour it opens, HH:MM, where it is known.",
+            "title": "Opens"
+          },
+          "room": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `no_room`, how much has to be free on the disk, in words.",
+            "title": "Room"
+          },
+          "tasks": {
+            "description": "For `other_tasks`, the tasks ahead of it, by name.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "opens",
+          "tasks",
+          "room"
+        ],
+        "title": "HeldWork",
         "type": "object"
       },
       "HistoryAway": {
@@ -13307,7 +12932,7 @@
         "type": "string"
       },
       "JobView": {
-        "description": "One row of the dashboard.\n\nThe payload is deliberately not here. It carries ids that mean nothing on screen, so a row\nsays what the job is, what it is about, and how it is going, and nothing else.\n\n`subject` is that \"what it is about\": the file being worked on, or the folder being scanned.\nResolved from the payload rather than carried in it, because the payload holds identifiers and\na name copied into it at the time a job was queued would be the name the file had then. Twenty\nfiles being read is twenty rows that differ, which is the whole reason the page exists.",
+        "description": "One row of the dashboard: what the job is, what it is about, and how it is going.\n\n`subject` is the file or folder's name now, read by the payload's id: a name copied into the\npayload would be the one it had when the job was queued.",
         "properties": {
           "attempts": {
             "title": "Attempts",
@@ -13537,7 +13162,7 @@
           },
           "families": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/FamilyOfWork"
+              "$ref": "#/components/schemas/PassView"
             },
             "default": {},
             "title": "Families",
@@ -15119,7 +14744,7 @@
         "properties": {
           "coming": {
             "default": 0,
-            "description": "What is handed out by itself later: files not read yet.",
+            "description": "What is handed out by itself later: files not read yet, and files a run going over the library has yet to reach.",
             "title": "Coming",
             "type": "integer"
           },
@@ -20457,7 +20082,7 @@
         "type": "object"
       },
       "PartOfWork": {
-        "description": "One kind of work inside a family, counted on its own: what its bar and its line say.\n\nA family adds several kinds together (Identify is the faces pass AND the watermark read),\nand one figure over both (\"4,000 of 200,000\") is a figure about neither: the denominator is\nthe library counted once per kind. Each kind with a count of its own travels here, so the\nscreen can say \"4,000 of 100,000 files looked at for faces\" and \"0 of 100,000 files read for\nwatermarks\" instead.",
+        "description": "One kind of work inside a family, counted on its own: what its bar and its line say. One\nfigure over two kinds (the faces and the watermarks of Identify) is a figure about neither.",
         "properties": {
           "caption": {
             "description": "What one file of this work is called, declared beside its handler: 'files looked at for faces'. The job's own name where the handler declared no words.",
@@ -20546,6 +20171,79 @@
           }
         },
         "title": "PartnerName",
+        "type": "object"
+      },
+      "PassView": {
+        "description": "One of the long passes as a whole: which job types it is, and how it stands.\n\nThe families are declared where each handler is registered, so the screen draws whatever the\nserver says the families are rather than keeping a list of its own: a list kept on the screen\ncan leave a stage in no family, and a stage that takes a worker continuously is then invisible\non the screen that answers \"what is Sift doing\".",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What sets the pace, in one sentence, or null: on a pass with a task running, the network share whose readers waited most of the last minute; on a pass after the read, the share whose files are read first. Each named by its library folders, two of them and the rest counted. A line of the row's own, never part of the time left.",
+            "title": "Pace"
+          },
+          "parts": {
+            "description": "Each kind of this family's work that has a count of its own, in the order the family's types are listed; a screen drawing more than one draws each on its own line.",
+            "items": {
+              "$ref": "#/components/schemas/PartOfWork"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "record": {
+            "$ref": "#/components/schemas/TaskRecord",
+            "description": "How this pass stands, the same record its task has on Tasks."
+          },
+          "runs": {
+            "default": [],
+            "description": "What Run now on this pass presses: each task, or the part of it that is this pass's, leaving out a sub-task switched off.",
+            "items": {
+              "$ref": "#/components/schemas/RunPress"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "task": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task this pass IS on the Tasks screen, by its id (where it is run and when it runs is chosen), or null for a pass that is more than one task (Identify is faces and watermarks) or none.",
+            "title": "Task"
+          },
+          "types": {
+            "description": "The job types this pass is.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "record",
+          "types",
+          "parts",
+          "task",
+          "pace",
+          "runs"
+        ],
+        "title": "PassView",
         "type": "object"
       },
       "PasswordChangeRequest": {
@@ -34788,7 +34486,7 @@
                 "type": "null"
               }
             ],
-            "description": "When what is queued ends, or null where nothing counts down to an end."
+            "description": "When what is queued ends, or null where nothing counts down to an end. On an `idle` task only `counting`: what it has left is not known yet."
           },
           "failed": {
             "anyOf": [
@@ -34803,7 +34501,7 @@
           "held": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/sift__kernel__jobs__task_state__Held"
+                "$ref": "#/components/schemas/HeldWork"
               },
               {
                 "type": "null"
@@ -34892,7 +34590,18 @@
                 "type": "null"
               }
             ],
-            "description": "While files are still coming, when the last of them is done too: never before the scan is. Null with none coming."
+            "description": "While the scan has files still to bring, when the last of those is done too: never before the scan is. Null with none to come from it."
+          },
+          "would_take": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ends"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On an `idle` task with files left, how long a run of it would take, or null where that is not known."
           }
         },
         "required": [
@@ -34908,6 +34617,7 @@
           "total",
           "refused",
           "ends",
+          "would_take",
           "with_the_read",
           "last",
           "failed"
@@ -35028,11 +34738,6 @@
             "title": "Explain",
             "type": "string"
           },
-          "held": {
-            "description": "Of that, the work held to quiet hours.",
-            "title": "Held",
-            "type": "integer"
-          },
           "id": {
             "description": "The task's address, and what Run now names.",
             "title": "Id",
@@ -35090,11 +34795,6 @@
             "title": "Parts",
             "type": "array"
           },
-          "paused": {
-            "description": "Whether a pause holds its work, so none of it starts until Resume: every task's, its pass's or its own, whether or not any of it waits. True beside `running` while a pass finishes the files in hand; false for a task that is one job already going.",
-            "title": "Paused",
-            "type": "boolean"
-          },
           "press": {
             "description": "What its press says: Run now, or a stage's own verb.",
             "title": "Press",
@@ -35111,11 +34811,6 @@
           "record": {
             "$ref": "#/components/schemas/TaskRecord",
             "description": "How it stands, the same record its row has on Activity."
-          },
-          "running": {
-            "description": "Whether a run of it is going: any of its work running this moment, or its pass's run still open in the work ledger, which closes a little after its last task.",
-            "title": "Running",
-            "type": "boolean"
           },
           "set_in": {
             "description": "The settings section that owns it, or empty.",
@@ -35135,7 +34830,7 @@
             "type": "string"
           },
           "unit": {
-            "description": "What one of `waiting` is, said once: file, or run.",
+            "description": "What its work is counted in, said once: file, or run.",
             "title": "Unit",
             "type": "string"
           },
@@ -35143,11 +34838,6 @@
             "description": "The same, said of several: files, or runs.",
             "title": "Units",
             "type": "string"
-          },
-          "waiting": {
-            "description": "Its work not started yet, counted in `unit`.",
-            "title": "Waiting",
-            "type": "integer"
           },
           "when": {
             "description": "work, quiet or press; mixed for a stage whose tasks disagree.",
@@ -35191,12 +34881,8 @@
           "last",
           "next_run",
           "record",
-          "waiting",
           "unit",
           "units",
-          "held",
-          "running",
-          "paused",
           "off",
           "parts",
           "locations",
@@ -37392,41 +37078,6 @@
         "title": "ZipsInFolder",
         "type": "object"
       },
-      "sift__kernel__jobs__task_state__Held": {
-        "description": "What keeps waiting work from starting.",
-        "properties": {
-          "by": {
-            "$ref": "#/components/schemas/HeldBy"
-          },
-          "opens": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "For `window`, the hour it opens, HH:MM, where it is known.",
-            "title": "Opens"
-          },
-          "tasks": {
-            "description": "For `other_tasks`, the tasks ahead of it, by name.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Tasks",
-            "type": "array"
-          }
-        },
-        "required": [
-          "by",
-          "opens",
-          "tasks"
-        ],
-        "title": "Held",
-        "type": "object"
-      },
       "sift__slices__collections__models__CoverWrite": {
         "description": "Which item to wear as the cover (it must be in the collection), or null for none.",
         "properties": {
@@ -37559,28 +37210,6 @@
           "vault"
         ],
         "title": "VaultWrite",
-        "type": "object"
-      },
-      "sift__slices__media_jobs__router_controls__Held": {
-        "description": "What is paused after a press: the whole queue, and the job types paused one by one.",
-        "properties": {
-          "paused": {
-            "title": "Paused",
-            "type": "boolean"
-          },
-          "types": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Types",
-            "type": "array"
-          }
-        },
-        "required": [
-          "paused",
-          "types"
-        ],
-        "title": "Held",
         "type": "object"
       },
       "sift__slices__people__models__CoverWrite": {
@@ -50453,7 +50082,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sift__slices__media_jobs__router_controls__Held"
+                  "$ref": "#/components/schemas/Held"
                 }
               }
             },
@@ -50579,7 +50208,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/sift__slices__media_jobs__router_controls__Held"
+                  "$ref": "#/components/schemas/Held"
                 }
               }
             },

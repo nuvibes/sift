@@ -141,19 +141,8 @@ class TaskView(Wire):
     record: TaskRecord = Field(
         description="How it stands, the same record its row has on Activity."
     )
-    waiting: int = Field(description="Its work not started yet, counted in `unit`.")
-    unit: str = Field(description="What one of `waiting` is, said once: file, or run.")
+    unit: str = Field(description="What its work is counted in, said once: file, or run.")
     units: str = Field(description="The same, said of several: files, or runs.")
-    held: int = Field(description="Of that, the work held to quiet hours.")
-    running: bool = Field(
-        description="Whether a run of it is going: any of its work running this moment, or its "
-        "pass's run still open in the work ledger, which closes a little after its last task."
-    )
-    paused: bool = Field(
-        description="Whether a pause holds its work, so none of it starts until Resume: every "
-        "task's, its pass's or its own, whether or not any of it waits. True beside `running` "
-        "while a pass finishes the files in hand; false for a task that is one job already going."
-    )
     off: SwitchedOff | None = Field(
         description="The switch its feature is turned off by, or null when nothing is switched off."
     )
@@ -348,12 +337,8 @@ async def _tasks(
                 last=_last_view(state.last),
                 next_run=state.next_run,
                 record=with_refused(state.record, service.products_of(state.task.id), refused),
-                waiting=state.waiting,
                 unit=state.task.unit[0],
                 units=state.task.unit[1],
-                held=state.held,
-                running=state.running,
-                paused=state.paused,
                 off=_switched_off(state),
                 parts=_parts_of(service, state.task.id),
                 locations=service.parts_of(state.task.id).locations,

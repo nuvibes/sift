@@ -1,5 +1,6 @@
 /* Backup and restore: the backups, when they run, and importing a library. */
 
+import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount } from 'svelte';
 import { onRecord } from '$lib/shell/when';
@@ -221,7 +222,7 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 				? {
 						id,
 						last: backupRow.last,
-						running: backupRow.running,
+						record: record({ state: backupRow.running ? 'working' : 'idle' }),
 						drawn_keys: backupRow.drawn,
 						setting_keys: ['backup.every_days', 'backup.at'],
 						when_key: 'tasks.backup.when',

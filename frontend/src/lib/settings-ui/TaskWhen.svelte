@@ -72,11 +72,11 @@
 	/** How the last run ended, in words, with the moment. Null when none is on record. */
 	function lastSaid(one: TaskView): string | null {
 		if (!one.last) return null;
-		const when = sayAgo(one.last.ended_at, now);
-		if (one.last.outcome === 'failed') return COPY.when.lastFailed(when);
-		if (one.last.outcome === 'canceled') return COPY.when.lastCanceled(when);
 		const took = one.last.seconds;
-		return COPY.when.lastRan(when, took === null || took === undefined ? null : sayDuration(took));
+		return COPY.when.last[one.last.outcome](
+			sayAgo(one.last.ended_at, now),
+			took === null || took === undefined ? null : sayDuration(took)
+		);
 	}
 
 	/** Each answer explained in the menu, by the server's value for it. */
@@ -165,12 +165,13 @@
 
 	/** What waits, and whether it waits for quiet hours to begin. Null when nothing does. */
 	function waitingSaid(one: TaskView): string | null {
-		if (one.waiting <= 0) return null;
-		const said = one;
-		const unit = one.waiting === 1 ? said.unit : said.units;
-		return one.held >= one.waiting && !taskList.view?.quiet_hours.open
-			? COPY.when.held(one.waiting, unit)
-			: COPY.when.waiting(one.waiting, unit);
+		const { record } = one;
+		const queued = one.unit === 'file' ? record.left.queued : record.waiting;
+		if (queued <= 0) return null;
+		const unit = queued === 1 ? one.unit : one.units;
+		return record.held?.by === 'quiet_hours'
+			? COPY.when.held(queued, unit)
+			: COPY.when.waiting(queued, unit);
 	}
 </script>
 
@@ -276,15 +277,15 @@
 					</SettingLink>.
 				</span>
 			{/if}
-			{#if row.paused}
+			{#if row.record.held?.by === 'paused'}
 				<!-- Whether or not a run is open, as Activity's row reads. -->
 				<span data-fact="paused"><Badge state="paused" /></span>
-			{:else if row.running}
+			{:else if row.record.state === 'working'}
 				<!-- The In progress chip, the one every screen draws for work under way, while a run is
 				     open, until a little after its last task. The run before it is not the news. -->
 				<span data-fact="running"><Badge state="running" /></span>
 			{/if}
-			{#if row.last && !row.running}
+			{#if row.last && row.record.state !== 'working'}
 				{@const said = lastSaid(row)}
 				<Tooltip
 					label={row.last.said

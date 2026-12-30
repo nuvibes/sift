@@ -56,7 +56,7 @@ class Chore:
     other side before a byte moves, so the runs before it say nothing about this one. Its row takes
     no estimate from them; the running work says where it stands itself (`estimate_itself`)."""
     waiting: str | None = None
-    """What the row of work that is not priced says while it is waiting on somebody."""
+    """What work that is not priced says while it waits on somebody."""
 
 
 @dataclass(frozen=True, slots=True)

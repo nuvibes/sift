@@ -23,6 +23,7 @@ from sift.kernel import sampling
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.jobs.task_state import Ends, NoEnd
 from sift.kernel.jobs.worker_pool import WorkerPool, by_itself_job_types, job_name
 from sift.main import create_app
 from sift.slices.media_jobs import REBUILD_THUMBNAILS
@@ -1463,8 +1464,8 @@ def test_a_failed_scan_says_so_on_the_scan_row_in_plain_words(
         seed_job(db_path, job_id, job_type="scan", error=error, payload={"root_id": root_id})
     seed(client, "01HX0000000000000000000078")
     sign_in(client, "admin")
-    scan = client.get("/api/jobs").json()["families"]["scan"]
-    assert (scan["failed"], scan["last_error"]) == (1, in_plain_words(error))
+    failed = client.get("/api/jobs").json()["families"]["scan"]["record"]["failed"]
+    assert failed == {"runs": 1, "why": in_plain_words(error), "retry_helps": True}
 
 
 def test_the_scan_row_counts_what_its_walk_has_still_to_read(client: TestClient) -> None:
@@ -1484,9 +1485,9 @@ def test_the_scan_row_counts_what_its_walk_has_still_to_read(client: TestClient)
     )
     sign_in(client, "admin")
 
-    scan = counted_page(client)["families"]["scan"]
+    scan = counted_page(client)["families"]["scan"]["record"]
 
-    assert (scan["done"], scan["total"], scan["waiting"]) == (0, 30, 30)
+    assert (scan["done"], scan["total"], scan["left"]["queued"]) == (0, 30, 30)
 
 
 async def test_a_build_narrowed_to_one_product_is_that_products_familys_work() -> None:
@@ -1742,12 +1743,9 @@ async def test_a_pass_whose_every_job_waits_for_quiet_hours_says_so_rather_than_
 async def test_a_chore_whose_every_job_waits_for_quiet_hours_says_so_as_a_pass_does() -> None:
     """Find duplicate files set to "In quiet hours", a file arrives in the afternoon: the sweep it
     queues waits for the range, and Activity's housekeeping row says "Waiting for quiet hours", as
-    a Generate row held the same way does. The chore says the pass's sentence by the pass's rule:
-    every row held, none running, and nothing held at all while the range is on (the read answers
-    nothing then).
-    """
+    a Generate row held the same way does: every row held, and none running."""
     from sift.kernel.jobs import WorkKind, WorkSummary
-    from sift.slices.media_jobs.activity_chores import WAITING_FOR_QUIET_HOURS, _housekeeping
+    from sift.slices.media_jobs.activity_chores import _housekeeping
 
     class Queue:
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
@@ -1758,10 +1756,11 @@ async def test_a_chore_whose_every_job_waits_for_quiet_hours_says_so_as_a_pass_d
         return WorkSummary(states=states, run={"dedup_scan": WorkKind(outstanding=1)}, since=0)
 
     def reason_of(chores: Sequence[object]) -> object:
-        return next(one for one in chores if one.job_type == "dedup_scan").reason  # type: ignore[attr-defined]
+        held = next(one for one in chores if one.job_type == "dedup_scan").record.held  # type: ignore[attr-defined]
+        return None if held is None else held.by
 
     held = await _housekeeping(Queue(), sweep(), None, None, {"dedup_scan": 1})  # type: ignore[arg-type]
-    assert reason_of(held) == WAITING_FOR_QUIET_HOURS
+    assert reason_of(held) == "quiet_hours"
     going = await _housekeeping(Queue(), sweep(running=1), None, None, {"dedup_scan": 1})  # type: ignore[arg-type]
     assert reason_of(going) is None, "a sweep already running finishes"
     pressed = await _housekeeping(Queue(), sweep(), None, None, {})  # type: ignore[arg-type]
@@ -1793,11 +1792,11 @@ async def test_a_chore_whose_last_run_failed_says_why_in_plain_words() -> None:
 
     chores = await _housekeeping(Queue(), WorkSummary(states={}, run={}, since=0), None, None)  # type: ignore[arg-type]
     one = next(chore for chore in chores if chore.job_type == "transcode")
-    assert one.last_state == "failed"
+    last = one.record.last
+    assert last is not None and last.outcome == "failed"
     unreadable = next(kind for kind in KINDS if kind.name == "unreadable")
-    assert one.last_error == unreadable.words
-    assert "webp" not in one.last_error
-    assert one.last_job == "job-1"
+    assert last.said == unreadable.words
+    assert "webp" not in last.said
 
 
 async def test_a_chore_with_work_left_is_priced_from_the_ledger_as_a_pass_is() -> None:
@@ -1829,7 +1828,7 @@ async def test_a_chore_with_work_left_is_priced_from_the_ledger_as_a_pass_is() -
     chores = await _housekeeping(Queue(), summary, Ledger(), None)  # type: ignore[arg-type]
 
     sweep = next(one for one in chores if one.job_type == "dedup_scan")
-    assert (sweep.quick_seconds, sweep.slow_seconds) == (60, 240)
+    assert sweep.record.ends == Ends(quick=60, slow=240)
     assert asked == [(Family.OTHER, ["dedup_scan"], 2)]
 
 
@@ -1866,10 +1865,10 @@ async def test_a_swap_on_activity_waits_for_them_then_says_its_own_time_never_th
         return next(one for one in chores if one.job_type == "swap_session")  # type: ignore[attr-defined]
 
     waiting = swaps(await _housekeeping(Queue(), summary, Ledger(), None))  # type: ignore[arg-type]
-    assert (waiting.reason, waiting.quick_seconds) == ("Waiting for the other person", None)
+    assert waiting.record.ends == Ends(unknown=NoEnd.A_PERSON)
     said[0] = OwnEstimate(seconds=90)
     moving = swaps(await _housekeeping(Queue(), summary, Ledger(), None))  # type: ignore[arg-type]
-    assert (moving.reason, moving.quick_seconds, moving.slow_seconds) == (None, 90, 90)
+    assert moving.record.ends == Ends(quick=90, slow=90)
 
 
 async def test_a_carrier_making_two_families_counts_under_both_and_prices_neither(
@@ -1942,7 +1941,7 @@ async def test_a_chore_whose_work_waits_for_the_password_says_so() -> None:
     """Enrichment's questions parked on a sealed key read "Waiting for your password" on Activity
     rather than a bare "Waiting"; one already running says nothing of it."""
     from sift.kernel.jobs import WorkKind, WorkSummary
-    from sift.slices.media_jobs.activity_chores import WAITING_FOR_UNLOCK, _housekeeping
+    from sift.slices.media_jobs.activity_chores import _housekeeping
 
     class Queue:
         async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
@@ -1953,11 +1952,12 @@ async def test_a_chore_whose_work_waits_for_the_password_says_so() -> None:
         return WorkSummary(states=states, run={"stash_box_scan": WorkKind(outstanding=1)}, since=0)
 
     def reason_of(chores: Sequence[object]) -> object:
-        return next(one for one in chores if one.job_type == "stash_box_scan").reason  # type: ignore[attr-defined]
+        held = next(one for one in chores if one.job_type == "stash_box_scan").record.held  # type: ignore[attr-defined]
+        return None if held is None else held.by
 
     sealed = {"stash_box_scan": 1}
     parked = await _housekeeping(Queue(), scan(), None, None, {}, sealed)  # type: ignore[arg-type]
-    assert reason_of(parked) == WAITING_FOR_UNLOCK
+    assert reason_of(parked) == "password"
     going = await _housekeeping(Queue(), scan(running=1), None, None, {}, sealed)  # type: ignore[arg-type]
     assert reason_of(going) is None
     other = await _housekeeping(Queue(), scan(), None, None, {}, {})  # type: ignore[arg-type]

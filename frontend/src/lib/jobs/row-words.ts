@@ -1,4 +1,5 @@
 import type { components } from '$lib/api/schema';
+import type { BadgeState } from '$lib/components/common/Badge.svelte';
 import type { HistoryPiece } from '$lib/components/common/history';
 import { pieceOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { stepsLeft, subjectPiece, type Job } from './family';
@@ -79,4 +80,25 @@ export function oneTask(
 	if (!task) return [`One ${was}task`];
 	const named = `The ${was}task \u201c${task.name}\u201d`;
 	return task.subject ? [`${named} on `, subjectPiece(task, task.subject)] : [named];
+}
+
+/* A run that did what it was asked says its state alone; these say how it ended instead. */
+const ENDED: Record<components['schemas']['Ending'], { state: BadgeState; label: string }> = {
+	partly: { state: 'blocked', label: 'Partly done' },
+	nothing_to_do: { state: 'skipped', label: 'Up to date' },
+	no_longer_applies: { state: 'skipped', label: 'No longer needed' }
+};
+
+/* A queued run with a moment of its own is waiting for that, and not in the line. */
+const LATER: Record<components['schemas']['LaterFor'], string> = {
+	schedule: 'Scheduled',
+	settling: 'Waiting for changes',
+	put_off: 'Put off'
+};
+
+/** The chip a row wears: its state, how a finished run ended, or what a queued one waits for. */
+export function chipOf(job: Job, state: Job['state']): { state: BadgeState; label?: string } {
+	if (state === 'done' && job.ending) return ENDED[job.ending];
+	if (state === 'queued' && job.later) return { state, label: LATER[job.later.why] };
+	return { state };
 }

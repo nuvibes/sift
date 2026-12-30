@@ -10,7 +10,10 @@ import pytest
 
 from sift.kernel.jobs import WorkKind, WorkSummary, register_handler
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.room import ROOM_FLOOR_BYTES
 from sift.kernel.jobs.switchboard import Switchboard
+from sift.kernel.jobs.task_state import HeldBy, HeldWork
+from sift.kernel.sizes import size_said
 from sift.slices.media_jobs.activity_chores import _housekeeping
 from sift.slices.media_jobs.activity_families import NO_ROOM, _families
 from sift.slices.media_jobs.activity_wire import KindOfWork
@@ -63,10 +66,10 @@ async def test_a_chore_with_work_waiting_says_the_disk_is_full() -> None:
     )
 
     def reason_of(chores: Sequence[object]) -> object:
-        return next(one for one in chores if one.job_type == "dedup_scan").reason  # type: ignore[attr-defined]
+        return next(one for one in chores if one.job_type == "dedup_scan").record.held  # type: ignore[attr-defined]
 
     full = await _housekeeping(_Queue(), summary, None, None, room=False)  # type: ignore[arg-type]
-    assert reason_of(full) == NO_ROOM
+    assert reason_of(full) == HeldWork(by=HeldBy.NO_ROOM, room=size_said(ROOM_FLOOR_BYTES))
     room = await _housekeeping(_Queue(), summary, None, None, room=True)  # type: ignore[arg-type]
     assert reason_of(room) is None
 

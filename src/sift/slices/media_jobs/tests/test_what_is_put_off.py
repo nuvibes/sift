@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue, LaterFor, PutOff, WorkKind, WorkSummary
-from sift.slices.media_jobs.activity_chores import WAITING_FOR_QUIET_HOURS, _housekeeping
+from sift.slices.media_jobs.activity_chores import _housekeeping
 from sift.slices.media_jobs.activity_families import Away, over_folders
 from sift.slices.media_jobs.tests.test_api import app, client, sign_in
 from sift.testing.jobs import seed_job
@@ -72,15 +72,14 @@ def test_the_page_says_when_scheduled_and_put_off_work_starts_and_why(
 
     page = client.get("/api/jobs", params={"fold": "true"}).json()
 
-    chores = {one["job_type"]: one for one in page["housekeeping"]}
+    chores = {one["job_type"]: one["record"] for one in page["housekeeping"]}
     backup, duplicates = chores["backup_run"], chores["dedup_scan"]
     assert backup["later"] == {"at": later, "why": "schedule", "said": SCHEDULED, "folders": []}
-    assert (backup["outstanding"], backup["reason"]) == (0, SCHEDULED)
-    assert (backup["quick_seconds"], backup["slow_seconds"]) == (None, None)
+    assert (backup["state"], backup["waiting"], backup["ends"]) == ("later", 0, None)
     assert duplicates["later"] == {"at": later, "why": "settling", "said": SETTLING, "folders": []}
-    assert duplicates["reason"] == SETTLING
+    assert duplicates["state"] == "later"
     enrichment = chores["stash_box_scan"]
-    assert (enrichment["later"]["why"], enrichment["reason"]) == (
+    assert (enrichment["later"]["why"], enrichment["later"]["said"]) == (
         "put_off",
         "Waiting for the stash-box.",
     )
@@ -107,21 +106,20 @@ async def _chore(summary: WorkSummary, held: Mapping[str, int] | None = None) ->
     away = over_folders({"dedup_scan": [PutOff("", None, 900), PutOff("", None, 700)]}, {})
     queue: Any = _Queue()
     chores = await _housekeeping(queue, summary, None, None, held or {}, {}, True, away)
-    return next(one for one in chores if one.job_type == "dedup_scan")
+    return next(one for one in chores if one.job_type == "dedup_scan").record
 
 
 async def test_a_chore_with_something_due_says_nothing_of_what_is_put_off() -> None:
     put_off = await _chore(_summary(0, 2))
-    assert (put_off.reason, put_off.later.at) == (SETTLING, 700), "the soonest of them"
+    assert (put_off.later.said, put_off.later.at) == (SETTLING, 700), "the soonest of them"
     for due in (_summary(1, 2), _summary(1, 2, running=1)):
         row = await _chore(due)
-        assert (row.reason, row.later, row.outstanding) == (None, None, 1)
+        assert (row.later, row.waiting + row.running) == (None, 1)
 
 
 async def test_a_chore_put_off_and_held_to_quiet_hours_says_the_quiet_hours() -> None:
     row = await _chore(_summary(0, 2), {"dedup_scan": 2})
-    assert row.reason == WAITING_FOR_QUIET_HOURS
-    assert row.later.said == SETTLING
+    assert (row.held.by, row.later) == ("quiet_hours", None)
 
 
 def test_a_check_its_schedule_spread_over_the_hour_is_scheduled() -> None:

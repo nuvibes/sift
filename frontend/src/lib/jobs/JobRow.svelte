@@ -12,7 +12,7 @@
 	import { exactly, sayAgo } from '$lib/shell/when';
 	import Tooltip from '$lib/components/common/Tooltip.svelte';
 	import type { Queue } from './queue.svelte';
-	import { doingOf, doingPieces, fileOf, subjectOf, whyOf } from './row-words';
+	import { chipOf, doingOf, doingPieces, fileOf, subjectOf, whyOf } from './row-words';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import FileName from '$lib/components/organize/FileName.svelte';
 	import JobRow from './JobRow.svelte';
@@ -178,10 +178,18 @@
 		</Tooltip>
 	{/if}
 {/snippet}
-{#snippet badge()}<Badge state={state as BadgeState} />{/snippet}
+{#snippet badge()}
+	{@const chip = chipOf(job, state)}
+	<Badge state={chip.state} label={chip.label} />
+{/snippet}
 <!-- EACH COLUMN HOLDS WHAT ITS HEAD SAYS. -->
 {#snippet startsAt()}
-	{#if startsIn(job.run_after, now)}
+	{#if job.later && job.later.why !== 'schedule'}
+		<!-- What it waits for, and no countdown: its moment moves while the library changes. -->
+		<Tooltip label={exactly(job.later.at)}>
+			<span class="scheduled">{job.later.said.replace(/\.$/, '')}</span>
+		</Tooltip>
+	{:else if startsIn(job.run_after, now)}
 		<!-- The moment it starts on the hover: a live list says how far away, and the whole
 		     moment is one gesture off (`$lib/shell/when`). -->
 		<Tooltip label={exactly(job.run_after ?? 0)}>

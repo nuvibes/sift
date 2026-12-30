@@ -55,8 +55,8 @@ from sift.kernel.jobs.task_state import (
     Doing,
     Ends,
     Facts,
-    Held,
     HeldBy,
+    HeldWork,
     Later,
     Left,
     NoEnd,
@@ -467,10 +467,10 @@ class TasksService:
                 dry_run=rehearsed.get(task.id),
                 dry_running=task.id in rehearsing,
             )
-            answers.append(replace(state, record=self._record(state, standing)))
+            answers.append(replace(state, record=self._record(state, standing, quiet.open)))
         return answers
 
-    def _record(self, state: TaskState, standing: Standings) -> TaskRecord:
+    def _record(self, state: TaskState, standing: Standings, quiet_open: bool) -> TaskRecord:
         """How this task stands: the record of the chore or the pass it is, of the passes it runs
         together, or, for a part of a pass or upkeep Activity draws no row for, its own rows'."""
         task = state.task
@@ -487,13 +487,13 @@ class TasksService:
         if len(passes) == 1:
             return passes[0].model_copy(update={"last": last})
         if passes:
-            return together(passes, queued=state.waiting, last=last)
-        quiet = state.held > 0 and state.held >= state.waiting
+            return together(passes, paused=state.paused, queued=state.waiting, last=last)
+        quiet = not quiet_open and state.held > 0 and state.held >= state.waiting
         by = HeldBy.PAUSED if state.paused else HeldBy.QUIET_HOURS if quiet else None
         return record_of(
             Facts(
                 on=not state.switched_off,
-                held=None if by is None else Held(by=by),
+                held=None if by is None else HeldWork(by=by),
                 later=None
                 if state.next_run is None or state.waiting
                 else Later(at=state.next_run, why=LaterFor.SCHEDULE, said=LATER_SAID),

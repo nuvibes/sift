@@ -31,7 +31,8 @@ from sift.slices.media_jobs.activity_families import (
     not_known_yet,
     pictured_in_the_read,
 )
-from sift.slices.media_jobs.router import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.pass_row import FamilyOfWork
+from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.share_pace import PACE_WINDOW_SECONDS, PACED_BY_SHARE, ShareWaits
 
 pytestmark = pytest.mark.unit
@@ -408,7 +409,7 @@ async def test_a_pass_the_benchmark_holds_says_so_in_place_of_a_time() -> None:
 
     held = families["generate"]
     assert (held.reason, held.time_unknown) == (PAUSED_FOR_THE_BENCHMARK, AFTER_THE_BENCHMARK)
-    assert (held.for_task, held.pace) == (None, None)
+    assert held.pace is None
     assert families["identify"].time_unknown is None, "a task still running is not held"
 
 

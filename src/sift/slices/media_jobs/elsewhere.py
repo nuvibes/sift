@@ -7,7 +7,8 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 from sift.kernel.jobs.families import Family
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.activity_wire import KindOfWork
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 
 
 class Elsewhere(NamedTuple):

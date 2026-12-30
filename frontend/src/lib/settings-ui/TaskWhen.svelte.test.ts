@@ -1,5 +1,6 @@
 /* One task's row, and the store both of its doors read. */
 
+import { held, range, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 import labelledRowSource from '$lib/components/common/LabelledRow.svelte?raw';
@@ -34,6 +35,7 @@ vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 
 const NOW = 1_700_000_000;
+const QUEUED = { queued: 1200, coming: 0, on_request: 0 };
 
 function task(over: Partial<TaskView> = {}): TaskView {
 	return {
@@ -57,9 +59,7 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		set_in: 'faces',
 		last: null,
 		next_run: null,
-		waiting: 0,
-		held: 0,
-		running: false,
+		record: record(),
 		press: 'Run now',
 		reads: [],
 		off: null,
@@ -67,7 +67,6 @@ function task(over: Partial<TaskView> = {}): TaskView {
 		locations: false,
 		dry: false,
 		dry_run: null,
-		paused: false,
 		dry_running: false,
 		// What one waiting row is, as the route says it (`ScheduledTask.unit`).
 		...({ unit: 'file', units: 'files' } as object),
@@ -252,7 +251,9 @@ it('says a failed last run failed, rather than that it ran', async () => {
 it('is one line: the press on the right with the choice inside it, the facts under the help on the left', async () => {
 	await draw(
 		list(
-			task({ last: { ended_at: NOW - 7200, outcome: 'ok', seconds: 3, said: null, report: null } })
+			task({
+				last: { ended_at: NOW - 7200, outcome: 'done', seconds: 3, said: null, report: null }
+			})
 		)
 	);
 	const when = host.querySelector<HTMLElement>('.when');
@@ -280,16 +281,17 @@ it('is one line: the press on the right with the choice inside it, the facts und
 });
 
 it('says work held for quiet hours is queued FOR them, and when the next run is', async () => {
-	await draw(list(task({ waiting: 1200, held: 1200, next_run: NOW + 3600 })));
+	await draw(
+		list(task({ record: { ...held('quiet_hours'), left: QUEUED }, next_run: NOW + 3600 }))
+	);
 
 	const facts = host.querySelector('.facts')?.textContent ?? '';
 	expect(facts).toContain('1,200 files queued: runs during quiet hours');
 	expect(facts).toContain('Next in an hour');
 });
 
-it('says held work is only queued while quiet hours are on', async () => {
-	const view = list(task({ waiting: 1200, held: 1200 }));
-	await draw({ ...view, quiet_hours: { ...view.quiet_hours, open: true } });
+it('says work that is not held is only queued', async () => {
+	await draw(list(task({ record: record({ state: 'due', left: QUEUED }) })));
 
 	const facts = host.querySelector('.facts')?.textContent ?? '';
 	expect(facts).toContain('1,200 files queued');
@@ -298,12 +300,14 @@ it('says held work is only queued while quiet hours are on', async () => {
 
 /* Never "1 queued": a number with nothing it counts. */
 it('says what a queued count counts, one run', async () => {
-	await draw(list(task({ waiting: 1, ...({ unit: 'run', units: 'runs' } as object) })));
+	await draw(
+		list(task({ record: record({ state: 'due', waiting: 1 }), unit: 'run', units: 'runs' }))
+	);
 	expect(host.querySelector('.facts')?.textContent).toContain('1 run queued');
 });
 
 it('says what a queued count counts, several files', async () => {
-	await draw(list(task({ waiting: 3, when: 'work' })));
+	await draw(list(task({ record: record({ state: 'due', left: { queued: 3 } }), when: 'work' })));
 	expect(host.querySelector('.facts')?.textContent).toContain('3 files queued');
 });
 
@@ -346,7 +350,7 @@ it('never has two reads of the list in the air, and never drops the last ring', 
 	/* The queue rings many times a second while a scan runs. */
 	let release: (value: TasksView) => void = () => {};
 	mocks.get.mockImplementationOnce(() => new Promise<TasksView>((resolve) => (release = resolve)));
-	mocks.get.mockResolvedValue(list(task({ waiting: 7 })));
+	mocks.get.mockResolvedValue(list(task({ next_run: 7 })));
 	const { taskList } = await import('$lib/jobs/tasks.svelte');
 
 	const first = taskList.load();
@@ -357,7 +361,7 @@ it('never has two reads of the list in the air, and never drops the last ring', 
 	release(list(task()));
 	await first;
 	expect(mocks.get).toHaveBeenCalledTimes(2);
-	expect(taskList.row('faces')?.waiting).toBe(7);
+	expect(taskList.row('faces')?.next_run).toBe(7);
 });
 
 /* The music task as `/api/tasks` describes it, answering whichever When the server holds. */
@@ -634,8 +638,14 @@ it('says a run going now on the In progress chip, and not when the run before it
 	/* Not a grey phrase among the facts: Activity's rows and Downloads draw the same state as the
 	   blue In progress chip, in that chip's own word. While a run is open, the last
 	   one's "Last finished 4 hours ago" is not the news. */
-	const last = { ended_at: NOW - 4 * 3600, outcome: 'done', seconds: 3, said: null, report: null };
-	await draw(list(task({ running: true, last })));
+	const last = {
+		ended_at: NOW - 4 * 3600,
+		outcome: 'done',
+		seconds: 3,
+		said: null,
+		report: null
+	} as const;
+	await draw(list(task({ record: record({ state: 'working', running: 1 }), last })));
 	const chip = host.querySelector('[data-fact="running"] .badge');
 	expect(chip, 'the In progress chip').not.toBeNull();
 	expect(chip?.textContent?.trim()).toBe('In progress');
@@ -648,7 +658,10 @@ it.each([
 	{ task: 'faces', press: false },
 	{ task: 'faces', setOn: { section: 'backup', setting: 'tasks.backup.when' } }
 ])("says Paused by the server's answer, a run open or not: %o", async (props) => {
-	await draw(list(task({ running: true, paused: true, waiting: 495 })), props);
+	await draw(
+		list(task({ record: { ...held('paused'), running: 1, left: { ...QUEUED, queued: 495 } } })),
+		props
+	);
 	const facts = host.querySelector('.facts')?.textContent;
 	expect(facts).toContain('495 files');
 	expect(facts).not.toContain('In progress');
@@ -656,12 +669,12 @@ it.each([
 	expect(host.querySelector('[data-fact="running"]')).toBeNull();
 
 	const { taskList } = await import('$lib/jobs/tasks.svelte');
-	mocks.get.mockResolvedValue(list(task({ running: false, paused: true })));
+	mocks.get.mockResolvedValue(list(task({ record: held('paused') })));
 	await taskList.load();
 	svelte.flushSync();
 	expect(host.querySelector('[data-fact="paused"]')).not.toBeNull();
 
-	mocks.get.mockResolvedValue(list(task({ running: true })));
+	mocks.get.mockResolvedValue(list(task({ record: record({ state: 'working', running: 1 }) })));
 	await taskList.load();
 	svelte.flushSync();
 	expect(host.querySelector('[data-fact="paused"]')).toBeNull();
@@ -669,8 +682,14 @@ it.each([
 });
 
 it('says when the last run finished once no run is open', async () => {
-	const last = { ended_at: NOW - 4 * 3600, outcome: 'done', seconds: 3, said: null, report: null };
-	await draw(list(task({ running: false, last })));
+	const last = {
+		ended_at: NOW - 4 * 3600,
+		outcome: 'done',
+		seconds: 3,
+		said: null,
+		report: null
+	} as const;
+	await draw(list(task({ last })));
 	expect(host.querySelector('.facts')?.textContent).toContain('Last finished 4 hours ago');
 	expect(host.querySelector('[data-fact="running"]')).toBeNull();
 });
@@ -682,8 +701,8 @@ it('says how long the last run took on its Last finished line, as Activity does'
 		seconds: 420,
 		said: null,
 		report: null
-	};
-	await draw(list(task({ running: false, last })));
+	} as const;
+	await draw(list(task({ last })));
 	expect(host.querySelector('.facts')?.textContent).toContain('Last finished 4 hours ago, 7 min');
 });
 

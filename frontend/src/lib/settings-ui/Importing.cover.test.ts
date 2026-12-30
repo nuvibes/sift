@@ -1,6 +1,7 @@
 /* Import tasks: the switches on each stage's Edit page, and trying again the files a product gave up
  * on. */
 
+import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -71,7 +72,6 @@ const taskRow = (id: string): TaskView => ({
 	locations: false,
 	dry: false,
 	dry_run: null,
-	paused: false,
 	dry_running: false,
 	explain: `What ${id} does.`,
 	when_help: '',
@@ -85,9 +85,7 @@ const taskRow = (id: string): TaskView => ({
 	set_in: id,
 	last: null,
 	next_run: null,
-	waiting: 0,
-	held: 0,
-	running: false,
+	record: record(),
 	press: 'Run now',
 	reads: [],
 	off: null

@@ -1,4 +1,5 @@
 /* The queue for an account that may not read it, and the one read made once the queue is quiet. */
+import { passOf, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import type { JobsPage } from '$lib/jobs/family';
@@ -23,7 +24,7 @@ const quiet = {
 	jobs: [{ id: 'j1', parent_id: null, type: 'import', state: 'running', run_after: null }],
 	working: 1,
 	password_wanted: 2,
-	families: { faces: { outstanding: 0, waiting: 3, on: true, ready: true, reason: null } }
+	families: { identify: passOf('Identify', record({ left: { on_request: 3 } })) }
 } as unknown as JobsPage;
 
 describe('an account that may not read the queue', () => {

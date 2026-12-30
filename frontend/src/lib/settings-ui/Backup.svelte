@@ -41,7 +41,7 @@
 	/* The backup task's settings that mean something under its When now: How often, Time of day. */
 	const scheduleKeys = $derived(taskList.row(BACKUP_TASK)?.drawn_keys ?? []);
 	/* A save elsewhere or the task's own run holds its lock; any such work refuses a restore. */
-	const taskSaving = $derived(taskList.row(BACKUP_TASK)?.running === true);
+	const taskSaving = $derived(taskList.row(BACKUP_TASK)?.record.state === 'working');
 	const saving = $derived(view.exporting || view.working === SAVING || taskSaving);
 	const held = $derived(view.busy || view.working !== null || taskSaving);
 	const whyHeld = $derived(

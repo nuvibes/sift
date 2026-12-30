@@ -1,5 +1,6 @@
 /* The sweep watcher, which has to survive the screen that started it. */
 
+import { passOf, range, record } from '$lib/jobs/testing-records';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -321,16 +322,7 @@ describe('how long the scan has left', () => {
 	it("is Activity's Time left for faces, never a rate of the sweep's own", async () => {
 		const running = { id: 'run-1', parent_id: null, state: 'running', created_at: 10, note: null };
 		const families = {
-			identify: {
-				label: 'Identify',
-				types: [],
-				outstanding: 5,
-				waiting: 5,
-				done: 0,
-				total: 5,
-				quick_seconds: 600,
-				slow_seconds: 900
-			}
+			identify: passOf('Identify', record({ state: 'working', running: 1, ends: range(600, 900) }))
 		};
 		mocked.get.mockImplementation((path: string, init?: { query?: Record<string, unknown> }) => {
 			const query = init?.query ?? {};

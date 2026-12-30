@@ -20,7 +20,7 @@ from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET
 from sift.kernel.jobs.switchboard import QuietHold, Switchboard
 from sift.kernel.log import get_logger
 
-#: How long a whole-table work summary stays true: `WorkAhead`'s five seconds, for one dashboard.
+#: The longest a whole-table work summary stays true: `WorkAhead`'s five seconds, for one dashboard.
 SUMMARY_FRESH_FOR_SECONDS = 5
 
 #: How long the last claim's types at their cap are believed, when nothing has claimed since.
@@ -67,7 +67,7 @@ def arrival_of(
 
 @dataclass(slots=True)
 class _Kept:
-    """One read's last answer: when it was taken and what it cost."""
+    """One read's last answer, when it was taken and what it cost."""
 
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     #: The loop the lock belongs to: a lock used on another loop is replaced (the tests' loops).
@@ -94,7 +94,7 @@ class QueueCore:
         self._summary_fresh_for = summary_fresh_for
         #: Whether each kind of work is switched off or can run here; a bare board allows all.
         self._switchboard = switchboard or Switchboard()
-        self._work_summary: tuple[int, WorkSummary] | None = None
+        self._work_summary: tuple[float, WorkSummary, float] | None = None
         self._kept: dict[tuple[object, ...], _Kept] = {}
         #: The types whose family cannot run here, and when that was asked (`_not_ready_types`).
         self._not_ready: tuple[int, frozenset[str]] | None = None

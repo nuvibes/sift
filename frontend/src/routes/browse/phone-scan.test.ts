@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
+import { record } from '$lib/jobs/testing-records';
 import { session, type Viewer } from '$lib/shell/session.svelte';
 
 const server = vi.hoisted(() => ({ scan: {} as object, asked: [] as string[] }));
@@ -43,7 +44,7 @@ let drawn: ReturnType<typeof mount>;
 beforeEach(() => {
 	session.viewer = { id: 'u1', role: 'admin' } as Viewer;
 	server.asked = [];
-	server.scan = { running: false, waiting: 1, held: 0, paused: false };
+	server.scan = { record: record({ state: 'due', waiting: 1 }) };
 	taskList.view = null;
 });
 
@@ -72,7 +73,7 @@ it('says the scan is queued, and offers one only when none is', async () => {
 	expect(host.textContent).toContain('Follow the task in');
 	expect(host.textContent).not.toContain('Scan now');
 
-	server.scan = { running: false, waiting: 0, held: 0, paused: false };
+	server.scan = { record: record() };
 	await taskList.load();
 	flushSync();
 	expect(host.textContent).toContain("Sift hasn't scanned your folders yet.");

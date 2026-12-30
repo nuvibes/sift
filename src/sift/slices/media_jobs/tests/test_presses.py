@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -30,8 +31,9 @@ from sift.slices.media_jobs.activity_families import (
     not_before_the_read,
     pictured_in_the_read,
 )
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.presses import Presses
-from sift.slices.media_jobs.router import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.tests.support import counted_page
 from sift.testing.auth import establish_session
 from sift.testing.library import seed_asset, seed_root, write_rows
@@ -92,10 +94,16 @@ def _admin_with_files(client: TestClient, tmp_path: Path) -> Path:
     return db_path
 
 
-def _generate(client: TestClient) -> dict[str, object]:
+def _generate(client: TestClient) -> dict[str, Any]:
     page = counted_page(client, fold=True)
-    family: dict[str, object] = page["families"]["generate"]
+    family: dict[str, Any] = page["families"]["generate"]
     return family
+
+
+def _bar(family: dict[str, Any]) -> tuple[int, int, int]:
+    """What its record says is done, wanted, and has a task."""
+    record = family["record"]
+    return record["done"], record["total"], record["left"]["queued"]
 
 
 def _lines(family: dict[str, object]) -> dict[str, tuple[int, int]]:
@@ -121,13 +129,13 @@ def test_a_run_pressed_over_some_files_is_drawn_by_those_files_and_beside_a_pass
 
     alone = _generate(client)
     assert _lines(alone) == {"thumbnail": (0, 3)}, "the press's own line, and nothing else"
-    assert (alone["done"], alone["total"], alone["waiting"]) == (0, 3, 3)
-    assert alone["outstanding"] == 3
+    assert _bar(alone) == (0, 3, 3)
+    assert alone["record"]["waiting"] + alone["record"]["running"] == 3
 
     write_rows(db_path, [(_ONE_DONE, ("generate_file",))])
     landed = _generate(client)
     assert _lines(landed) == {"thumbnail": (1, 3)}
-    assert (landed["done"], landed["total"], landed["waiting"]) == (1, 3, 2)
+    assert _bar(landed) == (1, 3, 2)
 
     page_id = "01HX0000000000000000000P01"
     payload = json.dumps({"products": ["previews"], "files": 3})
@@ -137,11 +145,8 @@ def test_a_run_pressed_over_some_files_is_drawn_by_those_files_and_beside_a_pass
     assert set(_lines(beside)) == set(before), "the library's lines"
     done, total = before["thumbnail"]
     assert _lines(beside)["thumbnail"] == (done + 1, total + 3), "with the remade ones added"
-    assert beside["waiting"] == int(str(library["waiting"])) + 2
-    assert (beside["done"], beside["total"]) == (
-        int(str(library["done"])) + 1,
-        int(str(library["total"])) + 3,
-    )
+    done, total, _queued = _bar(library)
+    assert _bar(beside)[:2] == (done + 1, total + 3)
 
 
 async def _nothing(_context: object) -> None:
@@ -487,9 +492,9 @@ def test_a_tasks_run_over_one_folder_is_drawn_by_the_count_its_dry_run_states(
     )
     folder = _generate(client)
     assert _lines(folder)["thumbnail"] == (1, stated)
-    assert folder["waiting"] == sum(total - done for done, total in _lines(folder).values())
     # In files, as the bar counts them: never its parts added together.
-    assert folder["waiting_files"] == int(str(folder["total"])) - int(str(folder["done"]))
+    done, total, queued = _bar(folder)
+    assert queued == total - done == max(of - got for got, of in _lines(folder).values())
 
     # A run asked for before runs carried their counts is drawn as the library's work.
     older_id = "01HX0000000000000000000P03"

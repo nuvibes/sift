@@ -34,7 +34,7 @@ export function sayRun(run: RunOnRecord, words: RunWords, now: number): string {
 
 /** Whether the run finished its work, so its own sentence says what it did. */
 function finishedItsWork(run: RunOnRecord): boolean {
-	return !run.outcome || run.outcome === 'done';
+	return !run.outcome || (run.outcome !== 'failed' && run.outcome !== 'canceled');
 }
 
 /** The run's own sentence for the line, or null where it said nothing or did not finish. */

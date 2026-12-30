@@ -13,9 +13,9 @@ from sift.kernel.jobs import (
     Ending,
     JobState,
 )
-from sift.kernel.jobs.task_state import Doing, Ends, Held, NoEnd, TaskRecord
 from sift.kernel.jobs.task_state import Later as Later
 from sift.kernel.jobs.task_state import NamedFolder as NamedFolder
+from sift.kernel.jobs.task_state import TaskRecord
 from sift.kernel.wire import HistoryDetail, HistoryPiece, MayQuoteAPath, Wire
 
 
@@ -108,15 +108,10 @@ class RowNames(Wire):
 
 
 class JobView(Wire):
-    """One row of the dashboard.
+    """One row of the dashboard: what the job is, what it is about, and how it is going.
 
-    The payload is deliberately not here. It carries ids that mean nothing on screen, so a row
-    says what the job is, what it is about, and how it is going, and nothing else.
-
-    `subject` is that "what it is about": the file being worked on, or the folder being scanned.
-    Resolved from the payload rather than carried in it, because the payload holds identifiers and
-    a name copied into it at the time a job was queued would be the name the file had then. Twenty
-    files being read is twenty rows that differ, which is the whole reason the page exists.
+    `subject` is the file or folder's name now, read by the payload's id: a name copied into the
+    payload would be the one it had when the job was queued.
     """
 
     id: str
@@ -137,10 +132,7 @@ class JobView(Wire):
     error: MayQuoteAPath | None
     #: What the job did, when it has something to say a progress bar cannot. Mostly absent.
     note: MayQuoteAPath | None
-    #: When a job becomes eligible to be taken, as unix SECONDS, or null for one that is eligible
-    #: now. A job waiting for its moment is not work in progress: without this the indicator that
-    #: says Sift is busy would turn for the whole minute a settled batch waits, with nothing
-    #: running.
+    #: When a job becomes eligible to be taken, as unix SECONDS, or null for one eligible now.
     run_after: int | None
     #: WHERE IT IS IN THE LINE: 1 is the next job a free worker takes. Null for anything not
     #: waiting in the line (running, finished, blocked, or waiting for its moment), because
@@ -208,19 +200,13 @@ class KindOfWork(Wire):
         "seen yet.",
     )
     # No rate of finished jobs is sent: a client dividing "files left" by it would be a second
-    # estimate of time remaining beside the one `FamilyOfWork` carries from the ledger
-    # (`quick_seconds`, `slow_seconds`). A family with no pace yet says nothing about time.
+    # estimate of time remaining beside the one a pass's record carries from the ledger
+    # (`TaskRecord.ends`). A family with no pace yet says nothing about time.
 
 
 class PartOfWork(Wire):
-    """One kind of work inside a family, counted on its own: what its bar and its line say.
-
-    A family adds several kinds together (Identify is the faces pass AND the watermark read),
-    and one figure over both ("4,000 of 200,000") is a figure about neither: the denominator is
-    the library counted once per kind. Each kind with a count of its own travels here, so the
-    screen can say "4,000 of 100,000 files looked at for faces" and "0 of 100,000 files read for
-    watermarks" instead.
-    """
+    """One kind of work inside a family, counted on its own: what its bar and its line say. One
+    figure over two kinds (the faces and the watermarks of Identify) is a figure about neither."""
 
     type: str
     caption: str = Field(
@@ -244,8 +230,8 @@ class RunPress(Wire):
     parts: list[str] | None = None
 
 
-class FamilyOfWork(Wire):
-    """One of the long passes as a whole: which job types it is, and how it is going.
+class PassView(Wire):
+    """One of the long passes as a whole: which job types it is, and how it stands.
 
     The families are declared where each handler is registered, so the screen draws whatever the
     server says the families are rather than keeping a list of its own: a list kept on the screen
@@ -255,113 +241,18 @@ class FamilyOfWork(Wire):
 
     label: str
     record: TaskRecord = Field(
-        default_factory=lambda: TaskRecord(state=Doing.IDLE),
-        description="How this pass stands, the same record its task has on Tasks.",
+        description="How this pass stands, the same record its task has on Tasks."
     )
-    held: Held | None = None
-    no_end: NoEnd | None = None
-    #: The range of the files with a task now, where others are still coming.
-    queued_ends: Ends | None = None
-    outstanding: int = Field(
-        default=0,
-        description="Jobs of this family's own kinds still queued or running, PLUS every task of a "
-        "product-carrying kind whose products belong to this family, so a Build narrowed to one "
-        "product counts as that product's family, whatever its task is called. The screen reads "
-        "this rather than summing `work` by type, which would put a pressed Smart Search under "
-        "Identify.",
-    )
-    waiting: int = Field(
-        default=0,
-        description="The work this family still has, a file once for each part that wants it: "
-        "counted from the library where a kind can be and from the queue where it cannot, "
-        "attributed the same way as `outstanding`. What the time left is priced over.",
-    )
-    waiting_files: int = Field(
-        default=0,
-        description="The files that still need this family's work, each counted once however "
-        "many of its parts want it: what the row says is waiting.",
-    )
-    types: list[str]
-    on: bool = Field(
-        default=True,
-        description="Whether this pass is switched on. True for a family with no switch, which is "
-        "what having no switch means. The KEY is deliberately not sent: the settings screen draws "
-        "every switch from the registry it is declared in, so a copy of the key here would be a "
-        "field nothing reads.",
-    )
-    ready: bool = Field(
-        default=True,
-        description="Whether this family's work can run on this machine at all. False while a "
-        "runtime or a set of model files is missing, or while the feature behind it is off.",
-    )
-    problem: str | None = Field(
-        default=None,
-        description="Why it cannot run, in the feature's own words, or null. A family whose "
-        "answer could not be read is `ready` with no problem: not known is not the same as broken.",
-    )
-    quick_seconds: int | None = Field(
-        default=None,
-        description="The quick end of the estimate: what is left, priced at the first quarter of "
-        "what an item has been costing, divided by the workers this family can occupy. Null when "
-        "the sample cannot say: fewer than twenty items, or none since the settings changed.",
-    )
-    slow_seconds: int | None = Field(
-        default=None,
-        description="The slow end of the same estimate. Equal to the quick end where the sample "
-        "is runs' own means and there is only one run, which is a figure rather than a range.",
-    )
-    sample: int = Field(
-        default=0,
-        description="How many finished items the estimate was priced from. Nought is no estimate, "
-        "and it is the honest answer rather than a whole library priced from one file.",
-    )
-    at_once: int = Field(
-        default=0,
-        description="How many workers this family can occupy, which the estimate divides by. It "
-        "travels with the figure because the figure assumes it.",
-    )
-    done: int = Field(
-        default=0,
-        description="Files that have this family's work, counted from the library. With `total` "
-        "it is the bar, and both are defined at rest, so a finished library draws a full bar "
-        "rather than an empty one whenever nothing is outstanding.",
-    )
-    total: int = Field(
-        default=0, description="Files that want this family's work at all, done or not."
-    )
+    types: list[str] = Field(description="The job types this pass is.")
     parts: list[PartOfWork] = Field(
         default_factory=list,
         description="Each kind of this family's work that has a count of its own, in the order "
-        "the family's types are listed. `done` and `total` above are these added together; a "
-        "screen drawing more than one part draws each on its own line rather than the sum.",
-    )
-    reason: str | None = Field(
-        default=None,
-        description="Why this pass is not running, in one sentence, or null while it is. Said "
-        "here rather than worked out on the screen: only the server knows whether a family's "
-        "types are capped to nothing for the night or held behind another pass.",
-    )
-    later: Later | None = Field(
-        default=None,
-        description="Where every waiting task of this pass is put off: when the first of them "
-        "starts and why, `said` being the row's `reason`.",
-    )
-    waiting_for: list[NamedFolder] = Field(
-        default_factory=list,
-        description="The library folders that do not answer, where `reason` is that every waiting "
-        "task of this pass is about one of them.",
+        "the family's types are listed; a screen drawing more than one draws each on its own line.",
     )
     task: str | None = Field(
         description="The task this pass IS on the Tasks screen, by its id (where it is run and "
         "when it runs is chosen), or null for a pass that is more than one task (Identify is "
         "faces and watermarks) or none.",
-    )
-    time_unknown: str | None = Field(
-        default=None,
-        description="The sentence the time left says instead of a time, or null: while a folder "
-        "waits to be counted, nothing after the walk has a total to price; while nothing of a "
-        'run has finished, it waits for the first files; "Measuring." once some have and no '
-        "rate is quoted yet. Never a clock: when a rate is quoted is the work's.",
     )
     pace: str | None = Field(
         default=None,
@@ -369,30 +260,6 @@ class FamilyOfWork(Wire):
         "the network share whose readers waited most of the last minute; on a pass after the "
         "read, the share whose files are read first. Each named by its library folders, two of "
         "them and the rest counted. A line of the row's own, never part of the time left.",
-    )
-    for_task: str | None = Field(
-        default=None,
-        description="How many files wait for their task's own run, in one sentence said after the "
-        "time left, or null: while only files being imported run, the time left is theirs alone.",
-    )
-    waiting_for_task: int = Field(
-        default=0,
-        description="Of `waiting`, the files nothing queued or on its way is about: none starts "
-        "until its task is run (Run now), whatever the task's When. A pass with nothing "
-        "outstanding and every waiting file among these starts nothing by itself.",
-    )
-    failed: int = Field(
-        default=0,
-        description="This pass's failed runs in the Failed list that a person can still act on: "
-        "none over a folder no longer in the library, and none a later run made good.",
-    )
-    last_error: MayQuoteAPath | None = Field(
-        default=None,
-        description="Why the newest of them failed, in plain words, or null while none stands.",
-    )
-    running: int = Field(default=0, description="How many of this pass's tasks are running now.")
-    paused: bool = Field(
-        default=False, description="Whether somebody paused this pass: no new task of it starts."
     )
     runs: list[RunPress] = Field(
         default=[],
@@ -402,71 +269,21 @@ class FamilyOfWork(Wire):
 
 
 class Chore(Wire):
-    """One piece of housekeeping on the Activity screen: what it is, how it is going, its last run.
+    """One piece of housekeeping on the Activity screen: what it is and how it stands.
 
-    Beside the passes rather than among them, because the question is the same (is this doing
-    anything, and when will it be done?), and the answer comes from the same two places. What is
-    NOT the same is the denominator: a pass is measured against the library, and a duplicate sweep
-    or a folder pass is measured against nothing at all, so a chore says how its last run went
-    rather than how far through it is.
-
-    Shown because housekeeping can take most of a machine's time (a folder pass or a long query),
-    and the Activity screen is what answers "what is Sift doing". See `HOUSEKEEPING`.
+    Beside the passes rather than among them: a pass is measured against the library, and a
+    duplicate sweep or a folder pass is measured against nothing at all, so a chore's `left` counts
+    runs and its row says how its last run went rather than how far through it is.
     """
 
     job_type: str
     label: str
     record: TaskRecord = Field(
-        default_factory=lambda: TaskRecord(state=Doing.IDLE),
-        description="How this work stands, the same record its task has on Tasks.",
-    )
-    running: int = Field(default=0, description="How many of these are being worked on now.")
-    outstanding: int = Field(
-        default=0,
-        description="How many are due and queued, running, blocked or held, all together. One put "
-        "off to a later moment is not among them: see `later`.",
-    )
-    later: Later | None = Field(
-        default=None,
-        description="With nothing of it due, when the next one put off starts and why, `said` "
-        "being the row's `reason` unless something else holds it.",
-    )
-    failed: int = Field(default=0, description="How many have failed and are still on the table.")
-    quick_seconds: int | None = Field(
-        default=None, description="The quick end of how long the outstanding ones will take."
-    )
-    slow_seconds: int | None = Field(default=None, description="The slow end of the same.")
-    last_started_at: int | None = Field(
-        default=None,
-        description="When the last FINISHED run began, as unix seconds, or null for one that has "
-        "never finished one: the run of the chore's task (its own job type where it is no task), "
-        "read through the same function as that task's row on Tasks, so the two say one run. A "
-        "finished job row is kept for a week, and each kind's newest run for as long as it is the "
-        "newest.",
-    )
-    last_seconds: int | None = Field(
-        default=None, description="How long that run took, or null when there is none."
-    )
-    last_state: str | None = Field(
-        default=None, description="How it ended: done, failed or canceled."
-    )
-    last_error: MayQuoteAPath | None = Field(
-        default=None,
-        description="Why that run failed, in plain words keyed by the kind of failure (the tool's "
-        "own text stays on the job's row in the Failed list), or null for a run that did not fail.",
-    )
-    last_job: str | None = Field(
-        default=None, description="The job that run was, by id, or null when there is none."
+        description="How this work stands, the same record its task has on Tasks."
     )
     task: str | None = Field(
         description="The task this chore IS on the Tasks screen, by its id, or null for work that "
         "is no task (a download, a transcode).",
-    )
-    reason: str | None = Field(
-        default=None,
-        description="Why this chore is not running, in one sentence, or null: 'Waiting for quiet "
-        "hours.' while its outstanding work waits for them and the range is shut, 'Paused.' while "
-        "a pause holds it, whether or not any of it waits. The same sentence a long pass carries in its own `reason`.",
     )
 
 
@@ -510,7 +327,7 @@ class JobsPage(Wire):
     #: oldest unfinished, due job, so the queue draining completely starts a new one.
     work: dict[str, KindOfWork]
     #: The long passes, each with the kinds it is made of and its estimate of time left.
-    families: dict[str, FamilyOfWork] = Field(default={})
+    families: dict[str, PassView] = Field(default={})
     #: The housekeeping beside them, in the order the screen draws it. See `Chore`.
     housekeeping: list[Chore] = Field(default=[])
     stepping_back: bool = Field(

@@ -22,7 +22,7 @@ function deleted(state: Job['state'], error: string | null, maxAttempts: number)
 		...{ max_attempts: maxAttempts, created_at: 1_700_000_000, updated_at: 1_700_000_000 },
 		...{ error, note: 'Deleted 1 file from disk.', parent_id: null, position: null, progress: 1 },
 		...{ run_after: null, subject: null, subject_id: null, steps: null },
-		...{ names: null, waits_for_password: false, reason: error, ending: null, later: null }
+		...{ names: null, ending: null, later: null, waits_for_password: false, reason: error }
 	};
 }
 

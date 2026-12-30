@@ -64,7 +64,6 @@ from sift.slices.media_jobs.activity_families import (
 )
 from sift.slices.media_jobs.activity_wire import Chore as Chore
 from sift.slices.media_jobs.activity_wire import FailureLine as FailureLine
-from sift.slices.media_jobs.activity_wire import FamilyOfWork as FamilyOfWork
 from sift.slices.media_jobs.activity_wire import JobsPage as JobsPage
 from sift.slices.media_jobs.activity_wire import JobView as JobView
 from sift.slices.media_jobs.activity_wire import KindOfWork as KindOfWork
@@ -72,6 +71,7 @@ from sift.slices.media_jobs.activity_wire import Later as Later
 from sift.slices.media_jobs.activity_wire import NamedFolder as NamedFolder
 from sift.slices.media_jobs.activity_wire import NamedTask as NamedTask
 from sift.slices.media_jobs.activity_wire import PartOfWork as PartOfWork
+from sift.slices.media_jobs.activity_wire import PassView as PassView
 from sift.slices.media_jobs.activity_wire import RowNames as RowNames
 from sift.slices.media_jobs.activity_wire import StepsOfJob as StepsOfJob
 from sift.slices.media_jobs.activity_wire import StepSummary as StepSummary
@@ -439,9 +439,7 @@ async def _page(
         older=[kind for kind in gone if kind in listed],
         work=work,
         families={
-            key: one.model_copy(
-                update={"record": with_refused(one.record, products_of(Family(key)), refused or {})}
-            )
+            key: one.view(with_refused(one.record, products_of(Family(key)), refused or {}))
             for key, one in tasks.families.items()
         },
         housekeeping=tasks.chores,

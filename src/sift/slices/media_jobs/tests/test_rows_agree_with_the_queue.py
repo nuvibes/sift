@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, field
+from typing import Any
 
 import pytest
 from fastapi import FastAPI
@@ -22,7 +23,8 @@ from sift.kernel.jobs.registry import registered_job_names
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_families import _families
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.activity_wire import KindOfWork
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.tests.test_api import app, client, seed, sign_in
 
 pytestmark = pytest.mark.integration
@@ -197,10 +199,10 @@ def test_a_check_is_a_job_sift_runs_and_is_paused_and_canceled_with_its_pass(
     seed(client, "01HX00000000000000000000F1", state="queued", job_type=CHECK)
     sign_in(client, "admin")
 
-    scan = client.get("/api/jobs").json()["families"]["scan"]
-    assert scan["outstanding"] >= 1 and scan["reason"] != "Up to date"
+    scan = client.get("/api/jobs").json()["families"]["scan"]["record"]
+    assert scan["waiting"] + scan["running"] >= 1 and scan["state"] != "idle"
     assert CHECK in client.post("/api/jobs/pause", json={"family": "scan"}).json()["types"]
-    assert client.get("/api/jobs").json()["families"]["scan"]["paused"] is True
+    assert client.get("/api/jobs").json()["families"]["scan"]["record"]["held"]["by"] == "paused"
     assert client.post("/api/jobs/resume", json={"family": "scan"}).json()["types"] == []
 
     assert client.post("/api/jobs/cancel-work", json={"family": "scan"}).json()["stopped"] >= 1
@@ -214,16 +216,16 @@ def test_a_row_says_no_task_runs_while_the_database_is_checked(
     sign_in(client, "admin")
     database = app.state.database
 
-    def scan() -> dict[str, object]:
-        row: dict[str, object] = client.get("/api/jobs").json()["families"]["scan"]
+    def scan() -> dict[str, Any]:
+        row: dict[str, Any] = client.get("/api/jobs").json()["families"]["scan"]["record"]
         return row
 
     monkeypatch.setattr(database, "_first_check", asyncio.Event())
     assert database.being_checked
     held = scan()
-    assert held["reason"] == "Paused while Sift checks the database."
-    assert (held["quick_seconds"], held["slow_seconds"], held["time_unknown"]) == (None, None, None)
-    assert client.get("/api/jobs").json()["families"]["fingerprint"]["reason"] == "Up to date"
+    assert held["held"]["by"] == "database_check" and held["ends"] is None
+    fingerprint = client.get("/api/jobs").json()["families"]["fingerprint"]["record"]
+    assert (fingerprint["state"], fingerprint["held"]) == ("idle", None)
 
     database._first_check.set()
-    assert scan()["reason"] is None
+    assert scan()["held"] is None

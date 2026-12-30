@@ -56,7 +56,7 @@ def _row(client: TestClient, family: str) -> dict[str, Any]:
     client.app.state.work_ahead._asked_at = None  # type: ignore[attr-defined]
     client.get("/api/jobs")  # begins the count
     for _ in range(100):
-        body = client.get("/api/jobs").json()["families"][family]
+        body = client.get("/api/jobs").json()["families"][family]["record"]
         if client.app.state.work_ahead._asked_at is not None:  # type: ignore[attr-defined]
             return dict(body)
         time.sleep(0.05)
@@ -69,7 +69,7 @@ def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: Tes
     sign_in(client, "admin")
     path = client.app.state.database.path  # type: ignore[attr-defined]
     _library(client)
-    said = [_row(client, "generate")["waiting_for_task"]]
+    said = [_row(client, "generate")["left"]["on_request"]]
     # Blocked, which no worker of the app takes.
     seed_job(
         path,
@@ -78,7 +78,7 @@ def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: Tes
         job_type="semantic_describe_beside",
         payload={"asset_id": FILES[0]},
     )
-    said.append(_row(client, "generate")["waiting_for_task"])
+    said.append(_row(client, "generate")["left"]["on_request"])
     seed_job(
         path,
         "01HY00000000000000000000A2",
@@ -86,7 +86,7 @@ def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: Tes
         job_type="thumbnail",
         payload={"asset_id": FILES[1]},
     )
-    said.append(_row(client, "generate")["waiting_for_task"])
+    said.append(_row(client, "generate")["left"]["on_request"])
 
     seed_job(
         path,
@@ -95,7 +95,7 @@ def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: Tes
         job_type="probe",
         payload={"asset_id": FILES[2]},
     )
-    said.append(_row(client, "generate")["waiting_for_task"])
+    said.append(_row(client, "generate")["left"]["on_request"])
 
     assert said == [3, 3, 2, 1], "only a job that makes the pictures, or reads the file for them"
 
@@ -111,7 +111,7 @@ def test_a_file_sift_gave_up_reading_is_not_read(client: TestClient) -> None:
         (FILES[0],),
     )
     row = _row(client, "scan")
-    assert (row["done"], row["total"], row["waiting"]) == (0, 2, 2)
+    assert (row["done"], row["total"], row["left"]["queued"]) == (0, 2, 2)
 
 
 async def test_the_files_under_way_and_the_counts_are_one_moment(

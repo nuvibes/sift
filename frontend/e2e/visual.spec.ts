@@ -117,9 +117,11 @@ async function workOf(server: APIRequestContext): Promise<{ running: string[]; l
 		working: number;
 	};
 	const running = (
-		(await tasks.json()) as { tasks: { title: string; running: boolean; dry_running: boolean }[] }
+		(await tasks.json()) as {
+			tasks: { title: string; record: { state: string }; dry_running: boolean }[];
+		}
 	).tasks
-		.filter((task) => task.running || task.dry_running)
+		.filter((task) => task.record.state === 'working' || task.dry_running)
 		.map((task) => task.title);
 	// A download and the upkeep no task row shows.
 	if (running.length === 0 && (counts.running ?? 0) > 0) running.push('a task');

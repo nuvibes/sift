@@ -2,7 +2,8 @@
 /* How long the import has left, as the rows on Tasks and Activity say it: read off `passes` and
  * `chores`, so the line over a wall never says another time than they do. */
 import { CALCULATING } from './calculating';
-import { chores, passes, sayLeft, type JobsPage } from './family';
+import { chores, passes, sayLeft, type ChoreView, type JobsPage, type Pass } from './family';
+import { farEnd, wholeEnd } from './standing';
 
 /* The passes a file goes through on its way in, first to last. */
 const ON_THE_WAY_IN = ['scan', 'generate'];
@@ -14,31 +15,21 @@ interface Row {
 	ends: number | null;
 }
 
-/** The far end of a time the server sent and the row shows. */
-function endOf(
-	declared: { quick_seconds?: number | null; slow_seconds?: number | null } | undefined,
-	instead: string | null | undefined
-): number | null {
-	if (instead || typeof declared?.quick_seconds !== 'number') return null;
-	return declared.slow_seconds ?? null;
+/* A row's time and its far end, or in its own words why it has none. */
+function rowOf(one: Pass | ChoreView): Row {
+	const ends = one.when === '' ? null : farEnd(wholeEnd(one.record));
+	if (ends !== null) return { said: one.when, ends };
+	const pace = 'pace' in one ? one.pace : null;
+	if (one.when.startsWith(CALCULATING))
+		return { said: pace?.startsWith(CALCULATING) ? pace : one.when, ends };
+	return { said: `${one.title}: ${one.when || one.record.problem || one.now}`, ends };
 }
 
 function passRows(page: JobsPage): Row[] {
 	return passes(page)
-		.filter((one) => ON_THE_WAY_IN.includes(one.id) && !one.settingLink)
-		.filter((one) => one.moving || one.when !== '')
-		.map((one) => {
-			const ends =
-				one.allowed && one.when !== ''
-					? endOf(page.families[one.id], page.families[one.id].time_unknown)
-					: null;
-			if (ends !== null) return { said: one.when, ends };
-			if (one.when === CALCULATING) {
-				return { said: one.pace?.startsWith(CALCULATING) ? one.pace : CALCULATING, ends };
-			}
-			const why = one.allowed ? one.when || one.now : (one.aside ?? one.now);
-			return { said: `${one.title}: ${why}`, ends };
-		});
+		.filter((one) => ON_THE_WAY_IN.includes(one.id) && one.record.state !== 'off')
+		.filter((one) => one.record.state !== 'idle')
+		.map(rowOf);
 }
 
 /* Downloads are a row of their own, and count only while one is on its way. */
@@ -47,11 +38,7 @@ function downloadRow(page: JobsPage): Row[] {
 		(job) => job.type === 'download' && (job.state === 'queued' || job.state === 'running')
 	);
 	const row = coming ? chores(page, 0).find((one) => one.id === 'download') : undefined;
-	if (!row) return [];
-	const declared = page.housekeeping.find((one) => one.job_type === 'download');
-	const ends = row.when === '' ? null : endOf(declared, declared?.reason);
-	const timed = ends !== null || row.when.startsWith(CALCULATING);
-	return [{ said: timed ? row.when : `${row.title}: ${row.when || row.now}`, ends }];
+	return row ? [rowOf(row)] : [];
 }
 
 /**

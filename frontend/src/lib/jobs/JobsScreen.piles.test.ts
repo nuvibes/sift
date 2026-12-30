@@ -6,6 +6,7 @@ import { imports } from '$lib/library/imports.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { wordsOf } from '$lib/components/common/toast-pieces';
 import type { Job, JobsPage } from './family';
+import { choreOf, passOf, range, record } from './testing-records';
 import JobsScreen from './JobsScreen.svelte';
 
 function job(id: string, state: Job['state'], name: string, over: Partial<Job> = {}): Job {
@@ -16,8 +17,6 @@ function job(id: string, state: Job['state'], name: string, over: Partial<Job> =
 		type: 'face_scan',
 		attempts: 0,
 		max_attempts: 3,
-		ending: null,
-		later: null,
 		created_at: 1_700_000_000,
 		updated_at: 1_700_000_000,
 		error: null,
@@ -30,6 +29,8 @@ function job(id: string, state: Job['state'], name: string, over: Partial<Job> =
 		subject_id: null,
 		steps: null,
 		names: null,
+		ending: null,
+		later: null,
 		waits_for_password: false,
 		reason: null,
 		...over
@@ -38,26 +39,19 @@ function job(id: string, state: Job['state'], name: string, over: Partial<Job> =
 
 type Family = JobsPage['families'][string];
 
-function family(over: Partial<Family>): Family {
-	return {
-		label: 'Identify',
-		types: ['face_scan', 'watermark_read'],
-		paused: false,
-		runs: [{ task: 'identify', parts: null }],
-		on: true,
-		ready: true,
-		problem: null,
-		quick_seconds: 600,
-		slow_seconds: 1200,
-		at_least: false,
-		sample: 200,
-		at_once: 12,
-		waiting_for: [],
-		outstanding: 23,
-		waiting: 270,
+function family(paused: boolean): Family {
+	const standing = record({
+		state: paused ? 'held' : 'working',
+		held: paused ? { by: 'paused', opens: null, tasks: [], room: null } : null,
+		running: paused ? 0 : 1,
+		left: { queued: 270 },
 		done: 9000,
 		total: 9270,
-		reason: null,
+		ends: paused ? null : range(600, 1200)
+	});
+	return passOf('Identify', standing, {
+		types: ['face_scan', 'watermark_read'],
+		runs: [{ task: 'identify', parts: null }],
 		parts: [
 			{
 				type: 'face_scan',
@@ -75,16 +69,8 @@ function family(over: Partial<Family>): Family {
 				done: 4500,
 				total: 4635
 			}
-		],
-		task: 'identify',
-		time_unknown: null,
-		pace: null,
-		for_task: null,
-		failed: 0,
-		last_error: null,
-		running: 3,
-		...over
-	} as Family;
+		]
+	});
 }
 
 /* How many tasks are canceled, which the dialogs word as one or as several. */
@@ -120,25 +106,16 @@ function page(paused: boolean): JobsPage {
 		names: {},
 		older: [],
 		work: {},
-		families: { identify: family({ paused }) },
+		families: { identify: family(paused) },
 		housekeeping: [
-			{
-				job_type: 'dedup_scan',
-				label: 'Near duplicates',
-				task: 'duplicates',
-				failed: 0,
-				last_error: null,
-				last_job: null,
-				later: null,
-				last_seconds: 30,
-				last_started_at: 1_700_000_000,
-				last_state: 'done',
-				outstanding: 0,
-				quick_seconds: null,
-				reason: null,
-				running: 0,
-				slow_seconds: null
-			}
+			choreOf(
+				'dedup_scan',
+				'Near duplicates',
+				record({
+					last: { ended_at: 1_700_000_000, seconds: 30, outcome: 'done', said: null }
+				}),
+				'duplicates'
+			)
 		],
 		stepping_back: false,
 		step_back_share: 25,

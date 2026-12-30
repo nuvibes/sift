@@ -100,7 +100,7 @@ class Later(Wire):
     )
 
 
-class Held(Wire):
+class HeldWork(Wire):
     """What keeps waiting work from starting."""
 
     by: HeldBy
@@ -110,6 +110,9 @@ class Held(Wire):
     tasks: list[str] = Field(
         default_factory=list, description="For `other_tasks`, the tasks ahead of it, by name."
     )
+    room: str | None = Field(
+        default=None, description="For `no_room`, how much has to be free on the disk, in words."
+    )
 
 
 class Left(Wire):
@@ -118,7 +121,9 @@ class Left(Wire):
 
     queued: int = Field(default=0, description="What a task is queued or running for.")
     coming: int = Field(
-        default=0, description="What is handed out by itself later: files not read yet."
+        default=0,
+        description="What is handed out by itself later: files not read yet, and files a run going "
+        "over the library has yet to reach.",
     )
     on_request: int = Field(default=0, description="What starts only when somebody runs the task.")
 
@@ -195,7 +200,7 @@ class TaskRecord(Wire):
         "start by itself now; `left` says what waits. `off`: turned off. `cannot_run`: this device "
         "can't run it (`problem`)."
     )
-    held: Held | None = None
+    held: HeldWork | None = None
     later: Later | None = None
     problem: str | None = Field(
         default=None, description="Why it can't run here, in its feature's own words, or null."
@@ -215,12 +220,18 @@ class TaskRecord(Wire):
     )
     ends: Ends | None = Field(
         default=None,
-        description="When what is queued ends, or null where nothing counts down to an end.",
+        description="When what is queued ends, or null where nothing counts down to an end. On an "
+        "`idle` task only `counting`: what it has left is not known yet.",
+    )
+    would_take: Ends | None = Field(
+        default=None,
+        description="On an `idle` task with files left, how long a run of it would take, or null "
+        "where that is not known.",
     )
     with_the_read: Ends | None = Field(
         default=None,
-        description="While files are still coming, when the last of them is done too: never before "
-        "the scan is. Null with none coming.",
+        description="While the scan has files still to bring, when the last of those is done too: "
+        "never before the scan is. Null with none to come from it.",
     )
     last: LastRun | None = None
     failed: Failed | None = None
@@ -233,7 +244,7 @@ class Facts:
     on: bool = True
     ready: bool = True
     problem: str | None = None
-    held: Held | None = None
+    held: HeldWork | None = None
     later: Later | None = None
     running: int = 0
     waiting: int = 0
@@ -249,8 +260,10 @@ class Facts:
 
 
 def _doing(facts: Facts) -> Doing:
-    if facts.held is not None and facts.held.by is HeldBy.PAUSED:
-        # Said while it finishes the files in hand, too: nothing new of it starts.
+    paused = facts.held is not None and facts.held.by is HeldBy.PAUSED
+    if paused and (facts.running or (facts.on and facts.ready)):
+        # Said while it finishes the files in hand, too: nothing new of it starts. One turned off,
+        # or not able to run here, says that: Resume would start nothing.
         return Doing.HELD
     if facts.running:
         return Doing.WORKING
@@ -275,7 +288,12 @@ def record_of(facts: Facts) -> TaskRecord:
     """The record: the state, and only what goes with it. A reason is there with its state alone,
     and an end only where something counts down to it."""
     state = _doing(facts)
+    # Of files only a press starts, none has begun: nothing counts down to their end.
+    begun = not 0 < facts.left.total == facts.left.on_request
     timed = state in _ENDING
+    # At rest only as far as is counted: nothing says up to date before the count has landed.
+    priced = facts.ends is not None and facts.ends.unknown is None
+    counting = facts.ends is not None and facts.ends.unknown is NoEnd.COUNTING
     return TaskRecord(
         state=state,
         held=facts.held if state is Doing.HELD else None,
@@ -287,7 +305,8 @@ def record_of(facts: Facts) -> TaskRecord:
         left=facts.left,
         done=facts.done,
         total=facts.done + facts.left.total,
-        ends=facts.ends if timed else None,
+        ends=facts.ends if (timed and begun) or (counting and state is Doing.IDLE) else None,
+        would_take=facts.ends if state is Doing.IDLE and facts.left.total and priced else None,
         with_the_read=facts.with_the_read if timed and facts.left.coming else None,
         last=facts.last,
         failed=facts.failed if not timed else None,
@@ -321,13 +340,24 @@ def _last_to_end(ends: Sequence[Ends | None]) -> Ends | None:
 
 
 def together(
-    records: Sequence[TaskRecord], *, queued: int | None = None, last: LastRun | None = None
+    records: Sequence[TaskRecord],
+    *,
+    paused: bool = False,
+    queued: int | None = None,
+    last: LastRun | None = None,
 ) -> TaskRecord:
     """Several passes that make products of the same files, as the one task they are: a file is
     done when every one of them is done with it, so the files left are the most any one has left.
-    `queued` is the files with a task, each once, where that was counted."""
-    first = min(records, key=lambda one: _FIRST.index(one.state))
-    timed = [one for one in records if one.state in _ENDING]
+    `queued` is the files with a task, each once, where that was counted. `paused` is whether a
+    press of the task would wait for Resume: one pass of it paused beside another that is not
+    leaves the task as the other stands."""
+    by_pause = [one for one in records if one.held and one.held.by is HeldBy.PAUSED]
+    others = [one for one in records if one not in by_pause]
+    standing = (by_pause if paused else others) or records
+    first = min(standing, key=lambda one: _FIRST.index(one.state))
+    if first in by_pause and not paused:
+        first = first.model_copy(update={"state": Doing.IDLE, "held": None})
+    timed = [] if paused else [one for one in records if one.state in _ENDING]
     left = Left(
         queued=max(one.left.queued for one in records) if queued is None else queued,
         coming=max(one.left.coming for one in records),
@@ -348,6 +378,7 @@ def together(
             "total": max(whole, left.total),
             "refused": refused,
             "ends": _last_to_end([one.ends for one in timed]),
+            "would_take": None if timed else _last_to_end([one.would_take for one in records]),
             "with_the_read": _last_to_end(
                 [one.with_the_read or one.ends for one in timed]
                 if any(one.with_the_read for one in timed)

@@ -31,9 +31,10 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.importing.jobs import WEIGHED_AS_WALKED
 from sift.slices.media_jobs.activity_families import _families
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.pooled import FIRST_FILES
 from sift.slices.media_jobs.presses import read_presses
-from sift.slices.media_jobs.router import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.tests.replay import Clock, _nothing, _Pool
 
 PAGE = 1000

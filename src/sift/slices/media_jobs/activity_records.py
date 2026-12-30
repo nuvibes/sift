@@ -12,11 +12,16 @@ from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_FAMILIES, PRODUCT_TYP
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.registry import made_by
 from sift.kernel.jobs.task_state import Ends, Facts, Left, NoEnd, record_of
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork
+from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.elsewhere import Elsewhere
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 
 if TYPE_CHECKING:
     from sift.slices.media_jobs.activity_families import _Reads
+
+
+#: The types products are counted under: what the read's files are handed on to.
+_MADE = frozenset(PRODUCT_TYPES.values())
 
 
 def recorded(
@@ -69,6 +74,17 @@ async def made_elsewhere(
     return found
 
 
+def _on_the_way(
+    row: FamilyOfWork, family: Family, coming: Mapping[str, int], unread_by: Mapping[str, int]
+) -> tuple[int, int]:
+    """The files of the pass still to be handed out: by the read, and by a run going over the
+    library or the walk of the switch to new Smart Search models."""
+    on = [part.type for part in row.parts if part.on]
+    read = [coming.get(one, 0) + unread_by.get(one, 0) for one in on if one in _MADE]
+    walked = row.handed_out_later + sum(coming.get(one, 0) for one in on if one not in _MADE)
+    return max(read, default=0), walked
+
+
 def queued_share(
     rows: Mapping[str, FamilyOfWork], coming: Mapping[str, int], unread: FilesToRead | None
 ) -> dict[Family, float]:
@@ -77,7 +93,9 @@ def queued_share(
     found: dict[Family, float] = {}
     for key, row in rows.items():
         on_the_way = sum(
-            coming.get(part.type, 0) + unread_by.get(part.type, 0) for part in row.parts if part.on
+            coming.get(part.type, 0) + unread_by.get(part.type, 0)
+            for part in row.parts
+            if part.on and part.type in _MADE
         )
         left = row.waiting - row.waiting_for_task
         if Family(key) is not Family.SCAN and on_the_way > 0 and left > 0:
@@ -107,23 +125,20 @@ def _facts(
 ) -> Facts:
     """What the pass's record is made from: `own`, its tasks queued or running; `coming`, by type,
     the files the library or a walk has yet to hand over."""
-    on_the_way = [
-        coming.get(part.type, 0) + unread_by.get(part.type, 0) for part in row.parts if part.on
-    ]
     later = sum(kind.later for one in row.types if (kind := reads.work.get(one)) is not None)
     total = row.waiting_files
     on_request = min(total, row.waiting_for_task)
     # A press alone is the row: what the read still brings is no part of it.
-    whole = max(on_the_way, default=0) if family is not Family.SEMANTIC else sum(on_the_way)
     pressed = reads.presses is not None and family in reads.presses and reads.presses[family].alone
-    files = 0 if pressed else min(total - on_request, whole)
+    unread, walked = (0, 0) if pressed else _on_the_way(row, family, coming, unread_by)
+    files = min(total - on_request, unread + walked)
     run = None if reads.ledger is None else reads.ledger.open_run(family)
     # Between two of its tasks, or two files the read hands it, the run is still going.
     going_on = run is not None and not run.stopped and (total > on_request or recount is not None)
     ends = _ends(row)
-    if files and row.queued_ends is not None:
+    if unread and row.queued_ends is not None:
         now = row.queued_ends
-    elif files and row.no_end is NoEnd.COUNTING:
+    elif unread and row.no_end is NoEnd.COUNTING:
         # Files not counted yet are coming, and say nothing of the ones with a task.
         now = Ends(unknown=NoEnd.MEASURING)
     else:
@@ -141,7 +156,7 @@ def _facts(
         left=Left(queued=total - on_request - files, coming=files, on_request=on_request),
         done=row.done,
         ends=now,
-        with_the_read=ends if files else None,
+        with_the_read=ends if unread else None,
         last=reads.lasts.get(family.value),
         failed=reads.failed.get(family.value),
     )

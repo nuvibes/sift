@@ -1,6 +1,7 @@
 /* Settings > Music: two tasks, two rows. Making the fingerprints, and asking AcoustID about
  * them. */
 
+import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { TaskView, TasksView } from '$lib/jobs/tasks.svelte';
 
@@ -48,9 +49,7 @@ function task(id: string, title: string, explain: string): TaskView {
 		set_in: 'music',
 		last: null,
 		next_run: null,
-		waiting: 0,
-		held: 0,
-		running: false,
+		record: record(),
 		press: 'Run now',
 		reads: [],
 		off: null,
@@ -58,7 +57,6 @@ function task(id: string, title: string, explain: string): TaskView {
 		locations: false,
 		dry: true,
 		dry_run: null,
-		paused: false,
 		dry_running: false
 	};
 }

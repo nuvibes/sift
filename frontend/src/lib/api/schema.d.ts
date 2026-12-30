@@ -14028,84 +14028,19 @@ export interface components {
         };
         /**
          * Chore
-         * @description One piece of housekeeping on the Activity screen: what it is, how it is going, its last run.
+         * @description One piece of housekeeping on the Activity screen: what it is and how it stands.
          *
-         *     Beside the passes rather than among them, because the question is the same (is this doing
-         *     anything, and when will it be done?), and the answer comes from the same two places. What is
-         *     NOT the same is the denominator: a pass is measured against the library, and a duplicate sweep
-         *     or a folder pass is measured against nothing at all, so a chore says how its last run went
-         *     rather than how far through it is.
-         *
-         *     Shown because housekeeping can take most of a machine's time (a folder pass or a long query),
-         *     and the Activity screen is what answers "what is Sift doing". See `HOUSEKEEPING`.
+         *     Beside the passes rather than among them: a pass is measured against the library, and a
+         *     duplicate sweep or a folder pass is measured against nothing at all, so a chore's `left` counts
+         *     runs and its row says how its last run went rather than how far through it is.
          */
         Chore: {
-            /**
-             * Failed
-             * @description How many have failed and are still on the table.
-             * @default 0
-             */
-            failed: number;
             /** Job Type */
             job_type: string;
             /** Label */
             label: string;
-            /**
-             * Last Error
-             * @description Why that run failed, in plain words keyed by the kind of failure (the tool's own text stays on the job's row in the Failed list), or null for a run that did not fail.
-             */
-            last_error: string | null;
-            /**
-             * Last Job
-             * @description The job that run was, by id, or null when there is none.
-             */
-            last_job: string | null;
-            /**
-             * Last Seconds
-             * @description How long that run took, or null when there is none.
-             */
-            last_seconds: number | null;
-            /**
-             * Last Started At
-             * @description When the last FINISHED run began, as unix seconds, or null for one that has never finished one: the run of the chore's task (its own job type where it is no task), read through the same function as that task's row on Tasks, so the two say one run. A finished job row is kept for a week, and each kind's newest run for as long as it is the newest.
-             */
-            last_started_at: number | null;
-            /**
-             * Last State
-             * @description How it ended: done, failed or canceled.
-             */
-            last_state: string | null;
-            /** @description With nothing of it due, when the next one put off starts and why, `said` being the row's `reason` unless something else holds it. */
-            later: components["schemas"]["Later"] | null;
-            /**
-             * Outstanding
-             * @description How many are due and queued, running, blocked or held, all together. One put off to a later moment is not among them: see `later`.
-             * @default 0
-             */
-            outstanding: number;
-            /**
-             * Quick Seconds
-             * @description The quick end of how long the outstanding ones will take.
-             */
-            quick_seconds: number | null;
-            /**
-             * Reason
-             * @description Why this chore is not running, in one sentence, or null: 'Waiting for quiet hours.' while its outstanding work waits for them and the range is shut, 'Paused.' while a pause holds it, whether or not any of it waits. The same sentence a long pass carries in its own `reason`.
-             */
-            reason: string | null;
             /** @description How this work stands, the same record its task has on Tasks. */
             record: components["schemas"]["TaskRecord"];
-            /**
-             * Running
-             * @description How many of these are being worked on now.
-             * @default 0
-             */
-            running: number;
-            /**
-             * Slow Seconds
-             * @description The slow end of the same.
-             */
-            slow_seconds: number | null;
             /**
              * Task
              * @description The task this chore IS on the Tasks screen, by its id, or null for work that is no task (a download, a transcode).
@@ -15884,167 +15819,6 @@ export interface components {
          */
         Family: "scan" | "generate" | "fingerprint" | "identify" | "semantic" | "other";
         /**
-         * FamilyOfWork
-         * @description One of the long passes as a whole: which job types it is, and how it is going.
-         *
-         *     The families are declared where each handler is registered, so the screen draws whatever the
-         *     server says the families are rather than keeping a list of its own: a list kept on the screen
-         *     can leave a stage in no family, and a stage that takes a worker continuously is then invisible
-         *     on the screen that answers "what is Sift doing".
-         */
-        FamilyOfWork: {
-            /**
-             * At Once
-             * @description How many workers this family can occupy, which the estimate divides by. It travels with the figure because the figure assumes it.
-             * @default 0
-             */
-            at_once: number;
-            /**
-             * Done
-             * @description Files that have this family's work, counted from the library. With `total` it is the bar, and both are defined at rest, so a finished library draws a full bar rather than an empty one whenever nothing is outstanding.
-             * @default 0
-             */
-            done: number;
-            /**
-             * Failed
-             * @description This pass's failed runs in the Failed list that a person can still act on: none over a folder no longer in the library, and none a later run made good.
-             * @default 0
-             */
-            failed: number;
-            /**
-             * For Task
-             * @description How many files wait for their task's own run, in one sentence said after the time left, or null: while only files being imported run, the time left is theirs alone.
-             */
-            for_task: string | null;
-            held: components["schemas"]["sift__kernel__jobs__task_state__Held"] | null;
-            /** Label */
-            label: string;
-            /**
-             * Last Error
-             * @description Why the newest of them failed, in plain words, or null while none stands.
-             */
-            last_error: string | null;
-            /** @description Where every waiting task of this pass is put off: when the first of them starts and why, `said` being the row's `reason`. */
-            later: components["schemas"]["Later"] | null;
-            no_end: components["schemas"]["NoEnd"] | null;
-            /**
-             * On
-             * @description Whether this pass is switched on. True for a family with no switch, which is what having no switch means. The KEY is deliberately not sent: the settings screen draws every switch from the registry it is declared in, so a copy of the key here would be a field nothing reads.
-             * @default true
-             */
-            on: boolean;
-            /**
-             * Outstanding
-             * @description Jobs of this family's own kinds still queued or running, PLUS every task of a product-carrying kind whose products belong to this family, so a Build narrowed to one product counts as that product's family, whatever its task is called. The screen reads this rather than summing `work` by type, which would put a pressed Smart Search under Identify.
-             * @default 0
-             */
-            outstanding: number;
-            /**
-             * Pace
-             * @description What sets the pace, in one sentence, or null: on a pass with a task running, the network share whose readers waited most of the last minute; on a pass after the read, the share whose files are read first. Each named by its library folders, two of them and the rest counted. A line of the row's own, never part of the time left.
-             */
-            pace: string | null;
-            /**
-             * Parts
-             * @description Each kind of this family's work that has a count of its own, in the order the family's types are listed. `done` and `total` above are these added together; a screen drawing more than one part draws each on its own line rather than the sum.
-             */
-            parts: components["schemas"]["PartOfWork"][];
-            /**
-             * Paused
-             * @description Whether somebody paused this pass: no new task of it starts.
-             * @default false
-             */
-            paused: boolean;
-            /**
-             * Problem
-             * @description Why it cannot run, in the feature's own words, or null. A family whose answer could not be read is `ready` with no problem: not known is not the same as broken.
-             */
-            problem: string | null;
-            queued_ends: components["schemas"]["Ends"] | null;
-            /**
-             * Quick Seconds
-             * @description The quick end of the estimate: what is left, priced at the first quarter of what an item has been costing, divided by the workers this family can occupy. Null when the sample cannot say: fewer than twenty items, or none since the settings changed.
-             */
-            quick_seconds: number | null;
-            /**
-             * Ready
-             * @description Whether this family's work can run on this machine at all. False while a runtime or a set of model files is missing, or while the feature behind it is off.
-             * @default true
-             */
-            ready: boolean;
-            /**
-             * Reason
-             * @description Why this pass is not running, in one sentence, or null while it is. Said here rather than worked out on the screen: only the server knows whether a family's types are capped to nothing for the night or held behind another pass.
-             */
-            reason: string | null;
-            /** @description How this pass stands, the same record its task has on Tasks. */
-            record: components["schemas"]["TaskRecord"];
-            /**
-             * Running
-             * @description How many of this pass's tasks are running now.
-             * @default 0
-             */
-            running: number;
-            /**
-             * Runs
-             * @description What Run now on this pass presses: each task, or the part of it that is this pass's, leaving out a sub-task switched off.
-             * @default []
-             */
-            runs: components["schemas"]["RunPress"][];
-            /**
-             * Sample
-             * @description How many finished items the estimate was priced from. Nought is no estimate, and it is the honest answer rather than a whole library priced from one file.
-             * @default 0
-             */
-            sample: number;
-            /**
-             * Slow Seconds
-             * @description The slow end of the same estimate. Equal to the quick end where the sample is runs' own means and there is only one run, which is a figure rather than a range.
-             */
-            slow_seconds: number | null;
-            /**
-             * Task
-             * @description The task this pass IS on the Tasks screen, by its id (where it is run and when it runs is chosen), or null for a pass that is more than one task (Identify is faces and watermarks) or none.
-             */
-            task: string | null;
-            /**
-             * Time Unknown
-             * @description The sentence the time left says instead of a time, or null: while a folder waits to be counted, nothing after the walk has a total to price; while nothing of a run has finished, it waits for the first files; "Measuring." once some have and no rate is quoted yet. Never a clock: when a rate is quoted is the work's.
-             */
-            time_unknown: string | null;
-            /**
-             * Total
-             * @description Files that want this family's work at all, done or not.
-             * @default 0
-             */
-            total: number;
-            /** Types */
-            types: string[];
-            /**
-             * Waiting
-             * @description The work this family still has, a file once for each part that wants it: counted from the library where a kind can be and from the queue where it cannot, attributed the same way as `outstanding`. What the time left is priced over.
-             * @default 0
-             */
-            waiting: number;
-            /**
-             * Waiting Files
-             * @description The files that still need this family's work, each counted once however many of its parts want it: what the row says is waiting.
-             * @default 0
-             */
-            waiting_files: number;
-            /**
-             * Waiting For
-             * @description The library folders that do not answer, where `reason` is that every waiting task of this pass is about one of them.
-             */
-            waiting_for: components["schemas"]["NamedFolder"][];
-            /**
-             * Waiting For Task
-             * @description Of `waiting`, the files nothing queued or on its way is about: none starts until its task is run (Run now), whatever the task's When. A pass with nothing outstanding and every waiting file among these starts nothing by itself.
-             * @default 0
-             */
-            waiting_for_task: number;
-        };
-        /**
          * FavoriteMany
          * @description The heart over a whole selection, one target state for all of them.
          */
@@ -17811,6 +17585,16 @@ export interface components {
             worker_concurrency: number;
         };
         /**
+         * Held
+         * @description What is paused after a press: the whole queue, and the job types paused one by one.
+         */
+        Held: {
+            /** Paused */
+            paused: boolean;
+            /** Types */
+            types: string[];
+        };
+        /**
          * HeldBackFile
          * @description A file the new models haven't described, which holds the switch back.
          */
@@ -17879,6 +17663,28 @@ export interface components {
             device: string;
             /** Name */
             name: string | null;
+        };
+        /**
+         * HeldWork
+         * @description What keeps waiting work from starting.
+         */
+        HeldWork: {
+            by: components["schemas"]["HeldBy"];
+            /**
+             * Opens
+             * @description For `window`, the hour it opens, HH:MM, where it is known.
+             */
+            opens: string | null;
+            /**
+             * Room
+             * @description For `no_room`, how much has to be free on the disk, in words.
+             */
+            room: string | null;
+            /**
+             * Tasks
+             * @description For `other_tasks`, the tasks ahead of it, by name.
+             */
+            tasks: string[];
         };
         /**
          * HistoryAway
@@ -18236,15 +18042,10 @@ export interface components {
         JobState: "queued" | "running" | "done" | "failed" | "canceled" | "blocked" | "paused";
         /**
          * JobView
-         * @description One row of the dashboard.
+         * @description One row of the dashboard: what the job is, what it is about, and how it is going.
          *
-         *     The payload is deliberately not here. It carries ids that mean nothing on screen, so a row
-         *     says what the job is, what it is about, and how it is going, and nothing else.
-         *
-         *     `subject` is that "what it is about": the file being worked on, or the folder being scanned.
-         *     Resolved from the payload rather than carried in it, because the payload holds identifiers and
-         *     a name copied into it at the time a job was queued would be the name the file had then. Twenty
-         *     files being read is twenty rows that differ, which is the whole reason the page exists.
+         *     `subject` is the file or folder's name now, read by the payload's id: a name copied into the
+         *     payload would be the one it had when the job was queued.
          */
         JobView: {
             /** Attempts */
@@ -18309,7 +18110,7 @@ export interface components {
              * @default {}
              */
             families: {
-                [key: string]: components["schemas"]["FamilyOfWork"];
+                [key: string]: components["schemas"]["PassView"];
             };
             /**
              * Housekeeping
@@ -19023,7 +18824,7 @@ export interface components {
         Left: {
             /**
              * Coming
-             * @description What is handed out by itself later: files not read yet.
+             * @description What is handed out by itself later: files not read yet, and files a run going over the library has yet to reach.
              * @default 0
              */
             coming: number;
@@ -21422,13 +21223,8 @@ export interface components {
         };
         /**
          * PartOfWork
-         * @description One kind of work inside a family, counted on its own: what its bar and its line say.
-         *
-         *     A family adds several kinds together (Identify is the faces pass AND the watermark read),
-         *     and one figure over both ("4,000 of 200,000") is a figure about neither: the denominator is
-         *     the library counted once per kind. Each kind with a count of its own travels here, so the
-         *     screen can say "4,000 of 100,000 files looked at for faces" and "0 of 100,000 files read for
-         *     watermarks" instead.
+         * @description One kind of work inside a family, counted on its own: what its bar and its line say. One
+         *     figure over two kinds (the faces and the watermarks of Identify) is a figure about neither.
          */
         PartOfWork: {
             /**
@@ -21489,6 +21285,47 @@ export interface components {
         PartnerName: {
             /** Name */
             name?: string | null;
+        };
+        /**
+         * PassView
+         * @description One of the long passes as a whole: which job types it is, and how it stands.
+         *
+         *     The families are declared where each handler is registered, so the screen draws whatever the
+         *     server says the families are rather than keeping a list of its own: a list kept on the screen
+         *     can leave a stage in no family, and a stage that takes a worker continuously is then invisible
+         *     on the screen that answers "what is Sift doing".
+         */
+        PassView: {
+            /** Label */
+            label: string;
+            /**
+             * Pace
+             * @description What sets the pace, in one sentence, or null: on a pass with a task running, the network share whose readers waited most of the last minute; on a pass after the read, the share whose files are read first. Each named by its library folders, two of them and the rest counted. A line of the row's own, never part of the time left.
+             */
+            pace: string | null;
+            /**
+             * Parts
+             * @description Each kind of this family's work that has a count of its own, in the order the family's types are listed; a screen drawing more than one draws each on its own line.
+             */
+            parts: components["schemas"]["PartOfWork"][];
+            /** @description How this pass stands, the same record its task has on Tasks. */
+            record: components["schemas"]["TaskRecord"];
+            /**
+             * Runs
+             * @description What Run now on this pass presses: each task, or the part of it that is this pass's, leaving out a sub-task switched off.
+             * @default []
+             */
+            runs: components["schemas"]["RunPress"][];
+            /**
+             * Task
+             * @description The task this pass IS on the Tasks screen, by its id (where it is run and when it runs is chosen), or null for a pass that is more than one task (Identify is faces and watermarks) or none.
+             */
+            task: string | null;
+            /**
+             * Types
+             * @description The job types this pass is.
+             */
+            types: string[];
         };
         /** PasswordChangeRequest */
         PasswordChangeRequest: {
@@ -27424,10 +27261,10 @@ export interface components {
              * @default 0
              */
             done: number;
-            /** @description When what is queued ends, or null where nothing counts down to an end. */
+            /** @description When what is queued ends, or null where nothing counts down to an end. On an `idle` task only `counting`: what it has left is not known yet. */
             ends: components["schemas"]["Ends"] | null;
             failed: components["schemas"]["Failed"] | null;
-            held: components["schemas"]["sift__kernel__jobs__task_state__Held"] | null;
+            held: components["schemas"]["HeldWork"] | null;
             last: components["schemas"]["LastRun"] | null;
             later: components["schemas"]["Later"] | null;
             left: components["schemas"]["Left"];
@@ -27468,8 +27305,10 @@ export interface components {
              * @default 0
              */
             waiting: number;
-            /** @description While files are still coming, when the last of them is done too: never before the scan is. Null with none coming. */
+            /** @description While the scan has files still to bring, when the last of those is done too: never before the scan is. Null with none to come from it. */
             with_the_read: components["schemas"]["Ends"] | null;
+            /** @description On an `idle` task with files left, how long a run of it would take, or null where that is not known. */
+            would_take: components["schemas"]["Ends"] | null;
         };
         /**
          * TaskStarted
@@ -27546,11 +27385,6 @@ export interface components {
             /** Explain */
             explain: string;
             /**
-             * Held
-             * @description Of that, the work held to quiet hours.
-             */
-            held: number;
-            /**
              * Id
              * @description The task's address, and what Run now names.
              */
@@ -27580,11 +27414,6 @@ export interface components {
              */
             parts: components["schemas"]["PartView"][];
             /**
-             * Paused
-             * @description Whether a pause holds its work, so none of it starts until Resume: every task's, its pass's or its own, whether or not any of it waits. True beside `running` while a pass finishes the files in hand; false for a task that is one job already going.
-             */
-            paused: boolean;
-            /**
              * Press
              * @description What its press says: Run now, or a stage's own verb.
              */
@@ -27596,11 +27425,6 @@ export interface components {
             reads: string[];
             /** @description How it stands, the same record its row has on Activity. */
             record: components["schemas"]["TaskRecord"];
-            /**
-             * Running
-             * @description Whether a run of it is going: any of its work running this moment, or its pass's run still open in the work ledger, which closes a little after its last task.
-             */
-            running: boolean;
             /**
              * Set In
              * @description The settings section that owns it, or empty.
@@ -27615,7 +27439,7 @@ export interface components {
             title: string;
             /**
              * Unit
-             * @description What one of `waiting` is, said once: file, or run.
+             * @description What its work is counted in, said once: file, or run.
              */
             unit: string;
             /**
@@ -27623,11 +27447,6 @@ export interface components {
              * @description The same, said of several: files, or runs.
              */
             units: string;
-            /**
-             * Waiting
-             * @description Its work not started yet, counted in `unit`.
-             */
-            waiting: number;
             /**
              * When
              * @description work, quiet or press; mixed for a stage whose tasks disagree.
@@ -28607,23 +28426,6 @@ export interface components {
             zips: components["schemas"]["ZipInFolder"][];
         };
         /**
-         * Held
-         * @description What keeps waiting work from starting.
-         */
-        sift__kernel__jobs__task_state__Held: {
-            by: components["schemas"]["HeldBy"];
-            /**
-             * Opens
-             * @description For `window`, the hour it opens, HH:MM, where it is known.
-             */
-            opens: string | null;
-            /**
-             * Tasks
-             * @description For `other_tasks`, the tasks ahead of it, by name.
-             */
-            tasks: string[];
-        };
-        /**
          * CoverWrite
          * @description Which item to wear as the cover (it must be in the collection), or null for none.
          */
@@ -28677,16 +28479,6 @@ export interface components {
         sift__slices__collections__models__VaultWrite: {
             /** Vault */
             vault: boolean;
-        };
-        /**
-         * Held
-         * @description What is paused after a press: the whole queue, and the job types paused one by one.
-         */
-        sift__slices__media_jobs__router_controls__Held: {
-            /** Paused */
-            paused: boolean;
-            /** Types */
-            types: string[];
         };
         /**
          * CoverWrite
@@ -36611,7 +36403,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["sift__slices__media_jobs__router_controls__Held"];
+                    "application/json": components["schemas"]["Held"];
                 };
             };
             /** @description Validation Error */
@@ -36724,7 +36516,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["sift__slices__media_jobs__router_controls__Held"];
+                    "application/json": components["schemas"]["Held"];
                 };
             };
             /** @description Validation Error */

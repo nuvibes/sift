@@ -1,6 +1,7 @@
 /* Backup and restore over the pane's own state: what each row sends, what a refusal says, and a
  * restore that waits for its question. */
 
+import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { ApiError } from '$lib/api/client';
@@ -94,7 +95,6 @@ const TASK: TaskView = {
 	locations: false,
 	dry: false,
 	dry_run: null,
-	paused: false,
 	dry_running: false,
 	explain: '',
 	when_help: '',
@@ -108,9 +108,7 @@ const TASK: TaskView = {
 	set_in: 'backup',
 	last: null,
 	next_run: null,
-	waiting: 0,
-	held: 0,
-	running: false,
+	record: record(),
 	press: 'Run now',
 	reads: [],
 	off: null

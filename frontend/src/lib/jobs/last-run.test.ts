@@ -3,10 +3,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { exactly } from '$lib/shell/when';
+import type { components } from '$lib/api/schema';
 import { hoverSaid, lineSaid, runWords, sayRun } from './last-run';
 
+type Outcome = components['schemas']['Outcome'];
+
 const rows = vi.hoisted(() => ({
-	last: null as null | { ended_at: number; outcome: string; said: string | null }
+	last: null as null | { ended_at: number; outcome: Outcome; said: string | null }
 }));
 
 vi.mock('$lib/jobs/tasks.svelte', async (importOriginal) => ({
@@ -54,10 +57,13 @@ it('says how the run ended in the words of the page, by its outcome', () => {
 });
 
 it("puts a finished run's own sentence on the line, and a failure's words on the hover", () => {
-	const done = { ended_at: NOW, outcome: 'done', said: 'Saved one file.' };
-	const failed = { ended_at: NOW, outcome: 'failed', said: 'The disk is full.' };
+	const done = { ended_at: NOW, outcome: 'done', said: 'Saved one file.' } as const;
+	const failed = { ended_at: NOW, outcome: 'failed', said: 'The disk is full.' } as const;
 	expect(lineSaid(done)).toBe('Saved one file.');
 	expect(hoverSaid(done)).toBe(exactly(NOW));
+	expect(lineSaid({ ...done, outcome: 'partly' }), 'what it did, and what it left').toBe(
+		'Saved one file.'
+	);
 	expect(lineSaid(failed)).toBeNull();
 	expect(hoverSaid(failed)).toBe(`${exactly(NOW)}. The disk is full.`);
 	expect(lineSaid({ ended_at: NOW, said: null })).toBeNull();

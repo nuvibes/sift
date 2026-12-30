@@ -1,3 +1,4 @@
+import { passOf, record } from '$lib/jobs/testing-records';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '$lib/api/client';
@@ -331,8 +332,11 @@ describe('a read started from an effect', () => {
 });
 
 describe('the read after the queue goes quiet', () => {
-	const family = (outstanding: number, waiting: number) =>
-		({ outstanding, waiting, on: true, ready: true, reason: null }) as never;
+	const family = (queued: number, on_request: number) =>
+		passOf(
+			'Generate',
+			record({ state: queued ? 'due' : 'idle', waiting: queued, left: { queued, on_request } })
+		) as never;
 	const page = (families: Record<string, never>) => ({ jobs: [], families }) as never;
 
 	it('reads once more, past both caches, when a pass shows work waiting and nothing outstanding', async () => {

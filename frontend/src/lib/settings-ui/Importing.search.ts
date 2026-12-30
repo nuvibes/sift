@@ -45,12 +45,16 @@ export const COPY = {
 	generate: {
 		heading: 'Generate',
 		pageTitle: 'Generate settings',
-		cannot: (what: string) => `Sift couldn't generate ${what}.`
+		cannot: (what: string, _files: number) => `Sift couldn't generate ${what}.`
 	},
 	identify: {
 		heading: 'Identify',
 		pageTitle: 'Identify settings',
-		cannot: (what: string) => `Sift couldn't check for ${what}.`
+		/* Faces and watermarks are looked for; a file is described for Smart Search. */
+		cannot: (what: string, files: number) =>
+			what === 'Smart Search'
+				? `Sift couldn't describe ${files === 1 ? 'it' : 'them'} for Smart Search.`
+				: `Sift couldn't check for ${what}.`
 	},
 	/* The page a failed count opens: each file, and why. */
 	leftOutPage: (what: string) => `Failed: ${what}`,
@@ -64,7 +68,16 @@ export const COPY = {
 	nothingMissing: 'Up to date',
 	about: (parts: string, about: string) => `${parts}, ${about}`,
 	/* A count whose pass cannot say a range: its row's sentence, such as "Calculating: 1:05". */
-	untimed: (parts: string, said: string) => `${parts}. ${said}`
+	untimed: (parts: string, said: string) => `${parts}. ${said}`,
+	/* After it, the files the scan has still to bring: when the last of those is done, where that
+	   is a time ("about 20 to 40 minutes") and not a sentence of its own. */
+	alsoComing: (said: string, until: string | null) => {
+		const more = 'More files are still being scanned';
+		const begin = said.endsWith('.') ? said : `${said}.`;
+		return until && /^[a-z]/.test(until)
+			? `${begin} ${more}: ${until} until the last one is done.`
+			: `${begin} ${more}.`;
+	}
 } as const;
 
 export const SEARCHABLE: Searchable[] = [

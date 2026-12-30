@@ -1,6 +1,7 @@
 /* A pass with nothing left but files its products gave up on is up to date, says how many beside
  * that, and the words open those files: the page Import tasks' count opens, one press from
  * Activity. */
+import { later, passOf, record } from './testing-records';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { JobsPage } from './family';
@@ -17,15 +18,9 @@ const PAGE = {
 	older: [],
 	work: {},
 	families: {
-		identify: {
-			label: 'Identify',
-			types: ['face_scan'],
-			outstanding: 0,
-			waiting: 0,
-			done: 10,
-			total: 10,
+		identify: passOf('Identify', record({ done: 10, total: 10, refused: { faces: 1 } }), {
 			task: 'identify'
-		}
+		})
 	},
 	housekeeping: [],
 	stepping_back: false,
@@ -105,11 +100,8 @@ it("says a finished pass's left-out files, and the words open them", async () =>
 
 /* A Scan whose every task waits for a library folder that does not answer. */
 async function waitingFor(reason: string, folders: { id: string | null; name: string }[]) {
-	const scan = { label: 'Scan', types: ['scan'], outstanding: 3, waiting: 0, done: 0, total: 3 };
-	shown = {
-		...PAGE,
-		families: { scan: { ...scan, task: 'scan', reason, waiting_for: folders } }
-	} as unknown as JobsPage;
+	const scan = passOf('Scan', later('put_off', { said: reason, folders }), { task: 'scan' });
+	shown = { ...PAGE, families: { scan } } as unknown as JobsPage;
 	host = document.createElement('div');
 	document.body.append(host);
 	screen = mount(JobsScreen, { target: host });

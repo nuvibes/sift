@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The tasks above the queue: a pass opened to its parts, held and canceled one part at a time, the
    way from a state to what it is about, and every row as a card on a phone. */
+import { record } from './testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -44,6 +45,8 @@ function pass(more: Partial<Pass> = {}): Pass {
 		title: 'Generate',
 		now: 'In progress',
 		tone: 'accent',
+		hint: 'This task is working through your files now.',
+		record: record({ state: 'working' }),
 		when: 'About 2 hours',
 		aside: null,
 		pace: null,
@@ -55,7 +58,6 @@ function pass(more: Partial<Pass> = {}): Pass {
 		runs: [],
 		paused: false,
 		moving: true,
-		allowed: true,
 		why: null,
 		leftOut: 0,
 		leftOutOf: [],
@@ -70,6 +72,8 @@ function chore(more: Partial<ChoreView> = {}): ChoreView {
 		title: 'Find duplicates',
 		now: 'Up to date',
 		tone: 'good',
+		hint: 'This task is up to date.',
+		record: record(),
 		when: '',
 		last: 'Finished 2 hours ago',
 		why: null,
@@ -331,7 +335,7 @@ it.each([
 	['Blocked', 'warn', 'This task is held up. The reason is shown next to this status.'],
 	['Waiting for quiet hours', 'warn', 'This task is held up for the reason this status gives.']
 ] as const)('explains the state %s when it is pointed at', async (now, tone, sentence) => {
-	draw([pass({ now, tone, moving: false })]);
+	draw([pass({ now, tone, hint: sentence, moving: false })]);
 	host
 		.querySelector('.now-cell .badge')!
 		.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));

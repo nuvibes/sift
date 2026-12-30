@@ -7,6 +7,7 @@ import { imports } from '$lib/library/imports.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { pressWithMouse } from '../../test-setup';
 import type { Job, JobsPage } from './family';
+import { passOf, record } from './testing-records';
 import JobsScreen from './JobsScreen.svelte';
 
 function job(id: string, over: Partial<Job> = {}): Job {
@@ -17,8 +18,6 @@ function job(id: string, over: Partial<Job> = {}): Job {
 		type: 'thumbnail',
 		attempts: 0,
 		max_attempts: 3,
-		ending: null,
-		later: null,
 		created_at: 1_700_000_000,
 		updated_at: 1_700_000_000,
 		error: null,
@@ -31,6 +30,8 @@ function job(id: string, over: Partial<Job> = {}): Job {
 		subject_id: null,
 		steps: null,
 		names: null,
+		ending: null,
+		later: null,
 		waits_for_password: false,
 		reason: null,
 		...over
@@ -39,34 +40,11 @@ function job(id: string, over: Partial<Job> = {}): Job {
 
 type Family = JobsPage['families'][string];
 
-const IDENTIFY = {
-	label: 'Identify',
-	types: ['face_scan'],
-	paused: false,
-	runs: [{ task: 'identify', parts: null }],
-	on: true,
-	ready: true,
-	problem: null,
-	quick_seconds: 600,
-	slow_seconds: 1200,
-	at_least: false,
-	sample: 200,
-	at_once: 12,
-	waiting_for: [],
-	outstanding: 23,
-	waiting: 270,
-	done: 9000,
-	total: 9270,
-	reason: null,
-	parts: [],
-	task: 'identify',
-	time_unknown: null,
-	pace: null,
-	for_task: null,
-	failed: 0,
-	last_error: null,
-	running: 3
-} as unknown as Family;
+const IDENTIFY: Family = passOf(
+	'Identify',
+	record({ state: 'working', running: 1, left: { queued: 270 }, done: 9000, total: 9270 }),
+	{ types: ['face_scan'], runs: [{ task: 'identify', parts: null }] }
+);
 
 function page(over: Partial<JobsPage> = {}): JobsPage {
 	return {

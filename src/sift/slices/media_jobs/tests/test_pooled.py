@@ -23,7 +23,8 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.time_left import ANY_KIND, MEASURING, RATIO, Steady
 from sift.slices.media_jobs import pooled
-from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork, PartOfWork
+from sift.slices.media_jobs.activity_wire import KindOfWork, PartOfWork
+from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.pooled import STALLED, priced_together
 from sift.slices.media_jobs.work_coming import less_standing
 from sift.testing.logs import uncached_log

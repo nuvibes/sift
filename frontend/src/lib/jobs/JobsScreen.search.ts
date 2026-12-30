@@ -10,15 +10,17 @@ const STARTS: Readonly<Record<string, string>> = {
 	quiet: 'during quiet hours'
 };
 
-/* The files a pass has left with no job for any of them, and what starts them: the ones only a
- * press reaches (`forPress`) apart from the ones an import or quiet hours does. */
-function filesLeft(n: number, forPress: number, starts: string | undefined): string {
-	const total = `${filesSaid(n)} left`;
-	if (forPress >= n) return `${total}: runs when you press Run now`;
-	if (!starts) return total;
-	if (forPress === 0) return `${total}: runs ${starts}`;
-	const pressed = `${counted(forPress)} ${forPress === 1 ? 'runs' : 'run'}`;
-	return `${total}: ${pressed} when you press Run now, ${counted(n - forPress)} ${starts}`;
+/* What starts the files a task has left with nothing queued for them: the ones only a press
+ * reaches apart from the ones an import or quiet hours does. */
+function starting(pressed: number, others: number, when: string | undefined): string | null {
+	const starts = when === undefined ? undefined : STARTS[when];
+	if (pressed + others === 0) return null;
+	const all = pressed + others === 1 ? 'It starts' : 'They start';
+	if (others === 0 || when === 'press') return `${all} when you press Run now.`;
+	if (!starts) return null;
+	if (pressed === 0) return `${all} ${starts}.`;
+	const some = `${counted(pressed)} ${pressed === 1 ? 'starts' : 'start'}`;
+	return `${some} when you press Run now, ${counted(others)} ${starts}.`;
 }
 
 export const COPY = {
@@ -69,13 +71,18 @@ export const COPY = {
 	},
 	/* Beside the running count in eco mode or turbo mode: the sidebar leaf's words. */
 	steppingBack: (state: 'less' | 'full') => `${turboModeSays(state, currentShare())}.`,
-	/* A pass with nothing under way: its files left and what starts them, `forPress` of them only
-	   a press of Run now. Never "queued", since no job is. */
-	left: (n: number, forPress: number, when: string | undefined): string | null => {
-		const starts = when ? STARTS[when] : undefined;
-		if (n > 0) return filesLeft(n, when === 'press' ? n : forPress, starts);
-		return starts ? `Runs ${starts}` : null;
-	},
+	/* A task with nothing under way: its files left, never "queued", since no job is; and, on a line
+	   of its own, what starts them. */
+	left: (n: number) => `${filesSaid(n)} left`,
+	starts: starting,
+	/* Beside work under way, the files it does not reach. */
+	startsMore: (n: number) =>
+		`${counted(n)} more ${n === 1 ? 'starts' : 'start'} when you press Run now.`,
+	/* A scan while a folder is still being counted. */
+	reading: (read: number, left: number) =>
+		left > 0
+			? `${filesSaid(read)} read, ${counted(left)} still to read`
+			: `${filesSaid(read)} read`,
 	/* The folders a pass waits for, on a page the press on its state opens. */
 	waitingFolders: "Library folders that don't answer",
 	waitingFoldersDoor: 'Folders',
@@ -95,14 +102,16 @@ export const COPY = {
 		identify:
 			'Finds faces, describes files for Smart Search and reads Site watermarks, so you can search by person, content or Site. Only the parts you turned on run.'
 	},
-	/* The Hint on a task's state chip: what the state means, by the chip's tone. */
+	/* The Hint on a task's state chip: what the state means. */
 	stateHint: {
-		good: 'This task is up to date.',
-		accent: 'This task is working through your files now.',
-		warn: 'This task is held up. The reason is shown next to this status.',
+		working: 'This task is working through your files now.',
+		due: 'This task is queued and starts when the tasks ahead of it leave room.',
+		later: 'This task starts by itself when this status says.',
 		held: 'This task is held up for the reason this status gives.',
-		plain:
-			'This task has files left and nothing is running. What starts them is shown next to the count.',
+		cannotRun: 'This task is held up. The reason is shown next to this status.',
+		done: 'This task is up to date.',
+		idle: 'This task has files left and nothing is running. What starts them is shown next to the count.',
+		counting: 'Sift is still counting what this task has left.',
 		off: 'This task is turned off and does nothing until you turn it on.'
 	}
 } as const;

@@ -1,5 +1,6 @@
 /* What a change on the Tasks pane sends, and a link to a setting its task's answer hides. */
 
+import { record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
@@ -64,9 +65,7 @@ const TIDY: TaskView = {
 	set_in: '',
 	last: null,
 	next_run: null,
-	waiting: 0,
-	held: 0,
-	running: false,
+	record: record(),
 	press: 'Run now',
 	reads: [],
 	off: null,
@@ -74,7 +73,6 @@ const TIDY: TaskView = {
 	locations: false,
 	dry: false,
 	dry_run: null,
-	paused: false,
 	dry_running: false
 };
 

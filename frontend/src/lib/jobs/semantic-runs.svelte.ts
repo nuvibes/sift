@@ -1,7 +1,7 @@
 /* The two long-running things this feature does, followed from outside any one screen. */
 
 import { ModelFetchWatch } from '$lib/jobs/model-fetch';
-import { stageTime } from '$lib/jobs/family';
+import { passTime } from '$lib/jobs/family';
 import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
 import { Queue } from '$lib/jobs/queue.svelte';
 import { settingChanges } from '$lib/library/changes.svelte';
@@ -68,7 +68,7 @@ class Describing {
 
 	/** How long is left as Activity's Time left says it for meaning: a range, or Calculating. */
 	get timeLeft(): string {
-		return stageTime(this.#activity.page, ['meaning']) ?? CALCULATING_FIRST_FILES;
+		return passTime(this.#activity.page, 'semantic') ?? CALCULATING_FIRST_FILES;
 	}
 
 	/** How far through, as a fraction. Null when there is nothing to divide by: a fresh install

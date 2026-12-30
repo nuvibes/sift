@@ -91,7 +91,7 @@ _COUNTED: dict[str, str] = {
     PROBE: "files read",
     THUMBNAIL: "files with a thumbnail",
     PREVIEW: "files with a hover preview",
-    SPRITE: "files with a scrubbing preview",
+    SPRITE: "files with a scrubber strip",
     FINGERPRINT_FOR_STASH_BOXES: "files fingerprinted",
     FINGERPRINT_FILE: "files fingerprinted",
 }
@@ -102,7 +102,7 @@ _COUNTED: dict[str, str] = {
 _THE_REST: tuple[tuple[str, Any, str, Family], ...] = (
     (THUMBNAIL, thumbnail, "Generating thumbnail", Family.GENERATE),
     (LOOP_THUMBNAIL, loop_thumbnail, "Generating a still for a loop", Family.GENERATE),
-    (SPRITE, sprite, "Generating scrubbing previews", Family.GENERATE),
+    (SPRITE, sprite, "Generating scrubber strips", Family.GENERATE),
     (REMUX, remux, "Repackaging a video so it skips smoothly", Family.GENERATE),
     (
         FINGERPRINT_FOR_STASH_BOXES,

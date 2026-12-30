@@ -9,7 +9,7 @@ from typing import NamedTuple
 from sift.kernel.jobs import LaterFor, PutOff, later_for
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
 from sift.kernel.jobs.room import ROOM_FLOOR_BYTES
-from sift.kernel.jobs.task_state import Held, HeldBy, Later, NamedFolder
+from sift.kernel.jobs.task_state import HeldBy, HeldWork, Later, NamedFolder
 from sift.kernel.sizes import size_said
 from sift.slices.media_jobs.router_controls import PAUSED
 from sift.slices.media_jobs.share_pace import _joined
@@ -59,7 +59,11 @@ HELD_WORDS = {
 }
 
 
-def held_words(held: Held) -> str:
+#: What holds work nobody pressed while the disk has less than this free.
+NO_ROOM_HELD = HeldWork(by=HeldBy.NO_ROOM, room=size_said(ROOM_FLOOR_BYTES))
+
+
+def held_words(held: HeldWork) -> str:
     """What a row says of what holds it."""
     if held.by is HeldBy.WINDOW:
         opens = held.opens
@@ -127,22 +131,22 @@ def _held_by(
     *,
     paused: bool,
     allowed: bool,
-    window: Held | None,
+    window: HeldWork | None,
     quiet: bool = False,
     by_check: bool = False,
     by_benchmark: bool = False,
     no_room: bool = False,
-) -> Held | None:
+) -> HeldWork | None:
     """What keeps a pass from running, or None: work nobody has started is held by nothing, and a
     pass switched off or not able to run here says that instead."""
     if paused:
-        return Held(by=HeldBy.PAUSED)
+        return HeldWork(by=HeldBy.PAUSED)
     if not allowed:
         return None
     if by_check:
-        return Held(by=HeldBy.DATABASE_CHECK)
+        return HeldWork(by=HeldBy.DATABASE_CHECK)
     if by_benchmark:
-        return Held(by=HeldBy.BENCHMARK)
+        return HeldWork(by=HeldBy.BENCHMARK)
     if no_room:
-        return Held(by=HeldBy.NO_ROOM)
-    return window or (Held(by=HeldBy.QUIET_HOURS) if quiet else None)
+        return NO_ROOM_HELD
+    return window or (HeldWork(by=HeldBy.QUIET_HOURS) if quiet else None)

@@ -65,24 +65,29 @@ def _queue(client: TestClient, rows: list[Row], *, running: bool = False) -> Non
         )
 
 
+def _held(record: dict[str, Any]) -> str | None:
+    return record["held"]["by"] if record["held"] else None
+
+
 def _said(client: TestClient) -> tuple[set[str], dict[str, Any]]:
     """The tasks that say Paused, and Activity's page, once the two agree of the same work."""
-    paused = {one["id"] for one in client.get(TASKS).json()["tasks"] if one["paused"]}
+    paused = {
+        one["id"] for one in client.get(TASKS).json()["tasks"] if _held(one["record"]) == "paused"
+    }
     page = client.get("/api/jobs").json()
     for task, family in PASSES.items():
-        row = page["families"][family]
-        assert (task in paused) is (row["paused"] and row["ready"] and row["on"]), task
+        row = page["families"][family]["record"]
+        assert (task in paused) is (_held(row) == "paused"), task
     # A stage of two passes is paused whenever the pass by its own name is.
     for stage in ("generate", "identify"):
-        row = page["families"][stage]
-        assert stage in paused or not (row["paused"] and row["ready"] and row["on"]), stage
+        row = page["families"][stage]["record"]
+        assert stage in paused or _held(row) != "paused", stage
     chores = {one["task"]: one for one in page["housekeeping"] if one["task"]}
     for task in CHORES:
-        assert (task in paused) is (chores[task]["reason"] == "Paused."), task
+        assert (task in paused) is (_held(chores[task]["record"]) == "paused"), task
     for row in [*page["families"].values(), *page["housekeeping"]]:
-        if row["reason"] == "Paused.":
-            assert row["quick_seconds"] is row["slow_seconds"] is None, row["label"]
-            assert row.get("time_unknown") is None, row["label"]
+        if _held(row["record"]) == "paused":
+            assert row["record"]["ends"] is None, row["label"]
     return paused, page
 
 
@@ -203,7 +208,7 @@ def test_with_every_task_paused_every_row_says_so(client: TestClient, rows: list
     shown = {one["id"]: one for one in client.get(TASKS).json()["tasks"]}
     assert {*RECOGNITION, *CHORES, "scan", "generate", "music"} <= paused
     assert paused == {one for one, row in shown.items() if row["off"] is None}
-    assert all(row["paused"] for row in page["families"].values())
+    assert all(_held(row["record"]) == "paused" for row in page["families"].values())
 
 
 def test_a_run_already_going_is_not_said_paused_and_a_passs_files_in_hand_are(
@@ -219,8 +224,8 @@ def test_a_run_already_going_is_not_said_paused_and_a_passs_files_in_hand_are(
     paused, _page = _said(client)
 
     rows = {one["id"]: one for one in client.get(TASKS).json()["tasks"]}
-    assert rows["backup"]["running"] and "backup" not in paused
-    assert rows["faces"]["running"] and "faces" in paused
+    assert rows["backup"]["record"]["state"] == "working" and "backup" not in paused
+    assert rows["faces"]["record"]["running"] and "faces" in paused
 
 
 def test_a_pass_that_cannot_run_here_says_that_and_no_pause(client: TestClient) -> None:
@@ -232,7 +237,7 @@ def test_a_pass_that_cannot_run_here_says_that_and_no_pause(client: TestClient) 
     paused, page = _said(client)
 
     assert not paused.intersection(RECOGNITION)
-    assert not page["families"]["identify"]["ready"] and "scan" in paused
+    assert page["families"]["identify"]["record"]["state"] == "cannot_run" and "scan" in paused
 
 
 def test_a_feature_turned_off_says_that_and_no_pause(client: TestClient) -> None:
