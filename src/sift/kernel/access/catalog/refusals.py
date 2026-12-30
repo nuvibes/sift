@@ -242,6 +242,19 @@ async def refused_here(database: Database, purpose: Purpose, kind: str, local_id
     return row is not None and bool(row[column])
 
 
+_PEOPLE_KEPT_LOCAL_AMONG = (
+    "SELECT id FROM people WHERE keep_local = 1 AND id IN (SELECT value FROM json_each(?))"
+)
+
+
+async def people_kept_local_among(database: Database, person_ids: Sequence[str]) -> set[str]:
+    """`refused_over` for enriching, asked of a list of People in one statement."""
+    if not person_ids:
+        return set()
+    rows = await database.fetch_all(_PEOPLE_KEPT_LOCAL_AMONG, (json.dumps(list(person_ids)),))
+    return {str(row["id"]) for row in rows}
+
+
 async def refused_over(database: Database, purpose: Purpose, kind: str, local_id: str) -> bool:
     """Whether this thing is refused for this purpose by the WHOLE rule. What the door asks.
 

@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 
 from sift.kernel import wiring
 from sift.kernel.access import PersonSuggestion, Repository, Viewer
-from sift.kernel.access.catalog import refused_over
+from sift.kernel.access.catalog import people_kept_local_among
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -375,13 +375,14 @@ async def waiting_fingerprints(
     Admin-only, as the pane is; read with recognition off too, since what is held stays held."""
     carried: set[str] = set()
     alone = 0
-    if await service.enabled():
+    waiting = await service.waiting()
+    if waiting and await service.enabled():
         _, entries, alone = await _carried(service, access, database, viewer, [], [])
         carried = set(entries)
     return WaitingFingerprints(
         items=[
             WaitingEntry.model_validate({**one, "exportable": one["entry_id"] in carried})
-            for one in await service.waiting()
+            for one in waiting
         ],
         exportable=alone,
     )
@@ -501,7 +502,7 @@ async def _carried(
     named = await service.people_named([one.name for one in held])
     namesakes = [person for ids in named.values() for person in ids]
     shown = await access.visible_people(opened, [*asked, *namesakes])
-    refused = {one for one in shown if await refused_over(database, "enrich", "person", one)}
+    refused = await people_kept_local_among(database, list(shown))
     people = [one for one in asked if one in shown and one not in refused]
     going = {shown[one].name.casefold() for one in people}
     entries: list[str] = []

@@ -4,9 +4,8 @@
 from __future__ import annotations
 
 import asyncio
-import itertools
-from collections.abc import AsyncIterator, Sequence
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Iterator, Sequence
+from contextlib import asynccontextmanager, contextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -14,11 +13,13 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401  (registers the ledger's table)
 from sift.kernel.access.history_events import events_of_entity
 from sift.kernel.db import Connection, Database
+from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PagePacer, WriterTime
 from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor
 from sift.slices.auth import AuthService, Hasher, MasterKeyStore
 from sift.slices.auth.crypto import resolve_argon2_params
-from sift.slices.faces.forget_all import TABLES, TURN_SECONDS, Turns, forget_all
+from sift.slices.faces import forget_all as forgetting
+from sift.slices.faces.forget_all import TABLES, forget_all
 from sift.slices.faces.jobs import forget
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
@@ -49,16 +50,28 @@ async def _seed_piles(db: Database, count: int) -> None:
         )
 
 
-def _ticking() -> itertools.count[float]:
-    """A stand-in clock on which every write takes half a second, however few its rows."""
-    return itertools.count(0.0, 0.5)
+def _charged(monkeypatch: pytest.MonkeyPatch, reading: Callable[[], float]) -> list[float]:
+    """Every page of the job costs what `reading` moved by, in ms, whatever the machine took:
+    the list told is what each one that took rows cost."""
+    pages: list[float] = []
+
+    @contextmanager
+    def timed() -> Iterator[WriterTime]:
+        held = WriterTime()
+        started = reading()
+        yield held
+        held.ms = reading() - started
+        if held.ms:
+            pages.append(held.ms)
+
+    monkeypatch.setattr(forgetting, "timed_writes", timed)
+    return pages
 
 
 async def test_the_writer_is_given_back_between_batches(
     store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Writes that measure slow shrink to a row each: a sign-in's write waits one batch, never a
-    whole table."""
+    """A batch of one row is a write of one row: a sign-in's write waits one, never a table."""
     await _seed_piles(temp_db, PILES)
     real = temp_db.write
     opened = 0
@@ -71,11 +84,11 @@ async def test_the_writer_is_given_back_between_batches(
             yield connection
 
     monkeypatch.setattr(temp_db, "write", counting)
-    clock = _ticking()
-
-    await forget_all(
-        temp_db, actor=Actor.sift("faces"), roots=(), first=1, clock=lambda: next(clock)
+    monkeypatch.setattr(
+        forgetting, "PagePacer", lambda _first, **_more: PagePacer(1, most=1, least=1)
     )
+
+    await forget_all(temp_db, actor=Actor.sift("faces"), roots=())
 
     assert opened > PILES + len(TABLES)
     assert await _piles(temp_db) == 0
@@ -92,26 +105,47 @@ async def test_the_files_a_folder_import_left_out_are_deleted_too(
     assert await left_out.of("job-1") == []
 
 
-def test_a_batch_is_sized_by_what_its_rows_cost() -> None:
-    """Shrinks immediately to what fits a turn, and grows by doubling at most."""
-    turns = Turns(first=50, turn=0.25, most=5000)
-    turns.took(50, 0.5)
-    assert turns.size == 25
-    turns.took(25, 0.0001)
-    assert turns.size == 50
-    turns.took(50, 0.0)
-    assert turns.size == 100
-    turns.took(100, 10.0)
-    assert turns.size == 2
-    turns.took(2, 10.0)
-    assert turns.size == 1
+async def test_a_packs_people_and_faces_go_a_batch_at_a_time(
+    store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file's people and faces go before the file, so its own row never takes them all at once."""
+    people, faces, page = 30, 60, 10
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "INSERT INTO face_packs (id, name, version, recognizer, dimension, digest,"
+            " installed_at) VALUES ('p', 'North', '1', 'r', 512, 'd', 0)"
+        )
+        await connection.executemany(
+            "INSERT INTO pack_entries (id, pack_id, name, created_at) VALUES (?, 'p', ?, 0)",
+            [(f"e{n}", f"Held {n}") for n in range(people)],
+        )
+        await connection.executemany(
+            "INSERT INTO pack_entry_faces (id, entry_id, crop_digest, embedding, quality,"
+            " recognizer) VALUES (?, ?, ?, x'00', 1.0, 'r')",
+            [(f"f{n}", f"e{n % people}", f"d{n}") for n in range(faces)],
+        )
+    real = temp_db.write
+    left: list[int] = []
 
+    @asynccontextmanager
+    async def watched() -> AsyncIterator[Connection]:
+        async with real() as connection:
+            yield connection
+            rows = await connection.execute_fetchall(
+                "SELECT (SELECT COUNT(*) FROM pack_entries)"
+                " + (SELECT COUNT(*) FROM pack_entry_faces)"
+            )
+            left.append(int(next(iter(rows))[0]))
 
-def test_a_write_that_took_no_rows_says_nothing_about_what_a_row_costs() -> None:
-    """Its time is the statement's alone; read as a cost per row it would shrink the batch to one."""
-    turns = Turns(first=50, turn=0.25, most=5000)
-    turns.took(0, 10.0)
-    assert turns.size == 50
+    monkeypatch.setattr(temp_db, "write", watched)
+    monkeypatch.setattr(forgetting, "FIRST_BATCH", page)
+    monkeypatch.setattr(forgetting, "MOST_BATCH", page)
+
+    await forget_all(temp_db, actor=Actor.sift("faces"), roots=())
+
+    went = [before - after for before, after in zip([people + faces, *left], left, strict=False)]
+    assert left[-1] == 0
+    assert max(went) <= page
 
 
 async def test_every_write_fits_a_turn_however_dear_its_rows(
@@ -121,7 +155,6 @@ async def test_every_write_fits_a_turn_however_dear_its_rows(
     its turn, where a fixed count of rows would hold it for seconds on a slow machine."""
     await _seed_piles(temp_db, 1000)
     real = temp_db.write
-    rows_per_write: list[int] = []
     changes = 0
 
     @asynccontextmanager
@@ -130,30 +163,27 @@ async def test_every_write_fits_a_turn_however_dear_its_rows(
         async with real() as connection:
             before = connection.total_changes
             yield connection
-            rows_per_write.append(connection.total_changes - before)
-            changes = connection.total_changes
+            changes += connection.total_changes - before
 
     monkeypatch.setattr(temp_db, "write", counting)
 
-    def clock() -> float:
-        return changes * 0.004
+    held = _charged(monkeypatch, lambda: changes * 4.0)
 
-    await forget_all(temp_db, actor=Actor.sift("faces"), roots=(), first=50, clock=clock)
+    await forget_all(temp_db, actor=Actor.sift("faces"), roots=())
 
     assert await _piles(temp_db) == 0
     # A row's cost here counts what its triggers write too. The first write that takes rows is
     # sized before anything is known; every one after it is sized by what the last ones cost.
-    held = [rows * 0.004 for rows in rows_per_write if rows]
     assert len(held) > 2
-    assert max(held[1:]) <= TURN_SECONDS + 1e-9
+    assert max(held[1:]) <= PAGE_HOLD_TARGET_MS
 
 
 async def test_the_search_index_write_counts_against_its_batch(
-    store: Store, temp_db: Database
+    store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The files a batch took names off are written to the search index in a write of their own,
-    and that write's cost sizes the next batch too: here it is 10 ms a file on a stand-in clock and
-    the names themselves cost nothing, and no index write runs past its turn."""
+    and that write's cost sizes the next batch too: here it is 2 ms a file on a stand-in clock and
+    the names themselves cost nothing, and no index write after the first runs past its turn."""
     person = await make_person(temp_db, "Orrin Blythe")
     async with temp_db.write() as connection:
         for _ in range(300):
@@ -176,27 +206,21 @@ async def test_the_search_index_write_counts_against_its_batch(
     async def touched(asset_ids: Sequence[str]) -> None:
         nonlocal now
         told.append(len(asset_ids))
-        now += len(asset_ids) * 0.01
+        now += len(asset_ids) * 2.0
 
-    unnamed = await forget_all(
-        temp_db,
-        actor=Actor.sift("faces"),
-        roots=(),
-        touched=touched,
-        first=20,
-        clock=lambda: now,
-    )
+    _charged(monkeypatch, lambda: now)
+    unnamed = await forget_all(temp_db, actor=Actor.sift("faces"), roots=(), touched=touched)
 
     assert unnamed == 300
     assert sum(told) == 300
-    assert max(told) * 0.01 <= TURN_SECONDS + 1e-9
+    assert max(told[1:]) * 2.0 <= PAGE_HOLD_TARGET_MS
 
 
 async def test_a_sign_in_beside_the_job_waits_for_one_short_turn_and_no_more(
     store: Store, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """On a clock where each change to a row costs 1 ms, no turn of the job holds the writer past
-    `TURN_SECONDS`, and a sign-in queued behind a turn writes before the job's next one."""
+    `PAGE_HOLD_TARGET_MS` once sized, and a sign-in queued behind a turn writes before the job's next one."""
     await _seed_piles(temp_db, 1500)
     auth = AuthService(
         temp_db,
@@ -208,7 +232,6 @@ async def test_a_sign_in_beside_the_job_waits_for_one_short_turn_and_no_more(
     await auth.create_first_admin("orrin", PASSWORD)
     real = temp_db.write
     now = 0.0
-    holds: list[float] = []
     queued = overtaken = 0
     signing_in = True
 
@@ -227,15 +250,12 @@ async def test_a_sign_in_beside_the_job_waits_for_one_short_turn_and_no_more(
             overtaken += min(behind, queued)
             before = connection.total_changes
             yield connection
-            held = (connection.total_changes - before) * 0.001
-            now += held
-            holds.append(held)
+            now += connection.total_changes - before
             await until(lambda: queued or not signing_in, "a sign-in queued behind the job")
 
     monkeypatch.setattr(temp_db, "write", turns)
-    job = asyncio.create_task(
-        forget_all(temp_db, actor=Actor.sift("faces"), roots=(), clock=lambda: now)
-    )
+    holds = _charged(monkeypatch, lambda: now)
+    job = asyncio.create_task(forget_all(temp_db, actor=Actor.sift("faces"), roots=()))
     try:
         for _ in range(3):
             await auth.login("orrin", PASSWORD)
@@ -246,7 +266,7 @@ async def test_a_sign_in_beside_the_job_waits_for_one_short_turn_and_no_more(
 
     assert await _piles(temp_db) == 0
     assert overtaken == 0, "a turn of the job went ahead of a sign-in already waiting"
-    assert max(holds) <= TURN_SECONDS + 1e-9
+    assert max(holds[1:]) <= PAGE_HOLD_TARGET_MS
 
 
 async def test_the_job_deletes_in_the_name_of_whoever_pressed(

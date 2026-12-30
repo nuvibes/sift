@@ -12,6 +12,7 @@ from sift.kernel.access.catalog import (
     files_kept_from_swaps,
     kept_local_over,
     marked_folders,
+    people_kept_local_among,
     refused_for_swaps_among,
     refused_here,
     refused_over,
@@ -188,3 +189,24 @@ async def test_one_files_folders_are_sought_from_its_copies(
         label,
         steps,
     )
+
+
+async def test_a_list_of_people_is_asked_as_one_by_one(
+    temp_db: Database, access: Repository
+) -> None:
+    """`people_kept_local_among` is `refused_over` for a list: "Don't enrich" alone, never the
+    swap's own mark."""
+    del access
+    people = ["Ada", "Bryn", "Cara"]
+    for name in people:
+        await temp_db.execute(
+            "INSERT INTO people (id, name, name_sort, created_at) VALUES (?, ?, ?, 0)",
+            (name, name, name),
+        )
+    await temp_db.execute("UPDATE people SET keep_local = 1 WHERE id = 'Ada'")
+    await temp_db.execute("UPDATE people SET keep_from_swaps = 1 WHERE id = 'Bryn'")
+
+    alone = {one for one in people if await refused_over(temp_db, "enrich", "person", one)}
+
+    assert await people_kept_local_among(temp_db, people) == alone == {"Ada"}
+    assert await people_kept_local_among(temp_db, []) == set()

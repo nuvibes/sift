@@ -4,7 +4,6 @@ figures, and each person's decided faces in the screen's order."""
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
@@ -192,26 +191,34 @@ class IdentifiedMixin(VisibilityMixin):
         attributions: Collection[Attribution] | None = None,
     ) -> AppearancesView:
         """One person's decided faces for the opened card, scoped again, narrowed to `attributions`
-        before paging, with all three counts."""
-        everything = await self._faces_for(viewer, person_id, attributions=None)
-        counted = Counter(face.attribution for face in everything)
-        theirs = [
-            face for face in everything if attributions is None or face.attribution in attributions
-        ]
-        begin = max(0, offset)
+        before paging, with all three counts: read off the stored counts, and the page alone."""
+        if not await self.may_see_person(viewer, person_id):
+            return AppearancesView(items=[], total=0, waiting=0, matched=0, confirmed=0)
+        revealed = self._reveals_existence(viewer)
+        counted = await self._store.face_bands(viewer.id, revealed=revealed, person_id=person_id)
+        counts = counted.get(person_id, {})
+        bands = None if attributions is None else {one.value for one in attributions}
+        faces = await self._store.shown_faces_of_person(
+            person_id,
+            viewer.id,
+            revealed=revealed,
+            bands=bands,
+            limit=max(0, limit),
+            offset=max(0, offset),
+        )
         return AppearancesView(
-            items=await self._sightings_of(viewer, theirs[begin : begin + limit]),
-            total=len(theirs),
-            waiting=counted[Attribution.SUGGESTED],
-            matched=counted[Attribution.MATCHED],
-            confirmed=counted[Attribution.CONFIRMED],
+            items=await self._sightings_of(viewer, faces),
+            total=sum(n for band, n in counts.items() if bands is None or band in bands),
+            waiting=counts.get(Attribution.SUGGESTED.value, 0),
+            matched=counts.get(Attribution.MATCHED.value, 0),
+            confirmed=counts.get(Attribution.CONFIRMED.value, 0),
         )
 
     async def _faces_for(
         self, viewer: Viewer, person_id: str, *, attributions: Collection[Attribution] | None
     ) -> list[PersonFace]:
         """Every decided face of one person this viewer may be shown, narrowed, in the screen's
-        order: the one list the counts, a page and a press over all of them read. None for a
+        order: the list a position and a press over all of them read. None for a
         withheld person."""
         if not await self.may_see_person(viewer, person_id):
             return []

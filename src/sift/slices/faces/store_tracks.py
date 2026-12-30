@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any
 
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.changes import About, announce, who_may_see_this_thing
-from sift.kernel.db import Connection, in_clause, point_read
+from sift.kernel.db import Connection, Database, Row, in_clause, point_read
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.paging import MAX_PAGE_SIZE
 from sift.kernel.sql_splice import splice
@@ -156,6 +156,15 @@ PERSON_FACES = (
     "SELECT id, asset_id, attribution, confidence FROM face_tracks WHERE person_id = ? "
     "ORDER BY attributed_at IS NULL, attributed_at DESC, id DESC"
 )
+#: One page of them, on the files a viewer may be shown, narrowed to a list of bands or to none.
+_PERSON_FACES_SHOWN = (
+    "SELECT id, asset_id, attribution, confidence FROM face_tracks AS f "
+    "WHERE f.person_id = :person "
+    "AND (:bands IS NULL OR COALESCE(f.attribution, '') IN (SELECT value FROM json_each(:bands))) "
+    "AND EXISTS (SELECT 1 FROM viewer_assets AS v WHERE v.user_id = :viewer "
+    "AND v.asset_id = f.asset_id AND (:reveal = 1 OR v.concealed = 0)) "
+    "ORDER BY f.attributed_at IS NULL, f.attributed_at DESC, f.id DESC LIMIT :limit OFFSET :offset"
+)
 
 
 #: Every appearance nobody is attached to, with its file and best description, for one
@@ -178,13 +187,50 @@ UNATTRIBUTED = (
 _BOX_QUESTIONS_IN = splice(_BOX_QUESTIONS, MORE="  AND ap.asset_id IN (?*) ")
 
 
-#: One user's face counts, by person and how each face was named. See `Store.face_bands`.
-_FACE_BANDS = splice(
-    "SELECT object_id, permitted, concealed FROM {{KEPT}} WHERE user_id = ?1 AND kind = ?2",
-    KEPT=kept_counts(
-        CountsOf.THING, *FILES, reader="?1", kind=splice("'{{KIND}}'", KIND=FACE_BAND_KIND)
-    ),
+#: One user's face counts, by person and how each face was named. See `face_bands_of`.
+_FACE_BANDS_SQL = (
+    "SELECT object_id, permitted, concealed FROM {{KEPT}} WHERE user_id = ?1 AND kind = ?2{{ONE}}"
 )
+_FACE_BANDS_KEPT = kept_counts(
+    CountsOf.THING, *FILES, reader="?1", kind=splice("'{{KIND}}'", KIND=FACE_BAND_KIND)
+)
+_FACE_BANDS = splice(_FACE_BANDS_SQL, KEPT=_FACE_BANDS_KEPT, ONE="")
+#: One person's: the keys that start with her id and the separator.
+_FACE_BANDS_OF_ONE = splice(
+    _FACE_BANDS_SQL, KEPT=_FACE_BANDS_KEPT, ONE=" AND object_id >= ?3 AND object_id < ?4"
+)
+_PAST_SEPARATOR = chr(ord(FACE_BAND_SEPARATOR) + 1)
+
+
+def _person_face(row: Row) -> PersonFace:
+    return PersonFace(
+        track_id=str(row["id"]),
+        asset_id=str(row["asset_id"]),
+        attribution=Attribution(str(row["attribution"])) if row["attribution"] else None,
+        confidence=float(row["confidence"]) if row["confidence"] is not None else None,
+    )
+
+
+async def face_bands_of(
+    database: Database, user_id: str, *, revealed: bool, person_id: str | None = None
+) -> dict[str, dict[str, int]]:
+    """Every person with a face this user may see (or this one), and how many by how each was
+    named: person id to band to count, the band an `Attribution` word or empty. One range of one
+    user's rows of the stored counts (`FACE_BAND_KIND`). `revealed` says whether concealed files
+    come back for this viewer, so a count is of the faces the screen will draw."""
+    if person_id is None:
+        rows = await database.fetch_all(_FACE_BANDS, (user_id, FACE_BAND_KIND))
+    else:
+        hers = (person_id + FACE_BAND_SEPARATOR, person_id + _PAST_SEPARATOR)
+        rows = await database.fetch_all(_FACE_BANDS_OF_ONE, (user_id, FACE_BAND_KIND, *hers))
+    bands: dict[str, dict[str, int]] = {}
+    for row in rows:
+        shown = int(row["permitted"]) - (0 if revealed else int(row["concealed"]))
+        if shown <= 0:
+            continue
+        who, _sep, band = str(row["object_id"]).partition(FACE_BAND_SEPARATOR)
+        bands.setdefault(who, {})[band] = shown
+    return bands
 
 
 #: A page of the faces whose person was deleted, read from `ix_face_tracks_asset` alone: it holds every
@@ -544,22 +590,11 @@ class TracksStore(PicturesStore):
                     cleared += len(list(await connection.execute_fetchall(query, bound)))
         return cleared
 
-    async def face_bands(self, user_id: str, *, revealed: bool) -> dict[str, dict[str, int]]:
-        """Every person with a face this user may see, and how many by how each was named.
-
-        Person id to band to count, the band an `Attribution` word or empty: one range of one
-        user's rows of the stored counts (`FACE_BAND_KIND`). `revealed` says whether concealed
-        files come back for this viewer, so a count is of the faces the screen will draw.
-        """
-        rows = await self._db.fetch_all(_FACE_BANDS, (user_id, FACE_BAND_KIND))
-        bands: dict[str, dict[str, int]] = {}
-        for row in rows:
-            shown = int(row["permitted"]) - (0 if revealed else int(row["concealed"]))
-            if shown <= 0:
-                continue
-            person_id, _sep, band = str(row["object_id"]).partition(FACE_BAND_SEPARATOR)
-            bands.setdefault(person_id, {})[band] = shown
-        return bands
+    async def face_bands(
+        self, user_id: str, *, revealed: bool, person_id: str | None = None
+    ) -> dict[str, dict[str, int]]:
+        """`face_bands_of`, over everybody or one person."""
+        return await face_bands_of(self._db, user_id, revealed=revealed, person_id=person_id)
 
     async def attributed_heads(
         self, person_ids: Sequence[str], *, attribution: Attribution | None, each: int
@@ -620,15 +655,31 @@ class TracksStore(PicturesStore):
         """EVERY face one person carries, most recent decision first, as the four facts a count
         and a page's choice need. Narrowed in SQL on the person (the partial index on
         `person_id`), so a busy library cannot crowd her out; a page reads the rest by id."""
-        return [
-            PersonFace(
-                track_id=str(row["id"]),
-                asset_id=str(row["asset_id"]),
-                attribution=Attribution(str(row["attribution"])) if row["attribution"] else None,
-                confidence=float(row["confidence"]) if row["confidence"] is not None else None,
-            )
-            for row in await self._db.fetch_all(PERSON_FACES, (person_id,))
-        ]
+        return [_person_face(row) for row in await self._db.fetch_all(PERSON_FACES, (person_id,))]
+
+    async def shown_faces_of_person(
+        self,
+        person_id: str,
+        user_id: str,
+        *,
+        revealed: bool,
+        bands: Collection[str] | None,
+        limit: int,
+        offset: int,
+    ) -> list[PersonFace]:
+        """One page of `faces_of_person` on the files this user may be shown, narrowed to `bands`."""
+        rows = await self._db.fetch_all(
+            _PERSON_FACES_SHOWN,
+            {
+                "person": person_id,
+                "bands": None if bands is None else json.dumps(sorted(bands)),
+                "viewer": user_id,
+                "reveal": 1 if revealed else 0,
+                "limit": limit,
+                "offset": offset,
+            },
+        )
+        return [_person_face(row) for row in rows]
 
     async def take_back_a_cover(self, person_id: str, track_id: str, *, actor: Actor) -> bool:
         """Take off the cover this face gave the person, where it is still that face. True if so.

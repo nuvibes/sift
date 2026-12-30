@@ -147,8 +147,7 @@ class PeopleStore(PicturesStore):
         # Her OWN pictures: a starter lends no strength and must not lower the bar.
         rows = await (
             self._db.fetch_all(
-                "SELECT person_id AS person_id, COUNT(*) AS faces "
-                "FROM face_references WHERE origin != 'seed' GROUP BY person_id",
+                "SELECT person_id, faces FROM face_reference_counts WHERE faces > 0",
                 (),
             )
             if recognizer is None

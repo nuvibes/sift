@@ -43,7 +43,7 @@ from sift.slices.faces.store_strength import StrengthStore
 #: A person's references a viewer may count: on no file, or on one of their files.
 _REFERENCES_SEEN = splice(
     "SELECT COUNT(*) AS n FROM face_references WHERE person_id = :person AND origin != 'seed'"
-    " AND (asset_id IS NULL OR asset_id IN ({{VIEWER_FILES}}))",
+    " AND (asset_id IS NULL OR EXISTS ({{VIEWER_FILES}} AND va.asset_id = face_references.asset_id))",
     VIEWER_FILES=VIEWER_FILES,
 )
 
@@ -66,8 +66,9 @@ GAVE_A_REFERENCE = """
 
 
 _PEOPLE_WITH_CHOSEN_REFERENCES = splice(
-    "SELECT p.id FROM people p WHERE EXISTS (SELECT 1 FROM face_references r"
-    " WHERE r.person_id = p.id AND r.origin != 'seed' AND r.recognizer = ?) AND {{STAYS}}"
+    "SELECT p.id FROM face_reference_counts c CROSS JOIN people p ON p.id = c.person_id"
+    " WHERE c.faces > 0 AND EXISTS (SELECT 1 FROM face_references r"
+    " WHERE r.person_id = c.person_id AND r.origin != 'seed' AND r.recognizer = ?) AND {{STAYS}}"
     " ORDER BY p.name_sort, p.name, p.id",
     STAYS=staying("'person'", "p.id"),
 )
