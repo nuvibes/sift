@@ -14067,6 +14067,19 @@ export interface components {
             levels: components["schemas"]["CardLevelView"][];
         };
         /**
+         * CarriedResponse
+         * @description The folder ("folder") or library folder ("root") a file left, where Sift gave the file the
+         *     restrict or the hide that place held. `id` is null once the place is off record.
+         */
+        CarriedResponse: {
+            /** Id */
+            id: string | null;
+            /** Kind */
+            kind: ("folder" | "root") | null;
+            /** Name */
+            name: string | null;
+        };
+        /**
          * CarryResult
          * @description What a carry did; `files` counts files, the grain receipts are written at.
          */
@@ -17137,6 +17150,7 @@ export interface components {
          * @description One grant that reaches this thing, and what it was made on.
          */
         GrantSourceResponse: {
+            carried: components["schemas"]["CarriedResponse"] | null;
             /** Decides */
             decides: boolean;
             effect: components["schemas"]["Effect"];
@@ -28503,6 +28517,7 @@ export interface components {
          * @description One thing the caller has hidden that is concealing this, and what to call it.
          */
         VaultSourceResponse: {
+            carried: components["schemas"]["CarriedResponse"] | null;
             /** Here */
             here: boolean;
             /** Source Id */

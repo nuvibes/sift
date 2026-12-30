@@ -27,6 +27,7 @@
 		breadthOf,
 		canUnhide,
 		hiddenLabel,
+		opens,
 		includesSitesWithin,
 		put,
 		putAll,
@@ -333,8 +334,7 @@
 						verb: source.effect === 'restrict' ? 'Restricted' : 'Shared',
 						lead: words.lead,
 						name: words.name,
-						type: source.source_type,
-						id: source.source_id,
+						...opens(words, source),
 						here: source.here,
 						decides,
 						why: decides ? '' : beatenBy(source)
@@ -648,13 +648,14 @@
 		<ul class="hidden-by">
 			{#each concealing as source, at (`${at}:${source.source_type}:${source.source_id ?? ''}`)}
 				{@const words = hiddenLabel(source, targets[0]?.type ?? 'item')}
+				{@const to = opens(words, source)}
 				<li>
 					<Icon name="visibility_off" size={16} filled={source.here} />
 					<span class="said">
 						<span class="verb hidden-verb">{HIDDEN_VERB}</span>
 						{words.lead}
 						{#if words.name}
-							{@render named(source.source_type, source.source_id, words.name)}
+							{@render named(to.type, to.id, words.name)}
 						{/if}
 					</span>
 					{#if canUnhide(source)}

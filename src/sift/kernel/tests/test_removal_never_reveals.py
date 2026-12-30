@@ -11,6 +11,7 @@ from typing import NamedTuple
 import pytest
 
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.held_follows import Carried, carried
 from sift.kernel.access.history import history_of_asset
 from sift.kernel.access.viewer import Role
 from sift.kernel.db import Database
@@ -133,6 +134,36 @@ async def test_a_file_deleted_whole_goes_without_a_row_left(library: Library) ->
         "SELECT 1 FROM asset_user_state WHERE asset_id = ?", (library.file,)
     )
     assert not left
+
+
+@pytest.mark.parametrize("held", ["hidden", "restricted"])
+async def test_what_sift_kept_names_the_folder_the_file_left(library: Library, held: str) -> None:
+    """By the folder's row while that is on record, and by the path kept for the folder after."""
+    above = library.places["above"]
+    if held == "hidden":
+        await hide(library.db, "folder", above, library.admin.id)
+        whose = library.admin.id
+    else:
+        await library.db.execute(_GRANT, (new_id(), "folder", above, library.guest.id, "restrict"))
+        whose = library.guest.id
+    assert await carried(library.db, library.file) == []
+
+    await library.db.execute(REMOVALS["the copy"], {"copy": library.places["copy"]})
+    assert await carried(library.db, library.file) == [
+        Carried(whose, held, "folder", above, "tide")
+    ]
+
+    await library.db.execute(REMOVALS["the folder above"], {"above": above})
+    assert await carried(library.db, library.file) == [Carried(whose, held, "folder", None, "tide")]
+
+
+async def test_what_sift_kept_names_a_library_folder_that_is_gone(library: Library) -> None:
+    root = library.places["held_root"]
+    await library.db.execute(_GRANT, (new_id(), "root", root, library.guest.id, "restrict"))
+    await library.db.execute(REMOVALS["the library folder"], {"held_root": root})
+    assert await carried(library.db, library.file) == [
+        Carried(library.guest.id, "restricted", "root", None, "Harbor")
+    ]
 
 
 async def test_history_says_sift_kept_the_file_held_and_not_that_somebody_did(

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -182,6 +182,14 @@ class SharePanelNow(SharePanel):
     job_id: str | None = None
 
 
+class CarriedResponse(Wire):
+    """The place a file left, where Sift kept its restrict or hide; `id` is null once it is gone."""
+
+    kind: Literal["folder", "root"] | None
+    id: str | None
+    name: str | None
+
+
 class GrantSourceResponse(Wire):
     """One grant that reaches this thing, and what it was made on."""
 
@@ -194,6 +202,7 @@ class GrantSourceResponse(Wire):
     here: bool
     #: A loser (a share beaten by a restrict) is shown but must not read as in force.
     decides: bool
+    carried: CarriedResponse | None = None
 
 
 class VaultSourceResponse(Wire):
@@ -203,6 +212,7 @@ class VaultSourceResponse(Wire):
     source_id: str | None
     source_name: str | None
     here: bool
+    carried: CarriedResponse | None = None
 
 
 class ShareableUserResponse(Wire):

@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer, group_things
 from sift.kernel.access.granted import MOST_PER_PAGE, granted_things, granted_to
+from sift.kernel.access.held_follows import Carried, carried
 from sift.kernel.access.visibility_withdrawing import Left, left_to_a_task
 from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue
@@ -25,6 +26,7 @@ from sift.slices.sharing.groups import (
     NotAGuest,
 )
 from sift.slices.sharing.models import (
+    CarriedResponse,
     GrantedKind,
     GrantedReport,
     GrantedThingResponse,
@@ -116,12 +118,14 @@ async def grants_on_object(
 async def grant_sources(
     admin: Annotated[Viewer, Depends(require_admin)],
     access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
     object_type: Annotated[ObjectType, Query()],
     object_id: Annotated[str | None, Query(max_length=64)] = None,
 ) -> list[GrantSourceResponse]:
     """Every grant that reaches this thing, and where each one was made."""
     del admin
     sources = await access.grant_sources(object_type, object_id)
+    kept = await _carried(database, object_type, object_id, "restricted")
 
     # Which of them decided the answer, asked of the resolver rather than a second copy of it.
     standing: dict[str, Effect] = {}
@@ -142,11 +146,34 @@ async def grant_sources(
             source_type=source.source_type,
             source_id=source.source_id,
             source_name=source.source_name,
-            here=source.source_type is object_type and source.source_id == object_id,
+            here=(here := source.source_type is object_type and source.source_id == object_id),
             decides=source.effect is standing[source.subject_user_id],
+            carried=kept.get(source.subject_user_id)
+            if here and source.effect is Effect.RESTRICT
+            else None,
         )
         for source in sources
     ]
+
+
+async def _carried(
+    database: Database, object_type: ObjectType, object_id: str | None, held: str
+) -> dict[str, CarriedResponse]:
+    """By User: the place a file left, where its own restrict or hide is one Sift kept."""
+    if object_type is not ObjectType.ITEM or object_id is None:
+        return {}
+    return {
+        one.user_id: _carried_from(one)
+        for one in await carried(database, object_id)
+        if one.held == held
+    }
+
+
+def _carried_from(one: Carried) -> CarriedResponse:
+    kind: Literal["folder", "root"] | None = (
+        "folder" if one.kind == "folder" else "root" if one.kind == "root" else None
+    )
+    return CarriedResponse(kind=kind, id=one.place_id, name=one.name)
 
 
 _GRANTED_USER = Query(min_length=1, max_length=64)
@@ -213,18 +240,21 @@ async def granted_page(
 async def vault_sources(
     viewer: Annotated[Viewer, Depends(current_viewer)],
     access: Annotated[Repository, Depends(wiring.access)],
+    database: Annotated[Database, Depends(wiring.database)],
     object_type: Annotated[ObjectType, Query()],
     object_id: Annotated[str | None, Query(max_length=64)] = None,
 ) -> list[VaultSourceResponse]:
     """What you have hidden that keeps this off your screen; only while Hidden is open."""
     if not viewer.show_hidden:
         return []
+    kept = (await _carried(database, object_type, object_id, "hidden")).get(viewer.id)
     return [
         VaultSourceResponse(
             source_type=source.source_type,
             source_id=source.source_id,
             source_name=source.source_name,
             here=source.here,
+            carried=kept if source.here else None,
         )
         for source in await access.vault_sources(viewer, object_type, object_id)
     ]

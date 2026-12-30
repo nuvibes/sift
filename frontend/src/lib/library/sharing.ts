@@ -121,7 +121,10 @@ export interface SharingReason {
 }
 
 /** One grant that reaches a thing, and what it was actually made on. */
-export type GrantSource = components['schemas']['GrantSourceResponse'];
+type Carried = components['schemas']['CarriedResponse'];
+export type GrantSource = Omit<components['schemas']['GrantSourceResponse'], 'carried'> & {
+	carried?: Carried | null;
+};
 
 /** What each kind of source is called in a sentence, so a line reads as English. */
 const SOURCE_NOUNS: Record<ShareableType, string> = {
@@ -141,9 +144,35 @@ const SOURCE_NOUNS: Record<ShareableType, string> = {
 interface SourceWords {
 	lead: string;
 	name: string | null;
+	/** What the name opens, where that is not the source itself. */
+	place?: { type: ShareableType; id: string | null };
+}
+
+/** Nobody restricted or hid the file: Sift did, as the file left a place that was. */
+function keptWhen(carried: Carried, held: 'restricted' | 'hidden'): SourceWords {
+	const kept = 'on this file itself, kept by Sift when the file left';
+	if (carried.kind === null || carried.name === null)
+		return {
+			lead: `${kept} ${held === 'hidden' ? 'a hidden folder' : 'a restricted folder'}`,
+			name: null
+		};
+	return {
+		lead: `${kept} ${SOURCE_NOUNS[carried.kind]}`,
+		name: carried.name,
+		place: { type: carried.kind, id: carried.id }
+	};
+}
+
+/** What a line's name opens: the place a file left, or the source itself. */
+export function opens(
+	words: SourceWords,
+	source: { source_type: ShareableType; source_id: string | null }
+): { type: ShareableType; id: string | null } {
+	return words.place ?? { type: source.source_type, id: source.source_id };
 }
 
 export function sourceLabel(source: GrantSource, subject: ShareableType = 'item'): SourceWords {
+	if (source.here && source.carried) return keptWhen(source.carried, 'restricted');
 	if (source.here) return { lead: `on this ${NOUNS[subject][0]} itself`, name: null };
 	return { lead: `by ${SOURCE_NOUNS[source.source_type]}`, name: source.source_name };
 }
@@ -199,10 +228,13 @@ export function beatenBy(source: GrantSource): string {
 }
 
 /** One thing YOU have hidden that is concealing this, and where you did it. */
-export type VaultSource = components['schemas']['VaultSourceResponse'];
+export type VaultSource = Omit<components['schemas']['VaultSourceResponse'], 'carried'> & {
+	carried?: Carried | null;
+};
 
 /** The rest of the line after the word Hidden, split the same way the sharing lines are. */
 export function hiddenLabel(source: VaultSource, subject: ShareableType = 'item'): SourceWords {
+	if (source.here && source.carried) return keptWhen(source.carried, 'hidden');
 	if (source.here) return { lead: `on this ${NOUNS[subject][0]} itself`, name: null };
 	return { lead: `by ${SOURCE_NOUNS[source.source_type]}`, name: source.source_name };
 }

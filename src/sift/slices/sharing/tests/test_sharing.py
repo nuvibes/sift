@@ -615,6 +615,41 @@ def test_where_it_came_from_names_only_what_reaches_this_file(
     assert [row["source_type"] for row in reaches] == ["person"]
 
 
+def test_a_restrict_sift_kept_says_which_folder_the_file_left(
+    client: TestClient, library: Library
+) -> None:
+    """A file's own restrict that nobody made is told with the folder it came from; one somebody
+    made is not."""
+    guest = sign_in(client, "guest", username="sharing-kept")
+    sign_in(client, "admin")
+    _share(
+        client,
+        object_type="item",
+        object_id=library.first,
+        subject_user_id=guest,
+        effect="restrict",
+    )
+
+    def said() -> list[object]:
+        found = client.get(
+            "/api/sharing/sources", params={"object_type": "item", "object_id": library.first}
+        ).json()
+        return [row["carried"] for row in found if row["here"]]
+
+    assert said() == [None]
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO held_carried (user_id, asset_id, held, at, through)"
+                " VALUES (?, ?, 'restricted', 0, ?)",
+                (guest, library.first, library.folder),
+            )
+        ],
+    )
+    assert said() == [{"kind": "folder", "id": library.folder, "name": "clips"}]
+
+
 def test_where_it_came_from_is_an_admin_question(client: TestClient, library: Library) -> None:
     """A guest is told nothing about grants, including the ones about them, and least of all the
     shape of how their access was arranged."""

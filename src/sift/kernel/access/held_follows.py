@@ -247,6 +247,54 @@ async def still_hidden_through(database: Database, viewer: Viewer, place_id: str
     return 0 if row is None else int(row["files"])
 
 
+@dataclass(frozen=True, slots=True)
+class Carried:
+    """A hide or a restrict a file was given as it left a place: whose it is, and the folder
+    (`kind` "folder") or library folder ("root") it left. `place_id` is None once that row is
+    gone; `name` is None where nothing on record names it."""
+
+    user_id: str
+    held: str
+    kind: str | None
+    place_id: str | None
+    name: str | None
+
+
+_CARRIED = """
+SELECT c.user_id AS user_id, c.held AS held, f.id AS folder_id, f.name AS folder_name,
+       r.id AS root_id, r.name AS root_name,
+       p.kind AS was_kind, p.rel_path AS was_rel, p.abs_path AS was_abs
+  FROM held_carried c
+  LEFT JOIN folders f ON f.id = c.through
+  LEFT JOIN library_roots r ON r.id = c.through
+  LEFT JOIN held_paths p ON p.was = c.through AND p.user_id = c.user_id AND p.held = c.held
+ WHERE c.asset_id = ?
+ ORDER BY c.user_id, c.held"""
+
+
+def _last(path: str) -> str | None:
+    return path.replace("\\", "/").rstrip("/").rpartition("/")[2] or None
+
+
+async def carried(database: Database, asset_id: str) -> list[Carried]:
+    """What this file holds only because Sift gave it as the file left a held place. For the
+    Sharing sheet, which says so beside "on this file itself"; who may be told is the caller's."""
+    found: dict[tuple[str, str], Carried] = {}
+    for row in await database.fetch_all(_CARRIED, (asset_id,)):
+        if row["folder_id"] is not None:
+            place = ("folder", str(row["folder_id"]), str(row["folder_name"]))
+        elif row["root_id"] is not None:
+            place = ("root", str(row["root_id"]), str(row["root_name"]))
+        elif row["was_kind"] is not None:
+            path = row["was_abs"] if row["was_kind"] == "root" else row["was_rel"]
+            place = (str(row["was_kind"]), None, _last(str(path)))
+        else:
+            place = (None, None, None)
+        key = (str(row["user_id"]), str(row["held"]))
+        found.setdefault(key, Carried(*key, *place))
+    return list(found.values())
+
+
 COMPONENT: Final = "held_follows"
 VERSION: Final = 3
 

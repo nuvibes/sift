@@ -76,6 +76,27 @@ describe('the words', () => {
 		});
 	});
 
+	it('says which folder a file left where Sift kept its restrict or its hide', () => {
+		const from = { kind: 'folder', id: 'f1', name: 'tide' } as const;
+		expect(sourceLabel(source({ here: true, effect: 'restrict', carried: from }))).toEqual({
+			lead: 'on this file itself, kept by Sift when the file left the folder',
+			name: 'tide',
+			place: { type: 'folder', id: 'f1' }
+		});
+		const gone = { kind: 'root', id: null, name: 'Harbor' } as const;
+		expect(hiddenLabel({ ...hidden('item'), here: true, carried: gone })).toEqual({
+			lead: 'on this file itself, kept by Sift when the file left the library folder',
+			name: 'Harbor',
+			place: { type: 'root', id: null }
+		});
+		const unnamed = { kind: null, id: null, name: null };
+		expect(hiddenLabel({ ...hidden('item'), here: true, carried: unnamed }).lead).toBe(
+			'on this file itself, kept by Sift when the file left a hidden folder'
+		);
+		// A restrict somebody made on the file is theirs, and is told as before.
+		expect(sourceLabel(source({ here: true, carried: null })).lead).toBe('on this file itself');
+	});
+
 	it('puts the nearest decision first', () => {
 		const near = (['global', 'collection', 'item', 'root', 'folder'] as const)
 			.map((source_type) => source({ source_type }))

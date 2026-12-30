@@ -3048,6 +3048,55 @@
         "title": "CardView",
         "type": "object"
       },
+      "CarriedResponse": {
+        "description": "The folder (\"folder\") or library folder (\"root\") a file left, where Sift gave the file the\nrestrict or the hide that place held. `id` is null once the place is off record.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "folder",
+                  "root"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "CarriedResponse",
+        "type": "object"
+      },
       "CarryResult": {
         "description": "What a carry did; `files` counts files, the grain receipts are written at.",
         "properties": {
@@ -10558,6 +10607,16 @@
       "GrantSourceResponse": {
         "description": "One grant that reaches this thing, and what it was made on.",
         "properties": {
+          "carried": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarriedResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "decides": {
             "title": "Decides",
             "type": "boolean"
@@ -10611,7 +10670,8 @@
           "source_id",
           "source_name",
           "here",
-          "decides"
+          "decides",
+          "carried"
         ],
         "title": "GrantSourceResponse",
         "type": "object"
@@ -36841,6 +36901,16 @@
       "VaultSourceResponse": {
         "description": "One thing the caller has hidden that is concealing this, and what to call it.",
         "properties": {
+          "carried": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CarriedResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "here": {
             "title": "Here",
             "type": "boolean"
@@ -36875,7 +36945,8 @@
           "source_type",
           "source_id",
           "source_name",
-          "here"
+          "here",
+          "carried"
         ],
         "title": "VaultSourceResponse",
         "type": "object"
