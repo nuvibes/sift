@@ -3,7 +3,6 @@
 	 * there is one hover, one focus ring and one heart. */
 	import Pressable from '$lib/components/common/Pressable.svelte';
 	import { pressOnCard } from '$lib/components/common/card-press';
-	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import type { Snippet } from 'svelte';
 	import { coverUrl } from '$lib/entity/art';
 	import type { Frame } from '$lib/entity/cover-frame';
@@ -383,7 +382,7 @@
 				<!-- The full name in the app's tooltip, never a `title`. -->
 				<Tooltip label={name} placement="top" stretch>
 					<a {href} class="name">
-						{#if phoneWidth.yes}<span class="whole">{name}</span>{:else}{name}{/if}
+						<span class="whole">{name}</span>
 					</a>
 				</Tooltip>
 				{@render byline?.()}
@@ -672,7 +671,6 @@
 		min-width: 0;
 	}
 
-	/* `display: block` and a bound width, or an inline anchor would not ellipsise. */
 	.name {
 		position: relative;
 		display: block;
@@ -681,8 +679,16 @@
 		font: var(--text-body);
 		text-decoration: none;
 		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	}
+
+	/* Two lines before the ellipsis, on a line box of its own so the link stays a block. */
+	.whole {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+		overflow-wrap: anywhere;
 	}
 
 	.name:hover {
@@ -818,15 +824,6 @@
 	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
 		.name {
 			white-space: normal;
-		}
-
-		.whole {
-			display: -webkit-box;
-			-webkit-box-orient: vertical;
-			-webkit-line-clamp: 2;
-			line-clamp: 2;
-			overflow: hidden;
-			overflow-wrap: anywhere;
 		}
 
 		a.name {

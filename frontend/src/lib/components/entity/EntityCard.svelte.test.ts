@@ -13,7 +13,6 @@ import { readFileSync } from 'node:fs';
 import EntityCard from './EntityCard.svelte';
 import cardSource from './EntityCard.svelte?raw';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
-import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import { creatorArt } from '$lib/entity/creator-art.svelte';
 import Icon from '$lib/components/Icon.svelte';
 import { cardCells } from './entity-counts';
@@ -532,30 +531,6 @@ describe("a card's name on a phone", () => {
 		);
 		expect(cardSource).not.toMatch(/\.name::after/);
 	});
-
-	it('takes two lines before it is cut, on the words and not the padded link', () => {
-		const phone = cardSource.slice(
-			cardSource.lastIndexOf(
-				'@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px)'
-			)
-		);
-		expect(phone).toMatch(/\.whole \{[^}]*-webkit-line-clamp: 2;/);
-	});
-
-	it('wraps the words on a phone only: at a desk a box in the link is wider than the link', () => {
-		draw({});
-		const link = host.querySelector('.body a.name') as HTMLElement;
-		expect(link.textContent).toBe('Quillhouse');
-		expect(link.children).toHaveLength(0);
-		try {
-			phoneWidth.yes = true;
-			flushSync();
-			expect(link.querySelector('.whole')?.textContent).toBe('Quillhouse');
-			expect(link.textContent).toBe('Quillhouse');
-		} finally {
-			phoneWidth.yes = false;
-		}
-	});
 });
 
 /* A row of a phone's wall: one link over the whole of it, and nothing else in it to press. */
@@ -639,4 +614,14 @@ it("draws the face's focus ring as a layer over the picture, not on the face und
 	expect(body).toMatch(/position:\s*absolute/);
 	expect(body).toMatch(/z-index:\s*1/);
 	expect(body).toMatch(/box-shadow:\s*var\(--focus-ring\)/);
+});
+
+it('gives a long name two lines before it is cut, at every width, on the words and not the link', () => {
+	draw({ siteName: 'Quillhouse' });
+	const link = host.querySelector('.body a.name') as HTMLElement;
+	expect(link.textContent).toBe('Quillhouse');
+	expect(link.querySelector('.whole')?.textContent).toBe('Quillhouse');
+	const desk = cardSource.slice(cardSource.indexOf('<style>')).split('@media')[0];
+	expect(desk).toMatch(/\.whole \{[^}]*-webkit-line-clamp: 2;/);
+	expect(desk.match(/\n\t\.name \{[^}]*\}/)?.[0]).not.toContain('nowrap');
 });
