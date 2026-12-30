@@ -102,6 +102,8 @@ OFF_FILES_QUEUE = "people_off_files"
 PEOPLE_ON_FILES_QUEUE = "people_on_files"
 TAGS_ON_FILES_QUEUE = "tags_on_files"
 ON_FILES_QUEUES = frozenset({PEOPLE_ON_FILES_QUEUE, TAGS_ON_FILES_QUEUE})
+#: The `queue` of files taken off a Site.
+OFF_SITES_QUEUE = "people_off_sites"
 #: The `queue` of a No on a filing that disagrees with a face: the same act, the same fold.
 DISAGREEMENTS_QUEUE = "disagreements"
 

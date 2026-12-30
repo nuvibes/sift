@@ -62,6 +62,7 @@ def build_selections(app: FastAPI, store: Storage, queue: JobQueue) -> None:
         actions,
         service=wiring.part_of_app(app, people.SERVICE),
         off_files=wiring.part_of_app(app, people.OFF_FILES),
+        off_sites=wiring.part_of_app(app, people.OFF_SITES),
         access=store.access,
         reindexer=reindexer,
     )

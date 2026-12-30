@@ -26,7 +26,6 @@ from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.kernel.reach import (
     BulkWriteDone,
-    FilesAddedStarted,
     naming_the_one,
     require_reachable,
 )
@@ -42,9 +41,11 @@ from sift.slices.people.models import (
     PeopleAssignment,
     PersonPut,
     PersonView,
+    SiteAssigned,
     SiteAssignment,
 )
 from sift.slices.people.off_files import OFF_FILES, OffFiles
+from sift.slices.people.off_sites import OFF_SITES, OffSites
 from sift.slices.people.router_base import (
     _missing,
     _person_card,
@@ -75,6 +76,10 @@ BY_FOLDER = "its folder"
 
 def _off_files(request: Request) -> OffFiles:
     return wiring.part_of(request, OFF_FILES)
+
+
+def _off_sites(request: Request) -> OffSites:
+    return wiring.part_of(request, OFF_SITES)
 
 
 async def _box_that_recognised(access: Repository, asset_id: str) -> str | None:
@@ -272,41 +277,48 @@ async def file_under_sites(
     service: Annotated[PeopleService, Depends(_service)],
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     database: Annotated[Database, Depends(wiring.database)],
+    off_sites: Annotated[OffSites, Depends(_off_sites)],
     actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> FilesAddedStarted:
+) -> SiteAssigned:
     """Say that a selection of files came from these sites, or that they did not.
 
-    **No file is moved.** A whole selection is handed to a task.
+    **No file is moved.** A whole selection is handed to a task. Files taken off a Site go back on
+    it from the line in History.
     """
-    names: list[str] = []
+    named: dict[str, str] = {}
     for site_id in body.site_ids:
         found = await access.visible_site(viewer, site_id)
         if found is None:
             raise _missing()
-        names.append(found.name)
+        named[site_id] = found.name
     if body.selection is not None:
         asked = {"site_ids": body.site_ids, "add": body.add}
-        return FilesAddedStarted(job_id=await actions.start(viewer, body.selection, SITES, asked))
+        return SiteAssigned(job_id=await actions.start(viewer, body.selection, SITES, asked))
     actionable = await access.actionable_of(viewer, body.asset_ids)
 
     changed: list[str] = []
-    if actionable.allowed:
-        changed = (
-            await service.file_under_sites(
-                list(actionable.allowed), names, actor=Actor.user(viewer.id)
-            )
-            if body.add
-            else await service.unfile_from_sites(
-                list(actionable.allowed), list(body.site_ids), actor=Actor.user(viewer.id)
-            )
+    receipts: list[str] = []
+    if actionable.allowed and body.add:
+        changed = await service.file_under_sites(
+            list(actionable.allowed), list(named.values()), actor=Actor.user(viewer.id)
         )
+    elif actionable.allowed:
+        done_on = [
+            await off_sites.take_off(
+                viewer, site_id, name, actionable.allowed, unnamed=actionable.hidden
+            )
+            for site_id, name in named.items()
+        ]
+        changed = list(dict.fromkeys(one for each in done_on for one in each.files))
+        receipts = [each.decision_id for each in done_on if each.decision_id]
     # Known by id, so these are rewritten now rather than queued, as one call, for the reason the
     # people assignment above gives, and over only what changed for the reason it gives too.
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
     done = BulkWriteDone.after(actionable, len(changed))
-    return await naming_the_one(database, done, changed)
+    said = await naming_the_one(database, done, changed)
+    return SiteAssigned(**said.model_dump(), decision_ids=receipts)
 
 
 @router.get("/assets/{asset_id}/filings")

@@ -369,7 +369,8 @@ export interface paths {
          * File Under Sites
          * @description Say that a selection of files came from these sites, or that they did not.
          *
-         *     **No file is moved.** A whole selection is handed to a task.
+         *     **No file is moved.** A whole selection is handed to a task. Files taken off a Site go back on
+         *     it from the line in History.
          */
         post: operations["file_under_sites_api_assets_sites_post"];
         delete?: never;
@@ -25943,6 +25944,36 @@ export interface components {
             tier: string;
         };
         /**
+         * SiteAssigned
+         * @description The reply of `SiteAssignment`, with what an Undo of a removal needs.
+         */
+        SiteAssigned: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /** Decision Ids */
+            decision_ids: string[];
+            /** Job Id */
+            job_id: string | null;
+            only: components["schemas"]["FileNamed"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
+        };
+        /**
          * SiteAssignment
          * @description Which files came from which sites, put on or taken off.
          */
@@ -29907,7 +29938,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilesAddedStarted"];
+                    "application/json": components["schemas"]["SiteAssigned"];
                 };
             };
             /** @description Validation Error */

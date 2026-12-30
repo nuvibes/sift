@@ -233,7 +233,16 @@ def test_everything_is_filed_under_a_site_and_taken_off_it(
     assert took["note"] == "Removed from the Site dunes: 2 files."
     assert again["note"] == "No files changed. 2 files needed no change."
     assert read(db_path(client), "SELECT asset_id FROM asset_usernames") == []
-    assert _acts(client, site) == [("filed", 1), ("filed", 1), ("unlinked", 2)]
+    assert _acts(client, site) == [("filed", 1), ("filed", 1)]
+    [line] = [
+        one
+        for one in client.get(f"/api/sites/{site}/history").json()["items"]
+        if "removed" in one["what"]
+    ]
+    assert line["what"] == "You removed 2 files from the Site dunes"
+    undone = client.post(f"/api/workbench/decisions/{line['undo']['id']}/undo", json={}).json()
+    assert undone["undone"] is True
+    assert len(read(db_path(client), "SELECT asset_id FROM asset_usernames")) == 2
 
 
 def test_a_file_gone_since_the_selection_is_left_out(client: TestClient, library: Library) -> None:

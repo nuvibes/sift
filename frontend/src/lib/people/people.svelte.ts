@@ -37,6 +37,9 @@ export type PeopleAssigned = FilesAdded &
 	Pick<components['schemas']['PeopleAssigned'], 'decision_ids' | 'faces'> &
 	Partial<Pick<components['schemas']['PeopleAssigned'], 'person'>>;
 
+/** The same for Sites, which have no faces to clear. */
+export type SiteAssigned = FilesAdded & Pick<components['schemas']['SiteAssigned'], 'decision_ids'>;
+
 type AliasMatch = components['schemas']['AliasMatchView'];
 
 /** One page of People, as the list route answers it. */
@@ -337,15 +340,18 @@ export class People {
 	}
 
 	/** Say that these files came from these sites, or that they did not. */
-	async filedUnder(assetIds: string[], siteIds: string[], add = true): Promise<FilesAdded> {
-		const done = await overChunks(assetIds, (chunk) =>
-			api.post<FilesAdded>('/assets/sites', {
+	async filedUnder(assetIds: string[], siteIds: string[], add = true): Promise<SiteAssigned> {
+		const receipts: string[] = [];
+		const done = await overChunks(assetIds, async (chunk) => {
+			const answer = await api.post<SiteAssigned>('/assets/sites', {
 				body: { asset_ids: chunk, site_ids: siteIds, add }
-			})
-		);
+			});
+			receipts.push(...answer.decision_ids);
+			return answer;
+		});
 		// A line in each file's history (see `recorded`).
 		recorded.changed();
-		return done;
+		return { ...done, decision_ids: receipts };
 	}
 
 	/** Who a typed term names: by name, by an alias, or by the handle of a linked account. */

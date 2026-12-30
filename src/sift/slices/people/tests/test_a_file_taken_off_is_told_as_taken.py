@@ -13,8 +13,10 @@ from sift.kernel.access import Effect, ObjectType, Repository, Role
 from sift.kernel.changes import About, ChangeBus
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
+from sift.slices.people.off_sites import OffSites
 from sift.slices.people.service import PeopleService
 from sift.slices.people.tests.test_off_files import _built, _Told
+from sift.slices.workbench.store import Store as WorkbenchStore
 from sift.testing.fixtures import Actors, World, create_user
 
 pytestmark = [pytest.mark.integration]
@@ -46,7 +48,8 @@ async def test_the_guest_who_lost_it_is_told(
     if off == "person":
         await faces.take_off(actors.admin, world.person, "person", [world.solo])
     elif off == "site":
-        await service.unfile_from_sites([world.solo], [world.site], actor=admin)
+        off_sites = OffSites(temp_db, access, recorder=WorkbenchStore(temp_db), touched=_Told())
+        assert (await off_sites.take_off(actors.admin, world.site, "site", [world.solo])).files
     else:
         assert await service.unfile_from_username(world.solo, world.username, actor=admin)
 

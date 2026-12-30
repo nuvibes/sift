@@ -322,6 +322,11 @@ DECISIONS: dict[str, Decision] = {
             "kernel.access.catalog.holding",
         ),
     ),
+    "slices.people.off_sites:OffSites": Decision(
+        accept=("slices.people.off_sites:OffSites.take_off",),
+        reverse=("slices.people.off_sites:OffSites.reverse",),
+        within=_CATALOG,
+    ),
     "slices.people.queue:UsernameQueue": Decision(
         accept=("slices.people.service_usernames:UsernamesMixin.attach_username",),
         reverse=("slices.people.queue:UsernameQueue.reverse",),

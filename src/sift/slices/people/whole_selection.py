@@ -2,7 +2,7 @@
 """Everything a wall matches, put on people or Sites or taken off them: what the task does with
 each page.
 
-A person taken off leaves one line in History, whose Undo puts them back on every file, however
+A person or a Site taken off leaves one line in History, whose Undo puts every file back, however
 many pages it took.
 """
 
@@ -20,6 +20,7 @@ from sift.kernel.seams import ReindexSeam
 from sift.kernel.selections import Action, Actions, Press, Words, words_of_one_thing
 from sift.kernel.vocabulary import PEOPLE_ON_FILES_QUEUE
 from sift.slices.people.off_files import OffFiles
+from sift.slices.people.off_sites import OffSites
 from sift.slices.people.service import PeopleService
 
 PEOPLE: Final = "people"
@@ -43,11 +44,34 @@ def _site_words(asked: Mapping[str, Any], *, done: bool) -> Words:
     return words_of_one_thing(named, asked, done=done)
 
 
+async def _off_sites_of(
+    press: Press, named: Mapping[str, str], off_sites: OffSites, access: Repository
+) -> list[str]:
+    """A page of the files off each Site, on the receipt its pages share; the files that came off."""
+    unnamed = (await access.actionable_of(press.viewer, press.files)).hidden
+    receipts = press.carried.setdefault("receipts", {})
+    off: dict[str, None] = {}
+    for site_id, name in named.items():
+        done = await off_sites.take_off(
+            press.viewer,
+            site_id,
+            name,
+            press.files,
+            unnamed=unnamed,
+            longer=True,
+            receipt=receipts.get(site_id, ""),
+        )
+        receipts[site_id] = done.decision_id
+        off.update(dict.fromkeys(done.files))
+    return list(off)
+
+
 def register_actions(
     actions: Actions,
     *,
     service: PeopleService,
     off_files: OffFiles,
+    off_sites: OffSites,
     access: Repository,
     reindexer: ReindexSeam,
 ) -> None:
@@ -103,13 +127,14 @@ def register_actions(
         }
         if not named:
             raise JobFailedPermanently(SITE_GONE)
-        actor = Actor.user(press.viewer.id)
-        acts = press.carried.setdefault("acts", {})
         if press.asked["add"]:
             return await service.file_under_sites(
-                press.files, list(named.values()), actor=actor, acts=acts
+                press.files,
+                list(named.values()),
+                actor=Actor.user(press.viewer.id),
+                acts=press.carried.setdefault("acts", {}),
             )
-        return await service.unfile_from_sites(press.files, list(named), actor=actor, acts=acts)
+        return await _off_sites_of(press, named, off_sites, access)
 
     for name, carry_out, words in ((PEOPLE, people, _people_words), (SITES, sites, _site_words)):
         actions.register(

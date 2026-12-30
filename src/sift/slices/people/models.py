@@ -436,6 +436,14 @@ class SiteAssignment(FilesAsked):
     add: bool = True
 
 
+class SiteAssigned(FilesAddedStarted):
+    """The reply of `SiteAssignment`, with what an Undo of a removal needs."""
+
+    #: One a Site files came off, none where nothing did or where files were put on. A task's are
+    #: the lines it leaves in History, each with its own Undo.
+    decision_ids: list[str] = Field(default_factory=list)
+
+
 class FiledUnder(Wire):
     """One filing: a file, a site and its username; `username` None means poster unknown."""
 

@@ -200,7 +200,8 @@ describe('taking the files back off a list', () => {
 		},
 		{
 			id: 'site',
-			wrote: () => vi.spyOn(people, 'filedUnder').mockResolvedValue(WROTE),
+			wrote: () =>
+				vi.spyOn(people, 'filedUnder').mockResolvedValue({ ...WROTE, decision_ids: ['d2'] }),
 			says: 'f-otter.mp4 was removed from the Site Marram'
 		},
 		{
@@ -233,6 +234,24 @@ describe('taking the files back off a list', () => {
 			expect(said()).toEqual([place.says]);
 		});
 	}
+
+	it('offers an Undo for the Site it came off, and none for a tag', async () => {
+		vi.spyOn(people, 'filedUnder').mockResolvedValue({ ...WROTE, decision_ids: ['d2'] });
+		vi.spyOn(tags, 'assign').mockResolvedValue(WROTE);
+
+		await list('site').unpick?.([ONE], CHOICE);
+		await list('tag').unpick?.([ONE], CHOICE);
+
+		const [site, tag] = vi.mocked(toasts.show).mock.calls.map(([, how]) => how?.action);
+		expect(tag).toBeUndefined();
+		expect(site?.label).toBe('Undo');
+		site?.run();
+		await vi.waitFor(() =>
+			expect(vi.mocked(api.post).mock.calls.map(([path]) => path)).toContain(
+				'/workbench/decisions/d2/undo'
+			)
+		);
+	});
 
 	it('names the file as a link, and the one of several the server names', async () => {
 		vi.spyOn(tags, 'assign')

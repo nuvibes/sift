@@ -45,6 +45,7 @@
 	import { FOLDERS_UNREAD } from '$lib/library/destinations.svelte';
 	import { movable } from '$lib/library/movable.svelte';
 	import { askOrganize, type OrganizeAsk } from '$lib/organize/copies';
+	import { decided } from '$lib/organize/organize.svelte';
 	import { tags as tagStore } from '$lib/entity/tags.svelte';
 	import { collections as collectionStore } from '$lib/library/collections.svelte';
 	import { photoSets as photoSetStore } from '$lib/library/photo-sets.svelte';
@@ -363,8 +364,14 @@
 		}
 	};
 
-	/** Say what came off, as `AssetActions.#landed` does. */
-	function cameOff(ids: string[], choice: PickChoice, kind: string, done: FilesAdded): void {
+	/** Say what came off, as `AssetActions.#landed` does, with an Undo where it left `receipts`. */
+	function cameOff(
+		ids: string[],
+		choice: PickChoice,
+		kind: string,
+		done: FilesAdded,
+		receipts: readonly string[] = []
+	): void {
 		membershipsMoved();
 		libraryChanges.changed();
 		const off = done.changed;
@@ -377,14 +384,19 @@
 			const which = name ? [thing('asset', alone ? ids[0] : done.only!.id, name)] : [];
 			const single = alone ? 'The file' : 'One file';
 			const files = name ? '' : off === 1 ? single : `${grouped(off)} files`;
-			toasts.show(
-				[
-					...which,
-					`${one.lead(files, off === 1)} `,
-					{ text: choice.name, kind, id: choice.id, href }
-				],
-				{ tone: 'success' }
-			);
+			const words = [
+				...which,
+				`${one.lead(files, off === 1)} `,
+				{ text: choice.name, kind, id: choice.id, href }
+			];
+			if (receipts.length > 0)
+				decided(words, receipts, {
+					after: () => {
+						membershipsMoved();
+						libraryChanges.changed();
+					}
+				});
+			else toasts.show(words, { tone: 'success' });
 		}
 		announceSkipped(done, kind === 'photo_set' ? 'picture' : 'file');
 	}
@@ -473,7 +485,13 @@
 				pick: (ids, choice) => wentOn(ids, (how) => actions.site(ids, [choice], how)),
 				/* Bulk removal of a Site filing, by `add`, as the tag and person writes. */
 				unpick: (ids, choice) =>
-					takeOff(ids, choice, 'site', () => peopleStore.filedUnder(ids, [choice.id], false)),
+					takeOff(
+						ids,
+						choice,
+						'site',
+						() => peopleStore.filedUnder(ids, [choice.id], false),
+						(done) => cameOff(ids, choice, 'site', done, done.decision_ids)
+					),
 				create: (name: string) => siteStore.create(name)
 			},
 			collect: {
