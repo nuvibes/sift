@@ -291,16 +291,23 @@ describe('taking the files back off a list', () => {
 });
 
 describe('creating a list from the typed name', () => {
-	it('creates a tag and answers it as a row', async () => {
-		vi.spyOn(tags, 'create').mockResolvedValue({ id: 't-new', name: 'Sedge' } as never);
+	it.each([
+		['tag', tags, 'tag'],
+		['assign', people, 'person']
+	] as const)('sends a typed %s with the files, in one write', async (which, store, kind) => {
+		const made = vi.spyOn(store, 'create');
+		const who = { id: 'x-new', name: 'Sedge', made: true };
+		const write = vi
+			.spyOn(store, 'assign')
+			.mockResolvedValue({ ...WROTE, decision_ids: ['d1'], [kind]: who } as never);
 
-		expect(await list('tag').create?.('Sedge')).toEqual({ id: 't-new', name: 'Sedge' });
-	});
+		const row = await list(which).create?.('sedge');
+		expect(made).not.toHaveBeenCalled();
+		expect(await list(which).pick(['a'], row!)).toBe('landed');
 
-	it('creates a person and answers it as a row', async () => {
-		vi.spyOn(people, 'create').mockResolvedValue({ id: 'p-new', name: 'Sedge' } as never);
-
-		expect(await list('assign').create?.('Sedge')).toEqual({ id: 'p-new', name: 'Sedge' });
+		expect(write).toHaveBeenCalledWith(['a'], [], true, 'sedge');
+		// The picker remembers the pick by the id the write answered.
+		expect(row).toEqual({ id: 'x-new', name: 'Sedge' });
 	});
 
 	it('creates a song and answers it as a row', async () => {

@@ -304,6 +304,15 @@ def test_tagging_something_that_already_carries_it_costs_nobody_anything(
 # --- assigning: the promise that nothing on disk moves -------------------------------------------
 
 
+def _receipts(client: TestClient) -> list[object]:
+    """The lines of tags put on files, as the answer names them for its Undo."""
+    rows = read(
+        db_path(client),
+        "SELECT id FROM workbench_decisions WHERE queue = 'tags_on_files' ORDER BY id",
+    )
+    return [row["id"] for row in rows]
+
+
 def test_tagging_moves_no_file_and_changes_no_location(
     client: TestClient, library: Library
 ) -> None:
@@ -321,6 +330,8 @@ def test_tagging_moves_no_file_and_changes_no_location(
         "vault_locked": False,
         "job_id": None,
         "only": {"id": library.shared, "name": "shared.mp4"},
+        "decision_ids": _receipts(client),
+        "tag": None,
     }
 
     assert library.path_of("shared").read_bytes() == before_bytes
@@ -346,6 +357,8 @@ def test_one_call_tags_a_whole_selection(client: TestClient, library: Library) -
         "vault_locked": False,
         "job_id": None,
         "only": None,
+        "decision_ids": _receipts(client),
+        "tag": None,
     }
     assert len(read(db_path(client), "SELECT * FROM asset_tags")) == 4
 
@@ -366,6 +379,8 @@ def test_tagging_something_twice_changes_nothing_the_second_time(
         "vault_locked": False,
         "job_id": None,
         "only": None,
+        "decision_ids": [],
+        "tag": None,
     }
     assert len(read(db_path(client), "SELECT * FROM asset_tags")) == 1
 
@@ -383,6 +398,8 @@ def test_a_tag_can_be_taken_off_again(client: TestClient, library: Library) -> N
         "vault_locked": False,
         "job_id": None,
         "only": {"id": library.shared, "name": "shared.mp4"},
+        "decision_ids": [],
+        "tag": None,
     }
 
     assert read(db_path(client), "SELECT * FROM asset_tags") == []
@@ -687,6 +704,8 @@ def test_a_selection_with_one_file_in_the_vault_tags_the_rest_and_says_what_it_l
         "vault_locked": True,
         "job_id": None,
         "only": {"id": library.shared, "name": "shared.mp4"},
+        "decision_ids": _receipts(client),
+        "tag": None,
     }
     tagged = {
         str(row["asset_id"]) for row in read(db_path(client), "SELECT asset_id FROM asset_tags")

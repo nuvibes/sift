@@ -262,7 +262,8 @@ export interface paths {
          * @description Attach or detach people, for one asset or a selection of them.
          *
          *     **No file is moved.** Taking somebody off clears their name from the faces that carry it there.
-         *     A whole selection is handed to a task; who came off goes back on from its line in History.
+         *     A whole selection is handed to a task; either way its line in History has an Undo. `new_name`
+         *     puts whoever has that name on the files, or somebody new where a file is in reach.
          */
         post: operations["assign_people_api_assets_people_post"];
         delete?: never;
@@ -409,7 +410,8 @@ export interface paths {
         /**
          * Assign Tags
          * @description Attach or detach tags on files, moving none; an unresolved file is skipped and counted. A
-         *     whole selection is handed to a task.
+         *     whole selection is handed to a task. `new_name` puts on the tag that has it, or a new one where
+         *     a file is in reach.
          */
         post: operations["assign_tags_api_assets_tags_post"];
         delete?: never;
@@ -21745,7 +21747,7 @@ export interface components {
         };
         /**
          * PeopleAssigned
-         * @description The reply of `PeopleAssignment`, with what an Undo of a removal needs.
+         * @description The reply of `PeopleAssignment`, with what its Undo needs.
          */
         PeopleAssigned: {
             /**
@@ -21763,6 +21765,7 @@ export interface components {
             /** Job Id */
             job_id: string | null;
             only: components["schemas"]["FileNamed"] | null;
+            person: components["schemas"]["PersonPut"] | null;
             /** Reason */
             reason: string | null;
             /** Reason Many */
@@ -21793,7 +21796,17 @@ export interface components {
              * @default []
              */
             asset_ids: string[];
-            /** Person Ids */
+            /**
+             * Decision Ids
+             * @default []
+             */
+            decision_ids: string[];
+            /** New Name */
+            new_name?: string | null;
+            /**
+             * Person Ids
+             * @default []
+             */
             person_ids: string[];
             selection?: components["schemas"]["SelectionAsked"] | null;
         };
@@ -21828,6 +21841,18 @@ export interface components {
         PersonNotes: {
             /** Notes */
             notes: string | null;
+        };
+        /**
+         * PersonPut
+         * @description Who a typed name turned out to be.
+         */
+        PersonPut: {
+            /** Id */
+            id: string;
+            /** Made */
+            made: boolean;
+            /** Name */
+            name: string;
         };
         /**
          * PersonRow
@@ -27498,8 +27523,18 @@ export interface components {
              * @default []
              */
             asset_ids: string[];
+            /**
+             * Decision Ids
+             * @default []
+             */
+            decision_ids: string[];
+            /** New Name */
+            new_name?: string | null;
             selection?: components["schemas"]["SelectionAsked"] | null;
-            /** Tag Ids */
+            /**
+             * Tag Ids
+             * @default []
+             */
             tag_ids: string[];
         };
         /**
@@ -27547,6 +27582,18 @@ export interface components {
         TagOnPhotoSet: {
             /** Id */
             id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * TagPut
+         * @description Which tag a typed name turned out to be.
+         */
+        TagPut: {
+            /** Id */
+            id: string;
+            /** Made */
+            made: boolean;
             /** Name */
             name: string;
         };
@@ -27668,6 +27715,37 @@ export interface components {
             name: string;
             /** Parent */
             parent?: string | null;
+        };
+        /**
+         * TagsAssigned
+         * @description The reply of `TagAssignment`, with what the Undo of tags put on needs.
+         */
+        TagsAssigned: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /** Decision Ids */
+            decision_ids: string[];
+            /** Job Id */
+            job_id: string | null;
+            only: components["schemas"]["FileNamed"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            tag: components["schemas"]["TagPut"] | null;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
         };
         /**
          * TakeFields
@@ -29831,7 +29909,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilesAddedStarted"];
+                    "application/json": components["schemas"]["TagsAssigned"];
                 };
             };
             /** @description Validation Error */

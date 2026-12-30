@@ -38,6 +38,7 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history_entity import history_of_tag
+from sift.kernel.access.made_person import let_go_of_made_tag, press_putting_on
 from sift.kernel.changes import AssetOpinion
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
 from sift.kernel.content.user_state import UserStateStore
@@ -59,13 +60,13 @@ from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.reach import (
     BulkWriteDone,
     BulkWriteStarted,
-    FilesAddedStarted,
     naming_the_one,
     require_reachable,
 )
 from sift.kernel.seams import DisagreementSeam, ForgetGoneSeam, ReindexSeam, StillSeam
 from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
+from sift.kernel.vocabulary import TAGS_ON_FILES_QUEUE
 from sift.kernel.wire import FacetCounts, FacetValue
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Workbench
@@ -83,6 +84,8 @@ from sift.slices.tags_ratings.models import (
     RatingWrite,
     TagAssignment,
     TagList,
+    TagPut,
+    TagsAssigned,
     TagStateView,
     TagView,
     TagWrite,
@@ -686,25 +689,43 @@ async def assign_tags(
     database: Annotated[Database, Depends(wiring.database)],
     actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> FilesAddedStarted:
+) -> TagsAssigned:
     """Attach or detach tags on files, moving none; an unresolved file is skipped and counted. A
-    whole selection is handed to a task."""
+    whole selection is handed to a task. `new_name` puts on the tag that has it, or a new one where
+    a file is in reach."""
     for tag_id in body.tag_ids:
         if await service.get(viewer, tag_id) is None:
             raise _missing()
     if body.selection is not None:
         asked = {"tag_ids": body.tag_ids, "add": body.add}
-        return FilesAddedStarted(job_id=await actions.start(viewer, body.selection, TAGS, asked))
+        return TagsAssigned(job_id=await actions.start(viewer, body.selection, TAGS, asked))
     actionable = await access.actionable_of(viewer, body.asset_ids)
 
+    tag, made = None, False
+    if body.new_name is not None:
+        # No tag is created for files out of reach.
+        try:
+            tag, made = await service.tag_for_a_press(
+                viewer, body.new_name, make=bool(actionable.allowed)
+            )
+        except DuplicateTag:
+            raise _taken(body.new_name) from None
+    press = await press_putting_on(
+        database,
+        TAGS_ON_FILES_QUEUE,
+        viewer.id,
+        made=[tag.id] if tag is not None and made else [],
+        begun=body.decision_ids,
+    )
     landed: list[str] = []
     changed = (
         await service.assign(
             list(actionable.allowed),
-            body.tag_ids,
+            list(dict.fromkeys([*body.tag_ids, *([] if tag is None else [tag.id])])),
             add=body.add,
             actor=Actor.user(viewer.id),
             landed=landed,
+            press=press if body.add else None,
         )
         if actionable.allowed
         else 0
@@ -713,7 +734,16 @@ async def assign_tags(
     if actionable.allowed:
         await reindexer.touched_many(actionable.allowed)
     done = BulkWriteDone.after(actionable, changed)
-    return await naming_the_one(database, done, landed)
+    said = await naming_the_one(database, done, landed)
+    if tag is not None and made and tag.id not in press.receipts:
+        # The files went as the press ran.
+        await let_go_of_made_tag(database, tag.id, tag.name)
+        tag = None
+    return TagsAssigned(
+        **said.model_dump(),
+        decision_ids=list(press.receipts.values()) if body.add else [],
+        tag=None if tag is None else TagPut(id=tag.id, name=tag.name, made=made),
+    )
 
 
 @router.put("/assets/{asset_id}/rating", dependencies=[Depends(csrf_protect)])

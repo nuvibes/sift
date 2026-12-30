@@ -245,6 +245,12 @@ def _register_piles(
     )
     provide(app, people.OFF_FILES, off_files)
     board.register_reverser(off_files)
+    board.register_reverser(
+        people.OnFiles(store.database, store.access, touched=reindexer.touched_many)
+    )
+    board.register_reverser(
+        tags_ratings.TagsOnFiles(store.database, store.access, touched=reindexer.touched_many)
+    )
 
 
 def _register_face_piles(

@@ -62,6 +62,15 @@ def _seed_like_a_download(path: Path, *, site: str, name: str, asset_id: str) ->
     return asyncio.run(run())
 
 
+def _receipts(client: TestClient) -> list[object]:
+    """The lines of people put on files that nobody has taken back: what an Undo is asked with."""
+    rows = read(
+        db_path(client), "SELECT id FROM workbench_decisions WHERE queue = 'people_on_files'"
+    )
+    assert len(rows) == 1
+    return [row["id"] for row in rows]
+
+
 def test_assigning_a_person_moves_no_file(client: TestClient, library: Library) -> None:
     """The one that matters most.
 
@@ -85,8 +94,9 @@ def test_assigning_a_person_moves_no_file(client: TestClient, library: Library) 
         "reason_many": None,
         "vault_locked": False,
         "only": {"id": library.shared, "name": "shared.mp4"},
-        "decision_ids": [],
+        "decision_ids": _receipts(client),
         "faces": 0,
+        "person": None,
         "job_id": None,
     }
 
@@ -113,8 +123,9 @@ def test_assigning_the_same_person_twice_changes_nothing_the_second_time(
         "reason_many": None,
         "vault_locked": False,
         "only": {"id": library.shared, "name": "shared.mp4"},
-        "decision_ids": [],
+        "decision_ids": _receipts(client),
         "faces": 0,
+        "person": None,
         "job_id": None,
     }
     assert assign(client, [library.shared], [person]).json() == {
@@ -126,6 +137,7 @@ def test_assigning_the_same_person_twice_changes_nothing_the_second_time(
         "only": None,
         "decision_ids": [],
         "faces": 0,
+        "person": None,
         "job_id": None,
     }
 
@@ -147,6 +159,7 @@ def test_a_person_can_be_taken_off_again(client: TestClient, library: Library) -
         "only": {"id": library.shared, "name": "shared.mp4"},
         "faces": 0,
         "job_id": None,
+        "person": None,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []
 
@@ -204,8 +217,9 @@ def test_one_unknown_asset_is_skipped_and_the_rest_are_assigned(
         # to unlock for it would be an offer that changes nothing.
         "vault_locked": False,
         "only": {"id": library.shared, "name": "shared.mp4"},
-        "decision_ids": [],
+        "decision_ids": _receipts(client),
         "faces": 0,
+        "person": None,
         "job_id": None,
     }
     assert [row["name"] for row in client.get(f"/api/assets/{library.shared}/people").json()] == [
@@ -242,6 +256,7 @@ def test_a_selection_where_NOTHING_can_be_reached_writes_nothing_and_says_so(
         "only": None,
         "decision_ids": [],
         "faces": 0,
+        "person": None,
         "job_id": None,
     }
     assert client.get(f"/api/assets/{library.shared}/people").json() == []

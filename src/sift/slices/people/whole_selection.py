@@ -13,10 +13,12 @@ from typing import Any, Final
 
 from sift.kernel.access import Repository
 from sift.kernel.access.job_lines import Kept
+from sift.kernel.access.made_person import press_putting_on
 from sift.kernel.jobs import JobFailedPermanently
 from sift.kernel.ledger import Actor
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.selections import Action, Actions, Press, Words, words_of_one_thing
+from sift.kernel.vocabulary import PEOPLE_ON_FILES_QUEUE
 from sift.slices.people.off_files import OffFiles
 from sift.slices.people.service import PeopleService
 
@@ -62,14 +64,21 @@ def register_actions(
             raise JobFailedPermanently(PERSON_GONE)
         landed: list[str] = []
         if press.asked["add"]:
+            put_on = await press_putting_on(
+                service.database,
+                PEOPLE_ON_FILES_QUEUE,
+                press.viewer.id,
+                begun=press.carried.get("put_on", ()),
+            )
             await service.assign(
                 press.files,
                 list(named),
                 actor=Actor.user(press.viewer.id),
                 names=named,
                 landed=landed,
-                acts=press.carried.setdefault("acts", {}),
+                press=put_on,
             )
+            press.carried["put_on"] = list(put_on.receipts.values())
             return list(dict.fromkeys(landed))
         unnamed = (await access.actionable_of(press.viewer, press.files)).hidden
         receipts = press.carried.setdefault("receipts", {})

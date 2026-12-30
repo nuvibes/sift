@@ -70,7 +70,7 @@ def _press(client: TestClient, path: str, selected: str, **body: object) -> dict
 def _acts(client: TestClient, thing: str) -> list[tuple[object, object]]:
     rows = read(
         db_path(client),
-        "SELECT verb, touched FROM workbench_decisions WHERE object_id = ?"
+        "SELECT verb, touched FROM workbench_decisions WHERE queue = 'ledger' AND object_id = ?"
         " AND verb IN ('linked', 'unlinked', 'filed') ORDER BY id",
         (thing,),
     )
@@ -103,6 +103,20 @@ def test_a_person_is_put_on_everything_by_one_task_and_one_line(
     # The word index is told once the pages are done, so a search for the name finds both.
     found = client.get("/api/assets", params={"q": "Lovelace"}).json()["items"]
     assert {one["id"] for one in found} == {library.shared, library.private}
+
+
+def test_the_undo_of_a_person_put_on_everything_takes_every_page_back(
+    client: TestClient, library: Library
+) -> None:
+    sign_in(client)
+    ada = make_person(client, ADA)
+    _press(client, "/api/assets/people", select_everything(client), person_ids=[ada])
+
+    # A file a page, and one line for them.
+    line = client.get("/api/ledger").json()["items"][0]
+    assert "".join(one["text"] for one in line["pieces"]) == "You named Ada Lovelace in 2 files"
+    assert _undo(client, line["id"])
+    assert read(db_path(client), "SELECT 1 FROM asset_people") == []
 
 
 def test_a_person_taken_off_everything_goes_back_on_every_file_by_one_undo(

@@ -295,6 +295,33 @@ DECISIONS: dict[str, Decision] = {
             *_CATALOG,
         ),
     ),
+    "slices.people.on_files:OnFiles": Decision(
+        accept=(
+            "slices.people.service_people:PersonRecordMixin.person_for_a_press",
+            "slices.people.service_files:FilesMixin.assign",
+        ),
+        reverse=("slices.people.on_files:OnFiles.reverse",),
+        # A person the press made goes with its Undo, by the one rule.
+        within=(
+            *_PEOPLE,
+            *_CATALOG,
+            "kernel.access.made_person",
+            "kernel.access.catalog.people",
+        ),
+    ),
+    "slices.tags_ratings.on_files:TagsOnFiles": Decision(
+        accept=(
+            "slices.tags_ratings.service:TagService.tag_for_a_press",
+            "slices.tags_ratings.service:TagService.assign",
+        ),
+        reverse=("slices.tags_ratings.on_files:TagsOnFiles.reverse",),
+        within=(
+            "slices.tags_ratings.service",
+            *_CATALOG,
+            "kernel.access.made_person",
+            "kernel.access.catalog.holding",
+        ),
+    ),
     "slices.people.queue:UsernameQueue": Decision(
         accept=("slices.people.service_usernames:UsernamesMixin.attach_username",),
         reverse=("slices.people.queue:UsernameQueue.reverse",),

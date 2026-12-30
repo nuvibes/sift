@@ -22,6 +22,7 @@ from sift.slices.people.enrich import PersonWriter, SiteWriter
 from sift.slices.people.merge_task import register as register_handlers
 from sift.slices.people.merge_task import resume as resume_merges
 from sift.slices.people.off_files import OFF_FILES, OffFiles
+from sift.slices.people.on_files import OnFiles
 from sift.slices.people.queue import UsernameQueue
 from sift.slices.people.router import router
 from sift.slices.people.service import (
@@ -41,6 +42,7 @@ __all__ = [
     "Alias",
     "DuplicateAlias",
     "OffFiles",
+    "OnFiles",
     "PeopleService",
     "Person",
     "PersonWriter",

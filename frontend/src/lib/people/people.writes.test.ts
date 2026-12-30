@@ -137,6 +137,23 @@ describe('putting files on people and Sites', () => {
 		expect(done).toMatchObject({ decision_ids: ['d1', 'd2'], faces: 3 });
 	});
 
+	it('sends a typed name once, then who it is and the line the rest joins', async () => {
+		const ada = { id: 'p9', name: 'Ada Lovelace', made: true };
+		mocked.post
+			.mockResolvedValueOnce({ ...WROTE, decision_ids: ['d1'], faces: 0, person: ada })
+			.mockResolvedValueOnce({ ...WROTE, decision_ids: ['d1'], faces: 0, person: null });
+		mocked.get.mockResolvedValue(page([]));
+		const files = Array.from({ length: 501 }, (_, at) => `f${at}`);
+
+		const done = await new People().assign(files, [], true, 'ada lovelace');
+
+		expect(mocked.post.mock.calls.map(([, sent]) => sent?.body)).toEqual([
+			{ asset_ids: files.slice(0, 500), person_ids: [], add: true, new_name: 'ada lovelace' },
+			{ asset_ids: ['f500'], person_ids: ['p9'], add: true, decision_ids: ['d1'] }
+		]);
+		expect(done).toMatchObject({ decision_ids: ['d1'], person: ada });
+	});
+
 	it('files under a Site without reading the people again', async () => {
 		mocked.post.mockResolvedValue(WROTE);
 		const store = new People();

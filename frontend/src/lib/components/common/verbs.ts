@@ -26,8 +26,35 @@ export interface PickChoice extends Choice {
 	within?: string;
 	/** Why this row cannot be chosen here, said beside its name; a press ticks nothing. */
 	refused?: string;
+	/** A name typed for this pick and looked up by it: the press fills in the id. */
+	typed?: true;
 	/** A person under twenty confirmed faces: their page's band and the words (`thinChoice`). */
 	strength?: { band: string; said: string };
+}
+
+/** A typed name as a choice, for a press that finds or creates who it names as it puts it on. */
+export function typedChoice(name: string): PickChoice {
+	return { id: `typed:${name}`, name, typed: true };
+}
+
+/** What a press over these sends: the ids known, and the one typed name still to be looked up. */
+export function askedOf(chosen: readonly PickChoice[]): { ids: string[]; typed?: PickChoice } {
+	const typed = chosen.find((one) => one.typed);
+	return {
+		ids: chosen.filter((one) => !one.typed).map((one) => one.id),
+		...(typed ? { typed } : {})
+	};
+}
+
+/** The typed choice is this one from now on. */
+export function settleTyped(
+	typed: PickChoice | undefined,
+	who: { id: string; name: string } | null | undefined
+): void {
+	if (!typed || !who) return;
+	typed.id = who.id;
+	typed.name = who.name;
+	delete typed.typed;
 }
 
 /** One page of choices, filtered by the server, and how many more it holds back. */

@@ -34,7 +34,8 @@ export type Link = components['schemas']['sift__slices__people__models__LinkView
 /** What putting people on files or taking them off answered: the receipts Undo reads, and how many
  * faces lost the name with it. */
 export type PeopleAssigned = FilesAdded &
-	Pick<components['schemas']['PeopleAssigned'], 'decision_ids' | 'faces'>;
+	Pick<components['schemas']['PeopleAssigned'], 'decision_ids' | 'faces'> &
+	Partial<Pick<components['schemas']['PeopleAssigned'], 'person'>>;
 
 type AliasMatch = components['schemas']['AliasMatchView'];
 
@@ -301,23 +302,38 @@ export class People {
 		if (this.items.length < held) this.total = Math.max(0, this.total - 1);
 	}
 
-	/** Attach or detach, for one asset or a whole selection. Moves no file. */
-	async assign(assetIds: string[], personIds: string[], add = true): Promise<PeopleAssigned> {
+	/** Attach or detach, for one asset or a whole selection. Moves no file. `newName` puts whoever
+	 * has that name on too, or somebody new. */
+	async assign(
+		assetIds: string[],
+		personIds: string[],
+		add = true,
+		newName?: string
+	): Promise<PeopleAssigned> {
 		const receipts: string[] = [];
 		let faces = 0;
+		let person: PeopleAssigned['person'] | undefined;
 		// The whole answer. See `Collections.#edit` for why the count alone is not enough.
 		const done = await overChunks(assetIds, async (chunk) => {
 			const answer = await api.post<PeopleAssigned>('/assets/people', {
-				body: { asset_ids: chunk, person_ids: personIds, add }
+				body: {
+					asset_ids: chunk,
+					person_ids: person ? [...personIds, person.id] : personIds,
+					add,
+					...(newName && !person ? { new_name: newName } : {}),
+					// The files put on by every request are one line in History, under one Undo.
+					...(add && receipts.length > 0 ? { decision_ids: [...receipts] } : {})
+				}
 			});
-			receipts.push(...answer.decision_ids);
+			receipts.push(...answer.decision_ids.filter((one) => !receipts.includes(one)));
 			faces += answer.faces;
+			person ??= answer.person;
 			return answer;
 		});
 		// A line in each file's history, which the server may tell nobody about (see `recorded`).
 		recorded.changed();
 		await this.load();
-		return { ...done, decision_ids: receipts, faces };
+		return { ...done, decision_ids: receipts, faces, ...(person ? { person } : {}) };
 	}
 
 	/** Say that these files came from these sites, or that they did not. */

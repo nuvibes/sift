@@ -49,6 +49,7 @@ from sift.kernel.workbench import (
     payload_held,
 )
 from sift.slices.people.service_files import _in_paced_pages
+from sift.slices.people.service_statements import _REFUSED_ON
 
 log = get_logger(__name__)
 
@@ -69,10 +70,6 @@ _STANDING = (
 )
 #: An Undo pressed after the person was deleted: nothing went wrong, and nothing can go back.
 GONE_SAID = "The person was deleted after this change, so Sift has nobody to put back."
-_REFUSED = (
-    "SELECT asset_id, refused_at FROM asset_person_refusals WHERE person_id = ?"
-    " AND asset_id IN (SELECT value FROM json_each(?))"
-)
 _PUT_BACK = (
     "INSERT OR IGNORE INTO asset_people (asset_id, person_id, source, decided_at, box_id)"
     " VALUES (?, ?, ?, ?, ?) RETURNING asset_id"
@@ -264,7 +261,7 @@ class OffFiles:
         asked = (press.person_id, json.dumps(list(files)))
         before = {
             str(row["asset_id"]): int(row["refused_at"])
-            for row in await connection.execute_fetchall(_REFUSED, asked)
+            for row in await connection.execute_fetchall(_REFUSED_ON, asked)
         }
         for asset_id in files:
             await refuse_person_on(
@@ -366,7 +363,7 @@ class OffFiles:
                 standing = {
                     str(row["asset_id"]): row["refused_at"]
                     for row in await connection.execute_fetchall(
-                        _REFUSED, (person_id, json.dumps(page))
+                        _REFUSED_ON, (person_id, json.dumps(page))
                     )
                 }
                 here = await files_still_here_on(connection, page)

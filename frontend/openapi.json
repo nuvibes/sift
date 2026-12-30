@@ -20900,7 +20900,7 @@
         "type": "object"
       },
       "PeopleAssigned": {
-        "description": "The reply of `PeopleAssignment`, with what an Undo of a removal needs.",
+        "description": "The reply of `PeopleAssignment`, with what its Undo needs.",
         "properties": {
           "changed": {
             "default": 0,
@@ -20934,6 +20934,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FileNamed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "person": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonPut"
               },
               {
                 "type": "null"
@@ -20982,7 +20992,8 @@
           "only",
           "job_id",
           "decision_ids",
-          "faces"
+          "faces",
+          "person"
         ],
         "title": "PeopleAssigned",
         "type": "object"
@@ -21004,12 +21015,33 @@
             "title": "Asset Ids",
             "type": "array"
           },
-          "person_ids": {
+          "decision_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 500,
-            "minItems": 1,
+            "title": "Decision Ids",
+            "type": "array"
+          },
+          "new_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Name"
+          },
+          "person_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
             "title": "Person Ids",
             "type": "array"
           },
@@ -21024,9 +21056,6 @@
             ]
           }
         },
-        "required": [
-          "person_ids"
-        ],
         "title": "PeopleAssignment",
         "type": "object"
       },
@@ -21100,6 +21129,30 @@
           "notes"
         ],
         "title": "PersonNotes",
+        "type": "object"
+      },
+      "PersonPut": {
+        "description": "Who a typed name turned out to be.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "made": {
+            "title": "Made",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "made"
+        ],
+        "title": "PersonPut",
         "type": "object"
       },
       "PersonRow": {
@@ -34656,6 +34709,27 @@
             "title": "Asset Ids",
             "type": "array"
           },
+          "decision_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Decision Ids",
+            "type": "array"
+          },
+          "new_name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Name"
+          },
           "selection": {
             "anyOf": [
               {
@@ -34667,18 +34741,15 @@
             ]
           },
           "tag_ids": {
+            "default": [],
             "items": {
               "type": "string"
             },
             "maxItems": 50,
-            "minItems": 1,
             "title": "Tag Ids",
             "type": "array"
           }
         },
-        "required": [
-          "tag_ids"
-        ],
         "title": "TagAssignment",
         "type": "object"
       },
@@ -34786,6 +34857,30 @@
           "name"
         ],
         "title": "TagOnPhotoSet",
+        "type": "object"
+      },
+      "TagPut": {
+        "description": "Which tag a typed name turned out to be.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "made": {
+            "title": "Made",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "made"
+        ],
+        "title": "TagPut",
         "type": "object"
       },
       "TagStateView": {
@@ -35093,6 +35188,99 @@
           "name"
         ],
         "title": "TagWrite",
+        "type": "object"
+      },
+      "TagsAssigned": {
+        "description": "The reply of `TagAssignment`, with what the Undo of tags put on needs.",
+        "properties": {
+          "changed": {
+            "default": 0,
+            "title": "Changed",
+            "type": "integer"
+          },
+          "decision_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Decision Ids",
+            "type": "array"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "only": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FileNamed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "reason_many": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Many"
+          },
+          "skipped": {
+            "default": 0,
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TagPut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vault_locked": {
+            "default": false,
+            "title": "Vault Locked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changed",
+          "skipped",
+          "reason",
+          "reason_many",
+          "vault_locked",
+          "only",
+          "job_id",
+          "decision_ids",
+          "tag"
+        ],
+        "title": "TagsAssigned",
         "type": "object"
       },
       "TakeFields": {
@@ -39486,7 +39674,7 @@
     },
     "/api/assets/people": {
       "post": {
-        "description": "Attach or detach people, for one asset or a selection of them.\n\n**No file is moved.** Taking somebody off clears their name from the faces that carry it there.\nA whole selection is handed to a task; who came off goes back on from its line in History.",
+        "description": "Attach or detach people, for one asset or a selection of them.\n\n**No file is moved.** Taking somebody off clears their name from the faces that carry it there.\nA whole selection is handed to a task; either way its line in History has an Undo. `new_name`\nputs whoever has that name on the files, or somebody new where a file is in reach.",
         "operationId": "assign_people_api_assets_people_post",
         "requestBody": {
           "content": {
@@ -39801,7 +39989,7 @@
     },
     "/api/assets/tags": {
       "post": {
-        "description": "Attach or detach tags on files, moving none; an unresolved file is skipped and counted. A\nwhole selection is handed to a task.",
+        "description": "Attach or detach tags on files, moving none; an unresolved file is skipped and counted. A\nwhole selection is handed to a task. `new_name` puts on the tag that has it, or a new one where\na file is in reach.",
         "operationId": "assign_tags_api_assets_tags_post",
         "requestBody": {
           "content": {
@@ -39818,7 +40006,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FilesAddedStarted"
+                  "$ref": "#/components/schemas/TagsAssigned"
                 }
               }
             },

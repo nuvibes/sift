@@ -17,6 +17,7 @@ from sift.kernel.access import (
     Viewer,
     alias_sources,
 )
+from sift.kernel.access.catalog.people import people_named
 from sift.kernel.access.entity_facets import tag_seen_binds
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling, whoever_sees
@@ -121,6 +122,33 @@ class PersonRecordMixin(PeopleBase):
             return person
         await self.set_person_vault(viewer, person.id, vault=True)
         return replace(person, vault=True)
+
+    async def person_for_a_press(
+        self, viewer: Viewer, name: str, *, make: bool
+    ) -> tuple[Person | None, bool]:
+        """Whoever this viewer is shown under a typed name, else somebody new where `make`, and
+        whether they are. A name comes before another name, and one two people share names neither.
+        Somebody new has no line of their own: the press is their line."""
+        shown = [
+            person
+            for person_id in await people_named(self._db, name, viewer)
+            if await self._access.visible_person(viewer, person_id) is not None
+            and (person := await self.get_person(viewer, person_id)) is not None
+        ]
+        called = [one for one in shown if one.name.casefold() == name.casefold()]
+        if called:
+            return min(called, key=lambda one: (one.created_at, one.id)), False
+        if len(shown) == 1:
+            return shown[0], False
+        if not make:
+            return None, False
+        async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
+            rows = list(
+                await connection.execute_fetchall(
+                    _INSERT_PERSON, (new_id(), name, sort_key(name), None, self._now(), viewer.id)
+                )
+            )
+        return _unscoped_person(rows[0]), True
 
     async def update_person(
         self,

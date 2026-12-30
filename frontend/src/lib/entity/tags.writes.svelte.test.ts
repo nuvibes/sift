@@ -68,6 +68,22 @@ describe('a tag', () => {
 		expect(store.items.map((one) => one.name)).toEqual(['b', 'pier']);
 	});
 
+	it('sends a typed name once, then its tag and the line the rest joins', async () => {
+		const pier = { id: 't9', name: 'pier', made: true };
+		vi.mocked(api.post)
+			.mockResolvedValueOnce({ ...WROTE, decision_ids: ['d1'], tag: pier } as never)
+			.mockResolvedValueOnce({ ...WROTE, decision_ids: ['d1'], tag: null } as never);
+		const files = Array.from({ length: 501 }, (_, at) => `f${at}`);
+
+		const done = await new Tags().assign(files, [], true, 'pier');
+
+		expect(vi.mocked(api.post).mock.calls.map(([, sent]) => sent?.body)).toEqual([
+			{ asset_ids: files.slice(0, 500), tag_ids: [], add: true, new_name: 'pier' },
+			{ asset_ids: ['f500'], tag_ids: ['t9'], add: true, decision_ids: ['d1'] }
+		]);
+		expect(done).toMatchObject({ decision_ids: ['d1'], tag: pier });
+	});
+
 	it('goes on files without moving them, tells History, and reads its counts again', async () => {
 		const history = vi.spyOn(recorded, 'changed');
 		const store = new Tags();

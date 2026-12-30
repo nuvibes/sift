@@ -34,7 +34,13 @@ from sift.kernel.access.sentences import (
 )
 from sift.kernel.db import Database, Row, in_clause
 from sift.kernel.sql_splice import splice
-from sift.kernel.vocabulary import FACE_SAID_NO, FACE_SAID_YES, RECEIPT_FACES, RECEIPT_KEPT
+from sift.kernel.vocabulary import (
+    FACE_SAID_NO,
+    FACE_SAID_YES,
+    ON_FILES_QUEUES,
+    RECEIPT_FACES,
+    RECEIPT_KEPT,
+)
 
 if TYPE_CHECKING:  # pragma: no cover (the registry type, for the annotation only)
     from sift.kernel.workbench import Workbench
@@ -342,6 +348,8 @@ def _decision_events(
     """A bulk judgement that named this page's thing, plus the moment it was taken back; `own` is
     the file, on a file's page, and `beside` is `faces_beside`."""
     if own is not None:
+        # The file's own thread says each of these by the act written under the receipt.
+        rows = [row for row in rows if row["queue"] not in ON_FILES_QUEUES]
         file = link_of_piece(own)
         files = {str(row["id"]): file for row in rows}
     events: list[Event] = []

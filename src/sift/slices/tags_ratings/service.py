@@ -24,6 +24,7 @@ from sift.kernel.access import (
     by_user,
     visibility_hiding,
 )
+from sift.kernel.access.made_person import PutOn, record_put_on
 from sift.kernel.access.repository.walls import shown
 from sift.kernel.access.stamps import restricted_for
 from sift.kernel.access.tag_tree import TAGS_ABOVE
@@ -268,6 +269,11 @@ class TagService:
         self._access = access
         self._clock = clock
 
+    @property
+    def database(self) -> Database:
+        """What it writes to, for the task that carries a press over a whole selection."""
+        return self._db
+
     def _now(self) -> int:
         return int(self._clock())
 
@@ -317,6 +323,18 @@ class TagService:
         if not rows:
             raise DuplicateTag(name)
         return _unscoped_tag(rows[0])
+
+    async def tag_for_a_press(
+        self, viewer: Viewer, name: str, *, make: bool
+    ) -> tuple[Tag | None, bool]:
+        """The tag of a typed name, else a new one where `make`, and whether it is. Raises
+        `DuplicateTag` where the name is one this viewer is not shown."""
+        found = await self._db.fetch_one(_TAG_ID_NAMED, (name,))
+        if found is not None and (tag := await self.get(viewer, str(found["id"]))) is not None:
+            return tag, False
+        if not make:
+            return None, False
+        return await self.create(name, made=by_user(viewer.id)), True
 
     async def update(self, viewer: Viewer, tag_id: str, name: str) -> Tag | None:
         """Rename. None when there is no such tag, `DuplicateTag` when it is taken."""
@@ -739,13 +757,15 @@ class TagService:
         actor: Actor,
         landed: list[str] | None = None,
         acts: dict[str, str] | None = None,
+        press: PutOn | None = None,
     ) -> int:
         """Attach or detach tags and touch no file on disk; `source` None means a person did it. A
         paced page of files per write: a dropped link can bring thousands. `landed` is given each
         file that changed, once per tag. `acts`, a press's one act per tag, is kept by a caller
-        whose press is several calls."""
+        whose press is several calls. A `press` is a user's own tags put on, written as receipts
+        `TagsOnFiles` can take back."""
         # One stamp for the whole press: it happened at one moment.
-        decided_at = self._now()
+        decided_at = self._now() if press is None else press.at
         named = await self._names_of(tag_ids)
         # One act per tag for the whole press, each page adding the files it wrote.
         acts = {} if acts is None else acts
@@ -769,6 +789,7 @@ class TagService:
                     named=named,
                     actor=actor,
                     acts=acts,
+                    press=press,
                 )
                 # A tag may be kept from a guest, so a press of either kind may take the files
                 # from one; what Sift or an import tags is told at a screen's own pace, but for
@@ -801,9 +822,10 @@ async def _assign_page(
     named: Mapping[str, str],
     actor: Actor,
     acts: dict[str, str],
+    press: PutOn | None = None,
 ) -> tuple[list[str], Audience, Audience]:
     """One page of `assign`: the rows, the files that moved added to each tag's one act for the
-    press (`acts`, by tag), the stamps; the file of each row that moved, who to tell, and of
+    press (`acts`, by tag) or to the receipt of a `press`, the stamps; the file of each row that moved, who to tell, and of
     them the guests a tag put on is kept from."""
     statement = _ASSIGN if add else _UNASSIGN
     moved: set[str] = set()
@@ -819,13 +841,16 @@ async def _assign_page(
     # One act per tag naming every file that moved, so a removal is not erased with its row.
     for tag_id in tag_ids:
         files = [asset_id for asset_id, moved_tag in pairs if moved_tag == tag_id]
-        if files:
+        tag = Object(kind="tag", id=tag_id, name=named.get(tag_id))
+        if files and press is not None:
+            await record_put_on(connection, press, actor=actor, thing=tag, files=files)
+        elif files:
             acts[tag_id] = await record_press(
                 connection,
                 actor=actor,
                 verb="linked" if add else "unlinked",
                 files=files,
-                object=Object(kind="tag", id=tag_id, name=named.get(tag_id)),
+                object=tag,
                 into=acts.get(tag_id),
             )
     # A tag carries shares and hides, so a change rings visibility for tags that moved.

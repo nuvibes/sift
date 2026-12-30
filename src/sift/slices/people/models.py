@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
@@ -385,18 +385,47 @@ class PeopleAssignment(FilesAsked):
     """Which people to put on files, or to take off them."""
 
     asset_ids: list[str] = Field(default=[], max_length=MAX_ASSIGN)
-    person_ids: list[str] = Field(min_length=1, max_length=MAX_ASSIGN)
+    person_ids: list[str] = Field(default=[], max_length=MAX_ASSIGN)
     add: bool = True
+    #: A typed name to put on the files too: whoever has it, or somebody new.
+    new_name: str | None = Field(default=None, max_length=MAX_NAME)
+    #: What the requests before this one answered, where a press of many files is sent in several:
+    #: these files join the same lines in History, under the same Undo.
+    decision_ids: list[str] = Field(default=[], max_length=MAX_ASSIGN)
+
+    @field_validator("new_name")
+    @classmethod
+    def _tidy(cls, value: str | None) -> str | None:
+        return None if value is None else _named("a person's name")(value)
+
+    @model_validator(mode="after")
+    def _somebody(self) -> Self:
+        if not self.person_ids and self.new_name is None:
+            raise ValueError("name somebody")
+        if self.new_name is not None and (not self.add or self.selection is not None):
+            raise ValueError("a new name is put on files named one by one")
+        return self
+
+
+class PersonPut(Wire):
+    """Who a typed name turned out to be."""
+
+    id: str
+    name: str
+    #: Whether the press created them.
+    made: bool
 
 
 class PeopleAssigned(FilesAddedStarted):
-    """The reply of `PeopleAssignment`, with what an Undo of a removal needs."""
+    """The reply of `PeopleAssignment`, with what its Undo needs."""
 
-    #: One a person taken off, none where nothing came off or where people were put on. A task's
-    #: are the lines it leaves in History, each with its own Undo.
+    #: One a person put on or taken off, none where no file changed. A task's are the lines it
+    #: leaves in History, each with its own Undo.
     decision_ids: list[str] = Field(default_factory=list)
     #: The faces whose name was cleared with it.
     faces: int = 0
+    #: Who `new_name` is; None where nobody was asked for or no file was in reach.
+    person: PersonPut | None = None
 
 
 class SiteAssignment(FilesAsked):

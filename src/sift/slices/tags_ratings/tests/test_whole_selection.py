@@ -76,10 +76,17 @@ def test_a_tag_over_everything_is_one_task_and_one_line_in_history(
     assert {row["asset_id"] for row in tagged} == {library.shared, library.private}
     lines = read(
         db_path(client),
-        "SELECT touched FROM workbench_decisions WHERE verb = 'linked' AND object_id = ?",
+        "SELECT touched FROM workbench_decisions"
+        " WHERE verb = 'linked' AND queue = 'ledger' AND object_id = ?",
         (tag,),
     )
     assert lines == [{"touched": 2}]
+    # Its line takes the whole press back.
+    line = client.get("/api/ledger").json()["items"][0]
+    assert "".join(one["text"] for one in line["pieces"]) == "You added the tag dunes to 2 files"
+    undone = client.post(f"/api/workbench/decisions/{line['id']}/undo", json={}).json()
+    assert (undone["undone"], undone["said"]) == (True, None)
+    assert read(db_path(client), "SELECT 1 FROM asset_tags") == []
 
 
 def test_several_tags_come_off_less_what_was_unticked(client: TestClient, library: Library) -> None:

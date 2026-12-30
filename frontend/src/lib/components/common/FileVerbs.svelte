@@ -69,6 +69,7 @@
 		landedOf,
 		lettingGo,
 		lettingGoOn,
+		typedChoice,
 		type OnAlready,
 		type PickChoice,
 		type PickLanded,
@@ -86,7 +87,6 @@
 	import { siteRow } from '$lib/entity/site-row';
 	import { saveActionIcon, saveActionLabel } from '$lib/capture/copy-out';
 	import { showFile } from '$lib/grid/show-file';
-	import type { Choice } from '$lib/components/common';
 	import MoveDialog from '$lib/components/MoveDialog.svelte';
 	import PersonOffFiles from '$lib/components/PersonOffFiles.svelte';
 	import BatchRename from '$lib/organize/BatchRename.svelte';
@@ -417,7 +417,7 @@
 		run: (how: PutOnHow) => Promise<BulkWriteDone | null>
 	): Promise<PickLanded> {
 		membershipsMoved();
-		const done = await run({ keepSelection: true });
+		const done = await run({ keepSelection: true, undone: membershipsMoved });
 		membershipsMoved();
 		return landedOf(done, ids.length);
 	}
@@ -441,10 +441,7 @@
 				pick: (ids, choice) => wentOn(ids, (how) => actions.tag(ids, [choice], how)),
 				unpick: (ids, choice) =>
 					takeOff(ids, choice, 'tag', () => tagStore.assign(ids, [choice.id], false)),
-				create: async (name: string) => {
-					const made = await tagStore.create(name);
-					return { id: made.id, name: made.name };
-				}
+				create: (name: string) => Promise.resolve(typedChoice(name))
 			},
 			assign: {
 				kind: 'person',
@@ -466,7 +463,7 @@
 							saidOff(choice, done, membershipsMoved);
 						}
 					),
-				create: makePerson
+				create: (name: string) => Promise.resolve(typedChoice(name))
 			},
 			site: {
 				kind: 'site',
@@ -517,9 +514,9 @@
 		() => around.selection.clear()
 	);
 
-	/** Create a person from the typed name, without a toast: the write reports once. */
-	async function makePerson(name: string): Promise<Choice> {
-		const made = await peopleStore.create(name);
+	/** A tag created before it is put on everything: a task is handed the tag, never a name. */
+	async function tagFirst(name: string): Promise<PickChoice> {
+		const made = await tagStore.create(name);
 		return { id: made.id, name: made.name };
 	}
 
@@ -753,7 +750,11 @@
 	function wholeHandlers(whole: Everything): Partial<FileVerbHandlers> {
 		if (!overAll) return {};
 		return {
-			...overAll.handlers(whole, places, !onlyFavorites),
+			...overAll.handlers(
+				whole,
+				{ ...places, tag: { ...places.tag, create: tagFirst } },
+				!onlyFavorites
+			),
 			...(pinnable ? { pin: (_ids, pinned) => void overAll.pin(whole, pinned) } : {}),
 			hide: () => void overAll.hide(whole, !allInHidden(whole)),
 			unhide: () => void overAll.hide(whole, false),

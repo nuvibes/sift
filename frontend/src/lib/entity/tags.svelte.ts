@@ -15,6 +15,11 @@ import { pageByCategory, type ListedTag } from './tags-by-category';
 /** A tag, taken from the server's own definition rather than described again here. */
 export type Tag = components['schemas']['TagView'];
 
+/** What tagging files answered: the receipts Undo reads, and which tag a typed name is. */
+type TagsAnswer = FilesAdded &
+	Partial<Pick<components['schemas']['TagsAssigned'], 'decision_ids' | 'tag'>>;
+export type TagsAssigned = FilesWritten & TagsAnswer;
+
 /* How many Tags one page of the wall holds. */
 export const TAGS_PER_PAGE = 60;
 
@@ -278,19 +283,41 @@ export class Tags {
 		this.items = this.items.map((tag) => (tag.id === id ? { ...tag, ...state } : tag));
 	}
 
-	/** Attach or detach, for one asset or a whole selection. Moves no file. */
-	async assign(files: Files, tagIds: string[], add = true): Promise<FilesWritten> {
+	/** Attach or detach, for one asset or a whole selection. Moves no file. `newName` puts the tag
+	 * of that name on too, or a new one. */
+	async assign(
+		files: Files,
+		tagIds: string[],
+		add = true,
+		newName?: string
+	): Promise<TagsAssigned> {
+		const receipts: string[] = [];
+		let tag: TagsAssigned['tag'];
 		// The whole answer. See `Collections.#edit` for why the count alone is not enough.
-		const done = await overFiles(files, (asked) =>
-			api.post<FilesAdded>('/assets/tags', {
-				body: { ...asked, tag_ids: tagIds, add }
-			})
-		);
+		const done = await overFiles(files, async (asked) => {
+			const answer = await api.post<TagsAnswer>('/assets/tags', {
+				body: {
+					...asked,
+					tag_ids: tag ? [...tagIds, tag.id] : tagIds,
+					add,
+					...(newName && !tag ? { new_name: newName } : {}),
+					// The files tagged by every request are one line in History, under one Undo.
+					...(receipts.length > 0 ? { decision_ids: [...receipts] } : {})
+				}
+			});
+			receipts.push(...(answer.decision_ids ?? []).filter((one) => !receipts.includes(one)));
+			tag ??= answer.tag;
+			return answer;
+		});
 		// A line in each file's history, which the server may tell nobody about (see `recorded`).
 		recorded.changed();
 		// The counts follow; the press answers on the write.
 		void this.load();
-		return done;
+		return {
+			...done,
+			...(receipts.length > 0 ? { decision_ids: receipts } : {}),
+			...(tag ? { tag } : {})
+		};
 	}
 
 	/** One tag, from the server, by id. See `People.one` for why a detail page reads this rather

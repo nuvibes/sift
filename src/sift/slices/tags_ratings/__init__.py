@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from sift.kernel.settings_registry import ReadBy, register_setting
 from sift.slices.tags_ratings.enrich import TagWriter
+from sift.slices.tags_ratings.on_files import TagsOnFiles
 from sift.slices.tags_ratings.router import router
 from sift.slices.tags_ratings.service import SERVICE, DuplicateTag, Tag, TagLoop, TagService
 from sift.slices.tags_ratings.whole_selection import register_actions
@@ -37,6 +38,7 @@ __all__ = [
     "TagLoop",
     "TagService",
     "TagWriter",
+    "TagsOnFiles",
     "register_actions",
     "router",
 ]

@@ -12,6 +12,7 @@ import { api, ApiError } from '$lib/api/client';
 import { filesGone, libraryChanges } from '$lib/library/changes.svelte';
 import { collections } from '$lib/library/collections.svelte';
 import { Selection } from '$lib/components/common';
+import { typedChoice } from '$lib/components/common/verbs';
 import { people } from '$lib/people/people.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
 import { songs } from '$lib/entity/songs.svelte';
@@ -51,7 +52,15 @@ vi.mock('$lib/shell/toasts.svelte', () => ({
  * per file? How a store then turns one call into one request (and splits a selection of four
  * thousand into chunks of five hundred) is `bulk.test.ts`'s question and is answered there.
  */
-const done = { changed: 0, skipped: 0, reason: null, reason_many: null, vault_locked: false };
+const done = {
+	changed: 0,
+	skipped: 0,
+	reason: null,
+	reason_many: null,
+	vault_locked: false,
+	decision_ids: [] as string[],
+	faces: 0
+};
 vi.mock('$lib/entity/tags.svelte', () => ({ tags: { assign: vi.fn() } }));
 vi.mock('$lib/people/people.svelte', () => ({ people: { assign: vi.fn(), filedUnder: vi.fn() } }));
 vi.mock('$lib/library/collections.svelte', () => ({ collections: { add: vi.fn() } }));
@@ -216,6 +225,27 @@ describe('what a verb says when it lands', () => {
 			label: 'Ada'
 		});
 	});
+
+	it.each(['assign', 'tag'] as const)(
+		'offers one Undo for %s, which follows the press and names who a typed name is',
+		async (verb) => {
+			const who = { id: 'x1', name: 'Ada', made: true };
+			const wrote = { ...done, changed: 1, faces: 0, decision_ids: ['d1'], person: who, tag: who };
+			store.people.assign.mockResolvedValue(wrote);
+			store.tags.assign.mockResolvedValue(wrote);
+			mocked.post.mockResolvedValue({ undone: true, said: 'Ada is removed too' });
+			const undone = vi.fn();
+			const { actions } = around([file('a')]);
+
+			await actions[verb](['a'], [typedChoice('ada')], { undone });
+
+			expect(lastToast().label).toBe('Ada');
+			said.mock.calls.at(-1)?.[1]?.action?.run();
+			await vi.waitFor(() => expect(undone).toHaveBeenCalledOnce());
+			expect(mocked.post).toHaveBeenCalledWith('/workbench/decisions/d1/undo', {});
+			expect(said.mock.calls.at(-1)?.[0]).toBe('Ada is removed too');
+		}
+	);
 
 	it('says a file was tagged, not that it went on a tag', async () => {
 		const { actions } = around([file('a')]);

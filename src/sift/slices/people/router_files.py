@@ -21,6 +21,7 @@ from sift.kernel.access import (
     SiteSuggestion,
     Viewer,
 )
+from sift.kernel.access.made_person import PutOn, let_go_of_made, press_putting_on
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor
 from sift.kernel.reach import (
@@ -29,25 +30,34 @@ from sift.kernel.reach import (
     naming_the_one,
     require_reachable,
 )
-from sift.kernel.seams import ReindexSeam
+from sift.kernel.seams import RecognitionSeam, ReindexSeam
 from sift.kernel.selections import Actions, actions_of
 from sift.kernel.serving import face_version
 from sift.kernel.site_icons import icon_token as site_icon_token
+from sift.kernel.vocabulary import PEOPLE_ON_FILES_QUEUE
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.people.models import (
     FiledUnder,
     PeopleAssigned,
     PeopleAssignment,
+    PersonPut,
     PersonView,
     SiteAssignment,
 )
 from sift.slices.people.off_files import OFF_FILES, OffFiles
-from sift.slices.people.router_base import _missing, _person_card, _require_person, _service
+from sift.slices.people.router_base import (
+    _missing,
+    _person_card,
+    _recognition,
+    _require_person,
+    _service,
+)
 from sift.slices.people.service import (
     Attribution,
     Filing,
     PeopleService,
 )
+from sift.slices.people.service_base import Person
 from sift.slices.people.whole_selection import PEOPLE, SITES
 
 router = APIRouter(tags=["people"])
@@ -146,13 +156,15 @@ async def assign_people(
     reindexer: Annotated[ReindexSeam, Depends(wiring.reindexer)],
     database: Annotated[Database, Depends(wiring.database)],
     off_files: Annotated[OffFiles, Depends(_off_files)],
+    recognition: Annotated[RecognitionSeam, Depends(_recognition)],
     actions: Annotated[Actions, Depends(actions_of)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> PeopleAssigned:
     """Attach or detach people, for one asset or a selection of them.
 
     **No file is moved.** Taking somebody off clears their name from the faces that carry it there.
-    A whole selection is handed to a task; who came off goes back on from its line in History.
+    A whole selection is handed to a task; either way its line in History has an Undo. `new_name`
+    puts whoever has that name on the files, or somebody new where a file is in reach.
     """
     for person_id in body.person_ids:
         await _require_person(service, viewer, person_id)
@@ -170,18 +182,36 @@ async def assign_people(
     }
     if not body.add:
         return await _taken_off(off_files, database, viewer, actionable, named)
+    who, made = None, False
+    if body.new_name is not None:
+        # Nobody is created for files out of reach.
+        who, made = await service.person_for_a_press(
+            viewer, body.new_name, make=bool(actionable.allowed)
+        )
+        if who is not None:
+            named[who.id] = who.name
+    press = await press_putting_on(
+        database,
+        PEOPLE_ON_FILES_QUEUE,
+        viewer.id,
+        made=[who.id] if who is not None and made else [],
+        begun=body.decision_ids,
+    )
     landed: list[str] = []
     changed = (
         await service.assign(
             list(actionable.allowed),
-            body.person_ids,
+            list(named),
             actor=Actor.user(viewer.id),
             names=named,
             landed=landed,
+            press=press,
         )
         if actionable.allowed
         else 0
     )
+    if who is not None and made and not await _made_stands(recognition, database, who, press):
+        who = None
     # Known by id, so these are rewritten now rather than queued, as one call, because this
     # list runs to five hundred and each single-asset refresh is its own write transaction. Only
     # what changed: refreshing what the write skipped is a transaction bought for nothing.
@@ -189,7 +219,24 @@ async def assign_people(
         await reindexer.touched_many(actionable.allowed)
     done = BulkWriteDone.after(actionable, changed)
     said = await naming_the_one(database, done, landed)
-    return PeopleAssigned(**said.model_dump())
+    return PeopleAssigned(
+        **said.model_dump(),
+        decision_ids=list(press.receipts.values()),
+        person=None if who is None else PersonPut(id=who.id, name=who.name, made=made),
+    )
+
+
+async def _made_stands(
+    recognition: RecognitionSeam, database: Database, who: Person, press: PutOn
+) -> bool:
+    """Whether the person a press created was put on a file; let go of where none took them."""
+    if who.id in press.receipts:
+        # A pack may hold faces under the name, as when a person is added on their own page.
+        await recognition.claim_for(who.id, who.name)
+        return True
+    # The files went as the press ran.
+    await let_go_of_made(database, who.id, who.name)
+    return False
 
 
 async def _taken_off(

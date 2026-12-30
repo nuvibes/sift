@@ -98,6 +98,10 @@ MOVE_QUEUE = "file-move"
 #: The `queue` of a person taken off files, which History folds the refusal rows of that act into.
 #: Its payload's `at` is the moment on those rows; the receipt's own can be seconds later.
 OFF_FILES_QUEUE = "people_off_files"
+#: The `queue` of a person, and of a tag, put on files by hand.
+PEOPLE_ON_FILES_QUEUE = "people_on_files"
+TAGS_ON_FILES_QUEUE = "tags_on_files"
+ON_FILES_QUEUES = frozenset({PEOPLE_ON_FILES_QUEUE, TAGS_ON_FILES_QUEUE})
 #: The `queue` of a No on a filing that disagrees with a face: the same act, the same fold.
 DISAGREEMENTS_QUEUE = "disagreements"
 

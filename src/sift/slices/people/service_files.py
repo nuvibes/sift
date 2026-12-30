@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 
@@ -14,6 +15,8 @@ from sift.kernel.access import (
     clear_refusal_on,
     file_assets_under_site_on,
 )
+from sift.kernel.access.catalog import keep_for_undo_on
+from sift.kernel.access.made_person import PutOn, record_put_on
 from sift.kernel.access.stamps import restricted_for
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce, announce_taken, telling
@@ -43,6 +46,7 @@ from sift.slices.people.service_statements import (
     _AUTOMATIC_ON_ASSET,
     _FILINGS_OF_ASSET,
     _PEOPLE_OF_ASSET,
+    _REFUSED_ON,
     _UNFILE_ASSET_FROM_SITE,
     _UNFILE_ASSET_FROM_USERNAME,
     _USERNAME_NAME,
@@ -77,11 +81,13 @@ async def _assign_page(
     actor: Actor,
     names: Mapping[str, str] | None,
     acts: dict[str, str],
+    press: PutOn | None,
     now: int,
 ) -> tuple[list[str], Audience]:
     """One page of `assign`: the rows, the refusals cleared, the stamps, the files that moved added
-    to each person's one act for the press (`acts`, by person); each moved row's file and who to
-    tell."""
+    to each person's one act for the press (`acts`, by person) or to the receipt of a `press`; each
+    moved row's file and who to tell."""
+    refused = {} if press is None else await _refused_here(connection, asset_ids, person_ids)
     moved: set[str] = set()
     #: The pairs that really changed, which is what the record is written from. A drag that
     #: attaches somebody who is already on the file writes no row and is not an act.
@@ -101,15 +107,40 @@ async def _assign_page(
         told |= await bump_stamps_for_object(connection, ObjectType.PERSON, person_id)
     # ONE act per person naming every file that actually MOVED, in the transaction that moved it.
     for person_id in sorted(moved):
-        acts[person_id] = await record_press(
-            connection,
-            actor=actor,
-            verb="linked",
-            files=sorted(asset_id for asset_id, one in pairs if one == person_id),
-            object=Object(kind="person", id=person_id, name=(names or {}).get(person_id)),
-            into=acts.get(person_id),
+        files = sorted(asset_id for asset_id, one in pairs if one == person_id)
+        person = Object(kind="person", id=person_id, name=(names or {}).get(person_id))
+        if press is None:
+            acts[person_id] = await record_press(
+                connection,
+                actor=actor,
+                verb="linked",
+                files=files,
+                object=person,
+                into=acts.get(person_id),
+            )
+            continue
+        receipt, held = await record_put_on(
+            connection, press, actor=actor, thing=person, files=files
         )
+        kept = [
+            {"asset": one, "refused_at": refused[one, person_id]}
+            for one in files
+            if (one, person_id) in refused
+        ]
+        await keep_for_undo_on(connection, receipt, kept, after=held)
     return [asset_id for asset_id, _person in pairs], _and_the_actor(told, actor)
+
+
+async def _refused_here(
+    connection: Connection, asset_ids: Sequence[str], person_ids: Sequence[str]
+) -> dict[tuple[str, str], int]:
+    """When each of these people was refused on each of these files, for the Undo of the press."""
+    asked = json.dumps(list(asset_ids))
+    return {
+        (str(row["asset_id"]), person_id): int(row["refused_at"])
+        for person_id in person_ids
+        for row in await connection.execute_fetchall(_REFUSED_ON, (person_id, asked))
+    }
 
 
 class FilesMixin(PeopleBase):
@@ -140,10 +171,12 @@ class FilesMixin(PeopleBase):
         names: Mapping[str, str] | None = None,
         landed: list[str] | None = None,
         acts: dict[str, str] | None = None,
+        press: PutOn | None = None,
     ) -> int:
         """Put people on files, and touch no file on disk; a paced page of files per write.
         `landed` is given each file that changed, once per person. `acts`, the one act a person, is
-        kept by a caller whose press is several calls. `OffFiles` takes them off."""
+        kept by a caller whose press is several calls. A `press` is a user's own, written as
+        receipts `OnFiles` can take back. `OffFiles` takes them off."""
         written = 0
         one_act = {} if acts is None else acts
 
@@ -158,7 +191,8 @@ class FilesMixin(PeopleBase):
                     actor=actor,
                     names=names,
                     acts=one_act,
-                    now=self._now(),
+                    press=press,
+                    now=self._now() if press is None else press.at,
                 )
                 announce(told, About.LIBRARY)
                 if changed:

@@ -3,12 +3,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from sift.kernel.content.user_state import MAX_RATING, MIN_RATING
 from sift.kernel.cover_frame import CoverFrame
+from sift.kernel.reach import FilesAddedStarted
 from sift.kernel.selections import FilesAsked
 from sift.kernel.text import clean_name
 from sift.kernel.wire import ReaderRecord, Wire
@@ -102,8 +103,45 @@ class TagAssignment(FilesAsked):
     """Which assets, which tags, and whether they are going on or coming off."""
 
     asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
-    tag_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_TAGS)
+    tag_ids: list[str] = Field(default=[], max_length=MAX_BULK_TAGS)
     add: bool = True
+    #: A typed name to put on the files too: the tag that has it, or a new one.
+    new_name: str | None = Field(default=None, max_length=MAX_TAG_NAME)
+    #: What the requests before this one answered, where a press of many files is sent in several:
+    #: these files join the same lines in History, under the same Undo.
+    decision_ids: list[str] = Field(default=[], max_length=MAX_BULK_TAGS)
+
+    @field_validator("new_name")
+    @classmethod
+    def _tidy(cls, value: str | None) -> str | None:
+        return None if value is None else clean_name(value, what="a tag's name")
+
+    @model_validator(mode="after")
+    def _some_tag(self) -> Self:
+        if not self.tag_ids and self.new_name is None:
+            raise ValueError("name a tag")
+        if self.new_name is not None and (not self.add or self.selection is not None):
+            raise ValueError("a new name is put on files named one by one")
+        return self
+
+
+class TagPut(Wire):
+    """Which tag a typed name turned out to be."""
+
+    id: str
+    name: str
+    #: Whether the press created it.
+    made: bool
+
+
+class TagsAssigned(FilesAddedStarted):
+    """The reply of `TagAssignment`, with what the Undo of tags put on needs."""
+
+    #: One a tag put on, none where no file changed or tags were taken off. A task's are the lines
+    #: it leaves in History, each with its own Undo.
+    decision_ids: list[str] = Field(default_factory=list)
+    #: Which tag `new_name` is; None where none was asked for or no file was in reach.
+    tag: TagPut | None = None
 
 
 class RatingWrite(Wire):

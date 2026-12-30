@@ -109,6 +109,10 @@ ON CONFLICT(person_id, user_id) DO UPDATE SET
 # the same clip onto the same face twice and the second is a no-op, which is what doing it means.
 # `decided_at` goes on the row, not only on the press: a merge moves the row to a person the press
 # never named, and the row is then all that says when.
+_REFUSED_ON = (
+    "SELECT asset_id, refused_at FROM asset_person_refusals WHERE person_id = ?"
+    " AND asset_id IN (SELECT value FROM json_each(?))"
+)
 _ASSIGN_PERSON = (
     "INSERT OR IGNORE INTO asset_people (asset_id, person_id, decided_at) VALUES (?, ?, ?)"
 )
