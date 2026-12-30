@@ -26,7 +26,7 @@ pytestmark = pytest.mark.integration
 
 def _newer(client: TestClient, library: Library, at: int) -> None:
     """One file more, newest of all, so every other file's place moves one down."""
-    asset_id, name = new_id(), f"newer-{at}.mp4"
+    asset_id, name = new_id(), f"clip{at:02}.mp4"
     place = (new_id(), asset_id, library.root, library.folder, f"clips/{name}", name, 0, 0)
     added = (asset_id, f"digest-{name}", name, 1_800_000_000 + at)
     write(db_path(client), [(_INSERT_ASSET, added), (_INSERT_LOCATION, place)])
