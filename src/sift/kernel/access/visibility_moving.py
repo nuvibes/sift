@@ -3,10 +3,13 @@
 folder given another parent, a person given another nationality) writes which files moved and the
 fact as it was, and returns; their counts move behind it a page at a time.
 
-While a file waits, whatever reads its members as the counts hold them reads them through the fact
-as it was first, so a write to the file meanwhile counts the move once. One move waits at a time:
-a move put back leaves waiting the files the first one had counted; any other move, and a Site,
-Username or folder going, first reads what the waiting one left. Where a grant or a hide names a
+The moves are numbered in the order they were made, and a waiting file keeps the number of the first
+one it waits on (`since`): its counts hold it by the facts of just before that move, so whatever
+reads its members as the counts hold them undoes that move and every later one. While any file
+waits every move is written down, one of few files too, which counts them in its own write. So
+moves of any kind wait together, one inside another or apart. The only move that waits, put back,
+leaves waiting the files it had counted. A move the numbers cannot undo, the one past `MOST_MOVES`,
+and a Site or folder going, first read every waiting file. Where a grant or a hide names a
 Site or folder the files enter or leave, its Users' rows of the files are taken in the write, the
 files owed to their counts (`visibility_owing`) and filed again for them (`visibility_deferred`):
 less until the last page, never more.
@@ -21,90 +24,215 @@ from typing import TYPE_CHECKING
 
 from sift.kernel.access import viewer_leftover, visibility_owing
 from sift.kernel.access import visibility_tables as vt
-from sift.kernel.access.sites import FILES_SITES_REACH
+from sift.kernel.access.sites import FILES_SITES_REACH, SITE_REACH
 from sift.kernel.access.visibility_deferred import GLOBAL
+from sift.kernel.migrations import column_exists
 
 if TYPE_CHECKING:
     from sift.kernel.access.visibility_kinds import Counted
     from sift.kernel.db import Connection
 
-#: The fact the waiting move changed: the Username's Site, the Site's parent, the folder's or
-#: the person's nationality.
+#: Every move made while a file waited, and the fact each changed: the Username's Site, the Site's or
+#: the folder's parent, the person's nationality. A file waiting since a number past `after` and up
+#: to `seq` reads the fact as `was`: `after` is the move before of the same thing. `waits` 0 is a
+#: move of few files, counted in its write.
 CREATE_MOVE = """
 CREATE TABLE IF NOT EXISTS visibility_move (
-  kind      TEXT NOT NULL PRIMARY KEY,
+  kind      TEXT NOT NULL,
   object_id TEXT NOT NULL,
-  was       TEXT
+  seq       INTEGER NOT NULL,
+  after     INTEGER NOT NULL,
+  was       TEXT,
+  waits     INTEGER NOT NULL,
+  PRIMARY KEY (kind, object_id, seq)
 ) WITHOUT ROWID
 """
 
-#: The files whose counts still hold the move's fact as it was.
+#: The files whose counts hold the facts as they were before the move numbered `since`.
 CREATE_FILES = """
 CREATE TABLE IF NOT EXISTS visibility_move_files (
-  asset_id TEXT NOT NULL PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE
+  asset_id TEXT NOT NULL PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
+  since    INTEGER NOT NULL
 ) WITHOUT ROWID
 """
+CREATE_FILES_INDEX = (
+    "CREATE INDEX IF NOT EXISTS ix_visibility_move_files_since"
+    " ON visibility_move_files(since, asset_id)"
+)
 
-#: Of a folder moved: every ancestry row its subtree had.
+#: Of each folder moved: every ancestry row its subtree had, read as `visibility_move` is.
 CREATE_ANCESTRY = """
 CREATE TABLE IF NOT EXISTS visibility_move_ancestry (
   folder_id   TEXT NOT NULL,
+  seq         INTEGER NOT NULL,
   ancestor_id TEXT NOT NULL,
-  depth       INTEGER NOT NULL,
-  PRIMARY KEY (folder_id, ancestor_id)
+  after       INTEGER NOT NULL,
+  PRIMARY KEY (folder_id, seq, ancestor_id)
 ) WITHOUT ROWID
 """
 
-#: Scratch: the waiting files one read takes, and the ancestry of their folders as it was.
+#: Scratch: the waiting files one read takes.
 CREATE_LIST = (
     "CREATE TABLE IF NOT EXISTS visibility_was_list (asset_id TEXT NOT NULL PRIMARY KEY)"
     " WITHOUT ROWID"
 )
-CREATE_WAS_ANCESTRY = """
-CREATE TABLE IF NOT EXISTS visibility_was_ancestry (
-  folder_id   TEXT NOT NULL,
-  ancestor_id TEXT NOT NULL,
-  depth       INTEGER NOT NULL,
-  PRIMARY KEY (folder_id, ancestor_id)
-) WITHOUT ROWID
-"""
 
-TABLES = (CREATE_MOVE, CREATE_FILES, CREATE_ANCESTRY, CREATE_LIST, CREATE_WAS_ANCESTRY)
+TABLES = (CREATE_MOVE, CREATE_FILES, CREATE_FILES_INDEX, CREATE_ANCESTRY, CREATE_LIST)
 CLEARED = (
     "DELETE FROM visibility_move",
     "DELETE FROM visibility_move_files",
     "DELETE FROM visibility_move_ancestry",
     "DELETE FROM visibility_was_list",
-    "DELETE FROM visibility_was_ancestry",
 )
+
+#: The one move an earlier build let wait, as the first of the numbered ones: the rows kept aside,
+#: its tables dropped, and the rows given back to the new ones.
+_KEPT_ASIDE = (
+    "CREATE TEMP TABLE was_move AS SELECT kind, object_id, was FROM visibility_move",
+    "CREATE TEMP TABLE was_files AS SELECT asset_id FROM visibility_move_files",
+    "CREATE TEMP TABLE was_ancestry AS SELECT folder_id, ancestor_id FROM visibility_move_ancestry",
+    "DROP TABLE visibility_move",
+    "DROP TABLE visibility_move_files",
+    "DROP TABLE visibility_move_ancestry",
+    "DROP TABLE IF EXISTS visibility_was_ancestry",
+)
+_NUMBERED = (
+    "INSERT INTO visibility_move (kind, object_id, seq, after, was, waits)"
+    " SELECT kind, object_id, 1, 0, was, 1 FROM was_move",
+    "INSERT INTO visibility_move_files (asset_id, since) SELECT asset_id, 1 FROM was_files",
+    "INSERT INTO visibility_move_ancestry (folder_id, seq, ancestor_id, after)"
+    " SELECT folder_id, 1, ancestor_id, 0 FROM was_ancestry",
+    "DROP TABLE was_move",
+    "DROP TABLE was_files",
+    "DROP TABLE was_ancestry",
+)
+
+
+async def create(connection: Connection) -> None:
+    """The tables, a move waiting in an earlier build's kept waiting."""
+    for table in (CREATE_MOVE, CREATE_FILES, CREATE_ANCESTRY):
+        await connection.execute(table)
+    before = not await column_exists(connection, "visibility_move", "seq")
+    if before:
+        for statement in _KEPT_ASIDE:
+            await connection.execute(statement)
+    for table in TABLES:
+        await connection.execute(table)
+    if before:
+        for statement in _NUMBERED:
+            await connection.execute(statement)
+
 
 USERNAME, SITE, FOLDER, PERSON = "username", "site", "folder", "person"
 
 #: The step that reads the listed files as the counts hold them.
 WAS = "was"
 
-# Each table a move changes, read as it was: the one row the move wrote takes its old value back.
-# One SELECT: a statement may read it many times over (`visibility_due`).
-_THEN = (
-    "(SELECT th.id, CASE WHEN mo.kind IS NULL THEN th.<<COLUMN>> ELSE mo.was END AS <<COLUMN>>"
-    " FROM <<TABLE>> th LEFT JOIN visibility_move mo ON mo.kind = '<<KIND>>'"
-    " AND mo.object_id = th.id)"
+#: The moves kept at once, those of few files among them: past it a move first reads every waiting
+#: file, so what a read of the counts walks up through stays bounded.
+MOST_MOVES = 16
+
+_MOVED_TABLE = re.compile(r"\b(?:usernames|sites|people|folder_ancestry)\b")
+
+# A source names its file by its first column and each fact by one join of one shape.
+_FILE = re.compile(r"^\(SELECT (\w+)\.asset_id\b")
+_WAITS = " CROSS JOIN visibility_move_files mw ON mw.asset_id = <<FILE>>.asset_id"
+_FACT = re.compile(r"JOIN (usernames|people) (\w+) ON \2\.id = \w+\.(?:username|person)_id")
+_KIND_OF = {"usernames": (USERNAME, "site_id"), "people": (PERSON, "country")}
+_UNDER = re.compile(r"JOIN folder_ancestry (\w+) ON \1\.folder_id = (\w+\.folder_id)")
+_REACHED = re.compile(r"JOIN \(" + re.escape(SITE_REACH) + r"\) (\w+) ON (?=\1\.site_id = )")
+
+# The value a fact had for a file waiting since `<<SINCE>>`; a fact not moved since is as it is.
+MOVE_THEN = (
+    " LEFT JOIN visibility_move <<AS>>_was ON <<AS>>_was.kind = '<<KIND>>'"
+    " AND <<AS>>_was.object_id = <<AS>>.id AND <<AS>>_was.after < <<SINCE>>"
+    " AND <<AS>>_was.seq >= <<SINCE>>"
 )
-_AS_IT_WAS = {
-    "usernames": vt._filled(_THEN, KIND=USERNAME, COLUMN="site_id", TABLE="usernames"),
-    "sites": vt._filled(_THEN, KIND=SITE, COLUMN="parent_id", TABLE="sites"),
-    "people": vt._filled(_THEN, KIND=PERSON, COLUMN="country", TABLE="people"),
-    "folder_ancestry": "visibility_was_ancestry",
-}
-_MOVED_TABLE = re.compile(r"\b(" + "|".join(_AS_IT_WAS) + r")\b")
+_VALUE_THEN = "CASE WHEN <<AS>>_was.kind IS NULL THEN <<AS>>.<<COLUMN>> ELSE <<AS>>_was.was END"
+# Last of a source's joins of a fact: one on the right of an outer join is not read through its file.
+_THERE = " JOIN visibility_move_files <<AS>>_in ON <<AS>>_in.asset_id = mw.asset_id AND <<VALUE>> IS NOT NULL"
+
+# The folders above one: its rows as they were where its subtree moved since, or else as they are.
+ANCESTRY_THEN = (
+    "JOIN json_each('[0,1]') <<AS>>_side LEFT JOIN folder_ancestry <<AS>>_now"
+    " ON <<AS>>_side.value = 0 AND <<AS>>_now.folder_id = <<FOLDER>> AND NOT EXISTS (SELECT 1"
+    " FROM visibility_move_ancestry k WHERE k.folder_id = <<FOLDER>> AND k.seq >= <<SINCE>>)"
+    " LEFT JOIN visibility_move_ancestry <<AS>>_was ON <<AS>>_side.value = 1"
+    " AND <<AS>>_was.folder_id = <<FOLDER>> AND <<AS>>_was.seq >= <<SINCE>>"
+    " AND <<AS>>_was.after < <<SINCE>>"
+)
+ANCESTOR_THEN = "COALESCE(<<AS>>_now.ancestor_id, <<AS>>_was.ancestor_id)"
+
+# Every Site and the Sites above it, as they were before each of the moves in `<<MOVES>>`.
+_REACH_THEN = (
+    "WITH RECURSIVE then_up(at, site_id, ancestor_id) AS (SELECT e.at, s.id, s.id"
+    " FROM (<<MOVES>>) e CROSS JOIN sites s"
+    " UNION SELECT r.at, r.site_id, CASE WHEN ms.kind IS NULL THEN p.parent_id ELSE ms.was END"
+    " FROM then_up r JOIN sites p ON p.id = r.ancestor_id LEFT JOIN visibility_move ms"
+    " ON ms.kind = 'site' AND ms.object_id = p.id AND ms.after < r.at AND ms.seq >= r.at"
+    " WHERE CASE WHEN ms.kind IS NULL THEN p.parent_id ELSE ms.was END IS NOT NULL)"
+    " SELECT at, site_id, ancestor_id FROM then_up"
+)
+#: The moves a file waits since: any there is, or those of the files one read takes.
+SINCE_ANY = "SELECT seq AS at FROM visibility_move WHERE waits = 1"
+_SINCE_LISTED = (
+    "SELECT DISTINCT f.since AS at FROM visibility_was_list w"
+    " CROSS JOIN visibility_move_files f ON f.asset_id = w.asset_id"
+)
 
 
-def as_it_was(kinds: Sequence[Counted]) -> list[Counted]:
-    """The kinds, each source reading the tables a move changes as they were before it."""
+def _then(source: str, moves: str) -> str:
+    """A source over the waiting files alone, each read by the facts of when it began to wait."""
+    file = _FILE.match(source)
+    if file is None:  # pragma: no cover (a source written another way)
+        raise RuntimeError("a source a move changes names its file first")
+    since, values, read = "mw.since", {}, 0
+    first = re.compile(r"(FROM \w+ " + file.group(1) + r"\b)")
+    made = first.sub(r"\1" + vt._filled(_WAITS, FILE=file.group(1)), source, count=1)
+
+    def fact(found: re.Match[str]) -> str:
+        kind, column = _KIND_OF[found.group(1)]
+        name = found.group(2)
+        value = vt._filled(_VALUE_THEN, AS=name, COLUMN=column)
+        values[f"{name}.{column}"] = value
+        return (
+            found.group(0)
+            + vt._filled(MOVE_THEN, AS=name, KIND=kind, SINCE=since)
+            + vt._filled(_THERE, AS=name, VALUE=value)
+        )
+
+    def under(found: re.Match[str]) -> str:
+        name = found.group(1)
+        value = values[f"{name}.ancestor_id"] = vt._filled(ANCESTOR_THEN, AS=name)
+        return vt._filled(ANCESTRY_THEN, AS=name, FOLDER=found.group(2), SINCE=since) + vt._filled(
+            _THERE, AS=name, VALUE=value
+        )
+
+    def reached(found: re.Match[str]) -> str:
+        name = found.group(1)
+        return f"JOIN ({vt._filled(_REACH_THEN, MOVES=moves)}) {name} ON {name}.at = {since} AND "
+
+    for shape, written, holds in ((_FACT, fact, 1), (_UNDER, under, 1), (_REACHED, reached, 2)):
+        made, times = shape.subn(written, made)
+        read += times * holds
+    if read != len(_MOVED_TABLE.findall(source)):  # pragma: no cover (the same)
+        raise RuntimeError(f"a table a move changes is read as it is in {source!r}")
+    # The values last: each is written with the column it stands for.
+    for column, value in values.items():
+        made = re.sub(r"(?<!THEN )\b" + re.escape(column) + r"\b", value, made)
+    return made
+
+
+def as_it_was(kinds: Sequence[Counted], moves: str = SINCE_ANY) -> list[Counted]:
+    """The kinds, each source over the files that wait, by the facts their counts hold."""
     return [
-        replace(one, source=_MOVED_TABLE.sub(lambda found: _AS_IT_WAS[found.group(1)], one.source))
-        for one in kinds
+        replace(one, source=_then(one.source, moves)) if moved_by([one]) else one for one in kinds
     ]
+
+
+def as_listed(kinds: Sequence[Counted]) -> list[Counted]:
+    """The same, for the files one read takes."""
+    return as_it_was(kinds, _SINCE_LISTED)
 
 
 def moved_by(kinds: Sequence[Counted]) -> bool:
@@ -124,9 +252,10 @@ LIST_TOUCHED = (
     " WHERE EXISTS (SELECT 1 FROM visibility_move_files) AND o.owed = 0"
 )
 _LIST_ALL = "INSERT INTO visibility_was_list (asset_id) SELECT asset_id FROM visibility_move_files"
+# The longest waiting first, so the moves are let go in their order.
 _LIST_PAGE = (
     "INSERT INTO visibility_was_list (asset_id) SELECT asset_id FROM visibility_move_files"
-    " ORDER BY asset_id LIMIT ?"
+    " ORDER BY since, asset_id LIMIT ?"
 )
 RUN_WAS = (
     "INSERT INTO visibility_step_was (user_id) SELECT NULL"
@@ -136,10 +265,12 @@ LISTED = "SELECT asset_id FROM visibility_was_list"
 _ANY_LISTED = "SELECT asset_id FROM visibility_was_list LIMIT 1"
 _IN_LISTED = "asset_id IN (" + LISTED + ")"
 
-# A move with no file left waiting is over, and its subtree's old ancestry with it.
+# A move made before every file that waits began to is over, and its subtree's old ancestry with it.
+_IS_OVER = "seq < COALESCE((SELECT MIN(since) FROM visibility_move_files), seq + 1)"
 _OVER = (
-    "DELETE FROM visibility_move WHERE NOT EXISTS (SELECT 1 FROM visibility_move_files)",
-    "DELETE FROM visibility_move_ancestry WHERE NOT EXISTS (SELECT 1 FROM visibility_move)",
+    f"DELETE FROM visibility_move_ancestry WHERE {_IS_OVER} AND EXISTS"  # noqa: S608
+    f" (SELECT 1 FROM visibility_move WHERE kind = '{FOLDER}' AND {_IS_OVER})",
+    f"DELETE FROM visibility_move WHERE {_IS_OVER}",  # noqa: S608
 )
 
 #: Every waiting file read, so nothing waits: before a thing goes or a User is rebuilt.
@@ -170,32 +301,13 @@ _READ_OUT = (
     *_OVER,
 )
 
-# The ancestry of the listed files' folders as it was: a folder of the moved subtree by its rows
-# then, every other by its rows now.
-_FOLDERS_LISTED = (
-    "(SELECT DISTINCT l.folder_id FROM visibility_was_list w"
-    " CROSS JOIN asset_locations l ON l.asset_id = w.asset_id WHERE l.folder_id IS NOT NULL) p"
-)
-_FILL_ANCESTRY = (
-    "INSERT INTO visibility_was_ancestry (folder_id, ancestor_id, depth)"
-    " SELECT r.folder_id, r.ancestor_id, r.depth FROM <<FOLDERS>>"
-    " CROSS JOIN visibility_move_ancestry r ON r.folder_id = p.folder_id"
-    " UNION ALL SELECT an.folder_id, an.ancestor_id, an.depth FROM <<FOLDERS>>"
-    " CROSS JOIN folder_ancestry an ON an.folder_id = p.folder_id"
-    " WHERE NOT EXISTS (SELECT 1 FROM visibility_move_ancestry r WHERE r.folder_id = p.folder_id)"
-).replace("<<FOLDERS>>", _FOLDERS_LISTED)
-_CLEAR_ANCESTRY = "DELETE FROM visibility_was_ancestry"
-
 
 def was_body(read: Sequence[str]) -> list[str]:
     """The `was` step around `read`, the listed files' members read as the counts hold them:
     every User's pair of them recorded for this write's fold, and the files waiting no more."""
     return [
         _STALE,
-        _CLEAR_ANCESTRY,
-        _FILL_ANCESTRY,
         *read,
-        _CLEAR_ANCESTRY,
         _RECORD,
         _DUE,
         *_READ_OUT,
@@ -229,48 +341,60 @@ def call(kind: str) -> str:
     return vt._filled(_CALL, STEP=MOVED[kind], COLUMN=_COLUMN[kind], KEPT=_KEPT[kind])
 
 
+# The number of the last move written down.
+_LAST = "(SELECT MAX(seq) FROM visibility_move)"
+_FIRST = "(SELECT MIN(seq) FROM visibility_move)"
 _THIS = "SELECT 1 FROM visibility_move WHERE kind = '<<KIND>>' AND object_id = NEW.id"
-#: Whether this write's move is the one waiting: nothing of it is then staged.
-RECORDED = "EXISTS (" + _THIS + ")"
-# The waiting move is of this thing, and this write puts back the value it had.
-_PUT_BACK = "EXISTS (" + _THIS + " AND was IS <<NOW>>) AND <<QUIET>>"
+# Whether this write's move was written down, as the last always is.
+_NUMBERED_NOW = "EXISTS (" + _THIS + " AND seq = " + _LAST + ")"
+#: Whether this write's move is one that waits: nothing of it is then staged.
+RECORDED = "EXISTS (" + _THIS + " AND seq = " + _LAST + " AND waits = 1)"
+# The one move kept is of this thing, and this write puts back the value it had.
+_PUT_BACK = "(EXISTS (" + _THIS + " AND waits = 1 AND was IS <<NOW>> AND <<LAST>> = <<FIRST>>))"
+# A move that cannot be undone by its number, or one more than are kept.
+_READ_FIRST = (
+    "EXISTS (SELECT 1 FROM visibility_move) AND (NOT (<<QUIET>>) OR (NOT <<PUT_BACK>>"
+    " AND (SELECT COUNT(*) FROM visibility_move) >= <<MOST>>))"
+)
 # Enough files that their pairs are many, as `visibility_settled.OWED_FROM` counts them.
 _MANY = (
     "(SELECT COUNT(*) FROM (SELECT DISTINCT asset_id FROM (<<FILES>>) LIMIT <<N>>))"
     " * (SELECT COUNT(*) FROM users) >= <<N>>"
 )
 _MOVE = (
-    # Any other move waiting is read to its end first.
-    _LIST_ALL + " WHERE NOT (<<PUT_BACK>>)",
+    *_OVER,
+    _LIST_ALL + " WHERE <<READ_FIRST>>",
     RUN_WAS,
-    "DELETE FROM visibility_move WHERE NOT (<<PUT_BACK>>)"
-    " AND NOT EXISTS (SELECT 1 FROM visibility_move_files)",
-    "DELETE FROM visibility_move_ancestry WHERE NOT EXISTS (SELECT 1 FROM visibility_move)",
-    "INSERT INTO visibility_move (kind, object_id, was) SELECT '<<KIND>>', NEW.id, <<WAS>>"
-    " WHERE NOT EXISTS (SELECT 1 FROM visibility_move) AND <<MANY>> AND <<QUIET>>",
-    "INSERT INTO visibility_move_files (asset_id) SELECT DISTINCT asset_id FROM (<<FILES>>)"
-    " WHERE EXISTS (<<THIS>> AND was IS <<WAS>>)",
+    "INSERT INTO visibility_move (kind, object_id, seq, after, was, waits)"
+    " SELECT '<<KIND>>', NEW.id, 1 + COALESCE(<<LAST>>, 0), COALESCE((SELECT MAX(seq)"
+    " FROM visibility_move WHERE kind = '<<KIND>>' AND object_id = NEW.id), 0), <<WAS>>, m.many"
+    " FROM (SELECT <<MANY>> AS many) m WHERE NOT <<PUT_BACK>> AND (<<QUIET>>)"
+    " AND (m.many OR EXISTS (SELECT 1 FROM visibility_move))",
+    # A file that waits already reads this fact as it was too, by the number it has.
+    "INSERT INTO visibility_move_files (asset_id, since) SELECT DISTINCT asset_id, <<LAST>>"
+    " FROM (<<FILES>>) WHERE <<RECORDED>> AND NOT <<PUT_BACK>>"
+    " AND asset_id NOT IN (SELECT asset_id FROM visibility_move_files)",
     # Put back: the files still waiting hold the value again, so the others wait in their place.
     "INSERT INTO visibility_was_list (asset_id) SELECT DISTINCT asset_id FROM (<<FILES>>)"
-    " WHERE EXISTS (<<THIS>> AND was IS <<NOW>>)"
-    " AND asset_id NOT IN (SELECT asset_id FROM visibility_move_files)",
-    "DELETE FROM visibility_move_files WHERE EXISTS (<<THIS>> AND was IS <<NOW>>)",
-    "INSERT INTO visibility_move_files (asset_id) " + LISTED,
+    " WHERE <<PUT_BACK>> AND asset_id NOT IN (SELECT asset_id FROM visibility_move_files)",
+    "DELETE FROM visibility_move_files WHERE <<PUT_BACK>>",
+    "INSERT INTO visibility_move_files (asset_id, since) SELECT asset_id, <<LAST>>"
+    " FROM visibility_was_list",
     "DELETE FROM visibility_was_list",
-    "DELETE FROM visibility_move_ancestry WHERE EXISTS (<<THIS>> AND was IS <<NOW>>)",
+    "DELETE FROM visibility_move_ancestry WHERE <<PUT_BACK>>",
     "UPDATE visibility_move SET was = <<WAS>>"
-    " WHERE kind = '<<KIND>>' AND object_id = NEW.id AND was IS <<NOW>>",
+    " WHERE kind = '<<KIND>>' AND object_id = NEW.id AND <<PUT_BACK>>",
     # Whoever a grant or a hide tells of it: the files filed again for them, owed to their
     # counts, and their rows of the files taken, as a large narrowing's are. The filing names
     # them to the two statements after it, so who is told is read once.
     "INSERT INTO visibility_filing (user_id, object_type, object_id)"
-    " SELECT user_id, <<FILED>>, <<UNDER>> FROM (<<TOLD>>) WHERE EXISTS (<<THIS>>)"
+    " SELECT user_id, <<FILED>>, <<UNDER>> FROM (<<TOLD>>) WHERE <<RECORDED>>"
     " ON CONFLICT DO UPDATE SET after = ''",
     # Few files: the pages before the move took the rest.
-    *visibility_owing.lost("IN (<<FILING>>)", "<<FILES>>", "EXISTS (<<THIS>>)", taking="0"),
-    viewer_leftover.leave("IN (<<FILING>>)", "<<FILES>>", "EXISTS (<<THIS>>)"),
+    *visibility_owing.lost("IN (<<FILING>>)", "<<FILES>>", "<<RECORDED>>", taking="0"),
+    viewer_leftover.leave("IN (<<FILING>>)", "<<FILES>>", "<<RECORDED>>"),
     "DELETE FROM viewer_assets WHERE user_id IN (SELECT user_id FROM (<<FILING>>))"
-    " AND asset_id IN (SELECT asset_id FROM (<<FILES>>)) AND EXISTS (<<THIS>>)",
+    " AND asset_id IN (SELECT asset_id FROM (<<FILES>>)) AND <<RECORDED>>",
 )
 # The Users a filing of the move's files has not yet begun for.
 _FILING = (
@@ -326,13 +450,16 @@ def _move(kind: str, reads: Told) -> list[str]:
 
     files, quiet, told, filed = reads.files, reads.quiet, reads.told, reads.filed
     was, now = "NEW.was", "NEW.now"
-    put_back = vt._filled(_PUT_BACK, KIND=kind, NOW=now, QUIET=quiet)
     many = vt._filled(_MANY, FILES=files).replace("<<N>>", str(OWED_FROM))
     return [
         vt._filled(
             one,
-            PUT_BACK=put_back,
-            THIS=_THIS,
+            READ_FIRST=_READ_FIRST,
+            PUT_BACK=_PUT_BACK,
+            RECORDED=RECORDED,
+            MOST=str(MOST_MOVES),
+            LAST=_LAST,
+            FIRST=_FIRST,
             MANY=many,
             QUIET=quiet,
             TOLD=told,
@@ -349,7 +476,7 @@ def _move(kind: str, reads: Told) -> list[str]:
 
 
 def recorded(kind: str) -> str:
-    """Whether the move this trigger fires for is the one waiting."""
+    """Whether the move this trigger fires for is one that waits."""
     return vt._filled(RECORDED, KIND=kind)
 
 
@@ -399,10 +526,11 @@ _FILES_UNDER = (
     " CROSS JOIN asset_locations l ON l.folder_id = an.folder_id WHERE an.ancestor_id = NEW.id"
 )
 _SUBTREE_THEN = (
-    "INSERT INTO visibility_move_ancestry (folder_id, ancestor_id, depth)"
-    " SELECT an.folder_id, an.ancestor_id, an.depth FROM folder_ancestry s"
-    " CROSS JOIN folder_ancestry an ON an.folder_id = s.folder_id"
-    " WHERE s.ancestor_id = NEW.id AND <<RECORDED>>"
+    "INSERT INTO visibility_move_ancestry (folder_id, seq, ancestor_id, after)"
+    " SELECT an.folder_id, <<LAST>>, an.ancestor_id, COALESCE((SELECT MAX(k.seq)"
+    " FROM visibility_move_ancestry k WHERE k.folder_id = an.folder_id), 0)"
+    " FROM folder_ancestry s CROSS JOIN folder_ancestry an ON an.folder_id = s.folder_id"
+    " WHERE s.ancestor_id = NEW.id AND <<NUMBERED>>"
 )
 
 
@@ -442,7 +570,7 @@ def steps() -> list[tuple[str, list[str]]]:
     """Each move's step, written once and called by its trigger."""
     made = {kind: _move(kind, told_of(kind)) for kind in MOVED}
     # A folder's subtree keeps its ancestry as it was.
-    made[FOLDER].append(vt._filled(_SUBTREE_THEN, RECORDED=recorded(FOLDER)))
+    made[FOLDER].append(vt._filled(_SUBTREE_THEN, NUMBERED=_NUMBERED_NOW, LAST=_LAST, KIND=FOLDER))
     return [(MOVED[kind], body) for kind, body in made.items()]
 
 
@@ -464,10 +592,18 @@ async def page(connection: Connection, limit: int) -> bool:
     return True
 
 
-def another_waits(kind: str) -> str:
-    """Whether a move of this kind reads what a waiting one left before it is recorded."""
-    put_back = vt._filled(_PUT_BACK, KIND=kind, NOW="NEW.now", QUIET=told_of(kind).quiet)
-    return f"SELECT 1 WHERE EXISTS ({ANY_WAITING}) AND NOT ({put_back})"
+def reads_first(kind: str) -> str:
+    """Whether a move of this kind reads every waiting file before it is recorded."""
+    return "SELECT 1 WHERE " + vt._filled(
+        _READ_FIRST,
+        QUIET=told_of(kind).quiet,
+        PUT_BACK=_PUT_BACK,
+        MOST=str(MOST_MOVES),
+        LAST=_LAST,
+        FIRST=_FIRST,
+        KIND=kind,
+        NOW="NEW.now",
+    )
 
 
 # Whole: the answers stand, so nobody lost a file here and no count reads above its rows.

@@ -278,8 +278,8 @@ async def _next_page(database: Database, paced: Paced) -> bool:
 
 async def until_no_move_waits(database: Database) -> None:
     """The pages run here until no move waits. For a task of many writes whose next one would
-    read every waiting file in its own write: another move, or the Site or folder a move left
-    going."""
+    read every waiting file in its own write: a move past the most kept, or the Site or folder a
+    move left going."""
     paced = PACED()
     while await database.fetch_one(vm.ANY_WAITING) is not None:
         # A move with no file left is let go by its page, so this ends.

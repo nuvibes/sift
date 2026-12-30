@@ -831,14 +831,14 @@ def _was_steps(
     listed, was = visibility_moving.LISTED, visibility_moving.WAS
     read = [
         *_each_part(was),
-        _read_members(visibility_moving.as_it_was(head), 0, listed, own),
+        _read_members(visibility_moving.as_listed(head), 0, listed, own),
     ]
     return [
         (was, visibility_moving.was_body(read)),
         *(
             (
                 was + part,
-                [_read_members(visibility_moving.as_it_was(kept), 0, listed, own, file=False)],
+                [_read_members(visibility_moving.as_listed(kept), 0, listed, own, file=False)],
             )
             for part, kept in apart.items()
         ),

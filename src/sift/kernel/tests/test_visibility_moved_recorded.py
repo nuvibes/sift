@@ -79,7 +79,6 @@ async def _waiting(database: Database) -> set[str]:
 
 _LEFT = {
     "listed": "SELECT COUNT(*) FROM visibility_was_list",
-    "ancestry listed": "SELECT COUNT(*) FROM visibility_was_ancestry",
     "waiting": "SELECT COUNT(*) FROM visibility_move_files",
     "moves": "SELECT COUNT(*) FROM visibility_move",
     "ancestry kept": "SELECT COUNT(*) FROM visibility_move_ancestry",
@@ -88,11 +87,15 @@ _LEFT = {
 
 async def _nothing_left(database: Database) -> None:
     """Between two writes nothing is listed, and a file waits, and a subtree's old ancestry is
-    kept, only while the one move does. (A move put back whole waits with no file until the next
-    page lets it go, so its write stages nothing.)"""
+    kept, only while a move does, each file since a move that is kept. (A move put back whole waits
+    with no file until the next page lets it go, so its write stages nothing.)"""
     left = {name: await _number(database, sql) for name, sql in _LEFT.items()}
-    assert left["listed"] == 0 and left["ancestry listed"] == 0, left
-    assert left["moves"] == 1 or left["moves"] + left["waiting"] + left["ancestry kept"] == 0, left
+    assert left["listed"] == 0, left
+    assert left["moves"] or left["waiting"] + left["ancestry kept"] == 0, left
+    since = (
+        "SELECT 1 FROM visibility_move_files WHERE since NOT IN (SELECT seq FROM visibility_move)"
+    )
+    assert not await database.fetch_all(since)
 
 
 async def _shown(database: Database) -> _Shown:
@@ -348,7 +351,12 @@ async def test_a_loop_put_on_a_waiting_file_is_read_by_its_write_s_fold(library:
     assert await _differences(database) == []
 
 
-async def test_another_move_while_one_waits_reads_what_it_left_first(library: Library) -> None:
+async def _kinds_waiting(database: Database) -> list[str]:
+    rows = await database.fetch_all("SELECT kind FROM visibility_move ORDER BY seq")
+    return [str(row[0]) for row in rows]
+
+
+async def test_another_move_waits_beside_the_first(library: Library) -> None:
     _lib, database = library
     username, here, there, files = await _username(database)
     await database.execute(_MOVE_USERNAME, (there, username))
@@ -356,16 +364,22 @@ async def test_another_move_while_one_waits_reads_what_it_left_first(library: Li
     # The Site it left is given a parent: another move, of files that do not wait.
     above = await _site(database, "above")
     await database.execute(_MOVE_SITE, (above, there))
-    waiting = await _waiting(database)
-    assert await database.fetch_all("SELECT 1 FROM visibility_move WHERE kind = 'site'")
-    assert not await database.fetch_all("SELECT 1 FROM visibility_move WHERE kind = 'username'")
-    assert waiting == files
+    assert await _kinds_waiting(database) == ["username", "site"]
+    assert await _waiting(database) == files
+    # Read by neither write: the files counted for the first wait since the second.
+    assert await _number(database, "SELECT COUNT(*) FROM visibility_members") == 0
+    since = await database.fetch_all(
+        "SELECT since, COUNT(*) FROM visibility_move_files GROUP BY since ORDER BY since"
+    )
+    assert [tuple(row) for row in since] == [(1, _FILES - 60), (2, 60)]
     await _to_the_end(database)
     assert await _differences(database) == []
     # A third value for the Username while its move waits is another move too.
     await database.execute(_MOVE_USERNAME, (here, username))
     assert await visibility_refill.next_page(database, _small())
     await database.execute(_MOVE_USERNAME, (above, username))
+    assert await _kinds_waiting(database) == ["username", "username"]
+    await _nothing_left(database)
     await _to_the_end(database)
     assert await _differences(database) == []
 
@@ -569,7 +583,7 @@ async def test_a_folder_given_a_parent_in_another_library_folder_is_decided_in_i
     assert not await _rows_wrong(database) & _ROWS
 
 
-async def test_two_moves_in_one_statement_leave_one_waiting_and_end_exact(
+async def test_two_moves_in_one_statement_wait_together_and_end_exact(
     library: Library,
 ) -> None:
     _lib, database = library
@@ -595,14 +609,13 @@ async def test_two_moves_in_one_statement_leave_one_waiting_and_end_exact(
     await database.execute(
         "UPDATE usernames SET site_id = ? WHERE id IN (?, ?)", (there, username, other)
     )
-    # The first row's move was read to its end by the second's, which waits alone.
-    assert await _waiting(database) in (files, beside)
+    assert await _waiting(database) == files | beside
     await _nothing_left(database)
     assert await _shown(database) == shown
     await _to_the_end(database)
     assert await _differences(database) == []
     await _nothing_left(database)
-    # Both put back in one statement while the second still waits.
+    # Both put back in one statement while both still wait.
     await database.execute(
         "UPDATE usernames SET site_id = ? WHERE id IN (?, ?)", (here, username, other)
     )

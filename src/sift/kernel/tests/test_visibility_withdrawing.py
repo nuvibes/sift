@@ -33,6 +33,7 @@ from sift.kernel.access import (
     visibility,
     visibility_by_media,
     visibility_deferred,
+    visibility_moving,
     visibility_refill,
     visibility_withdrawing,
 )
@@ -570,13 +571,34 @@ def _read_first(said: Sequence[Mapping[str, object]]) -> list[object]:
     return [line["pages"] for line in said if line["event"] == "visibility.waiting_read"]
 
 
+async def test_a_move_made_while_another_waits_reads_nothing_first(moving: Moving) -> None:
+    database = moving.database
+    folder, _parent, top, files = await _folder(database)
+    await _press(moving, None)
+    with structlog.testing.capture_logs() as said:
+        async with withdrawn_first(database, FOLDER, folder, top), database.write() as made:
+            await made.execute(_MOVE_FOLDER, (top, folder))
+    assert _read_first(said) == [] and await _still_waiting(database) == len(moving.files | files)
+    assert not await database.fetch_all("SELECT 1 FROM visibility_members")
+    for guest in moving.guests:
+        assert await _agree(moving, guest) == set()
+    await _whole(moving)
+
+
 @pytest.mark.parametrize("stopped", [False, True])
-async def test_a_move_made_while_another_waits_reads_what_it_left_a_page_a_write(
+async def test_a_move_past_the_most_kept_reads_what_waits_a_page_a_write(
     moving: Moving, monkeypatch: pytest.MonkeyPatch, stopped: bool
 ) -> None:
     database = moving.database
     folder, _parent, top, files = await _folder(database)
     await _press(moving, None)
+    # As many moves kept as may be, all but the first of a thing no file reads.
+    await database.execute(
+        "WITH RECURSIVE more(seq) AS (SELECT 2 UNION ALL SELECT seq + 1 FROM more WHERE seq < ?)"
+        " INSERT INTO visibility_move (kind, object_id, seq, after, was, waits)"
+        " SELECT 'person', 'nobody', seq, 0, NULL, 0 FROM more",
+        (visibility_moving.MOST_MOVES,),
+    )
     waiting = [await _still_waiting(database)]
     assert waiting == [len(moving.files)]
 

@@ -508,7 +508,9 @@ async def test_what_a_press_waits_for_is_few_files_and_no_waiting_move(
     monkeypatch.undo()
     async with temp_db.write() as connection:
         await connection.execute(
-            "INSERT INTO visibility_move (kind, object_id) VALUES ('site', ?)", (few,)
+            "INSERT INTO visibility_move (kind, object_id, seq, after, waits)"
+            " VALUES ('site', ?, 1, 0, 1)",
+            (few,),
         )
         await connection.commit()
         assert not await deleting.small(temp_db, kind, few)

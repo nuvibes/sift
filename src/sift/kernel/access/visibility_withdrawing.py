@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What a move would hold the writer for is done before it, a page a write, and it is recorded after:
-the files it takes from Users taken, and the files an earlier move left waiting read.
+the files it takes from Users taken, and the files earlier moves left waiting read where it cannot
+wait beside them.
 
 Its own write takes whatever a User still has of the files it moves, whoever makes it
 (`visibility_moving`); for several Users of a large Site that alone holds the writer for a second.
@@ -85,7 +86,7 @@ def _reads(kind: str) -> tuple[str, str, str]:
 
 
 _READS = {kind: _reads(kind) for kind in _PARENT}
-_ANOTHER_WAITS = {kind: _bound(visibility_moving.another_waits(kind)) for kind in _PARENT}
+_READS_FIRST = {kind: _bound(visibility_moving.reads_first(kind)) for kind in _PARENT}
 
 _USERS = "SELECT value FROM json_each(:users)"
 _FILES = "SELECT value FROM json_each(:files)"
@@ -109,8 +110,8 @@ async def _moves(database: Database, kind: str, asked: dict[str, object]) -> boo
     return True
 
 
-async def _another_waits(database: Database, kind: str, asked: dict[str, object]) -> bool:
-    return await database.fetch_one(_ANOTHER_WAITS[kind], asked) is not None
+async def _reads_first(database: Database, kind: str, asked: dict[str, object]) -> bool:
+    return await database.fetch_one(_READS_FIRST[kind], asked) is not None
 
 
 async def _told(database: Database, kind: str, asked: dict[str, object]) -> list[Row]:
@@ -170,11 +171,11 @@ async def withdrawn_first(
     database: Database, kind: str, object_id: str, parent_id: str | None
 ) -> AsyncIterator[None]:
     """Around the write giving a Site or a folder another parent, once nothing can refuse it: the
-    files it takes from Users taken first, then the files another move left waiting read, and no
+    files it takes from Users taken first, then the files other moves left waiting read, and no
     page run meanwhile, which would give the taken ones back."""
     asked: dict[str, object] = {"id": object_id, "now": parent_id, "kept": 1}
     if not await _moves(database, kind, asked) or not (
-        await _told(database, kind, asked) or await _another_waits(database, kind, asked)
+        await _told(database, kind, asked) or await _reads_first(database, kind, asked)
     ):
         yield
         return
@@ -186,7 +187,7 @@ async def withdrawn_first(
         with told_whole(Audience.of(users)):
             if len(rows) >= TAKEN_IN_PLACE:
                 await _take(database, kind, asked, users, [str(row["asset_id"]) for row in rows])
-            if moves and await _another_waits(database, kind, asked):
+            if moves and await _reads_first(database, kind, asked):
                 await _read_the_waiting(database)
             yield
         if 0 < len(rows) < TAKEN_IN_PLACE:

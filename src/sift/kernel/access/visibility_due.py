@@ -160,15 +160,16 @@ _ONE = (
     " WHERE CASE t.value WHEN 0 THEN m.asset_id IS NOT NULL AND <<CHANGED>> ELSE <<BEFORE>> END"
     " GROUP BY 1, 3"
 )
-# A Site's files: `t` 2 is as they were before a waiting move. The Sites are walked up once.
+# A Site's files: `t` 2 is as they were when each began to wait. The Sites are walked up once, as
+# they are (`at` 0) and as they were before each move a file waits since.
 _SITES = (
     "SELECT user_id, 'site' AS kind, object_id, n AS permitted, c AS concealed,"
     " b AS permitted_bytes, cb AS concealed_bytes, t AS permitted_ms, ct AS concealed_ms FROM ("
-    "WITH RECURSIVE up(was, site_id, ancestor_id) AS (SELECT s.value, p.id, p.id"
-    " FROM json_each('[0,2]') s CROSS JOIN sites p"
-    " UNION SELECT up.was, up.site_id, CASE WHEN ms.kind IS NULL THEN p.parent_id ELSE ms.was END"
+    "WITH RECURSIVE up(at, site_id, ancestor_id) AS (SELECT s.at, p.id, p.id"
+    " FROM (SELECT 0 AS at UNION ALL <<SINCE_ANY>>) s CROSS JOIN sites p"
+    " UNION SELECT up.at, up.site_id, CASE WHEN ms.kind IS NULL THEN p.parent_id ELSE ms.was END"
     " FROM up JOIN sites p ON p.id = up.ancestor_id LEFT JOIN visibility_move ms"
-    " ON up.was = 2 AND ms.kind = 'site' AND ms.object_id = p.id"
+    " ON ms.kind = 'site' AND ms.object_id = p.id AND ms.after < up.at AND ms.seq >= up.at"
     " WHERE CASE WHEN ms.kind IS NULL THEN p.parent_id ELSE ms.was END IS NOT NULL)"
     " SELECT DISTINCT g.user_id AS user_id, o.asset_id AS asset_id,"
     " COALESCE(up.ancestor_id, b.object_id) AS object_id, <<N>> AS n, <<C>> AS c, <<B>> AS b,"
@@ -177,7 +178,8 @@ _SITES = (
     " LEFT JOIN asset_usernames aa ON t.value != 1 AND aa.asset_id = o.asset_id"
     " LEFT JOIN usernames ac ON ac.id = aa.username_id"
     " LEFT JOIN visibility_move mu ON t.value = 2 AND mu.kind = 'username' AND mu.object_id = ac.id"
-    " LEFT JOIN up ON up.was = t.value"
+    " AND mu.after < w.since AND mu.seq >= w.since"
+    " LEFT JOIN up ON up.at = CASE t.value WHEN 2 THEN w.since ELSE 0 END"
     " AND up.site_id = CASE WHEN mu.kind IS NULL THEN ac.site_id ELSE mu.was END"
     " LEFT JOIN visibility_members b ON t.value = 1 AND b.asset_id = o.asset_id AND b.side = 0"
     " AND b.kind = 'site' AND b.n != 0"
@@ -210,14 +212,6 @@ _OF_EACH_FILE = (
     "SELECT user_id, kind, object_id, n AS permitted, c AS concealed, b AS permitted_bytes,"
     " cb AS concealed_bytes, t AS permitted_ms, ct AS concealed_ms FROM (<<SIDES>>)"
 )
-# The ancestry of a waiting subtree is kept whole beside the one it has now.
-ANCESTRY_THEN = (
-    "(SELECT folder_id, ancestor_id, depth FROM visibility_move_ancestry UNION ALL"
-    " SELECT an.folder_id, an.ancestor_id, an.depth FROM folder_ancestry an"
-    " LEFT JOIN visibility_move_ancestry r ON r.folder_id = an.folder_id"
-    " WHERE r.folder_id IS NULL)"
-)
-
 
 _COLUMNS = (
     "user_id, kind, object_id, permitted, concealed, permitted_bytes, concealed_bytes,"
@@ -249,6 +243,7 @@ def _due_plain(one: Counted, own: frozenset[str]) -> str:
 def _due_sites(one: Counted, own: frozenset[str]) -> str:
     return vt._filled(
         _SITES,
+        SINCE_ANY=visibility_moving.SINCE_ANY,
         FILES=_SIZED_FILES,
         MARKED=_MARKED.replace("<<MARK>>", _mark(one, own)),
         WAITS=_WAITS,
@@ -274,7 +269,6 @@ def _sides(one: Counted, own: frozenset[str]) -> list[str]:
     sides = [_side(_NOW, n, c, one, SOURCE=one.source, WAITS=_WAITS if moved else "", **marks)]
     if moved:
         source = visibility_moving.as_it_was([one])[0].source
-        source = source.replace("visibility_was_ancestry", ANCESTRY_THEN)
         sides.append(_side(_BEFORE_THE_MOVE, "-1", "-o.concealed", one, SOURCE=source, **marks))
     return [side.replace("<<CHANGED>>", _CHANGED.replace("<<APART>>", apart)) for side in sides]
 

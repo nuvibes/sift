@@ -133,7 +133,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 46
+VERSION = 47
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -472,8 +472,7 @@ async def _create_triggers(connection: Connection) -> None:
         await connection.execute(table)
     await connection.execute(visibility_settled.CREATE_UNDECIDED)
     await connection.execute(visibility_settled.CREATE_READ)
-    for table in visibility_moving.TABLES:
-        await connection.execute(table)
+    await visibility_moving.create(connection)
     await visibility_settled.create_step_views(connection, _built().triggers)
     for _name, _table, ddl in _built().triggers:
         await connection.execute(ddl)
@@ -668,7 +667,18 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (42, 44, _alone(hide_without_staging)),
         (31, 45, _alone(band_sizes_in_thousands)),
         (45, 46, _alone(record_what_arrives)),
+        (46, 47, _alone(number_the_moves)),
     )
+
+
+async def number_the_moves(connection: Connection) -> None:
+    """The version 47 step, safe to run again: the moves that wait are numbered and each waiting
+    file keeps the first it waits on, so several wait together, and the triggers and the views of
+    what is owed are rewritten to it. A move waiting now goes on waiting; no answer is read or
+    moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.moves_numbered")
 
 
 async def record_what_arrives(connection: Connection) -> None:

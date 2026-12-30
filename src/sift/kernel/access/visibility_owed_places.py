@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from typing import Final
 
-from sift.kernel.access.visibility_due import ANCESTRY_THEN, OWED, THEIRS
+from sift.kernel.access import visibility_moving
+from sift.kernel.access.visibility_due import OWED, THEIRS
+from sift.kernel.access.visibility_tables import _filled
 from sift.kernel.sql_splice import splice
 
 _READ: Final = (
@@ -55,8 +57,8 @@ SELECT object_id, SUM(n) AS permitted, SUM(c) AS concealed FROM (
   SELECT DISTINCT o.asset_id, pf.name, -1, -o.concealed FROM {{OWED}}
    CROSS JOIN visibility_move_files w ON w.asset_id = o.asset_id AND g.user_id = :viewer{{READ}}
    CROSS JOIN asset_locations pl ON pl.asset_id = o.asset_id
-   CROSS JOIN {{ANCESTRY_THEN}} pn ON pn.folder_id = pl.folder_id
-   CROSS JOIN folders pf ON pf.id = pn.ancestor_id
+   {{ABOVE_THEN}}
+   CROSS JOIN folders pf ON pf.id = {{ANCESTOR_THEN}}
    {{FILLED}}
    WHERE o.concealed IS NOT NULL AND r.asset_id IS NULL
   UNION ALL
@@ -73,5 +75,8 @@ SELECT object_id, SUM(n) AS permitted, SUM(c) AS concealed FROM (
     KEPT_OF_THEIRS=_KEPT,
     READ=_READ,
     FILLED=_FILLED,
-    ANCESTRY_THEN=ANCESTRY_THEN,
+    ABOVE_THEN=_filled(
+        visibility_moving.ANCESTRY_THEN, AS="pn", FOLDER="pl.folder_id", SINCE="w.since"
+    ),
+    ANCESTOR_THEN=_filled(visibility_moving.ANCESTOR_THEN, AS="pn"),
 )

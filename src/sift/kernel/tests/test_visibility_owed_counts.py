@@ -371,10 +371,10 @@ async def test_many_files_still_owed_given_up_and_grown_in_one_write_read_exact(
 
 #: Every so many of the owed files, for each way a file can have been touched since.
 _OWED_FILES = "SELECT asset_id FROM visibility_owed WHERE owed = 1 ORDER BY asset_id"
-_MOVED = "INSERT INTO visibility_move_files (asset_id) VALUES (?)"
+_MOVED = "INSERT INTO visibility_move_files (asset_id, since) VALUES (?, 1)"
 _WAS_UNDER = (
-    "INSERT INTO visibility_move_ancestry (folder_id, ancestor_id, depth)"
-    " SELECT DISTINCT l.folder_id, (SELECT MIN(id) FROM folders), 1 FROM asset_locations l"
+    "INSERT INTO visibility_move_ancestry (folder_id, seq, ancestor_id, after)"
+    " SELECT DISTINCT l.folder_id, 1, (SELECT MIN(id) FROM folders), 0 FROM asset_locations l"
     " WHERE l.asset_id = ? ON CONFLICT DO NOTHING"
 )
 _READ_FIRST = (

@@ -236,8 +236,8 @@ async def _site_pages(
         await moved(1)
 
     async def usernames(_size: int) -> int:
-        # One move waits at a time: a second username moved while the first's files are still
-        # being settled is decided whole in its own write.
+        # Nobody waits for this move, so the files of the one before are settled first: past the
+        # most moves kept, a username's own write would read them all.
         await visibility_refill.until_no_move_waits(database)
         return await _some_usernames(database, losing=losing, keeping=keeping, size=1)
 
