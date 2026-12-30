@@ -539,10 +539,6 @@ class TasksService:
             passes=frozenset(passes),
         )
 
-    def products_of(self, task_id: str) -> tuple[str, ...]:
-        """The products this task makes; none for a task that is not products."""
-        return self._products.get(task_id, ())
-
     def _types_counted(self, task: ScheduledTask) -> tuple[str, ...]:
         """The job types whose rows are this task's work by type alone, not product carriers: those
         that follow its When, and those that make its products whatever starts them."""

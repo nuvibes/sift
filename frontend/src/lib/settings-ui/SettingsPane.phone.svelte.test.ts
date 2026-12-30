@@ -1,5 +1,7 @@
 /* The panes about the computer Sift runs on, at a phone's width: every setting and press a wide
  * window draws is drawn there too, and can be pressed. */
+import { choreOf, held, pageOf } from '$lib/jobs/testing-records';
+import { imports } from '$lib/library/imports.svelte';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -221,6 +223,8 @@ describe('Backup and restore', () => {
 			folder: 'E:\\Backups'
 		};
 		answers['/libraries'] = { can_switch: true, folder: 'C:\\Libraries', libraries: [] };
+		const waits = { ...held('quiet_hours', { opens: '23:00' }), waiting: 1 };
+		imports.hold(pageOf({}, [choreOf('backup_run', 'Backups', waits)]), imports.sent());
 		answers['/tasks'] = {
 			quiet_hours: null,
 			tasks: [
@@ -241,6 +245,8 @@ describe('Backup and restore', () => {
 					held: 0,
 					last: null,
 					next_run: null,
+					rows: [{ key: 'backup_run', parts: [] }],
+					record: null,
 					off: null
 				}
 			]
