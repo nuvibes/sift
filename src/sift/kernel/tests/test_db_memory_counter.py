@@ -73,8 +73,8 @@ def test_a_library_that_is_not_the_one_in_use_is_left_alone() -> None:
         sqlite3_shutdown=never,
         sqlite3_initialize=never,
     )
-    assert "not the one Python runs on" in db_memory_counter.switch_off(other)
-    assert "cannot be reached" in db_memory_counter.switch_off(SimpleNamespace())
+    assert "isn't the one Python runs on" in db_memory_counter.switch_off(other)
+    assert "can't be reached" in db_memory_counter.switch_off(SimpleNamespace())
 
 
 def _a_library_holding(*held: int, says: int = 0) -> SimpleNamespace:
@@ -103,7 +103,7 @@ def test_memory_kept_after_the_last_connection_stops_it() -> None:
 @pytest.mark.parametrize(("after", "says"), [(0, 21), (9, 0)])
 def test_a_setting_not_taken_is_said(after: int, says: int) -> None:
     library = _a_library_holding(0, 9, 0, after, says=says)
-    assert "did not take the setting" in db_memory_counter.switch_off(library)
+    assert "didn't take the setting" in db_memory_counter.switch_off(library)
 
 
 def test_a_library_that_cannot_be_loaded_is_said(monkeypatch: pytest.MonkeyPatch) -> None:

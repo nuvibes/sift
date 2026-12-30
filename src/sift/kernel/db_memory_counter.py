@@ -38,7 +38,7 @@ def switch_off(library: Any) -> str:
         used, config = library.sqlite3_memory_used, library.sqlite3_config
         shutdown, initialize = library.sqlite3_shutdown, library.sqlite3_initialize
     except AttributeError:
-        return "the SQLite library Python runs on cannot be reached here"
+        return "the SQLite library Python runs on can't be reached here"
     used.restype = ctypes.c_int64
     # The option's value is a variadic argument, which some processors pass differently.
     config.argtypes = [ctypes.c_int]
@@ -46,12 +46,12 @@ def switch_off(library: Any) -> str:
     if used():
         return "SQLite already holds memory, so a connection may be open"
     if not _in_use_with_one_open(used):
-        return "the SQLite library found is not the one Python runs on, or does not count"
+        return "the SQLite library found isn't the one Python runs on, or doesn't count"
     if used():
         return "SQLite kept memory after its last connection closed"
     said = (shutdown(), config(_CONFIG_MEMSTATUS, ctypes.c_int(0)), initialize())
     if any(said) or _in_use_with_one_open(used):
-        return f"SQLite did not take the setting: {said}"
+        return f"SQLite didn't take the setting: {said}"
     return ""
 
 
@@ -59,7 +59,7 @@ def _switched_off() -> str:
     try:
         return switch_off(loaded_library())
     except OSError as refused:
-        return f"the SQLite library cannot be loaded by name: {refused}"
+        return f"the SQLite library can't be loaded by name: {refused}"
 
 
 #: Why this process still counts, or "" where it does not; the start says it (`sqlite.capabilities`).

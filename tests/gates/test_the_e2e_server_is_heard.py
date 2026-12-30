@@ -3,8 +3,8 @@
 
 Sift logs to STDOUT (`kernel/log.py`), and Playwright forwards a web server's stdout only when
 `webServer.stdout` is `pipe`, dropping it silently otherwise. And at INFO every request is a line,
-so `SIFT_LOG_LEVEL=WARNING` in `e2e/serve.mjs` keeps a refusal visible and a request not. Both are
-one line nothing else reads, so both are pinned.
+so `e2e/serve.mjs` keeps the whole log in a file and prints what is no ordinary line of it: a
+refusal stays visible and a request does not. Nothing else reads either, so both are pinned.
 """
 
 from __future__ import annotations
@@ -33,14 +33,23 @@ def test_the_run_is_handed_the_servers_stdout() -> None:
     )
 
 
-def test_the_server_is_started_at_a_level_worth_reading() -> None:
-    """The server starts at WARNING: at INFO every request is a line."""
+def test_the_whole_log_is_kept_and_the_run_prints_only_what_is_worth_reading() -> None:
+    """Every line goes to the file; the run's output takes no `info` or `debug` line."""
     source = SERVER.read_text(encoding="utf-8")
 
-    assert re.search(r"SIFT_LOG_LEVEL:\s*'WARNING'", source), (
-        "e2e/serve.mjs no longer starts the server at WARNING. Its stdout is piped into the run's "
-        "output, and at the default INFO that is one line for every HTTP request the suite makes, "
-        "which buries the refusals the pipe exists to show."
+    assert re.search(r"SIFT_LOG_LEVEL:\s*'INFO'", source), (
+        "e2e/serve.mjs no longer starts the server at INFO, so the log kept beside the results "
+        "holds no request, and a page that never got one of its files can't be explained."
+    )
+    assert re.search(
+        r"kept\.write\(.*\);\s*if \(worthSaying\(line\)\) console\.log\(line\);", source
+    ), (
+        "e2e/serve.mjs no longer keeps every line of the server's log and prints only those "
+        "`worthSaying` passes."
+    )
+    assert "!['info', 'debug'].includes(" in source, (
+        "e2e/serve.mjs prints ordinary log lines: one for every HTTP request the suite makes, "
+        "which buries the refusals the run is read for."
     )
 
 

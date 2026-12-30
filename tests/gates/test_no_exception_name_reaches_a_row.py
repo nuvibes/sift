@@ -22,7 +22,7 @@ from sift.kernel.jobs.failure_words import in_one_line, in_plain_words, tools_wo
 from sift.kernel.jobs.job_line import stored
 from sift.kernel.jobs.retrying import written_for_a_person
 
-pytestmark = pytest.mark.gate
+pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
