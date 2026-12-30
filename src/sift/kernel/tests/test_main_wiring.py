@@ -1422,7 +1422,7 @@ async def _pool_config(
         (),
         {
             # Read only when a file's storage is asked for, which nothing here does.
-            "content": SimpleNamespace(locations_of=None),
+            "content": SimpleNamespace(locations_of=None, with_a_local_copy=None),
             "library": SimpleNamespace(roots=None),
             "access": None,
             "database": database,
