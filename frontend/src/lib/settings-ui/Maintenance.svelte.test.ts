@@ -93,6 +93,7 @@ vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 					default: 0,
 					label: 'Delete quarantined files after',
 					help: "Files Sift couldn't import are kept in a folder of their own, so you can review them.",
+					disclosure: 'Quarantined files are kept until you set a number of days.',
 					minimum: 0,
 					maximum: 3650,
 					unit: 'days'
@@ -215,7 +216,9 @@ describe('the rows that delete', () => {
 
 	it('draw every fold after the press of its own row, so Tab reaches the press first', async () => {
 		await groups();
-		const folds = [...document.querySelectorAll('.row summary')];
+		const folds = [...document.querySelectorAll('.row summary')].filter((one) =>
+			one.closest('.row')!.querySelector('.press button')
+		);
 		expect(folds.length).toBeGreaterThan(3);
 		for (const fold of folds) {
 			const press = fold.closest('.row')!.querySelector('.press button')!;
@@ -257,8 +260,14 @@ describe('the rows that delete', () => {
 		const lede = group?.querySelector('.lede')?.textContent ?? '';
 		expect(row.textContent).toContain('kept in a folder of their own');
 		expect(lede).not.toContain('kept in a folder of their own');
-		expect(group?.querySelector('.more summary')?.textContent).toBe('More about this');
-		expect(group?.querySelector('.rows > details')).toBeNull();
+		/* One fold on the group, holding what the row says and what the sweep does. */
+		const folds = [...(group?.querySelectorAll('details') ?? [])];
+		expect(folds.map((one) => one.querySelector('summary')?.textContent)).toEqual([
+			'More about this'
+		]);
+		expect(folds[0].closest('[id="quarantine.keep_days"]')).not.toBeNull();
+		expect(folds[0].textContent).toContain('kept until you set a number of days. Once you choose');
+		expect(folds[0].textContent).toContain('once a day, during quiet hours.');
 		expect(document.body.textContent).not.toContain('Every copy saved to a device');
 	});
 });

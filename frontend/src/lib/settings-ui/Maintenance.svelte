@@ -313,11 +313,14 @@
 		id="maintenance.quarantine"
 		heading={COPY.quarantine.name}
 		help={COPY.quarantine.help}
-		more={COPY.quarantine.more}
 	>
 		{#each panel.pick(KEEP_DAYS_KEY) as entry (entry.key)}
+			<!-- What the sweep does closes the row's own fold: a second one stood right over it. -->
 			<SettingRow
-				{entry}
+				entry={{
+					...entry,
+					disclosure: [entry.disclosure, COPY.quarantine.more].filter(Boolean).join(' ')
+				}}
 				value={panel.value(entry.key)}
 				onchange={(next: unknown) => panel.save(entry.key, next)}
 			/>
