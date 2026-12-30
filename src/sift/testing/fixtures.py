@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 import re
 import struct
@@ -28,7 +29,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore
 from sift.kernel.db import Database, probe_sqlite, registered_components, registered_point_reads
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobQueue, worker_pool
+from sift.kernel.jobs import JobQueue, queue_core, worker_pool
 from sift.kernel.sorting import sort_key
 from sift.testing.library import hidden_row
 from sift.testing.logs import log_handed_back, no_logger_is_cached
@@ -140,6 +141,14 @@ def the_machine_keeps_utc() -> Iterator[None]:
         yield
     finally:
         _hold_zone(before)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def the_queue_is_read_each_time() -> Iterator[None]:
+    """The queue keeps a count whose read is slow, which on a busy computer any read is."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(queue_core, "KEPT_FROM_SECONDS", math.inf)
+        yield
 
 
 @pytest.fixture

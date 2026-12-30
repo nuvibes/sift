@@ -750,6 +750,8 @@ def test_files_the_switch_does_not_wait_for_are_counted_by_why(
     sign_in(client, "admin")
     switch_on(client)
     ids = _held_back(client, tmp_path, "a.mp4", "b.mp4", "c.mp4", transient=0)
+    # Off the disk too: a read of the folder by the running app brings back a file it finds there.
+    (tmp_path / "library" / "a.mp4").unlink()
     write_rows(
         db_path(client),
         [("UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (ids[0],))],

@@ -19,6 +19,7 @@ from sift.kernel.jobs import (
     families,
     folded_state,
     queue_controls,
+    queue_core,
     queue_pages,
     queue_rows,
 )
@@ -1594,18 +1595,18 @@ async def test_a_quiet_top_with_a_failed_step_stays_listed_with_its_failure(
 
 
 async def test_a_read_of_a_long_queue_is_kept_by_its_cost_and_a_cheap_one_never(
-    job_queue: JobQueue,
+    job_queue: JobQueue, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The Tasks screen polls reads of every live row; at a long queue each costs a second, so it
     is kept for ten times its cost and shared by callers asking together, while a cheap read is
     read every time and stays exact."""
-    from sift.kernel.jobs.queue_core import KEPT_FROM_SECONDS
-
+    kept_from = 0.1
+    monkeypatch.setattr(queue_core, "KEPT_FROM_SECONDS", kept_from)
     reads: list[int] = []
 
     async def dear() -> int:
         reads.append(1)
-        await asyncio.sleep(KEPT_FROM_SECONDS)
+        await asyncio.sleep(kept_from)
         return len(reads)
 
     async def cheap() -> int:

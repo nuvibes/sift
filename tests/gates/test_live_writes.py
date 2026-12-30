@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-# For its side effect: registering the table History is written to.
-import sift.slices.workbench.schema  # noqa: F401
+# For its side effect: the whole app's tables and triggers, whichever tests ran before.
+import sift.main  # noqa: F401
 from sift.kernel import changes
 from sift.kernel.access import Effect, ObjectType, Repository, Role, by_user
 from sift.kernel.audience import Audience
