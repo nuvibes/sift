@@ -25,6 +25,7 @@ from sift.kernel.db import statement_name
 from sift.kernel.db_functions import register
 from sift.kernel.db_held import HeldRead, table_for
 from sift.testing import statement_ledger as ledger
+from sift.testing import statement_plans
 from tests.gates import test_every_statement_has_room_on_this_engine as statements
 
 pytestmark = pytest.mark.gate
@@ -106,8 +107,8 @@ def _walked(connection: sqlite3.Connection, sql: str) -> list[str]:
     except sqlite3.Error:
         return []
     pages = connection.execute("SELECT rootpage, tbl_name FROM sqlite_schema").fetchall()
-    ends = ledger.from_an_end(program, pages)
-    return ledger.scanned([str(row[3]) for row in plan], sql, ends)
+    ends = statement_plans.from_an_end(program, pages)
+    return statement_plans.scanned([str(row[3]) for row in plan], sql, ends)
 
 
 @pytest.fixture(scope="module")

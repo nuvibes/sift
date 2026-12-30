@@ -34,7 +34,8 @@ OTHERS = {
     "kernel/db_repair.py": (4, "a damaged library written out again"),
     "slices/backup/service.py": (3, "a backup checked, and a copy made of the library"),
     "slices/stash_migration/reader.py": (3, "another application's library"),
-    "testing/statement_ledger.py": (2, "a statement explained as it ran"),
+    "testing/statement_ledger.py": (1, "the made library given its last rows"),
+    "testing/statement_plans.py": (1, "a statement explained as it ran"),
     "testing/writes.py": (1, "how many values a statement binds, asked in memory"),
 }
 

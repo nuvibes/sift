@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 import sqlite3
 import tempfile
 import time
@@ -33,7 +32,7 @@ from sift.kernel import workbench
 from sift.kernel.access import Repository, visibility_refill
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore
-from sift.kernel.db import LIBRARY_SIZED_TABLES, Database, StatementRun, statement_budget
+from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_base import DATABASE_FILENAME
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs.families import Family
@@ -47,6 +46,7 @@ from sift.testing.auth import TEST_PIN, establish_session, give_pin
 from sift.testing.authz import _conditions
 from sift.testing.fixture_library import FixtureLibrary, fixture_library, questions
 from sift.testing.library import seed_claim
+from sift.testing.statement_plans import walked_by
 from sift.wiring import lifespan
 
 #: The two libraries every statement is priced on, and the seed both are built from.
@@ -577,9 +577,9 @@ def walk(
                 client.portal.call(_a_job_step, app)
             asyncio.run(_ask_the_probe(where, lib))
         seen = _tallied(heard.by_request)
-        for one in seen.values():
-            asked = (db_path, one.sql, one.params)
-            one.scans = scanned(plan_of(*asked), one.sql, rewound(*asked))
+        planned = walked_by(db_path, [(one.sql, one.params) for one in seen.values()])
+        for one, tables in zip(seen.values(), planned, strict=True):
+            one.scans = tables
         return Walk(seen, statuses, lib)
 
 
@@ -716,96 +716,6 @@ def _tallied(runs: list[tuple[str, StatementRun]]) -> dict[str, Seen]:
         per_request[key] = per_request.get(key, 0) + 1
         one.count = max(one.count, per_request[key])
     return seen
-
-
-# --- the plans: a library-sized table walked end to end, outside the sweep lane ----------------
-
-#: A source in a FROM list: a table, or a table-valued function with its arguments.
-_SOURCE = re.compile(r"(?:\b(?:FROM|JOIN)\b|,)\s*([A-Za-z_][A-Za-z0-9_]*)\s*(\()?", re.IGNORECASE)
-_ALIAS = re.compile(r"\s+(?:AS\s+)?([A-Za-z_][A-Za-z0-9_]*)\b", re.IGNORECASE)
-_NOT_AN_ALIAS = frozenset(
-    {"on", "where", "group", "order", "limit", "union", "left", "join", "inner", "cross", "using"}
-)
-
-
-def _closing(sql: str, opened: int) -> int:
-    """Just past the parenthesis that closes the one before `opened`."""
-    depth = 1
-    for at in range(opened, len(sql)):
-        depth += {"(": 1, ")": -1}.get(sql[at], 0)
-        if depth == 0:
-            return at + 1
-    return len(sql)
-
-
-def _tables_by_alias(sql: str) -> dict[str, set[str]]:
-    """Each alias with every source the statement names by it: one alias may name a table in one
-    scope and a table-valued function in another."""
-    tables: dict[str, set[str]] = {}
-    for source in _SOURCE.finditer(sql):
-        name = source.group(1).lower()
-        if name in _NOT_AN_ALIAS:
-            continue
-        rest = _closing(sql, source.end()) if source.group(2) else source.end(1)
-        alias = _ALIAS.match(sql, rest)
-        named = alias.group(1).lower() if alias else name
-        tables.setdefault(name if named in _NOT_AN_ALIAS else named, set()).add(name)
-    return tables
-
-
-def scanned(plan: list[str], sql: str, walked_from: set[str]) -> list[str]:
-    """Which library-sized tables a plan walks end to end. A SEARCH is a seek, unless it builds an
-    automatic index, which is a walk. A virtual table's walk is no table's. A plan names a step by
-    its alias alone, which a list the statement built may share, so a table counts only where its
-    program starts from an end of it (`rewound`)."""
-    tables = _tables_by_alias(sql)
-    found: set[str] = set()
-    for step in plan:
-        walks = step.startswith("SCAN ") or " USING AUTOMATIC " in step
-        walked = step.split()[1:] if walks else []
-        if not walked or " VIRTUAL TABLE " in step:
-            continue
-        named = tables.get(walked[0].lower(), {walked[0].lower()})
-        found |= named & walked_from & LIBRARY_SIZED_TABLES
-    return sorted(found)
-
-
-def _explained(db_path: Path, asked: str, sql: str, params: Any) -> tuple[list[Any], list[Any]]:
-    """What `asked` (one form of EXPLAIN) says of a statement with the values it bound, and each
-    page a table or its index starts at with the table's name, read-only."""
-    connection = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
-    try:
-        connection.execute("PRAGMA trusted_schema=OFF")
-        rows = connection.execute(
-            asked + sql,  # nosemgrep: sift-no-string-built-sql
-            params,
-        ).fetchall()
-        return rows, connection.execute("SELECT rootpage, tbl_name FROM sqlite_schema").fetchall()
-    except sqlite3.Error:
-        return [], []
-    finally:
-        connection.close()
-
-
-def plan_of(db_path: Path, sql: str, params: Any) -> list[str]:
-    """The plan SQLite chooses for this statement with the values it bound."""
-    return [str(row[3]) for row in _explained(db_path, "EXPLAIN QUERY PLAN ", sql, params)[0]]
-
-
-def rewound(db_path: Path, sql: str, params: Any) -> set[str]:
-    """The tables this statement's program starts from an end of, themselves or by an index."""
-    return from_an_end(*_explained(db_path, "EXPLAIN ", sql, params))
-
-
-def from_an_end(program: list[Any], pages: list[Any]) -> set[str]:
-    """The same, of a program and the page each table or index of its library starts at."""
-    starts = {int(page): str(table).lower() for page, table in pages}
-    cursors: dict[int, set[str]] = {}
-    for _at, op, cursor, page, *_rest in program:
-        if op in ("OpenRead", "OpenWrite", "ReopenIdx") and page in starts:
-            cursors.setdefault(cursor, set()).add(starts[page])
-    ends = [cursors.get(row[2], set()) for row in program if row[1] in ("Rewind", "Last")]
-    return set().union(*ends)
 
 
 # --- the record and the rules -------------------------------------------------------------------

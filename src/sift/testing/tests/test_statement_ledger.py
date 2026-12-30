@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -16,6 +17,7 @@ from sift.kernel.db_judged import statement_name
 from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
 from sift.slices.auth.service import _TOUCH_SESSION
 from sift.testing import statement_ledger as ledger
+from sift.testing import statement_plans
 from sift.testing.fixture_library import fixture_library, questions
 
 SMALL, LARGE = ledger.SIZES
@@ -89,7 +91,9 @@ def test_a_new_library_walk_is_caught_and_a_recorded_one_is_not() -> None:
 
 def _scanned(path: Path, sql: str, params: tuple[object, ...]) -> list[str]:
     asked = (path, sql, params)
-    return ledger.scanned(ledger.plan_of(*asked), sql, ledger.rewound(*asked))
+    return statement_plans.scanned(
+        statement_plans.plan_of(*asked), sql, statement_plans.rewound(*asked)
+    )
 
 
 def test_a_plan_names_the_library_tables_it_walks(tmp_path: Path) -> None:
@@ -104,7 +108,7 @@ def test_a_plan_names_the_library_tables_it_walks(tmp_path: Path) -> None:
     assert _scanned(path, seeking, ("x",)) == []
     small = "SELECT id FROM notes WHERE size > ?"
     assert _scanned(path, small, (1,)) == []
-    assert ledger.plan_of(path, "SELECT nothing FROM nowhere", ()) == []
+    assert statement_plans.plan_of(path, "SELECT nothing FROM nowhere", ()) == []
 
 
 def test_an_alias_is_read_from_the_clause_that_names_it(tmp_path: Path) -> None:
@@ -135,7 +139,7 @@ def test_an_alias_is_read_from_the_clause_that_names_it(tmp_path: Path) -> None:
     # One alias for two tables: either may be the one walked.
     both = "SELECT 1 FROM viewer_assets x UNION ALL SELECT 1 FROM folders x"
     either = {"folders", "viewer_assets"}
-    assert ledger.scanned(["SCAN x"], both, either) == sorted(either)
+    assert statement_plans.scanned(["SCAN x"], both, either) == sorted(either)
 
 
 def test_a_list_the_statement_built_is_not_the_table_sharing_its_alias(tmp_path: Path) -> None:
@@ -151,12 +155,39 @@ def test_a_list_the_statement_built_is_not_the_table_sharing_its_alias(tmp_path:
         " SELECT a.id FROM kept a WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id = {})"
     )
     sought = listed.format("'x'")
-    assert any(step.startswith("SCAN a") for step in ledger.plan_of(path, sought, ("[1]",)))
+    assert any(
+        step.startswith("SCAN a") for step in statement_plans.plan_of(path, sought, ("[1]",))
+    )
     assert _scanned(path, sought, ("[1]",)) == []
     assert _scanned(path, listed.format("'x' OR a.size > 1"), ("[1]",)) == ["assets"]
     indexed = "SELECT 1 FROM notes n CROSS JOIN assets a ON a.size = n.size"
-    assert any("AUTOMATIC" in step for step in ledger.plan_of(path, indexed, ()))
+    assert any("AUTOMATIC" in step for step in statement_plans.plan_of(path, indexed, ()))
     assert _scanned(path, indexed, ()) == ["assets"]
+
+
+def test_a_walks_statements_are_planned_on_one_connection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each connection parses the whole schema, which cost a walk more than its requests did."""
+    path = tmp_path / "plan.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, size INTEGER)")
+    connection.close()
+    opened: list[object] = []
+    opening = sqlite3.connect
+
+    def counted(*args: Any, **kwargs: Any) -> Any:
+        opened.append(args)
+        return opening(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", counted)
+    asked = [
+        ("SELECT id FROM assets WHERE size > ?", (1,)),
+        ("SELECT nothing FROM nowhere", ()),
+        ("SELECT size FROM assets WHERE id = ?", ("x",)),
+    ]
+    assert statement_plans.walked_by(path, asked) == [["assets"], [], []]
+    assert len(opened) == 1
 
 
 @pytest.fixture(scope="module")

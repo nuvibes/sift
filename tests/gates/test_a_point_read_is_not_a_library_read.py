@@ -31,7 +31,7 @@ from sift.kernel.db import (
     registered_point_reads,
 )
 from sift.kernel.db_two_texts import texts_of
-from sift.testing.statement_ledger import plan_of, rewound, scanned
+from sift.testing.statement_plans import plan_of, rewound, scanned
 
 pytestmark = pytest.mark.gate
 
