@@ -21,6 +21,7 @@ deleting its models can never reach another's.
 from __future__ import annotations
 
 import subprocess
+import threading
 import zipfile
 from dataclasses import replace
 from pathlib import Path
@@ -50,6 +51,7 @@ from sift.kernel.ml.runtime import (
     why_unusable,
 )
 from sift.kernel.ml.weights import Weight, WeightError, WeightStore, digest_of
+from sift.testing.eventually import HELD_SECONDS
 
 pytestmark = pytest.mark.unit
 
@@ -925,6 +927,51 @@ def test_a_runtime_that_was_slow_to_start_is_asked_again_and_not_at_once(
     now[0] += 61
     assert question.ask(settings, "Recognition") == (CUDA, CPU)
     assert question.ask(settings, "Recognition") == (CUDA, CPU)
+    assert len(asked) == 2
+
+
+def test_a_new_install_is_asked_without_the_minute_a_slow_start_costs(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ml_child, "_RUNNING", set())
+    question = DeviceQuestion(_slow_once([]))
+    with pytest.raises(DeviceUnavailable):
+        question.ask(settings, "Recognition")
+    question.forget()
+    assert question.ask(settings, "Recognition") == (CUDA, CPU)
+
+
+def test_a_look_never_waits_and_asks_once_behind(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ml_child, "_RUNNING", set())
+    held = threading.Event()
+    asked: list[int] = []
+
+    def one_shot(_settings: Settings) -> tuple[str, ...]:
+        asked.append(1)
+        held.wait(HELD_SECONDS)
+        if len(asked) == 1:
+            raise RuntimeError("ImportError: DLL load failed")
+        return (CPU,)
+
+    question = DeviceQuestion(one_shot)
+    assert question.look(settings, "Recognition") is None
+    behind = question._behind
+    for _ in range(3):
+        assert question.look(settings, "Recognition") is None
+        assert question._behind is behind, "a thread for every look"
+    held.set()
+    with pytest.raises(DeviceUnavailable):
+        question.ask(settings, "Recognition")
+    with pytest.raises(DeviceUnavailable, match="Smart Search can't run on this device"):
+        question.look(settings, "Smart Search")
+    assert len(asked) == 1
+
+    question.forget()
+    assert question.look(settings, "Recognition") is None
+    assert question.ask(settings, "Recognition") == (CPU,)
+    assert question.look(settings, "Recognition") == (CPU,)
     assert len(asked) == 2
 
 

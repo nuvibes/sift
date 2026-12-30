@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import contextvars
 import time
 from collections.abc import Callable, Sequence
@@ -27,7 +28,7 @@ from sift.kernel.log import get_logger
 from sift.kernel.media_refusals import refused_for_good, verdict_code
 from sift.kernel.memo import PacedAnswer
 from sift.kernel.ml import pictures
-from sift.kernel.ml.child import devices_here
+from sift.kernel.ml.child import devices_here, devices_known
 from sift.kernel.ml.runtime import DeviceUnavailable, resolve_provider
 from sift.kernel.ml.weights import Progress, WeightError
 from sift.kernel.wiring import Part
@@ -159,6 +160,8 @@ class Readiness:
     problem: str | None = None
     #: None exactly when `ready`.
     why: SmartSearchWhy | None = None
+    #: The model runtime has not said yet what it can run on: nothing is known to be in the way.
+    checking: bool = False
     #: Asked, not counted; the screen that says how many asks `described_by_others`.
     by_another_model: bool = False
 
@@ -280,14 +283,15 @@ class SemanticService:
     # --- whether it can do anything, and why not ----------------------------------------------
 
     async def readiness(self) -> Readiness:
-        """Whether this can run, and what is in the way when it cannot; loads no model."""
+        """Whether this can run, and what is in the way when it cannot; loads no model, and never
+        waits for the runtime to answer: work does, through `_readiness_for_work`."""
         configured = await self.configured()
         supported = self._store.available
         # No count: readiness is asked constantly, and the settings screen asks `indexed_frames`.
 
         problem: str | None = None
         why: SmartSearchWhy | None
-        by_another_model = False
+        by_another_model = checking = False
         if not supported:
             try:
                 self._store.require()
@@ -302,7 +306,7 @@ class SemanticService:
             by_another_model = await self._records.any_described_by_others(
                 (await self.library_set()).kept
             )
-            why, problem = await self._in_the_way(configured.device)
+            why, problem, checking = await self._in_the_way(configured.device)
 
         return Readiness(
             supported=supported,
@@ -312,31 +316,48 @@ class SemanticService:
             device=configured.device,
             problem=problem,
             why=why,
+            checking=checking,
             by_another_model=by_another_model,
         )
 
-    async def _in_the_way(self, device: str) -> tuple[SmartSearchWhy | None, str | None]:
-        """What stops Smart Search while it is on, with its sentence; two Nones when nothing does."""
+    async def _readiness_for_work(self) -> Readiness:
+        """`readiness` for what is about to read a model: it waits for the runtime's answer."""
+        readiness = await self.readiness()
+        if not readiness.checking:
+            return readiness
+        with contextlib.suppress(DeviceUnavailable):
+            await asyncio.to_thread(devices_here, self._settings, FEATURE)
+        return await self.readiness()
+
+    async def _in_the_way(self, device: str) -> tuple[SmartSearchWhy | None, str | None, bool]:
+        """What stops Smart Search while it is on, with its sentence, or two Nones; and whether the
+        runtime has still to answer, which is nothing in the way."""
         embedder = await self.embedder()
         if not embedder.installed():
-            return SmartSearchWhy.NO_MODELS, (
-                "The models aren't downloaded yet. Download them once, from their "
-                "publisher, in Settings > Smart Search."
+            return (
+                SmartSearchWhy.NO_MODELS,
+                (
+                    "The models aren't downloaded yet. Download them once, from their "
+                    "publisher, in Settings > Smart Search."
+                ),
+                False,
             )
         if embedder.broken is not None:
             # The card died under a running session; the runner says what to do.
-            return SmartSearchWhy.GPU_STOPPED, embedder.broken
+            return SmartSearchWhy.GPU_STOPPED, embedder.broken, False
         if embedder.words_refused is not None:
-            return SmartSearchWhy.RUNTIME, embedder.words_refused
+            return SmartSearchWhy.RUNTIME, embedder.words_refused, False
         try:
-            available = await asyncio.to_thread(devices_here, self._settings, FEATURE)
+            available = devices_known(self._settings, FEATURE)
         except DeviceUnavailable as failure:
-            return SmartSearchWhy.RUNTIME, str(failure)
+            return SmartSearchWhy.RUNTIME, str(failure), False
+        if available is None:
+            return None, None, True
         try:
             resolve_provider(device, self._hardware, available, feature=FEATURE)
         except DeviceUnavailable as failure:
-            return SmartSearchWhy.DEVICE, str(failure)
-        return None, None
+            return SmartSearchWhy.DEVICE, str(failure), False
+        return None, None, False
 
     # --- turning things into numbers -----------------------------------------------------------
 
@@ -344,7 +365,7 @@ class SemanticService:
         """A typed query as numbers, or None when this install cannot answer by meaning."""
         if not text.strip():
             return None
-        readiness = await self.readiness()
+        readiness = await self._readiness_for_work()
         if not readiness.ready:
             return None
         embedder = await self.embedder()
@@ -371,7 +392,7 @@ class SemanticService:
 
     async def _prepare_words(self) -> None:
         try:
-            if not (await self.readiness()).ready:
+            if not (await self._readiness_for_work()).ready:
                 return
             embedder = await self.embedder()
             if embedder is self._prepared_for:
@@ -593,7 +614,7 @@ class SemanticService:
 
     async def describe_asset(self, asset_id: str) -> int:
         """Read one file, describe its moments and keep them; an unreadable file gets a verdict."""
-        readiness = await self.readiness()
+        readiness = await self._readiness_for_work()
         if not readiness.ready:
             return 0
         return await self._describe_with(asset_id, await self.embedder())
@@ -601,7 +622,7 @@ class SemanticService:
     async def describe_beside(self, asset_id: str) -> int:
         """Describe one file with the set a switch-over writes, beside the set searches read;
         nothing with none under way. The same reading, rules and verdicts as `describe_asset`."""
-        if not (await self.readiness()).ready:
+        if not (await self._readiness_for_work()).ready:
             return 0
         embedder = await self.beside_embedder()
         if embedder is None:

@@ -382,7 +382,9 @@ def test_asking_why_starts_no_model(client: TestClient, monkeypatch: pytest.Monk
     sign_in(client, "guest")
     switch_on(client)
     monkeypatch.setattr(Embedder, "installed", lambda _self: True)
-    monkeypatch.setattr(service_module, "devices_here", lambda *_a, **_k: ("CPUExecutionProvider",))
+    monkeypatch.setattr(
+        service_module, "devices_known", lambda *_a, **_k: ("CPUExecutionProvider",)
+    )
 
     assert client.get("/api/semantic/available").json() == {"available": True, "why": None}
 

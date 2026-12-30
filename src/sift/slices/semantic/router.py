@@ -106,6 +106,7 @@ async def read_status(
             running_jobs=await queue.outstanding(SEMANTIC_DESCRIBE) + await _building(queue),
             problem=readiness.problem,
             why=readiness.why,
+            device_checking=readiness.checking,
             described_by_another_model=(
                 await service.described_by_others() if readiness.by_another_model else 0
             ),

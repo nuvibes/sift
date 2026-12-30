@@ -897,6 +897,7 @@ class DeviceQuestion:
 
     A crash is kept too: a runtime that crashed as it loaded crashes the same way again. A start
     that ran out of its wait is not: it is asked again after `SLOW_START_HOLD_SECONDS`.
+    `ask` waits for the runtime and is for work that needs it; `look` never waits, for a screen.
     """
 
     def __init__(self, one_shot: Callable[[Settings], tuple[str, ...]] = _one_shot) -> None:
@@ -905,6 +906,8 @@ class DeviceQuestion:
         self._answer: tuple[str, ...] | None = None
         self._failed: str | None = None
         self._slow_at: float | None = None
+        self._starting = threading.Lock()
+        self._behind: threading.Thread | None = None
 
     def ask(self, settings: Settings, feature: str) -> tuple[str, ...]:
         with self._lock:
@@ -922,6 +925,25 @@ class DeviceQuestion:
                 self._failed = str(error)
                 log.error("ml.runtime.wont_start", detail=self._failed)
                 raise DeviceUnavailable(runtime_wont_start(feature, self._failed)) from error
+
+    def look(self, settings: Settings, feature: str) -> tuple[str, ...] | None:
+        """The answer kept, or None while there is none yet, and never a wait: with nothing kept
+        the question is asked behind, once. A failure kept is raised, as `ask` raises it."""
+        kept = self._kept(feature)
+        if kept is None:
+            self._ask_behind(settings, feature)
+        return kept
+
+    def _ask_behind(self, settings: Settings, feature: str) -> None:
+        def asked() -> None:
+            # Kept and logged by `ask`; the next look says it.
+            with contextlib.suppress(DeviceUnavailable):
+                self.ask(settings, feature)
+
+        with self._starting:
+            if self._behind is None or not self._behind.is_alive():
+                self._behind = threading.Thread(target=asked, name="ml-devices", daemon=True)
+                self._behind.start()
 
     def _kept(self, feature: str) -> tuple[str, ...] | None:
         """The answer kept, or None where the runtime is to be asked; a failure kept is raised."""
@@ -966,6 +988,11 @@ def devices_here(settings: Settings, feature: str = _ANONYMOUS) -> tuple[str, ..
     """Which backends the runtime offers on this device, or `DeviceUnavailable` saying it can't
     start here, in the feature's words."""
     return DEVICES.ask(settings, feature)
+
+
+def devices_known(settings: Settings, feature: str = _ANONYMOUS) -> tuple[str, ...] | None:
+    """`devices_here` for a screen: None while the runtime has not answered yet, without waiting."""
+    return DEVICES.look(settings, feature)
 
 
 def forget_devices() -> None:

@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from sift.kernel.log import get_logger
-from sift.kernel.ml.child import devices_here
+from sift.kernel.ml.child import devices_known
 from sift.kernel.settings_registry import get_registered
 from sift.slices.faces import crop as cropping
 from sift.slices.faces import detect, recognize, weights
@@ -93,7 +93,8 @@ class WeightsMixin(FaceServiceBase):
         return MODELS_NOT_INSTALLED
 
     async def device_problem(self) -> str | None:
-        """Why recognition cannot run on the device it is set to, or None if it can."""
+        """Why recognition cannot run on the device it is set to, or None where nothing is known
+        to be in the way. Never waits for the runtime: a task that needs it does (`runner`)."""
         if not await self.enabled():
             return None
         # A card that died underneath a session stays dead until the hold passes.
@@ -101,11 +102,21 @@ class WeightsMixin(FaceServiceBase):
             return self._runner.broken
         configured = await self.configuration()
         try:
-            available = await asyncio.to_thread(devices_here, self._settings, FEATURE)
-            resolve_provider(configured.device, self._hardware, available)
+            available = devices_known(self._settings, FEATURE)
+            if available is not None:
+                resolve_provider(configured.device, self._hardware, available)
         except DeviceUnavailable as refused:
             return str(refused)
         return None
+
+    async def device_checking(self) -> bool:
+        """Whether the runtime has still to say what it can run on here."""
+        if not await self.enabled():
+            return False
+        try:
+            return devices_known(self._settings, FEATURE) is None
+        except DeviceUnavailable:
+            return False
 
     async def cannot_scan(self) -> str | None:
         """Why a scan pressed now could not run, in a sentence, or None: the switch, the device,

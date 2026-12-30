@@ -50,6 +50,7 @@ function status(overrides: Partial<SemanticStatus> = {}): SemanticStatus {
 		indexed_frames: 0,
 		described_files: 0,
 		counted: true,
+		device_checking: false,
 		waiting_files: 0,
 		unread_files: 0,
 		running_jobs: 0,

@@ -64,6 +64,7 @@ export const COPY = {
 		notReady: "On, but the models aren't downloaded yet.",
 		notRunning: (problem: string) => `Not running. ${problem}`,
 		ready: (device: string) => `Ready. Running on ${device}.`,
+		checking: 'Sift is still checking whether the models run on the GPU or the CPU.',
 		never: (count: number, unread = 0) =>
 			`${count.toLocaleString()} ${count === 1 ? 'file' : 'files'} not scanned for faces yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`,
 		/* Files not read yet, in Importing's words for its Scan stage. */
@@ -348,7 +349,9 @@ export function facesStatus(
 	if (!enabled) return COPY.status.off;
 	if (feature.device_problem) return COPY.status.notRunning(feature.device_problem);
 	if (!feature.ready) return COPY.status.notReady;
-	const parts: string[] = [COPY.status.ready(device)];
+	const parts: string[] = [
+		feature.device_checking ? COPY.status.checking : COPY.status.ready(device)
+	];
 	const never = feature.never_scanned ?? 0;
 	const unread = feature.unread_files;
 	/* No figure yet while the library's kept counts are built, so none is said as nought. */

@@ -270,6 +270,14 @@ it('says the figure once the library is counted, with no task and no setting cha
 	expect(mocks.faceSettings, 'asked with nothing left to wait for').toHaveBeenCalledTimes(asked);
 }, 15_000);
 
+it('says it is still checking the device, then where it runs, with nothing pressed', async () => {
+	await draw(true, { device_checking: true });
+	expect(line()).toBe('Sift is still checking whether the models run on the GPU or the CPU.');
+
+	mocks.faceSettings.mockResolvedValue(feature());
+	await vi.waitFor(() => expect(line()).toBe('Ready. Running on the GPU.'), { timeout: 9000 });
+}, 15_000);
+
 it('says the last scan was canceled rather than reading it as the last look at the library', async () => {
 	await draw(true, { last_run_at: 1_700_000_000_000, last_run_canceled: true });
 

@@ -15,6 +15,7 @@ function status(over: Partial<Status> = {}): Status {
 		indexed_frames: 0,
 		described_files: 0,
 		counted: true,
+		device_checking: false,
 		waiting_files: 0,
 		unread_files: 0,
 		running_jobs: 0,
@@ -47,6 +48,12 @@ it('says what it said before when nothing is unread', () => {
 it('says it is counting, never a figure of nothing, before the first count', () => {
 	expect(semanticStatusLine(status({ counted: false }), true, 'the CPU')).toBe(
 		'Ready. Running on the CPU. Calculating: counting the files in your library.'
+	);
+});
+
+it('says it is still checking the device, never that it is ready on one', () => {
+	expect(semanticStatusLine(status({ device_checking: true }), true, 'the CPU')).toMatch(
+		/^Sift is still checking whether the models run on the GPU or the CPU. /
 	);
 });
 

@@ -95,6 +95,8 @@ async def face_settings_state(
     # Off the kept counts, so a poll never waits on a walk of the library while they are built.
     backlog = await service.backlog_kept()
     never_scanned, scanned_before = backlog or (0, 0)
+    # Before the problem, so an answer landing between the two is never lost by both.
+    checking = await service.device_checking()
     return FaceSettingsView(
         counted=backlog is not None,
         enabled=await service.enabled(),
@@ -103,6 +105,7 @@ async def face_settings_state(
         device=configured.device,
         depth=configured.depth.value,
         device_problem=await service.device_problem(),
+        device_checking=checking,
         last_run_at=await service.last_run_at(),
         last_run_canceled=await service.last_run_canceled(),
         measured_by_another_model=await service.measured_by_another_model(),

@@ -206,6 +206,7 @@ function status(over: Partial<SemanticStatus> = {}): SemanticStatus {
 		indexed_frames: 0,
 		described_files: 0,
 		counted: true,
+		device_checking: false,
 		waiting_files: 0,
 		unread_files: 0,
 		running_jobs: 0,
@@ -923,4 +924,21 @@ it('draws the settings again once a re-read succeeds after one that failed', asy
 	flushSync();
 	expect(host.textContent).not.toContain("These settings couldn't be loaded.");
 	expect(toggle()).not.toBeNull();
+});
+
+it('says it is still checking the device, then where it runs, with nothing pressed', async () => {
+	await render(status({ enabled: true, ready: true, device_checking: true }), true);
+	expect(host.textContent).toContain(
+		'Sift is still checking whether the models run on the GPU or the CPU.'
+	);
+
+	semanticStatus.mockResolvedValue(status({ enabled: true, ready: true }));
+	await tick();
+	expect(host.textContent).toContain('Ready. Running on the CPU.');
+	expect(host.textContent).not.toContain('still checking');
+
+	const asked = semanticStatus.mock.calls.length;
+	await tick();
+	await tick();
+	expect(semanticStatus).toHaveBeenCalledTimes(asked);
 });

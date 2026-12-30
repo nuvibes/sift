@@ -113,6 +113,27 @@
 	/* The move to the new models goes on for hours: its figures follow the tasks while it does. */
 	whenChanged(jobChanges, new WalkingPace(readSwitch));
 
+	/* Which device the models run on is told by nothing when Sift knows it, so it is asked for. */
+	const checking = $derived(enabled && status?.device_checking === true);
+	const ASKED_AGAIN_MS = 2000;
+	$effect(() => {
+		if (!checking) return;
+		let out = false;
+		const again = setInterval(() => {
+			if (out) return;
+			out = true;
+			void reread().finally(() => (out = false));
+		}, ASKED_AGAIN_MS);
+		return () => clearInterval(again);
+	});
+
+	async function reread() {
+		const [mine, drawn] = [generation, status];
+		const state = await semanticStatus().catch(() => null);
+		// A press or a setting that moved meanwhile has read its own, newer answer.
+		if (state !== null && mine === generation && status === drawn && !switchBusy) status = state;
+	}
+
 	async function readSwitch() {
 		const drawn = status;
 		const over = drawn?.switch;
@@ -343,7 +364,7 @@
 		id="semantic.status"
 		on={enabled && status?.supported !== false}
 		status={line}
-		statusReady={enabled && status?.ready === true}
+		statusReady={enabled && status?.ready === true && !status.device_checking}
 		statusCaution={cannotRun}
 		task="smart-search"
 		{pages}

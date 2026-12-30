@@ -613,6 +613,7 @@ class FaceSettingsView(Wire):
     depth: str
     #: Why recognition cannot run on its device, or null.
     device_problem: str | None = None
+    device_checking: bool = False
     #: When the library was last swept, or null.
     last_run_at: int | None = None
     last_run_canceled: bool = False

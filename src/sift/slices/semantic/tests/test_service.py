@@ -19,6 +19,8 @@ work list that will not run because every file is marked done.
 
 from __future__ import annotations
 
+import asyncio
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -30,14 +32,17 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, VerdictProduct
 from sift.kernel.db import Database
 from sift.kernel.hardware import HardwareReport
+from sift.kernel.ml import child as ml_child
+from sift.kernel.ml.runtime import DeviceUnavailable
 from sift.slices.semantic import records as semantic_records
 from sift.slices.semantic import settings as semantic_settings
 from sift.slices.semantic import store as semantic_store
 from sift.slices.semantic.embed import FRAME_SIZE
 from sift.slices.semantic.frames import Moment
 from sift.slices.semantic.records import Records
-from sift.slices.semantic.service import Coverage, SemanticService, SmartSearchWhy
+from sift.slices.semantic.service import Coverage, Readiness, SemanticService, SmartSearchWhy
 from sift.slices.semantic.store import DIMENSION, VectorStore
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -254,6 +259,48 @@ async def test_switched_on_with_no_models_reads_as_fetch_them(wired: Any) -> Non
     assert readiness.why is SmartSearchWhy.NO_MODELS
 
 
+async def _settled(service: SemanticService) -> Readiness:
+    """The readiness once the runtime has answered: the first look only asks it, behind."""
+    first = await service.readiness()
+    assert (first.checking, first.ready, first.problem, first.why) == (True, True, None, None)
+    behind = ml_child.DEVICES._behind
+    assert behind is not None
+    await asyncio.to_thread(behind.join, HELD_SECONDS)
+    after = await service.readiness()
+    assert after.checking is False
+    return after
+
+
+async def test_a_file_is_described_only_once_the_runtime_has_answered(
+    wired: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A screen does not wait for the runtime; the work that reads a model does."""
+    held = threading.Event()
+
+    def late(_settings: Settings) -> tuple[str, ...]:
+        held.wait(HELD_SECONDS)
+        raise DeviceUnavailable("it stopped with code 0xC0000005")
+
+    monkeypatch.setattr(ml_child, "DEVICES", ml_child.DeviceQuestion(late))
+    service, preferences, embedder, _reader = wired
+    preferences.values[semantic_settings.ENABLED_KEY] = True
+
+    async def unreachable(_text: str) -> list[float]:
+        raise AssertionError("a model was asked for on a runtime that does not start")
+
+    embedder.describe_words = unreachable
+    work = [
+        asyncio.create_task(service.describe_query("a red car")),
+        asyncio.create_task(service.describe_asset("asset-1")),
+    ]
+    async with asyncio.timeout(EVENTUALLY_SECONDS):
+        assert (await service.readiness()).checking is True
+    done, _waiting = await asyncio.wait(work, timeout=1)
+    assert not done
+    held.set()
+    assert await asyncio.gather(*work) == [None, 0]
+
+
 async def test_a_device_that_is_not_there_is_named_rather_than_ignored(wired: Any) -> None:
     """A card that is not there would make every scan fail into the job log while the settings
     screen said everything was fine. Asked here, before any work is queued against it."""
@@ -261,7 +308,7 @@ async def test_a_device_that_is_not_there_is_named_rather_than_ignored(wired: An
     preferences.values[semantic_settings.ENABLED_KEY] = True
     preferences.values[semantic_settings.DEVICE_KEY] = "nvidia"
 
-    readiness = await service.readiness()
+    readiness = await _settled(service)
 
     assert readiness.ready is False
     assert readiness.problem is not None
@@ -1268,9 +1315,6 @@ async def test_each_transfer_says_which_of_the_set_it_is_before_it_starts(
 async def test_a_runtime_that_cannot_start_is_said_in_words_rather_than_raised(
     wired: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from sift.kernel.ml import child as ml_child
-    from sift.kernel.ml.runtime import DeviceUnavailable
-
     def crashed(_settings: Settings) -> tuple[str, ...]:
         raise DeviceUnavailable("it stopped with code 0xC0000005")
 
@@ -1278,7 +1322,7 @@ async def test_a_runtime_that_cannot_start_is_said_in_words_rather_than_raised(
     service, preferences, _embedder, _reader = wired
     preferences.values[semantic_settings.ENABLED_KEY] = True
 
-    readiness = await service.readiness()
+    readiness = await _settled(service)
 
     assert readiness.ready is False
     assert readiness.problem == (

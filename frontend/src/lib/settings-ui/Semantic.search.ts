@@ -24,6 +24,7 @@ export const COPY = {
 			'Turned off. The descriptions Sift created are kept, so you can turn Smart Search back on without waiting.',
 		notReady: "On, but the models aren't downloaded yet.",
 		ready: (device: string) => `Ready. Running on ${device}.`,
+		checking: 'Sift is still checking whether the models run on the GPU or the CPU.',
 		counts: (described: number, waiting: number, unread = 0) =>
 			`${described.toLocaleString()} ${described === 1 ? 'file' : 'files'} described, ${waiting.toLocaleString()} not described yet${unread > 0 ? `, and ${counted(unread)} more waiting for the Scan task` : ''}.`
 	},
@@ -90,10 +91,11 @@ export function semanticStatusLine(
 	if (!status.supported) return status.problem ?? null;
 	if (!enabled) return status.indexed_frames > 0 ? COPY.status.offKept : COPY.status.off;
 	if (!status.ready) return status.problem ?? COPY.status.notReady;
+	const standing = status.device_checking ? COPY.status.checking : COPY.status.ready(device);
 	/* No figure yet while the library's kept counts are built: never "0 not described yet". */
 	if (counts === undefined && status.counted === false)
-		return `${COPY.status.ready(device)} ${COUNTING_THE_LIBRARY}.`;
-	return `${COPY.status.ready(device)} ${COPY.status.counts(
+		return `${standing} ${COUNTING_THE_LIBRARY}.`;
+	return `${standing} ${COPY.status.counts(
 		counts?.done ?? status.described_files,
 		counts?.left ?? status.waiting_files,
 		status.unread_files

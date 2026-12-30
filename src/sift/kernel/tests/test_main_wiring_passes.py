@@ -400,8 +400,8 @@ async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> N
     finish having done nothing: the press is refused with the reason instead."""
 
     class _Meaning:
-        def __init__(self, ready: bool, problem: str | None) -> None:
-            self.state = SimpleNamespace(ready=ready, problem=problem)
+        def __init__(self, ready: bool, problem: str | None, checking: bool = False) -> None:
+            self.state = SimpleNamespace(ready=ready, problem=problem, checking=checking)
 
         async def readiness(self) -> SimpleNamespace:
             return self.state
@@ -417,6 +417,12 @@ async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> N
     assert await readiness.meaning_can_run(cast(Any, _Meaning(True, None))) == Readiness(ready=True)
     assert await readiness.meaning_can_run(cast(Any, _Meaning(False, None))) == Readiness(
         ready=False, problem=readiness.SMART_SEARCH_OFF
+    )
+    # The runtime has still to answer: a press is taken, and its files are held until it has.
+    asked_early = cast(Any, _Meaning(True, None, checking=True))
+    assert await readiness.meaning_cannot_run(asked_early) is None
+    assert await readiness.meaning_can_run(asked_early) == Readiness(
+        ready=False, problem=readiness.STILL_CHECKING
     )
 
     class _Marks:
@@ -436,14 +442,19 @@ async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> N
 
 async def test_recognition_names_the_first_thing_standing_in_its_way() -> None:
     class _Faces:
-        def __init__(self, *, on: bool, device: str | None, ready: bool) -> None:
-            self.on, self.device, self.models = on, device, ready
+        def __init__(
+            self, *, on: bool, device: str | None, ready: bool, checking: bool = False
+        ) -> None:
+            self.on, self.device, self.models, self.checking = on, device, ready, checking
 
         async def enabled(self) -> bool:
             return self.on
 
         async def device_problem(self) -> str | None:
             return self.device
+
+        async def device_checking(self) -> bool:
+            return self.checking
 
         async def ready(self) -> bool:
             return self.models
@@ -459,6 +470,9 @@ async def test_recognition_names_the_first_thing_standing_in_its_way() -> None:
     )
     assert await asked(on=True, device=None, ready=False) == Readiness(
         ready=False, problem=faces.MODELS_NOT_INSTALLED
+    )
+    assert await asked(on=True, device=None, ready=True, checking=True) == Readiness(
+        ready=False, problem=readiness.STILL_CHECKING
     )
     assert await asked(on=True, device=None, ready=True) == Readiness(ready=True)
 

@@ -149,7 +149,9 @@
 	whenChanged(jobChanges, () => void reread());
 
 	/* What the server is still working out is told by nothing when it lands, so it is asked for. */
-	const awaited = $derived(enabled && feature?.counted === false);
+	const awaited = $derived(
+		enabled && (feature?.counted === false || feature?.device_checking === true)
+	);
 	const ASKED_AGAIN_MS = 2000;
 	$effect(() => {
 		if (!awaited) return;
@@ -347,7 +349,10 @@
 		id="faces.scan"
 		on={enabled}
 		{status}
-		statusReady={enabled && feature?.ready === true && !feature?.device_problem}
+		statusReady={enabled &&
+			feature?.ready === true &&
+			!feature.device_problem &&
+			!feature.device_checking}
 		statusCaution={caution}
 		task="faces"
 		{pages}

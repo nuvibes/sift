@@ -76,6 +76,8 @@ class SemanticStatus(Wire):
     running_jobs: int = 0
     problem: str | None = None
     why: SmartSearchWhy | None = None
+    #: The model runtime has not said yet what it can run on here: ask again.
+    device_checking: bool = False
     #: Files from a previous model: out of every search until Build describes them again.
     described_by_another_model: int = 0
     installed: list[str] = Field(default=[])

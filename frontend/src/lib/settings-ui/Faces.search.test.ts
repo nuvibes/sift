@@ -18,6 +18,7 @@ function feature(over: Partial<Feature> = {}): Feature {
 		measured_by_another_model: 0,
 		references_without_pictures: 0,
 		counted: true,
+		device_checking: false,
 		never_scanned: 0,
 		scanned_under_older_rules: 0,
 		unread_files: 0,
