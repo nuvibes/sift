@@ -22,6 +22,7 @@ from sift.kernel.access import (
     Viewer,
     bump_stamps_for_object,
     by_user,
+    visibility_hiding,
 )
 from sift.kernel.access.repository.walls import shown
 from sift.kernel.access.tag_tree import TAGS_ABOVE
@@ -581,7 +582,9 @@ class TagService:
         if existing is None:
             return None
         now = self._now()
-        async with self._db.write() as connection:
+        async with visibility_hiding.pressed(
+            self._db, viewer.id, "tag", tag_id, hidden=vault
+        ) as connection:
             before = await opinion_before(
                 connection,
                 subject_kind="tag",

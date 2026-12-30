@@ -57,6 +57,7 @@ NOT_HOLDING: dict[tuple[str, str], str] = {
     ("viewer_entity_counts", "object_id"): "a kept count per User",
     ("viewer_partner_counts", "object_id"): "a kept count per User",
     ("visibility_filing", "object_id"): "what each User may see, kept from the filings",
+    ("visibility_hiding", "object_id"): "a hide under way, let go when it ends or is shown again",
     ("visibility_members", "object_id"): "what each User may see, kept from the filings",
     ("visibility_move", "object_id"): "a move waiting on its counts, let go with its last file",
     ("workbench_press_objects", "object_id"): "a press's totals, kept from the ledger",

@@ -11,6 +11,7 @@ from sift.kernel.access import (
     visibility_arrivals,
     visibility_by_viewed,
     visibility_deferred,
+    visibility_hiding,
     visibility_moving,
     visibility_newest,
     visibility_owing,
@@ -649,7 +650,7 @@ _MANY_COUNTED = (
 # hold back anything hidden by itself, a place or a membership, and the files owed to the counts.
 # Said of every hide: of few it finds none left, as the verdict before it holds back every file
 # a hidden place or membership reaches. A verdict that left one shown would have it held back
-# here with nothing owed for it.
+# here with nothing owed for it. Not said of one its press pages (`visibility_hiding`).
 _CONCEALED = (
     "UPDATE viewer_assets SET concealed = 1 WHERE user_id = <<ROW>>.user_id AND concealed = 0"
     " AND <<ROW>>.hidden = 1 AND asset_id IN (<<FILES>>)"
@@ -672,7 +673,8 @@ _KIND_OF = {"root_user_state": "root", "folder_user_state": "folder"} | {
 
 def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> _Named:
     """A hide or show of few files decided in its press; of many, a hide held back immediately with
-    its files owed to the user's counts, and a show filed after its press."""
+    its files owed to the user's counts, and a show filed after its press. A hide of many its press
+    pages is left to it; one decided here, or shown again, is under way no more."""
     kind = _KIND_OF[table]
 
     def reach(row: str) -> str:
@@ -687,10 +689,17 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
         # Read twice and never staged: a staged row costs as much as the one it hides. A list holds
         # a file once however often it is named, so it is not made distinct first.
         files = reach(row).replace(f"SELECT DISTINCT {row}.user_id AS user_id,", "SELECT", 1)
+        # None of a hide its press pages, as a limit: a filter reads every file to keep none.
+        paged = visibility_hiding.paged(row, kind, column)
+        files += f" LIMIT CASE WHEN {paged} THEN 0 ELSE -1 END"
+        here = f"CASE WHEN {paged} THEN 0 ELSE {when} END"
         return [
-            *visibility_owing.lost(f"= {row}.user_id", files, when, still_theirs=True),
+            *visibility_owing.lost(f"= {row}.user_id", files, here, still_theirs=True),
             _filled(_CONCEALED, ROW=row, FILES=files),
         ]
+
+    def over(row: str, when: str) -> str:
+        return visibility_hiding.over(row, kind, column, when)
 
     def show(row: str, when: str) -> str:
         return _filled(_FILED_SHOWN, ROW=row, KIND=kind, COLUMN=column, WHEN=when)
@@ -706,11 +715,26 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
         # An update fires for a change alone, so of the same thing it is a hide or a show.
         *few(reach("OLD") + " UNION ALL " + reach("NEW"), f"{same} AND {many('NEW')}"),
         show("NEW", f"{same} AND OLD.hidden = 1 AND {many('NEW')}"),
+        over("OLD", f"NOT ({same} AND {hiding})"),
         *hide("NEW", hiding),
     ]
     named = [
-        ("insert", "INSERT", [*few(reach("NEW"), hiding), *hide("NEW", hiding)], ""),
-        ("delete", "DELETE", [*few(reach("OLD"), showing), show("OLD", showing)], ""),
+        (
+            "insert",
+            "INSERT",
+            [
+                *few(reach("NEW"), hiding),
+                over("NEW", f"NOT ({hiding})"),
+                *hide("NEW", hiding),
+            ],
+            "",
+        ),
+        (
+            "delete",
+            "DELETE",
+            [*few(reach("OLD"), showing), show("OLD", showing), over("OLD", "1")],
+            "",
+        ),
         ("update", "UPDATE OF " + ", ".join(read), update, _changed(read)),
     ]
     return [

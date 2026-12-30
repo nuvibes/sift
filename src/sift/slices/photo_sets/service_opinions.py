@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sift.kernel.access import ObjectType, Viewer
+from sift.kernel.access import ObjectType, Viewer, visibility_hiding
 from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.audience import Audience
@@ -122,7 +122,9 @@ class OpinionsMixin(PhotoSetServiceBase):
     async def set_vault(self, viewer: Viewer, photo_set_id: str, *, vault: bool) -> None:
         """Hide the set and its pictures from this user, or stop; the revocation stamp moves too."""
         now = self._now()
-        async with self._db.write() as connection:
+        async with visibility_hiding.pressed(
+            self._db, viewer.id, "photo_set", photo_set_id, hidden=vault
+        ) as connection:
             before = await opinion_before(
                 connection,
                 subject_kind="photo_set",

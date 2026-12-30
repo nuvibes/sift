@@ -24,6 +24,7 @@ from sift.kernel.access import (
     Viewer,
     by_sift,
     merging,
+    visibility_hiding,
 )
 from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.audience import Audience
@@ -621,8 +622,11 @@ class PeopleBase:
         about: OpinionSubject,
         records: OpinionKind,
     ) -> list[Row]:
-        """A write that changes what one user may see, and the note that says so."""
-        async with self._db.write() as connection:
+        """A hide or a show for one user, and the note that says so."""
+        subject = str(params[0])
+        async with visibility_hiding.pressed(
+            self._db, user_id, about, subject, hidden=bool(params[2])
+        ) as connection:
             before = await opinion_before(
                 connection,
                 subject_kind=about,

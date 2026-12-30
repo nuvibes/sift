@@ -9,7 +9,13 @@ import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from sift.kernel.access import ObjectType, Repository, Viewer, bump_stamps_for_object
+from sift.kernel.access import (
+    ObjectType,
+    Repository,
+    Viewer,
+    bump_stamps_for_object,
+    visibility_hiding,
+)
 from sift.kernel.access.entity_facets import tag_seen, tag_seen_binds
 from sift.kernel.access.filter_parts import guest_shelf
 from sift.kernel.access.kept_counts import CountsOf, kept_counts
@@ -321,7 +327,9 @@ class CollectionService:
         """Hide a collection, or bring it back, for this user; the caller resolves it."""
         now = self._now()
         # The hide and the note that makes cached pictures unreachable go together.
-        async with self._db.write() as connection:
+        async with visibility_hiding.pressed(
+            self._db, viewer.id, "collection", collection_id, hidden=vault
+        ) as connection:
             before = await opinion_before(
                 connection,
                 subject_kind="collection",

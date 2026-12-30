@@ -15,6 +15,7 @@ from sift.kernel.access import (
     visibility_by_media,
     visibility_by_viewed,
     visibility_due,
+    visibility_hiding,
     visibility_made,
     visibility_moving,
     visibility_newest,
@@ -133,7 +134,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 47
+VERSION = 48
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -472,6 +473,7 @@ async def _create_triggers(connection: Connection) -> None:
         await connection.execute(table)
     await connection.execute(visibility_settled.CREATE_UNDECIDED)
     await connection.execute(visibility_settled.CREATE_READ)
+    await connection.execute(visibility_hiding.CREATE)
     await visibility_moving.create(connection)
     await visibility_settled.create_step_views(connection, _built().triggers)
     for _name, _table, ddl in _built().triggers:
@@ -668,7 +670,17 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (31, 45, _alone(band_sizes_in_thousands)),
         (45, 46, _alone(record_what_arrives)),
         (46, 47, _alone(number_the_moves)),
+        (47, 48, _alone(page_large_hides)),
     )
+
+
+async def page_large_hides(connection: Connection) -> None:
+    """The version 48 step, safe to run again: the table of the hides under way, and the triggers
+    rewritten to leave a hide of many files to the pages of its press. Nothing stored is read or
+    moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.hides_paged")
 
 
 async def number_the_moves(connection: Connection) -> None:
@@ -1004,6 +1016,7 @@ async def keep_true(connection: Connection) -> None:
         log.warning("visibility.ancestry_repaired")
         await refresh_everything(connection)
         return
+    await visibility_hiding.finish_at_start(connection)
     # A commit that went round the hook left its filings undecided.
     if await visibility_settled.decide_once(connection):
         log.warning("visibility.undecided_settled")

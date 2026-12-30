@@ -64,6 +64,8 @@ _WRITES = (
     "db.execute(",
     "self.write()",
     "self._write(",
+    # A press that hides or shows a thing for one User, its files held back a page a write.
+    "visibility_hiding.pressed(",
 )
 
 #: The spellings a walk of `service.py` with `_db` alone would miss, which is why the walk reads
@@ -141,6 +143,14 @@ SILENT: dict[str, str] = {
     "dedup.changes.let_go": "forgets pair changes a grouping just kept no longer reads; no screen draws them",
     "kernel.access.visibility_by_media._fill": "fills counts a column reads only once whole, the figures it worked out before; nothing shown changes",
     "kernel.access.visibility_by_media._drop_stale": "drops counts a column no longer reads (the set is marked stale first), a User and kind per write; the column walks the files meanwhile and says the same figures",
+    "kernel.access.visibility_hiding.pressed": (
+        "opens the write of a press that hides or shows; every caller is read as a write of its own"
+        " (`visibility_hiding.pressed(`) and judged by name"
+    ),
+    "kernel.access.visibility_hiding._finish": (
+        "a page of a hide whose press has not answered; the last page's write tells its User"
+        " (`_pick_covers`)"
+    ),
     "kernel.access.visibility_refill.remember": "an empty write at start-up that learns the writer, so the pages a press leaves start; each page announces to its User",
     "kernel.db_boot._recorded_versions": "the schema's own version table, made at start-up with nobody connected to tell",
     "library_roots.service.remember_taken_whole": "the size and age of an archive whose pictures are all taken in, read only by the next scan; no screen draws it",

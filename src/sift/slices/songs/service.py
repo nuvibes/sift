@@ -23,7 +23,7 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
-from sift.kernel.access import ObjectType, Viewer, gone_from_hidden
+from sift.kernel.access import ObjectType, Viewer, gone_from_hidden, visibility_hiding
 from sift.kernel.access.stamps import bump_stamps_for_object
 from sift.kernel.audience import EVERY_ADMIN, EVERY_VIEW, Audience
 from sift.kernel.changes import About, announce, telling, who_may_see_this_thing, whoever_sees
@@ -448,7 +448,9 @@ class SongService:
         hiding a song conceals the FILES that carry it as well as its row (the verdict's own arm),
         so the revocation stamp moves in the same transaction."""
         now = self._now()
-        async with self._db.write() as connection:
+        async with visibility_hiding.pressed(
+            self._db, viewer.id, "song", song_id, hidden=vault
+        ) as connection:
             before = await opinion_before(
                 connection,
                 subject_kind="song",

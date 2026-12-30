@@ -12,10 +12,11 @@ import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import cast
 
-from sift.kernel.access import groups
+from sift.kernel.access import groups, visibility_hiding
 from sift.kernel.access.repository.assets import (
     _SET_ASSET_VAULT,
     _SET_ASSET_VAULT_MANY,
@@ -247,6 +248,7 @@ class Repository(
                 kind=OpinionKind.HIDE,
                 after=1 if vault else 0,
             ),
+            write=visibility_hiding.pressed(self._db, viewer.id, "folder", folder_id, hidden=vault),
         )
         return True
 
@@ -546,16 +548,17 @@ class Repository(
         opinion: OpinionWrite | None = None,
         then: Callable[[Connection, list[Row]], Awaitable[None]] | None = None,
         taken: bool = False,
+        write: AbstractAsyncContextManager[Connection] | None = None,
     ) -> list[Row]:
         """A write that changes what one user may see, and the note that says so. `then` is the
         rest of the same change, given the rows the statement answered; `taken`, whether it can
-        only take from them.
+        only take from them; `write`, the write it is made in where it is not a plain one.
 
         One transaction, so no window leaves old pictures readable after the change. `events` ride
         in it too, since these acts leave nothing else behind. `opinion` is read BEFORE the
         statement, because after the upsert nothing remembers the value it replaced.
         """
-        async with self._db.write() as connection:
+        async with write or self._db.write() as connection:
             before = (
                 None
                 if opinion is None

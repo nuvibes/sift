@@ -148,6 +148,11 @@ NOT_FOLLOWED: Mapping[str, str] = {
         "a share's files still being decided, a page at a time from the facts as they stand; the "
         "write that takes files from its thing turns it into a filing of that User's whole library"
     ),
+    "visibility_hiding": (
+        "a hide whose files are being held back, let go by the merge itself: the User's own state of "
+        "the one going moves to the one kept or goes with it, and the triggers on that state decide "
+        "every file it reaches and drop the row"
+    ),
     "workbench_press_objects": (
         "a total of the record per press, kept by the record's own triggers as a merge rewrites "
         "what each act was done with"

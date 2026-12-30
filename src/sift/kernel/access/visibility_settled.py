@@ -20,6 +20,7 @@ from sift.kernel.access import (
     tables_held,
     visibility_arrivals,
     visibility_beside,
+    visibility_hiding,
     visibility_moving,
     visibility_newest,
     visibility_owing,
@@ -963,6 +964,7 @@ async def start_empty(connection: Connection) -> None:
         CREATE,
         *TABLES,
         visibility_owing.CREATE,
+        visibility_hiding.CREATE,
         CREATE_UNDECIDED,
         CREATE_READ,
         *visibility_moving.TABLES,
@@ -971,6 +973,7 @@ async def start_empty(connection: Connection) -> None:
     cleared = (
         CLEAR_OWED,
         visibility_owing.CLEAR,
+        visibility_hiding.CLEAR,
         CLEAR_MEMBERS,
         CLEAR_MOVED,
         CLEAR_FILING,

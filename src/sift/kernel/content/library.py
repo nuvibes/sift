@@ -614,9 +614,13 @@ class LibraryStore:
 
     async def set_root_hidden(self, user_id: str, root_id: str, *, hidden: bool) -> None:
         """Hide a library, or bring it back, for this user only; permission is the route's."""
+        from sift.kernel.access import visibility_hiding
+
         now = self._now()
         # One transaction with the stamp, so no moment leaves a hidden library in the cache.
-        async with self._db.write() as connection:
+        async with visibility_hiding.pressed(
+            self._db, user_id, "root", root_id, hidden=hidden
+        ) as connection:
             await connection.execute(
                 _SET_ROOT_HIDDEN, (root_id, user_id, int(hidden), now if hidden else None, now)
             )

@@ -26,7 +26,7 @@ pytestmark = pytest.mark.unit
 SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 
 #: The context managers that hold the writer for their block.
-WRITES = frozenset({"write", "telling", "writing", "_writing"})
+WRITES = frozenset({"write", "telling", "writing", "_writing", "pressed"})
 
 #: Each loop allowed inside one write, keyed `path::function::iterable`, with what bounds it.
 BOUNDED: dict[str, str] = {
