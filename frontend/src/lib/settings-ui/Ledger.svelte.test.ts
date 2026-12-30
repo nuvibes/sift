@@ -407,6 +407,24 @@ it('says under a decision what else it wrote, and not once it has been taken bac
 	expect(lines()[1]).not.toContain(more);
 });
 
+it.each([
+	['Undone. The rule leaves them.', 3, 'Undone. The rule leaves them.'],
+	[null, 3, 'All undone']
+])('says after Undo all what the server says of it: %s', async (said, undone, shown) => {
+	mocks.readLedger.mockResolvedValue(
+		page([event('press', { folded: 3, first: 'first', standing: 3, receipt: receipt() })], 1)
+	);
+	mocks.undoAll.mockResolvedValue({ undone, of: 3, said });
+	await draw();
+
+	[...host.querySelectorAll('button')].find((one) => says(one) === 'Undo all')?.click();
+	await settle();
+	await agree();
+	await settle();
+
+	expect(toasts.items.map((one) => one.message)).toContain(shown);
+});
+
 it('sends Decisions back with Undo all, so the press is read the way its line was drawn', async () => {
 	mocks.readLedger.mockResolvedValue(
 		page([event('press', { folded: 3, first: 'first', standing: 3, receipt: receipt() })], 1)

@@ -131,6 +131,21 @@ describe('whether the actions are offered at all', () => {
 		expect(button('Undo move')).toBeUndefined();
 	});
 
+	it.each([['The file is back, and stays there.'], [null]])(
+		'says what the server adds to an undo, and nothing where it adds nothing (%s)',
+		async (said) => {
+			allowed({ undo_move_id: 'move-1', undo_kind: 'move' });
+			post.mockResolvedValue({ filename: 'clip.mp4', said });
+			await render();
+
+			button('Undo move')!.click();
+
+			await vi.waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+			expect(post).toHaveBeenCalledWith('/moves/move-1/undo', {});
+			expect(show.mock.calls).toEqual(said === null ? [] : [[said]]);
+		}
+	);
+
 	it('does not offer undoing a move when there is nothing to put back', async () => {
 		allowed();
 

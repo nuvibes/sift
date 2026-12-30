@@ -130,6 +130,7 @@ class OrganizeDone(Wire):
     filename: str
     folder_id: str | None = None
     move_id: str | None = None
+    said: str | None = None
 
 
 class OrganizeCopy(Wire):

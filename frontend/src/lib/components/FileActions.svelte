@@ -141,6 +141,7 @@
 			if (wanted !== id) return;
 			shownName = done.filename;
 			onrenamed?.(done.filename);
+			if (done.said) toasts.show(done.said);
 			await ask(wanted);
 		} catch (failure) {
 			toasts.show(refusal(failure, "Sift couldn't undo your last change to this file"), {

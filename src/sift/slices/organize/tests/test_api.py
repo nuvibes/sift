@@ -24,6 +24,7 @@ from sift.kernel.tests.silent_disk import SilentDisk
 from sift.main import create_app
 from sift.slices.organize import batch
 from sift.slices.organize import service as organize_service
+from sift.slices.organize.moving import LEFT_AFTER_UNDO
 from sift.testing.auth import establish_session
 from sift.testing.library import (
     hide_for,
@@ -313,6 +314,36 @@ def test_a_move_into_another_library_folder_is_undone_back_into_the_first(
     assert (library / "clip.mp4").exists()
     assert not (other / "clip.mp4").exists()
     assert client.get(f"/api/assets/{ASSET_ID}/organize").json()["undo_move_id"] is None
+
+
+@pytest.mark.parametrize("by_a_rule", [True, False])
+def test_the_undo_of_a_rules_move_says_the_file_stays_put_back(
+    client: TestClient, library: Path, tmp_path: Path, by_a_rule: bool
+) -> None:
+    seed(client, library, tmp_path)
+    (library / "sorted").mkdir()
+    seed_folder(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        RIGHT_FOLDER,
+        root_id=ROOT_ID,
+        parent_id=TOP_FOLDER,
+        rel_path="sorted",
+    )
+    sign_in(client, "admin")
+    moved = client.post(
+        "/api/assets/move", json={"asset_ids": [ASSET_ID], "folder_id": RIGHT_FOLDER}
+    )
+    assert moved.json()["changed"] == 1
+    write_rows(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        [("UPDATE file_moves SET moved_by_sift = ?", (int(by_a_rule),))],
+    )
+    offered = client.get(f"/api/assets/{ASSET_ID}/organize").json()
+
+    response = client.post(f"/api/moves/{offered['undo_move_id']}/undo")
+
+    assert response.status_code == 200, response.text
+    assert response.json()["said"] == (LEFT_AFTER_UNDO if by_a_rule else None)
 
 
 def test_moving_to_a_folder_that_is_not_there_is_skipped_and_says_so(

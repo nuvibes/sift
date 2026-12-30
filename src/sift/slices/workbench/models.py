@@ -132,6 +132,8 @@ class UndoneFoldView(Wire):
 
     undone: int = 0
     of: int = 0
+    #: What every one of them said, where they all went back and said the same.
+    said: str | None = None
 
 
 # The ledger feed: events, most with nothing to undo, a receipt only where there is one.

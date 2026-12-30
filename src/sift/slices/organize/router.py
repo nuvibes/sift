@@ -57,7 +57,7 @@ from sift.slices.organize.models import (
     RenameRow,
     RuleFolders,
 )
-from sift.slices.organize.moving import MOVER, Mover
+from sift.slices.organize.moving import LEFT_AFTER_UNDO, MOVER, Mover
 from sift.slices.organize.rules import Placed, Rule, RuleRefused, Spot, Timing
 from sift.slices.organize.service import (
     ORGANIZER,
@@ -118,6 +118,7 @@ def _done(result: Organized) -> OrganizeDone:
         filename=result.filename,
         folder_id=result.folder_id,
         move_id=result.move_id or None,
+        said=LEFT_AFTER_UNDO if result.left_by_rules else None,
     )
 
 

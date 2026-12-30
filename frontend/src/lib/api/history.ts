@@ -142,17 +142,17 @@ function undoneOfRun(undone: number, of: number): string | null {
 }
 
 /** Take one act back through its door, and answer what a toast says of it: the line it was pressed
- *  on, or the server's words where part of the act could not go back. */
+ *  on, or the server's words where part of the act could not go back or a rule leaves the file alone. */
 export async function undoAt(door: UndoDoor, line: UndoneLine): Promise<ToastWords> {
 	return (await leftBy(door)) ?? undoneOf(line);
 }
 
-/** Take the act back. The words for what could not go back; null where the act went back whole. */
+/** Take the act back. The server's words where it has any; null where the act went back whole. */
 async function leftBy(door: UndoDoor): Promise<ToastWords | null> {
 	const id = encodeURIComponent(door.id);
 	if (door.kind === 'move') {
-		await api.post(`/moves/${id}/undo`, {});
-		return null;
+		const done = await api.post<components['schemas']['OrganizeDone']>(`/moves/${id}/undo`, {});
+		return done?.said ?? null;
 	}
 	/* A rename, given back its old name by the thing's own slice. */
 	if (door.kind === 'tag_rename') {

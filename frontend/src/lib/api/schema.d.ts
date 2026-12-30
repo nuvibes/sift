@@ -21117,6 +21117,8 @@ export interface components {
             location_id: string;
             /** Move Id */
             move_id: string | null;
+            /** Said */
+            said: string | null;
         };
         /**
          * OrganizeOptions
@@ -27996,6 +27998,8 @@ export interface components {
              * @default 0
              */
             of: number;
+            /** Said */
+            said: string | null;
             /**
              * Undone
              * @default 0

@@ -33,6 +33,15 @@ class Board:
     queues: list[Summary]
 
 
+@dataclass(frozen=True, slots=True)
+class FoldUndone:
+    """How many decisions of a fold went back, and what every one of them said where they all
+    went back and said the same."""
+
+    undone: int
+    said: str | None = None
+
+
 class WorkbenchService:
     """What the workbench itself owns: the board and undo."""
 
@@ -56,7 +65,12 @@ class WorkbenchService:
 
     async def undo_each(self, viewer: Viewer, decision_ids: Sequence[str]) -> int:
         """Put back each decision through its own undo, one at a time, and say how many moved."""
+        return (await self.undo_fold(viewer, decision_ids)).undone
+
+    async def undo_fold(self, viewer: Viewer, decision_ids: Sequence[str]) -> FoldUndone:
+        """`undo_each`, with the sentence the decisions share."""
         undone = 0
+        said: set[str | None] = set()
         queue = ""
         # One whole-library pass after the last reversal, not one part way through.
         async with settles_sent_once():
@@ -64,12 +78,14 @@ class WorkbenchService:
                 try:
                     put, queue = await self._reverse(viewer, one)
                     undone += int(put.put_back > 0)
+                    said.add(put.said)
                 except NotFound:
                     # Already taken back, or from an area this build no longer has.
                     continue
         log.info("workbench.undo_all", queue=queue, undone=undone, of=len(decision_ids))
         _rung(undone)
-        return undone
+        whole = undone == len(decision_ids) and len(said) == 1
+        return FoldUndone(undone, said.pop() if whole else None)
 
     async def _reverse(self, viewer: Viewer, decision_id: str) -> tuple[Reversal, str]:
         """One reversal without its log line, so a fold of thousands writes one line."""

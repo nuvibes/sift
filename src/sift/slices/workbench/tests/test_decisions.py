@@ -24,7 +24,7 @@ from sift.kernel.vocabulary import Subject
 from sift.kernel.workbench import ASSET, Reversal, Workbench
 from sift.slices.workbench.models import LedgerEventView
 from sift.slices.workbench.router import ledger
-from sift.slices.workbench.service import NotFound, WorkbenchService
+from sift.slices.workbench.service import FoldUndone, NotFound, WorkbenchService
 from sift.slices.workbench.store import Store
 from sift.slices.workbench.tests.conftest import FakeQueue
 from sift.testing.fixtures import World
@@ -180,6 +180,28 @@ async def test_an_undo_that_put_back_only_some_acts_says_how_many(
     # Taken back, all the same: what went back went back, and a second press finds nothing.
     with pytest.raises(NotFound):
         await service.undo(admin, decision_id)
+
+
+async def test_a_fold_says_what_every_decision_in_it_said(
+    service: WorkbenchService, store: Store, workbench: Workbench, admin: Viewer
+) -> None:
+    """Only where all went back and all said the same; else the counts say it."""
+    queue = FakeQueue(name="folders", counts=Reversal(put_back=1, of=1, said="It stays there."))
+    workbench.register(queue)
+    all_alike = [await record(store, admin) for _ in range(3)]
+
+    assert await service.undo_fold(admin, all_alike) == FoldUndone(3, "It stays there.")
+    one_more = await record(store, admin)
+    assert await service.undo_fold(admin, [*all_alike, one_more]) == FoldUndone(1, None)
+
+    unlike = [await record(store, admin) for _ in range(2)]
+    answers = iter([Reversal(1, 1, "It stays there."), Reversal(1, 1, "It went elsewhere.")])
+
+    async def reverse(*_given: object) -> Reversal:
+        return next(answers)
+
+    queue.reverse = reverse  # type: ignore[method-assign]
+    assert await service.undo_fold(admin, unlike) == FoldUndone(2, None)
 
 
 async def test_the_decisions_that_went_back_along_with_one_read_as_taken_back(

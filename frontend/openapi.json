@@ -19564,6 +19564,17 @@
               }
             ],
             "title": "Move Id"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
           }
         },
         "required": [
@@ -19571,7 +19582,8 @@
           "location_id",
           "filename",
           "folder_id",
-          "move_id"
+          "move_id",
+          "said"
         ],
         "title": "OrganizeDone",
         "type": "object"
@@ -35752,6 +35764,17 @@
             "title": "Of",
             "type": "integer"
           },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
+          },
           "undone": {
             "default": 0,
             "title": "Undone",
@@ -35760,7 +35783,8 @@
         },
         "required": [
           "undone",
-          "of"
+          "of",
+          "said"
         ],
         "title": "UndoneFoldView",
         "type": "object"

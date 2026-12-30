@@ -897,8 +897,8 @@ async def undo_all(
     ]
     if not receipts:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Nothing on that line can be undone.")
-    undone = await service.undo_each(viewer, receipts)
-    return UndoneFoldView(undone=undone, of=len(receipts))
+    done = await service.undo_fold(viewer, receipts)
+    return UndoneFoldView(undone=done.undone, of=len(receipts), said=done.said)
 
 
 @ledger_router.post("/{event_id}/undo-run", dependencies=[Depends(csrf_protect)])

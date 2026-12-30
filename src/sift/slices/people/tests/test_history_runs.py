@@ -84,7 +84,7 @@ def test_undo_hands_the_whole_run_to_each_receipts_own_undo(
     done = client.post("/api/ledger/R2/undo-run")
     nothing = client.post(f"/api/ledger/{NEVER_EXISTED}/undo-run")
 
-    assert (done.status_code, done.json()) == (200, {"undone": 2, "of": 2})
+    assert (done.status_code, done.json()) == (200, {"undone": 2, "of": 2, "said": None})
     assert sorted(asked[0]) == ["R1", "R2"]
     assert nothing.status_code == 404
 

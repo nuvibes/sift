@@ -202,7 +202,7 @@
 		undoing = event.id;
 		try {
 			const done = await undoAll(event.id, narrowing);
-			toasts.show(COPY.undoneAll(done.undone, done.of));
+			toasts.show(done.said ?? COPY.undoneAll(done.undone, done.of));
 			await reload();
 		} catch (error) {
 			toasts.show(COPY.notUndone, { tone: 'error', failure: error });

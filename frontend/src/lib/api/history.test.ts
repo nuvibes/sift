@@ -123,6 +123,13 @@ describe('taking an event back', () => {
 		}
 	});
 
+	it('says how long a file a rule had moved stays put back', async () => {
+		mocked.post.mockResolvedValueOnce({ said: 'The file is back, and stays there.' });
+		expect(await undoAt({ kind: 'move', id: 'm1' }, line)).toBe(
+			'The file is back, and stays there.'
+		);
+	});
+
 	it("says how many of a run's matches went back, and how many could not", async () => {
 		mocked.post.mockResolvedValueOnce({ undone: 2, of: 5 });
 		expect(await undoAt({ kind: 'recognized_run', id: 'r3' }, line)).toBe(
