@@ -8,9 +8,11 @@ A move a grant or a hide tells a User of takes that User's rows of the files in 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,8 +23,10 @@ from sift.kernel.access import (
     visibility_refill,
     visibility_settled,
 )
-from sift.kernel.db import Database
-from sift.kernel.db_writer import PagePacer
+from sift.kernel.config import Settings
+from sift.kernel.content.library import LibraryStore
+from sift.kernel.db import Connection, Database
+from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
 from sift.kernel.ids import new_id
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
 from sift.testing.fixtures import World
@@ -791,3 +795,35 @@ async def test_a_library_at_version_thirty_six_takes_the_recorded_moves_without_
             "SELECT name FROM pragma_table_info(?)", ("visibility_step_" + step,)
         )
         assert [str(row[0]) for row in columns] == ["id", "was", "now", "kept"]
+
+
+async def test_a_folder_removed_while_a_move_waits_reads_the_waiting_files_in_pages_first(
+    library: Library, tmp_path: Path
+) -> None:
+    """The write the folder goes in finds nothing waiting, so it holds the writer for itself alone."""
+    _lib, database = library
+    folder, parent, top, _files = await _folder(database)
+    await database.execute(_MOVE_FOLDER, (top, folder))
+    waited = len(await _waiting(database))
+    assert waited > PRESS_FIRST_PAGE
+
+    entered: list[int] = []
+    real = database.write
+
+    @contextlib.asynccontextmanager
+    async def counted(*args: Any, **kwargs: Any) -> AsyncIterator[Connection]:
+        async with real(*args, **kwargs) as connection:
+            entered.append(await _number(database, _LEFT["waiting"]))
+            yield connection
+
+    store = LibraryStore(database, Settings(data_dir=tmp_path / "d", cache_dir=tmp_path / "c"))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(database, "write", counted)
+        assert await store.remove_folder(parent)
+
+    assert entered[0] == waited
+    assert entered[-1] == 0
+    assert len(entered) > 2
+    assert await _waiting(database) == set()
+    await _to_the_end(database)
+    assert await _differences(database) == []

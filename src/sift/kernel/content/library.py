@@ -699,6 +699,7 @@ class LibraryStore:
             for row in await self._db.fetch_all(_LOCATED_UNDER_ROOT, (root_id,))
         ]
         named = await self._db.fetch_one("SELECT name FROM library_roots WHERE id = ?", (root_id,))
+        await self._waiting_read_first()
         async with self._db.write() as connection:
             rows = list(await connection.execute_fetchall(_DELETE_ROOT, (root_id,)))
             if rows:
@@ -867,10 +868,17 @@ class LibraryStore:
         """Every folder row in one library, in one answer."""
         return await self.folders_in_subtree(root_id, ROOT_REL_PATH)
 
+    async def _waiting_read_first(self) -> None:
+        # Imported here: who may see a folder is decided above this layer.
+        from sift.kernel.access.visibility_withdrawing import waiting_read_first
+
+        await waiting_read_first(self._db)
+
     async def remove_folder(self, folder_id: str) -> bool:
         """Forget one folder and its subtree, keeping its files; the caller drops grants first."""
         if not is_id(folder_id):
             return False
+        await self._waiting_read_first()
         async with self._db.write() as connection:
             shown = await who_may_see_this_thing(connection, "folder", folder_id)
             rows = list(await connection.execute_fetchall(_DELETE_FOLDER, (folder_id,)))

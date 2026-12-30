@@ -166,6 +166,13 @@ async def _read_the_waiting(database: Database) -> None:
     log.info("visibility.waiting_read", pages=pages)
 
 
+async def waiting_read_first(database: Database) -> None:
+    """Before a write a folder or a library folder goes in, which reads every file a move left
+    waiting while it holds the writer: they are read here instead, a page a write."""
+    if await database.fetch_one(visibility_moving.ANY_WAITING) is not None:
+        await _read_the_waiting(database)
+
+
 @asynccontextmanager
 async def withdrawn_first(
     database: Database, kind: str, object_id: str, parent_id: str | None
