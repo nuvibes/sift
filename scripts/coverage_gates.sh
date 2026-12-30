@@ -1215,6 +1215,7 @@ COV_LABELS=(
   "coverage: use history gate"
   "coverage: held read gate"
   "coverage: two texts gate"
+  "coverage: memory counter gate"
   "coverage: kept from gate"
 )
 COV_FNS=(
