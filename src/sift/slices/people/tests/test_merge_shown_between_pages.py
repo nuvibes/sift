@@ -228,6 +228,7 @@ def _pages_by_hand(monkeypatch: pytest.MonkeyPatch) -> visibility_refill.Paced:
     monkeypatch.setattr(visibility_refill, "PACED", lambda: paced)
     monkeypatch.setattr(merge_paged, "PAGE_FIRST", 10)
     monkeypatch.setattr(merge_paged, "PAGE_MOST", 10)
+    monkeypatch.setattr(merge_paged, "ACTS_LEAST", 1)
     return paced
 
 

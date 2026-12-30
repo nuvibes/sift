@@ -40,6 +40,7 @@ _PEOPLE = "SELECT COUNT(*) AS n FROM people WHERE id = ?"
 def _small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(merge_paged, "PAGE_FIRST", PAGE)
     monkeypatch.setattr(merge_paged, "PAGE_MOST", PAGE)
+    monkeypatch.setattr(merge_paged, "ACTS_LEAST", 1)
 
 
 async def _moved(_rows: int) -> None:

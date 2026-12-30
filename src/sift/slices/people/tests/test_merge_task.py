@@ -62,6 +62,7 @@ def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(merge_paged, "PagePacer", partial(PagePacer, target_ms=math.inf))
     monkeypatch.setattr(merge_paged, "PAGE_FIRST", PAGE)
     monkeypatch.setattr(merge_paged, "PAGE_MOST", PAGE)
+    monkeypatch.setattr(merge_paged, "ACTS_LEAST", 1)
 
 
 async def _two_people(temp_db: Database, access: Repository) -> tuple[PeopleService, Any, str, str]:
@@ -452,6 +453,16 @@ def test_a_large_merge_of_sites_answers_with_its_task(
     assert gone not in listed and keep in listed
     again = client.post("/api/sites/merge", json={"sites": [gone], "into": keep})
     assert again.status_code == 404
+
+
+def test_a_page_of_the_record_is_never_cut_to_an_act_or_two() -> None:
+    """Every page sums its acts' presses again, so pages cut small cost a long press the most."""
+    pacer = merge_paged._acts_pacer()
+    for _ in range(5):
+        pacer.held(400.0)
+    assert pacer.size == merge_paged.ACTS_LEAST == 100
+    pacer.held(1.0)
+    assert pacer.size > merge_paged.ACTS_LEAST
 
 
 def test_the_task_says_what_it_merged() -> None:

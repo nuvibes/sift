@@ -52,9 +52,9 @@ MOST_WHILE_WAITING = 100
 #: Rows the first page moves; later pages are sized by `PagePacer` to its background target.
 PAGE_FIRST = 20
 PAGE_MOST = 1_000
-#: Acts the first page of the record moves: an act's row can cost tens of milliseconds, its press
-#: summed again, and nothing has measured one yet.
-ACTS_FIRST = 1
+#: The fewest acts a page of the record moves: every page sums the presses its acts were in again,
+#: so smaller pages of one long press cost more in all.
+ACTS_LEAST = 100
 
 
 def _filed(table: str, column: str, *, collides: bool = False) -> Paged:
@@ -245,6 +245,10 @@ async def _site_pages(
     await paced(PagePacer(1, most=1), usernames, moved)
 
 
+def _acts_pacer() -> PagePacer:
+    return PagePacer(ACTS_LEAST, most=PAGE_MOST, least=ACTS_LEAST, apart=True)
+
+
 async def _acts(
     database: Database, kind: str, one: merging.Going, *, keeping: str, moved: Moved
 ) -> None:
@@ -256,8 +260,7 @@ async def _acts(
                 connection, kind=kind, losing=one.id, keeping=keeping, name=one.name, most=size
             )
 
-    # Each page sums again the presses its acts were in, which no smaller page makes cheaper.
-    await paced(PagePacer(ACTS_FIRST, most=PAGE_MOST, apart=True), page, moved)
+    await paced(_acts_pacer(), page, moved)
 
 
 async def _let_go(database: Database, kind: str, keeping: str, going: list[merging.Going]) -> None:
@@ -274,7 +277,7 @@ async def _let_go(database: Database, kind: str, keeping: str, going: list[mergi
                     connection, kind=kind, losing=losing, keeping=keeping, most=size
                 )
 
-        await paced(PagePacer(ACTS_FIRST, most=PAGE_MOST, apart=True), page, nothing)
+        await paced(_acts_pacer(), page, nothing)
     async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
         await merging.let_go(connection, kind, keeping)
 

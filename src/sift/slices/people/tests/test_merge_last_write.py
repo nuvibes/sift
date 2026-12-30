@@ -209,6 +209,7 @@ class Pair:
 def small_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(merge_paged, "PAGE_FIRST", 3)
     monkeypatch.setattr(merge_paged, "PAGE_MOST", 3)
+    monkeypatch.setattr(merge_paged, "ACTS_LEAST", 1)
 
 
 async def _last_write_steps(
