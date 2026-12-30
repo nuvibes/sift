@@ -218,3 +218,23 @@ def test_a_cancel_of_one_pass_stops_its_own_run_and_no_pass_beside_it(
 
     fingerprint = sorted(t for t, f in registered_families().items() if f == "fingerprint")
     assert flagged == [["face_scan"], fingerprint] and fingerprint
+
+
+def test_a_task_still_running_under_a_pause_says_it_is_finishing(client: TestClient) -> None:
+    from sift.slices.media_jobs.router_controls import FINISHING
+
+    going = "01HX00000000000000000000F1"
+    seed(client, going, state="running", job_type="merge_people")
+    sign_in(client, "admin")
+
+    def note() -> str | None:
+        page = client.get("/api/jobs", params={"limit": 100}).json()
+        said: str | None = {one["id"]: one for one in page["jobs"]}[going]["note"]
+        return said
+
+    client.post("/api/jobs/pause", json={"type": "identify"})
+    assert note() != FINISHING, "another kind's pause"
+    client.post("/api/jobs/pause", json={})
+    assert note() == FINISHING
+    client.post("/api/jobs/resume", json={})
+    assert note() != FINISHING

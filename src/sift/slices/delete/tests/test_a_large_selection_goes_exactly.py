@@ -388,7 +388,9 @@ async def test_a_delete_cut_short_before_a_write_is_finished_and_counted_whole(
     )
 
 
-async def test_a_paused_queue_lets_the_delete_under_way_end(
+@pytest.mark.parametrize("pressed", ["every task", "its row", "the benchmark"])
+async def test_a_delete_paused_part_way_is_finished_when_it_is_resumed(
+    pressed: str,
     pool_of: Any,
     slow: Any,
     ids: list[str],
@@ -401,33 +403,32 @@ async def test_a_paused_queue_lets_the_delete_under_way_end(
     job_id = await task.start(job_queue, ids, mode="disk", actor=admin)
     pool = await pool_of()
     await until(disk.reached.is_set, "a file of the first page being deleted")
-    pool.holding.hold(None)
-    disk.go.set()
-    row = await until(lambda: _over(job_queue, job_id), "the delete ending")
-
-    assert (_on_disk(managed), await _listed(temp_db)) == (set(), set())
-    assert (row.state, row.note) == (JobState.DONE, f"Deleted {FILES} files from disk.")
-
-
-async def test_a_delete_asked_to_pause_ends_after_its_page_and_says_what_is_left(
-    pool_of: Any,
-    slow: Any,
-    ids: list[str],
-    managed: Library,
-    admin: Viewer,
-    temp_db: Database,
-    job_queue: JobQueue,
-) -> None:
-    disk = slow()
-    job_id = await task.start(job_queue, ids, mode="disk", actor=admin)
-    pool = await pool_of()
-    await until(disk.reached.is_set, "a file of the first page being deleted")
-    assert await job_queue.pause(job_id)
+    if pressed == "every task":
+        pool.holding.hold(None)
+    else:
+        assert await job_queue.pause(job_id, for_benchmark=pressed == "the benchmark")
     await _told(pool, STOP_TO_PAUSE)
     disk.go.set()
-    row = await until(lambda: _over(job_queue, job_id), "the delete ending")
+    await until(lambda: not job_queue.in_hand, "the delete stopping")
+    stopped = await job_queue.get(job_id)
+    assert stopped is not None
+    assert stopped.state is (JobState.QUEUED if pressed == "every task" else JobState.PAUSED)
 
     assert _on_disk(managed) == await _listed(temp_db)
     assert len(_on_disk(managed)) == FILES - PAGE_FILES
     assert await count_of(temp_db, RECORDED) == PAGE_FILES
-    assert row.note == f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files still to do."
+    assert stopped.note == (
+        f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files still to do."
+    )
+
+    if pressed == "every task":
+        pool.holding.release(None)
+    elif pressed == "its row":
+        assert await job_queue.resume(job_id)
+    else:
+        assert await job_queue.resume_after_benchmark() == [job_id]
+    row = await until(lambda: _over(job_queue, job_id), "the delete ending")
+
+    assert (_on_disk(managed), await _listed(temp_db)) == (set(), set())
+    assert (row.state, row.note) == (JobState.DONE, f"Deleted {FILES} files from disk.")
+    assert await count_of(temp_db, RECORDED) == FILES

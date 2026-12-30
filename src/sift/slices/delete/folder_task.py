@@ -25,8 +25,7 @@ from typing import Any, Final
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.job_lines import MOST_KEPT, SAID, Kept, Run, kept, plain
 from sift.kernel.jobs import (
-    STOP_TO_HAND_BACK,
-    JobCanceled,
+    STOP_TO_CANCEL,
     JobContext,
     JobFailedPermanently,
     JobQueue,
@@ -195,8 +194,8 @@ async def delete_folder(
     access: Repository,
     forgets: Callable[[], ForgetGoneSeam],
 ) -> None:
-    """Carry out a folder delete handed to a task. Stopped by a pause or a cancel, it keeps what it
-    did and says so; Sift stopping hands it back to go on with the files not yet reached."""
+    """Carry out a folder delete handed to a task. Canceled, it keeps what it did and says
+    so; a pause, or Sift stopping, leaves the files not yet reached for its next run."""
     called_off = asyncio.Event()
     stretch = asyncio.create_task(
         _stretch(context, called_off, deleter=deleter, access=access, forgets=forgets)
@@ -213,7 +212,7 @@ async def delete_folder(
         await context.say_canceled(_with_title(context, ended.added()), plain(ended.note))
         raise
     if ended.handed_back:
-        raise JobCanceled(f"job {context.job.id} is handed back: Sift is stopping")
+        context.put_down()
     if ended.failed is not None:
         raise JobFailedPermanently(plain(ended.failed))
 
@@ -283,7 +282,7 @@ async def _stretch(
             return _Ended(["The folder is no longer in Sift."])
         # The stretch before a stop had taken the folder itself.
         cleared = FolderCleared(files=0, directories=0, left_behind=False)
-    handed_back = bool(cleared.left) and context.stopping() == STOP_TO_HAND_BACK
+    handed_back = bool(cleared.left) and context.stopping() != STOP_TO_CANCEL
     if not (cleared.left or cleared.kept or cleared.added or cleared.changed):
         await _forget_the_folder(context, folder_id, forgets(), actor)
     ended = await _ended(cleared, count, deleter=deleter, access=access, actor=actor)

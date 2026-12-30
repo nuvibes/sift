@@ -33,7 +33,7 @@ from sift.kernel.access.constraints import FILES_LEAVING_TASK
 from sift.kernel.access.job_lines import MOST_KEPT, Counted, Run, kept, plain
 from sift.kernel.access.sentences_pieces import files
 from sift.kernel.jobs import (
-    STOP_TO_HAND_BACK,
+    STOP_TO_CANCEL,
     JobContext,
     JobFailedPermanently,
     JobQueue,
@@ -439,7 +439,7 @@ class _Ended:
     note: Sequence[Run]
     failed: Sequence[Run] | None = None
     names: Mapping[str, Any] = field(default_factory=dict)
-    #: The work still to do, for a stretch Sift's own stop ended.
+    #: The work still to do, for a stretch a pause or Sift's own stop ended.
     handed_back: Mapping[str, Any] | None = None
     #: The same for a canceled row that is run again, which tries the files that stayed as well.
     run_again: Mapping[str, Any] = field(default_factory=dict)
@@ -448,8 +448,8 @@ class _Ended:
 async def delete_files(
     context: JobContext, *, deleter: Deleter, access: Repository, whole: Whole | None = None
 ) -> None:
-    """Carry out a delete handed to a task. Stopped by a pause or a cancel, it keeps what it did
-    and says so; Sift stopping hands it back with the files not yet reached."""
+    """Carry out a delete handed to a task. Canceled, it keeps what it did and says so; a
+    pause, or Sift stopping, keeps the files not yet reached for its next run."""
     called_off = asyncio.Event()
     stretch = asyncio.create_task(
         _stretch(context, called_off, deleter=deleter, access=access, whole=whole)
@@ -462,7 +462,7 @@ async def delete_files(
         await context.say_canceled({**ended.run_again, **ended.names}, plain(ended.note))
         raise
     if ended.handed_back is not None:
-        await context.carry_forward({**context.payload, **ended.handed_back})
+        await context.carry_forward({**context.payload, **ended.handed_back}, plain(ended.note))
     await context.keep(ended.names)
     await context.set_note(plain(ended.note))
     if ended.failed is not None:
@@ -667,7 +667,8 @@ async def _ended(
     if whole:
         names["title"] = plain(title)
     handed_back = None
-    if left and context.stopping() == STOP_TO_HAND_BACK:
+    # Any stop but a cancel: a pause withdrawn since still left these undone.
+    if left and context.stopping() != STOP_TO_CANCEL:
         handed_back = {
             **({} if whole else {"asset_ids": left}),
             "total": total,

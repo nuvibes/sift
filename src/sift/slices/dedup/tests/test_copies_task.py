@@ -15,8 +15,10 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import (
     STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
+    STOP_TO_PAUSE,
     JobCanceled,
     JobContext,
+    JobPaused,
     JobQueue,
     SystemCapabilities,
 )
@@ -259,14 +261,22 @@ class Paged(Spy):
         return await progress(1)
 
 
-async def test_a_pass_cut_by_a_restart_carries_what_it_did_and_reports_nothing_yet(
-    job_queue: JobQueue, admin: Viewer, clean_handlers: None, tmp_path: Path
+@pytest.mark.parametrize(
+    ("why", "raises"), [(STOP_TO_HAND_BACK, JobCanceled), (STOP_TO_PAUSE, JobPaused)]
+)
+async def test_a_pass_stopped_part_way_carries_what_it_did_and_reports_nothing_yet(
+    why: str,
+    raises: type[Exception],
+    job_queue: JobQueue,
+    admin: Viewer,
+    clean_handlers: None,
+    tmp_path: Path,
 ) -> None:
     spy = Paged(held=Armed(mode="sift", by_user=admin.id, since=100))
     context, claimed = await _claimed(job_queue, spy, "sift", admin, tmp_path, pressed=True)
-    context.told_to_stop(STOP_TO_HAND_BACK)
+    context.told_to_stop(why)
 
-    with pytest.raises(JobCanceled):
+    with pytest.raises(raises):
         await _run(context, spy, "sift", admin)
 
     assert "finish" not in spy.calls

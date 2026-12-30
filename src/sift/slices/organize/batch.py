@@ -41,7 +41,7 @@ from sift.kernel.access.sentences import names_before
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, telling
 from sift.kernel.db import Database
-from sift.kernel.jobs import STOP_TO_HAND_BACK, JobContext, JobQueue, register_handler
+from sift.kernel.jobs import STOP_TO_CANCEL, JobContext, JobQueue, register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.ledger import extend_receipt
 from sift.kernel.log import get_logger
@@ -684,10 +684,10 @@ def register_handlers(
 async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Repository) -> None:
     """Carry out a batch too large, or too far away, to wait for. Planned again from the disk now.
 
-    Stopping it half way (a pause or a cancel) keeps what it did, and its receipt names exactly
-    that: it is never run a second time, because the template would be filled again over names it
-    already gave. Sift stopping hands it back instead with only the files not yet reached, `{n}`
-    counting on from where it stopped, and the receipt carried for the next stretch to add to.
+    A cancel half way keeps what it did, and its receipt names exactly that: it is never run a
+    second time, because the template would be filled again over names it already gave. A pause, or
+    Sift stopping, keeps only the files not yet reached for its next run, `{n}` counting on from
+    where it stopped, and the receipt carried for that stretch to add to.
     Every rename is on the receipt as it is made, so a row cancelled while it waits, or a stretch
     that fails part way, leaves a receipt for every file it renamed.
     """
@@ -724,8 +724,10 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
     done = await renamer.stretch(
         planned, template, actor=actor, progress=progress, done=_done_of(context.payload)
     )
-    if done.stopped_at is not None and context.stopping() == STOP_TO_HAND_BACK:
-        await context.carry_forward(_carried(context.payload, planned, done, first))
+    if done.stopped_at is not None and context.stopping() != STOP_TO_CANCEL:
+        # Its receipt so far is written as each file is renamed (`BatchRenamer.stretch`).
+        renamed = Applied(renamed=len(done.renamed), skipped=done.skipped, reason=done.reason)
+        await context.carry_forward(_carried(context.payload, planned, done, first), _note(renamed))
     await context.set_note(_note(renamer.finish(done)))
 
 

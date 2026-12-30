@@ -623,20 +623,22 @@ class _Task:
         self.reported.append(fraction)
 
     #: The stop word the task hears once `stop_after` files are done.
-    stop_word = "paused"
+    stop_word = "cancel"
 
     def stopping(self) -> str | None:
         stop = self._stop_after is not None and len(self.reported) >= self._stop_after
         return self.stop_word if stop else None
 
-    async def carry_forward(self, payload: dict[str, Any]) -> None:
-        from sift.kernel.jobs import JobCanceled
+    async def carry_forward(self, payload: dict[str, Any], note: str = "") -> None:
+        from sift.kernel.jobs import STOP_TO_HAND_BACK, JobCanceled, JobPaused
 
-        self.payload = dict(payload)
-        raise JobCanceled("handed back")
+        self.payload, self.left_saying = dict(payload), note
+        raise JobCanceled if self.stop_word == STOP_TO_HAND_BACK else JobPaused
 
 
-async def test_a_batch_handed_back_at_a_stop_renames_only_the_rest_when_it_runs_again(
+@pytest.mark.parametrize("why", ["hand back", "pause"])
+async def test_a_batch_stopped_part_way_renames_only_the_rest_when_it_runs_again(
+    why: str,
     organizer: Organizer,
     temp_db: Database,
     access: Any,
@@ -644,10 +646,10 @@ async def test_a_batch_handed_back_at_a_stop_renames_only_the_rest_when_it_runs_
     add_file: Any,
     admin: Viewer,
 ) -> None:
-    """Sift stopping part way: the row carries on with the files not yet renamed, `{n}` counts
+    """Sift stopping, or a pause, part way: the row carries on with the files not yet renamed, `{n}` counts
     on, no file gets the template filled over the name it was already given, and the batch
     writes one receipt for every file it renamed."""
-    from sift.kernel.jobs import STOP_TO_HAND_BACK, JobCanceled
+    from sift.kernel.jobs import JobCanceled, JobPaused
     from sift.slices.organize.batch import rename_batch
 
     files = [
@@ -669,14 +671,14 @@ async def test_a_batch_handed_back_at_a_stop_renames_only_the_rest_when_it_runs_
         },
         stop_after=1,
     )
-    task.stop_word = STOP_TO_HAND_BACK
+    task.stop_word = why
 
-    with pytest.raises(JobCanceled):
+    with pytest.raises(JobPaused if why == "pause" else JobCanceled):
         await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
 
     (handed,) = await recorder.kept(temp_db)
     assert len(json.loads(handed["payload"])["moves"]) == 1, "on the receipt as it was made"
-    assert task.notes == []
+    assert (task.notes, task.left_saying) == ([], "Renamed 1 file.")
     assert task.payload["asset_ids"] == [one.asset.id for one in files[1:]]
     assert task.payload["first"] == 2
     assert sorted(path.name for path in managed.path.iterdir()) == [

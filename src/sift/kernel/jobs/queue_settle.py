@@ -8,6 +8,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from sift.kernel.ids import new_id
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_handoffs import HandOffs
 from sift.kernel.jobs.queue_rows import (
     PAUSE_WITHDRAWN,
@@ -18,6 +19,7 @@ from sift.kernel.jobs.queue_rows import (
     _check_payload,
     _fetch,
     _for_the_record,
+    _products_named,
 )
 from sift.kernel.jobs.quiet_hours import AT_NOW
 from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY, DEFAULT_PRIORITY
@@ -59,6 +61,10 @@ BACKGROUND_TURN = 8
 
 #: A benchmark's pause, kept on the paused row so a boot after a run cut short resumes it.
 PAUSED_FOR_BENCHMARK = "benchmark"
+
+#: Asked of a running job by a pause of its kind of work, or of every task. It lands waiting rather
+#: than paused: the pause holds waiting work already (`holding.Holding`), and Resume lets it go.
+PAUSED_WITH_ITS_KIND = "held"
 
 #: Rows paused or started again for a benchmark per write, so no other writer waits long.
 PAUSE_CHUNK = 2_000
@@ -198,10 +204,44 @@ _ASK_TO_PAUSE = (
 )
 
 # The landing, fenced on the claim, its attempt handed back for `_BLOCK`'s reason: `paused`, unless
-# a Resume WITHDREW the request while the handler wound down (`_UNASK_PAUSE`).
+# a Resume WITHDREW the request while the handler wound down (`_UNASK_PAUSE`), or its kind of work
+# was paused (`PAUSED_WITH_ITS_KIND`).
 _PAUSE_RUNNING = """
 UPDATE jobs
-   SET state = CASE WHEN stop_wanted = 'resume' THEN 'queued' ELSE 'paused' END,
+   SET state = CASE WHEN stop_wanted IN ('resume', 'held') THEN 'queued' ELSE 'paused' END,
+       claimed_by = NULL,
+       heartbeat_at = NULL,
+       stop_wanted = CASE WHEN stop_wanted = 'benchmark' THEN stop_wanted END,
+       attempts = MAX(attempts - 1, 0),
+       updated_at = ?
+ WHERE id = ? AND state = 'running' AND claimed_by = ?
+RETURNING id
+"""
+
+# What runs now, for a pause of a kind of work to ask or let go of.
+_RUNNING_NOW = """
+SELECT id, type, json_extract(payload, '$.products') AS products, stop_wanted
+  FROM jobs WHERE state = 'running'
+"""
+
+# Neither a person's pause of one row nor a benchmark's is replaced.
+_ASK_WITH_ITS_KIND = """
+UPDATE jobs SET stop_wanted = 'held', updated_at = ?
+ WHERE id IN (SELECT value FROM json_each(?)) AND state = 'running'
+   AND (stop_wanted IS NULL OR stop_wanted = 'resume')
+RETURNING id
+"""
+
+_UNASK_WITH_ITS_KIND = """
+UPDATE jobs SET stop_wanted = 'resume', updated_at = ?
+ WHERE id IN (SELECT value FROM json_each(?)) AND state = 'running' AND stop_wanted = 'held'
+RETURNING id
+"""
+
+# A claim made as its kind was being paused, whose handler has not begun: back as it was.
+_PUT_BACK = """
+UPDATE jobs
+   SET state = CASE WHEN stop_wanted IN ('pause', 'benchmark') THEN 'paused' ELSE 'queued' END,
        claimed_by = NULL,
        heartbeat_at = NULL,
        stop_wanted = CASE WHEN stop_wanted = 'benchmark' THEN stop_wanted END,
@@ -640,6 +680,34 @@ class Settling(HandOffs):
         log.info("job.paused", job_id=job_id, worker_id=worker_id, reason=reason)
         return True
 
+    async def follow_the_pause(self, pause: Pause) -> None:
+        """Ask every running job this pause holds to stop where it can, and withdraw that from every
+        one it no longer holds. Safe to ask again: a row already asked is left."""
+        rows = await self._db.fetch_all(_RUNNING_NOW)
+        to_ask: list[str] = []
+        to_let_go: list[str] = []
+        for row in rows:
+            held = pause.holds(str(row["type"]), _products_named(row["products"]))
+            if held and row["stop_wanted"] in (None, PAUSE_WITHDRAWN):
+                to_ask.append(str(row["id"]))
+            elif not held and row["stop_wanted"] == PAUSED_WITH_ITS_KIND:
+                to_let_go.append(str(row["id"]))
+        told: list[str] = []
+        for sql, ids in ((_ASK_WITH_ITS_KIND, to_ask), (_UNASK_WITH_ITS_KIND, to_let_go)):
+            if ids:
+                async with self._writing() as connection:
+                    changed = await _fetch(connection, sql, (self._now(), json.dumps(ids)))
+                told += [str(row["id"]) for row in changed]
+        if told:
+            log.info("jobs.pause_followed", asked=len(to_ask), let_go=len(to_let_go))
+            self._stop_asked(told)
+
+    async def put_back(self, job_id: str, worker_id: str) -> bool:
+        """Put a job claimed as its kind was being paused back in the line, not begun."""
+        async with self._writing() as connection:
+            rows = await _fetch(connection, _PUT_BACK, (self._now(), job_id, worker_id))
+        return bool(rows)
+
     async def resume(self, job_id: str) -> bool:
         """Put a paused job back in the line, exactly as it was. False if it was not paused.
 
@@ -691,8 +759,9 @@ class Settling(HandOffs):
         # A withdrawn pause is not a request; the handler that never noticed it simply carries on.
         if stop is None or stop == PAUSE_WITHDRAWN:
             return Beat(stop=None)
-        # A handler hears a benchmark's pause as any pause.
-        return Beat(stop=STOP_TO_PAUSE if stop == PAUSED_FOR_BENCHMARK else str(stop))
+        # A handler hears one pause, whoever asked.
+        a_pause = stop in (PAUSED_FOR_BENCHMARK, PAUSED_WITH_ITS_KIND)
+        return Beat(stop=STOP_TO_PAUSE if a_pause else str(stop))
 
     async def heartbeat(self, job_id: str, worker_id: str) -> bool:
         """Whether the job is still this worker's. `beat` above, for a caller that only asks that."""

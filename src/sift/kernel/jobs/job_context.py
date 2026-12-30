@@ -17,6 +17,7 @@ from sift.kernel.jobs.queue import (
     Job,
     JobCanceled,
     JobLacksWhatItNeeds,
+    JobPaused,
     JobQueue,
 )
 from sift.kernel.jobs.registry import (
@@ -234,12 +235,22 @@ class JobContext:
         """Raise the run's weight per product by work handed out beyond it (`JobQueue.add_to_weight`)."""
         await self.queue.add_to_weight(self.job.id, self.worker_id, added)
 
-    async def carry_forward(self, payload: Mapping[str, Any]) -> NoReturn:
-        """End on a hand back at a stop with `payload` as the work still to do: the row stays one
-        row, back in the line with its attempt given back, and its next run starts from `payload`,
-        so work already done is not done again. Never returns: raises `JobCanceled`."""
+    async def carry_forward(self, payload: Mapping[str, Any], note: str = "") -> NoReturn:
+        """End part way, at a pause or as Sift stops, with `payload` as the work still to do: the
+        row stays one row with its attempt given back, and its next run starts from `payload`, so
+        work already done is not done again. `note` is what a paused row says meanwhile. Never
+        returns (`put_down`)."""
         await self.queue.carry_forward(self.job.id, self.worker_id, payload)
-        raise JobCanceled(f"job {self.job.id} is handed back: Sift is stopping")
+        if note:
+            await self.set_note(note)
+        self.put_down()
+
+    def put_down(self) -> NoReturn:
+        """End part way with the rest kept for a later run: back in the line as Sift stops, else
+        paused."""
+        if self.stopping() == STOP_TO_HAND_BACK:
+            raise JobCanceled(f"job {self.job.id} is handed back: Sift is stopping")
+        raise JobPaused("Paused with the rest still to do")
 
     async def enqueue_child(
         self, job_type: str, payload: Mapping[str, Any] | None = None, **options: Any

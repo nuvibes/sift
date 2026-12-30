@@ -53,8 +53,10 @@ from sift.kernel.ingress import (
     verify_ingress,
 )
 from sift.kernel.jobs import (
+    STOP_TO_PAUSE,
     JobCanceled,
     JobContext,
+    JobPaused,
 )
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger, timing_hook
@@ -109,9 +111,12 @@ class Heartbeat:
         self._written = float("-inf")
 
     async def __call__(self) -> bool:
-        """Stop if the job was cancelled or handed back; whether this call wrote a beat."""
+        """Stop if the job was cancelled, handed back or paused; whether this call wrote a beat. A
+        paused scan carries on from its plan as one a restart cut short does."""
         if self._context.called_off():
             raise JobCanceled(f"job {self._context.job.id} is no longer this worker's")
+        if self._context.stopping() == STOP_TO_PAUSE:
+            raise JobPaused("Paused between two files")
         now = time.monotonic()
         if now - self._written < BEAT_SECONDS:
             return False

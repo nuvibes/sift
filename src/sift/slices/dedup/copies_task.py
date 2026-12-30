@@ -12,7 +12,7 @@ from typing import Final, Protocol
 from sift.kernel.access import Viewer
 from sift.kernel.jobs import (
     BACKGROUND_PRIORITY,
-    STOP_TO_HAND_BACK,
+    STOP_TO_CANCEL,
     JobContext,
     JobQueue,
     register_handler,
@@ -117,9 +117,9 @@ async def extra_copies(
         tally=tally,
         progress=progress,
     )
-    if not finished and context.stopping() == STOP_TO_HAND_BACK:
+    if not finished and context.stopping() != STOP_TO_CANCEL:
         await asyncio.to_thread(write_json_whole, kept_at, tally.carried())
-        await context.carry_forward(context.payload)
+        await context.carry_forward(context.payload, note_of(tally, armed.mode, finished=False))
     await copies.finish(tally, mode=armed.mode, actor=actor, pressed=pressed)
     if finished and not pressed:
         await copies.move_since(started)

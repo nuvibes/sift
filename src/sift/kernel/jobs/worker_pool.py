@@ -267,6 +267,7 @@ class WorkerPool:
 
     async def _keep_holds(self, pause: Pause) -> None:
         await self._queue.keep_holds(pause)
+        await self._queue.follow_the_pause(pause)
 
     async def read_pause(self) -> None:
         """Hold what was paused when the library last stopped. A press since this process began
@@ -549,24 +550,10 @@ class WorkerPool:
     async def _run(self, job: Job, worker_id: str) -> None:
         # What the claim was handed, for the job's record: the logged caps are only the start's.
         pace = _Pace(workers=self._concurrency, cap=self.holding.caps(self._limits).get(job.type))
-        # Asked again: a switch turned off must stop rows already queued. Cancelled, not failed.
-        try:
-            refused = await self._queue.switchboard.refusal(
-                job.type, pressed=job.timing is not None
-            )
-            pressed_by = await self._pressed_by(job)
-        except Exception as unasked:
-            await self._never_began(job, worker_id, unasked)
+        begins = await self._begins_with(job, worker_id)
+        if begins is None:
             return
-        if refused is not None:
-            log.info("job.switched_off", job_id=job.id, job_type=job.type, worker_id=worker_id)
-            await self._queue.cancel(job.id)
-            return
-
-        handler = _HANDLERS.get(job.type)
-        if handler is None:
-            await self._queue.fail(job.id, worker_id, _NO_HANDLER, permanent=True)
-            return
+        handler, pressed_by, products = begins
 
         context = JobContext(
             job=job,
@@ -576,11 +563,7 @@ class WorkerPool:
             pressed_by=pressed_by,
         )
         if self._ledger is not None:
-            self._ledger.started(
-                job.type,
-                requested_by=job.requested_by,
-                products=await products_of_job(job.type, job.payload),
-            )
+            self._ledger.started(job.type, requested_by=job.requested_by, products=products)
         began = time.monotonic()
         self.minute.began(job.type)
         wake = self._wake[job.id] = asyncio.Event()
@@ -626,6 +609,38 @@ class WorkerPool:
             )
         await self._said(job, cost, _summarized(job, cost, outcome, worker_id, error, pace=pace))
         await self._sweep_workspace(context)
+
+    async def _begins_with(
+        self, job: Job, worker_id: str
+    ) -> tuple[Handler, str | None, tuple[str, ...] | None] | None:
+        """A claimed job's handler, who pressed it and what it makes; None where it does not begin,
+        its row settled."""
+        # Asked again: a switch turned off must stop rows already queued. Cancelled, not failed.
+        try:
+            refused = await self._queue.switchboard.refusal(
+                job.type, pressed=job.timing is not None
+            )
+            pressed_by = await self._pressed_by(job)
+            products = await products_of_job(job.type, job.payload)
+        except Exception as unasked:
+            await self._never_began(job, worker_id, unasked)
+            return None
+        if refused is not None:
+            log.info("job.switched_off", job_id=job.id, job_type=job.type, worker_id=worker_id)
+            await self._queue.cancel(job.id)
+            return None
+
+        handler = _HANDLERS.get(job.type)
+        if handler is None:
+            await self._queue.fail(job.id, worker_id, _NO_HANDLER, permanent=True)
+            return None
+
+        # Paused since the claim was asked for. Nothing waits from here until the job is among
+        # those a pause asks (`follow_the_pause`), so none starts unasked.
+        if self.holding.pause.holds(job.type, _products_in(job)):
+            await self._queue.put_back(job.id, worker_id)
+            return None
+        return handler, pressed_by, products
 
     async def _ended(self, job: Job, answer: Ended | BaseException | None) -> Ended | None:
         """How the job ended where it did not fail (`_ended_as`), or with its file. Where the
@@ -929,6 +944,12 @@ async def _unless_refused(write: Callable[[], Awaitable[object]]) -> None:
         if not (is_database_busy(error) or is_disk_full(error)):
             raise
         log.warning("jobs.pool.stop_unwritten", error=stored(error))
+
+
+def _products_in(job: Job) -> list[str]:
+    """The products a job's payload names."""
+    named = job.payload.get("products")
+    return [str(one) for one in named] if isinstance(named, list) else []
 
 
 def _summarized(*args: Any, **kwargs: Any) -> dict[str, Any]:

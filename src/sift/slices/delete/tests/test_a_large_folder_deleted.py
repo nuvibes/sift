@@ -17,10 +17,13 @@ from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.content import ContentStore, FolderRow, LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import (
+    STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
+    STOP_TO_PAUSE,
     JobCanceled,
     JobContext,
     JobFailedPermanently,
+    JobPaused,
     JobQueue,
     SystemCapabilities,
 )
@@ -158,9 +161,13 @@ async def test_a_small_folder_is_deleted_while_the_press_waits(
     assert await job_queue.claim("worker") is None
 
 
-@pytest.mark.parametrize("handed_back", [True, False])
+@pytest.mark.parametrize(
+    ("why", "raises"),
+    [(STOP_TO_HAND_BACK, JobCanceled), (STOP_TO_PAUSE, JobPaused), (STOP_TO_CANCEL, None)],
+)
 async def test_a_stop_keeps_what_went_and_the_next_run_does_the_rest(
-    handed_back: bool,
+    why: str,
+    raises: type[Exception] | None,
     press: Any,
     claimed: Any,
     filed: tuple[FolderRow, list[str]],
@@ -175,11 +182,10 @@ async def test_a_stop_keeps_what_went_and_the_next_run_does_the_rest(
     folder, ids = filed
     said = await press(folder, admin)
     context = await claimed()
-    why = STOP_TO_HAND_BACK if handed_back else "canceled"
     monkeypatch.setattr(JobContext, "stopping", lambda _self: why)
 
-    if handed_back:
-        with pytest.raises(JobCanceled):
+    if raises is not None:
+        with pytest.raises(raises):
             await _run(context, deleter, access, forgets)
     else:
         await _run(context, deleter, access, forgets)
@@ -189,7 +195,7 @@ async def test_a_stop_keeps_what_went_and_the_next_run_does_the_rest(
     assert forgets.told == [], "a filter that names the folder stays while the folder does"
     job = await job_queue.get(said.job_id)
     assert job is not None
-    if not handed_back:
+    if raises is None:
         assert (
             job.note == f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files still to do."
         )

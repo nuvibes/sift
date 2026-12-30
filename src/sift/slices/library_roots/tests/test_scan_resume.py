@@ -20,9 +20,11 @@ from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import (
     STOP_TO_CANCEL,
+    STOP_TO_PAUSE,
     JobCanceled,
     JobContext,
     JobHeld,
+    JobPaused,
     JobQueue,
     JobState,
     SystemCapabilities,
@@ -127,6 +129,54 @@ async def test_a_restart_carries_on_from_the_last_checkpoint_and_owes_nothing(
     assert {json.loads(row[0])["asset_id"] for row in probed} == assets
     assert await rows(temp_db, "SELECT job_id FROM job_plan") == []
     assert await rows(temp_db, "SELECT job_id FROM job_plan_marks") == []
+
+
+async def test_a_walk_paused_part_way_carries_on_from_its_checkpoint(
+    context_for: Context,
+    root: Root,
+    root_path: Path,
+    settings: Settings,
+    service: LibraryService,
+    job_queue: JobQueue,
+    capabilities: SystemCapabilities,
+    temp_db: Database,
+    reindexer: RecordingReindexer,
+    small_plan: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Paused as its fourth file is taken in: no file after it is opened, what it took in has its
+    probe and its index entry, and once resumed it opens none of the settled ones again."""
+    names = pictures(root_path, 6)
+    first = await context_for(jobs.SCAN, {"root_id": root.id})
+    real = taking_in._take_in
+    taken: list[str] = []
+
+    async def pausing(context: JobContext, item: Any, **options: Any) -> set[str]:
+        taken.append(options["rel_path"])
+        if len(taken) == 4:
+            assert await job_queue.pause(context.job.id)
+            context.told_to_stop(STOP_TO_PAUSE)
+        return await real(context, item, **options)
+
+    monkeypatch.setattr(scan_pass, "_take_in", pausing)
+    with pytest.raises(JobPaused):
+        await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
+    assert taken == names[:4]
+    assets = {row[0] for row in await rows(temp_db, "SELECT id FROM assets")}
+    probed = await rows(temp_db, "SELECT payload FROM jobs WHERE type = ?", taking_in.PROBE)
+    assert {json.loads(row[0])["asset_id"] for row in probed} == assets
+    assert assets <= set(reindexer.told)
+
+    assert await job_queue.pause_running(first.job.id, first.worker_id, "asked")
+    assert await job_queue.resume(first.job.id)
+    again = await claim_again(job_queue, capabilities, first.job.id)
+    assert again.job.attempts == 1, "a pause spends no attempt"
+    taken = taking(monkeypatch)
+    await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
+
+    assert set(names[4:]) <= set(taken) and not set(taken) & set(names[:3])
+    assert len(await rows(temp_db, "SELECT id FROM assets")) == 6
+    assert await rows(temp_db, "SELECT job_id FROM job_plan") == []
 
 
 async def test_a_walk_resumed_onto_a_folder_that_does_not_answer_waits_and_owes_nothing(

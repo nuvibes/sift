@@ -3,7 +3,9 @@
 
 Held by the worker pool and kept in the queue's `job_holds`, so a restart starts as paused as it
 stopped and the Tasks screen still says Paused. A paused type is claimed under a cap of zero, which
-the claim already reads as paused, so the queue's rows never change and Resume is exact.
+the claim already reads as paused, so no waiting row changes and Resume is exact. What runs is asked
+to stop where it can (`JobQueue.follow_the_pause`) and waits like the rest; what cannot stop part way
+finishes.
 """
 
 from __future__ import annotations

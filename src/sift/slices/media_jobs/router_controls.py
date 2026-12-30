@@ -35,6 +35,10 @@ controls = APIRouter()
 #: What a pass that somebody paused, or every pass while the whole queue is, says.
 PAUSED = "Paused."
 
+#: What a task still running says once it is paused: some stop after the file in hand, some at
+#: their end.
+FINISHING = "Finishing what it has in hand before the pause."
+
 #: What Run now on each pass presses, by the sub-task it runs: a task, and its part that is this
 #: pass's (None for all of it). A test holds every id to the task registry and every part to its task.
 FAMILY_RUNS: dict[Family, tuple[tuple[str | None, str, str | None], ...]] = {
@@ -94,7 +98,8 @@ def paused_parts(pause: Pause, parts: list[PartOfWork]) -> list[PartOfWork]:
 
 
 def held_views(views: list[JobView], jobs: Sequence[Job], pool: WorkerPool | None) -> list[JobView]:
-    """A waiting row of paused work says Paused: it is not in the line while the pause holds."""
+    """A waiting row of paused work says Paused: it is not in the line while the pause holds. One
+    still running says it is finishing."""
     if pool is None or not (pool.holding.held_all or pool.holding.held or pool.holding.products):
         return views
     pause = pool.holding.pause
@@ -110,6 +115,8 @@ def held_views(views: list[JobView], jobs: Sequence[Job], pool: WorkerPool | Non
             one = one.model_copy(update={"steps": steps, "later": None})
         elif held and one.steps is None and one.state is JobState.QUEUED:
             one = one.model_copy(update={"state": JobState.PAUSED, "position": None, "later": None})
+        elif held and one.steps is None and one.state is JobState.RUNNING:
+            one = one.model_copy(update={"note": FINISHING})
         shown.append(one)
     return shown
 
