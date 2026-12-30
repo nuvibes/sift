@@ -10,11 +10,11 @@ from collections.abc import Callable
 from typing import IO
 
 
-def _contain(process: subprocess.Popen[bytes]) -> None:
+def _contain(process: subprocess.Popen[bytes], *, background: bool) -> None:
     """The tool runner's containment, asked at the call so a stand-in for it is the one used."""
     from sift.kernel import subprocess as tools
 
-    tools._contain(process)
+    tools._contain(process, background=background)
 
 
 def _release(process: subprocess.Popen[bytes]) -> None:
@@ -23,15 +23,18 @@ def _release(process: subprocess.Popen[bytes]) -> None:
     tools._release(process)
 
 
-def started_contained(start: Callable[[int], subprocess.Popen[bytes]]) -> subprocess.Popen[bytes]:
+def started_contained(
+    start: Callable[[int], subprocess.Popen[bytes]], *, background: bool
+) -> subprocess.Popen[bytes]:
     """`start(flags)` a child held still, put it in a kill-on-close job of its own, then let it go,
-    so a launcher's real program starts inside the job. One the job refuses still runs."""
+    so a launcher's real program starts inside the job. One the job refuses still runs. A
+    `background` child also goes in the group held to the share (`kernel.background_group`)."""
     from sift.kernel import subprocess as tools
 
     paused = tools._paused_start()
     child = start(paused)
     try:
-        _contain(child)
+        _contain(child, background=background)
     finally:
         if paused:
             tools._let_go(child)
@@ -140,7 +143,8 @@ async def start_long_lived(
         )
 
     def launch() -> subprocess.Popen[bytes]:
-        return started_contained(start)
+        # The tunnel: a person's downloads and visits go through it.
+        return started_contained(start, background=False)
 
     try:
         started = await started_or_ended(launch)

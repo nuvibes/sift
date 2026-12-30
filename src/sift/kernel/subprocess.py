@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import IO, Any, overload
 
 from sift.kernel import subprocess_confine as confine
+from sift.kernel.background_group import GROUP, Patience
 from sift.kernel.long_lived import LongLivedChild as LongLivedChild
 from sift.kernel.long_lived import start_long_lived as start_long_lived
 from sift.kernel.long_lived import started_or_ended as started_or_ended
@@ -71,7 +72,7 @@ from sift.kernel.subprocess_priority import (
     step_aside,
 )
 from sift.kernel.subprocess_priority import PriorityHandle as PriorityHandle
-from sift.kernel.threads import waits_on_storage
+from sift.kernel.thread_marks import waits_on_storage
 
 _READ_CHUNK = 1 << 16  # 64 KiB per read
 
@@ -277,18 +278,32 @@ async def _collect_within(
 ) -> tuple[bytes, bytes, bool]:
     """The tool's output, read to the end within `time_limit`, and whether its output passed the
     cap; the tool killed if it overruns."""
+    patience = patience_with(process, time_limit)
+    collecting = asyncio.ensure_future(_collect(process, stdin, on_line))
     try:
-        return await asyncio.wait_for(_collect(process, stdin, on_line), timeout=time_limit)
-    except TimeoutError:
+        given: float | None = time_limit
+        while given is not None:
+            if (await asyncio.wait((collecting,), timeout=given))[0]:
+                return collecting.result()
+            given = patience.longer()
         await _kill(process)
-        raise TookTooLong(f"{argv[0]!r} took too long and was stopped") from None
+        raise TookTooLong(f"{argv[0]!r} took too long and was stopped")
     except asyncio.CancelledError:
+        # The kill before any wait: a second cancel ends a wait, and the tool must be gone by then.
         await _kill(process)
         raise
     finally:
+        collecting.add_done_callback(_nobody_waits)
+        collecting.cancel()
         _ran(process, started)
         # Closing the job ends whatever the tool started, after a kill or an ordinary exit.
         await _given_back(process)
+
+
+def _nobody_waits(read: asyncio.Future[Any]) -> None:
+    """Take what the reading of a killed tool ended in, or the loop says nobody did."""
+    if not read.cancelled():
+        read.exception()
 
 
 async def _spawn(
@@ -377,18 +392,22 @@ def _close_job(api: Any, job: int, key: int | None) -> None:
 
 
 # --- the share of the processor a background tool may use -----------------------------------------
-# Thread flags reach one decoder each, so while Sift steps back a job gets a hard processor rate.
+# Background children are held together (`kernel.background_group`). One that Windows would not put
+# in the group is held alone, to the share one tool has.
 
-#: The rate each background tool is held to, in hundredths of a percent, or None.
+#: The rate each tool outside the group is held to, in hundredths of a percent, or None.
 _background_rate: int | None = None
-#: The background tools' processes, so a moved rate reaches the ones already running.
+#: The background tools outside the group, so a moved rate reaches the ones already running.
 _BACKGROUND: weakref.WeakSet[subprocess.Popen[bytes]] = weakref.WeakSet()
 #: So a rate is never set on a handle another thread has just closed.
 _RATE_LOCK = threading.Lock()
+#: The children in the group: only these are given longer while it is held.
+_TOGETHER: weakref.WeakSet[subprocess.Popen[bytes]] = weakref.WeakSet()
 
 
 def hold_background(rate: int | None) -> None:
-    """Hold every background tool, running ones too, to `rate` hundredths of a percent, or None."""
+    """Hold each background tool outside the group, running ones too, to `rate` hundredths of a
+    percent, or None."""
     global _background_rate
     api = _job_api()
     with _RATE_LOCK:
@@ -404,8 +423,16 @@ def hold_background(rate: int | None) -> None:
                 _set_rate(api, held[2][1], rate)
 
 
+def cores_held_apart() -> float:
+    """What the background tools outside the group may use together now, in cores."""
+    with _RATE_LOCK:
+        closes = [_JOBS.get(process) for process in list(_BACKGROUND)]
+        apart = sum(close is not None and close.alive for close in closes)
+        return apart * (_background_rate or 0) * (os.cpu_count() or 1) / 10_000
+
+
 def background_rate() -> int | None:
-    """The processor rate each background tool is held to now, or None while none is."""
+    """The rate each background tool outside the group is held to now, or None while none is."""
     return _background_rate
 
 
@@ -435,6 +462,8 @@ def _contain(
             limits = _kill_on_close_limits(None, processes)
     # The process handle `subprocess` holds: the one thing Windows accepts to name the process.
     handle = int(process._handle)  # type: ignore[attr-defined, unused-ignore]
+    # The group first: a job can only be put inside one already around the process.
+    together = background and GROUP.take(handle)
     if not (
         api.SetInformationJobObject(
             job, _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits)
@@ -446,7 +475,9 @@ def _contain(
     _JOBS[process] = weakref.finalize(process, _close_job, api, job, key)
     with _RATE_LOCK:
         _LIVE_JOBS.add(job)
-    if background:
+    if together:
+        _TOGETHER.add(process)
+    elif background:
         with _RATE_LOCK:
             _BACKGROUND.add(process)
             if _background_rate is not None:
@@ -532,6 +563,19 @@ def _job_of(process: subprocess.Popen[bytes] | None) -> tuple[Any, int] | None:
     close = None if process is None else _JOBS.get(process)
     held = None if close is None else close.peek()
     return None if held is None else (held[2][0], held[2][1])
+
+
+def processor_seconds(process: subprocess.Popen[bytes] | None) -> float | None:
+    """The processor time the tool and all it started have used; None where there is no job."""
+    held = _job_of(process)
+    return None if held is None else _job_time(*held) / 1e7
+
+
+def patience_with(process: subprocess.Popen[bytes] | None, seconds: float) -> Patience:
+    """A time limit for this child, which counts its processor time while the group holds it; for
+    a child outside the group, the clock alone."""
+    together = process is not None and process in _TOGETHER
+    return Patience(seconds, lambda: processor_seconds(process) if together else None)
 
 
 def _read_bytes(process: subprocess.Popen[bytes] | None) -> int:
@@ -885,6 +929,28 @@ async def _pump(process: asyncio.subprocess.Process, stdin: bytes | None) -> Non
     process.stdin.close()
 
 
+@contextlib.asynccontextmanager
+async def _time_limit(patience: Patience, seconds: float) -> AsyncGenerator[None]:
+    """`asyncio.timeout(seconds)`, put off by what `patience` gives each time it passes."""
+    loop = asyncio.get_running_loop()
+    looking: asyncio.TimerHandle
+    async with asyncio.timeout(None) as limit:
+
+        def passed() -> None:
+            nonlocal looking
+            more = patience.longer()
+            if more is None:
+                limit.reschedule(loop.time())
+            else:
+                looking = loop.call_later(more, passed)
+
+        looking = loop.call_later(seconds, passed)
+        try:
+            yield
+        finally:
+            looking.cancel()
+
+
 async def stream(
     argv: list[str],
     *,
@@ -902,7 +968,7 @@ async def stream(
         raise SubprocessError(f"{argv[0]!r} produced no output stream")
     finished = False
     try:
-        async with asyncio.timeout(time_limit):
+        async with _time_limit(patience_with(held, time_limit), time_limit):
             while True:
                 piece = await output.readexactly(frame_bytes)
                 yield piece

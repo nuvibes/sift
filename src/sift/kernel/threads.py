@@ -18,6 +18,7 @@ from weakref import WeakKeyDictionary
 
 from sift.kernel import foreground
 from sift.kernel.log import get_logger
+from sift.kernel.thread_marks import waits_on_storage as waits_on_storage
 
 log = get_logger(__name__)
 
@@ -92,12 +93,6 @@ def close_shared_pool() -> None:
     _shared.shutdown(wait=False)
     _shared = None
     _shared_size = 0
-
-
-def waits_on_storage[**P, T](work: Callable[P, T]) -> Callable[P, T]:
-    """Mark a function that waits on storage someone else owns, or on another process, so it is
-    never called on the loop and needs no turn (`in_turn`)."""
-    return work
 
 
 # --- turns at computing in this process -----------------------------------------------------------

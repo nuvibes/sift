@@ -449,7 +449,7 @@ class LibrariesService:
 
     async def folder_shown(self) -> str:
         """The libraries folder for the screen, found off the event loop: it reads small files."""
-        return str(await asyncio.to_thread(lambda: self.folder))
+        return str(await asyncio.to_thread(libraries_folder, self._settings.data_dir))
 
     def can_switch(self) -> bool:
         """Whether anything would start this process again. Asked before anything is made."""

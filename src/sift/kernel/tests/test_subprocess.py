@@ -24,6 +24,7 @@ import pytest
 from sift.kernel import subprocess as sp
 from sift.kernel import subprocess_jobs
 from sift.kernel import subprocess_priority as tool_priority
+from sift.kernel.background_group import GROUP
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until
 from sift.testing.tools import ON_WINDOWS, REAL_PYTHON
 
@@ -1352,11 +1353,12 @@ class _Held:
 def test_a_background_tool_is_held_to_the_rate_in_force_and_let_go_with_it(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The step back's processor rate reaches every background tool: one already running when it
+    """Outside the group, the step back's rate reaches every background tool: one already running when it
     moves, one started while it holds, never a tool somebody is waiting on; and it is lifted from
     the running ones when the whole device is back."""
     api = _RateApi()
     monkeypatch.setattr(sp, "_job_api", lambda: api)
+    monkeypatch.setattr(GROUP, "take", lambda _handle: False)
     monkeypatch.setattr(sp, "_memory_watch", lambda: None)
     monkeypatch.setattr(sp, "_JOBS", weakref.WeakKeyDictionary())
     monkeypatch.setattr(sp, "_LIVE_JOBS", set())
@@ -1446,6 +1448,7 @@ async def test_a_tool_that_spins_four_processors_is_held_to_one_while_the_step_b
     from sift.kernel.budget import processor_rate
 
     monkeypatch.setattr(sp, "_background_rate", None)
+    monkeypatch.setattr(GROUP, "take", lambda _handle: False)
     sp.hold_background(processor_rate(1, os.cpu_count() or 1))
     try:
         result = await sp.run(
@@ -1485,7 +1488,7 @@ async def test_a_long_lived_launch_cancelled_while_it_starts_ends_what_it_made(
     starting = threading.Event()
     real_contain = sp._contain
 
-    def slow_contain(process: object, memory_limit: int | None = None) -> None:
+    def slow_contain(process: object, memory_limit: int | None = None, **_kwargs: object) -> None:
         made.append(process)
         starting.set()
         time.sleep(0.3)

@@ -47,7 +47,7 @@ def runtime_in_this_process(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         ml_child,
         "started_contained",
-        lambda start: contained(start) if subprocess.Popen is popen else start(0),
+        lambda start, **told: contained(start, **told) if subprocess.Popen is popen else start(0),
     )
     monkeypatch.setattr(
         ml_child, "let_go", lambda child: let_go(child) if isinstance(child, popen) else None

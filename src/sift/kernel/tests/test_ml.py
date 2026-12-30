@@ -900,7 +900,7 @@ def _slow_once(asked: list[int]) -> Any:
                 """Nothing to end."""
 
         with (
-            patch.object(ml_child, "started_contained", lambda _start: Slow()),
+            patch.object(ml_child, "started_contained", lambda _start, **_kwargs: Slow()),
             patch.object(ml_child, "let_go", lambda _child: None),
         ):
             return ml_child._one_shot(settings)
@@ -965,7 +965,8 @@ def test_the_question_which_devices_there_are_does_not_wait_behind_other_program
         def communicate(self, timeout: float | None = None) -> tuple[bytes, bytes]:
             return b"", b""
 
-    def started(start: Any) -> Answered:
+    def started(start: Any, *, background: bool) -> Answered:
+        assert not background
         start(0)
         return Answered()
 

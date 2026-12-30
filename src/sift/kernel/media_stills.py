@@ -497,9 +497,13 @@ class Decoder:
         reading = loop.run_in_executor(_THREADS, self._hand_over, data, frame_bytes)
         listening = asyncio.ensure_future(heard.wait())
         try:
-            await asyncio.wait(
-                (reading, listening), timeout=time_limit, return_when="FIRST_COMPLETED"
-            )
+            patience = subprocess.patience_with(self.process, time_limit)
+            given: float | None = time_limit
+            while given is not None:
+                ended, _ = await asyncio.wait(
+                    (reading, listening), timeout=given, return_when="FIRST_COMPLETED"
+                )
+                given = None if ended else patience.longer()
         except asyncio.CancelledError:
             self.retired = True
             listening.cancel()

@@ -248,6 +248,13 @@ async def test_a_request_passes_a_held_turn(one_turn: None) -> None:
             assert await _soon(threads.in_turn(len, "abc")) == 3
 
 
+async def test_playback_passes_a_held_turn(one_turn: None) -> None:
+    """A stream is read on the threads kept for requests, outlasting the request that began it."""
+    threads.open_serving_pool()
+    async with _held():
+        assert await _soon(threads.on_serving_thread(len, "abc")) == 3
+
+
 async def test_a_pressed_job_passes_a_held_turn(one_turn: None) -> None:
     async with _held():
         with threads.for_a_press(True):

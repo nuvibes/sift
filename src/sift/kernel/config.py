@@ -24,6 +24,7 @@ from pydantic import (
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from sift.kernel.sizes import GIGABYTE
+from sift.kernel.thread_marks import waits_on_storage
 
 
 def retired_variables_in_use() -> list[str]:
@@ -150,6 +151,7 @@ LIBRARIES_HOME = "sift-libraries-home.json"
 MODELS_FOLDER = "models"
 
 
+@waits_on_storage
 def libraries_folder(data_dir: Path) -> Path:
     """The folder libraries are made in, found alike from the first library or any member."""
     above = data_dir.parent.parent

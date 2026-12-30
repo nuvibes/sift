@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from sift.kernel.background_group import Patience
 from sift.kernel.media_buffers import read_into
 from sift.kernel.media_frames import Pixels
 from sift.kernel.subprocess_jobs import _OVER_MEMORY, _over_memory
@@ -23,17 +24,31 @@ if TYPE_CHECKING:
     from sift.kernel.subprocess import Priority
 
 
+def _more(patience: Patience, process: subprocess.Popen[bytes], time_limit: float) -> float:
+    """How many seconds more a tool past its time is given; `TimeoutExpired` where none."""
+    more = patience.longer()
+    if more is None:
+        raise subprocess.TimeoutExpired(process.args, time_limit)
+    return more
+
+
 def _read_into(
     process: subprocess.Popen[bytes], wanted: int, time_limit: float
 ) -> tuple[Pixels, bytes]:
     """What the tool wrote, `wanted` bytes of it (0: none) read into a buffer used before, and its
     messages; `TimeoutExpired` past `time_limit`. Blocking, for a thread."""
-    if not wanted:
-        return process.communicate(timeout=time_limit)
+    from sift.kernel import subprocess as tools
+
+    patience = tools.patience_with(process, time_limit)
+    given = time_limit
+    while not wanted:
+        try:
+            return process.communicate(timeout=given)
+        except subprocess.TimeoutExpired:
+            given = _more(patience, process, time_limit)
     output, words = process.stdout, process.stderr
     if output is None or words is None:  # pragma: no cover (both are always pipes here)
         raise ValueError("a captured tool is started with its pipes")
-    ends = time.monotonic() + time_limit
     read: list[Pixels] = []
     said: list[bytes] = []
 
@@ -48,11 +63,14 @@ def _read_into(
     ]
     for one in readers:
         one.start()
-    for one in readers:
-        one.join(max(0.0, ends - time.monotonic()))
-    if any(one.is_alive() for one in readers):
-        raise subprocess.TimeoutExpired(process.args, time_limit)
-    process.wait(max(0.0, ends - time.monotonic()))
+    while True:
+        ends = time.monotonic() + given
+        for one in readers:
+            one.join(max(0.0, ends - time.monotonic()))
+        if not any(one.is_alive() for one in readers):
+            break
+        given = _more(patience, process, time_limit)
+    process.wait(max(1.0, ends - time.monotonic()))
     output.close()
     words.close()
     return read[0] if read else b"", said[0] if said else b""

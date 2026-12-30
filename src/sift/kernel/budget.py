@@ -86,6 +86,15 @@ def processor_rate(threads: int, cores: int) -> int:
     return max(1, min(10_000, threads * 10_000 // max(1, cores)))
 
 
+def together_rate(cores: int, *, percent: int, own: float) -> int | None:
+    """The system's processor rate for every background child together: `percent` of the device
+    less the `own` cores Sift's process uses, and never under one core. None on the whole of it."""
+    if percent >= WHOLE_DEVICE:
+        return None
+    left = max(1.0, cores * max(1, percent) / WHOLE_DEVICE - own)
+    return min(10_000, round(left * 10_000 / max(1, cores)))
+
+
 def divide(
     *,
     workers: int,

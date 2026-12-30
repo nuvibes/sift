@@ -8,6 +8,9 @@ eco mode every such thread takes a core of its own while it waits for the interp
 `asyncio.to_thread(work)` is therefore taken only where `work` can be seen to wait: a call of the
 standard library that waits, a function that reaches one, in whichever module it is written, or
 one marked `@waits_on_storage`.
+
+A process is started through the tool runner, which puts a background one in the group held to the
+share (`kernel.background_group`).
 """
 
 from __future__ import annotations
@@ -79,6 +82,39 @@ HANDED_ON = {
     ("sift.slices.settings_hub.service", "setting.refuse"): "a setting somebody is saving",
     ("sift.kernel.diagnostics", "self._clock"): "nothing: timed to see how soon a thread is free",
 }
+
+#: Every place that starts a process. A tool started with `Priority.BACKGROUND` goes in the group
+#: in `_contain`; a new place starts its child through the tool runner instead of being listed.
+STARTS = {
+    ("sift.kernel.subprocess", "Popen"): "the tool runner, which contains what it starts",
+    ("sift.kernel.subprocess", "create_subprocess_exec"): "the same, for a tool read as it runs",
+    ("sift.kernel.long_lived", "Popen"): "the tunnel's client, which a person's visits go through",
+    ("sift.kernel.ml.child", "Popen"): "the models, through `started_contained`",
+    ("sift.kernel.ml.steps", "Popen"): "the preparation processes, the same way",
+    ("sift.kernel.subprocess_confine", "CreateProcess"): "a tool's own start, confined; its proof",
+    ("sift.kernel.subprocess_confine", "CreateProcessAsUserW"): "the same call underneath",
+    ("sift.kernel.subprocess_confine", "run"): "asks Windows whose account this is, once",
+}
+_STARTERS = frozenset(name for _, name in STARTS) - {"run"} | {
+    "create_subprocess_shell", "Process", "ProcessPoolExecutor", "system", "startfile", "spawnv",
+}  # fmt: skip
+
+
+def _starts(name: str, module: _Module) -> list[tuple[str, str, int]]:
+    """Each call that starts a process: its module, the call's name and its line."""
+    found = []
+    for node in ast.walk(module.tree):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name | ast.Attribute):
+            continue
+        called = _last(node.func) or ""
+        on = node.func.value if isinstance(node.func, ast.Attribute) else None
+        told = module.imports.get(on.id) if isinstance(on, ast.Name) else None
+        library = told is not None and told[0] in ("subprocess", "os", "multiprocessing")
+        if called in _STARTERS - {"Process", "system"} or (library and called in (
+            "run", "call", "check_call", "check_output", "Process", "system",
+        )):  # fmt: skip
+            found.append((name, called, node.lineno))
+    return found
 
 
 @dataclass
@@ -291,6 +327,36 @@ def test_work_on_a_thread_waits_or_takes_a_turn() -> None:
     )
 
 
+def test_every_process_is_started_where_the_group_can_take_it() -> None:
+    tree = _shipped()
+    found = [one for name, module in tree.modules.items() for one in _starts(name, module)]
+    strays = [
+        f"{name}:{line}: {called}" for name, called, line in found if (name, called) not in STARTS
+    ]
+    assert not strays, "started outside the background's group:\n" + "\n".join(strays)
+    assert {(name, called) for name, called, _ in found} == set(STARTS)
+
+
+def test_only_the_tunnel_and_the_question_of_devices_run_outside_the_group() -> None:
+    """Each contained child says whether it is background work, and two are not: the tunnel, which
+    people's connections go through, and the child asked which devices there are, a few seconds of
+    work that a person or a held queue waits on."""
+    told = {
+        (name, ast.unparse(keyword.value))
+        for name, module in _shipped().modules.items()
+        for node in ast.walk(module.tree)
+        if isinstance(node, ast.Call) and _last(node.func) == "started_contained"
+        for keyword in node.keywords
+        if keyword.arg == "background"
+    }
+    assert told == {
+        ("sift.kernel.long_lived", "False"),
+        ("sift.kernel.ml.child", "True"),
+        ("sift.kernel.ml.child", "False"),
+        ("sift.kernel.ml.steps", "True"),
+    }
+
+
 def test_each_pool_of_its_own_is_still_there() -> None:
     tree = _shipped()
     gone = [
@@ -314,6 +380,14 @@ def test_each_handed_on_piece_is_still_there() -> None:
         for one in node.args[:1]
     }
     assert not set(HANDED_ON) - seen
+
+
+def test_the_check_sees_a_process_started_elsewhere() -> None:
+    tree = _read(
+        stray="import subprocess\nimport os\nfrom sift.kernel import subprocess as tools\n"
+        "subprocess.run(['a'])\nsubprocess.Popen(['a'])\nos.system('a')\ntools.run(['a'])\n",
+    )
+    assert [line for _, _, line in _starts("stray", tree.modules["stray"])] == [4, 5, 6]
 
 
 def test_the_check_sees_what_computes_and_passes_what_waits() -> None:

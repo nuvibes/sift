@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from contextlib import suppress
 from pathlib import Path
@@ -11,6 +12,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from sift.kernel import attention, budget, device_load, lanes, media, storage_memory, wiring
+from sift.kernel.background_group import GROUP, OwnUse
 from sift.kernel.config import get_settings
 from sift.kernel.content.identity_models import Location, LocationStatus
 from sift.kernel.content.library import Root
@@ -30,6 +32,7 @@ from sift.kernel.jobs.queue_core import StoragesOf
 from sift.kernel.jobs.recovery import IN_HAND_FILENAME
 from sift.kernel.jobs.rollup import SoFar
 from sift.kernel.log import get_logger, set_stage_sink
+from sift.kernel.subprocess import cores_held_apart
 from sift.kernel.threads import set_turns, size_shared_pool
 from sift.kernel.version import app_version
 from sift.kernel.wiring import provide
@@ -97,6 +100,7 @@ class _PoolConfig:
         self._measuring = measuring
         self._measured_reads = measured_reads
         self._paces = pace.Paces()
+        self._own_use = OwnUse()
 
     #: The pool's own minute, which exists once the pool built from the first read does.
     minute_so_far: Callable[[], SoFar] | None = None
@@ -156,6 +160,20 @@ class _PoolConfig:
                 )
         return concurrency, limits
 
+    def _hold_to(self, percent: int, running: int) -> None:
+        """Hold what background work computes to `percent` of the device: its turns in this
+        process, and the children of `running` workers together, to what this process and the
+        tools Windows kept out of the group leave of the share."""
+        set_turns(budget.turns(percent))
+        # Read at every pass, so the average is there when Sift steps back.
+        own = self._own_use.read()
+        held = GROUP.holding
+        elsewhere = own + cores_held_apart()
+        rate = budget.together_rate(os.cpu_count() or 1, percent=percent, own=elsewhere)
+        GROUP.hold(rate, among=running)
+        if GROUP.holding != held:
+            log.info("background.held", percent=percent, own_cores=round(own, 2), rate=GROUP.rate)
+
     async def _resize_shared(self, full: int, concurrency: int) -> int:
         """Size what the workers share from the counts; the network share reads, for the ledger."""
         # And each tool's threads, from the same share (`media.set_share`).
@@ -165,8 +183,7 @@ class _PoolConfig:
                 workers=concurrency,
                 percent=attention.ATTENTION.share_now,
             )
-        if set_turns(budget.turns(attention.ATTENTION.share_now)):
-            log.info("threads.turns.changed", percent=attention.ATTENTION.share_now)
+        self._hold_to(attention.ATTENTION.share_now, concurrency)
         # The shared thread pool follows the workers, or it becomes the unseen ceiling.
         if size_shared_pool(full):
             log.info("threads.shared.resized", workers=full)

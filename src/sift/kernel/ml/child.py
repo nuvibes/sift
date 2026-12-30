@@ -38,7 +38,8 @@ from typing import IO, TYPE_CHECKING, Any
 
 import numpy as np
 
-from sift.kernel import device_load
+from sift.kernel import device_load, foreground
+from sift.kernel.background_group import GROUP
 from sift.kernel.config import Settings
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.log import (
@@ -68,6 +69,7 @@ from sift.kernel.subprocess import (
     PriorityHandle,
     creation_flags,
     launch_prefix,
+    patience_with,
     read_peak,
     step_aside,
 )
@@ -600,12 +602,18 @@ class ChildRunner:
 
     def _ask_once(self, frame: dict[str, Any], *, timeout: float | None = None) -> dict[str, Any]:
         """One request to the child as it is, and its answer. Holds `_lock`."""
-        child = self._child if self._child is not None else self._start()
+        child = self._child
+        if child is None:
+            with GROUP.let_through(foreground.serving()):
+                child = self._start()
         stdin, stdout = _pipes(child)
         limit = ANSWER_TIMEOUT_SECONDS if timeout is None else timeout
         try:
-            send(stdin, frame)
-            answer = answer_within(stdout, limit)
+            # What a person waits on is held to no share.
+            with GROUP.let_through(foreground.serving()):
+                patience = patience_with(child, limit)
+                send(stdin, frame)
+                answer = answer_within(stdout, limit, longer=patience.longer)
         except TimeoutError:
             self._end(patience=0)
             raise DeviceUnavailable(
@@ -693,7 +701,7 @@ class ChildRunner:
 
         try:
             # In a job of its own, so it cannot outlive Sift and its peak is read when it ends.
-            child = started_contained(start)
+            child = started_contained(start, background=True)
         except OSError as error:
             raise DeviceUnavailable(f"The model process couldn't be started ({error}).") from error
         threading.Thread(
@@ -707,6 +715,7 @@ class ChildRunner:
         _count_as_own(child)
         self._child = child
         stdin, stdout = _pipes(child)
+        patience = patience_with(child, ANSWER_TIMEOUT_SECONDS)
         try:
             send(
                 stdin,
@@ -723,7 +732,7 @@ class ChildRunner:
                     "redact_personal": redacts_personal(),
                 },
             )
-            answer = self._answer(stdout)
+            answer = answer_within(stdout, ANSWER_TIMEOUT_SECONDS, longer=patience.longer)
         except (TimeoutError, OSError, ValueError, KeyError, TypeError) as error:
             self._end(patience=0)
             why = str(error) or type(error).__name__
@@ -749,17 +758,12 @@ class ChildRunner:
         finally:
             self._lock.release()
 
-    @staticmethod
-    def _answer(pipe: IO[bytes]) -> dict[str, Any] | None:
-        """One frame off the child's pipe, or TimeoutError after `ANSWER_TIMEOUT_SECONDS`."""
-        return answer_within(pipe, ANSWER_TIMEOUT_SECONDS)
-
     def _end(self, *, patience: float = 5.0) -> None:
         """Stop the child, if there is one, and forget everything it held.
 
         Closing its input is the ask to stop, and `patience` is how long it gets before it is
         killed. Its output is closed last, once the process is gone: a reader still blocked on
-        that pipe (the one `_answer` gave up waiting for) holds the pipe's lock until the
+        that pipe (the one `answer_within` gave up waiting for) holds the pipe's lock until the
         child's end of it closes, and closing it from here first would wait on that for ever.
         """
         child, self._child = self._child, None
@@ -786,8 +790,10 @@ class ChildRunner:
         )
 
 
-def answer_within(pipe: IO[bytes], seconds: float) -> dict[str, Any] | None:
-    """One frame off a child's pipe, or TimeoutError after `seconds`.
+def answer_within(
+    pipe: IO[bytes], seconds: float, *, longer: Callable[[], float | None] = lambda: None
+) -> dict[str, Any] | None:
+    """One frame off a child's pipe, or TimeoutError after `seconds` and what `longer` adds.
 
     The read is a thread so the wait for it can have a deadline; whoever gets the TimeoutError
     ends the child, which closes the late read.
@@ -802,8 +808,13 @@ def answer_within(pipe: IO[bytes], seconds: float) -> dict[str, Any] | None:
 
     reader = threading.Thread(target=read, name="ml-child-answer", daemon=True)
     reader.start()
-    reader.join(seconds)
-    if reader.is_alive():
+    given: float | None = seconds
+    while given is not None:
+        reader.join(given)
+        if not reader.is_alive():
+            break
+        given = longer()
+    else:
         raise TimeoutError
     got = box[0]
     if isinstance(got, BaseException):
@@ -881,7 +892,7 @@ def _one_shot(settings: Settings) -> tuple[str, ...]:
 
     try:
         # Held in a job like the long-running child, so it cannot outlive Sift either.
-        child = started_contained(start)
+        child = started_contained(start, background=False)
     except OSError as error:
         raise DeviceUnavailable(str(error)) from error
     try:

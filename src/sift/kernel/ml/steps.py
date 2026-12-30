@@ -34,6 +34,7 @@ from typing import IO, Any, Protocol
 import numpy as np
 
 from sift.kernel import foreground, long_lived
+from sift.kernel.background_group import GROUP
 from sift.kernel.log import get_logger, level_name, note_step_wait, redacts_personal
 from sift.kernel.long_paths import tool_path
 from sift.kernel.ml import shared
@@ -55,6 +56,7 @@ from sift.kernel.subprocess import (
     PriorityHandle,
     creation_flags,
     launch_prefix,
+    patience_with,
     step_aside,
 )
 from sift.kernel.threads import waits_on_storage
@@ -367,8 +369,9 @@ class _Worker:
 
     def ask(self, frame: dict[str, Any], timeout: float) -> dict[str, Any] | None:
         stdin, stdout = self.pipes()
+        patience = patience_with(self.process, timeout)
         send(stdin, frame)
-        return answer_within(stdout, timeout)
+        return answer_within(stdout, timeout, longer=patience.longer)
 
     def end(self, *, patience: float = 5.0) -> None:
         process = self.process
@@ -407,7 +410,7 @@ def start_worker(warm: Step | None = None) -> _Worker:
         )
 
     try:
-        process = long_lived.started_contained(start)
+        process = long_lived.started_contained(start, background=True)
     except OSError as error:
         raise DeviceUnavailable(f"A preparation process couldn't be started ({error}).") from error
     threading.Thread(
@@ -452,19 +455,20 @@ class StepPool:
         #: Workers being started, which count against the size before they exist.
         self._starting = 0
         self._stopped = False
-        #: Whether the workers are at background priority now, for a request being answered.
+        #: Whether the workers are at background priority now (`_pace`).
         self._behind = True
         self._pacer: threading.Thread | None = None
         self._pacing = threading.Event()
 
     def _pace(self) -> None:
-        """Normal priority while no request is being answered, below normal while one is.
+        """Normal priority while no request is being answered, below normal while one is, and
+        while background work is held to a share of the processor.
 
         A worker below normal on a busy machine loses the processor to everything, which costs
         the jobs a tenth of their pace when nobody is waiting; at normal priority while a person
         waits, it would take the processor from the request. Looked at every `PACE_SECONDS`."""
         while not self._pacing.wait(PACE_SECONDS):
-            behind = foreground.answering() > 0
+            behind = GROUP.holding or foreground.answering() > 0
             if behind != self._behind:
                 self._behind = behind
                 self._set_priority_of_all()
@@ -494,7 +498,8 @@ class StepPool:
     ) -> dict[str, Any]:
         """The step's answer from a worker. A worker that dies is replaced and the step tried once
         more; a worker that does not answer within `timeout` is ended and the step refused."""
-        with placed(picture) as wire:
+        # What a person waits on is held to no share.
+        with GROUP.let_through(foreground.serving()), placed(picture) as wire:
             frame = {"op": "step", "step": step.name, "picture": wire, "params": dict(params)}
             for attempt in (1, 2):
                 asked = time.perf_counter()
@@ -523,7 +528,8 @@ class StepPool:
             raise ChildStopped(step.name, how)
 
     def _take(self, step: Step) -> _Worker:
-        deadline = time.monotonic() + WAIT_FOR_A_WORKER_SECONDS
+        began = time.monotonic()
+        times = 1
         with self._ready:
             while True:
                 if self._stopped:
@@ -534,7 +540,9 @@ class StepPool:
                     return worker
                 if len(self._busy) + self._starting < self._size:
                     break
-                left = deadline - time.monotonic()
+                # As long as the busy ones may take by the clock while the group is held.
+                times = max(times, GROUP.among)
+                left = began + WAIT_FOR_A_WORKER_SECONDS * times - time.monotonic()
                 if left <= 0:
                     raise DeviceUnavailable("Every preparation process stayed busy.")
                 self._ready.wait(left)
