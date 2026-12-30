@@ -6,7 +6,6 @@ A switch is per job type and readiness per family; the composition root fills bo
 from __future__ import annotations
 
 import asyncio
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -16,6 +15,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.quiet_hours import AT_QUIET
 from sift.kernel.jobs.schedules import is_a_when
 from sift.kernel.log import get_logger
+from sift.kernel.when import stamp
 
 log = get_logger(__name__)
 
@@ -81,9 +81,7 @@ class QuietHold:
     @property
     def hour(self) -> str | None:
         """The hour the range opens on this device's clock, HH:MM, where it is known."""
-        return (
-            None if self.opens_at is None else time.strftime("%H:%M", time.localtime(self.opens_at))
-        )
+        return None if self.opens_at is None else stamp(self.opens_at, "%H:%M")
 
 
 NOTHING_HELD = QuietHold()
