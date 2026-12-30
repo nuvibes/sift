@@ -99,3 +99,35 @@ describe('the columns heading the lists', () => {
 		expect(style).toMatch(/\.pass-eta :global\(a\) \{\s*white-space: nowrap;/);
 	});
 });
+
+/* The browser spec (`activity-status.spec.ts`) measures it; this holds the rules it rests on. */
+describe('a sentence in a narrow column', () => {
+	const source = (path: string) => readFileSync(`src/lib/${path}`, 'utf8');
+	const rule = (path: string, selector: string) => {
+		const sheet = source(path);
+		const at = sheet.indexOf(`\n\t${selector} {`);
+		expect(at, `${selector} was not found`).toBeGreaterThan(-1);
+		return sheet.slice(at, sheet.indexOf('}', at));
+	};
+
+	it('wraps a state on every row and card, where it was cut', () => {
+		const states = [...files, source('settings-ui/TaskWhen.svelte')]
+			.flatMap((one) => [...one.matchAll(/<Badge state=\{nowState\([^>]*>/g)])
+			.map((one) => one[0]);
+		expect(states).toHaveLength(6);
+		for (const one of states) expect(one).toMatch(/ wraps \/>$/);
+	});
+
+	it('wraps what a queued run waits for, and a file name with nowhere to break', () => {
+		expect(rule('jobs/JobRow.svelte', '.scheduled')).not.toContain('nowrap');
+		expect(rule('jobs/JobRow.svelte', '.doing')).toContain('overflow-wrap: anywhere');
+	});
+
+	it("never hands a card's one-line rule to a row's own sentence", () => {
+		const phrases = '.facts > :global(*:not(.sentence, .row-of))';
+		expect(rule('settings-ui/TaskWhen.svelte', phrases)).toContain('white-space: nowrap');
+		expect(source('settings-ui/TaskWhen.svelte')).not.toContain(
+			'.facts > :global(*:not(.sentence))'
+		);
+	});
+});

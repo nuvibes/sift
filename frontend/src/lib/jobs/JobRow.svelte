@@ -50,6 +50,13 @@
 	const beneath = $derived(whole && !phoneWidth.yes);
 	const folds = $derived(queue.folded && !step && (job.steps?.count ?? 0) > 0);
 
+	/* The name runs on under the bar's place. When a run ended, or how often it was tried, runs on
+	   under Time left where the row has nothing to say there. */
+	const waits = $derived(job.state === 'running' || Boolean(job.later));
+	const wide: Record<string, string> = { name: 'bar' };
+	const wider: Record<string, string> = { ...wide, count: 'left' };
+	const spans = $derived(phoneWidth.yes ? undefined : waits ? wide : wider);
+
 	/* A row of a dense table: its presses are the small ones (`press-size`); on a phone the row is
 	   a card, and its presses a finger's. */
 	givePressSize(() => (phoneWidth.yes ? undefined : 'small'));
@@ -63,7 +70,7 @@
 	cells={phoneWidth.yes
 		? { card: jobCard }
 		: { name: named, status: badge, left: startsAt, count: age }}
-	spans={phoneWidth.yes ? undefined : { name: 'bar' }}
+	{spans}
 	expanded={folds ? queue.isOpen(job.id) : undefined}
 	ontoggle={folds ? () => void queue.toggle(job.id) : undefined}
 	toggleLabel="the steps of {subjectOf(job)}"
@@ -255,10 +262,6 @@
 		row-gap: var(--space-1);
 	}
 
-	.card .finished {
-		justify-content: flex-start;
-	}
-
 	.subject {
 		display: flex;
 		flex-direction: column;
@@ -311,6 +314,7 @@
 	.doing {
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
+		overflow-wrap: anywhere;
 	}
 
 	/* The note under an opened family, across the row's tracks rather than in the first. */
@@ -350,10 +354,9 @@
 		padding-inline-start: var(--space-4);
 	}
 
-	/* A finished row's time and its tries, under Done, ending on the column's edge as its head does. */
+	/* A finished row's time and its tries, starting where the column's head does. */
 	.finished {
 		display: flex;
-		justify-content: flex-end;
 		flex-wrap: wrap;
 		column-gap: var(--space-2);
 	}
@@ -366,11 +369,10 @@
 		white-space: nowrap;
 	}
 
-	/* Same shape as the age it replaces, so a row does not change width when a job is due. */
+	/* An hour, or a sentence on what it waits for: it wraps in its column, clear of the state. */
 	.scheduled {
 		color: var(--sift-ink-3);
 		font: var(--text-data);
 		font-variant-numeric: tabular-nums;
-		white-space: nowrap;
 	}
 </style>

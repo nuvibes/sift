@@ -289,7 +289,7 @@
 	{@const state = stateOf(line.record, now, line.pass)}
 	{@const work = workSaid(line)}
 	<span data-fact={factOf(line.record)}>
-		<Badge state={nowState(state.tone)} label={state.word} />
+		<Badge state={nowState(state.tone)} label={state.word} wraps />
 	</span>
 	{#if work}<span class="sentence work" data-fact="work">{work}</span>{/if}
 {/snippet}
@@ -525,8 +525,9 @@
 	}
 
 	/* A fact that is a sentence (why a feature is off, what a stage still has to do) carries the
-	   `sentence` class and wraps like one; the rest are short phrases. */
-	.facts > :global(*:not(.sentence)) {
+	   `sentence` class and wraps like one; the rest are short phrases. A row's own line is neither:
+	   what stands on it would take the rule on, its sentence too. */
+	.facts > :global(*:not(.sentence, .row-of)) {
 		white-space: nowrap;
 	}
 

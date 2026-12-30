@@ -339,14 +339,14 @@
 			     date is done's, waiting on something is blocked's, work under way is the In
 			     progress chip the job rows under it wear (blue, its mark turning), anything else
 			     is quiet. -->
-				<!-- On the app's tooltip as well, as a column can cut the pill's words short; a failed
+				<!-- On the app's tooltip as well, which says what the state means; a failed
 			     pass's hover says why, and pressed it opens the failed ones below. -->
 				{#snippet nowWord()}
 					<span class="now-cell" data-live>
 						{#if line.kind === 'pass' && line.pass.why}
 							<Hint heading={one.now} sentence={COPY.failedWhy(line.pass.why)} shrinks>
 								<Button tone="quiet" onclick={showFailed}>
-									<Badge state={nowState(one.tone)} label={one.now} />
+									<Badge state={nowState(one.tone)} label={one.now} wraps />
 								</Button>
 							</Hint>
 						{:else if line.kind === 'pass' && line.pass.waitingFor.length > 0}
@@ -355,10 +355,10 @@
 							<Hint heading={one.now} sentence={one.hint} shrinks>
 								{#if way}
 									<a class="waiting-for" href={way}>
-										<Badge state={nowState(one.tone)} label={one.now} />
+										<Badge state={nowState(one.tone)} label={one.now} wraps />
 									</a>
 								{:else if folders.length === 1}
-									<Badge state={nowState(one.tone)} label={one.now} />
+									<Badge state={nowState(one.tone)} label={one.now} wraps />
 								{:else}
 									<ListedOnes
 										title={COPY.waitingFolders}
@@ -367,13 +367,13 @@
 										load={async (limit, offset) => foldersPage(folders, limit, offset)}
 										tone="quiet"
 									>
-										<Badge state={nowState(one.tone)} label={one.now} />
+										<Badge state={nowState(one.tone)} label={one.now} wraps />
 									</ListedOnes>
 								{/if}
 							</Hint>
 						{:else}
 							<Hint heading={one.now} sentence={one.hint} shrinks>
-								<Badge state={nowState(one.tone)} label={one.now} />
+								<Badge state={nowState(one.tone)} label={one.now} wraps />
 							</Hint>
 						{/if}
 						<!-- The files its products gave up on, beside the state and never in its place:
@@ -527,8 +527,8 @@
 		min-inline-size: 0;
 	}
 
-	/* The state gives way, cut with an ellipsis and whole on its hover; the left-out chip never
-	   does, and goes under the state where both do not fit, never into the next column. */
+	/* The state gives way, onto a second line of its own; the left-out chip never does, and goes
+	   under the state where both do not fit, never into the next column. */
 	.now-cell > :global(.wrap) {
 		max-inline-size: 100%;
 	}

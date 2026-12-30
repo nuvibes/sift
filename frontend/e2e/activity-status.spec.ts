@@ -9,7 +9,7 @@ import { settled } from './settled';
  * on what sets a pass's pace starts under Progress, never under the task's name. The longest words
  * are put into the server's own answer; everything else is the real screen. */
 
-const LONG_STATE = 'Waiting for quiet hours, which begin at 23:00';
+const LONG_STATE = 'Waiting for quiet hours, which begin at 11 PM';
 const PACE = 'Calculating: counting the files in your library';
 
 /** What holds a task, as the server's record says it. */
@@ -169,6 +169,86 @@ for (const width of [1920, 2286]) {
 		});
 		expect(wrapped).toEqual([]);
 		expect(cut).toEqual([]);
+	});
+}
+
+/* What a small import leaves waiting: a sentence in Time left beside a state, and recognition
+ * with no models on a card of two rows. */
+const SETTLING = {
+	at: 4_000_000_000,
+	why: 'settling',
+	said: 'Waiting for changes to the library to finish.',
+	folders: []
+};
+const NO_MODELS = {
+	state: 'cannot_run',
+	problem: 'Sift needs the recognition models. Download them in Settings > Faces to run this task.'
+};
+const run = (id: string, over: object) => ({
+	...{ id, type: 'dedup_scan', name: 'Scanning for People to suggest', state: 'queued' },
+	...{ attempts: 0, max_attempts: 3, created_at: 1_700_000_000, updated_at: 1_700_000_000 },
+	...{ error: null, note: null, parent_id: null, position: null, progress: 0, run_after: null },
+	...{ subject: null, subject_id: null, steps: null, names: null, waits_for_password: false },
+	...{ reason: null, ending: null, later: null },
+	...over
+});
+
+for (const width of [2286, 1400, 1100, 420]) {
+	test(`every state and sentence has its own room at ${width} px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 1000 });
+		await signInAsAdmin(page);
+		await page.route(
+			(url) => url.pathname === '/api/jobs',
+			async (route) => {
+				const answer = await reread(route);
+				const body = await answer.json();
+				for (const one of body.housekeeping.slice(0, 2)) {
+					one.record = { ...one.record, state: 'later', later: SETTLING };
+				}
+				put(body.families, 'identify', NO_MODELS);
+				put(body.families, 'semantic', NO_MODELS);
+				const jobs = [
+					run('waits', { later: SETTLING }),
+					run('ended', { state: 'done', attempts: 2, subject: 'sunset_over_the_harbor_wall.mp4' }),
+					// A note naming a file with nowhere to break: it stays in its own column.
+					run('moved', { state: 'done', note: `"${'harbor'.repeat(20)}.mp4" stays where it is.` })
+				];
+				await route.fulfill({ response: answer, json: { ...body, jobs, total: 3 } });
+			}
+		);
+		await page.goto('/settings/tasks?show=now');
+		const queue = page.getByRole('list', { name: 'Activity' });
+		await expect(queue.getByText('Waiting for changes to the library to finish')).toBeVisible();
+		const identify = page.locator('[data-row="identify"]');
+		await expect(identify.getByText('Sift needs the recognition models.')).toBeVisible();
+		await settled(page.locator('body'));
+
+		const faults = await page.evaluate(() => {
+			const drawn = (el: Element) => {
+				const range = document.createRange();
+				range.selectNodeContents(el);
+				return range.getBoundingClientRect();
+			};
+			const found: string[] = [];
+			for (const row of document.querySelectorAll('[aria-label="Activity"] .row.columned')) {
+				const cells = [...row.querySelectorAll(':scope > .cell:not(.do)')]
+					.filter((cell) => cell.textContent!.trim())
+					.map((cell) => ({ said: cell.textContent!.trim(), box: drawn(cell) }));
+				cells.slice(1).forEach(({ said, box }, at) => {
+					const before = cells[at];
+					if (before.box.right > box.left) found.push(`${before.said} runs under ${said}`);
+				});
+			}
+			for (const word of document.querySelectorAll('.now-cell .word, .facts .word')) {
+				if (word.scrollWidth > word.clientWidth) found.push(`cut: ${word.textContent!.trim()}`);
+			}
+			for (const facts of document.querySelectorAll('.facts')) {
+				if (drawn(facts).right > facts.getBoundingClientRect().right + 1)
+					found.push(`past its card: ${facts.textContent!.trim()}`);
+			}
+			return found;
+		});
+		expect(faults).toEqual([]);
 	});
 }
 

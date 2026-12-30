@@ -82,6 +82,9 @@
 		wordless?: boolean;
 		/** Drop the ground, for a badge inside a pill already in this state's colour. */
 		plain?: boolean;
+		/** Take a second line where the column is too narrow for the words, instead of cutting them:
+		 * for a state said as a sentence. */
+		wraps?: boolean;
 	}
 
 	let {
@@ -91,7 +94,8 @@
 		iconFilled,
 		busy = false,
 		wordless = false,
-		plain = false
+		plain = false,
+		wraps = false
 	}: Props = $props();
 
 	const word = $derived(label ?? LABELS[state]);
@@ -104,7 +108,7 @@
 	});
 </script>
 
-<span class="badge state-{state}" class:wordless class:plain>
+<span class="badge state-{state}" class:wordless class:plain class:wraps>
 	<!-- 10, not 16: the arc is ink to its edge while a glyph's disc stops short of its box. -->
 	{#if mark}
 		<Icon name={mark.name} size={16} filled={mark.filled} />
@@ -145,6 +149,14 @@
 	.badge.wordless {
 		padding-inline: var(--space-1);
 		gap: 0;
+	}
+
+	/* A pill of one line until the words need two. */
+	.badge.wraps {
+		block-size: auto;
+		min-block-size: var(--chip-height-sm);
+		padding-block: var(--space-half);
+		white-space: normal;
 	}
 
 	/* The colour is the state's, from the `.state-*` properties in app.css. */

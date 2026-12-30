@@ -247,10 +247,22 @@ describe('a reason too long for two lines', () => {
 	});
 });
 
+/** How far each cell of the row runs. */
+const runs = () =>
+	[...host.querySelectorAll<HTMLElement>('.cell:not(.do)')].map((one) => one.style.gridColumnEnd);
+
+it('runs when a row ended on under Time left, and keeps that for a row waiting for its moment', () => {
+	draw(job('one'));
+	expect(runs()).toEqual(['span 2', 'span 2', '']);
+	host.innerHTML = '';
+	const later = { at: 1_700_000_160, why: 'settling', said: 'Waiting.', folders: [] } as const;
+	draw(job('two', { state: 'queued', later: { ...later, folders: [] } }));
+	expect(runs()).toEqual(['span 2', '', '', '']);
+});
+
 it("runs a row's name on under the empty bar, and keeps a running row's bar under Progress", () => {
 	draw(job('one', { state: 'running', progress: 0.4 }));
-	const [name] = host.querySelectorAll<HTMLElement>('.cell');
-	expect(name.getAttribute('style')).toContain('span 2');
+	expect(runs()).toEqual(['span 2', '', '', '']);
 	expect(host.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
 });
 
