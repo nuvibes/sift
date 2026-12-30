@@ -51,7 +51,7 @@ from sift.kernel.db import (
     library_database,
 )
 from sift.kernel.db_boot import check_after_update_progress, checking_after_update
-from sift.kernel.db_damage import LibraryDamaged
+from sift.kernel.db_damage import READ_REFUSAL, LibraryDamaged, is_damage
 from sift.kernel.front_door import Guard
 from sift.kernel.http import is_https
 from sift.kernel.ids import new_id
@@ -143,8 +143,18 @@ def _add_refusal_handler(app: FastAPI) -> None:
         return await http_exception_handler(request, exc)
 
 
+def _add_unread_handler(app: FastAPI) -> None:
+    @app.exception_handler(sqlite3.DatabaseError)
+    async def _unread(request: Request, exc: sqlite3.DatabaseError) -> JSONResponse:
+        """A read that met the damage: 503 with its sentence. Any other fault is a bug's 500."""
+        if not is_damage(exc):
+            raise exc
+        return JSONResponse(status_code=503, content={"detail": READ_REFUSAL})
+
+
 def _add_error_handlers(app: FastAPI) -> None:
     _add_refusal_handler(app)
+    _add_unread_handler(app)
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:

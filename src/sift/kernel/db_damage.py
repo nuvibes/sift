@@ -58,6 +58,11 @@ REFUSAL = (
     "Sift found damage in this library's database and has stopped writing to it, so nothing more "
     "is harmed. Nothing is being saved until the library is repaired."
 )
+#: Said to whatever asks to read a part of the file that is damaged.
+READ_REFUSAL = (
+    "Sift couldn't read this because this library's database is damaged. The library needs to be "
+    "repaired before Sift can read it again."
+)
 
 
 def is_damage(error: BaseException) -> bool:

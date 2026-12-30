@@ -23,6 +23,7 @@ from sift.kernel import lifecycle, told_outside, wiring
 from sift.kernel.access import Repository, Role, Viewer
 from sift.kernel.config import get_settings
 from sift.kernel.content import ContentStore
+from sift.kernel.db_base import OperationalError
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import JobSwitchedOff
@@ -916,3 +917,32 @@ def test_the_look_for_a_quiet_moment_runs_with_the_server_and_is_told_to_stop(
         assert [stop.is_set() for stop in stops] == [False]
     get_settings.cache_clear()
     assert stops[0].is_set()
+
+
+@pytest.mark.parametrize(
+    ("met", "status", "said"),
+    [
+        (
+            OperationalError("database disk image is malformed"),
+            503,
+            "Sift couldn't read this because this library's database is damaged. The library needs "
+            "to be repaired before Sift can read it again.",
+        ),
+        (OperationalError("no such column: b"), 500, "Something went wrong in Sift."),
+    ],
+    ids=["damage", "a bug"],
+)
+def test_a_read_that_meets_damage_says_so_and_another_fault_does_not(
+    met: OperationalError, status: int, said: str
+) -> None:
+    app = FastAPI()
+    _add_error_handlers(app)
+
+    @app.get("/read")
+    async def read() -> None:
+        raise met
+
+    answer = TestClient(app, raise_server_exceptions=False).get("/read")
+
+    assert (answer.status_code, answer.json()) == (status, {"detail": said})
+    assert ("x-correlation-id" in answer.headers) is (status == 500)
