@@ -46,7 +46,7 @@ async def ada(service: FaceService, store: Store, temp_db: Database) -> str:
 @pytest.fixture
 async def bryn(service: FaceService, store: Store, temp_db: Database) -> str:
     """Who is merged away, known by ten pictures of another look."""
-    person = await make_person(temp_db, "Bryn Sample")
+    person = await make_person(temp_db, "Bryn Calloway")
     await known(store, service, person, on=1)
     return person
 
@@ -55,7 +55,7 @@ async def _going(temp_db: Database, losing: str, keeping: str) -> None:
     """The press of a large merge into `keeping`, or of a deletion where that is nobody."""
     async with temp_db.write() as connection:
         await merging.mark(
-            connection, "person", [Going(losing, "Bryn Sample", 1)], keeping=keeping, now=1
+            connection, "person", [Going(losing, "Bryn Calloway", 1)], keeping=keeping, now=1
         )
 
 
@@ -163,7 +163,7 @@ async def test_the_held_gallery_follows_a_merge_from_its_press_to_its_end(
 async def test_starters_stand_down_beside_the_pictures_of_the_one_going(
     service: FaceService, store: Store, temp_db: Database, bryn: str
 ) -> None:
-    keeper = await make_person(temp_db, "Cai Example")
+    keeper = await make_person(temp_db, "Neve Alder")
     await known(store, service, keeper, on=2, many=3, origin=FaceOrigin.SEED)
     groups, recognizer = tuning.MATCH_GROUPS, await recognizer_of(service)
     alone = await service._references_for(groups, recognizer)
