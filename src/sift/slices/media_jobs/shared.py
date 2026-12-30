@@ -46,6 +46,12 @@ class Unusable(JobFailedPermanently):
         return self.reason is not None and self.reason in TRANSIENT_REASONS
 
 
+class NotReadYet(subprocess.SubprocessError):
+    """The file could not be read just now: tried again after the wait a tool's failure has."""
+
+    for_a_person = True
+
+
 def with_tools_that_run(
     handler: Callable[[JobContext], Awaitable[None]], *, settings: Settings
 ) -> Callable[[JobContext], Awaitable[None]]:
@@ -69,7 +75,8 @@ def recording_verdicts(
 
     A refusal that means the BYTES are broken becomes an `Unusable` rather than a retry; anything
     `refused_for_good` does not recognise keeps its retries, the mistake that is recoverable.
-    A read cut short is refused in the words a damaged file is, so it takes two refusals.
+    A read cut short is refused in the words a damaged file is, so it takes two refusals. A file
+    that could not be opened, or whose tool ran out of time, is refused on the job's last try only.
     """
 
     async def wrapped(context: JobContext) -> None:
@@ -85,6 +92,8 @@ def recording_verdicts(
                 with media.prepared(media.PreparedFrames()):
                     await _refusing_broken_bytes(handler, context)
         except Unusable as exc:
+            if exc.reason in _ABOUT_A_MOMENT and context.job.attempts < context.job.max_attempts:
+                raise NotReadYet(str(exc)) from exc
             await context.content.record_verdict(
                 _asset_id(context),
                 product,
@@ -96,6 +105,9 @@ def recording_verdicts(
 
     return wrapped
 
+
+#: The refusals that say nothing of the bytes: a busy computer or a slow share gives both.
+_ABOUT_A_MOMENT = frozenset({Reason.UNREADABLE, Reason.TIMED_OUT})
 
 #: The refusals a read cut short is given too: bytes the decoder refused, and no frame at all.
 _MAY_BE_A_SHORT_READ = frozenset({None, Reason.NOT_DECODABLE})

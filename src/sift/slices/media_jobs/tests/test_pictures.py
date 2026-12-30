@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -29,10 +30,12 @@ from sift.kernel.jobs import (
     JobContext,
     JobFailedPermanently,
 )
+from sift.kernel.jobs.retrying import backoff
 from sift.slices.media_jobs import (
     jobs,
     pictures,
 )
+from sift.slices.media_jobs.shared import NotReadYet
 from sift.slices.media_jobs.tests.conftest import VIDEO_SECONDS
 from sift.slices.media_jobs.tests.support import Context
 
@@ -283,23 +286,15 @@ async def test_one_refusal_is_looked_at_again_before_the_file_is_written_off(
     assert await content_store.verdict_of(ingested_video.asset.id, product) is None
 
 
-@pytest.mark.parametrize(
-    ("reason", "transient"), [(Reason.PIXELS_EXCEEDED, False), (Reason.TIMED_OUT, True)]
-)
 async def test_a_refusal_no_short_read_is_given_is_believed_the_first_time(
-    ingested_video: Ingested,
-    context_for: Context,
-    content_store: ContentStore,
-    reason: Reason,
-    transient: bool,
+    ingested_video: Ingested, context_for: Context, content_store: ContentStore
 ) -> None:
-    """A picture too large to open is as large at a second look, and a share that did not answer
-    is not asked twice in a row: the file is read once and its verdict says which it was."""
+    """A picture too large to open is as large at a second look."""
     looks: list[None] = []
 
     async def refused(_: JobContext) -> None:
         looks.append(None)
-        raise jobs.Unusable("Sift left this file out.", reason=reason)
+        raise jobs.Unusable("Sift left this file out.", reason=Reason.PIXELS_EXCEEDED)
 
     context = await context_for(jobs.THUMBNAIL, {"asset_id": ingested_video.asset.id})
     with pytest.raises(jobs.Unusable):
@@ -308,7 +303,36 @@ async def test_a_refusal_no_short_read_is_given_is_believed_the_first_time(
     assert len(looks) == 1
     verdict = await content_store.verdict_of(ingested_video.asset.id, VerdictProduct.THUMBNAILS)
     assert verdict is not None
-    assert (verdict.code, verdict.transient) == (reason.value, transient)
+    assert (verdict.code, verdict.transient) == (Reason.PIXELS_EXCEEDED.value, False)
+
+
+@pytest.mark.parametrize("reason", [Reason.TIMED_OUT, Reason.UNREADABLE])
+async def test_a_file_not_read_for_a_moment_is_tried_again_before_it_is_written_off(
+    ingested_video: Ingested, context_for: Context, content_store: ContentStore, reason: Reason
+) -> None:
+    """A busy computer or a slow share says nothing of the file: each try but the last is put off,
+    with nothing on the file, and the last one writes a verdict the next scan clears."""
+    looks: list[None] = []
+
+    async def refused(_: JobContext) -> None:
+        looks.append(None)
+        raise jobs.Unusable("Reading the file took too long.", reason=reason)
+
+    context = await context_for(jobs.PROBE, {"asset_id": ingested_video.asset.id})
+    read = jobs.recording_verdicts(refused, VerdictProduct.PROBE)
+    assert (context.job.attempts, context.job.max_attempts) == (1, 3)
+    with pytest.raises(NotReadYet, match="took too long") as put_off:
+        await read(context)
+    assert len(looks) == 1, "not asked twice in a row"
+    assert backoff(jobs.PROBE, 1, put_off.value) == 30
+    assert await content_store.verdict_of(ingested_video.asset.id, VerdictProduct.PROBE) is None
+
+    context.job = replace(context.job, attempts=3)
+    with pytest.raises(jobs.Unusable):
+        await read(context)
+    verdict = await content_store.verdict_of(ingested_video.asset.id, VerdictProduct.PROBE)
+    assert verdict is not None
+    assert (verdict.code, verdict.transient) == (reason.value, True)
 
 
 async def test_a_picture_is_read_to_its_end_before_its_second_look(
