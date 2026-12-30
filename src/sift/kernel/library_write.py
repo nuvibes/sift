@@ -23,7 +23,7 @@ from sift.kernel.content.library import (
 )
 from sift.kernel.filenames import InvalidFilename, check_folder_name
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import system_path
+from sift.kernel.long_paths import refused_for_length, system_path, too_long
 from sift.kernel.paths import Making
 
 log = get_logger(__name__)
@@ -31,13 +31,17 @@ log = get_logger(__name__)
 
 class LibraryWriteRefused(Exception):
     """A write into a library folder will not be carried out; the message is for the person.
-    `counted` is the same reason naming no file, for a run that counts the files it left by it."""
+    `counted` is the same reason naming no file, for a run that counts the files it left by it, and
+    `names` the file, where such a run is to name one of them."""
 
     for_a_person = True
 
-    def __init__(self, message: str = "", *, counted: str | None = None) -> None:
+    def __init__(
+        self, message: str = "", *, counted: str | None = None, names: str | None = None
+    ) -> None:
         super().__init__(message)
         self.counted = counted or message
+        self.names = names
 
 
 #: Why the system refused a change to a file or a folder, by the kind of failure it is. Its own
@@ -58,6 +62,8 @@ def because(failure: OSError) -> str:
     number = failure.errno
     code = getattr(failure, "winerror", None)
     log.info("library.change_refused", error=type(failure).__name__, errno=number, winerror=code)
+    if refused_for_length(failure):
+        return " because its full path is too long for Windows to open"
     kind = kind_of(f"{type(failure).__name__}: [errno {number}] [winerror {code}]")
     return "" if kind is None else _REFUSED_BECAUSE.get(kind.name, "")
 
@@ -132,6 +138,11 @@ async def check_may_change(directory: Path) -> None:
     await check_folder_may_change(directory)
 
 
+FOLDER_TOO_LONG = (
+    "That folder's full path would be too long for Windows to open, so choose a shorter name."
+)
+
+
 async def create_directory(directory: Path, name: str) -> Path:
     """Make one folder inside a library, or refuse in a sentence somebody can act on."""
     await check_folder_may_change(directory, making="folder")
@@ -141,6 +152,8 @@ async def create_directory(directory: Path, name: str) -> Path:
         raise LibraryWriteRefused(str(refusal)) from refusal
 
     made = directory / wanted
+    if too_long(made):
+        raise LibraryWriteRefused(FOLDER_TOO_LONG)
     # `mkdir` alone is race-safe; this check only gives a better sentence than the system's.
     if await asyncio.to_thread(os.path.exists, system_path(made)):
         raise LibraryWriteRefused(

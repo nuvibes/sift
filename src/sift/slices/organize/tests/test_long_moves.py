@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from sift.kernel import long_paths
 from sift.kernel.access import Viewer
 from sift.kernel.content import LibraryStore
 from sift.kernel.content.transfers import Step, Transfer, TransferStore
@@ -28,8 +29,15 @@ from .conftest import CORPUS, Library
 
 pytestmark = pytest.mark.anyio
 
+windows = pytest.mark.skipif(os.name != "nt", reason="the limit is Windows' own")
+
 #: Two of these under a library folder are past the limit.
 DEEP = "d" * 120
+
+
+def _asked_by_its_calls_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """That a path past the limit is refused before any call has tests of its own below."""
+    monkeypatch.setattr(long_paths, "long_paths_on", lambda: True)
 
 
 def files_under(folder: Path) -> list[str]:
@@ -58,6 +66,7 @@ async def test_a_file_moves_into_a_deep_folder_and_its_undo_brings_it_back(
     folder = await library_store.upsert_folder(second_managed.root.id, f"{DEEP}/{DEEP}")
     os.makedirs(system_tree(second_managed.path / DEEP / DEEP))
     turn_long_paths_off(monkeypatch)
+    _asked_by_its_calls_alone(monkeypatch)
 
     moved = await organizer.move(ingested.asset.id, folder_id=folder.id, actor=admin)
 
@@ -80,6 +89,7 @@ async def test_what_a_folder_holds_past_the_limit_goes_with_it(
         writing.write((CORPUS / "accepted.mp4").read_bytes())
     target.mkdir()
     turn_long_paths_off(monkeypatch)
+    _asked_by_its_calls_alone(monkeypatch)
 
     moved, stayed = transfer.carry_loose(source, target, "01HX0000000000000000000101", set())
 
@@ -210,3 +220,132 @@ async def test_what_a_stop_left_is_cleared_under_its_new_name_and_its_old_one(
 
     assert not left.exists()
     assert files_under(managed.path) == ["a.mp4"]
+
+
+# --- a path too long to keep ------------------------------------------------------------------
+
+
+@pytest.fixture
+def off(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows opens no ordinary path past its limit."""
+    monkeypatch.setattr(long_paths, "long_paths_on", lambda: False)
+
+
+async def _deep_folder(library_store: LibraryStore, library: Library) -> str:
+    os.makedirs(system_tree(library.path / DEEP / DEEP), exist_ok=True)
+    return (await library_store.upsert_folder(library.root.id, f"{DEEP}/{DEEP}")).id
+
+
+@windows
+async def test_a_file_whose_path_would_be_too_long_stays_and_says_what_to_do(
+    organizer: Organizer,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    off: None,
+) -> None:
+    ingested = await add_file(managed, "beach.mp4")
+    folder = await _deep_folder(library_store, second_managed)
+
+    with pytest.raises(OrganizeRefused) as refused:
+        await organizer.move(ingested.asset.id, folder_id=folder, actor=admin)
+
+    assert str(refused.value) == (
+        'The full path of "beach.mp4" in that folder would be too long for Windows to open, so the '
+        "file stays where it is. Give a folder on the way there a shorter name, or choose a "
+        "folder nearer the top of its disk."
+    )
+    assert files_under(managed.path) == ["beach.mp4"]
+    assert files_under(second_managed.path) == []
+
+
+@windows
+async def test_a_rules_move_to_too_long_a_path_makes_no_folder_on_the_way(
+    organizer: Organizer,
+    managed: Library,
+    second_managed: Library,
+    add_file: Callable[..., Any],
+    off: None,
+) -> None:
+    ingested = await add_file(managed, "beach.mp4")
+
+    with pytest.raises(OrganizeRefused, match="too long for Windows"):
+        await organizer.move_to(
+            ingested.location.id,
+            root_id=second_managed.root.id,
+            rel_path=f"{DEEP}/{DEEP}/beach.mp4",
+        )
+
+    assert list(second_managed.path.iterdir()) == []
+
+
+@windows
+async def test_a_name_that_makes_the_path_too_long_is_refused_as_a_name(
+    organizer: Organizer,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    off: None,
+) -> None:
+    ingested = await add_file(managed, "a.mp4")
+    room = FILE - len(str(managed.path)) - 1
+    name = "n" * min(room, 240) + ".mp4"
+    if len(name) <= room:
+        pytest.skip("this temporary folder is too near the top of its disk for one name to do it")
+
+    for refused in (
+        organizer.rename(ingested.asset.id, new_name=name, actor=admin),
+        organizer.stage_beside(ingested.asset.id, filename=name, actor=admin),
+    ):
+        with pytest.raises(OrganizeRefused) as told:
+            await refused
+        assert str(told.value) == organize_service.NAME_TOO_LONG
+
+    assert files_under(managed.path) == ["a.mp4"]
+
+
+@windows
+def test_what_has_no_row_and_would_be_too_long_stays_and_one_is_named(
+    tmp_path: Path, off: None
+) -> None:
+    source, target = tmp_path / "from", tmp_path / "to"
+    os.makedirs(system_tree(source / DEEP / DEEP))
+    target.mkdir()
+    for name in ("a.txt", "b.txt"):
+        with open(system_tree(source / DEEP / DEEP / name), "wb") as writing:
+            writing.write(b"notes")
+
+    moved, stayed = transfer.carry_loose(source, target, "01HX0000000000000000000101", set())
+
+    assert moved == 0
+    assert stayed.words() == (
+        f'2 files stayed where they were: {transfer.TOO_LONG} One of them is "a.txt".'
+    )
+    assert files_under(target) == []
+
+
+@windows
+async def test_undo_still_brings_a_file_back_to_a_path_past_the_limit(
+    organizer: Organizer,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It is where the file was, so Undo never refuses it for its length."""
+    monkeypatch.setattr(long_paths, "long_paths_on", lambda: True)
+    ingested = await add_file(managed, "a.mp4")
+    folder = await _deep_folder(library_store, second_managed)
+    await organizer.move(ingested.asset.id, folder_id=folder, actor=admin)
+    top = await library_store.root_folder(managed.root.id)
+    assert top is not None
+    back = await organizer.move(ingested.asset.id, folder_id=top.id, actor=admin)
+    monkeypatch.setattr(long_paths, "long_paths_on", lambda: False)
+
+    await organizer.undo(back.move_id, actor=admin)
+
+    assert files_under(second_managed.path) == [f"{DEEP}/{DEEP}/a.mp4"]

@@ -34,7 +34,7 @@ from sift.kernel.ids import new_id
 from sift.kernel.jobs.retrying import is_disk_full
 from sift.kernel.library_write import LibraryWriteRefused, because, check_folder_may_change
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import plain_path, system_path, system_tree
+from sift.kernel.long_paths import plain_path, system_path, system_tree, too_long
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.storage_waits import (
     Waited,
@@ -125,24 +125,54 @@ SAME_NAME = (
 )
 
 
+#: What to do about a path too long for Windows, after either way of saying it.
+_SHORTER = (
+    "Give a folder on the way there a shorter name, or choose a folder nearer the top of its disk."
+)
+#: `check_length`'s refusal for a run that counts the files it left.
+TOO_LONG = (
+    f"Their full paths in the folder they go to would be too long for Windows to open. {_SHORTER}"
+)
+
+
+def check_length(destination: Path) -> None:
+    """Refuse a move to a path Windows could not open: the file would arrive, and Sift and every
+    other program would then read it as missing."""
+    if too_long(destination):
+        name = destination.name
+        raise TransferRefused(
+            f'The full path of "{name}" in that folder would be too long for Windows to open, so '
+            f"the file stays where it is. {_SHORTER}",
+            counted=TOO_LONG,
+            names=name,
+        )
+
+
 class Stayed:
     """The files a move left where they were, counted by why: each reason with no file's name in
-    it, and the sentence of the first file that stayed for it."""
+    it, the sentence of the first file that stayed for it, and that file's name if it is to be
+    said."""
 
     def __init__(self) -> None:
-        self._why: dict[str, tuple[int, str]] = {}
+        self._why: dict[str, tuple[int, str, str | None]] = {}
 
-    def add(self, counted: str, said: str | None = None, *, files: int = 1) -> None:
-        so_far, first = self._why.get(counted, (0, said or counted))
-        self._why[counted] = (so_far + files, first)
+    def add(
+        self, counted: str, said: str | None = None, *, files: int = 1, names: str | None = None
+    ) -> None:
+        so_far, first, named = self._why.get(counted, (0, said or counted, names))
+        self._why[counted] = (so_far + files, first, named)
+
+    def refused(self, refusal: LibraryWriteRefused) -> None:
+        """One file that stayed, for the reason it was refused with."""
+        self.add(refusal.counted, str(refusal), names=refusal.names)
 
     def add_all(self, other: Stayed) -> None:
-        for counted, (files, said) in other._why.items():
-            self.add(counted, said, files=files)
+        for counted, (files, said, names) in other._why.items():
+            self.add(counted, said, files=files, names=names)
 
     @property
     def files(self) -> int:
-        return sum(files for files, _said in self._why.values())
+        return sum(files for files, _said, _named in self._why.values())
 
     def words(self) -> str | None:
         """How many stayed and why, the most common reason first; None where none did."""
@@ -151,13 +181,20 @@ class Stayed:
         whole = _stayed(self.files)
         reasons = sorted(self._why.items(), key=lambda one: -one[1][0])
         if len(reasons) == 1:
-            ((counted, (files, said)),) = reasons
-            return f"{whole}: {said if files == 1 else counted}"
+            ((counted, why),) = reasons
+            return f"{whole}: {_reason(counted, *why)}"
         each = [
-            f"{'1 file' if files == 1 else f'{files:,} files'}: {said if files == 1 else counted}"
-            for counted, (files, said) in reasons
+            f"{'1 file' if why[0] == 1 else f'{why[0]:,} files'}: {_reason(counted, *why)}"
+            for counted, why in reasons
         ]
         return " ".join([f"{whole}.", *each])
+
+
+def _reason(counted: str, files: int, said: str, named: str | None) -> str:
+    """Why these files stayed: one in its own sentence, several in one that counts them."""
+    if files == 1:
+        return said
+    return counted if named is None else f'{counted} One of them is "{named}".'
 
 
 def _stayed(files: int) -> str:
@@ -607,10 +644,11 @@ def carry_loose(
             if is_working(name) or inside in kept:
                 continue
             try:
+                check_length(target_dir / inside)
                 _carry_one(source, target_dir / inside, token)
                 moved += 1
             except TransferRefused as refused:
-                stayed.add(refused.counted, str(refused))
+                stayed.refused(refused)
     return moved, stayed
 
 

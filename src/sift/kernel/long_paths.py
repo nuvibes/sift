@@ -1,28 +1,26 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-r"""A path as Windows is handed it, so no call depends on the machine's long-path setting.
-
-With that setting off, Windows takes an ordinary path of at most 259 characters (247 for a folder it
-creates) and says of a longer one that it is not there. The extended-length form, `\\?\C:\...` or
-`\\?\UNC\server\share\...`, has no such limit, but Windows takes it exactly as written: no `/`, no
-`.` or `..`, nothing tidied. So `system_path` makes the path whole and plain first, and only in the
-call into the system: what is shown, stored, logged or handed to another program stays ordinary."""
+r"""A path as Windows is handed it: the extended form (`\\?\`) past the limit, whole and plain first."""
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
+from functools import cache
+from pathlib import Path
 
-# A flag, so mypy checks the branches of both systems on either.
 _WINDOWS = sys.platform == "win32"
 
 _EXTENDED = "\\\\?\\"
 _EXTENDED_SHARE = "\\\\?\\UNC\\"
-#: The starts of a path Windows already takes as written.
 _AS_WRITTEN = (_EXTENDED, "\\\\.\\")
 
-#: The first length some call refuses: creating a folder. Below it both forms name the same file
-#: and no limit applies, so a path keeps the form it has.
+#: The first length some call refuses (creating a folder).
 EXTENDED_FROM = 248
+
+#: The longest ordinary path with long paths off.
+LONGEST_PATH = 259
+LONGEST_NAME = 255
 
 
 def system_path(path: str | os.PathLike[str]) -> str:
@@ -34,8 +32,7 @@ def system_path(path: str | os.PathLike[str]) -> str:
 
 
 def system_tree(path: str | os.PathLike[str]) -> str:
-    """A folder to walk: always extended on Windows, since what is under it can be past the limit
-    where it is not. The walk answers in the same form, for `plain_path`."""
+    """A folder to walk: always extended on Windows; the walk answers in that form."""
     text = os.fspath(path)
     return extended(text) if _WINDOWS else text
 
@@ -60,6 +57,30 @@ def plain_path(text: str) -> str:
     if text.startswith(_EXTENDED_SHARE):
         return "\\\\" + text[len(_EXTENDED_SHARE) :]
     return text.removeprefix(_EXTENDED)
+
+
+def too_long(path: Path) -> bool:
+    """Whether a file at this path is one Windows, or a program Sift hands it to, could not open."""
+    if not _WINDOWS:
+        return False
+    if any(_length(name) > LONGEST_NAME for name in path.parts[1:]):
+        return True
+    return _length(str(path)) > LONGEST_PATH and not long_paths_on()
+
+
+@cache
+def long_paths_on() -> bool:
+    """Whether this process opens ordinary paths past the limit."""
+    try:
+        os.lstat(os.path.join(os.path.dirname(sys.executable), "x" * LONGEST_NAME))
+    except OSError as error:
+        return getattr(error, "winerror", None) == 2
+    return True  # pragma: no cover - nothing has that name
+
+
+def refused_for_length(failure: OSError) -> bool:
+    """Whether the system refused a path for its length, where it says so."""
+    return failure.errno == errno.ENAMETOOLONG or getattr(failure, "winerror", None) == 206
 
 
 def _length(text: str) -> int:

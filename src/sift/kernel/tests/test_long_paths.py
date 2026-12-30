@@ -6,13 +6,20 @@ setting off, so these fail on any machine when a call is handed the ordinary for
 
 from __future__ import annotations
 
+import errno
 import os
 from pathlib import Path
 
 import pytest
 
 from sift.kernel import long_paths, paths, uncached
-from sift.kernel.library_write import create_directory, move_directory
+from sift.kernel.library_write import (
+    FOLDER_TOO_LONG,
+    LibraryWriteRefused,
+    because,
+    create_directory,
+    move_directory,
+)
 from sift.kernel.long_paths import plain_path, real_path, system_path, system_tree
 from sift.kernel.storage_waits import HeardPath, Waited, digest, digest_past_cache
 from sift.testing.short_paths import turn_long_paths_off
@@ -29,6 +36,8 @@ def deep(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     os.makedirs(system_tree(folder))
     assert len(str(folder)) > 260 or os.name != "nt"
     turn_long_paths_off(monkeypatch)
+    # The calls alone: that a path past the limit is refused first has tests of its own below.
+    monkeypatch.setattr(long_paths, "long_paths_on", lambda: True)
     return folder
 
 
@@ -179,3 +188,66 @@ def test_the_unbuffered_read_is_handed_the_extended_form(
     uncached.ends(file)
 
     assert len(handed) == 3 and all(one == system_path(file) for one in handed)
+
+
+# --- a path that is too long ------------------------------------------------------------------
+
+
+@pytest.fixture
+def off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(long_paths, "long_paths_on", lambda: False)
+
+
+@windows
+def test_a_path_is_too_long_from_the_first_length_windows_cannot_open(off: None) -> None:
+    fits = Path("C:\\", "d" * 120, "a" * 135)
+    assert len(str(fits)) == 259
+    assert not long_paths.too_long(fits)
+    assert long_paths.too_long(Path(str(fits) + "a"))
+
+
+@windows
+def test_a_long_path_is_fine_where_windows_opens_it(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(long_paths, "long_paths_on", lambda: True)
+    assert not long_paths.too_long(Path("C:\\", DEEP, DEEP, DEEP))
+    assert long_paths.too_long(Path("C:\\", "a" * 256)), "no form of a path takes such a name"
+
+
+def test_no_path_is_too_long_elsewhere(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(long_paths, "_WINDOWS", False)
+    assert not long_paths.too_long(Path("/", DEEP, DEEP, DEEP))
+
+
+@windows
+@pytest.mark.parametrize(("code", "on"), [(2, True), (3, False), (206, False)])
+def test_what_windows_says_of_a_long_path_tells_whether_it_reads_one(
+    monkeypatch: pytest.MonkeyPatch, code: int, on: bool
+) -> None:
+    def refused(path: str) -> None:
+        assert len(path) > long_paths.LONGEST_PATH
+        raise FileNotFoundError(2, "not there", path, code)
+
+    long_paths.long_paths_on.cache_clear()
+    monkeypatch.setattr(os, "lstat", refused)
+    try:
+        assert long_paths.long_paths_on() is on
+    finally:
+        long_paths.long_paths_on.cache_clear()
+
+
+@windows
+def test_a_refusal_for_length_is_told_as_one() -> None:
+    too_long = " because its full path is too long for Windows to open"
+    assert because(OSError(22, "The filename or extension is too long", "x", 206)) == too_long
+    assert because(OSError(errno.ENAMETOOLONG, "File name too long")) == too_long
+    assert because(FileNotFoundError(2, "not there", "x", 2)) != too_long
+
+
+@windows
+@pytest.mark.anyio
+async def test_a_folder_nothing_could_open_is_not_created(deep: Path, off: None) -> None:
+    with pytest.raises(LibraryWriteRefused) as refused:
+        await create_directory(deep, "Trips")
+
+    assert str(refused.value) == FOLDER_TOO_LONG
+    assert os.listdir(system_path(deep)) == []

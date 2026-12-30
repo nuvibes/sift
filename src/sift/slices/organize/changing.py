@@ -340,7 +340,7 @@ class FolderChanger:
             else:
                 await self._repoint_only(one, target, to_rel_path)
         except OrganizeRefused as refused:
-            tally.stayed.add(refused.counted, str(refused))
+            tally.stayed.refused(refused)
             return
         await tally.moved([one.asset_id], size)
 
@@ -384,7 +384,7 @@ class FolderChanger:
         try:
             await answered(old, partial(check_folder_may_change, old))
         except LibraryWriteRefused as refusal:
-            tally.stayed.add(refusal.counted, str(refusal))
+            tally.stayed.refused(refusal)
             return False
         _moved, stayed = await transfer.carry_the_loose(
             old, Path(change.to_abs_path), change.id, kept

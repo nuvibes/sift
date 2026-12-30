@@ -45,7 +45,7 @@ from sift.kernel.library_write import (
     require_root,
 )
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import system_path
+from sift.kernel.long_paths import system_path, too_long
 from sift.kernel.paths import PathEscape, confine, same_filesystem
 from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED, ConcealedByVault, conceals
 from sift.kernel.storage_waits import NOT_ANSWERING, HeardPath, heard
@@ -61,6 +61,7 @@ from sift.slices.organize.transfer import (
     Carried,
     Transferer,
     TransferRefused,
+    check_length,
     name_taken,
     nothing_carried,
 )
@@ -245,6 +246,8 @@ class Organizer:
         kept = Path(location.filename).suffix
         if kept and not Path(filename).suffix:
             filename += kept
+        if too_long(Path(root.abs_path) / Path(location.rel_path).with_name(filename)):
+            raise OrganizeRefused(NAME_TOO_LONG)
         if filename == location.filename:
             # Otherwise this would collide with itself.
             raise OrganizeRefused("The file is already called that.")
@@ -317,6 +320,7 @@ class Organizer:
         to_rel_path = subtree_prefix(folder.rel_path) + location.filename
         if root.id == location.root_id and to_rel_path == location.rel_path:
             raise OrganizeRefused(ALREADY_THERE)
+        _check_length(root, to_rel_path)
         return location, root, to_rel_path, folder.id
 
     async def move_to(
@@ -337,6 +341,7 @@ class Organizer:
             ) from refusal
         if (root.id, rel_path) == (location.root_id, location.rel_path):
             raise OrganizeRefused(ALREADY_THERE)
+        _check_length(root, rel_path)
         destination, folder = await self._made_way(root, rel_path)
         del destination
         return await self._relocate(
@@ -380,6 +385,7 @@ class Organizer:
             ) from refusal
         if (root.id, rel_path) == (from_root_id, archive_rel_path):
             raise OrganizeRefused(ALREADY_THERE)
+        _check_length(root, rel_path)
         source = await self._path_of_archive(members[0])
         destination, folder = await self._made_way(root, rel_path)
         await self._check_writable(source.parent)
@@ -688,6 +694,8 @@ class Organizer:
             raise OrganizeRefused(
                 "Sift can't use that name for a file. Choose a different name."
             ) from refusal
+        if too_long(root_path / rel_path):
+            raise OrganizeRefused(NAME_TOO_LONG)
         return await self._confined(root_path, root_path / rel_path)
 
     async def stage_beside(
@@ -959,6 +967,21 @@ class Organizer:
             return await ask(root_path, partial(os.path.isdir, system_path(root_path)))
         except StoppedAnswering:
             return False
+
+
+#: Why a name somebody chose is refused for the length of the whole path it makes.
+NAME_TOO_LONG = (
+    "The file's full path would be too long for Windows to open, so choose a shorter name."
+)
+
+
+def _check_length(root: Root, rel_path: str) -> None:
+    try:
+        check_length(Path(root.abs_path) / rel_path)
+    except TransferRefused as refused:
+        raise OrganizeRefused(
+            str(refused), counted=refused.counted, names=refused.names
+        ) from refused
 
 
 #: Why a Move to the folder a file is in does nothing.

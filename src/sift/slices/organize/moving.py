@@ -458,7 +458,7 @@ class Mover:
         except OrganizeRefused as refused:
             if (why := await self._cannot_take(root, one.to_rel_path, 0)) is not None:
                 raise _Wait(why) from refused
-            tally.stayed.add(refused.counted, str(refused))
+            tally.stayed.refused(refused)
             return
         tally.out.append(Out(one.archive or one.location.rel_path, move_id))
         await tally.moved(moved, one.size)
@@ -551,7 +551,7 @@ class Mover:
         try:
             await self._organizer.move(asset_id, folder_id=folder_id, actor=actor, location_id=copy)
         except OrganizeRefused as refused:
-            tally.stayed.add(refused.counted, str(refused))
+            tally.stayed.refused(refused)
             return
         await tally.moved([asset_id], size)
 
