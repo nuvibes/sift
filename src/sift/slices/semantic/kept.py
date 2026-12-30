@@ -3,8 +3,8 @@
 
 The vector tables answer by reading every stored description through SQLite on each ask; the same
 exact ranking over a matrix held here is one matrix product. The store tells a copy of every write
-after it commits, and a copy is read in the background on first use, so an ask before it is whole
-goes to the table as before. `kept_files` holds one row per file, `kept_frames` one per frame.
+after it commits, and a copy is read in the background on first use: an ask before it is whole
+goes to the table, or, once most of it is read, waits for the rest (`NEARLY_WHOLE`). `kept_files` holds one row per file, `kept_frames` one per frame.
 Where the numbers do not fit the machine a copy holds them a quarter the size (`kept_small`), and
 the nearest rows are read again from the database to be ranked exactly.
 """
@@ -39,6 +39,11 @@ DEFAULT_BUDGET = 1 << 30
 
 #: The share of the machine's memory the copies may take together; past it the tables answer.
 MEMORY_SHARE = 8
+
+#: The share of its rows a copy under way must hold for an ask to wait for the rest. The table is
+#: scanned whole however few rows are asked for, and a row costs a copy two to three times what it
+#: costs that scan, so from here on the rest is the quicker answer.
+NEARLY_WHOLE = 0.6
 
 #: Writes noted with nobody asking; past this a copy is dropped and read again when next asked.
 PENDING_LIMIT = 20000
@@ -343,6 +348,8 @@ class Kept:
         self._generation = 0
         self._pending: deque[Change] = deque()
         self._loading: asyncio.Task[None] | None = None
+        #: The revision a read under way is of, and the share of its rows it holds so far.
+        self._read_so_far: tuple[str, float] | None = None
         self._refused: tuple[int, str] | None = None
 
     # --- told by the store, after each write commits ---------------------------------------------
@@ -392,6 +399,7 @@ class Kept:
         them by themselves from the start, so a second ask never says hidden files were nearer.
         A small copy ranks more than the page roughly, and `_settled` orders those exactly."""
         query = np.asarray(vector, dtype=np.float32)
+        await self._nearly_whole(revision)
         held = self._held
         files = 0 if held is None else len(held.rows_of)
         deep = want if held is None else held.depth(want)
@@ -464,6 +472,16 @@ class Kept:
         if held is None or held.revision != revision:
             self._load(database, revision)
 
+    async def _nearly_whole(self, revision: str) -> None:
+        """Wait for a read of `revision` that holds most of its rows already."""
+        loading, so_far = self._loading, self._read_so_far
+        if loading is None or so_far is None:
+            return
+        reading, share = so_far
+        if reading == revision and share >= NEARLY_WHOLE:
+            # Never cancelled with the ask, nor raising what ends it: the table answers then.
+            await asyncio.wait({loading})
+
     async def read_through(self) -> None:
         """Wait for a read under way, if one is."""
         loading = self._loading
@@ -500,6 +518,7 @@ class Kept:
 
     def _ended(self, _read: asyncio.Task[None]) -> None:
         self._loading = None
+        self._read_so_far = None
 
     async def _ready_to_read(self, database: Database) -> bool:
         """Whether every row is where `batch` reads it; a subclass may first finish a fill."""
@@ -526,6 +545,7 @@ class Kept:
             return None
         found = await database.fetch_one(_COUNTED, (revision,))
         counted = {"files": 0, "frames": 0} if found is None else dict(found)
+        wanted = int(counted[self.kind])
         held: Rows | None = None
         room = 0
         after = 0
@@ -536,7 +556,6 @@ class Kept:
                 width = len(rows[0]["vector"]) // 4
                 form, room = self._form(counted, width)
                 held = form(revision=revision, generation=generation, width=width)
-                wanted = int(counted[self.kind])
                 if wanted > room:
                     # Refused before the read, so a machine without the room never pays for it.
                     log.info("semantic.kept.over_budget", kind=self.kind, rows=wanted, room=room)
@@ -549,6 +568,8 @@ class Kept:
                 return None
             await asyncio.to_thread(_add_batch, held, rows)
             after = int(rows[-1]["key"])
+            if wanted:
+                self._read_so_far = (revision, held.size / wanted)
         return held or Rows(revision=revision, generation=generation, width=0)
 
     def _install(self, held: Rows) -> None:

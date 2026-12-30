@@ -4,6 +4,7 @@ from memory rather than the vector table; refused before any read where they do 
 
 from __future__ import annotations
 
+import asyncio
 import random
 import time
 from collections.abc import Iterator
@@ -22,6 +23,7 @@ from sift.slices.semantic.service import SemanticService
 from sift.slices.semantic.store import DIMENSION, VectorStore
 from sift.slices.semantic.tests.test_kept_frames import REVISION, described, unit
 from sift.testing.authz import booted
+from sift.testing.eventually import EVENTUALLY_SECONDS
 
 pytestmark = pytest.mark.integration
 
@@ -88,6 +90,87 @@ async def test_the_first_search_after_the_start_reads_no_vector_at_any_size(
     assert _vectors(large) == []
     assert [run.name for run in small] == [run.name for run in large]
     assert sum(run.steps for run in large) == sum(run.steps for run in small)
+
+
+@pytest.mark.parametrize(("copied", "waits"), [(8, True), (4, False)])
+async def test_a_search_while_the_copy_is_read_reads_no_row_twice_once_most_is_held(
+    hearing: list[StatementRun],
+    store: VectorStore,
+    monkeypatch: pytest.MonkeyPatch,
+    copied: int,
+    waits: bool,
+) -> None:
+    """Ten rows, two a batch: with eight copied the search waits for the last two, and with four
+    the table is the quicker answer."""
+    monkeypatch.setattr(machinery, "LOAD_BATCH", 2)
+    pick = random.Random(9)
+    vectors = [unit(pick) for _ in range(10)]
+    for n, vector in enumerate(vectors):
+        await store.put(f"file{n:04d}", [(n, vector)], revision=REVISION)
+    expected = await store._nearest_frames_by_table(vectors[3], REVISION, 5, None)
+    kept = frames_kept_for(store._database)
+    reached, gate = asyncio.Event(), asyncio.Event()
+    reads = kept._batch
+
+    async def held_up(database: Database, revision: str, after: int, limit: int) -> Any:
+        if after == copied:
+            reached.set()
+            await gate.wait()
+        return await reads(database, revision, after, limit)
+
+    monkeypatch.setattr(kept, "_batch", held_up)
+    await store.start_copies(REVISION)
+    await reached.wait()
+    # A file described again and one new, while the copy is read: both are in either answer.
+    await store.put("late", [(77, vectors[3])], revision=REVISION)
+    await store.put("file0003", [(3, vectors[3])], revision=REVISION)
+    hearing.clear()
+    search = asyncio.create_task(store.nearest(vectors[3], revision=REVISION, limit=3))
+    if waits:
+        await asyncio.sleep(0.05)
+        assert not search.done()
+    else:
+        await asyncio.wait_for(search, EVENTUALLY_SECONDS)
+    gate.set()
+    found = await search
+
+    by_table = [run for run in hearing if "MATCH" in run.sql]
+    assert len(by_table) == (0 if waits else 1)
+    assert {one.asset_id for one in found[:2]} == {"late", "file0003"}
+    assert found[2].asset_id == expected[1][0]
+    await _read_through(store)
+
+
+async def test_a_search_stopped_while_it_waits_leaves_the_copy_being_read(
+    store: VectorStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(machinery, "LOAD_BATCH", 2)
+    files = await described(store, 4)
+    kept = frames_kept_for(store._database)
+    reached, gate = asyncio.Event(), asyncio.Event()
+    reads = kept._batch
+
+    async def held_up(database: Database, revision: str, after: int, limit: int) -> Any:
+        rows = await reads(database, revision, after, limit)
+        if not rows:
+            reached.set()
+            await gate.wait()
+        return rows
+
+    monkeypatch.setattr(kept, "_batch", held_up)
+    await store.start_copies(REVISION)
+    await reached.wait()
+    asked = files["file0001"][0]
+    search = asyncio.create_task(store.nearest(asked, revision=REVISION, limit=3))
+    await asyncio.sleep(0.05)
+    search.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await search
+    assert kept._loading is not None
+    gate.set()
+    await _read_through(store)
+
+    assert kept._held is not None and kept._read_so_far is None
 
 
 async def test_nothing_is_read_where_this_model_described_nothing(store: VectorStore) -> None:
