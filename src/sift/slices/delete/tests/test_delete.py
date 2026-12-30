@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import errno
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -16,6 +16,7 @@ import pytest
 
 # The event tables belong to the workbench slice, registered here.
 import sift.slices.workbench.schema  # noqa: F401
+from sift.kernel import library_write
 from sift.kernel.access import Effect, ObjectType, Repository, Viewer
 from sift.kernel.access.history import history_of_asset
 from sift.kernel.access.job_lines import MOST_KEPT
@@ -207,7 +208,7 @@ async def test_disk_delete_is_refused_on_a_root_nobody_opted_in_for(
     """
     added = await add_file(read_only, "clip.mp4")
 
-    with pytest.raises(DeleteRefused, match="allowed to write"):
+    with pytest.raises(DeleteRefused, match="allowed to delete"):
         await deleter.remove(added.asset.id, mode="disk", actor=admin)
 
     assert (read_only.path / "clip.mp4").exists()
@@ -228,19 +229,19 @@ async def test_only_the_files_in_a_folder_sift_may_not_write_in_are_counted(
     also = await add_file(read_only, "two.webm", source="accepted.webm")
     ids = [free.asset.id, held.asset.id, also.asset.id]
     asked: list[str] = []
-    real = deleter._writable_path
+    real = library_write.check_may_change
 
-    async def counted(location: Location) -> Path:
-        asked.append(location.root_id)
-        return await real(location)
+    async def counted(folder: Path, **how: Any) -> None:
+        asked.append(folder.name)
+        await real(folder, **how)
 
-    monkeypatch.setattr(deleter, "_writable_path", counted)
+    monkeypatch.setattr(unwritable, "check_may_change", counted)
 
     found = await deleter.reach(ids, actor=admin)
 
     assert found.unwritable == 2
-    assert "allowed to write" in found.refusal
-    assert sorted(asked) == sorted([managed.root.id, read_only.root.id])
+    assert "isn't allowed to delete" in found.refusal
+    assert sorted(asked) == sorted([managed.path.name, read_only.path.name])
 
     monkeypatch.setattr(unwritable, "MOST_FOLDERS_ASKED", 0)
     assert (await deleter.reach(ids, actor=admin)).unwritable == 0
@@ -249,14 +250,14 @@ async def test_only_the_files_in_a_folder_sift_may_not_write_in_are_counted(
 async def test_a_picture_inside_an_archive_is_not_counted_for_its_folder_too() -> None:
     places: Any = {
         "both": [
-            SimpleNamespace(root_id="r", rel_path="a.zip", inside_an_archive=True),
-            SimpleNamespace(root_id="r", rel_path="a.jpg", inside_an_archive=False),
+            SimpleNamespace(id="1", root_id="r", rel_path="a.zip", inside_an_archive=True),
+            SimpleNamespace(id="2", root_id="r", rel_path="a.jpg", inside_an_archive=False),
         ],
-        "loose": [SimpleNamespace(root_id="r", rel_path="b.jpg", inside_an_archive=False)],
+        "loose": [SimpleNamespace(id="3", root_id="r", rel_path="b.jpg", inside_an_archive=False)],
     }
 
-    async def no(_location: Location) -> str:
-        return "No."
+    async def no(copies: Sequence[Location]) -> dict[str, str]:
+        return {one.id: "No." for one in copies}
 
     assert await unwritable.refused_for_the_folder(places, no) == ({"loose"}, "No.")
 
@@ -849,7 +850,7 @@ async def test_a_folder_that_refuses_a_disk_delete_is_skipped_and_the_selection_
     done = await deleter.remove_many([kept.asset.id, gone.asset.id], mode="disk", actor=admin)
 
     assert (done.removed, done.skipped, done.vault_locked) == (1, 1, False)
-    assert done.reason is not None and "isn't allowed to write" in done.reason
+    assert done.reason is not None and "isn't allowed to delete" in done.reason
     assert (read_only.path / "kept.mp4").exists()
     assert not (managed.path / "gone.webm").exists()
     assert await content_store.get(kept.asset.id) is not None

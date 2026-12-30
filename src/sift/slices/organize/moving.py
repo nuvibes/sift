@@ -205,6 +205,8 @@ class Mover:
         self._touched = touched
         self._emptied = Emptied(database, library, access)
         self._left = LeftBehind()
+        #: How many files each rule waits for, as its last whole look found them.
+        self._waiting: dict[str, int] = {}
         #: Rules somebody pressed Move now for, whose run also takes the files an Undo put back.
         self._pressed: set[str] = set()
         #: Waits in a row per target library folder, for the Moves people pressed.
@@ -236,27 +238,32 @@ class Mover:
         ids = await self._tree.assets_present_under(placed.rule.folder_id)
         self._left.keep_only(placed.rule.id, set(ids))
         busy = set(await self._queue.live_files())
+        waiting: set[str] = set()
         found: list[Ready] = []
         archives: set[tuple[str, str]] = set()
         for start in range(0, len(ids), PAGE):
-            page = [one for one in ids[start : start + PAGE] if one not in busy]
+            every_id = ids[start : start + PAGE]
+            page = [one for one in every_id if one not in busy]
             unfinished = await self.finished.unfinished_among(page) if page else set()
             back = await self._put_back(page, pressed=pressed)
             here: list[Ready] = []
-            for asset_id, locations in (await self._content.locations_of(page)).items():
+            for asset_id, locations in (await self._content.locations_of(every_id)).items():
                 for location in _ruled(placed, every, locations):
                     if location.archive_rel_path is not None:
                         archives.add((location.root_id, location.archive_rel_path))
-                    elif asset_id not in unfinished and not self._stays_back(location, back):
+                    elif asset_id in busy or asset_id in unfinished:
+                        waiting.add(asset_id)
+                    elif not self._stays_back(location, back):
                         size = location.size_bytes or 0
                         here.append(Ready(location, placed.destination(location.rel_path), size))
             found += await self._worth_trying(placed, here)
             if most is not None and len(found) >= most:
                 break
         whole = [
-            await self._archive_ready(placed, root_id, archive, busy)
+            await self._archive_ready(placed, root_id, archive, busy, waiting)
             for root_id, archive in sorted(archives)
         ]
+        self._waiting[placed.rule.id] = len(waiting)
         found += await self._worth_trying(placed, [one for one in whole if one is not None])
         found.sort(key=lambda one: (one.location.first_seen_at, one.location.id))
         return found if most is None else found[:most]
@@ -289,13 +296,17 @@ class Mover:
         return Path(source.abs_path), Path(target.abs_path)
 
     async def _archive_ready(
-        self, placed: Placed, root_id: str, archive: str, busy: set[str]
+        self, placed: Placed, root_id: str, archive: str, busy: set[str], waiting: set[str]
     ) -> Ready | None:
         """An archive, if every picture indexed from it is finished and nothing is under way for
-        any of them: the archive is one file, so one picture still owed something holds it."""
+        any of them: the archive is one file, so one picture still owed something holds it, and it
+        is among those `waiting`."""
         members = await self._content.archive_members(root_id, archive)
         ids = sorted({one.asset_id for one in members})
-        if not ids or busy.intersection(ids) or await self.finished.unfinished_among(ids):
+        if not ids:
+            return None
+        if busy.intersection(ids) or await self.finished.unfinished_among(ids):
+            waiting.add(archive)
             return None
         source = await self._library.get_root(root_id)
         if source is None:
@@ -340,10 +351,10 @@ class Mover:
             if await self.ready(placed, most=1):
                 await self._queue_rule(rule, by=None)
                 queued += 1
-            elif rule.said is not None and rule.said != (said := self._said(rule.id)):
-                # A file that was left has gone, so the row stops telling of it, and its folder may
-                # hold nothing now.
-                await self._tidy(placed, [])
+            elif rule.said != (said := self._said(rule.id)):
+                if rule.said is not None:
+                    # A file that was left may have gone, and its folder hold nothing now.
+                    await self._tidy(placed, [])
                 await self._rules.say(rule.id, said, now=now)
         return queued
 
@@ -472,7 +483,9 @@ class Mover:
         if not ready:
             await self._tidy(placed, [])
             await self._rules.say(rule_id, self._said(rule_id), now=self._organizer.now())
-            return Ended(Ending.NOTHING_TO_DO, left.words() or NOTHING_READY)
+            return Ended(
+                Ending.NOTHING_TO_DO, left.words() or self._waits_for(rule_id) or NOTHING_READY
+            )
         tally = _Tally(context, total=sum(one.size for one in ready))
         tally.stayed.add_all(left)
         await context.set_units(len(ready))
@@ -518,11 +531,19 @@ class Mover:
         await self._emptied.remove(placed, ruled, out)
 
     def _said(self, rule_id: str, stayed: transfer.Stayed | None = None) -> str | None:
-        """What a rule's run left, or what is left with no run, and when files it no longer tries
-        are tried again."""
+        """What a rule's run left, or what is left with no run, when files it no longer tries are
+        tried again, and how many files it waits for."""
         left = self._left.stayed(rule_id)
         words = (stayed or left).words()
-        return f"{words} {WHEN_AGAIN}" if words is not None and left.files else words
+        again = WHEN_AGAIN if words is not None and left.files else None
+        return " ".join(one for one in (words, again, self._waits_for(rule_id)) if one) or None
+
+    def _waits_for(self, rule_id: str) -> str | None:
+        waiting = self._waiting.get(rule_id, 0)
+        if waiting == 1:
+            return "1 file isn't finished yet. It can move once Sift's tasks on it are done."
+        many = f"{waiting:,} files aren't finished yet. They can move once Sift's tasks on them are done."
+        return many if waiting else None
 
     def _use_press(self, rule_id: str, by: str | None) -> bool:
         """Whether this run was pressed for: used up here, so a press during it counts for the next."""

@@ -86,6 +86,10 @@ class NotWritable(LibraryError):
     """Sift was asked to manage the files in a folder it cannot write to."""
 
 
+class NotAllowed(NotWritable):
+    """This account may not write in the folder, which can still let some of its files go."""
+
+
 class FolderMissing(NotWritable):
     """The folder is not where Sift last saw it: moved or gone, not read-only."""
 
@@ -288,7 +292,7 @@ def check_folder_writable(
         )
     if not is_writable(candidate, making=making):
         _refuse_absent(writability(candidate))
-        raise NotWritable(
+        raise NotAllowed(
             f"Sift isn't allowed to write in this folder, so {so}. Check who owns the folder "
             "and that Sift may write to it."
         )

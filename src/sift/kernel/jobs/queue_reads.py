@@ -173,10 +173,11 @@ SELECT json_extract(payload, '$.asset_id') AS asset_id FROM jobs
    AND json_type(payload, '$.asset_id') = 'text'
 """
 
-# The file every live row of any type is about: what is on its way by itself.
+# The file every live row of any type is about: what is on its way by itself. A blocked row is not:
+# it waits for somebody to download the models or sign in, for as long as that takes.
 _LIVE_FILES = """
 SELECT DISTINCT json_extract(payload, '$.asset_id') AS asset_id FROM jobs
- WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused'))
+ WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused')) AND state <> 'blocked'
    AND json_type(payload, '$.asset_id') = 'text'
 """
 
@@ -553,7 +554,7 @@ class Reads(SwitchboardReads):
         return [str(row["asset_id"]) for row in rows]
 
     async def live_files(self) -> list[str]:
-        """Every file a waiting or running job of any type is about. See `_LIVE_FILES`."""
+        """Every file a job is under way for, or waits its turn or a resume for. See `_LIVE_FILES`."""
         rows = await self._kept_read(("live_files",), lambda: self._db.fetch_all(_LIVE_FILES, ()))
         return [str(row["asset_id"]) for row in rows]
 

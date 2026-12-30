@@ -599,9 +599,7 @@ describe('pictures inside a ZIP file', () => {
 			{ inside_archives: 0, why: null, unwritable: 2, unwritable_why: 'x' },
 			{ ids: ['a1', 'a2', 'a3', 'a4', 'a5'], count: 5 }
 		);
-		expect(text()).toContain(
-			"2 of these are in a folder Sift can't change, and Sift leaves those files there."
-		);
+		expect(text()).toContain("Sift can't delete 2 of these, and leaves those files there.");
 		tier('Delete from disk').click();
 		flushSync();
 		expect(text()).toContain('Delete 3 files from disk?');

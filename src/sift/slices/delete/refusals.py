@@ -6,6 +6,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Final
 
+from sift.kernel.content.library import NotAllowed as FolderNotAllowed
+from sift.kernel.library_write import LibraryWriteRefused
 from sift.kernel.reach import ConcealedByVault
 from sift.slices.delete.unlinking import held_by_sift, held_open, silent_among
 
@@ -40,6 +42,23 @@ class InsideAnArchive(DeleteRefused):
     many = INSIDE_AN_ARCHIVE_MANY
 
 
+#: A file this account may not delete. The folder may let others of its files go.
+NOT_ALLOWED_TO: Final = (
+    "Sift isn't allowed to delete the file. Check the file's permissions, and that Sift may write "
+    "to its folder."
+)
+NOT_ALLOWED_TO_MANY: Final = (
+    "Sift isn't allowed to delete the files. Check the files' permissions, and that Sift may write "
+    "to their folder."
+)
+
+
+class KeptByItsFolder(DeleteRefused):
+    """Neither the file's permissions nor its folder's let this account delete it."""
+
+    many = NOT_ALLOWED_TO_MANY
+
+
 class VaultLocked(NotFound, ConcealedByVault):
     """The one refusal a person is owed the truth about: their own vault is concealing it."""
 
@@ -62,9 +81,20 @@ class Moved(DeleteRefused):
     many = MOVED_MANY
 
 
+def refused_of(refusal: LibraryWriteRefused) -> DeleteRefused:
+    """Why a file stays that its folder keeps: about the file where others there may go."""
+    if isinstance(refusal.__cause__, FolderNotAllowed):
+        return KeptByItsFolder(NOT_ALLOWED_TO)
+    return DeleteRefused(str(refusal))
+
+
 def said_of_many(refusal: DeleteRefused) -> str:
     """A refusal said of a selection; most name no count, an archive's carries its own plural."""
-    return refusal.many if isinstance(refusal, (InsideAnArchive, Moved)) else str(refusal)
+    return (
+        refusal.many
+        if isinstance(refusal, (InsideAnArchive, Moved, KeptByItsFolder))
+        else str(refusal)
+    )
 
 
 #: A file another program has open stays, and the selection says so.

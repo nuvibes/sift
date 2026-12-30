@@ -12,9 +12,11 @@ from typing import Any
 import pytest
 
 from sift.kernel.access import Viewer
-from sift.kernel.content import LibraryStore
+from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.ingress import ALLOWED_MEDIA
 from sift.kernel.library_write import LibraryWriteRefused, check_may_change
-from sift.slices.delete.refusals import DeleteRefused
+from sift.slices.delete import unwritable
+from sift.slices.delete.refusals import NOT_ALLOWED_TO, NOT_ALLOWED_TO_MANY, DeleteRefused
 from sift.slices.delete.service import Deleter
 
 from .conftest import Library
@@ -81,9 +83,7 @@ async def test_a_file_windows_will_not_let_go_is_still_refused_before_anything_g
     reach = await deleter.reach([kept.asset.id], actor=admin)
 
     assert reach.unwritable == 1
-    assert reach.refusal.startswith(
-        "Sift isn't allowed to write in this folder, so Sift can't delete anything in the folder."
-    )
+    assert reach.refusal == NOT_ALLOWED_TO
     with pytest.raises(DeleteRefused):
         await deleter.remove(kept.asset.id, mode="disk", actor=admin)
     assert (managed.path / "kept.mp4").exists()
@@ -108,7 +108,56 @@ async def test_one_file_that_can_go_does_not_answer_for_the_next(
 
     assert [one.name for one in managed.path.iterdir()] == ["stays.mkv"]
     assert done.skipped == 1
-    assert done.reason is not None and "isn't allowed to write in this folder" in done.reason
+    assert (done.reason, done.reason_many) == (NOT_ALLOWED_TO, NOT_ALLOWED_TO_MANY)
+
+
+async def test_the_question_counts_the_files_that_stay_and_no_others(
+    deleter: Deleter,
+    content_store: ContentStore,
+    managed: Library,
+    admin: Viewer,
+    deny: Callable[[Path, str], None],
+) -> None:
+    """One file of a folder answered for all five: the question said all five go, and two stayed."""
+    names = [f"clip{nth}.mp4" for nth in range(5)]
+    ids = []
+    for name in names:
+        (managed.path / name).write_bytes(name.encode())
+        asset, _new = await content_store.upsert_asset(
+            digest=name, media=ALLOWED_MEDIA[0], size_bytes=len(name)
+        )
+        ids.append(asset.id)
+        await content_store.add_location(
+            asset_id=asset.id, root_id=managed.root.id, rel_path=name, size_bytes=len(name), mtime=1
+        )
+    deny(managed.path, "WD,AD,DC")
+    for name in (names[1], names[3]):
+        deny(managed.path / name, "DE")
+
+    for order in (ids, ids[::-1], [ids[1], ids[0]]):
+        reach = await deleter.reach(order, actor=admin)
+        kept = len({ids[1], ids[3]} & set(order))
+        assert (reach.unwritable, reach.refusal) == (kept, NOT_ALLOWED_TO)
+
+    done = await deleter.remove_many(ids, mode="disk", actor=admin)
+    assert (done.removed, done.skipped, done.reason_many) == (3, 2, NOT_ALLOWED_TO_MANY)
+    assert sorted(one.name for one in managed.path.iterdir()) == [names[1], names[3]]
+
+
+async def test_files_not_asked_about_in_time_are_not_counted(
+    deleter: Deleter,
+    managed: Library,
+    add_file: Any,
+    admin: Viewer,
+    deny: Callable[[Path, str], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kept = await add_file(managed, "kept.mp4")
+    deny(managed.path, "WD,AD,DC")
+    deny(managed.path / "kept.mp4", "DE")
+    monkeypatch.setattr(unwritable, "FILES_ASKED_SECONDS", 0.0)
+
+    assert (await deleter.reach([kept.asset.id], actor=admin)).unwritable == 0
 
 
 async def test_a_folder_with_one_file_that_stays_loses_none(

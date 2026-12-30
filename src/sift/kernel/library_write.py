@@ -9,7 +9,7 @@ import asyncio
 import errno
 import os
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -170,6 +170,10 @@ FOLDER_TOO_LONG = (
 )
 
 
+#: How many files of one folder are asked about in one go to its disk.
+ASKED_TOGETHER = 200
+
+
 async def deletes_anyway(target: Path) -> bool:
     """Whether this file or folder can be deleted though `check_may_change` refuses its folder: the
     disk can keep new files out and still allow the ones there to go. One that is silent does not."""
@@ -177,6 +181,26 @@ async def deletes_anyway(target: Path) -> bool:
         return await ask_or_refuse(target.parent, partial(may_delete, target))
     except LibraryWriteRefused:
         return False
+
+
+def _kept_of(targets: Sequence[Path]) -> set[Path]:
+    return {one for one in targets if not may_delete(one)}
+
+
+async def those_kept(folder: Path, targets: Sequence[Path], *, seconds: float) -> set[Path]:
+    """Which of these files in a folder `check_may_change` refuses stay, each asked about for itself
+    for `seconds` in all; one not asked about by then is not among them. A silent one stays."""
+    until = time.monotonic() + seconds
+    kept: set[Path] = set()
+    for start in range(0, len(targets), ASKED_TOGETHER):
+        if time.monotonic() >= until:
+            break
+        some = targets[start : start + ASKED_TOGETHER]
+        try:
+            kept |= await ask_or_refuse(folder, partial(_kept_of, some))
+        except LibraryWriteRefused:
+            return kept.union(targets[start:])
+    return kept
 
 
 async def create_directory(directory: Path, name: str) -> Path:

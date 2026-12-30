@@ -1081,6 +1081,10 @@ async def test_live_rows_are_counted_by_the_products_they_name_and_read_as_files
         under_way = await job_queue.files_under_way(connection)
     assert under_way["face_scan"] == {"a-1", "a-2", "a-3"}, "its own row's, and the carrier's"
     assert under_way["semantic_describe"] == {"a-3"}, "a job brings only what it makes nearer"
+    parked = await job_queue.enqueue("face_scan", {"asset_id": "a-7"}, require_handler=False)
+    async with job_queue._writing() as connection:
+        await connection.execute("UPDATE jobs SET state = 'blocked' WHERE id = ?", (parked,))
+    assert "a-7" not in await job_queue.live_files(), "it waits for a person, not its turn"
     assert await job_queue.live_products([]) == []
     newest = await job_queue.newest_of("identify_file", limit=2)
     assert [one.id for one in newest] == sorted((one.id for one in newest), reverse=True)

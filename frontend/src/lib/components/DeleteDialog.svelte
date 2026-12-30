@@ -195,7 +195,9 @@
 			);
 		if (unwritable > 0)
 			said.push(
-				`${unwritable === 1 ? 'One of these is' : `${counted(unwritable)} of these are`} in a folder Sift can't change, and Sift leaves ${unwritable === 1 ? 'that file' : 'those files'} there.`
+				unwritable === 1
+					? "Sift can't delete one of these, and leaves that file there."
+					: `Sift can't delete ${counted(unwritable)} of these, and leaves those files there.`
 			);
 		return said.join(' ');
 	});

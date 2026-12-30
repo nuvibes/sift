@@ -94,6 +94,7 @@ from sift.slices.delete.refusals import (
     NotAllowed,
     NotFound,
     VaultLocked,
+    refused_of,
     said_of_many,
     why_kept,
 )
@@ -117,7 +118,7 @@ from sift.slices.delete.unlinking import (
     unlink_together,
     while_pressed,
 )
-from sift.slices.delete.unwritable import Reach, refused_for_the_folder
+from sift.slices.delete.unwritable import Reach, kept_in_their_folder, refused_for_the_folder
 from sift.slices.delete.was_on import WasOn, read_was_on
 
 log = get_logger(__name__)
@@ -861,7 +862,9 @@ class Deleter:
         and how many copies it would take beyond the first of each file."""
         standing = await self._access.actionable_of(actor, list(dict.fromkeys(asset_ids)))
         places = await self._content.locations_of(standing.allowed)
-        unwritable, refusal = await refused_for_the_folder(places, self._why_unwritable)
+        unwritable, refusal = await refused_for_the_folder(
+            places, partial(kept_in_their_folder, self._library, self._content)
+        )
         inside = inside_archives(standing.allowed, places)
         stay = unwritable.union(inside)
         going = {one: found for one, found in places.items() if one not in stay}
@@ -871,15 +874,6 @@ class Deleter:
         """How many copies on the disk each of these files has beyond the first; one stored once is
         left out."""
         return extra_copies(await self._content.locations_of(list(asset_ids)))
-
-    async def _why_unwritable(self, location: Location) -> str | None:
-        try:
-            await self._writable_path(location)
-        except Moved:
-            return None
-        except DeleteRefused as refused:
-            return str(refused)
-        return None
 
     async def _delete_from_disk(
         self, asset_id: str, locations: list[Location], *, actor: Viewer
@@ -995,7 +989,7 @@ class Deleter:
             # Its folder not being there is the file having moved, not a folder Sift may not change.
             if isinstance(refusal.__cause__, FolderMissing):
                 raise Moved(MOVED) from refusal
-            raise DeleteRefused(str(refusal)) from refusal
+            raise refused_of(refusal) from refusal
         return path
 
 
