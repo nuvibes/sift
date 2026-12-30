@@ -26,8 +26,6 @@ from sift.kernel.content import ContentStore
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs import JobSwitchedOff
-from sift.kernel.jobs.quiet_hours import WHEN_WORK
-from sift.kernel.jobs.schedules import when_key
 from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.kernel.lanes import StorageLanes
 from sift.kernel.wire import Refused
@@ -232,38 +230,32 @@ def test_a_pass_with_nobody_competing_gets_the_whole_machine(client: TestClient)
     assert limits["semantic_describe"] == workers
 
 
-def test_a_pass_gives_way_once_another_one_has_work(client: TestClient) -> None:
-    """Real rows in the real queue move a real cap: a pass gives way once another has work.
+def test_a_pass_gives_way_once_another_one_has_work(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Real rows in the real queue move a real cap: a pass gives way to work that can run now, and
+    keeps its room beside work put off or without its models. No worker claims one mid-read."""
+    pool = client.app.state.pool  # type: ignore[attr-defined]
+    queue = client.app.state.queue  # type: ignore[attr-defined]
 
-    The recognition jobs are queued far in the future so none is claimed mid-read, and recognition
-    is set to run as work arrives: work held for quiet hours asks for none of the machine.
-    """
-    app = client.app
-    pool = app.state.pool  # type: ignore[attr-defined]
-    queue = app.state.queue  # type: ignore[attr-defined]
+    async def nothing(*_args: Any, **_kwargs: Any) -> None:
+        return None
 
-    on_the_apps_loop(
-        client,
-        app.state.settings_hub.apply(  # type: ignore[attr-defined]
-            _an_admin(client),
-            {
-                "faces.enabled": True,
-                "faces.machine_budget": "share",
-                "faces.core_share": 50,
-                when_key("faces"): WHEN_WORK,
-            },
-        ),
-    )
-    queue.forget_quiet_hours()
+    monkeypatch.setattr(queue, "claim", nothing)
+
+    def describing_beside(kind: str, run_after: int | None = None) -> int:
+        for _ in range(3):
+            on_the_apps_loop(
+                client, queue.enqueue(kind, {"asset_id": "nothing"}, run_after=run_after)
+            )
+        _, limits = on_the_apps_loop(client, pool._read_config())
+        return int(limits["semantic_describe"])
+
     _, alone = on_the_apps_loop(client, pool._read_config())
 
-    for _ in range(3):
-        on_the_apps_loop(
-            client, queue.enqueue("face_scan", {"asset_id": "nothing"}, run_after=_LONG_FROM_NOW)
-        )
-    _, sharing = on_the_apps_loop(client, pool._read_config())
-
-    assert sharing["semantic_describe"] < alone["semantic_describe"]
+    assert describing_beside("probe", _LONG_FROM_NOW) == alone["semantic_describe"]
+    assert describing_beside("face_scan") == alone["semantic_describe"]
+    assert describing_beside("probe") < alone["semantic_describe"]
 
 
 def test_the_pool_runs_a_share_of_the_device_while_somebody_is_at_the_keyboard(
