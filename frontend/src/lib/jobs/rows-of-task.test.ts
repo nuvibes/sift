@@ -48,6 +48,12 @@ it("says of a shared pass only what is the task's own part of it", () => {
 	});
 });
 
+it("names a part as Activity's line for it, or as its row where the row draws no lines", () => {
+	const named = (parts: ReturnType<typeof part>[]) => standingOf(PRINT, prints({}, parts))[0].title;
+	expect(named([part('print', 40, 40), part('music', 5, 40)])).toBe('Files of print');
+	expect(named([part('print', 40, 40), part('music', 0, 0)])).toBe('Fingerprint');
+});
+
 it('says Paused of a part that is, and Turned off of one that is', () => {
 	const parts = [part('print', 1, 40, { paused: true }), part('music', 0, 40, { on: false })];
 	const page = prints({ state: 'idle' }, parts);

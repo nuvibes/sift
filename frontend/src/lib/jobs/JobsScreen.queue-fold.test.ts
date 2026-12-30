@@ -99,9 +99,22 @@ describe('the Task Queue', () => {
 		const fold = await open();
 		expect(fold.open).toBe(false);
 		expect(fold.querySelector('summary')?.textContent).toBe('Show the queue of 575 runs');
+		expect(host.querySelector('[data-glance]')!.textContent).not.toContain('still to finish');
 		expect(fold.querySelector('.filters'), 'the strip is outside the fold').not.toBeNull();
 		expect(fold.querySelector('[role="tabpanel"]'), 'the list is outside the fold').not.toBeNull();
 		expect(visibleRows(), 'queue rows shown while shut').toBe(0);
+	});
+
+	it('says which runs its count takes in where the line over it counts only those to finish', async () => {
+		answer = { ...page(0), counts: { queued: 4195, done: 1036 } };
+		answer.tallies = { queued: 10, running: 1, done: 1035, canceled: 1, all: 1047 };
+		const fold = await open();
+		expect(host.querySelector('[data-glance]')!.textContent).toContain(
+			'11 runs still to finish, 4,195 with their steps.'
+		);
+		expect(fold.querySelector('summary')?.textContent).toBe(
+			'Show the queue of 1,047 runs, including 1,036 that ended'
+		);
 	});
 
 	it('says a failure over the fold while it is shut, and opens on the failed ones', async () => {

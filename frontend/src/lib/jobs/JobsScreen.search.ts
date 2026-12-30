@@ -53,8 +53,14 @@ export const COPY = {
 	/* The list under the two groups: its heading, and its narrowing by kind (History's Type). */
 	list: {
 		heading: 'Task Queue',
-		/* The fold the queue waits behind, counting what is in it; it opens a page at a time. */
-		fold: (n: number) => (n < 2 ? 'Show the queue' : `Show the queue of ${counted(n)} runs`),
+		/* The fold the queue waits behind, counting what is in it: the line above it counts only the runs
+		   still to finish, so the ones that ended are said. */
+		fold: (n: number, ended: number) => {
+			if (n < 2) return 'Show the queue';
+			const some = ended > 0 && ended < n;
+			const those = some ? `, including ${ended === 1 ? 'one' : counted(ended)} that ended` : '';
+			return `Show the queue of ${counted(n)} runs${those}`;
+		},
 		/* Said over the queue whether it is open or shut: a failure is never folded away. */
 		failed: (n: number) => (n === 1 ? 'One run failed.' : `${counted(n)} runs failed.`),
 		/* The one failed run by its task, with the file or folder it was on between the two. */
@@ -62,6 +68,10 @@ export const COPY = {
 		failedOn: ' on ',
 		failedEnd: ' failed.',
 		showFailed: 'Show the failed runs',
+		/* A failed run's reason past its two lines, and the press's name for a screen reader. */
+		showMore: 'Show more',
+		showLess: 'Show less',
+		whyFailed: (press: string, subject: string) => `${press}: why ${subject} failed`,
 		type: { label: 'Type', help: 'Show only one type of run.' },
 		everything: 'Everything',
 		/* Every kind this version no longer runs, as one choice. */
@@ -79,7 +89,7 @@ export const COPY = {
 	takes: (about: string) => `A run takes ${about}.`,
 	/* Beside work under way, the files it does not reach. */
 	startsMore: (n: number) =>
-		`${counted(n)} more ${n === 1 ? 'starts' : 'start'} when you press Run now.`,
+		`${counted(n)} more ${n === 1 ? 'file starts' : 'files start'} when you press Run now.`,
 	/* A scan while a folder is still being counted. */
 	reading: (read: number, left: number) =>
 		left > 0
@@ -112,6 +122,7 @@ export const COPY = {
 		held: 'This task is held up for the reason this status gives.',
 		cannotRun: 'This task is held up. The reason is shown next to this status.',
 		done: 'This task is up to date.',
+		notRunYet: "This task hasn't run yet.",
 		idle: 'This task has files left and nothing is running. What starts them is shown next to the count.',
 		counting: 'Sift is still counting what this task has left.',
 		off: 'This task is turned off and does nothing until you turn it on.'

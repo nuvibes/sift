@@ -25,6 +25,9 @@ export type Tone = 'good' | 'warn' | 'accent' | 'plain';
 /** What a task with nothing to do says. */
 export const UP_TO_DATE = 'Up to date';
 
+/** What a task counted in runs says before its first: nothing says it has nothing to do. */
+export const NOT_RUN_YET = 'Not run yet';
+
 /** What a task or a sub-task switched off says. */
 export const TURNED_OFF = 'Turned off';
 
@@ -100,7 +103,7 @@ function failedRuns(runs: number): string {
 /** The state's word, its colour and what the state means, each state's in one place. */
 const STATES: Record<
 	Doing,
-	(record: TaskRecord, now: number) => { word: string; tone: Tone; hint: string }
+	(record: TaskRecord, now: number, pass: boolean) => { word: string; tone: Tone; hint: string }
 > = {
 	working: ({ running }) => ({
 		word: inProgress(running),
@@ -118,13 +121,15 @@ const STATES: Record<
 		tone: 'warn',
 		hint: COPY.stateHint.held
 	}),
-	idle: (record) => {
+	idle: (record, _now, pass) => {
 		// What it has left is not known yet, so it is not said to have nothing.
 		if (record.ends?.unknown === 'counting')
 			return { word: CALCULATING, tone: 'plain', hint: COPY.stateHint.counting };
 		if (record.failed)
 			return { word: failedRuns(record.failed.runs), tone: 'warn', hint: COPY.stateHint.held };
 		const left = leftOf(record);
+		if (left === 0 && !pass && !record.last)
+			return { word: NOT_RUN_YET, tone: 'plain', hint: COPY.stateHint.notRunYet };
 		return left === 0
 			? { word: UP_TO_DATE, tone: 'good', hint: COPY.stateHint.done }
 			: { word: COPY.left(left), tone: 'plain', hint: COPY.stateHint.idle };
@@ -134,11 +139,13 @@ const STATES: Record<
 	cannot_run: () => ({ word: LABELS.blocked, tone: 'warn', hint: COPY.stateHint.cannotRun })
 };
 
+/** `pass`: whether its work is the library's files, counted, or runs. */
 export function stateOf(
 	record: TaskRecord,
-	now: number
+	now: number,
+	pass: boolean
 ): { word: string; tone: Tone; hint: string } {
-	return STATES[record.state](record, now);
+	return STATES[record.state](record, now, pass);
 }
 
 /** An end as a figure standing alone, in lower case: a range, or why there is none; null where

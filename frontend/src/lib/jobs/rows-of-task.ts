@@ -20,11 +20,19 @@ export interface RowOfTask {
 	record: TaskRecord;
 }
 
+/** The parts of a pass that Activity draws on lines of their own: two or more with files, or none. */
+export function partsApart(parts: Schemas['PassView']['parts']): Schemas['PassView']['parts'] {
+	const counted = parts.filter((one) => one.total > 0);
+	return counted.length < 2 ? [] : counted;
+}
+
 /* The part of a pass that is one task's: its own files, at the state of the pass they are of. */
 function partOf(pass: Schemas['PassView'], key: string, types: readonly string[]): RowOfTask {
 	const { record } = pass;
 	const parts = pass.parts.filter((one) => types.includes(one.type));
-	const caption = parts.length === 1 ? parts[0].caption : pass.label;
+	// By the name it has there: its own line's under the pass, or the pass's where no line is drawn.
+	const apart = partsApart(pass.parts).filter((one) => types.includes(one.type));
+	const caption = apart.length === 1 ? apart[0].caption : pass.label;
 	const title = caption.charAt(0).toUpperCase() + caption.slice(1);
 	const on = parts.filter((one) => one.on !== false);
 	const row = { key, title, pass: true };

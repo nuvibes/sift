@@ -12,6 +12,7 @@ import {
 	type Tone
 } from './standing';
 import { leftOf } from './left';
+import { partsApart } from './rows-of-task';
 import type { HistoryPiece } from '$lib/components/common/history';
 import { pieceOf, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import type { Column } from '$lib/components/common/DataRows.svelte';
@@ -39,6 +40,13 @@ export const ACTIVITY_COLUMNS: readonly Column[] = [
 	// The longest state is 324px with its mark, and a narrow list keeps a share for the task's name.
 	{ id: 'status', label: COPY.columns.status, width: 'minmax(min(20.5rem, 24%), 2.85fr)' }
 ];
+
+/** The queue's, on the same tracks: a row's name runs on under the bar's, whose place a row that
+ * is not moving leaves empty, and Progress is headed over what it still holds. */
+export const QUEUE_COLUMNS = ACTIVITY_COLUMNS.map(({ label, ...track }) => ({
+	...track,
+	label: track.id === 'bar' ? undefined : track.id === 'count' ? COPY.columns.progress : label
+}));
 
 /** How wide a row's actions are at the most, "Run now", two glyph buttons and the arrow: their
  * track, so they never stand over the status. */
@@ -92,19 +100,27 @@ export function shownState(job: Job): Job['state'] {
 
 const TO_FINISH = ['queued', 'running', 'blocked', 'paused'];
 
+function toFinish(by: Record<string, number>): number {
+	return TO_FINISH.reduce((sum, state) => sum + (by[state] ?? 0), 0);
+}
+
 /** How many of a family's steps are still to finish: what a cancel on its top calls off. */
 export function stepsLeft(steps: Steps | null | undefined): number {
-	if (!steps) return 0;
-	return TO_FINISH.reduce((sum, state) => sum + (steps.by_state[state] ?? 0), 0);
+	return steps ? toFinish(steps.by_state) : 0;
+}
+
+/** The fold the queue waits behind, over every run in it. */
+export function foldSaid(page: JobsPage | null): string {
+	const tallies = page?.tallies ?? {};
+	const all = tallies.all ?? 0;
+	return COPY.list.fold(all, all - toFinish(tallies));
 }
 
 /** Under the tabs, which count tasks (`tallies`), the rows they fold (`counts`), over the whole
  * queue: "3 tasks still to finish, 219,848 with their steps". */
 function stepsToFinish(page: JobsPage | null, folded: boolean): string | null {
 	if (!page || !folded) return null;
-	const sum = (by: Record<string, number>) =>
-		TO_FINISH.reduce((total, state) => total + (by[state] ?? 0), 0);
-	const [tasks, rows] = [sum(page.tallies ?? {}), sum(page.counts)];
+	const [tasks, rows] = [toFinish(page.tallies ?? {}), toFinish(page.counts)];
 	if (rows <= tasks) return null;
 	return pile(rows, tasks, tasks === 1 ? 'run still to finish' : 'runs still to finish');
 }
@@ -218,7 +234,7 @@ export function passes(page: JobsPage | null, around: Around = {}, now = 0): Pas
 		const declared = page?.families?.[family];
 		if (!declared) return [];
 		const { record } = declared;
-		const { word, tone, hint } = stateOf(record, now);
+		const { word, tone, hint } = stateOf(record, now, true);
 		const time = endSaid(wholeEnd(record), eco) ?? '';
 		// The cell says only Calculating, whatever is being calculated: a reason in it would stand
 		// five lines tall in the narrow column. The reason takes the row's own line.
@@ -316,9 +332,7 @@ export function doneOf(family: string, record: TaskRecord): string {
 
 /** The parts a row draws on their own lines: two or more, or none. See `Pass.parts`. */
 function partsOf(declared: NonNullable<JobsPage['families']>[string]): PassPart[] {
-	const counted = (declared.parts ?? []).filter((part) => part.total > 0);
-	if (counted.length < 2) return [];
-	return counted.map((part) => {
+	return partsApart(declared.parts ?? []).map((part) => {
 		const finished = Math.min(part.done, part.total);
 		const off = part.on === false;
 		const count = `${grouped(finished)} of ${filesSaid(part.total)}`;
@@ -362,7 +376,7 @@ export type ChoreView = {
 
 export function chores(page: JobsPage | null, now: number): ChoreView[] {
 	return (page?.housekeeping ?? []).map(({ job_type, label, task, record }) => {
-		const { word, tone, hint } = stateOf(record, now);
+		const { word, tone, hint } = stateOf(record, now, false);
 		return {
 			id: job_type,
 			title: label,

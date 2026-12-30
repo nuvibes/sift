@@ -286,7 +286,7 @@
 
 <!-- The state's chip, as the row on Activity wears it, and what there is to do. -->
 {#snippet standing(line: RowOfTask)}
-	{@const state = stateOf(line.record, now)}
+	{@const state = stateOf(line.record, now, line.pass)}
 	{@const work = workSaid(line)}
 	<span data-fact={factOf(line.record)}>
 		<Badge state={nowState(state.tone)} label={state.word} />

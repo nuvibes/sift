@@ -238,10 +238,6 @@ def in_plain_words(error: str) -> str:
     return error.strip() if written_for_a_person(error) else OTHERWISE
 
 
-#: The longest a row's one line of failure runs before it is cut, in characters.
-ONE_LINE = 240
-
-
 def in_one_line(error: str) -> str:
     """Why a row failed, in one line: the kind's words where Sift knows the kind, else the last line
     of what was written for a person or by a tool, where tools put the reason. Never an exception's
@@ -253,7 +249,7 @@ def in_one_line(error: str) -> str:
     last = lines[-1] if lines else OTHERWISE
     if not written_for_a_person(error) or not written_for_a_person(last):
         return OTHERWISE
-    return last if len(last) <= ONE_LINE else last[: ONE_LINE - 3] + "..."
+    return last
 
 
 #: WHY A PRODUCT GAVE UP ON ONE FILE, by the code its standing verdict carries (`file_verdicts`).

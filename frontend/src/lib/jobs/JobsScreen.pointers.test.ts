@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ACTIVITY_COLUMNS, QUEUE_COLUMNS } from './family';
 
 // Read from the project root, which is where vitest runs, the same way the header's test reads it.
 const files = ['JobsScreen.svelte', 'JobRow.svelte', 'ActivitySummary.svelte'].map((name) =>
@@ -138,9 +139,15 @@ describe("the Now tab's columns", () => {
 	it('are declared once and read by every list on the tab', () => {
 		const declared = [...markup.matchAll(/columns=\{([^}]+)\}/g)].map((one) => one[1]);
 		expect(declared, 'the lists were not found').toHaveLength(2);
-		// One choice, read by both lists: the desktop's columns, or the phone's one card column.
+		// The desktop's tracks, the queue's under heads of its own, or the phone's one card column.
 		expect(new Set(declared)).toEqual(
-			new Set(['phoneWidth.yes ? ACTIVITY_CARD : ACTIVITY_COLUMNS'])
+			new Set([
+				'phoneWidth.yes ? ACTIVITY_CARD : ACTIVITY_COLUMNS',
+				'phoneWidth.yes ? ACTIVITY_CARD : QUEUE_COLUMNS'
+			])
+		);
+		expect(QUEUE_COLUMNS.map(({ id, width }) => [id, width])).toEqual(
+			ACTIVITY_COLUMNS.map(({ id, width }) => [id, width])
 		);
 		const family = readFileSync('src/lib/jobs/family.ts', 'utf8');
 		expect(family.match(/: readonly Column\[\] =/g)).toHaveLength(2);

@@ -8,8 +8,8 @@ import { choreOf, held, later, noEnd, passOf, range, record } from './testing-re
 const NOW = 1_700_000_000;
 const HOUR = 3600;
 
-const word = (one: TaskRecord) => stateOf(one, NOW).word;
-const tone = (one: TaskRecord) => stateOf(one, NOW).tone;
+const word = (one: TaskRecord) => stateOf(one, NOW, true).word;
+const tone = (one: TaskRecord) => stateOf(one, NOW, true).tone;
 
 function pageOf(
 	families: Record<string, JobsPage['families'][string]>,
@@ -161,8 +161,8 @@ describe('a pass on Activity', () => {
 			generate(record({ state: 'working', running: 1, left: { queued: 3, on_request } })).aside;
 		expect([one(0), one(1), one(6349)]).toEqual([
 			null,
-			'1 more starts when you press Run now.',
-			'6,349 more start when you press Run now.'
+			'1 more file starts when you press Run now.',
+			'6,349 more files start when you press Run now.'
 		]);
 	});
 
@@ -289,6 +289,14 @@ describe('the housekeeping', () => {
 			why: null,
 			task: 'backup'
 		});
+	});
+
+	it('says a task that never ran has not, and is up to date only after a run', () => {
+		const says = (standing: TaskRecord) =>
+			chores(pageOf({}, [choreOf('dedup_scan', 'Near duplicates', standing)]), NOW)[0];
+		expect(says(record())).toMatchObject({ now: 'Not run yet', tone: 'plain', last: 'Never' });
+		const last = { ended_at: NOW, seconds: 9, outcome: 'done', said: null } as const;
+		expect(says(record({ last })).now).toBe(UP_TO_DATE);
 	});
 
 	it('says what a swap waits for, then its time, and why the last run failed', () => {

@@ -16,7 +16,9 @@ const style = files.map((one) => one.slice(one.indexOf('<style>'))).join('\n');
 describe('the Now tab', () => {
 	it('stands both lists on the pane edges, where the tabs and the strip start', () => {
 		const lists = [...markup.matchAll(/<DataRows\b[\s\S]*?[^=]>\s*$/gm)].map((one) => one[0]);
-		const declared = lists.filter((tag) => /columns=\{[^}]*ACTIVITY_COLUMNS[^}]*\}/.test(tag));
+		const declared = lists.filter((tag) =>
+			/columns=\{[^}]*(ACTIVITY|QUEUE)_COLUMNS[^}]*\}/.test(tag)
+		);
 		expect(declared).toHaveLength(2);
 		for (const tag of declared) expect(tag).toMatch(/\sedges[\s>]/);
 	});

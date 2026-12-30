@@ -27,7 +27,8 @@
 		ACTIVITY_ACTIONS,
 		ACTIVITY_CARD,
 		ACTIVITY_CARD_ACTIONS,
-		ACTIVITY_COLUMNS,
+		foldSaid,
+		QUEUE_COLUMNS,
 		chores,
 		pile,
 		passes,
@@ -505,11 +506,7 @@
 		<div class="stepping-back" data-live="sometimes"><Note>{COPY.steppingBack(eco)}</Note></div>
 	{/if}
 
-	<Fold
-		summary={COPY.list.fold(queue.page ? shownTotal : 0)}
-		id="tasks.queue"
-		remember="sift.tasks.fold.queue"
-	>
+	<Fold summary={foldSaid(queue.page)} id="tasks.queue" remember="sift.tasks.fold.queue">
 		<div class="filters">
 			<Tabs
 				tabs={[
@@ -635,7 +632,7 @@
 						items={jobs}
 						key={(job: Job) => job.id}
 						label="Activity"
-						columns={phoneWidth.yes ? ACTIVITY_CARD : ACTIVITY_COLUMNS}
+						columns={phoneWidth.yes ? ACTIVITY_CARD : QUEUE_COLUMNS}
 						actions={phoneWidth.yes ? ACTIVITY_CARD_ACTIONS : ACTIVITY_ACTIONS}
 						folds
 						standing

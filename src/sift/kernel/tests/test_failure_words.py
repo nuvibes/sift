@@ -295,8 +295,7 @@ def test_a_rows_one_line_is_the_kinds_words_or_the_tools_last_line() -> None:
     assert in_one_line("FileNotFoundError: gone") == in_plain_words("FileNotFoundError: gone")
     assert in_one_line("ffmpeg said\n  frame 12 \n\nexit code 69\n") == "exit code 69"
     assert in_one_line("") == OTHERWISE
-    long = in_one_line("x" * 1000)
-    assert len(long) == 240 and long.endswith("...")
+    assert in_one_line("x" * 1000) == "x" * 1000, "the screen folds a long one, and can open it"
 
 
 def test_a_library_folder_waited_on_and_one_that_failed_before_are_each_said_truly() -> None:

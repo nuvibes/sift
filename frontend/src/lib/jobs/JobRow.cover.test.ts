@@ -17,7 +17,7 @@ import JobRow from './JobRow.svelte';
 import type { Queue } from './queue.svelte';
 
 const DECLARED: Declared = {
-	columns: ['name', 'status', 'left', 'bar', 'count'].map((id) => ({ id, width: '1fr' })),
+	columns: ['name', 'bar', 'count', 'left', 'status'].map((id) => ({ id, width: '1fr' })),
 	actions: '4rem',
 	folds: true
 };
@@ -187,9 +187,71 @@ it('says why a row failed whole, under its cells rather than in the narrow Task 
 	draw(job('one', { state: 'failed', error: said, reason: said }));
 	const why = host.querySelector('.why')!;
 	expect(why.textContent).toBe(said);
-	expect(why.classList.contains('whole')).toBe(true);
 	expect(why.closest('.cell')).toBeNull();
 	expect(why.closest('.expansion')).not.toBeNull();
+});
+
+describe('a reason too long for two lines', () => {
+	const said = 'The file is damaged. '.repeat(33).trim();
+	let sized: (() => void)[] = [];
+	const press = () => host.querySelector<HTMLElement>('.failed-why button');
+
+	function lines(shown: number, whole: number): void {
+		const why = host.querySelector('.why')!;
+		Object.defineProperty(why, 'clientHeight', { value: shown, configurable: true });
+		Object.defineProperty(why, 'scrollHeight', { value: whole, configurable: true });
+		sized.forEach((one) => one());
+		flushSync();
+	}
+
+	beforeEach(() => {
+		sized = [];
+		vi.stubGlobal(
+			'ResizeObserver',
+			class {
+				constructor(ask: () => void) {
+					sized.push(ask);
+				}
+				observe() {}
+				unobserve() {}
+				disconnect() {}
+			}
+		);
+	});
+
+	afterEach(() => vi.unstubAllGlobals());
+
+	it.each([
+		['wide', false],
+		['on a phone', true]
+	])('opens to the rest and folds again, %s', (_where, phone) => {
+		phoneWidth.yes = phone;
+		draw(job('one', { state: 'failed', error: said, reason: said }));
+		expect(press(), 'offered before anything was cut').toBeNull();
+		lines(38, 114);
+		expect(words(press())).toBe('Show more');
+		expect(press()!.getAttribute('aria-label')).toBe('Show more: why one clip failed');
+		press()!.click();
+		flushSync();
+		expect(host.querySelector('.why')!.classList.contains('open')).toBe(true);
+		expect(words(press())).toBe('Show less');
+		press()!.click();
+		flushSync();
+		expect(host.querySelector('.why')!.classList.contains('open')).toBe(false);
+	});
+
+	it('offers nothing where two lines hold it', () => {
+		draw(job('one', { state: 'failed', error: said, reason: said }));
+		lines(38, 38);
+		expect(press()).toBeNull();
+	});
+});
+
+it("runs a row's name on under the empty bar, and keeps a running row's bar under Progress", () => {
+	draw(job('one', { state: 'running', progress: 0.4 }));
+	const [name] = host.querySelectorAll<HTMLElement>('.cell');
+	expect(name.getAttribute('style')).toContain('span 2');
+	expect(host.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
 });
 
 it('keeps why a row waits beside its name', () => {

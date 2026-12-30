@@ -15,6 +15,7 @@
 	import { chipOf, doingOf, doingPieces, fileOf, startsSaid, subjectOf, whyOf } from './row-words';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import FileName from '$lib/components/organize/FileName.svelte';
+	import FailedWhy from './FailedWhy.svelte';
 	import JobRow from './JobRow.svelte';
 	import PressSize from '$lib/components/common/PressSize.svelte';
 	import { givePressSize } from '$lib/components/common/press-size';
@@ -43,9 +44,10 @@
 
 	const state = $derived(shownState(job));
 	const line = $derived(step ? null : stepsLine(job.steps));
-	/* A failed row says why under its cells, whole: the Task column is far too narrow for a sentence.
+	/* A failed row says why under its cells: the Task column is far too narrow for a sentence.
 	   A phone's card is one column wide already, and compact keeps every row to one line. */
-	const beneath = $derived(state === 'failed' && !compact && !phoneWidth.yes);
+	const whole = $derived(state === 'failed' && !compact);
+	const beneath = $derived(whole && !phoneWidth.yes);
 	const folds = $derived(queue.folded && !step && (job.steps?.count ?? 0) > 0);
 
 	/* A row of a dense table: its presses are the small ones (`press-size`); on a phone the row is
@@ -60,7 +62,8 @@
 	indent={step ? 1 : 0}
 	cells={phoneWidth.yes
 		? { card: jobCard }
-		: { name: named, status: badge, left: startsAt, bar: moving, count: age }}
+		: { name: named, status: badge, left: startsAt, count: age }}
+	spans={phoneWidth.yes ? undefined : { name: 'bar' }}
 	expanded={folds ? queue.isOpen(job.id) : undefined}
 	ontoggle={folds ? () => void queue.toggle(job.id) : undefined}
 	toggleLabel="the steps of {subjectOf(job)}"
@@ -166,16 +169,25 @@
 {/snippet}
 {#snippet why()}
 	{#if job.names?.reason.length && (!job.steps?.failure || job.steps.count === 0)}
-		<span class="why" class:whole={state === 'failed'}>
-			<HistorySentence pieces={job.names.reason} />
-		</span>
+		{@const pieces = job.names.reason}
+		{#snippet linked()}<HistorySentence {pieces} />{/snippet}
+		{#if whole}
+			<FailedWhy of={subjectOf(job)}>{@render linked()}</FailedWhy>
+		{:else}
+			<span class="why">{@render linked()}</span>
+		{/if}
 	{:else if whyOf(job)}
 		<!-- Already redacted on the way into the queue. This is the screen a screenshot in a
 		     bug report is most likely to be of, and a raw path would ride out on it. -->
-		<!-- The tool's own words whole on the hover; a row that has not failed wraps to three lines. -->
-		<Tooltip label={job.error ?? whyOf(job) ?? ''}>
-			<span class="why" class:whole={state === 'failed'}>{whyOf(job)}</span>
-		</Tooltip>
+		<!-- The tool's own words whole on the hover; a row that has not failed wraps to three lines,
+		     and a failed one to two with a press for the rest. -->
+		{#if whole}
+			<FailedWhy of={subjectOf(job)} hover={job.error}>{whyOf(job)}</FailedWhy>
+		{:else}
+			<Tooltip label={job.error ?? whyOf(job) ?? ''}>
+				<span class="why">{whyOf(job)}</span>
+			</Tooltip>
+		{/if}
 	{/if}
 {/snippet}
 {#snippet badge()}
@@ -192,8 +204,10 @@
 		</Tooltip>
 	{/if}
 {/snippet}
-<!-- Done: when a finished row finished, and on a row tried more than once its tries. -->
+<!-- Progress: the bar of a row under way, when a finished row finished, and on a row tried more
+     than once its tries. -->
 {#snippet age()}
+	{#if !phoneWidth.yes}{@render moving()}{/if}
 	<span class="finished">
 		{#if state === 'done' || state === 'failed' || state === 'canceled'}
 			<Tooltip label={exactly(job.updated_at)}>
@@ -322,12 +336,6 @@
 		color: var(--sift-ink-3);
 		font: var(--text-body-sm);
 		overflow-wrap: anywhere;
-	}
-
-	.why.whole {
-		display: block;
-		-webkit-line-clamp: none;
-		line-clamp: none;
 	}
 
 	/* From the row's own edge, which the list pulls out a step from what opens under it. */
