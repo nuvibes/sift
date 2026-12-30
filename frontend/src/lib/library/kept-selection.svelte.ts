@@ -3,6 +3,7 @@
  * files are in it and which were unticked, and follows the task each action over it is. */
 
 import { api, ApiError, type ApiPath } from '$lib/api/client';
+import type { components } from '$lib/api/schema';
 import type { FilesAsked } from '$lib/library/bulk';
 import { libraryChanges, recorded } from '$lib/library/changes.svelte';
 import { joinCounts } from '$lib/entity/entity-counts';
@@ -25,22 +26,8 @@ export const FOLLOWED_EVERY_MS = 1500;
 /** The questions in a row that may go unanswered before a task is lost track of. */
 const MOST_MISSED = 5;
 
-/** The last task to act on a selection. */
-interface TaskOverAll {
-	job_id: string;
-	title: string;
-	state: string;
-	progress: number;
-	note: string | null;
-}
-
-/** A selection as the server keeps it. */
-interface KeptAnswer {
-	id: string;
-	files: number;
-	state: 'listing' | 'ready' | 'failed';
-	task: TaskOverAll | null;
-}
+type KeptAnswer = components['schemas']['SelectionView'];
+type TaskOverAll = components['schemas']['SelectionTask'];
 
 const ENDED: readonly string[] = ['done', 'failed', 'canceled'];
 
@@ -50,7 +37,7 @@ const SERVER_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 const wait = (ms: number) => new Promise((resume) => setTimeout(resume, ms));
 
 function addressOf(id: string): ApiPath {
-	return `/selections/${encodeURIComponent(id)}` as ApiPath;
+	return `/selections/${encodeURIComponent(id)}`;
 }
 
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -74,7 +61,7 @@ export class KeptSelection {
 		wall: string
 	): Promise<KeptSelection> {
 		return new KeptSelection(
-			await api.post<KeptAnswer>('/selections' as ApiPath, {
+			await api.post<KeptAnswer>('/selections', {
 				query: { ...query, wall: wall.slice(0, WALL_LENGTH) }
 			})
 		);
