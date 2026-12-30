@@ -730,3 +730,73 @@ it('opens a list whose choices carry notes no narrower than a menu, however shor
 		/\.ui-select-content:has\(\.ui-select-item-note\)\) \{\s*min-inline-size: max\(var\(--bits-select-anchor-width\), var\(--menu-bar-width\)\);/
 	);
 });
+
+/* The library places the list from the boxes it measures, all zero in this document: these are the
+   window, a panel in it, a short control near the panel's right edge, and a list wider than it. */
+describe('where the list opens', () => {
+	const WINDOW = { width: 2000, height: 1200 };
+	const PANEL = { x: 300, y: 50, width: 1200, height: 1000 };
+	const LIST = { width: 240, height: 110 };
+	const CLEAR = 8;
+	const undo: (() => void)[] = [];
+
+	function sized(on: object, sizes: Record<string, number>): void {
+		for (const [name, value] of Object.entries(sizes)) {
+			const was = Object.getOwnPropertyDescriptor(on, name);
+			Object.defineProperty(on, name, { configurable: true, get: () => value });
+			undo.push(() =>
+				was ? Object.defineProperty(on, name, was) : delete (on as Record<string, unknown>)[name]
+			);
+		}
+	}
+
+	afterEach(() => {
+		for (const one of undo.splice(0).reverse()) one();
+	});
+
+	/** The open list's box, its control's top left at `x`, `y`, inside a panel or on the page. */
+	async function placed(panel: 'panel' | 'page', x: number, y: number) {
+		sized(document.documentElement, { clientWidth: WINDOW.width, clientHeight: WINDOW.height });
+		show({ value: 't1' });
+		if (panel === 'panel') {
+			host.setAttribute('aria-modal', 'true');
+			const { width, height } = PANEL;
+			sized(host, {
+				clientWidth: width,
+				clientHeight: height,
+				offsetWidth: width,
+				offsetHeight: height
+			});
+			host.getBoundingClientRect = () => new DOMRect(PANEL.x, PANEL.y, PANEL.width, PANEL.height);
+		}
+		const control = host.querySelector('.ui-select')!;
+		control.getBoundingClientRect = () => new DOMRect(x, y, 100, 32);
+		// A control with no boxes is one that is not drawn, and the library places nothing by it.
+		control.getClientRects = () => [new DOMRect(x, y, 100, 32)] as unknown as DOMRectList;
+		sized(HTMLElement.prototype, { offsetWidth: LIST.width, offsetHeight: LIST.height });
+		open();
+		return await vi.waitFor(() => {
+			const list = document.querySelector<HTMLElement>('[data-bits-floating-content-wrapper]');
+			const at = list?.style.transform.match(/^translate\((-?[\d.]+)px, (-?[\d.]+)px\)$/);
+			expect(at, 'the list was never placed').toBeTruthy();
+			const [left, top] = [Number(at![1]), Number(at![2])];
+			return { left, top, right: left + LIST.width, bottom: top + LIST.height };
+		});
+	}
+
+	it('keeps inside the right edge of the panel its control stands in', async () => {
+		const box = await placed('panel', 1390, 400);
+		expect(box.right).toBe(PANEL.x + PANEL.width - CLEAR);
+		expect(box.top).toBeGreaterThan(400);
+	});
+
+	it('opens upward rather than past the foot of its panel', async () => {
+		const box = await placed('panel', 1390, 1000);
+		expect(box.bottom).toBeLessThanOrEqual(1000);
+	});
+
+	it('keeps inside the window where there is no panel', async () => {
+		const box = await placed('page', 1890, 400);
+		expect(box.right).toBe(WINDOW.width - CLEAR);
+	});
+});

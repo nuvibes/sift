@@ -131,6 +131,14 @@
 	/** The trigger element, so a pointer-driven close can take the ring back off it. */
 	let trigger = $state<HTMLElement | null>(null);
 
+	/* The list is drawn on the page itself, so the library keeps it inside the window only: the panel
+	 * its control stands in is named as the edge too. Read again at each open. */
+	const panel = $derived.by(() => {
+		void open;
+		return trigger?.closest('[aria-modal="true"]') ?? undefined;
+	});
+	const CLEAR_OF_EDGE = 8;
+
 	/* The sheet a phone opens is headed with whose list it is: the chooser's name or its field's label. */
 	const heading = $derived(
 		label ?? (trigger as HTMLButtonElement | null)?.labels?.[0]?.textContent?.trim() ?? ''
@@ -389,6 +397,8 @@
 				onkeydowncapture={pinKey}
 				class="ui-select-content from-bar"
 				sideOffset={6}
+				collisionBoundary={panel}
+				collisionPadding={CLEAR_OF_EDGE}
 				onmouseenter={() => onListPointer?.(true)}
 				onmouseleave={() => onListPointer?.(false)}
 			>
@@ -407,6 +417,8 @@
 				onkeydowncapture={pinKey}
 				class="ui-select-content"
 				sideOffset={6}
+				collisionBoundary={panel}
+				collisionPadding={CLEAR_OF_EDGE}
 				onmouseenter={() => onListPointer?.(true)}
 				onmouseleave={() => onListPointer?.(false)}
 			>
