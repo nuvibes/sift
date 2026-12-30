@@ -55,7 +55,8 @@ def _queue(client: TestClient, rows: list[Row], *, running: bool = False) -> Non
     for job_type, payload in rows:
         portal.call(partial(queue.enqueue, job_type, payload, at="now"))
     if running:
-        # Written, not claimed: the app's own workers claim from the same queue.
+        # Written, not claimed: a claim keeps for a few seconds the answer from before `_ready`,
+        # that recognition can't run here, and passes its rows over.
         portal.call(
             database.execute,
             "UPDATE jobs SET state = 'running', claimed_by = 'worker-1',"
