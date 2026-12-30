@@ -6,16 +6,13 @@ import { createRawSnippet, flushSync, mount, unmount, type Component } from 'sve
 
 import { words } from '$lib/design/testing.svelte';
 import { applyStyles, removeStyles } from '$lib/design/testing-styles';
-import { clock } from '$lib/shell/clock.svelte';
-import { calendarDay, clockTime } from '$lib/shell/when';
+import { calendarDay } from '$lib/shell/when';
 
 import BarChart from './BarChart.svelte';
 import FigureCard from './FigureCard.svelte';
 import barSource from './BarChart.svelte?raw';
 import HeatMap from './HeatMap.svelte';
 import heatSource from './HeatMap.svelte?raw';
-import HourRing from './HourRing.svelte';
-import ringSource from './HourRing.svelte?raw';
 import RankedList from './RankedList.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import rankedSource from './RankedList.svelte?raw';
@@ -368,66 +365,6 @@ describe('a heat-map', () => {
 	});
 });
 
-describe('the hour ring', () => {
-	it('draws twenty-four segments from midnight, a seat over each turned to it', () => {
-		const hours = Array.from({ length: 24 }, (_, hour) => (hour === 22 ? 60 : 0));
-		const ring = draw(HourRing, { hours, format: said, label: 'Viewed' });
-		const paint = (ring.querySelector('.ring') as HTMLElement).style.backgroundImage;
-		expect(paint).toContain('conic-gradient');
-		expect(paint).toContain(`${SHADES[0]} 330deg 344deg`);
-		const seats = [...ring.querySelectorAll<HTMLElement>('.seat')];
-		expect(seats).toHaveLength(24);
-		/* The middle of each segment, so the seat stands over the paint it names. */
-		expect(seats[0].style.rotate).toBe('7deg');
-		expect(seats[22].style.rotate).toBe('337deg');
-		expect(ring.querySelector('table')).toBeNull();
-	});
-
-	it("says an hour on the reader's clock in its tooltip, the arrows going round", async () => {
-		const hours = Array.from({ length: 24 }, (_, hour) => (hour === 22 ? 60 : 0));
-		const ring = draw(HourRing, { hours, format: said, label: 'Viewed' });
-		const dial = arrive(ring.querySelector('.dial') as HTMLElement);
-		expect([dial.getAttribute('role'), dial.tabIndex]).toEqual(['group', 0]);
-		expect(lines(await bubble())).toEqual([clockTime('00:00'), '0 min']);
-		key(dial, 'End');
-		key(dial, 'ArrowLeft');
-		expect(lines(await bubble())).toEqual([clockTime('22:00'), '60 min']);
-		expect(dial.getAttribute('aria-label')).toBe(`Viewed: ${clockTime('22:00')}, 60 min`);
-	});
-
-	it("marks the day's quarters and names each hour on the reader's clock", async () => {
-		const hours = Array.from({ length: 24 }, (_, hour) => (hour === 22 ? 60 : 0));
-		const marks = () =>
-			[...host.querySelectorAll('.mark')].map((one) => one.textContent?.trim() ?? '');
-		try {
-			clock.take('24');
-			const ring = draw(HourRing, { hours, format: said, label: 'Viewed' });
-			expect(marks()).toEqual(['00', '06', '12', '18']);
-			key(arrive(ring.querySelector('.dial') as HTMLElement), 'End');
-			expect(lines(await bubble())).toEqual(['23:00', '0 min']);
-			unmount(drawn!);
-			drawn = undefined;
-			host.remove();
-
-			clock.take('12');
-			const twelve = draw(HourRing, { hours, format: said, label: 'Viewed' });
-			expect(marks()).toEqual(['12 AM', '6 AM', '12 PM', '6 PM']);
-			key(arrive(twelve.querySelector('.dial') as HTMLElement), 'End');
-			expect(lines(await bubble())).toEqual(['11:00 PM', '0 min']);
-		} finally {
-			clock.reset();
-		}
-	});
-
-	it('cuts its hole out of the ring, so the middle is whatever ground it stands on', () => {
-		const ring = draw(HourRing, { hours: Array(24).fill(0), format: said, label: 'Viewed' });
-		const middle = ring.querySelector('.middle') as HTMLElement;
-		applyStyles(ringSource, middle);
-		expect(getComputedStyle(middle).backgroundColor).toMatch(/^(|transparent|rgba\(0, 0, 0, 0\))$/);
-		expect(ringSource).toMatch(/\.ring \{[^}]*mask-image: radial-gradient\(/);
-	});
-});
-
 describe('pointing and letting go', () => {
 	const point = (mark: Element, how: 'pointerenter' | 'pointerleave') => {
 		mark.dispatchEvent(new Event(how));
@@ -483,26 +420,6 @@ describe('pointing and letting go', () => {
 		flushSync();
 		expect(document.querySelector('[role="tooltip"]')).toBeNull();
 		expect(grid.getAttribute('aria-label')).toBe('Viewed');
-	});
-
-	it('marks the hour under the pointer and lets go when the ring loses the keyboard', async () => {
-		const hours = Array.from({ length: 24 }, (_, hour) => hour);
-		const ring = draw(HourRing, { hours, format: said, label: 'Viewed' });
-		const seats = ring.querySelectorAll('.seat');
-		point(seats[5], 'pointerenter');
-		expect(ring.querySelector('.seat.pointed')).toBe(seats[5]);
-		point(seats[5], 'pointerleave');
-		expect(ring.querySelector('.seat.pointed')).toBeNull();
-		const dial = arrive(ring.querySelector('.dial') as HTMLElement);
-		key(dial, 'Home');
-		key(dial, 'ArrowUp');
-		expect(lines(await bubble()), 'held at midnight').toEqual([clockTime('00:00'), '0 min']);
-		key(dial, 'Escape');
-		key(dial, 'Escape');
-		expect(document.querySelector('[role="tooltip"]')).toBeNull();
-		dial.blur();
-		flushSync();
-		expect(dial.getAttribute('aria-label')).toBe('Viewed');
 	});
 
 	it('starts from the last mark when the first arrow points backwards', async () => {

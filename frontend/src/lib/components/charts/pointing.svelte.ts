@@ -6,7 +6,7 @@
  * same bubble a pointer does.
  */
 
-/** How far each arrow moves: a bar chart and the ring go one mark either way, a calendar a week sideways. */
+/** How far each arrow moves: a bar chart goes one mark either way, a calendar a week sideways. */
 export interface Steps {
 	ArrowLeft: number;
 	ArrowRight: number;

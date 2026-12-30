@@ -11,17 +11,13 @@
 
 	interface Props {
 		lines: readonly (readonly HistoryPiece[])[];
-		/** The page's first sentences: set larger, as the summary the page opens on. */
-		lead?: boolean;
-		/** A block's notes (still counting, some hidden): set small and quiet. */
-		quiet?: boolean;
 	}
 
-	let { lines, lead = false, quiet = false }: Props = $props();
+	let { lines }: Props = $props();
 </script>
 
 {#if lines.length > 0}
-	<div class="statements" class:lead class:notes={quiet}>
+	<div class="statements">
 		{#each lines as line, index (index)}
 			<p><HistorySentence pieces={line} /></p>
 		{/each}
@@ -40,15 +36,5 @@
 		margin: 0;
 		font: var(--text-body);
 		color: var(--sift-ink);
-	}
-
-	.lead p {
-		font: var(--text-h2);
-	}
-
-	/* Its own class, not the app-wide `.quiet`: that one would dress the list, not its lines. */
-	.notes p {
-		font: var(--text-body-sm);
-		color: var(--sift-ink-2);
 	}
 </style>

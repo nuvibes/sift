@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import AssetGrid from './AssetGrid.svelte';
-import { arrivals, asTheFeed, libraryChanges } from '$lib/library/changes.svelte';
+import { arrivals, asTheFeed, filesGone, libraryChanges } from '$lib/library/changes.svelte';
 import { dialogs } from '$lib/tips/dialogs.svelte';
 
 const server = vi.hoisted(() => ({
@@ -235,6 +235,53 @@ describe('at the top of the wall', () => {
 		await settle();
 		expect(said()).toBe('12 files added');
 		expect(host.querySelectorAll('.unseen[role="status"]')).toHaveLength(1);
+	});
+
+	it('says nothing of files that stayed, a delete of them refused', async () => {
+		await wall();
+		filesGone.left(['a1', 'a2']);
+		await settle();
+		expect(tile('a1')).toBeNull();
+		asTheFeed(() => libraryChanges.changed());
+		await settle();
+		expect(tile('a1'), 'the refused file never came back').not.toBeNull();
+		expect(said(), 'a file that stayed was called new').toBe('');
+	});
+
+	it('says nothing of files put back, a move of them undone', async () => {
+		await wall();
+		const all = server.ids;
+		server.ids = all.filter((id) => !['a0', 'a1', 'a2'].includes(id));
+		asTheFeed(() => libraryChanges.taken());
+		await later();
+		expect(tile('a1')).toBeNull();
+		server.ids = all;
+		asTheFeed(() => libraryChanges.changed());
+		await later();
+		expect(tile('a1'), 'the undone file never came back').not.toBeNull();
+		expect(said(), 'a file put back was called new').toBe('');
+	});
+
+	it('says nothing of a whole wall put back', async () => {
+		server.ids = ['a1', 'a2', 'a3'];
+		await wall();
+		filesGone.left(server.ids);
+		await settle();
+		expect(drawn()).toEqual([]);
+		asTheFeed(() => libraryChanges.changed());
+		await settle();
+		expect(drawn()).toHaveLength(3);
+		expect(said()).toBe('');
+	});
+
+	it('counts the new files alone where others come back with them', async () => {
+		await wall();
+		filesGone.left(['a1', 'a2']);
+		await settle();
+		imports(2);
+		await settle();
+		expect(tile('a1')).not.toBeNull();
+		expect(said()).toBe('2 files added');
 	});
 
 	it('rises into place, and is still where motion is reduced', () => {

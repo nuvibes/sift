@@ -469,6 +469,9 @@ export class Grid {
 	/* Which query the answers coming back belong to, so an older one cannot overwrite the grid. */
 	#generation = 0;
 	#quietOwed = false;
+	/* The question the wall is showing, and every file that has left the page under it. */
+	#about = '';
+	#left = new Set<string>();
 	/* What `ask` was last asked, which tells a new page size from a new question. */
 	#askedFor: string | null = null;
 	#askedFrom: PageStart | null = null;
@@ -611,8 +614,15 @@ export class Grid {
 
 	/** The same wall with other rows, its seam where it was. */
 	#keep(items: GridItem[]): void {
+		this.#noteLeft(items);
 		this.seam = movedSeam(this.items, this.seam, items);
 		this.items = items;
+	}
+
+	/* The files held that the next rows leave out: one that comes back is not a new one. */
+	#noteLeft(next: readonly GridItem[]): void {
+		const stay = new Set(next.map((item) => item.id));
+		for (const { id } of this.items) if (!stay.has(id)) this.#left.add(id);
 	}
 
 	/* A page landed on its own; joined, with room over it for the files before it. */
@@ -668,8 +678,11 @@ export class Grid {
 
 	/** A page somebody asked for has landed: where it begins, and what the wall is now showing. */
 	#show(query: WallQuery, offset: number): void {
+		const about = JSON.stringify(query);
+		if (about !== this.#about) this.#left.clear();
+		this.#about = about;
 		this.fromStart = offset === 0;
-		this.showing = `${JSON.stringify(query)}\n${offset}`;
+		this.showing = `${about}\n${offset}`;
 	}
 
 	/** Where one row sits in this query, or null (a wall of moments answers null). */
@@ -965,7 +978,8 @@ export class Grid {
 			void tick().then(() => (this.cameIn = NOBODY));
 			// A joined wall puts its own scroll right (`JoinedWall`).
 			const by = row === 0 || this.joins ? 0 : movedBy(were, this.wall.tiles);
-			reader.cameIn(files.length, by);
+			const fresh = files.filter((item) => !this.#left.has(item.id));
+			reader.cameIn(fresh.length, by);
 		};
 		return { row, landed };
 	}
@@ -975,6 +989,7 @@ export class Grid {
 		// A joined wall read from further down keeps the seam it has.
 		if (this.joins && (row > 0 || this.offset > 0)) return this.#keep(items);
 		const page = { items: this.items, rows: this.rows, seam: this.seam };
+		this.#noteLeft(items);
 		this.#until = lastKept(page, this.#keptRow(), items);
 		this.seam = seamFor(page, row, items);
 		this.items = items;

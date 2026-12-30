@@ -16,7 +16,8 @@ export interface WallReader {
 	picking(): boolean;
 	/** An answer's new files were left out. `short`: it no longer reached what must stay. */
 	left(short: boolean): void;
-	/** Files came in, and the rows on screen now stand this much further down. */
+	/** Files came in, so many of them never on this wall before (a file put back is not new), and the
+	 *  rows on screen now stand this much further down. */
 	cameIn(files: number, by: number): void;
 }
 
