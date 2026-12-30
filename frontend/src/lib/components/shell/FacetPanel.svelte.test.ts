@@ -835,7 +835,7 @@ describe('a column whose values are a LADDER', () => {
 	it.each([
 		[
 			5,
-			['10', '8', '6', '4', '2'],
+			['10', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
 			['Not rated', '5 stars', '4 stars', '3 stars', '2 stars', '1 star']
 		],
 		[10, ['10', '9', '2', '1'], ['Not rated', '10 stars', '9 stars', '2 stars', '1 star']]

@@ -30,6 +30,7 @@
 		facetIcon,
 		facetLabel,
 		bandOrder,
+		drawnRows,
 		countsUp,
 		facetValueIcon,
 		facetValueLabel,
@@ -225,10 +226,15 @@
 	const answer = $derived(facetCounts.answerTo(question));
 
 	/* The numbers on screen stay while a new question is out; "Counting..." only before any. */
-	let counts = $state<Record<string, Value[]>>({});
+	let landed = $state<Record<string, Value[]>>({});
+	const counts = $derived<Record<string, Value[]>>(
+		Object.fromEntries(
+			Object.entries(landed).map(([facet, rows]) => [facet, drawnRows(facet, rows)])
+		)
+	);
 	const asking = $derived(answer === undefined);
 	$effect(() => {
-		if (answer !== undefined) counts = answer;
+		if (answer !== undefined) landed = answer;
 	});
 
 	/** The text a column's box asked the server for whose read failed. */

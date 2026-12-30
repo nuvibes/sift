@@ -19,6 +19,8 @@ function asScale(value: unknown): Scale {
 	return found ?? DEFAULT_SCALE;
 }
 
+const starred = (count: number) => `${count} ${count === 1 ? 'star' : 'stars'}`;
+
 class RatingScale {
 	/** How many stars to draw. Five or ten. */
 	stars = $state<Scale>(DEFAULT_SCALE);
@@ -55,6 +57,24 @@ class RatingScale {
 	shown(stored: number | null | undefined): number | null {
 		if (stored === null || stored === undefined) return null;
 		return this.stars === STORED_MAX ? stored : Math.ceil(stored / 2);
+	}
+
+	/** The ratings drawn as this many stars, as a filter asks for them: one, or the two at five. */
+	range(star: number): string {
+		return this.stars === STORED_MAX ? String(star) : `${star * 2 - 1}..${star * 2}`;
+	}
+
+	/** One rating or a range of them, as stored, in the stars on screen; as it came if neither. */
+	said(value: string): string {
+		const [low, high = low] = value.split('..').map(Number);
+		if (![low, high].every(Number.isInteger)) return value;
+		const [first, last] = [this.shown(low), this.shown(high)] as [number, number];
+		if (low !== high) {
+			return first === last ? starred(first) : `${first} to ${starred(last)}`;
+		}
+		if (this.stars === STORED_MAX) return starred(low);
+		// One rating is half of what the star stands for, so it is said to the half.
+		return low % 2 === 0 ? `exactly ${starred(first)}` : starred(low / 2);
 	}
 
 	/** A number of stars somebody picked, as the rating to store. Null clears it, and stays null. */

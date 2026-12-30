@@ -51,7 +51,7 @@ const LABELS: Record<string, Record<string, string>> = {
 		none: 'Not shared',
 		any: 'Shared or restricted'
 	},
-	/* Beside the stars (`ratingLabel`). */
+	/* Beside the stars (`ratingScale.said`). */
 	rating: { none: 'Not rated', any: 'Rated' },
 	orientation: { landscape: 'Landscape', portrait: 'Portrait', square: 'Square' },
 	// Whole facts on the rows, as `viewed` says them, because "yes" under a heading is read twice.
@@ -319,7 +319,7 @@ export function facetValueLabel(facet: string, value: string): string {
 		return value === 'stash' ? SIFT_FROM_A_STASH_BOX_ANSWER : madeLabel(value);
 	const said = LABELS[facet]?.[value];
 	if (said !== undefined) return said;
-	if (facet === 'rating') return ratingLabel(value);
+	if (facet === 'rating') return ratingScale.said(value);
 	if (facet === 'o_count') return oCountLabel(value);
 	if (facet === 'duration') return durationBandLabel(value);
 	if (facet === 'size') return sizeBandLabel(value);
@@ -406,14 +406,50 @@ function sizeBandLabel(value: string): string {
 	return SIZE_BANDS[value] ?? SIZE_BEFORE[value] ?? value;
 }
 
-// Every rating a thing can hold, as stored, whichever scale it is drawn on: the best first.
-const RATINGS: readonly string[] = ['none', '10', '9', '8', '7', '6', '5', '4', '3', '2', '1'];
+/** The Rating column's rows on the scale drawn: not rated, then the best first. */
+function ratingRows(): string[] {
+	const best = Array.from({ length: ratingScale.stars }, (_, at) => ratingScale.stars - at);
+	return ['none', ...best.map((star) => ratingScale.range(star))];
+}
+
+/**
+ * A column's rows as they are drawn. The server counts each rating out of ten, and at five stars
+ * two of them are one star: one row, its count their sum, its value the range that asks for both.
+ */
+export function drawnRows(facet: string, rows: FacetValue[]): FacetValue[] {
+	if (facet !== 'rating') return rows;
+	const drawn = new Map<string, FacetValue>();
+	for (const row of rows) {
+		const star = ratingScale.shown(Number(row.value));
+		const value = star !== null && Number.isInteger(star) ? ratingScale.range(star) : row.value;
+		const held = drawn.get(value);
+		drawn.set(value, { ...row, value, count: row.count + (held?.count ?? 0) });
+	}
+	return [...drawn.values()];
+}
+
+const RATING_RANGE = /^(-?)(\d+)\.\.(\d+)$/;
+
+/** One filter's values as its wall's route reads them: a range of ratings only a wall of files
+ * reads, so a wall of things is asked for each rating in it. */
+export function asSent(subject: Subject, facet: string, values: string[]): string[] {
+	if (subject === 'asset' || facet !== 'rating') return values;
+	return values.flatMap((value) => {
+		const [, sign, low, high] = RATING_RANGE.exec(value) ?? [];
+		if (low === undefined || high === undefined) return [value];
+		const from = Number(low);
+		return Array.from(
+			{ length: Math.min(Number(high), 10) - from + 1 },
+			(_, at) => `${sign}${from + at}`
+		);
+	});
+}
 
 /** A ladder's values in the order they are read, or null for a list, not a ladder. */
 export function bandOrder(facet: string): readonly string[] | null {
 	if (facet === 'duration') return Object.keys(DURATION_BANDS);
 	if (facet === 'size') return Object.keys(SIZE_BANDS);
-	if (facet === 'rating') return RATINGS;
+	if (facet === 'rating') return ratingRows();
 	return null;
 }
 
@@ -423,14 +459,6 @@ const COUNTED_UP: ReadonlySet<string> = new Set(['age', 'o_count']);
 /** Whether a column's rows are numbers to list in ascending order. See `COUNTED_UP`. */
 export function countsUp(facet: string): boolean {
 	return COUNTED_UP.has(facet);
-}
-
-/** A stored rating as this account's stars. */
-function ratingLabel(value: string): string {
-	const stored = Number(value);
-	if (!Number.isInteger(stored)) return value;
-	const stars = ratingScale.shown(stored);
-	return stars === null ? value : `${stars} ${stars === 1 ? 'star' : 'stars'}`;
 }
 
 export type { Facet, Subject } from './filter-types';
@@ -503,7 +531,7 @@ export function facetParams(
 	const wanted: Record<string, string[]> = {};
 	for (const key of facetKeys(subject)) {
 		const held = params.getAll(key).filter((one) => one.trim() !== '');
-		if (held.length > 0) wanted[key] = held;
+		if (held.length > 0) wanted[key] = asSent(subject, key, held);
 	}
 	return wanted;
 }

@@ -14,6 +14,7 @@ import { parameterValue } from '$lib/search/quoting';
 import { goneLabel, type SavedSearch } from '$lib/search/saved-searches.svelte';
 import type { ParsedClause } from '$lib/search/search.svelte';
 import {
+	asSent,
 	FILING_PARAMETERS,
 	facetNameKnown,
 	facetNames,
@@ -48,7 +49,9 @@ export function asCounted(
 	held: Record<string, string | string[]>
 ): Record<string, string | string[]> {
 	if (!wordsAreANamePrefix(subject)) return held;
-	const { [WORDS]: words, ...rest } = held;
+	const { [WORDS]: words, ...asked } = held;
+	const rest: typeof held = { ...asked };
+	if (rest.rating !== undefined) rest.rating = asSent(subject, 'rating', [rest.rating].flat());
 	const said = (Array.isArray(words) ? words[0] : words)?.trim() ?? '';
 	return said ? { ...rest, prefix: said, anywhere: 'true' } : rest;
 }
