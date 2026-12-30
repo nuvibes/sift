@@ -6,10 +6,11 @@
 import { api, ApiError } from '$lib/api/client';
 import { faultIn } from '$lib/api/fault';
 import type { BulkWriteDone } from '$lib/library/bulk';
+import { stillInHidden, type StillHidden } from '$lib/library/hiding';
 import { setKeptFromSwaps } from '$lib/components/swap/swap';
 import type { Selection } from '$lib/components/common/selection.svelte';
 import { counted } from '$lib/entity/entity-counts';
-import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
+import { thing, wordsOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 /** How many writes go out together: enough to be quick, few enough not to crowd the server. */
@@ -231,25 +232,32 @@ export async function keepFoldersFromSwaps(
  *  it may already be out of reach. Nothing going is the first refusal, thrown for `setHidden` to
  *  word; part going is said in `reason`, which names what stayed. */
 export function hideFoldersWith(
-	write: (id: string, vault: boolean) => Promise<unknown>,
+	write: (id: string, vault: boolean) => Promise<StillHidden | void>,
 	at: Pick<PickedAt, 'parentOf' | 'nameOf'>
-): (ids: string[], vault: boolean) => Promise<BulkWriteDone> {
+): (ids: string[], vault: boolean) => Promise<BulkWriteDone & StillHidden> {
 	return async (ids, vault) => {
 		const order = hidingOrder(ids, at.parentOf, vault);
-		const settled = await eachFolder(order, (id) => write(id, vault), 1);
+		let still = 0;
+		const each = async (id: string) => {
+			still += (await write(id, vault))?.still_hidden ?? 0;
+		};
+		const settled = await eachFolder(order, each, 1);
 		if (settled.done.length === 0 && settled.failed.length > 0) throw settled.first;
 		const went = vault ? 'hidden' : 'unhidden';
 		const stayed = settled.failed.length === 1 ? 'stayed as it was' : 'stayed as they were';
+		const done = namesOf(settled.done, at.nameOf);
+		const left = still > 0 ? wordsOf(stillInHidden(still, done)) : '.';
 		const reason =
 			settled.failed.length === 0
 				? null
-				: `${namesOf(settled.failed, at.nameOf)} ${stayed}. ${namesOf(settled.done, at.nameOf)} ${settled.done.length === 1 ? 'was' : 'were'} ${went}.`;
+				: `${namesOf(settled.failed, at.nameOf)} ${stayed}. ${done} ${settled.done.length === 1 ? 'was' : 'were'} ${went}${left}`;
 		return {
 			changed: settled.done.length,
 			skipped: settled.failed.length,
 			reason,
 			reason_many: reason,
-			vault_locked: false
+			vault_locked: false,
+			still_hidden: still
 		};
 	};
 }

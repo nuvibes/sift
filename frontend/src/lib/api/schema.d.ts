@@ -4623,7 +4623,8 @@ export interface paths {
         get?: never;
         /**
          * Set Folder Vault
-         * @description Hide a folder, or bring it back; the access layer hides every copy under it.
+         * @description Hide a folder, or bring it back; the access layer hides every copy under it. Brought back,
+         *     it answers how many files that left the folder are still hidden by themselves.
          */
         put: operations["set_folder_vault_api_folders__folder_id__vault_put"];
         post?: never;
@@ -16921,6 +16922,14 @@ export interface components {
              * @description How many files the person came off.
              */
             files: number;
+        };
+        /**
+         * FolderVaultWritten
+         * @description What came of hiding a folder, or bringing it back.
+         */
+        FolderVaultWritten: {
+            /** Still Hidden */
+            still_hidden: number;
         };
         /**
          * FolderView
@@ -36075,11 +36084,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["FolderVaultWritten"];
+                };
             };
             /** @description Validation Error */
             422: {

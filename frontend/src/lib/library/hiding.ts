@@ -1,18 +1,36 @@
-import { ApiError } from '$lib/api/client';
+import { api, ApiError } from '$lib/api/client';
+import type { components } from '$lib/api/schema';
 import { announceSkipped, type BulkWriteDone } from '$lib/library/bulk';
 import { libraryChanges } from '$lib/library/changes.svelte';
 import { toasts } from '$lib/shell/toasts.svelte';
-import { place, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
+import {
+	place,
+	thing,
+	type ToastPiece,
+	type ToastWords
+} from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 import { vaultPrompt } from '$lib/shell/vault.svelte';
 
 /* Putting a thing in the vault from a menu, wherever the menu is. */
 
+/** What a folder's write answers: the files that left the folder and stay hidden by themselves. */
+export type StillHidden = components['schemas']['FolderVaultWritten'];
+type VaultSource = components['schemas']['VaultSourceResponse'];
+
+/** Hide a folder, or bring it back. */
+export function setFolderVault(id: string, vault: boolean): Promise<StillHidden> {
+	return api.put<StillHidden>(`/folders/${id}/vault`, { body: { vault } });
+}
+
 /** How the caller performs the write for one id. Each kind of thing has its own endpoint. */
-type SetVault = (id: string, vault: boolean) => Promise<void>;
+type SetVault = (id: string, vault: boolean) => Promise<StillHidden | void>;
 
 /** How the caller performs the write for a WHOLE selection, where its endpoint takes a list. */
-type SetVaultMany = (ids: string[], vault: boolean) => Promise<BulkWriteDone>;
+type SetVaultMany = (
+	ids: string[],
+	vault: boolean
+) => Promise<BulkWriteDone & Partial<StillHidden>>;
 
 interface HideOptions {
 	/** What these are, in a sentence: "file", "folder", "person", "collection". */
@@ -54,13 +72,14 @@ export async function setHidden(
 	const first = ids.length > 0 ? options.named?.(ids[0]) : undefined;
 	const setMany = options.setMany;
 	if (setMany) {
-		const sent = await inOneRequest(ids, hide, setMany, options);
-		return sent.length === 0 ? sent : announce(sent, hide, options, first);
+		const { sent, still } = await inOneRequest(ids, hide, setMany, options);
+		return sent.length === 0 ? sent : announce(sent, hide, options, first, still);
 	}
 	const moved: string[] = [];
+	let still = 0;
 	for (const id of ids) {
 		try {
-			await options.set(id, hide);
+			still += (await options.set(id, hide))?.still_hidden ?? 0;
 			options.forget?.(id);
 			moved.push(id);
 		} catch (error) {
@@ -69,7 +88,7 @@ export async function setHidden(
 		}
 	}
 	if (moved.length === 0) return moved;
-	return announce(moved, hide, options, first);
+	return announce(moved, hide, options, first, still);
 }
 
 /** The whole selection in ONE request, for a kind whose endpoint takes a list. */
@@ -78,24 +97,43 @@ async function inOneRequest(
 	hide: boolean,
 	setMany: SetVaultMany,
 	options: HideOptions
-): Promise<string[]> {
+): Promise<{ sent: string[]; still: number }> {
+	const none = { sent: [], still: 0 };
 	// Off the screen at the press, as a delete; whatever did not go comes back with a re-read.
 	const forget = options.forget;
 	if (forget) for (const id of ids) forget(id);
-	let done: BulkWriteDone;
+	let done: Awaited<ReturnType<SetVaultMany>>;
 	try {
 		done = await setMany(ids, hide);
 	} catch (error) {
 		if (forget) options.restore?.();
 		refused(error, hide);
-		return [];
+		return none;
 	}
-	if (done.skipped === 0) return [...ids];
+	if (done.skipped === 0) return { sent: [...ids], still: done.still_hidden ?? 0 };
 	announceSkipped(done, options.noun);
 	// Some of it landed and this cannot say which, so the wall reads itself again.
 	if (forget) options.restore?.();
 	if (done.changed > 0) libraryChanges.changed();
-	return [];
+	return none;
+}
+
+/** Said where a folder is unhidden from a panel naming it, which tells nothing else. */
+export function sayStillHidden(
+	folder: Pick<VaultSource, 'source_id' | 'source_name'>,
+	answer: StillHidden | void
+): void {
+	if (!answer?.still_hidden || folder.source_id == null) return;
+	const name = folder.source_name ?? 'the folder';
+	const said = thing('folder', folder.source_id, name);
+	toasts.show(['Unhid ', said, ...stillInHidden(answer.still_hidden, name)], { tone: 'success' });
+}
+
+/** The files a folder just unhidden leaves in Hidden, and the way to them; `left` names it. */
+export function stillInHidden(files: number, left: string): (string | ToastPiece)[] {
+	const which = files === 1 ? '1 file' : `${counted(files)} files`;
+	const are = files === 1 ? 'is' : 'are';
+	return [`. ${which} that left ${left} ${are} still in `, place('Hidden', '/hidden'), '.'];
 }
 
 /** "this file", or "3 files". */
@@ -137,7 +175,8 @@ function announce(
 	moved: string[],
 	hide: boolean,
 	options: HideOptions,
-	first?: ToastPiece
+	first?: ToastPiece,
+	still = 0
 ): string[] {
 	/* Never by name once Hidden is locked over it: the name is what was just hidden. */
 	const shown = !hide || options.stays;
@@ -147,9 +186,10 @@ function announce(
 		: options.stays
 			? ['Hid ', '. Still shown here because Hidden is unlocked.']
 			: ['Hid ', '. Unlock Hidden to see what you hid.'];
-	const done: ToastWords = one
-		? [verb, one, ...(after ? [after] : [])]
-		: `${verb}${whatOf(moved.length, options)}${after}`;
+	const left = one?.text ?? `the ${moved.length === 1 ? 'folder' : 'folders'}`;
+	const rest = still > 0 ? stillInHidden(still, left) : after ? [after] : [];
+	const words = [verb, one ?? whatOf(moved.length, options), ...rest];
+	const done: ToastWords = one || still > 0 ? words : words.join('');
 	toasts.show(done, {
 		tone: 'success',
 		/* One press back. Hiding takes the row off the screen, so there is nothing left to

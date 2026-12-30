@@ -12,6 +12,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import HiddenDialog from './HiddenDialog.svelte';
 import type { ShareTarget, VaultSource } from '$lib/library/sharing';
@@ -251,6 +252,19 @@ describe('taking one back out', () => {
 		expect(mocks.unhide).toHaveBeenCalledTimes(1);
 		expect(mocks.unhide.mock.calls[0][0]).toMatchObject({ source_id: 'p1' });
 		expect(lines()).toHaveLength(1);
+	});
+
+	it('says how many files that left a folder stay hidden once the folder is not', async () => {
+		mocks.unhide.mockResolvedValue({ still_hidden: 3 });
+		await open([source({ source_type: 'folder', source_id: 'd1', source_name: 'harbor' })]);
+
+		button('Unhide')?.click();
+		await tick();
+		await tick();
+
+		expect(wordsOf(mocks.show.mock.calls[0][0])).toBe(
+			'Unhid harbor. 3 files that left harbor are still in Hidden.'
+		);
 	});
 
 	it('tells the rest of the app the library moved', async () => {

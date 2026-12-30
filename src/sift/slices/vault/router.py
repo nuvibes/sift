@@ -9,6 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Viewer
+from sift.kernel.access.held_follows import still_hidden_through
+from sift.kernel.db import Database
 from sift.kernel.log import security_event
 from sift.kernel.reach import BulkWriteStarted
 from sift.kernel.selections import Actions, actions_of
@@ -22,7 +24,13 @@ from sift.slices.auth import (
     require_vault_pin,
     session_key,
 )
-from sift.slices.vault.models import UnlockRequest, VaultMany, VaultState, VaultWrite
+from sift.slices.vault.models import (
+    FolderVaultWritten,
+    UnlockRequest,
+    VaultMany,
+    VaultState,
+    VaultWrite,
+)
 from sift.slices.vault.whole_selection import HIDDEN
 
 router = APIRouter(tags=["vault"])
@@ -134,20 +142,19 @@ async def set_assets_vault(
     return BulkWriteStarted.after(actionable, len(actionable.allowed))
 
 
-@router.put(
-    "/folders/{folder_id}/vault",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(csrf_protect)],
-)
+@router.put("/folders/{folder_id}/vault", dependencies=[Depends(csrf_protect)])
 async def set_folder_vault(
     folder_id: str,
     body: VaultWrite,
     request: Request,
     viewer: Annotated[Viewer, Depends(current_viewer)],
-) -> Response:
-    """Hide a folder, or bring it back; the access layer hides every copy under it."""
+    database: Annotated[Database, Depends(wiring.database)],
+) -> FolderVaultWritten:
+    """Hide a folder, or bring it back; the access layer hides every copy under it. Brought back,
+    it answers how many files that left the folder are still hidden by themselves."""
     if body.vault:
         await require_vault_pin(request, viewer)
     if not await wiring.access(request).set_folder_vault(viewer, folder_id, vault=body.vault):
         raise _missing()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    still = 0 if body.vault else await still_hidden_through(database, viewer, folder_id)
+    return FolderVaultWritten(still_hidden=still)

@@ -2,13 +2,13 @@
 /* Several folders picked on Browse, picked as every wall picks (`TileGesture`) and told one thing
  * together through the same rows and writes as `Settings > Folders` (`pickedFolderVerbs`). */
 
-import { api } from '$lib/api/client';
 import { Selection } from '$lib/components/common/selection.svelte';
 import { TileGesture } from '$lib/components/common/tile-gesture.svelte';
+import { thing } from '$lib/components/common/toast-pieces';
 import type { Verb } from '$lib/components/common/verbs';
 import { session } from '$lib/shell/session.svelte';
 import { vault } from '$lib/shell/vault.svelte';
-import { setHidden } from './hiding';
+import { setFolderVault, setHidden } from './hiding';
 import { askForFolders, pickedFolderVerbs } from './folder-verbs';
 import { swapVerb } from './browse-folder-verbs';
 import { createSetVerb, createSetsFrom, type Zip } from './folder-photo-sets';
@@ -129,14 +129,12 @@ export class BrowseFolderPicks {
 
 	/* One write a folder, said in one toast that names what stayed (`hideFoldersWith`). */
 	#hide(ids: string[], wanted: boolean): Promise<unknown> {
-		const set = async (each: string, hidden: boolean) => {
-			await api.put(`/folders/${each}/vault`, { body: { vault: hidden } });
-		};
 		return setHidden(ids, wanted, {
 			noun: 'folder',
+			named: (id) => thing('folder', id, this.at.nameOf(id)),
 			stays: vault.unlocked,
-			set,
-			setMany: hideFoldersWith(set, this.at)
+			set: setFolderVault,
+			setMany: hideFoldersWith(setFolderVault, this.at)
 		});
 	}
 }

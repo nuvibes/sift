@@ -16,7 +16,13 @@ from dataclasses import dataclass
 from typing import Final
 
 from sift.kernel.access import gone_from_hidden
-from sift.kernel.db import Connection, register_schema_initializer, register_schema_invariant
+from sift.kernel.access.viewer import Viewer
+from sift.kernel.db import (
+    Connection,
+    Database,
+    register_schema_initializer,
+    register_schema_invariant,
+)
 from sift.kernel.log import get_logger
 from sift.kernel.sql_splice import splice
 
@@ -218,6 +224,23 @@ BEGIN
    WHERE asset_id = OLD.object_id AND user_id = OLD.subject_user_id AND held = 'restricted';
 END""",
 )
+
+# Read from what was carried, which most libraries hold none of; each file is then a seek.
+_STILL_HIDDEN: Final = """
+SELECT COUNT(*) AS files
+  FROM held_carried c
+  CROSS JOIN viewer_assets v ON v.user_id = c.user_id AND v.asset_id = c.asset_id
+ WHERE c.user_id = ? AND c.held = 'hidden' AND c.through = ? AND v.concealed = 1"""
+
+
+async def still_hidden_through(database: Database, viewer: Viewer, place_id: str) -> int:
+    """How many files are in this User's Hidden by a hide of their own, given as each left this
+    folder or library folder. None with Hidden locked, which says nothing of what is in it."""
+    if not viewer.show_hidden:
+        return 0
+    row = await database.fetch_one(_STILL_HIDDEN, (viewer.id, place_id))
+    return 0 if row is None else int(row["files"])
+
 
 COMPONENT: Final = "held_follows"
 VERSION: Final = 2

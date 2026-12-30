@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
+import { wordsOf } from '$lib/components/common/toast-pieces';
 import { setHidden } from '$lib/library/hiding';
 
 /* Putting things in the vault, from wherever the menu is. */
@@ -106,6 +107,49 @@ describe('hiding something', () => {
 		});
 
 		expect(forget).toHaveBeenCalledWith('p1');
+	});
+});
+
+describe('a folder unhidden while files that left it stay hidden', () => {
+	const harbor = { text: 'harbor', kind: 'folder', id: 'd1' };
+	const hidden = { text: 'Hidden', kind: 'place', id: null, href: '/hidden' };
+	const words = () => shown.mock.calls.at(-1)?.[0];
+	const named = () => harbor;
+
+	it('says how many, by the folder, with the way to them', async () => {
+		const set = vi.fn().mockResolvedValue({ still_hidden: 1200 });
+		await setHidden(['d1'], false, { noun: 'folder', set, named });
+		expect(words()).toEqual([
+			'Unhid ',
+			harbor,
+			'. 1,200 files that left harbor are still in ',
+			hidden,
+			'.'
+		]);
+
+		set.mockResolvedValue({ still_hidden: 1 });
+		await setHidden(['d1'], false, { noun: 'folder', set, named });
+		expect(words()).toContain('. 1 file that left harbor is still in ');
+	});
+
+	it('says nothing more where none do, or where the folder was hidden', async () => {
+		const set = vi.fn().mockResolvedValue({ still_hidden: 0 });
+		await setHidden(['d1'], false, { noun: 'folder', set, named });
+		expect(words()).toEqual(['Unhid ', harbor]);
+
+		await setHidden(['d1'], true, { noun: 'folder', set, named, stays: true });
+		expect(wordsOf(words())).toBe('Hid harbor. Still shown here because Hidden is unlocked.');
+	});
+
+	it('counts them over several folders, sent one by one or together', async () => {
+		const set = vi.fn().mockResolvedValue({ still_hidden: 2 });
+		const said = 'Unhid 2 folders. 4 files that left the folders are still in Hidden.';
+		await setHidden(['d1', 'd2'], false, { noun: 'folder', set });
+		expect(wordsOf(words())).toBe(said);
+
+		const setMany = vi.fn().mockResolvedValue({ changed: 2, skipped: 0, still_hidden: 4 });
+		await setHidden(['d1', 'd2'], false, { noun: 'folder', set, setMany });
+		expect(wordsOf(words())).toBe(said);
 	});
 });
 

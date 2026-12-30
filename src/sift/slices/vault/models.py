@@ -26,6 +26,13 @@ class VaultWrite(Wire):
     vault: bool
 
 
+class FolderVaultWritten(Wire):
+    """What came of hiding a folder, or bringing it back."""
+
+    #: The files hidden by themselves since each left this folder, which showing it leaves hidden.
+    still_hidden: int
+
+
 #: The most files one request may hide or bring back. The same ceiling every bulk write in Sift
 #: declares, repeated rather than imported because a slice may not import another slice.
 MAX_BULK_ASSETS = 500

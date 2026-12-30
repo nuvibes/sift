@@ -5,6 +5,7 @@
 	 */
 	import { Button, Modal, Problem } from '$lib/components/common';
 	import Icon from '$lib/components/Icon.svelte';
+	import { sayStillHidden } from '$lib/library/hiding';
 	import { libraryChanges } from '$lib/library/changes.svelte';
 	import { HIDDEN_REACH, HIDDEN_VERB } from '$lib/library/sharing-marks';
 	import { loadCounts } from '$lib/entity/related.svelte';
@@ -64,7 +65,7 @@
 	async function takeOut(source: VaultSource) {
 		taking = source.source_id ?? 'here';
 		try {
-			await unhide(source);
+			sayStillHidden(source, await unhide(source));
 			sources = sources.filter((each) => each.source_id !== source.source_id);
 			libraryChanges.changed();
 			if (sources.length === 0) open = false;

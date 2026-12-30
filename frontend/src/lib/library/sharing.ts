@@ -2,6 +2,7 @@ import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
 import { allNamed, thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
+import { setFolderVault, type StillHidden } from '$lib/library/hiding';
 
 /* Sharing, from the client's side. Nothing here decides anything. */
 
@@ -195,13 +196,14 @@ export function hiddenLabel(source: VaultSource, subject: ShareableType = 'item'
 	return { lead: `by ${SOURCE_NOUNS[source.source_type]}`, name: source.source_name };
 }
 
-/** What YOU have hidden that is concealing this, if anything. */
-/** Bring one of the things named above back onto your own screens. */
+/** Whether the line names something to bring back. */
 export function canUnhide(source: VaultSource): boolean {
 	return source.source_id != null;
 }
 
-export async function unhide(source: VaultSource): Promise<void> {
+/** Bring one of the things named above back onto your own screens. A folder answers how many of the
+ *  files that left it stay hidden. */
+export async function unhide(source: VaultSource): Promise<StillHidden | void> {
 	const id = source.source_id;
 	if (id == null) throw new Error("there's no such thing to unhide");
 	const body = { vault: false };
@@ -209,7 +211,7 @@ export async function unhide(source: VaultSource): Promise<void> {
 		case 'item':
 			return api.put<void>(`/assets/${id}/vault`, { body });
 		case 'folder':
-			return api.put<void>(`/folders/${id}/vault`, { body });
+			return setFolderVault(id, false);
 		case 'root':
 			return api.patch<void>(`/library/roots/${id}`, { body });
 		case 'collection':

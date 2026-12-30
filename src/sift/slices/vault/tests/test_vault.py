@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.ids import new_id
 from sift.slices.auth.unlocks import VaultUnlockStore
 from sift.slices.vault.tests.conftest import (
     NEVER_EXISTED,
@@ -26,6 +27,7 @@ from sift.slices.vault.tests.conftest import (
     sign_in_with_pin,
     unlock,
     unlock_key,
+    write,
 )
 from sift.testing.auth import TEST_PIN, give_pin
 
@@ -196,7 +198,7 @@ def test_a_hidden_folder_conceals_everything_in_it(client: TestClient, library: 
     """A hidden folder conceals everything in it."""
     sign_in_with_pin(client)
 
-    assert set_folder_vault(client, library.clips, True).status_code == 204
+    assert set_folder_vault(client, library.clips, True).status_code == 200
 
     assert grid_ids(client) == [library.elsewhere]
     assert grid_total(client) == 1
@@ -205,6 +207,76 @@ def test_a_hidden_folder_conceals_everything_in_it(client: TestClient, library: 
 
     assert unlock(client) == 200
     assert grid_total(client) == 3
+
+
+def _in_a_folder_that_goes(client: TestClient, library: Library) -> None:
+    """Hide the folder, then remove a folder inside it: both files stay on record, in another
+    folder that is not hidden."""
+    inner = new_id()
+    placed = (
+        "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
+        " first_seen_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?, 0, 0)"
+    )
+    write(
+        db_path(client),
+        [
+            (
+                "INSERT INTO folders (id, root_id, parent_id, rel_path, name)"
+                " VALUES (?, ?, ?, 'clips/tide', 'tide')",
+                (inner, library.root, library.clips),
+            ),
+            (
+                "UPDATE asset_locations SET folder_id = ? WHERE folder_id = ?",
+                (inner, library.clips),
+            ),
+            *(
+                (placed, (new_id(), one, library.root, library.other, f"other/{one}.mp4", "a.mp4"))
+                for one in library.in_clips
+            ),
+        ],
+    )
+    assert set_folder_vault(client, library.clips, True).json() == {"still_hidden": 0}
+    write(db_path(client), [("DELETE FROM folders WHERE id = ?", (inner,))])
+
+
+def test_a_folder_brought_back_says_how_many_files_that_left_it_stay_hidden(
+    client: TestClient, library: Library
+) -> None:
+    """The files keep a hide of their own, and showing one of them takes it out of the count."""
+    sign_in_with_pin(client)
+    _in_a_folder_that_goes(client, library)
+    assert unlock(client) == 200
+
+    assert set_folder_vault(client, library.other, False).json() == {"still_hidden": 0}
+    assert set_folder_vault(client, library.clips, False).json() == {"still_hidden": 2}
+    assert set_asset_vault(client, library.first, False).status_code == 204
+    assert set_folder_vault(client, library.clips, False).json() == {"still_hidden": 1}
+
+    assert lock(client) == 204
+    assert grid_ids(client) == [library.elsewhere, library.first]
+
+
+def test_a_folder_shown_with_hidden_locked_says_nothing_of_what_is_in_hidden(
+    client: TestClient, library: Library
+) -> None:
+    """The folder is in sight again, so the press is allowed; the count is Hidden's to keep."""
+    sign_in_with_pin(client)
+    _in_a_folder_that_goes(client, library)
+    assert unlock(client) == 200
+    assert set_folder_vault(client, library.clips, False).json() == {"still_hidden": 2}
+    assert lock(client) == 204
+    assert set_folder_vault(client, library.clips, False).json() == {"still_hidden": 0}
+
+
+def test_what_another_user_still_has_hidden_is_not_counted(
+    client: TestClient, library: Library
+) -> None:
+    """One admin's hide of the folder is no part of what another admin is told."""
+    sign_in_with_pin(client)
+    _in_a_folder_that_goes(client, library)
+    sign_in_with_pin(client, "admin", who="second")
+    assert unlock(client) == 200
+    assert set_folder_vault(client, library.clips, False).json() == {"still_hidden": 0}
 
 
 # --- locked placeholders ----------------------------------------------------------------------
@@ -272,7 +344,7 @@ def test_a_placeholder_cannot_be_taken_out_of_the_vault(
 
     assert unlock(client) == 200
     assert set_asset_vault(client, library.first, False).status_code == 204
-    assert set_folder_vault(client, library.other, False).status_code == 204
+    assert set_folder_vault(client, library.other, False).status_code == 200
 
 
 # --- the way out, for every kind of thing -----------------------------------------------------

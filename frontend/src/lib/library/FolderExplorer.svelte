@@ -40,7 +40,7 @@
 	import { menuGroups, type Verb } from '$lib/components/common/verbs';
 	import { enrichFolder } from '$lib/entity/enrich-many.svelte';
 	import { session } from '$lib/shell/session.svelte';
-	import { setHidden } from '$lib/library/hiding';
+	import { setFolderVault, setHidden } from '$lib/library/hiding';
 	import { gridSize } from '$lib/grid/grid.svelte';
 	import { FOLDERS_DEFAULT_SORT } from '$lib/grid/sort-state.svelte';
 	import { reloadOnLibraryChange } from '$lib/library/changes.svelte';
@@ -407,7 +407,7 @@
 		const moved = await setHidden([folder.id], hide, {
 			noun: 'folder',
 			named: (id) => thing('folder', id, folder.name),
-			set: (id, wanted) => api.put(`/folders/${id}/vault`, { body: { vault: wanted } })
+			set: setFolderVault
 		});
 		if (moved.length > 0) await load();
 	}

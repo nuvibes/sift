@@ -63,11 +63,10 @@
 		whenChanged
 	} from '$lib/library/changes.svelte';
 	import { Picker } from '$lib/library/picker.svelte';
-	import { api } from '$lib/api/client';
 	import { fetchSettings, saveSettings, type SettingEntry } from '$lib/settings-ui/settings';
 	import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 	import { toasts } from '$lib/shell/toasts.svelte';
-	import { setHidden } from '$lib/library/hiding';
+	import { setFolderVault, setHidden } from '$lib/library/hiding';
 	import { vault } from '$lib/shell/vault.svelte';
 	import SettingGroup from '$lib/settings-ui/SettingGroup.svelte';
 	import SettingRow from '$lib/settings-ui/SettingRow.svelte';
@@ -305,16 +304,13 @@
 
 	/* Hiding a whole selection: ONE call, so one sentence afterwards. */
 	async function hideFolders(ids: string[], wanted: boolean) {
-		const set = async (each: string, vault: boolean) => {
-			await api.put(`/folders/${each}/vault`, { body: { vault } });
-		};
 		/* One write a folder, said in one toast that names what stayed: `hideFoldersWith`. */
 		const moved = await setHidden(ids, wanted, {
 			noun: 'folder',
 			named: folderPiece,
 			stays: vault.unlocked,
-			set,
-			setMany: hideFoldersWith(set, pickedAt)
+			set: setFolderVault,
+			setMany: hideFoldersWith(setFolderVault, pickedAt)
 		});
 		selection.clear();
 		if (moved.length > 0) await library.load();
@@ -499,7 +495,7 @@
 			noun: 'folder',
 			named: folderPiece,
 			stays: vault.unlocked,
-			set: (each, vault) => api.put(`/folders/${each}/vault`, { body: { vault } })
+			set: setFolderVault
 		});
 		// The tree is what changed: a hidden folder leaves it, and everything under it goes too.
 		if (moved.length > 0) await library.load();

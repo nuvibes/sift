@@ -13,6 +13,7 @@
 	import Modal from '$lib/components/common/Modal.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import SharingHelp from '$lib/components/SharingHelp.svelte';
+	import { sayStillHidden } from '$lib/library/hiding';
 	import { libraryChanges, settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { saveProblem } from '$lib/entity/records.svelte';
 	import { loadCounts } from '$lib/entity/related.svelte';
@@ -380,7 +381,7 @@
 	async function takeOut(source: VaultSource) {
 		unhiding = source.source_id;
 		try {
-			await unhide(source);
+			sayStillHidden(source, await unhide(source));
 			concealing = concealing.filter((each) => each.source_id !== source.source_id);
 			libraryChanges.changed();
 			rang = libraryChanges.generation;

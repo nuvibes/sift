@@ -119,6 +119,17 @@ describe('a press where some folders go and some do not', () => {
 		expect(done.reason).toBe('Films stayed as it was. Music was hidden.');
 	});
 
+	it('says how many files stay hidden, over the folders that were brought back', async () => {
+		const write = vi.fn((id: string) =>
+			id === 'films' ? Promise.reject(new Error('no')) : Promise.resolve({ still_hidden: 2 })
+		);
+		const done = await hideFoldersWith(write, at)(['music', 'live', 'films'], false);
+		expect(done).toMatchObject({ changed: 2, skipped: 1, still_hidden: 4 });
+		expect(done.reason).toBe(
+			'Films stayed as it was. Music and Live were unhidden. 4 files that left Music and Live are still in Hidden.'
+		);
+	});
+
 	it('hands the refusal on when nothing was hidden, for the PIN sentence', async () => {
 		const refusal = new Error('locked');
 		await expect(hideFoldersWith(() => Promise.reject(refusal), at)(['music'], true)).rejects.toBe(
