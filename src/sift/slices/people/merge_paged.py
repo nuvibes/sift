@@ -146,6 +146,10 @@ UPDATE usernames SET site_id = :keeping
 RETURNING id
 """
 _USERNAMES_OF = "SELECT COUNT(*) AS n FROM usernames WHERE site_id = ?"
+_FILINGS_OF = (
+    "SELECT COUNT(*) AS n FROM usernames u"
+    " CROSS JOIN asset_usernames au ON au.username_id = u.id WHERE u.site_id = ?"
+)
 _GRANTED_AS = {PERSON: ObjectType.PERSON, SITE: ObjectType.SITE}
 #: One being deleted is not there to merge into.
 _STILL_THERE = {
@@ -174,18 +178,28 @@ async def filed_rows_of(database: Database, kind: str, one: str) -> int:
 
 
 async def rows_of(database: Database, kind: str, one: str) -> int:
-    """How many rows the pages have to move off this one: what a merge's bar counts."""
+    """How many rows the pages have to move off this one."""
     return await filed_rows_of(database, kind, one) + await merged.acts_of(database, kind, one)
 
 
-async def _some_usernames(database: Database, *, losing: str, keeping: str, size: int) -> int:
-    """Move the next usernames with no twin onto the surviving Site in one write; how many."""
-    bound = {"losing": losing, "keeping": keeping, "most": size}
+async def bar_of(database: Database, kind: str, one: str) -> int:
+    """What a merge's bar counts: the rows to move, and a Site's files, which its usernames
+    carry."""
+    files = await _count(database, _FILINGS_OF, one) if kind == SITE else 0
+    return await rows_of(database, kind, one) + files
+
+
+async def _next_username(database: Database, *, losing: str, keeping: str) -> int | None:
+    """Move the next username with no twin onto the surviving Site in one write; how many files it
+    carried, or None where none is left."""
+    bound = {"losing": losing, "keeping": keeping, "most": 1}
     async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
         gone = list(await connection.execute_fetchall(_MOVE_SOME_USERNAMES, bound))
-        if gone:
-            announce_taken(EVERY_ADMIN)
-        return len(gone)
+        if not gone:
+            return None
+        announce_taken(EVERY_ADMIN)
+        (files,) = await connection.execute_fetchall(_FILINGS_PAGED.count, (gone[0]["id"],))
+        return int(files["n"])
 
 
 async def _tables(
@@ -216,9 +230,6 @@ async def _person_pages(
 async def _site_pages(
     database: Database, pacer: PagePacer, *, losing: str, keeping: str, moved: Moved
 ) -> None:
-    async def nothing(_rows: int) -> None:
-        return None
-
     pair = {"losing": losing, "keeping": keeping}
     for twin in await database.fetch_all(site_merge._TWINNED, pair):
         gone, keep = str(twin["gone_id"]), str(twin["keep_id"])
@@ -228,18 +239,26 @@ async def _site_pages(
                 database, _FILINGS_PAGED, losing=gone, keeping=keep, size=size
             )
 
-        # A twin's files are not counted on the bar, which counts usernames.
-        await paced(pacer, filings, nothing)
+        await paced(pacer, filings, moved)
         await visibility_refill.until_no_move_waits(database)
         async with telling(database, EVERY_ADMIN, About.LIBRARY) as connection:
             await site_merge.fold_twin(connection, gone=gone, keep=keep)
         await moved(1)
 
+    #: The files of the username moved last, on the bar once they are settled.
+    settling = 0
+
     async def usernames(_size: int) -> int:
+        nonlocal settling
         # Nobody waits for this move, so the files of the one before are settled first: past the
         # most moves kept, a username's own write would read them all.
         await visibility_refill.until_no_move_waits(database)
-        return await _some_usernames(database, losing=losing, keeping=keeping, size=1)
+        if settling:
+            settled, settling = settling, 0
+            await moved(settled)
+        files = await _next_username(database, losing=losing, keeping=keeping)
+        settling = files or 0
+        return 0 if files is None else 1
 
     # A username moves with all its files, so each is a write of its own.
     await paced(PagePacer(1, most=1), usernames, moved)
@@ -346,7 +365,7 @@ async def begin_people(
     if ready is None:  # pragma: no cover (the route resolved every id a line before)
         return None
     going = [
-        merging.Going(one, ready.names[one], await rows_of(database, PERSON, one))
+        merging.Going(one, ready.names[one], await bar_of(database, PERSON, one))
         for one in ready.going
     ]
     # Whoever is shown one going is offered it no more: their kept answers are read again.
@@ -371,7 +390,7 @@ async def begin_sites(
     if ready is None:  # pragma: no cover (the route resolved every id a line before)
         return None
     going = [
-        merging.Going(one, ready.names[one], await rows_of(database, SITE, one))
+        merging.Going(one, ready.names[one], await bar_of(database, SITE, one))
         for one in ready.going
     ]
     told = whoever_sees(SITE, keeping, *ready.going)

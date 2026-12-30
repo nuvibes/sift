@@ -80,8 +80,9 @@ async def carry_out(
     """Carry out every merge into the task's survivor that is under way."""
     keeping = context.require_str("keeping", "This task needs the person or Site that's kept.")
     going = await merging.into(database, kind, keeping)
-    total = sum(one.rows for one in going)
-    left = sum([await merge_paged.rows_of(database, kind, one.id) for one in going])
+    left = sum([await merge_paged.bar_of(database, kind, one.id) for one in going])
+    # More can be left than was marked: files filed since, or a mark that counted fewer kinds.
+    total = max(left, sum(one.rows for one in going))
     done = max(0, total - left)
 
     async def moved(rows: int) -> None:

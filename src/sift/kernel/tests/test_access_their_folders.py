@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import random
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Any, cast
 
 import pytest
@@ -15,6 +16,7 @@ from sift.kernel.access import (
     AllOf,
     AssetFilter,
     Effect,
+    Folder,
     ObjectType,
     Repository,
     Viewer,
@@ -224,6 +226,102 @@ async def test_a_library_with_no_row_for_its_own_top_is_read_from_its_first_fold
     await access.grant(ObjectType.ROOT, root, actors.guest.id, Effect.SHARE)
     shown = await access.visible_folders(actors.guest)
     assert [folder.id for folder in shown] == ["first", "below"]
+
+
+_KEPT_BELOW: dict[str, tuple[list[tuple[ObjectType, str, Effect]], str | None, set[str]]] = {
+    "a restrict in the middle of the tree": (
+        [(ObjectType.ROOT, "one", Effect.SHARE), (ObjectType.FOLDER, "one/a/y", Effect.RESTRICT)],
+        None,
+        {"one/", "one/a", "one/a/x", "one/b", "one/b/z"},
+    ),
+    "a restrict on a library's own folder": (
+        [(ObjectType.ROOT, "one", Effect.SHARE), (ObjectType.FOLDER, "one/", Effect.RESTRICT)],
+        None,
+        set(),
+    ),
+    "a restrict on the library": (
+        [(ObjectType.FOLDER, "one/a", Effect.SHARE), (ObjectType.ROOT, "one", Effect.RESTRICT)],
+        None,
+        set(),
+    ),
+    "everything restricted": (
+        [(ObjectType.FOLDER, "one/a", Effect.SHARE), (ObjectType.GLOBAL, "", Effect.RESTRICT)],
+        None,
+        set(),
+    ),
+    "a share under a restrict": (
+        [
+            (ObjectType.ROOT, "one", Effect.SHARE),
+            (ObjectType.FOLDER, "one/a", Effect.RESTRICT),
+            (ObjectType.FOLDER, "one/a/y", Effect.SHARE),
+        ],
+        None,
+        {"one/", "one/b", "one/b/z"},
+    ),
+    "a share and a restrict on one folder": (
+        [
+            (ObjectType.GLOBAL, "", Effect.SHARE),
+            (ObjectType.ROOT, "two", Effect.RESTRICT),
+            (ObjectType.FOLDER, "one/a", Effect.SHARE),
+            (ObjectType.FOLDER, "one/a", Effect.RESTRICT),
+        ],
+        None,
+        {"one/", "one/b", "one/b/z"},
+    ),
+    "a folder of theirs in their Hidden": (
+        [(ObjectType.ROOT, "one", Effect.SHARE)],
+        "one/a/y",
+        {"one/", "one/a", "one/a/x", "one/b", "one/b/z"},
+    ),
+}
+
+
+@pytest.mark.parametrize("kept", sorted(_KEPT_BELOW))
+async def test_what_is_kept_below_a_share_stays_kept(
+    access: Repository,
+    actors: Actors,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+    kept: str,
+) -> None:
+    """Every folder, each library's, the first level and every level: the folders named here, and
+    the same rows, Hidden shown or not, as the rules asked of every folder there is."""
+    roots = await _library(temp_db)
+    grants, hidden, shown = _KEPT_BELOW[kept]
+    for kind, thing, effect in grants:
+        on = roots[thing] if kind is ObjectType.ROOT else thing or None
+        await access.grant(kind, on, actors.guest.id, effect)
+    if hidden is not None:
+        await hide(temp_db, "folder", hidden, actors.guest.id)
+    folders = [str(row["id"]) for row in await temp_db.fetch_all("SELECT id FROM folders")]
+
+    async def every_read() -> list[list[Folder]]:
+        said = []
+        for viewer in (actors.guest, replace(actors.guest, show_hidden=True)):
+            said += [
+                await access.visible_folders(viewer),
+                await access.visible_folders(viewer, top_level=True),
+            ]
+            said += [await access.visible_folders(viewer, root_id=one) for one in roots.values()]
+            said += [await access.visible_folders(viewer, parent_id=one) for one in folders]
+        return said
+
+    read = await every_read()
+    assert {folder.id for folder in read[0]} == shown
+    with monkeypatch.context() as patched:
+        patched.setattr(core, "visible_folders_query", lambda **_: _VISIBLE_FOLDERS)
+        assert read == await every_read()
+
+
+async def test_a_folder_whose_place_is_not_known_is_not_shown(
+    access: Repository, actors: Actors, temp_db: Database
+) -> None:
+    """A folder under a parent of another library has no place of its own."""
+    roots = await _library(temp_db)
+    await _shared_library(temp_db, access, actors.guest)
+    await temp_db.execute(_FOLDER, ("stray", roots["two"], "one/a", "stray", "stray"))
+    shown = {folder.id for folder in await access.visible_folders(actors.guest)}
+    assert shown == {"one/", "one/a", "one/a/x", "one/a/y", "one/a/y/x"}
 
 
 @pytest.mark.parametrize("seed", range(6))

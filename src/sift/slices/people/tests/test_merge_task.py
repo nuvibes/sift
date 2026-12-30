@@ -307,6 +307,74 @@ async def test_a_large_merge_of_sites_folds_a_twin_and_moves_the_rest_a_page_a_w
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("twinned", [True, False])
+async def test_the_bar_of_a_merge_of_sites_counts_the_files_its_usernames_carry(
+    temp_db: Database, access: Repository, small_pages: None, twinned: bool
+) -> None:
+    admin = await create_user(temp_db, Role.ADMIN)
+    going, kept, first, second = (new_id() for _ in range(4))
+    files = await some_files(temp_db, FILES)
+    async with temp_db.write() as connection:
+        await connection.execute(_SITE, (going, "alphasite"))
+        await connection.execute(_SITE, (kept, "betasite"))
+        await connection.execute(_USERNAME, (first, going, "bryn"))
+        other = (second, kept, "bryn") if twinned else (second, going, "calloway")
+        await connection.execute(_USERNAME, other)
+        await connection.executemany(_FILED, [(one, first) for one in files])
+    told: list[int] = []
+
+    async def moved(rows: int) -> None:
+        told.append(rows)
+
+    await merge_paged.begin_sites(temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id))
+    (marked,) = await merging.into(temp_db, SITE, kept)
+    await merge_paged.carry_out(temp_db, access, SITE, kept, moved=moved)
+
+    # Every row of the bar is told of, and a twin's files a page at a time as they move.
+    assert sum(told) == marked.rows
+    assert marked.rows >= FILES + (1 if twinned else 2)
+    assert told[:5] == [2, 2, 2, 1, 1] if twinned else FILES in told
+
+
+@pytest.mark.integration
+async def test_a_merge_marked_with_fewer_rows_than_are_left_starts_its_bar_at_nothing(
+    temp_db: Database,
+    access: Repository,
+    job_queue: JobQueue,
+    clean_handlers: None,
+    small_pages: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, admin, going, kept = await _two_people(temp_db, access)
+    reindexed = _Reindexed()
+    merge_task.register(
+        database=temp_db,
+        access=access,
+        service=service,
+        reindexer=reindexed,  # type: ignore[arg-type]
+        recognized=reindexed.recognized,
+    )
+    await merge_paged.begin_people(
+        temp_db, losing=[going], keeping=kept, actor=Actor.user(admin.id)
+    )
+    await temp_db.execute("UPDATE merging SET rows = 1")
+    await merge_task.start(job_queue, PERSON, kept, actor_id=admin.id)
+    job = await job_queue.claim("worker")
+    assert job is not None
+    context = JobContext(job=job, worker_id="worker", queue=job_queue)
+    said: list[float] = []
+
+    async def report(_context: JobContext, part: float) -> None:
+        said.append(part)
+
+    monkeypatch.setattr(JobContext, "report_progress", report)
+    await registered_handlers()[merge_task.MERGE_PEOPLE](context)
+
+    assert said == sorted(said)
+    assert said[0] < 0.5
+
+
+@pytest.mark.integration
 async def test_a_site_takes_the_parent_and_the_details_it_lacks_and_keeps_its_own(
     temp_db: Database, access: Repository
 ) -> None:
