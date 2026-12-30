@@ -84,20 +84,18 @@ def sign_in(client: TestClient, role: Role) -> str:
     return user_id
 
 
-@pytest.mark.parametrize(("method", "path"), ROUTES, ids=[f"{m} {p}" for m, p in ROUTES])
-def test_a_guest_is_refused_every_backup_route(app: TestClient, method: str, path: str) -> None:
+def test_a_guest_is_refused_every_backup_route(app: TestClient) -> None:
     """An export is a copy of the whole library's records. It is not a guest's to take."""
     sign_in(app, Role.GUEST)
-    assert app.request(method, path).status_code == 403
+    answers = {(method, path): app.request(method, path).status_code for method, path in ROUTES}
+    assert {door: got for door, got in answers.items() if got != 403} == {}
 
 
-@pytest.mark.parametrize(("method", "path"), ROUTES, ids=[f"{m} {p}" for m, p in ROUTES])
-def test_nobody_signed_in_is_refused_every_backup_route(
-    app: TestClient, method: str, path: str
-) -> None:
+def test_nobody_signed_in_is_refused_every_backup_route(app: TestClient) -> None:
     """Turned away either as nobody (401) or by the cross-site check that runs first (403). Which
     of the two is not this feature's decision; being refused is."""
-    assert app.request(method, path).status_code in {401, 403}
+    answers = {(method, path): app.request(method, path).status_code for method, path in ROUTES}
+    assert {door: got for door, got in answers.items() if got not in {401, 403}} == {}
 
 
 def run_the_backup(client: TestClient, job_id: str, user_id: str) -> None:

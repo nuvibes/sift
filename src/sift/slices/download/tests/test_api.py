@@ -43,23 +43,15 @@ from sift.testing.library import seed_asset, seed_root
 pytestmark = [pytest.mark.integration]
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "body"), _ENDPOINTS, ids=[e[1] + e[0] for e in _ENDPOINTS]
-)
-def test_a_guest_is_refused_every_endpoint(
-    client: TestClient, method: str, path: str, body: dict[str, str] | None
-) -> None:
+def test_a_guest_is_refused_every_endpoint(client: TestClient) -> None:
     sign_in(client, "guest")
-    assert _call(client, method, path, body) in {401, 403}
+    answers = {(one[0], one[1]): _call(client, *one) for one in _ENDPOINTS}
+    assert {door: got for door, got in answers.items() if got not in {401, 403}} == {}
 
 
-@pytest.mark.parametrize(
-    ("method", "path", "body"), _ENDPOINTS, ids=[e[1] + e[0] for e in _ENDPOINTS]
-)
-def test_signed_out_is_refused_every_endpoint(
-    client: TestClient, method: str, path: str, body: dict[str, str] | None
-) -> None:
-    assert _call(client, method, path, body) in {401, 403}
+def test_signed_out_is_refused_every_endpoint(client: TestClient) -> None:
+    answers = {(one[0], one[1]): _call(client, *one) for one in _ENDPOINTS}
+    assert {door: got for door, got in answers.items() if got not in {401, 403}} == {}
 
 
 def test_an_admin_can_submit_and_see_the_download(client: TestClient) -> None:

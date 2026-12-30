@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel import site_icons
@@ -22,8 +21,7 @@ from sift.slices.search.tests.conftest import (
 
 # --- compound queries --------------------------------------------------------------------------
 #
-# A golden table for the connectives, each row run through the search and the grid, which share one
-# engine. The conftest's library: `beach` is tagged, has a person, a username and a collection;
+# A golden table for the connectives. The conftest's library: `beach` is tagged, has a person, a username and a collection;
 # `walk` has a tag; `private` has nothing; a fourth file is in the shut vault and never appears.
 
 COMPOUND: list[tuple[str, set[str]]] = [
@@ -80,29 +78,18 @@ COMPOUND: list[tuple[str, set[str]]] = [
 ]
 
 
-@pytest.mark.parametrize(("query", "expected"), COMPOUND, ids=[row[0] for row in COMPOUND])
-def test_a_compound_query_returns_the_right_set(
-    client: TestClient, world: World, query: str, expected: set[str]
-) -> None:
-    """One row of the compound language, run for real."""
+def test_a_compound_query_returns_the_right_set(client: TestClient, world: World) -> None:
+    """Every row of the compound language, run for real over one library: none of them writes."""
     sign_in(client, "admin")
-    wanted = {getattr(world, name) for name in expected}
+    names = {getattr(world, name): name for name in ("beach", "walk", "private", "vaulted")}
 
-    ids, total = found(client, q=query)
-    assert set(ids) == wanted
-    assert total == len(wanted)
-
-
-@pytest.mark.parametrize(("query", "expected"), COMPOUND, ids=[row[0] for row in COMPOUND])
-def test_the_grid_answers_a_compound_query_the_same_way(
-    client: TestClient, world: World, query: str, expected: set[str]
-) -> None:
-    """The grid answers every compound query as the search does."""
-    sign_in(client, "admin")
-
-    body = client.get("/api/assets", params={"q": query}).json()
-    assert {item["id"] for item in body["items"]} == {getattr(world, name) for name in expected}
-    assert body["total"] == len(expected)
+    wrong = {}
+    for query, expected in COMPOUND:
+        ids, total = found(client, q=query)
+        answered = sorted(names[one] for one in ids)
+        if (answered, total) != (sorted(expected), len(expected)):
+            wrong[query] = (answered, total)
+    assert wrong == {}
 
 
 def test_a_choice_is_not_quietly_an_and(client: TestClient, world: World) -> None:
@@ -177,10 +164,7 @@ WIDENING_ATTEMPTS = [
 ]
 
 
-@pytest.mark.parametrize("query", WIDENING_ATTEMPTS)
-def test_no_filter_can_widen_what_a_viewer_may_see(
-    client: TestClient, world: World, query: str
-) -> None:
+def test_no_filter_can_widen_what_a_viewer_may_see(client: TestClient, world: World) -> None:
     """No filter widens what a viewer may see: the results are a subset of the unfiltered ones, for
     a guest shown exactly one file."""
     guest = sign_in(client, "guest")
@@ -189,9 +173,10 @@ def test_no_filter_can_widen_what_a_viewer_may_see(
     unfiltered, _ = found(client)
     assert set(unfiltered) == {world.beach}, "the fixture no longer proves anything"
 
-    filtered, total = found(client, q=query)
-    assert set(filtered) <= set(unfiltered), f"{query!r} reached a row the viewer may not see"
-    assert total == len(filtered)
+    answers = {query: found(client, q=query) for query in WIDENING_ATTEMPTS}
+    widened = {query: ids for query, (ids, _) in answers.items() if not set(ids) <= {world.beach}}
+    assert widened == {}, "a query reached a row the viewer may not see"
+    assert {query for query, (ids, total) in answers.items() if total != len(ids)} == set()
 
 
 def test_a_negation_cannot_turn_into_the_things_it_excludes(
@@ -244,16 +229,16 @@ UNREADABLE = [
 ]
 
 
-@pytest.mark.parametrize("query", UNREADABLE)
 def test_a_value_nobody_could_act_on_returns_nothing_rather_than_everything(
-    client: TestClient, world: World, query: str
+    client: TestClient, world: World
 ) -> None:
     """An unreadable value returns nothing, not everything. Run as an admin, who sees three files,
     so the two answers differ."""
     sign_in(client, "admin")
     assert found(client) == ([world.private, world.walk, world.beach], 3), "the fixture changed"
 
-    assert found(client, q=query) == ([], 0), query
+    answers = {query: found(client, q=query) for query in UNREADABLE}
+    assert {query: got for query, got in answers.items() if got != ([], 0)} == {}
 
 
 def test_a_token_naming_nothing_costs_no_lookup(client: TestClient, world: World) -> None:

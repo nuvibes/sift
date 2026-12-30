@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import asyncio
 
-import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 
@@ -48,9 +47,8 @@ SYNTAX = [
 ]
 
 
-@pytest.mark.parametrize("typed", SYNTAX, ids=range(len(SYNTAX)))
 def test_a_query_full_of_search_syntax_is_answered_rather_than_obeyed(
-    client: TestClient, world: World, typed: str
+    client: TestClient, world: World
 ) -> None:
     """None of it errors, and none of it is executed as an operator.
 
@@ -58,8 +56,8 @@ def test_a_query_full_of_search_syntax_is_answered_rather_than_obeyed(
     that reached the database as anything but a bound value would have had four assets to remove.
     """
     sign_in(client, "admin")
-    response = client.get("/api/assets", params={"q": typed})
-    assert response.status_code == 200, response.text
+    answers = {typed: client.get("/api/assets", params={"q": typed}) for typed in SYNTAX}
+    assert {typed: got.text for typed, got in answers.items() if got.status_code != 200} == {}
 
     assert read(db_path(client), "SELECT COUNT(*) AS n FROM assets")[0]["n"] == 4
 
