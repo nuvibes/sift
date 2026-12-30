@@ -45,3 +45,16 @@ it('is the first the source has where it has not even that', () => {
 	expect(order.sortOptions.map((one) => one.value)).toEqual(['name_az']);
 	expect(order.fullQuery.sort).toBe('name_az');
 });
+
+it("says which filter is the page's own, beside what the address chose", () => {
+	mocks.url = new URL('http://sift.test/people/ada?tags=beach');
+	const order = new WallOrder({
+		query: () => ({ people: 'ada' }),
+		source: () => ({ sorts: null, filterable: true }) as unknown as RowSource,
+		fixedSort: () => undefined,
+		pinnable: () => false
+	});
+	expect(order.fullQuery).toMatchObject({ people: 'ada', tags: 'beach', own: 'people' });
+	expect(wall(null).fullQuery).not.toHaveProperty('own');
+	mocks.url = new URL('http://sift.test/browse');
+});

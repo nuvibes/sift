@@ -4,7 +4,7 @@
 import { expect, it } from 'vitest';
 
 import cases from './filter-count-cases.json';
-import { filtersFull, filtersIn } from './filter-limit';
+import { filtersFull, filtersIn, ownFilter } from './filter-limit';
 
 function read(query: string): Record<string, string[]> {
 	const out: Record<string, string[]> = {};
@@ -22,6 +22,18 @@ it('adds the filters typed among the words', () => {
 
 it('counts one History line once, and a blank one never', () => {
 	expect(filtersIn({ filed: ['a', ' a ', '', 'b'] }, 0)).toBe(2);
+});
+
+it.each([
+	['a person', { people: 'ada' }, {}, 'people'],
+	['Favorites', { fav: 'yes' }, { tags: 'beach' }, 'fav'],
+	['a Photo Set', { photo_sets: 'one', photo_set: 'one' }, {}, 'photo_sets'],
+	['a person, with another chosen', { people: 'ada' }, { people: 'grace' }, 'people'],
+	['an open folder, with what was chosen', { tags: 'a|b', in: 'one' }, { tags: 'a|b' }, 'in'],
+	['Browse', {}, { tags: 'beach' }, undefined],
+	['Hidden', { hidden: 'true' }, {}, undefined]
+])('tells %s apart from what was chosen there', (_page, query, chosen, own) => {
+	expect(ownFilter(query as Record<string, string>, chosen).own).toBe(own);
 });
 
 it('names the number the server gave', () => {

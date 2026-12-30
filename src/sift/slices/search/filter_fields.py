@@ -342,8 +342,9 @@ class Query:
 
     filings: tuple[Filing, ...] = ()
 
-    #: The kinds of file the SCREEN holds itself to, beside what a person chose: not counted.
+    #: The SCREEN's own kinds of file, and how many of `where` are its own: neither is counted.
     screen_media: tuple[str, ...] = ()
+    own: int = 0
 
     #: What the address asked for beside its filters and nobody could read, which matches nothing.
     unread: tuple[Problem, ...] = ()

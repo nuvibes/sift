@@ -27,6 +27,18 @@ export function filtersIn(query: Record<string, string | string[]>, typed: numbe
 	return held;
 }
 
+/** Which of the filters a page asks with is the page itself, for the server to leave out of the count
+ *  (`OWN` in `filter_parse.py`): `people` on a person's page, whatever else is chosen there. A page
+ *  may repeat what the address chose, so a name the address has not is taken first. */
+export function ownFilter(
+	query: Record<string, string>,
+	chosen: Record<string, unknown>
+): { own?: string } {
+	const held = Object.keys(query).filter((name) => COUNTED.has(name) && query[name]);
+	const own = held.find((name) => !(name in chosen)) ?? held.at(-1);
+	return own === undefined ? {} : { own };
+}
+
 /** Why the rows that would add a filter are greyed, once a search holds all it can. */
 export function filtersFull(most: number): string {
 	return `You've reached the ${most} filters a search can hold, so remove a filter to add another.`;

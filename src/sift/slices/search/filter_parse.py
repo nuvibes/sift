@@ -37,9 +37,9 @@ class _TooMany(Exception):
     """More filters than one search may carry. Never escapes this module."""
 
 
-def _bounded(op: Op, parts: tuple[Node, ...]) -> Node:
-    """A group, unless it has more parts than a request may carry."""
-    if len(parts) > MAX_TERMS:
+def _bounded(op: Op, parts: tuple[Node, ...], *, own: int = 0) -> Node:
+    """A group, unless it has more parts than a request may carry beside the page's own."""
+    if len(parts) > MAX_TERMS + own:
         raise _TooMany
     return group(op, parts)
 
@@ -56,7 +56,7 @@ def filters_in(query: Query) -> int:
     """How many filters a query carries, as `MAX_TERMS` counts them; one past it when cut off."""
     if query.cut_off:
         return MAX_TERMS + 1
-    return len(query.leaves()) + len(query.filings)
+    return len(query.leaves()) - query.own + len(query.filings)
 
 
 def past_the_most(query: Query) -> tuple[PastThe, int] | None:
@@ -497,6 +497,16 @@ def _screen_media(raw: Mapping[str, str]) -> tuple[str, ...] | None:
     return tuple(sorted(kinds)) if len(given) == 1 and kinds <= MEDIA_TYPES else None
 
 
+#: The parameter naming the filter that is the page itself: `people=<them>&own=people`.
+OWN = "own"
+
+
+def _own(raw: Mapping[str, str], listed: list[tuple[Field, Node]]) -> int:
+    """How many of these filters are the page's own: one at the most, whatever it names."""
+    found = _as_field(raw.get(OWN) or "")
+    return int(any(name is found and isinstance(one, Term | Presence) for name, one in listed))
+
+
 def parse_modal(raw: Mapping[str, str]) -> Query:
     """The point-and-click front-end: named parameters using the token field names."""
     try:
@@ -506,7 +516,7 @@ def parse_modal(raw: Mapping[str, str]) -> Query:
 
 
 def _parameters(raw: Mapping[str, str]) -> Query:
-    parts: list[Node] = []
+    parts: list[tuple[Field, Node]] = []
     for name in Field:
         spellings = [name.value, *(old for old, field in ALIASES.items() if field is name)]
         for value in [given for spelling in spellings for given in _given(raw, spelling)]:
@@ -516,7 +526,7 @@ def _parameters(raw: Mapping[str, str]) -> Query:
             # bare `tags:` into the search bar is a deliberate act.
             listed = _listed(name, value)
             if listed is not None:
-                parts.append(listed)
+                parts.append((name, listed))
     depth = _folder_depth(raw)
     if depth is None:
         # A depth nobody could read is the condition nothing satisfies, exactly as a query over
@@ -533,13 +543,15 @@ def _parameters(raw: Mapping[str, str]) -> Query:
     kinds = _screen_media(raw)
     if kinds is None:
         return Query(where=IMPOSSIBLE)
+    own = _own(raw, parts)
     # The modal carries no free text. The box owns that, and `parse` below joins the two.
     return Query(
         text=None,
-        where=_bounded(Op.ALL, tuple(parts)),
+        where=_bounded(Op.ALL, tuple(one for _, one in parts), own=own),
         folder_depth=depth,
         filings=filings,
         screen_media=kinds,
+        own=own,
     )
 
 
@@ -589,6 +601,7 @@ def parse(raw: Mapping[str, str]) -> Query:
         # Clicked only, like the depth: nothing typed can produce one.
         filings=clicked.filings,
         screen_media=clicked.screen_media,
+        own=clicked.own,
         unread=clicked.unread,
         cut_off=typed.cut_off or clicked.cut_off,
     )

@@ -71,7 +71,7 @@
 	} from './filter-bar.svelte';
 	import { countsAhead, facetCounts } from './facet-counts.svelte';
 	import { partsOf, taken, written } from '$lib/search/query-parts';
-	import { filtersIn } from './filter-limit';
+	import { filtersIn, ownFilter } from './filter-limit';
 	import FilterChip from './FilterChip.svelte';
 	import ClauseEditor from './ClauseEditor.svelte';
 	import ContextMenu from '$lib/components/common/ContextMenu.svelte';
@@ -161,8 +161,11 @@
 	const onTheAddress = $derived(tools.narrowing === undefined);
 
 	/* What the panel counts against: while an edit is open, the draft alone. */
-	const itsOwn = $derived(editingHere === null && onTheAddress ? query : {});
-	const panelQuery = $derived(asCounted(subject, { ...asQuery(narrowing.read()), ...itsOwn }));
+	const onNarrowing = $derived(asQuery(narrowing.read()));
+	const itsOwn = $derived(
+		editingHere === null && onTheAddress ? { ...query, ...ownFilter(query, onNarrowing) } : {}
+	);
+	const panelQuery = $derived(asCounted(subject, { ...onNarrowing, ...itsOwn }));
 
 	/* What the target filters by on its own control; the panel counts within it. See `Narrowing`. */
 	const panelWithin = $derived(asQuery(narrowing.within?.() ?? new URLSearchParams()));
@@ -212,14 +215,12 @@
 		};
 	});
 
-	/* What the panel's search carries, the screen's own filter and the target's included, as the
-	   server will count it: a press on its way is already in it, or a second one behind it could
-	   pass the most. */
+	/* What a person chose in the panel's search, the target's own control included, as the server
+	   will count it; the screen's own filter is beside it (`ownFilter`). A press on its way is
+	   already in it, or a second one behind it could pass the most. */
 	const carried = $derived.by(() => {
 		const typed = editingHere === null ? (parsed.filters ?? 0) : draftTyped;
-		return (
-			filtersIn({ ...asQuery(latest(narrowing)), ...itsOwn }, typed) + filtersIn(panelWithin, 0)
-		);
+		return filtersIn(asQuery(latest(narrowing)), typed) + filtersIn(panelWithin, 0);
 	});
 
 	/** Why a clause's value could not be read, when the server said so. Found by field and value,

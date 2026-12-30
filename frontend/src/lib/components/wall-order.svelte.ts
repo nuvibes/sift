@@ -10,6 +10,7 @@
 import { goto } from '$app/navigation';
 import { page as address } from '$app/state';
 import { bothNarrowings } from '$lib/components/shell/facet-labels';
+import { ownFilter } from '$lib/components/shell/filter-limit';
 import type { RowSource } from '$lib/grid/grid.svelte';
 import {
 	DEFAULT_SORT,
@@ -192,6 +193,7 @@ export class WallOrder {
 
 	readonly fullQuery = $derived.by(() => ({
 		...bothNarrowings(this.fromAddress, this.wall.query()),
+		...ownFilter(this.wall.query(), this.fromAddress),
 		sort: this.sort,
 		/* Which shuffle, on every page, so page two follows page one; only while shuffled. */
 		...(this.sort === RANDOM && this.askedSeed !== null ? { seed: this.askedSeed } : {}),

@@ -466,10 +466,26 @@ describe('a search that holds all the filters it can', () => {
 		return host.querySelectorAll('.column .value:disabled').length;
 	}
 
-	it("counts the typed filters, the clicked ones and the screen's own, never the words", async () => {
+	it("counts the typed filters and the clicked ones, never the words or the screen's own", async () => {
 		await answerColumns();
 		answer([clause('people:wren')], { text: 'sunset', filters: 1 });
 		await draw('?q=sunset+people:wren&tags=beach', {
+			filterable: true,
+			query: { sites: 'one' }
+		} as Tools);
+		screenBar.open = FILTERS_PANEL;
+		await settle();
+		await settle();
+		expect(greyed()).toBe(0);
+		const { api } = await import('$lib/api/client');
+		const asked = vi.mocked(api.get).mock.calls.filter(([to]) => to === '/assets/facets/columns');
+		expect(asked.at(-1)?.[1]?.query).toMatchObject({ sites: 'one', own: 'sites' });
+	});
+
+	it('greys what is left once a person has chosen the most', async () => {
+		await answerColumns();
+		answer([clause('people:wren')], { text: 'sunset', filters: 1 });
+		await draw('?q=sunset+people:wren&tags=beach|pier', {
 			filterable: true,
 			query: { sites: 'one' }
 		} as Tools);

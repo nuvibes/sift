@@ -104,6 +104,62 @@ def test_every_read_names_a_search_past_the_most(
         assert (drawn.status_code, drawn.json()["detail"]) == (422, REASON), kind
 
 
+#: What each page of files is, as the filter it asks its own files with.
+PAGES = {
+    "Favorites": lambda world: {"fav": "yes"},
+    "Loops": lambda world: {"loops": "any"},
+    "a person": lambda world: {"people": world.person},
+    "a Site": lambda world: {"sites": world.site},
+    "a tag": lambda world: {"tags": world.tag_beach},
+    "a Photo Set": lambda world: {"photo_sets": world.photo_set, "photo_set": world.photo_set},
+}
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_a_pages_own_filter_is_beside_the_most_a_person_may_choose(
+    client: TestClient, world: World, page: str
+) -> None:
+    sign_in(client, "admin")
+    its = PAGES[page](world)
+    name = next(iter(its))
+    own = {**its, "own": name}
+    typed = name if name in ("people", "sites") else "tags"
+    # One column filled, and typed words, of the page's own field where that takes a name.
+    for chosen in (
+        {"in": "|".join(_some(MAX_TERMS))},
+        {"q": " ".join(f"{typed}:{one}" for one in _some(MAX_TERMS))},
+    ):
+        [column] = chosen
+        params = {**own, **chosen}
+        assert client.get("/api/assets", params=params).json()["problems"] == [], column
+        columns = client.get("/api/assets/facets/columns", params={**params, "facet": ["media"]})
+        assert columns.json()["most_filters"] == MAX_TERMS
+        assert columns.json()["columns"][0]["problems"] == []
+        more = {**params, "songs": "x"}
+        _named(client.get("/api/assets", params=more).json()["problems"])
+        _named(
+            client.get("/api/assets/facets", params={**more, "facet": "media"}).json()["problems"]
+        )
+        # Unsaid, the page's own is one of them.
+        _named(client.get("/api/assets", params={**its, **chosen}).json()["problems"])
+
+
+@pytest.mark.parametrize(
+    ("asked", "counted"),
+    [
+        ("tags=a&own=tags", 0),
+        ("tags=a&tags=b&own=tags", 1),
+        ("tags=a|b&own=tags", 2),
+        ("tags=a&own=people", 1),
+        ("tags=a&own=beach", 1),
+        ("q=tags:a&own=tags", 1),
+        ("tags=a&people=b&own=tags&own=people", 1),
+    ],
+)
+def test_one_filter_at_the_most_is_a_pages_own(asked: str, counted: int) -> None:
+    assert filters_in(parse(QueryParams(asked))) == counted
+
+
 @pytest.mark.parametrize("role", ROLES)
 def test_a_search_that_holds_the_most_is_run(client: TestClient, world: World, role: str) -> None:
     sign_in(client, role)
