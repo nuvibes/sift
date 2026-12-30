@@ -60,14 +60,15 @@ FILL = "INSERT INTO viewer_wall_totals (user_id, kind, permitted, shown) " + _RO
 
 #: The stored totals against what the stored counts say; the counts are held to the facts beside it.
 DIFFERENCES = (
-    "SELECT 'wall total missing' AS what, user_id || '/' || kind,"  # noqa: S608
+    "WITH fresh AS MATERIALIZED (" + _ROWS + ")"  # noqa: S608
+    " SELECT 'wall total missing' AS what, user_id || '/' || kind,"
     " permitted || '/' || shown, permitted FROM ("
-    "SELECT user_id, kind, permitted, shown FROM (" + _ROWS + ")"
+    "SELECT user_id, kind, permitted, shown FROM fresh"
     " EXCEPT SELECT user_id, kind, permitted, shown FROM viewer_wall_totals)"
     " UNION ALL SELECT 'wall total extra', user_id || '/' || kind,"
     " permitted || '/' || shown, permitted FROM ("
     "SELECT user_id, kind, permitted, shown FROM viewer_wall_totals"
-    " EXCEPT SELECT user_id, kind, permitted, shown FROM (" + _ROWS + "))"
+    " EXCEPT SELECT user_id, kind, permitted, shown FROM fresh)"
 )
 
 

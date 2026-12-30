@@ -20,6 +20,7 @@ from sift.kernel.tests.test_visibility_moved_recorded import (
     _folder,
     _nothing_left,
     _recorded,
+    _rows_wrong,
     _shown,
     _site,
     _small,
@@ -28,7 +29,7 @@ from sift.kernel.tests.test_visibility_moved_recorded import (
     _waiting,
     library,
 )
-from sift.kernel.tests.test_visibility_refill import _over
+from sift.kernel.tests.test_visibility_refill import Fresh, _over
 from sift.testing.library import hidden_row
 
 __all__ = ["library"]
@@ -84,11 +85,11 @@ async def _to_file(database: Database) -> set[str]:
 async def _paged(database: Database, user: str, others: set[tuple[str, str, int]]) -> int:
     """Every page, one write each: after each no row is one a fresh answer lacks, nobody else's
     rows moved and no count of the User is above a fresh one; whole after the last."""
-    paced, pages = _small(_PAGE), 0
+    paced, pages, fresh = _small(_PAGE), 0, Fresh()
     while True:
-        assert "extra" not in {what for what, *_ in await _differences(database)}
+        assert "extra" not in await _rows_wrong(database)
         assert await _others(database, user) == others
-        assert await _over(database, user) == [], f"more than fresh after page {pages}"
+        assert await _over(database, user, fresh) == [], f"more than fresh after page {pages}"
         if not await visibility_refill.next_page(database, paced):
             break
         pages += 1

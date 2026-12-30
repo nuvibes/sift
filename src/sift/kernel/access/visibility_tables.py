@@ -361,10 +361,11 @@ _FILL_PARTNER_COUNTS = _filled(
 )
 
 _PARTNER_COUNT_DIFFERENCES = _filled(
-    "SELECT 'partners missing' AS what,"
+    "WITH fresh AS MATERIALIZED (<<ROWS>>)"
+    " SELECT 'partners missing' AS what,"
     " user_id || '/' || kind || '/' || object_id || '/' || partner_kind,"
     " permitted || '/' || shown, permitted FROM ("
-    "SELECT user_id, kind, object_id, partner_kind, permitted, shown FROM (<<ROWS>>)"
+    "SELECT user_id, kind, object_id, partner_kind, permitted, shown FROM fresh"
     " EXCEPT SELECT user_id, kind, object_id, partner_kind, permitted, shown"
     " FROM viewer_partner_counts)"
     " UNION ALL "
@@ -372,7 +373,7 @@ _PARTNER_COUNT_DIFFERENCES = _filled(
     " user_id || '/' || kind || '/' || object_id || '/' || partner_kind,"
     " permitted || '/' || shown, permitted FROM ("
     "SELECT user_id, kind, object_id, partner_kind, permitted, shown FROM viewer_partner_counts"
-    " EXCEPT SELECT user_id, kind, object_id, partner_kind, permitted, shown FROM (<<ROWS>>))",
+    " EXCEPT SELECT user_id, kind, object_id, partner_kind, permitted, shown FROM fresh)",
     ROWS=_PARTNER_COUNT_ROWS,
 )
 
@@ -619,16 +620,18 @@ SELECT 'extra' AS what, user_id, asset_id, concealed FROM (
 )
 """
 
+# The counts are worked out once for both sides.
 # Subqueries on both sides of each EXCEPT: compound operators bind left to right.
 _ENTITY_COUNT_DIFFERENCES = _filled(
-    "SELECT 'count missing' AS what, user_id || '/' || kind || '/' || object_id,"
+    "WITH fresh AS MATERIALIZED (<<ROWS>>)"
+    " SELECT 'count missing' AS what, user_id || '/' || kind || '/' || object_id,"
     " <<SHOWN>>, permitted FROM ("
-    "SELECT <<COLUMNS>> FROM (<<ROWS>>)"
+    "SELECT <<COLUMNS>> FROM fresh"
     " EXCEPT SELECT <<COLUMNS>> FROM viewer_entity_counts)"
     " UNION ALL "
     "SELECT 'count extra', user_id || '/' || kind || '/' || object_id,"
     " <<SHOWN>>, permitted FROM ("
-    "SELECT <<COLUMNS>> FROM viewer_entity_counts EXCEPT SELECT <<COLUMNS>> FROM (<<ROWS>>))",
+    "SELECT <<COLUMNS>> FROM viewer_entity_counts EXCEPT SELECT <<COLUMNS>> FROM fresh)",
     COLUMNS="user_id, kind, object_id, permitted, concealed, permitted_bytes, concealed_bytes,"
     " permitted_ms, concealed_ms",
     SHOWN="permitted || '/' || concealed || '/' || permitted_bytes || '/' || concealed_bytes"
@@ -636,10 +639,11 @@ _ENTITY_COUNT_DIFFERENCES = _filled(
 )
 
 _PAIR_COUNT_DIFFERENCES = (
-    "SELECT 'pair missing' AS what,"
+    "WITH fresh AS MATERIALIZED (<<ROWS>>)"
+    " SELECT 'pair missing' AS what,"
     " user_id || '/' || kind_a || '/' || id_a || '/' || kind_b || '/' || id_b,"
     " permitted || '/' || concealed, permitted FROM ("
-    "SELECT user_id, kind_a, id_a, kind_b, id_b, permitted, concealed FROM (<<ROWS>>)"
+    "SELECT user_id, kind_a, id_a, kind_b, id_b, permitted, concealed FROM fresh"
     " EXCEPT SELECT user_id, kind_a, id_a, kind_b, id_b, permitted, concealed"
     " FROM viewer_pair_counts)"
     " UNION ALL "
@@ -647,7 +651,7 @@ _PAIR_COUNT_DIFFERENCES = (
     " user_id || '/' || kind_a || '/' || id_a || '/' || kind_b || '/' || id_b,"
     " permitted || '/' || concealed, permitted FROM ("
     "SELECT user_id, kind_a, id_a, kind_b, id_b, permitted, concealed FROM viewer_pair_counts"
-    " EXCEPT SELECT user_id, kind_a, id_a, kind_b, id_b, permitted, concealed FROM (<<ROWS>>))"
+    " EXCEPT SELECT user_id, kind_a, id_a, kind_b, id_b, permitted, concealed FROM fresh)"
 )
 
 _STATS_DIFFERENCES = """

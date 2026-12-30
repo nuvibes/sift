@@ -48,7 +48,8 @@ async def library(
 ) -> AsyncIterator[Library]:
     """A library past the size from which a press of many files defers, the pages driven here."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
-    lib = await built_library(24_000, 7, tmp_path / "library.sqlite3")
+    # Its largest root holds a quarter of it, which has to be past `DEFER_FROM`.
+    lib = await built_library(17_000, 7, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
     await database.initialize_schema()
@@ -89,13 +90,29 @@ async def _kept(database: Database, user: str) -> list[Row]:
     return found
 
 
-async def _over(database: Database, user: str) -> list[str]:
+class Fresh:
+    """A user's counts, counted again only once their rows have changed. For a run of pages, which
+    write nothing else a count is made from; a test's own write starts another."""
+
+    def __init__(self) -> None:
+        self._rows: dict[str, int] | None = None
+        self._counts: dict[tuple[str, str], tuple[int, int]] = {}
+
+    async def of(self, database: Database, user: str) -> dict[tuple[str, str], tuple[int, int]]:
+        rows = await _rows(database, user)
+        if rows != self._rows:
+            counts = await database.fetch_all(_fresh_rows(), {"user": user})
+            self._counts = {
+                (str(row[1]), str(row[2])): (int(row[3]), int(row[4])) for row in counts
+            }
+            self._rows = rows
+        return self._counts
+
+
+async def _over(database: Database, user: str, kept: Fresh | None = None) -> list[str]:
     """Each count kept for `user` above a fresh count of their rows, files or shown, or kept where
     a fresh count has none, and their total likewise."""
-    fresh = {
-        (str(row[1]), str(row[2])): (int(row[3]), int(row[4]))
-        for row in await database.fetch_all(_fresh_rows(), {"user": user})
-    }
+    fresh = await (kept or Fresh()).of(database, user)
     over = []
     for row in await _kept(database, user):
         files, held = fresh.get((str(row["kind"]), str(row["object_id"])), (0, 0))
@@ -129,10 +146,10 @@ async def _rows_wrong(database: Database) -> set[str]:
 
 async def _paged(database: Database, user: str) -> int:
     """Every page owed, one write each, the User's counts checked after every one."""
-    pages = 0
+    pages, fresh = 0, Fresh()
     while await visibility_refill.next_page(database):
         pages += 1
-        assert await _over(database, user) == [], f"more than fresh after page {pages}"
+        assert await _over(database, user, fresh) == [], f"more than fresh after page {pages}"
     return pages
 
 
