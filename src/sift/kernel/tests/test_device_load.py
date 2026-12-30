@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import subprocess
 import sys
 import threading
+import time
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +21,7 @@ from sift.kernel import subprocess as tools
 from sift.kernel.device_load import (
     BUSY_ENGINE,
     BUSY_PROCESSOR,
+    LEAST_SECONDS,
     LOW_MEMORY,
     QUIET_SECONDS,
     DeviceLoad,
@@ -60,6 +64,11 @@ def test_a_reading_is_busy_over_any_line_and_quiet_only_under_half_of_every_one(
     assert Load(processor=BUSY_PROCESSOR / 2 - 1, own=80).quiet() is True
     assert Load(processor=BUSY_PROCESSOR / 2, own=0).quiet() is False
     assert Load(processor=0, own=0, memory_free=LOW_MEMORY * 1.2).quiet() is False
+    # What Sift holds is no other program's: it is counted with what is free.
+    held = LOW_MEMORY - 1
+    assert Load(processor=0, own=0, memory_free=1, memory_own=held).busy() == []
+    assert Load(processor=0, own=0, memory_free=1, memory_own=held).quiet() is False
+    assert Load(processor=0, own=0, memory_free=1, memory_own=LOW_MEMORY * 1.5).quiet() is True
 
 
 class _Api:
@@ -67,6 +76,7 @@ class _Api:
 
     def __init__(self) -> None:
         self.busy, self.total, self.own, self.memory = 0, 0, 0, 50.0
+        self.held: dict[int, float] = {}
         self.instances: list[tuple[str, float]] | None = []
         self.interrupts = 0
         self.services: dict[tuple[int, int], int] = {}
@@ -92,11 +102,12 @@ class _Api:
     def memory_free(self) -> float:
         return self.memory
 
+    def memory_held(self, ids: Iterable[int]) -> float:
+        return sum(self.held.get(one, 0.0) for one in ids)
+
     def engines(self) -> list[tuple[str, float]] | None:
         self.engine_reads += 1
         if self.slow:
-            import time
-
             time.sleep(self.slow)
         return self.instances
 
@@ -114,6 +125,11 @@ class _Clock:
         return self.now
 
 
+def _reader(api: _Api, clock: Callable[[], float] = time.monotonic) -> DeviceLoad:
+    """A reader whose readings a test takes one after another, with no wait between them."""
+    return DeviceLoad(lambda: api, clock, least=0.0)
+
+
 @pytest.fixture
 def no_tools(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tools, "tools_time", lambda: (0, frozenset()))
@@ -121,7 +137,7 @@ def no_tools(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_sifts_own_processor_time_is_taken_out_of_the_whole(no_tools: None) -> None:
     api = _Api()
-    reader = DeviceLoad(lambda: api)
+    reader = _reader(api)
     assert reader.read() is None, "the first reading has nothing to measure from"
     api.advance(busy=700, own=400)
     load = reader.read()
@@ -153,7 +169,7 @@ def _only_sift_works(api: _Api, *, kernel: int = _KERNEL, person: int = 0) -> No
 
 def test_the_systems_work_for_sift_is_never_another_program(no_tools: None) -> None:
     api = _Api()
-    reader = DeviceLoad(lambda: api, _Clock())
+    reader = _reader(api, _Clock())
     reader.read()
     _only_sift_works(api)
     load = reader.read()
@@ -171,7 +187,7 @@ def test_a_persons_heavy_program_is_caught_in_two_readings_while_sift_works(
     no_tools: None,
 ) -> None:
     api = _Api()
-    reader = DeviceLoad(lambda: api, _Clock())
+    reader = _reader(api, _Clock())
     reader.read()
     for _ in range(5):
         _only_sift_works(api)
@@ -190,7 +206,7 @@ def test_a_virtual_machine_is_caught_and_said_as_its_own_number(
 ) -> None:
     uncached_log(monkeypatch, device_load)
     api = _Api()
-    reader = DeviceLoad(lambda: api, _Clock())
+    reader = _reader(api, _Clock())
     reader.read()
     with capture_logs() as logs:
         for _ in range(2):
@@ -216,7 +232,7 @@ def test_a_refused_reading_is_said_once_and_never_calls_the_processor_busy(
     uncached_log(monkeypatch, device_load)
     api = _Api()
     api.refuses = -0x3FFFFFDE  # STATUS_ACCESS_DENIED, as Windows returns it
-    reader = DeviceLoad(lambda: api, _Clock())
+    reader = _reader(api, _Clock())
     with capture_logs() as logs:
         reader.read()
         for _ in range(3):
@@ -244,7 +260,7 @@ def test_a_slow_graphics_read_is_taken_only_every_few_readings(no_tools: None) -
     api = _Api()
     api.instances = [(_engine(5, 0, "3D"), 40.0)]
     api.slow = (device_load.SLOW_ENGINE_MS + 5) / 1000
-    reader = DeviceLoad(lambda: api)
+    reader = _reader(api)
     for _ in range(device_load.ENGINE_EVERY + 1):
         api.advance(busy=0, own=0)
         reader.read()
@@ -264,7 +280,7 @@ def test_two_busy_readings_step_back_and_a_quiet_minute_comes_back(
     uncached_log(monkeypatch, device_load)
     api = _Api()
     clock = _Clock()
-    reader = DeviceLoad(lambda: api, clock)
+    reader = _reader(api, clock)
     reader.tick(acting=False)
     api.advance(busy=500, own=100)
     assert reader.tick(acting=False) is False, "one spike is not busy"
@@ -302,7 +318,7 @@ def test_a_busy_hour_writes_a_line_a_minute_and_quiet_says_how_long_it_lasted(
     uncached_log(monkeypatch, device_load)
     api = _Api()
     clock = _Clock()
-    reader = DeviceLoad(lambda: api, clock)
+    reader = _reader(api, clock)
     reader.tick(acting=False)
     for _ in range(2):
         api.advance(busy=500, own=100)
@@ -331,6 +347,8 @@ def test_a_busy_hour_writes_a_line_a_minute_and_quiet_says_how_long_it_lasted(
 
 
 def test_several_readings_sum_to_the_mean_the_peaks_and_the_least_memory() -> None:
+    held = device_load.summed([Load(0, 0, memory_free=5, memory_own=60), Load(0, 0, memory_free=9)])
+    assert (held.memory_free, held.memory_own) == (9, 0), "where other programs left the least"
     one = Load(processor=10, own=2, engines={"3D": 50.0}, memory_free=40, cost_ms=1)
     two = Load(processor=30, own=4, engines={"3D": 20.0, "VideoEncode": 70.0}, memory_free=30)
     both = device_load.summed([one, two])
@@ -340,14 +358,46 @@ def test_several_readings_sum_to_the_mean_the_peaks_and_the_least_memory() -> No
     assert both.engines == {"3D": 50.0, "VideoEncode": 70.0}
 
 
-def test_low_memory_is_busy_whoever_holds_it(no_tools: None) -> None:
+@pytest.mark.parametrize(
+    ("holder", "busy"), [("another program", True), ("Sift", False), ("one of Sift's tools", False)]
+)
+def test_low_memory_is_busy_only_while_other_programs_hold_it(
+    holder: str, busy: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tools, "tools_time", lambda: (0, frozenset({77})))
     api = _Api()
     api.memory = LOW_MEMORY - 1
-    reader = DeviceLoad(lambda: api, _Clock())
+    api.held = {{"another program": 5, "Sift": os.getpid()}.get(holder, 77): 60.0}
+    reader = _reader(api)
     for _ in range(3):
         api.advance(busy=0, own=0)
         reader.tick(acting=True)
-    assert reader.busy is True
+    assert reader.busy is busy
+    assert reader.latest is not None
+    assert reader.latest.said()["memory_sift"] == (0.0 if busy else 60.0)
+
+
+def test_a_reading_too_soon_after_the_last_judges_nothing_and_measures_nothing(
+    no_tools: None,
+) -> None:
+    """A turbo or eco press wakes the pool, and a program starting fills the moment since."""
+    api, clock = _Api(), _Clock()
+    reader = DeviceLoad(lambda: api, clock)
+    reader.tick(acting=True)
+    clock.now += 3
+    api.advance(busy=500, own=0)
+    reader.tick(acting=True)
+    collected = api.engine_reads
+    clock.now += LEAST_SECONDS / 2
+    api.advance(busy=90, own=0, total=100)
+    assert reader.tick(acting=True) is False, "one busy reading and a moment is not two"
+    assert api.engine_reads == collected, "the graphics are measured from their last reading too"
+    clock.now += 3 - LEAST_SECONDS / 2
+    api.advance(busy=10, own=0, total=900)
+    reader.tick(acting=True)
+    assert reader.latest is not None
+    assert reader.latest.processor == 10.0, "the whole time since the reading before the press"
+    assert reader.busy is False
 
 
 # --- the real readings ---------------------------------------------------------------------------
@@ -355,17 +405,38 @@ def test_low_memory_is_busy_whoever_holds_it(no_tools: None) -> None:
 
 @WINDOWS_ONLY
 def test_the_real_device_reads_in_range_and_cheaply() -> None:
-    reader = DeviceLoad()
+    reader = DeviceLoad(least=0.0)
     reader.read()
-    import time
-
     time.sleep(0.3)
     load = reader.read()
     assert load is not None
     assert 0 <= load.processor <= 100 and 0 <= load.own <= 100
     assert 0 < load.memory_free <= 100
+    assert 0 < load.memory_own < 100 - load.memory_free, "this process holds some of it"
     assert all(0 <= value <= 100 for value in load.engines.values())
     assert 0 <= load.system <= 100
+
+
+@WINDOWS_ONLY
+def test_the_real_memory_a_process_holds_is_its_own_until_it_ends() -> None:
+    api = device_load._windows()
+    assert api is not None
+    size = 200 * 1024 * 1024
+    code = f"kept = bytearray(b'1') * {size}; print('held', flush=True); input()"
+    child = subprocess.Popen(
+        [REAL_PYTHON, "-I", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    try:
+        assert child.stdout is not None and child.stdout.readline().strip() == b"held"
+        held = api.memory_held([child.pid])
+    finally:
+        child.communicate(b"\n", timeout=30)
+    status = device_load._structures()[0]()
+    status.dwLength = ctypes.sizeof(status)
+    assert api._k.GlobalMemoryStatusEx(ctypes.byref(status))
+    share = 100.0 * size / status.ullTotalPhys
+    assert share <= held < 1.5 * share
+    assert api.memory_held([child.pid]) < share / 100
 
 
 @WINDOWS_ONLY
@@ -418,6 +489,10 @@ def test_a_model_process_is_known_by_the_id_it_works_under(
 
         def memory_free(self) -> float:
             return 50.0
+
+        def memory_held(self, ids: set[int]) -> float:
+            assert {40, 41} <= ids
+            return 0.0
 
     asked: list[set[int]] = []
     reader = DeviceLoad()
@@ -548,6 +623,7 @@ def test_each_windows_call_that_refuses_reads_as_nothing_rather_than_failing() -
     api = device_load._Windows(_Kernel32(), None, _Ntdll())
     assert api.process_time(1) == 0
     assert api.memory_free() == 100.0
+    assert api.memory_held([1]) == 0.0
     assert ctypes.sizeof(device_load._structures()[1]) == (24 if sys.maxsize > 2**32 else 16)
 
 
@@ -579,7 +655,7 @@ async def test_a_reading_is_taken_off_the_loop(no_tools: None) -> None:
         return api.busy, api.total
 
     api.system_times = system_times  # type: ignore[method-assign]
-    reader = DeviceLoad(lambda: api)
+    reader = _reader(api)
     await reader.read_off_loop()
     api.advance(busy=700, own=400)
     assert await reader.tick_off_loop(acting=False) is False

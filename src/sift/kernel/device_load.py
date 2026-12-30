@@ -33,10 +33,14 @@ Busy = Literal["processor", "graphics", "memory"]
 BUSY_PROCESSOR = 25.0
 #: Other programs' use of any one graphics engine that counts as busy. A placeholder until measured.
 BUSY_ENGINE = 30.0
-#: Free memory under this share of the whole counts as busy, whoever holds it. A placeholder.
+#: Other programs leave less than this share of the whole memory: free, or held by Sift. A
+#: placeholder until measured.
 LOW_MEMORY = 10.0
 #: Readings over a line in a row before it counts, so one spike never steps back.
 BUSY_READINGS = 2
+#: Two readings at least this far apart measure a load. A press wakes the pool early, and one
+#: program's start fills the moment since the last reading.
+LEAST_SECONDS = 1.0
 #: Quiet is under this fraction of each line (and memory this far clear of its floor).
 QUIET_FRACTION = 0.5
 #: How long quiet must hold before the work comes back: the same patience as for input.
@@ -58,6 +62,8 @@ class Load:
     own: float
     engines: dict[str, float] = field(default_factory=dict)
     memory_free: float = 100.0
+    #: What Sift's own processes hold of it.
+    memory_own: float = 0.0
     cost_ms: float = 0.0
     #: The system's side, in neither `processor` nor `own`.
     system: float = 0.0
@@ -68,13 +74,18 @@ class Load:
     def engine(self) -> float:
         return max(self.engines.values(), default=0.0)
 
+    @property
+    def memory_left(self) -> float:
+        """What other programs leave: the memory free and what Sift holds itself."""
+        return self.memory_free + self.memory_own
+
     def busy(self) -> list[Busy]:
         over: list[Busy] = []
         if self.processor >= BUSY_PROCESSOR:
             over.append("processor")
         if self.engine >= BUSY_ENGINE:
             over.append("graphics")
-        if self.memory_free < LOW_MEMORY:
+        if self.memory_left < LOW_MEMORY:
             over.append("memory")
         return over
 
@@ -82,7 +93,7 @@ class Load:
         return (
             self.processor < BUSY_PROCESSOR * QUIET_FRACTION
             and self.engine < BUSY_ENGINE * QUIET_FRACTION
-            and self.memory_free >= LOW_MEMORY * (2 - QUIET_FRACTION)
+            and self.memory_left >= LOW_MEMORY * (2 - QUIET_FRACTION)
         )
 
     def said(self) -> dict[str, object]:
@@ -96,13 +107,16 @@ class Load:
                 name: round(value, 1) for name, value in self.engines.items() if value >= 0.1
             },
             "memory_free": round(self.memory_free, 1),
+            "memory_sift": round(self.memory_own, 1),
             "cost_ms": round(self.cost_ms, 2),
         }
 
 
 def summed(loads: list[Load]) -> Load:
-    """Several readings as one: the processor's mean, each engine's peak, the least memory free."""
+    """Several readings as one: the processor's mean, each engine's peak, the memory where
+    other programs left the least."""
     engines: dict[str, float] = {}
+    least = min(loads, key=lambda one: one.memory_left)
     for one in loads:
         for name, value in one.engines.items():
             engines[name] = max(engines.get(name, 0.0), value)
@@ -110,7 +124,8 @@ def summed(loads: list[Load]) -> Load:
         processor=sum(one.processor for one in loads) / len(loads),
         own=sum(one.own for one in loads) / len(loads),
         engines=engines,
-        memory_free=min(one.memory_free for one in loads),
+        memory_free=least.memory_free,
+        memory_own=least.memory_own,
         cost_ms=max(one.cost_ms for one in loads),
         system=sum(one.system for one in loads) / len(loads),
         machines=sum(one.machines for one in loads) / len(loads),
@@ -198,7 +213,7 @@ def _handle(process: subprocess.Popen[bytes]) -> int:
 
 
 class _Windows:
-    """The five readings, typed. `pdh` is None where the graphics counters cannot be opened."""
+    """The six readings, typed. `pdh` is None where the graphics counters cannot be opened."""
 
     def __init__(self, kernel32: Any, pdh: Any, ntdll: Any) -> None:
         import ctypes
@@ -309,6 +324,28 @@ class _Windows:
             return 100.0
         return float(100.0 * status.ullAvailPhys / status.ullTotalPhys)
 
+    def memory_held(self, ids: Iterable[int]) -> float:
+        """The share of the device's memory these processes hold, each one's own pages: the lesser
+        of what it has in memory and what is private to it, so what they share is not counted once
+        for each. One that has ended, or may not be asked, holds nothing."""
+        import ctypes
+
+        status = _structures()[0]()
+        status.dwLength = ctypes.sizeof(status)
+        if not self._k.GlobalMemoryStatusEx(ctypes.byref(status)) or not status.ullTotalPhys:
+            return 0.0
+        held = 0
+        for one in ids:
+            handle = self._k.OpenProcess(_MAY_ASK, False, one)
+            if not handle:
+                continue
+            counters = _structures()[5]()
+            counters.cb = ctypes.sizeof(counters)
+            if self._k.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+                held += min(counters.WorkingSetSize, counters.PrivateUsage)
+            self._k.CloseHandle(handle)
+        return float(100.0 * held / status.ullTotalPhys)
+
     def engines(self) -> list[tuple[str, float]] | None:
         """Every graphics engine instance's use since the last call, or None where unreadable."""
         if self._pdh is None:
@@ -338,6 +375,8 @@ class _Windows:
         ]
 
 
+#: `PROCESS_QUERY_LIMITED_INFORMATION`.
+_MAY_ASK = 0x1000
 _PDH_FMT_DOUBLE = 0x200
 _PDH_FMT_NOCAP100 = 0x8000
 
@@ -354,9 +393,9 @@ _PROCESSES_MOST = 1 << 24
 
 
 @cache
-def _structures() -> tuple[Any, Any, Any, Any, Any]:
-    """The memory status, the counter item, one core's times, one process and the question for one
-    session's processes, made on first use: Windows' own types."""
+def _structures() -> tuple[Any, Any, Any, Any, Any, Any]:
+    """The memory status, the counter item, one core's times, one process, the question for one
+    session's processes and one process's memory, made on first use: Windows' own types."""
     import ctypes
     from ctypes import wintypes
 
@@ -414,7 +453,19 @@ def _structures() -> tuple[Any, Any, Any, Any, Any]:
             ("Buffer", ctypes.c_void_p),
         )
 
-    return MemoryStatus, Item, Core, Process, Session
+    class Memory(ctypes.Structure):
+        _fields_ = (
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("Quotas", ctypes.c_size_t * 4),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+            ("PrivateUsage", ctypes.c_size_t),
+        )
+
+    return MemoryStatus, Item, Core, Process, Session, Memory
 
 
 @cache
@@ -432,6 +483,15 @@ def _windows() -> _Windows | None:
     kernel32.GetProcessTimes.restype = wintypes.BOOL
     kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     kernel32.GlobalMemoryStatusEx.restype = wintypes.BOOL
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.K32GetProcessMemoryInfo.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+    ]
+    kernel32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
     ntdll = ctypes.WinDLL("ntdll")  # type: ignore[attr-defined, unused-ignore]
     ntdll.NtQuerySystemInformation.argtypes = [
         ctypes.c_int,
@@ -493,9 +553,13 @@ class DeviceLoad:
         self,
         api: Callable[[], Any] = _windows,
         clock: Callable[[], float] = time.monotonic,
+        *,
+        least: float = LEAST_SECONDS,
     ) -> None:
         self._api = api
         self._clock = clock
+        self._least = least
+        self._read_at = 0.0
         self._last: tuple[int, int, int] | None = None
         self._system: SystemSide | None = None
         self._refusal_said = False
@@ -511,7 +575,8 @@ class DeviceLoad:
         self.latest: Load | None = None
 
     def read(self) -> Load | None:
-        """The load since the last reading, or None on the first one and off Windows."""
+        """The load since the last reading; None on the first one, off Windows, and too soon after
+        the last (`LEAST_SECONDS`), which then stays the one to measure from."""
         return self._read(list(_CHILDREN))
 
     async def read_off_loop(self) -> Load | None:
@@ -524,6 +589,10 @@ class DeviceLoad:
         api = self._api()
         if api is None:
             return None
+        now = self._clock()
+        if self._last is not None and now - self._read_at < self._least:
+            return None
+        self._read_at = now
         began = time.perf_counter()
         own_tools, tool_ids = tools.tools_time()
         own = (
@@ -541,7 +610,7 @@ class DeviceLoad:
         }
         side, self._system = self._system, self._read_system(api)
         engines = self._read_engines(api, own_ids)
-        memory = api.memory_free()
+        memory, held = api.memory_free(), api.memory_held(own_ids - {0})
         last, self._last = self._last, (busy, total, own)
         if last is None or total <= last[1]:
             return None
@@ -561,6 +630,7 @@ class DeviceLoad:
             own=min(100.0, 100.0 * sift / span),
             engines=engines,
             memory_free=memory,
+            memory_own=held,
             cost_ms=cost,
             system=min(100.0, 100.0 * system / span),
             machines=min(100.0, 100.0 * machines / span),
