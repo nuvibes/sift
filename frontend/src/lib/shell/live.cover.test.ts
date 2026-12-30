@@ -30,6 +30,7 @@ const message = (over: Partial<Message>): Message => ({
 	opinions: [],
 	more_opinions: false,
 	commands: [],
+	queue: null,
 	...over
 });
 

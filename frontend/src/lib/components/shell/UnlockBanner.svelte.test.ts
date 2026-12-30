@@ -62,7 +62,7 @@ beforeEach(() => {
 	bootOnServer = 'run-1';
 	imports.passwordWanted = 0;
 	// The queue has been read: the count is a count, not "nothing known yet".
-	imports.page = {} as unknown as typeof imports.page;
+	imports.queue = {} as unknown as typeof imports.queue;
 	// Forget a Not now from an earlier test: the aside is forgotten once the keys are unlocked.
 	session.viewer = { ...VIEWER, secrets_locked: false };
 	unlock.follow(0);
@@ -97,7 +97,7 @@ afterEach(() => {
 	host?.remove();
 	vi.unstubAllGlobals();
 	session.viewer = undefined;
-	imports.page = null;
+	imports.queue = null;
 	imports.tasks = null;
 });
 
@@ -195,7 +195,7 @@ describe('a Not now across a reload', () => {
 		session.viewer = { ...VIEWER, secrets_locked: false };
 		unlock.follow(0);
 		if (kept !== null) localStorage.setItem(KEPT, kept);
-		imports.page = null;
+		imports.queue = null;
 		imports.tasks = null;
 		imports.passwordWanted = 0;
 		render();
@@ -214,7 +214,7 @@ describe('a Not now across a reload', () => {
 		reload();
 		expect(bar(), 'a reload asked again').toBeNull();
 		// The queue arrives with the same two parked: still aside. A third brings it back.
-		imports.page = {} as unknown as typeof imports.page;
+		imports.queue = {} as unknown as typeof imports.queue;
 		imports.passwordWanted = 2;
 		flushSync();
 		expect(bar(), 'the count arriving after the reload brought the bar back').toBeNull();

@@ -134,11 +134,11 @@ def test_the_page_says_it_for_a_scan_that_reads_and_not_for_one_paused(
     to_read = json.dumps({"video": 10, "image": 30})
     write("UPDATE jobs SET units = 40, progress = 0.25, to_read = ? WHERE id = ?", to_read)
     assert counted_page(client)["importing"]["files"] == 40
-    assert client.get("/api/jobs/importing").json()["files"] == 40
+    assert client.get("/api/jobs/glance").json()["importing"]["files"] == 40
     assert client.post("/api/jobs/pause", json={}).is_success
     write("UPDATE jobs SET state = 'queued' WHERE id = ?")
     assert counted_page(client)["importing"]["files"] == 0
-    assert client.get("/api/jobs/importing").json()["files"] == 0
+    assert client.get("/api/jobs/glance").json()["importing"]["files"] == 0
 
 
 def test_the_one_file_on_its_way_in_is_named_to_who_may_see_it(client: TestClient) -> None:
@@ -162,8 +162,8 @@ def test_the_one_file_on_its_way_in_is_named_to_who_may_see_it(client: TestClien
             (f"01HX000000000000000000009{n}",),
         )
         if n == 0:
-            one = client.get("/api/jobs/importing").json()
+            one = client.get("/api/jobs/glance").json()["importing"]
             assert one == {"files": 1, "asset_id": FILES[0], "name": FILES[0]}
     client.post("/api/jobs/pause", json={})
-    several = client.get("/api/jobs/importing").json()
+    several = client.get("/api/jobs/glance").json()["importing"]
     assert (several["asset_id"], several["name"]) == (None, None)

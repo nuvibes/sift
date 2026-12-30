@@ -10,7 +10,7 @@
 	import { unlock } from '$lib/shell/unlock.svelte';
 
 	// Null until the queue has been read: nothing counted yet is not "the parked work has gone".
-	$effect(() => unlock.follow(imports.page === null ? null : imports.passwordWanted));
+	$effect(() => unlock.follow(imports.queue === null ? null : imports.passwordWanted));
 </script>
 
 <!-- Wraps: the field takes its own line under the sentence on a phone. -->

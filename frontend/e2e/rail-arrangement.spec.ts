@@ -652,19 +652,18 @@ for (const height of [460, 900])
 	}) => {
 		await page.setViewportSize({ width: 1400, height });
 		let eco = false;
-		await page.route('**/api/jobs', (route) =>
-			rewrite<{ counts: Record<string, number>; stepping_back: boolean; turbo_mode: boolean }>(
-				route,
-				(body) => {
-					body.counts.running = 1;
-					body.stepping_back = eco;
-					body.turbo_mode = false;
-				}
-			)
+		// The live connection brings the same figures as the server has them.
+		await page.routeWebSocket('**/api/live/stream**', () => {});
+		await page.route('**/api/jobs/glance', (route) =>
+			rewrite<{ running: number; stepping_back: boolean; turbo_mode: boolean }>(route, (body) => {
+				body.running = 1;
+				body.stepping_back = eco;
+				body.turbo_mode = false;
+			})
 		);
 		const leaf = page.locator('nav.rail .turbo-mode button');
 		const open = async () => {
-			const read = page.waitForResponse('**/api/jobs');
+			const read = page.waitForResponse('**/api/jobs/glance');
 			await page.goto('/browse');
 			await read;
 			await drawn(page);

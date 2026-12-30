@@ -11,6 +11,8 @@ import {
 	mine,
 	settingChanges
 } from '$lib/library/changes.svelte';
+import { glanceOf } from '$lib/jobs/testing-records';
+import { imports } from '$lib/library/imports.svelte';
 import type { components } from '$lib/api/schema';
 
 const answers = vi.hoisted(() => ({ marker: '5', fail: null as unknown }));
@@ -39,7 +41,7 @@ vi.mock('$lib/api/client', async (original) => {
 type LiveState = components['schemas']['LiveState'];
 
 function said(about: LiveState['about'], marker = '7', extra: Partial<LiveState> = {}): LiveState {
-	return { about, marker, opinions: [], more_opinions: false, commands: [], ...extra };
+	return { about, marker, opinions: [], more_opinions: false, commands: [], queue: null, ...extra };
 }
 
 let feed: LiveFeed;
@@ -55,6 +57,17 @@ describe('what a message does', () => {
 		feed.apply(said(['library']));
 
 		expect(libraryChanges.generation).toBe(before + 1);
+	});
+
+	it('brings what every page draws of the queue with the bell that says it moved', () => {
+		const heard = jobChanges.generation;
+		feed.apply(said(['jobs'], '7', { queue: glanceOf({ working: 4, arriving: 2 }) }));
+		expect([imports.working, imports.busy]).toEqual([4, 2]);
+		expect(jobChanges.generation).toBe(heard + 1);
+		// The jobs bell with nothing beside it still rings: whoever hears it asks.
+		feed.apply(said(['jobs']));
+		expect([imports.working, jobChanges.generation]).toEqual([4, heard + 2]);
+		imports.stop();
 	});
 
 	it('tells the same screens apart when something was taken from this account', () => {

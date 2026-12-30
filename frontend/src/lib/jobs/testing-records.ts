@@ -75,6 +75,25 @@ export function choreOf(
 	return { job_type, label, record: standing, task };
 }
 
+/** What every page draws of the queue, idle but for these facts. */
+export function glanceOf(facts: Partial<Schemas['QueueGlance']> = {}): Schemas['QueueGlance'] {
+	return {
+		importing: { files: 0, asset_id: null, name: null },
+		arriving: 0,
+		scanning: 0,
+		followed: {},
+		running: 0,
+		working: 0,
+		password_wanted: 0,
+		stepping_back: false,
+		turbo_mode: false,
+		step_back_share: 25,
+		step_back_for: null,
+		step_back_over: [],
+		...facts
+	};
+}
+
 /** The page of the queue as every drawer of tasks reads it, with these passes and chores. */
 export function pageOf(
 	families: Record<string, Schemas['PassView']> = {},
@@ -84,8 +103,6 @@ export function pageOf(
 		jobs: [],
 		families,
 		housekeeping,
-		importing: { files: 0, asset_id: null, name: null },
-		working: 0,
-		password_wanted: 0
+		importing: { files: 0, asset_id: null, name: null }
 	} as unknown as Schemas['JobsPage'];
 }

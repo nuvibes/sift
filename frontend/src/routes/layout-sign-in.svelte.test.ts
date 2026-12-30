@@ -127,7 +127,7 @@ it('asks the settings, the benchmark and the live mark once each after a sign-in
 	await settle(40);
 	/* The window coming back to the front asks who this is again. */
 	window.dispatchEvent(new Event('focus'));
-	const once = ['/api/settings', '/api/performance/benchmark', '/api/live', '/api/jobs'];
+	const once = ['/api/settings', '/api/performance/benchmark', '/api/live', '/api/jobs/glance'];
 	await vi.waitFor(() => expect(asked).toEqual(expect.arrayContaining(once)));
 	await settle(40);
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The Tasks page says how many tasks of the whole queue are working, whatever page is in hand:
-queued for now or running, of every kind but downloads and the upkeep no list shows."""
+"""What every page draws of the queue counts the whole of it: what works for the gear, what brings
+files for a wall, and the kinds followed apart, with nothing put off to later in any."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 def test_the_figure_is_the_whole_queue_not_the_page(client: TestClient) -> None:
     database = client.app.state.database.path  # type: ignore[attr-defined]
     sign_in(client, "admin")
-    already = client.get("/api/jobs").json()["working"]
+    already = client.get("/api/jobs/glance").json()["working"]
     for n in range(_QUEUED):
         seed_job(database, f"01HX00000000000000000{n:05}", state="queued", job_type="probe")
     seed_job(database, "01HX0000000000000000099001", state="running", job_type="probe")
@@ -58,7 +58,33 @@ def test_the_figure_is_the_whole_queue_not_the_page(client: TestClient) -> None:
     if upkeep:
         seed_job(database, "01HX0000000000000000099005", state="queued", job_type=upkeep[0])
 
-    page = client.get("/api/jobs", params={"limit": 50}).json()
+    said = client.get("/api/jobs/glance").json()
 
-    assert len(page["jobs"]) <= 50
-    assert page["working"] - already == _QUEUED + 1
+    assert said["working"] - already == _QUEUED + 1
+    assert said["arriving"] == _QUEUED + 2, "the download brings a file too"
+    assert said["followed"]["download"] == {"queued": 1}
+    listed = client.get("/api/jobs").json()["counts"]
+    assert said["running"] == listed.get("running", 0), "the leaf counts what the list draws"
+
+
+def test_running_work_nobody_pressed_draws_no_leaf(client: TestClient) -> None:
+    """A scan Sift began by itself is on no list, so it is not counted as running: a pressed one
+    is. Both are scans on their way."""
+    database = client.app.state.database.path  # type: ignore[attr-defined]
+    sign_in(client, "admin")
+    seed_job(database, "01HX0000000000000000099101", state="running", job_type="scan")
+    by_itself = client.get("/api/jobs/glance").json()
+    seed_job(database, "01HX0000000000000000099102", state="running", job_type="scan")
+    write_rows(
+        database,
+        [
+            (
+                "UPDATE jobs SET requested_by = (SELECT id FROM users LIMIT 1) WHERE id = ?",
+                ("01HX0000000000000000099102",),
+            )
+        ],
+    )
+    pressed = client.get("/api/jobs/glance").json()
+
+    assert (by_itself["running"], by_itself["scanning"]) == (0, 1)
+    assert (pressed["running"], pressed["scanning"]) == (1, 2)

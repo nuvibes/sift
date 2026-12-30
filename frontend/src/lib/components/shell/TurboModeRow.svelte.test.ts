@@ -21,13 +21,13 @@ afterEach(() => {
 	if (drawn) unmount(drawn);
 	drawn = undefined;
 	host?.remove();
-	imports.page = null;
+	imports.queue = null;
 	imports.tasks = null;
 	pressed.asked = [];
 });
 
 function draw(facts: Record<string, unknown> | null): HTMLElement {
-	imports.page = facts as typeof imports.page;
+	imports.queue = facts as typeof imports.queue;
 	host = document.createElement('div');
 	document.body.append(host);
 	drawn = mount(TurboModeRow, { target: host });
@@ -35,11 +35,11 @@ function draw(facts: Record<string, unknown> | null): HTMLElement {
 	return host;
 }
 
-const working = { counts: { running: 3 }, stepping_back: true, step_back_for: 'input' };
+const working = { running: 3, stepping_back: true, step_back_for: 'input' };
 
 describe('the row at the top of More', () => {
 	it('draws nothing outside eco mode', () => {
-		expect(draw({ counts: { running: 3 }, stepping_back: false }).textContent?.trim()).toBe('');
+		expect(draw({ running: 3, stepping_back: false }).textContent?.trim()).toBe('');
 	});
 
 	it('says eco mode for somebody working, green and undimmed, with the press for turbo mode', () => {

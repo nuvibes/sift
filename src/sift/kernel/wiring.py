@@ -5,7 +5,7 @@ A part's name and type are declared once; only this module touches `app.state`; 
 
 from __future__ import annotations
 
-from collections.abc import Callable, Coroutine, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -34,6 +34,7 @@ from sift.kernel.diagnostics import (
 from sift.kernel.enrichment import Enricher, Naming
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobQueue, WorkAhead, WorkerPool
+from sift.kernel.jobs.glance import QueueGlance
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.task_state import Refused
 from sift.kernel.lanes import StorageLanes
@@ -123,6 +124,8 @@ WORK_AHEAD: Part[WorkAhead] = Part("work_ahead")
 POOL: Part[WorkerPool] = Part("pool")
 #: What each run of the long passes cost, and the time-left estimate read from it.
 LEDGER: Part[Ledger] = Part("ledger")
+#: What every admin's page draws of the queue, for the live connection to carry.
+QUEUE_GLANCE: Part[Callable[[Viewer], Awaitable[QueueGlance]]] = Part("queue_glance")
 #: The files each product gave up on, as a user is told of them.
 REFUSED: Part[Refused] = Part("refused")
 WORKBENCH: Part[Workbench] = Part("workbench")

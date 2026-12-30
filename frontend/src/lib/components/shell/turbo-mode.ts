@@ -3,8 +3,7 @@
  * THE LEAF AND THE BOLT: eco mode, where background work keeps to a share of this device while
  * somebody is working, somebody is using Sift, a video is playing or other programs are busy, and a
  * press for turbo mode until Sift stops or the next press. Nothing is drawn while no task runs,
- * outside eco mode, or for a guest. Read from the queue's first page, which the shell already keeps
- * current.
+ * outside eco mode, or for a guest. Read from the few numbers of the queue the shell keeps current.
  */
 
 import { api, ApiError } from '$lib/api/client';
@@ -15,19 +14,19 @@ import { UNREACHABLE } from '$lib/shell/unreachable';
 import { siftElsewhere } from './sift-elsewhere.svelte';
 
 /** Why the work steps back: somebody at this device or using Sift, a video playing, other programs. */
-type StepBackCause = NonNullable<components['schemas']['JobsPage']['step_back_for']>;
+type StepBackCause = NonNullable<components['schemas']['QueueGlance']['step_back_for']>;
 
 /** What other programs keep busy: the CPU, the GPU, memory. */
 type BusyWith = 'processor' | 'graphics' | 'memory';
 
-/* All this reads of the queue page. A server that does not say the share reads as a quarter, and
+/* All this reads of the queue. A server that does not say the share reads as a quarter, and
    one that does not say why reads as somebody here. */
 type StepBackFacts = Partial<
 	Pick<
-		components['schemas']['JobsPage'],
+		components['schemas']['QueueGlance'],
 		| 'stepping_back'
 		| 'turbo_mode'
-		| 'counts'
+		| 'running'
 		| 'step_back_share'
 		| 'step_back_for'
 		| 'step_back_over'
@@ -110,7 +109,7 @@ export const TURBO_MODE_COPY = {
 /** What is drawn for one read of the queue. Public because it is the seam the tests drive. */
 export function turboModeState(page: StepBackFacts | null, isAdmin: boolean): TurboModeState {
 	if (!isAdmin || page === null) return null;
-	if ((page.counts?.running ?? 0) === 0) return null;
+	if ((page.running ?? 0) === 0) return null;
 	if (page.turbo_mode === true) return 'full';
 	if (page.stepping_back === true) return 'less';
 	return null;
@@ -125,23 +124,23 @@ function withPress<T extends StepBackFacts>(page: T | null): T | null {
 	return page === null || pressedFor === null ? page : { ...page, ...pressedFor };
 }
 
-/** The current state, from the queue page the shell keeps. */
+/** The current state, from the shell's reading of the queue. */
 export function currentTurboMode(isAdmin: boolean): TurboModeState {
-	return turboModeState(withPress(imports.page), isAdmin);
+	return turboModeState(withPress(imports.queue), isAdmin);
 }
 
-/** The share the step back keeps to, as the queue page the shell keeps says it. */
+/** The share the step back keeps to, as the shell last read it. */
 export function currentShare(): number {
-	return imports.page?.step_back_share ?? DEFAULT_SHARE;
+	return imports.queue?.step_back_share ?? DEFAULT_SHARE;
 }
 
-/** Why Sift is in eco mode now, as the queue page the shell keeps says it. */
+/** Why Sift is in eco mode now, as the shell last read it. */
 function currentCause(): StepBackCause | null {
-	return imports.page?.step_back_for ?? null;
+	return imports.queue?.step_back_for ?? null;
 }
 
 function currentOver(): BusyWith[] {
-	return imports.page?.step_back_over ?? [];
+	return imports.queue?.step_back_over ?? [];
 }
 
 /** Whether the leaf is dimmed: eco mode for other programs, not for somebody working. */
@@ -186,7 +185,7 @@ const PRESS = '/jobs/turbo-mode';
 
 function holdPress(pressed: Pressed | null): void {
 	pressedFor = pressed;
-	if (pressed !== null && imports.page !== null) imports.page = { ...imports.page, ...pressed };
+	if (pressed !== null && imports.queue !== null) imports.queue = { ...imports.queue, ...pressed };
 }
 
 /**
@@ -196,7 +195,7 @@ function holdPress(pressed: Pressed | null): void {
  * every queue read that left before it, until one asked after it lands.
  */
 export async function pressTurboMode(on: boolean): Promise<void> {
-	const page = imports.page;
+	const page = imports.queue;
 	const before: Pressed | null =
 		page === null ? null : { stepping_back: page.stepping_back, turbo_mode: page.turbo_mode };
 	const inPlay = page?.stepping_back === true || page?.turbo_mode === true;
@@ -206,7 +205,7 @@ export async function pressTurboMode(on: boolean): Promise<void> {
 		answer = await api.post<components['schemas']['StepBack']>(PRESS, { body: { on } });
 	} catch (error) {
 		holdPress(null);
-		if (before !== null && imports.page !== null) imports.page = { ...imports.page, ...before };
+		if (before !== null && imports.queue !== null) imports.queue = { ...imports.queue, ...before };
 		toasts.show(error instanceof ApiError ? TURBO_MODE_COPY.failed : UNREACHABLE, {
 			tone: 'error',
 			failure: error
@@ -215,7 +214,7 @@ export async function pressTurboMode(on: boolean): Promise<void> {
 	}
 	const answered: Pressed = { stepping_back: answer.stepping_back, turbo_mode: answer.turbo_mode };
 	holdPress(answered);
-	void imports.refresh().finally(() => {
+	void imports.look().finally(() => {
 		if (pressedFor === answered) pressedFor = null;
 	});
 }

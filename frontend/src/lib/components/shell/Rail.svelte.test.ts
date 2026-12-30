@@ -55,7 +55,7 @@ afterEach(() => {
 	imports.expiredCookies = 0;
 	imports.downloadFailed = false;
 	imports.downloadSucceeded = false;
-	imports.page = null;
+	imports.queue = null;
 	imports.tasks = null;
 	presses.asked = [];
 	presses.answer = Promise.resolve();
@@ -179,12 +179,11 @@ function queuePage(facts: {
 	step_back_for?: 'input' | 'others';
 }) {
 	return {
-		jobs: [],
-		counts: { running: facts.running },
+		running: facts.running,
 		stepping_back: facts.stepping_back,
 		turbo_mode: facts.turbo_mode,
 		step_back_for: facts.step_back_for ?? null
-	} as unknown as NonNullable<typeof imports.page>;
+	} as unknown as NonNullable<typeof imports.queue>;
 }
 
 /** The leaf or bolt's button, or null. */
@@ -195,7 +194,7 @@ function turboModeButton(): HTMLButtonElement | null {
 describe('the leaf and the bolt above the rule', () => {
 	it('draws the leaf, not pressed, while tasks run on fewer workers because the device is in use', () => {
 		render();
-		imports.page = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
+		imports.queue = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
 		flushSync();
 
 		const button = turboModeButton();
@@ -224,7 +223,7 @@ describe('the leaf and the bolt above the rule', () => {
 		);
 		removeStyles();
 
-		imports.page = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
+		imports.queue = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
 		flushSync();
 
 		expect(turboModeButton()).not.toBeNull();
@@ -241,7 +240,7 @@ describe('the leaf and the bolt above the rule', () => {
 		(window as { sift?: unknown }).sift = { isDesktop: true, localHardware: async () => ({}) };
 		try {
 			render();
-			imports.page = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
+			imports.queue = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
 			flushSync();
 			expect(turboModeButton()).not.toBeNull();
 		} finally {
@@ -251,20 +250,20 @@ describe('the leaf and the bolt above the rule', () => {
 
 	it('draws the bolt, pressed, while turbo mode runs although the device is in use', () => {
 		render();
-		imports.page = queuePage({ running: 8, stepping_back: false, turbo_mode: true });
+		imports.queue = queuePage({ running: 8, stepping_back: false, turbo_mode: true });
 		flushSync();
 
 		expect(turboModeButton()?.getAttribute('aria-pressed')).toBe('true');
 		const bolt = turboModeButton()?.textContent;
 		expect(bolt?.trim()).toBe(String.fromCodePoint(parseInt(codepoints.bolt_boost, 16)));
-		imports.page = queuePage({ running: 8, stepping_back: true, turbo_mode: false });
+		imports.queue = queuePage({ running: 8, stepping_back: true, turbo_mode: false });
 		flushSync();
 		expect(turboModeButton()?.textContent).not.toBe(bolt);
 	});
 
 	it('dims the leaf in eco mode for other programs, and only then', () => {
 		render();
-		imports.page = queuePage({
+		imports.queue = queuePage({
 			running: 4,
 			stepping_back: true,
 			turbo_mode: false,
@@ -276,7 +275,7 @@ describe('the leaf and the bolt above the rule', () => {
 			queuePage({ running: 4, stepping_back: true, turbo_mode: false, step_back_for: 'input' }),
 			queuePage({ running: 4, stepping_back: false, turbo_mode: true, step_back_for: 'others' })
 		]) {
-			imports.page = page;
+			imports.queue = page;
 			flushSync();
 			expect(turboModeButton()?.className).not.toContain('dimmed');
 		}
@@ -304,7 +303,7 @@ describe('the leaf and the bolt above the rule', () => {
 		let answer = () => {};
 		presses.answer = new Promise<void>((done) => (answer = done));
 		render();
-		imports.page = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
+		imports.queue = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
 		flushSync();
 		turboModeButton()?.click();
 		turboModeButton()?.click();
@@ -317,7 +316,7 @@ describe('the leaf and the bolt above the rule', () => {
 		await presses.answer;
 		await Promise.resolve();
 
-		imports.page = queuePage({ running: 8, stepping_back: false, turbo_mode: true });
+		imports.queue = queuePage({ running: 8, stepping_back: false, turbo_mode: true });
 		flushSync();
 		turboModeButton()?.click();
 		flushSync();
@@ -326,12 +325,12 @@ describe('the leaf and the bolt above the rule', () => {
 
 	it('draws nothing with no tasks running, or with nobody at the device', () => {
 		render();
-		imports.page = queuePage({ running: 0, stepping_back: true, turbo_mode: false });
+		imports.queue = queuePage({ running: 0, stepping_back: true, turbo_mode: false });
 		flushSync();
 		expect(turboModeButton()).toBeNull();
 
 		// Nobody here: the full count by itself, neither flag set.
-		imports.page = queuePage({ running: 12, stepping_back: false, turbo_mode: false });
+		imports.queue = queuePage({ running: 12, stepping_back: false, turbo_mode: false });
 		flushSync();
 		expect(turboModeButton()).toBeNull();
 	});
@@ -339,7 +338,7 @@ describe('the leaf and the bolt above the rule', () => {
 	it('is not offered to a guest, whose window never reads the queue', () => {
 		mocks.session.isAdmin = false;
 		render();
-		imports.page = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
+		imports.queue = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
 		flushSync();
 		expect(turboModeButton()).toBeNull();
 	});
@@ -348,7 +347,7 @@ describe('the leaf and the bolt above the rule', () => {
 		rail.collapsed = true;
 		try {
 			render();
-			imports.page = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
+			imports.queue = queuePage({ running: 4, stepping_back: true, turbo_mode: false });
 			flushSync();
 			expect(host.querySelector('nav.rail')?.className).toContain('collapsed');
 			expect(turboModeButton()).not.toBeNull();

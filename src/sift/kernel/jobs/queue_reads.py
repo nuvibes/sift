@@ -306,17 +306,25 @@ SELECT type, SUM(n) AS pending FROM (
  HAVING SUM(n) > 0
 """
 
-# Queued and running rows of every kind but those named, less those put off to a later moment:
-# the tallies, less the few `ix_jobs_queued_later` holds, as `_DUE_BY_TYPE` reads them.
-_WORKING = """
-SELECT COALESCE(SUM(n), 0) AS working FROM (
-  SELECT type, n FROM job_tallies WHERE state IN ('queued', 'running')
+# The queue now by type and state, off the tallies: a waiting row put off to later is not waiting
+# now, and the running tops nobody pressed of the quiet types Activity's list leaves out are said
+# apart (`BY_ITSELF`).
+_RIGHT_NOW = """
+SELECT type, state, SUM(n) AS n FROM (
+  SELECT type, state, n FROM job_tallies WHERE n > 0
   UNION ALL
-  SELECT type, -COUNT(*) FROM jobs INDEXED BY ix_jobs_queued_later
+  SELECT type, 'queued', -COUNT(*) FROM jobs INDEXED BY ix_jobs_queued_later
    WHERE state = 'queued' AND run_after IS NOT NULL AND run_after > :now GROUP BY type
+  UNION ALL
+  SELECT type, :by_itself, COUNT(*) FROM jobs INDEXED BY ix_jobs_unpressed_tops
+   WHERE root_id = id AND requested_by IS NULL
+     AND type IN (SELECT value FROM json_each(:quiet)) AND state = 'running' GROUP BY type
 )
- WHERE type NOT IN (SELECT value FROM json_each(:leaving_out))
+ GROUP BY type, state
 """
+
+#: Under this in `right_now`: the running rows the list leaves out, counted under running too.
+BY_ITSELF = "by_itself"
 
 # Every live row by type AND state: what the Tasks rows say of each kind of work.
 _LIVE_BY_TYPE = (
@@ -619,7 +627,10 @@ class Reads(SwitchboardReads):
     async def waiting_for_password(self) -> dict[str, int]:
         """How many jobs of each kind are parked until somebody gives the password: what the
         shell's unlock bar follows, read through the few blocked rows. See `WaitingForPassword`."""
-        rows = await self._db.fetch_all(_PARKED_UNTIL_UNLOCKED, (len(UNLOCK_WAIT), UNLOCK_WAIT))
+        rows = await self._kept_read(
+            ("waiting_for_password",),
+            lambda: self._db.fetch_all(_PARKED_UNTIL_UNLOCKED, (len(UNLOCK_WAIT), UNLOCK_WAIT)),
+        )
         return {str(row["type"]): int(row["n"]) for row in rows}
 
     async def work_summary(self, *, window_seconds: int = RECENT_WORK_SECONDS) -> WorkSummary:
@@ -685,14 +696,18 @@ class Reads(SwitchboardReads):
         rows = await self._db.fetch_all(_UNFINISHED_BY_TYPE)
         return {row["type"]: row["pending"] for row in rows}
 
-    async def working(self, leaving_out: Sequence[str]) -> int:
-        """How many rows of the whole queue, of every kind but these, are queued for now or
-        running (`_WORKING`)."""
-        row = await self._db.fetch_one(
-            _WORKING,
-            {"now": int(self._now()), "leaving_out": json.dumps(sorted(set(leaving_out)))},
-        )
-        return 0 if row is None else int(row["working"])
+    async def right_now(self, quiet: Sequence[str]) -> dict[str, dict[str, int]]:
+        """How many rows of each type are in each state now, those put off to later left out
+        (`_RIGHT_NOW`), with the running ones of the `quiet` types nobody pressed."""
+        found: dict[str, dict[str, int]] = {}
+        asked = {
+            "now": int(self._now()),
+            "by_itself": BY_ITSELF,
+            "quiet": json.dumps(sorted(set(quiet))),
+        }
+        for row in await self._db.fetch_all(_RIGHT_NOW, asked):
+            found.setdefault(str(row["type"]), {})[str(row["state"])] = int(row["n"])
+        return found
 
     async def held_runs(self, pause: Pause, leaving_out: Sequence[str]) -> int:
         """How many runs wait for the Resume of a type or a product somebody paused (`_HELD_RUNS`);

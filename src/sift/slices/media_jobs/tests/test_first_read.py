@@ -13,7 +13,8 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import JobContext, JobQueue, register_handler
 from sift.kernel.jobs.task_state import Ends, NoEnd
 from sift.kernel.jobs.work_ahead import WorkAhead
-from sift.slices.media_jobs.router import JobsPage, _page, _Shown
+from sift.slices.media_jobs.router import JobsPage, _page
+from sift.slices.media_jobs.shown import Shown
 from sift.testing.eventually import EVENTUALLY_SECONDS
 
 
@@ -52,7 +53,7 @@ async def test_the_first_read_after_a_start_says_calculating_while_the_count_is_
             limit=10,
             offset=0,
             fold=True,
-            shown=_Shown(None, viewer),
+            shown=Shown(None, viewer),
         )
 
     first = await asyncio.wait_for(page(), EVENTUALLY_SECONDS)

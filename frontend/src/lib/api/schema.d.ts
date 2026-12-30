@@ -5108,7 +5108,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/jobs/importing": {
+    "/api/jobs/glance": {
         parameters: {
             query?: never;
             header?: never;
@@ -5116,11 +5116,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read Importing
-         * @description How many files are being imported: `importing` of the page of tasks without the page, so
-         *     the line over a wall can follow every change the live connection tells of.
+         * Queue At A Glance
+         * @description What every page draws of the queue without the page of tasks: read once as a window opens,
+         *     and while it has no live connection, which carries the same with its word that the queue
+         *     moved.
          */
-        get: operations["read_importing_api_jobs_importing_get"];
+        get: operations["queue_at_a_glance_api_jobs_glance_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18301,12 +18302,6 @@ export interface components {
              */
             older: string[];
             /**
-             * Password Wanted
-             * @description How many tasks, over the whole queue, are parked until somebody gives the password: a saved key sealed since Sift started. What the unlock bar at the top of every screen follows, so a window told Not now asks again when work stops for the key.
-             * @default 0
-             */
-            password_wanted: number;
-            /**
              * Paused
              * @description Whether somebody paused the whole queue: no new task starts until Resume.
              * @default false
@@ -18356,12 +18351,6 @@ export interface components {
             work: {
                 [key: string]: components["schemas"]["KindOfWork"];
             };
-            /**
-             * Working
-             * @description How many tasks, over the whole queue, are waiting for now or running, downloads and the upkeep no list shows left out: what turns the rail's gear, whatever page of the list is in hand.
-             * @default 0
-             */
-            working: number;
         };
         /**
          * JoinSwap
@@ -19306,6 +19295,7 @@ export interface components {
             more_opinions: boolean;
             /** Opinions */
             opinions: components["schemas"]["AssetOpinion"][];
+            queue: components["schemas"]["QueueGlance"] | null;
         };
         /**
          * LocalFile
@@ -22554,6 +22544,82 @@ export interface components {
             reason: string;
             /** Size Bytes */
             size_bytes: number | null;
+        };
+        /**
+         * QueueGlance
+         * @description What the shell and the line over a wall say of the queue.
+         */
+        QueueGlance: {
+            /**
+             * Arriving
+             * @description How many tasks that end in something new on a wall (an import, a download, reading a file, creating its pictures) are waiting for now or running.
+             * @default 0
+             */
+            arriving: number;
+            /**
+             * Followed
+             * @description How many tasks of a kind the shell follows apart (a download, the benchmark) are in each state: only when a kind's moves is anything asked about it.
+             * @default {}
+             */
+            followed: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** @description What the line over a wall says. */
+            importing: components["schemas"]["Importing"];
+            /**
+             * Password Wanted
+             * @description How many tasks, over the whole queue, are parked until somebody gives the password: a saved key sealed since Sift started. What the unlock bar at the top of every screen follows, so a window told Not now asks again when work stops for the key.
+             * @default 0
+             */
+            password_wanted: number;
+            /**
+             * Running
+             * @description How many of the tasks Activity lists are running: the leaf and the bolt are drawn beside running work only.
+             * @default 0
+             */
+            running: number;
+            /**
+             * Scanning
+             * @description How many scans are waiting for now or running.
+             * @default 0
+             */
+            scanning: number;
+            /**
+             * Step Back For
+             * @description As on the jobs page.
+             */
+            step_back_for: ("input" | "using" | "playing" | "others") | null;
+            /**
+             * Step Back Over
+             * @description As on the jobs page.
+             */
+            step_back_over: ("processor" | "graphics" | "memory")[];
+            /**
+             * Step Back Share
+             * @description As on the jobs page.
+             * @default 25
+             */
+            step_back_share: number;
+            /**
+             * Stepping Back
+             * @description As on the jobs page.
+             * @default false
+             */
+            stepping_back: boolean;
+            /**
+             * Turbo Mode
+             * @description As on the jobs page.
+             * @default false
+             */
+            turbo_mode: boolean;
+            /**
+             * Working
+             * @description How many tasks, over the whole queue, are waiting for now or running, downloads and the upkeep no list shows left out: what turns the rail's gear.
+             * @default 0
+             */
+            working: number;
         };
         /**
          * QueueSummary
@@ -36716,7 +36782,7 @@ export interface operations {
             };
         };
     };
-    read_importing_api_jobs_importing_get: {
+    queue_at_a_glance_api_jobs_glance_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -36731,7 +36797,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Importing"];
+                    "application/json": components["schemas"]["QueueGlance"];
                 };
             };
         };

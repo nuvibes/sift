@@ -13,7 +13,8 @@ import {
 	type BenchmarkToast,
 	type FirstBenchmarkRead
 } from './toasts-benchmark.svelte';
-import { jobChanges } from '$lib/library/changes.svelte';
+import { imports } from '$lib/library/imports.svelte';
+import { glanceOf } from '$lib/jobs/testing-records';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 const RUNNING =
@@ -122,7 +123,7 @@ describe('the listener', () => {
 		expect(said.map((one) => one.message)).toEqual([RUNNING, GAVE_WAY]);
 	});
 
-	it('follows the jobs bell, and the press lands on the benchmark row', async () => {
+	it("asks when a benchmark's task moves and for nothing else the queue does, and the press lands on its row", async () => {
 		const reads: FirstBenchmarkRead[] = [
 			{ state: 'none', job_id: null, said: null, measured: false, held: null },
 			run('failed', FAILED)
@@ -131,7 +132,11 @@ describe('the listener', () => {
 		const listener = new BenchmarkToasts(async () => reads[Math.min(at++, reads.length - 1)]);
 		listener.follow(true);
 		await vi.waitFor(() => expect(at).toBe(1));
-		jobChanges.changed();
+		imports.told(glanceOf());
+		for (let done = 1; done < 5; done += 1) imports.told(glanceOf({ working: 9 - done }));
+		await Promise.resolve();
+		expect(at, 'other work asked about the benchmark').toBe(1);
+		imports.told(glanceOf({ followed: { performance_benchmark: { failed: 1 } } }));
 		await vi.waitFor(() => expect(toasts.items.some((one) => one.message === FAILED)).toBe(true));
 		const shown = toasts.items.find((one) => one.message === FAILED);
 		expect(shown?.tone).toBe('error');

@@ -1,5 +1,5 @@
-/* The work queue's first page, read once for everybody who needs it, and reduced to what a
- * screen asks. */
+/* What the work queue is doing, for everybody who draws it: a few numbers every page draws, which
+ the live connection brings, and the page of tasks, read only while a screen draws it. */
 
 import { leftOf } from '$lib/jobs/left';
 import { api, ApiError } from '$lib/api/client';
@@ -12,9 +12,6 @@ import { untrack } from 'svelte';
 import { TAKEN_EVERY_MS, WalkingPace } from '$lib/library/changes.svelte';
 
 /* LIVE: followed by routes/+layout.svelte (heardJobs and heardDownloads on the jobs, downloads and settings bells) */
-
-/* The work that means "a file is on its way into the library". */
-const ARRIVING = new Set(['import', 'download', 'probe', 'thumbnail', 'preview', 'sprite']);
 
 const IN_FLIGHT = new Set(['queued', 'running']);
 
@@ -35,10 +32,10 @@ type JobRow = Pick<
 	'id' | 'parent_id' | 'type' | 'state' | 'run_after'
 >;
 
-/* What the counters below actually read. `working` is the whole queue's, downloads left out. */
-type Counted = Pick<JobsPage, 'working'> & { jobs: JobRow[] };
-
 type Importing = components['schemas']['Importing'];
+
+/** What every page draws of the queue: brought by the live connection, or read as a window opens. */
+export type QueueGlance = components['schemas']['QueueGlance'];
 
 /* How many job ids to remember having seen before starting again. */
 const REMEMBERED = 500;
@@ -49,6 +46,9 @@ const NOT_AN_ADMIN = "You aren't signed in as an admin.";
 export const SETTLE_MS = 6000;
 
 export class Imports {
+	/** The queue as every page draws it, or null before the first read. */
+	queue = $state<QueueGlance | null>(null);
+
 	/** How many pieces of work are in flight that will end in something new to look at. */
 	busy = $state(0);
 
@@ -68,6 +68,7 @@ export class Imports {
 	#sent = 0;
 	#tasksFrom = 0;
 	#importingFrom = 0;
+	#glanceFrom = 0;
 
 	/** Say a read of the queue leaves now: its number, handed back with its answer. */
 	sent(): number {
@@ -202,13 +203,9 @@ export class Imports {
 	/* Whether the saved cookies have been asked about at all yet. See `readCookies`. */
 	#askedAboutCookies = false;
 
-	/* How many scans were in flight at the last read. */
-	#scanning = 0;
-
 	/* The one read scheduled after the queue's last word. See `SETTLE_MS`. */
 	#settling: ReturnType<typeof setTimeout> | null = null;
 
-	/** Read it now, whether or not anything said to. */
 	/** Forget a refusal, because somebody else is signed in now. */
 	forgetRefusal(): void {
 		this.#refused = false;
@@ -217,34 +214,105 @@ export class Imports {
 	/* Which session a read was asked for. `stop` moves it, so a read still out is dropped. */
 	#turn = 0;
 
-	/* The feed's bells re-read the queue and the Downloads row at a walking pace: an import rings
-	   the jobs bell every second, and each read is a request a task waits behind. Made on the
+	/* The feed's bells re-read the page of tasks and the Downloads row at a walking pace: an import
+	   rings the jobs bell every second, and each read is a request a task waits behind. Made on the
 	   first bell, since the bells' module imports this one. */
 	#queuePace: WalkingPace | null = null;
 	#glancePace: WalkingPace | null = null;
-	#importingPace: WalkingPace | null = null;
+	#lookPace: WalkingPace | null = null;
 
-	/** The jobs bell: the queue and the Downloads row, each at a walking pace; and what is being
-	 * imported on every beat of the feed, a read of its own that costs one count. */
-	heardJobs(): void {
-		this.#importingPace ??= new WalkingPace(() => this.readImporting(), TAKEN_EVERY_MS);
-		this.#importingPace.bell();
-		this.#queuePace ??= new WalkingPace(() => this.refresh());
-		this.#queuePace.bell();
-		this.heardDownloads();
+	/* Whether the bell about to be heard brought its numbers with it. */
+	#told = false;
+
+	/* The kinds followed apart, by state, at the last glance, and what each asks when it moves. */
+	#followed: QueueGlance['followed'] | null = null;
+	#follows = new Map<string, () => void>([['download', () => this.heardDownloads()]]);
+
+	/* How many screens draw the page of tasks now, and the read made for the first of them. */
+	#drawing = 0;
+	#drawn: Promise<void> = Promise.resolve();
+
+	/** The live connection's word that the queue moved, with what every page draws of it. */
+	told(said: QueueGlance): void {
+		this.#told = true;
+		this.#take(said, this.sent());
 	}
 
-	/** Read what is being imported, without the page of tasks. */
-	async readImporting(): Promise<void> {
+	/** The jobs bell. The feed's brought its numbers; a bell without them (this tab's own write, no
+	 * connection) asks for them. The page of tasks is read only while a screen draws it. */
+	heardJobs(): void {
+		if (!this.#told) {
+			this.#lookPace ??= new WalkingPace(() => this.look(), TAKEN_EVERY_MS);
+			this.#lookPace.bell();
+		}
+		this.#told = false;
+		this.#tasksPace().bell();
+	}
+
+	#tasksPace(): WalkingPace {
+		this.#queuePace ??= new WalkingPace(() =>
+			this.#drawing > 0 ? (this.#drawn = this.refresh()) : undefined
+		);
+		return this.#queuePace;
+	}
+
+	/** Read what every page draws of the queue, without the page of tasks. */
+	async look(): Promise<void> {
 		if (this.#refused) return;
 		const turn = this.#turn;
 		const sent = this.sent();
 		try {
-			const importing = await api.get<Importing>('/jobs/importing');
-			if (turn === this.#turn) this.#import(importing, sent);
-		} catch {
-			// The page of tasks says it too, and says why where it can't be read.
+			const said = await api.get<QueueGlance>('/jobs/glance');
+			if (turn === this.#turn) this.#take(said, sent);
+		} catch (error) {
+			if (turn === this.#turn) this.#refusedBy(error);
 		}
+	}
+
+	/** Follow the page of tasks while a screen draws how they stand: `read` is the read made for the
+	 * first such screen, `done` the end of drawing it. */
+	drawsTasks(): { read: Promise<void>; done: () => void } {
+		this.#drawing += 1;
+		if (this.#drawing === 1) untrack(() => this.#tasksPace().now());
+		let over = false;
+		return {
+			read: this.#drawn,
+			done: () => {
+				if (!over) this.#drawing -= 1;
+				over = true;
+			}
+		};
+	}
+
+	#take(said: QueueGlance, sent: number): void {
+		if (sent < this.#glanceFrom) return;
+		this.#glanceFrom = sent;
+		this.#import(said.importing, sent);
+		untrack(() => this.glanceAtQueue(said));
+	}
+
+	/** Take one reading of the queue's few numbers. The seam, like `apply`: only a download task
+	 * that moved asks for anything. */
+	glanceAtQueue(said: QueueGlance): void {
+		// Fewer than last time means some of it landed; a scan's end counts too, for the files it
+		// linked back into view with no arriving work to announce them.
+		const landed = said.arriving < this.busy || said.scanning < (this.queue?.scanning ?? 0);
+		this.queue = said;
+		this.busy = said.arriving;
+		this.working = said.working;
+		this.passwordWanted = said.password_wanted;
+		this.pulse += 1;
+		if (landed) this.settled += 1;
+		const before = this.#followed;
+		this.#followed = said.followed ?? {};
+		if (before === null) return;
+		for (const [kind, ask] of this.#follows)
+			if (JSON.stringify(before[kind]) !== JSON.stringify(this.#followed[kind])) ask();
+	}
+
+	/** Ask whenever the tasks of this kind move, and on nothing else the queue does. */
+	whenTasksMove(kind: 'performance_benchmark', ask: () => void): void {
+		this.#follows.set(kind, ask);
 	}
 
 	/** A downloads or settings bell: the Downloads row at a walking pace. */
@@ -257,10 +325,12 @@ export class Imports {
 	stop(): void {
 		this.#queuePace?.stop();
 		this.#glancePace?.stop();
-		this.#importingPace?.stop();
+		this.#lookPace?.stop();
 		this.#queuePace = null;
 		this.#glancePace = null;
-		this.#importingPace = null;
+		this.#lookPace = null;
+		this.#told = false;
+		this.#followed = null;
 		this.#turn += 1;
 		this.#reads.forget();
 		this.#settleOwed = false;
@@ -296,21 +366,24 @@ export class Imports {
 			this.live = true;
 			this.hold(page, sent);
 			this.apply(page);
-			this.passwordWanted = page.password_wanted ?? 0;
 			if (settle) this.#settleLater(page);
 		} catch (error) {
 			if (turn !== this.#turn) return;
 			this.live = false;
-			if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-				this.problem = NOT_AN_ADMIN;
-				// Not an admin. There is nothing to come back for, and the counters go quiet rather
-				// than keeping whatever they last held.
-				this.#refused = true;
-				this.#quiet();
-				return;
-			}
+			if (this.#refusedBy(error)) return;
 			this.problem = error instanceof ApiError ? error.message : UNREACHABLE;
 		}
+	}
+
+	/* Not an admin: there is nothing to come back for, and the counters go quiet rather than keeping
+	   whatever they last held. */
+	#refusedBy(error: unknown): boolean {
+		if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403))
+			return false;
+		this.problem = NOT_AN_ADMIN;
+		this.#refused = true;
+		this.#quiet();
+		return true;
 	}
 
 	/** Read once more after the queue has gone quiet, where a pass shows work waiting and nothing
@@ -332,6 +405,7 @@ export class Imports {
 
 	/** Stop saying anything is happening. Used when this account turns out not to be allowed. */
 	#quiet(): void {
+		this.queue = null;
 		this.busy = 0;
 		this.arriving = 0;
 		this.arrivingFile = null;
@@ -344,10 +418,8 @@ export class Imports {
 		this.tasks = null;
 	}
 
-	/** Take one page of the queue and reduce it to what a screen needs. */
-	apply(page: Counted): void {
-		const before = this.busy;
-
+	/** Take the rows of one page of the queue, for what became of a file this tab sent. */
+	apply(page: { jobs: JobRow[] }): void {
 		this.#active = new Set();
 		if (this.#seen.size > REMEMBERED) this.#seen = new Set();
 
@@ -355,24 +427,7 @@ export class Imports {
 			this.#seen.add(job.id);
 			if (IN_FLIGHT.has(job.state)) this.#active.add(job.id);
 		}
-
-		this.busy = page.jobs.filter(
-			(job) => ARRIVING.has(job.type) && IN_FLIGHT.has(job.state)
-		).length;
-		/* The whole queue's, not this page's: a long queue's page can hold no running row. */
-		this.working = page.working;
 		this.pulse += 1;
-
-		// Fewer than last time means some of it landed.
-		if (this.busy < before) this.settled += 1;
-
-		// A scan finishing re-asks the grid as well, for the files it linked back into view without
-		// any arriving work to announce them (see `#scanning`).
-		const scanningNow = page.jobs.filter(
-			(job) => job.type === 'scan' && IN_FLIGHT.has(job.state)
-		).length;
-		if (scanningNow < this.#scanning) this.settled += 1;
-		this.#scanning = scanningNow;
 	}
 
 	/** Whether one job itself is done with, deliberately NOT the work it went on to start. */

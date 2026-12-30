@@ -33,6 +33,9 @@ class Capture {
 	/** Why each file of the batch now ending was not imported, in the server's words. */
 	#left: string[] = [];
 
+	/* The page of tasks is followed while a file is on its way: what became of it is read there. */
+	#tasks: { done: () => void } | null = null;
+
 	/** Forget a placeholder once its tile exists, saying "Already in your library" for a duplicate
 	 * and, once for the whole batch, what was not imported. */
 	settled(id: string): void {
@@ -49,6 +52,10 @@ class Capture {
 			else if (job?.note) toasts.show(job.note);
 		}
 		this.imports = this.imports.filter((item) => item.id !== id);
+		if (this.imports.length === 0) {
+			this.#tasks?.done();
+			this.#tasks = null;
+		}
 		if (this.imports.length === 0 && this.#left.length > 0) this.#sayWhatWasLeft();
 	}
 
@@ -141,6 +148,7 @@ class Capture {
 			} else if (accepted.job_id) {
 				const toast = toasts.show(`Importing ${name}\u2026`);
 				this.imports = [...this.imports, { id: accepted.job_id, name, toast }];
+				this.#tasks ??= imports.drawsTasks();
 			}
 		} catch (error) {
 			this._failed(error);

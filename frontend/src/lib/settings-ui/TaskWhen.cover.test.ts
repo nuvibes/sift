@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 
 import type { TaskView } from '$lib/jobs/tasks.svelte';
-import { pressWithMouse } from '../../test-setup';
+import { noServerAt, pressWithMouse } from '../../test-setup';
 
 const mocks = vi.hoisted(() => ({
 	show: vi.fn(),
@@ -27,6 +27,8 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({ taskList: mocks.list, pressTask: vi.f
 import TaskWhen from './TaskWhen.svelte';
 import { ApiError } from '$lib/api/client';
 import { COPY } from './ScheduledTasks.search';
+
+noServerAt('/api/jobs');
 
 function task(over: Partial<TaskView> = {}): TaskView {
 	return {

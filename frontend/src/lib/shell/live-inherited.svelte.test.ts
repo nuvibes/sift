@@ -25,7 +25,8 @@ describe('a subject named like something every object has', () => {
 					marker: '7',
 					opinions: [],
 					more_opinions: false,
-					commands: []
+					commands: [],
+					queue: null
 				})
 			).not.toThrow();
 

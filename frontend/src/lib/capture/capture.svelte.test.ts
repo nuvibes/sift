@@ -13,6 +13,7 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
  */
 
 const originalFetch = globalThis.fetch;
+const followed = vi.fn();
 
 type FetchCall = [URL | RequestInfo, RequestInit];
 
@@ -57,6 +58,7 @@ const aFile = (name = 'clip.png') =>
 	new File([new Uint8Array([1, 2, 3])], name, { type: 'image/png' });
 
 beforeEach(() => {
+	vi.spyOn(imports, 'drawsTasks').mockReturnValue({ read: Promise.resolve(), done: followed });
 	setCsrfToken('a-token');
 	capture.imports = [];
 	toasts.clear();
@@ -65,6 +67,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	globalThis.fetch = originalFetch;
+	for (const { id } of capture.imports) capture.settled(id);
 	vi.unstubAllGlobals();
 });
 
@@ -155,6 +158,20 @@ describe('settling a placeholder', () => {
 		capture.settled('j1');
 
 		expect(capture.imports).toEqual([{ id: 'j2', name: 'b' }]);
+	});
+
+	it('has the tasks followed from the first file sent until the last has settled', async () => {
+		followed.mockClear();
+		vi.mocked(imports.drawsTasks).mockClear();
+		for (const job_id of ['f1', 'f2']) {
+			respondWith({ job_id });
+			await capture.submitFile(aFile(), null);
+		}
+		expect(imports.drawsTasks).toHaveBeenCalledTimes(1);
+		capture.settled('f1');
+		expect(followed).not.toHaveBeenCalled();
+		capture.settled('f2');
+		expect(followed).toHaveBeenCalledTimes(1);
 	});
 
 	it('says where a file already is when it landed once', () => {

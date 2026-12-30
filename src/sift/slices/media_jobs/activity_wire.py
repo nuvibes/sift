@@ -13,6 +13,7 @@ from sift.kernel.jobs import (
     Ending,
     JobState,
 )
+from sift.kernel.jobs.glance import Importing as Importing
 from sift.kernel.jobs.task_state import Later as Later
 from sift.kernel.jobs.task_state import NamedFolder as NamedFolder
 from sift.kernel.jobs.task_state import TaskRecord
@@ -93,20 +94,6 @@ class StepSummary(Wire):
     failure: FailureLine | None = Field(
         default=None, description="The family's newest failure, or null when nothing in it failed."
     )
-
-
-class Importing(Wire):
-    """What is on its way into the library now."""
-
-    files: int = Field(
-        default=0,
-        description="How many files are being imported: those the scans have still to read, and "
-        "those whose pictures are not created yet, each once.",
-    )
-    asset_id: str | None = Field(
-        default=None, description="The file, where it is one this user may be shown."
-    )
-    name: str | None = Field(default=None, description="That file's name.")
 
 
 class RowNames(Wire):
@@ -388,18 +375,6 @@ class JobsPage(Wire):
         default_factory=list,
         description="What other programs keep busy while `step_back_for` is others: the CPU "
         "(processor), the GPU (graphics) or memory. What the leaf and the Activity line name.",
-    )
-    working: int = Field(
-        default=0,
-        description="How many tasks, over the whole queue, are waiting for now or running, "
-        "downloads and the upkeep no list shows left out: what turns the rail's gear, whatever "
-        "page of the list is in hand.",
-    )
-    password_wanted: int = Field(
-        default=0,
-        description="How many tasks, over the whole queue, are parked until somebody gives the "
-        "password: a saved key sealed since Sift started. What the unlock bar at the top of every "
-        "screen follows, so a window told Not now asks again when work stops for the key.",
     )
     paused: bool = Field(
         default=False,

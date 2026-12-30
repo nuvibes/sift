@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /*
- * Says that Sift is benchmarking this device and what it set, in every admin window, from the jobs and
- * library bells; the first read only remembers. The sentence is the server's (`said`), as
+ * Says that Sift is benchmarking this device and what it set, in every admin window, read
+ * when a benchmark's task moves; the first read only remembers. The sentence is the server's (`said`), as
  * Activity's.
  */
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
-import { jobChanges, libraryChanges, WalkingPace } from '$lib/library/changes.svelte';
+import { TAKEN_EVERY_MS, WalkingPace } from '$lib/library/changes.svelte';
+import { imports } from '$lib/library/imports.svelte';
 import { COPY, MEASURE_ROW } from '$lib/settings-ui/Performance.search';
 import { openSettings } from '$lib/settings-ui/settings-view';
 import { toasts } from '$lib/shell/toasts.svelte';
+
+/* LIVE: followed by routes/+layout.svelte (heardJobs on the jobs bell; see whenTasksMove) */
 
 export type FirstBenchmarkRead = Pick<
 	components['schemas']['FirstBenchmarkView'],
@@ -91,9 +94,8 @@ export class BenchmarkToasts {
 	follow(isAdmin: boolean): void {
 		if (!isAdmin || this.#started) return;
 		this.#started = true;
-		const pace = new WalkingPace(() => this.look());
-		jobChanges.subscribe(pace);
-		libraryChanges.subscribe(pace);
+		const pace = new WalkingPace(() => this.look(), TAKEN_EVERY_MS);
+		imports.whenTasksMove('performance_benchmark', () => pace.bell());
 		void this.look();
 	}
 

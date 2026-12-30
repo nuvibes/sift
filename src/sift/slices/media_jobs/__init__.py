@@ -19,6 +19,7 @@ from __future__ import annotations
 from sift.kernel.jobs.quiet_hours import WHEN_QUIET
 from sift.kernel.jobs.schedules import ScheduledTask, register_schedule
 from sift.kernel.sampling import sample_frames, sprite_frames
+from sift.slices.media_jobs.glance import glances_of
 from sift.slices.media_jobs.jobs import (
     BECAUSE_CONTAINER,
     BECAUSE_INTERLEAVE,
@@ -104,6 +105,7 @@ __all__ = [
     "build_picture",
     "fingerprint_frames",
     "fingerprint_one",
+    "glances_of",
     "picture_frames",
     "picture_lack",
     "picture_lacking_among",

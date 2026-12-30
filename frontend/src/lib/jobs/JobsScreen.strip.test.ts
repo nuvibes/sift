@@ -1,4 +1,5 @@
 /* The Activity pane's state row, drawn and pressed. */
+import { glanceOf } from './testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { imports } from '$lib/library/imports.svelte';
@@ -53,9 +54,7 @@ function page(jobs: Job[], total = 9): JobsPage {
 		step_back_for: null,
 		step_back_over: [],
 		turbo_mode: false,
-		working: 0,
 		importing: { files: 0, asset_id: null, name: null },
-		password_wanted: 0,
 		failed_task: null,
 		paused: false
 	};
@@ -82,6 +81,7 @@ beforeEach(() => {
 	history.replaceState(null, '', '/settings/tasks');
 	asked = [];
 	imports.page = null;
+	imports.queue = null;
 	imports.tasks = null;
 	imports.problem = null;
 	imports.live = false;
@@ -275,10 +275,10 @@ describe('eco mode, under the strip', () => {
 
 	it("is said from the rail's read while something is running, and so is turbo mode", async () => {
 		await open();
-		imports.page = { ...EVERYTHING, stepping_back: true, step_back_for: 'input' };
+		imports.queue = glanceOf({ running: 1, stepping_back: true, step_back_for: 'input' });
 		flushSync();
 		expect(host.textContent).toContain(WORDS);
-		imports.page = { ...EVERYTHING, turbo_mode: true, step_back_for: 'input' };
+		imports.queue = glanceOf({ running: 1, turbo_mode: true, step_back_for: 'input' });
 		flushSync();
 		expect(host.textContent).toContain(
 			"Sift's tasks are using all of this device, even though you're working."
@@ -287,7 +287,7 @@ describe('eco mode, under the strip', () => {
 
 	it('is not said outside eco mode', async () => {
 		await open();
-		imports.page = EVERYTHING;
+		imports.queue = glanceOf({ running: 1 });
 		flushSync();
 		expect(host.querySelector('.stepping-back')).toBeNull();
 	});

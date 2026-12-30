@@ -107,15 +107,19 @@ const THE_SAME = { maxDiffPixels: 0, threshold: 0.04 } as const;
 /* What the server is doing now, as one line that is the same on two looks only when nothing moved,
  * and whether any of it is running. Work held for later is queued and still, so it is at rest. */
 async function workOf(server: APIRequestContext): Promise<{ running: string[]; line: string }> {
-	const [queue, tasks] = await Promise.all([
+	const [queue, tasks, glance] = await Promise.all([
 		server.get('/api/jobs?limit=1'),
-		server.get('/api/tasks')
+		server.get('/api/tasks'),
+		server.get('/api/jobs/glance')
 	]);
-	expect(queue.ok() && tasks.ok(), 'the server did not say what it is working on').toBe(true);
+	expect(
+		queue.ok() && tasks.ok() && glance.ok(),
+		'the server did not say what it is working on'
+	).toBe(true);
 	type Row = { label: string; record: { state: string } };
-	const { counts, working, families, housekeeping } = (await queue.json()) as {
+	const { working } = (await glance.json()) as { working: number };
+	const { counts, families, housekeeping } = (await queue.json()) as {
 		counts: Record<string, number>;
-		working: number;
 		families: Record<string, Row>;
 		housekeeping: Row[];
 	};

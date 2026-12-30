@@ -444,4 +444,5 @@ async def build_workers(
     await pool.read_pause()
     provide(app, wiring.QUEUE, queue)
     provide(app, wiring.POOL, pool)
+    provide(app, wiring.QUEUE_GLANCE, media_jobs.glances_of(app))
     return pool

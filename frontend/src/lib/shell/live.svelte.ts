@@ -19,6 +19,7 @@ import {
 	screenChanges,
 	settingChanges
 } from '$lib/library/changes.svelte';
+import { imports } from '$lib/library/imports.svelte';
 import { screenOffer } from '$lib/remote/offer.svelte';
 
 type LiveState = components['schemas']['LiveState'];
@@ -208,6 +209,8 @@ export class LiveFeed {
 	/** Public so the decision can be checked without a socket. */
 	apply(state: LiveState): void {
 		this.#marker = state.marker;
+		// What every page draws of the queue, held before its bell rings so nobody asks for it.
+		if (state.queue) imports.told(state.queue);
 
 		/* Read as "if it is there": the shell and the server may be different versions. */
 		asTheFeed(() => {

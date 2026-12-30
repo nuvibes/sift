@@ -942,15 +942,12 @@ def test_a_row_about_a_whole_folder_is_named_by_the_folder(
 
 
 async def test_nothing_is_named_when_there_is_no_database_to_ask() -> None:
-    """The guard that keeps the queue drawable on an application assembled without one.
-
-    Nothing in the running app reaches it, which is exactly why it is worth pinning: it is what
-    stops a route that merely wants names from being the thing that refuses to answer at all.
-    """
+    """A route that only wants names still answers on an application assembled without a database."""
     from sift.kernel.access import Role, Viewer
-    from sift.slices.media_jobs.router import _Shown, _subjects
+    from sift.slices.media_jobs.router import _subjects
+    from sift.slices.media_jobs.shown import Shown
 
-    assert await _subjects(None, [], _Shown(None, Viewer(id="nobody", role=Role.ADMIN))) == {}
+    assert await _subjects(None, [], Shown(None, Viewer(id="nobody", role=Role.ADMIN))) == {}
 
 
 def test_a_file_the_vault_holds_back_is_not_named(client: TestClient, tmp_path: Path) -> None:
@@ -1257,7 +1254,8 @@ async def test_a_pass_that_has_just_finished_is_not_left_reading_not_started(
     from sift.kernel.access import Role, Viewer
     from sift.kernel.jobs import JobContext, JobQueue, register_handler
     from sift.kernel.jobs.work_ahead import WorkAhead
-    from sift.slices.media_jobs.router import _page, _Shown
+    from sift.slices.media_jobs.router import _page
+    from sift.slices.media_jobs.shown import Shown
 
     async def nothing(_context: JobContext) -> None:
         return None
@@ -1286,7 +1284,7 @@ async def test_a_pass_that_has_just_finished_is_not_left_reading_not_started(
             parent_id=None,
             limit=10,
             offset=0,
-            shown=_Shown(None, viewer),
+            shown=Shown(None, viewer),
         )
         return page.work["ending_kind"].waiting
 
@@ -1934,7 +1932,7 @@ def test_a_job_parked_for_the_password_says_so_and_is_counted(client: TestClient
 
     assert row_for(client, "01HX0000000000000000000071")["waits_for_password"] is True
     assert row_for(client, "01HX0000000000000000000072")["waits_for_password"] is False
-    assert client.get("/api/jobs").json()["password_wanted"] == 1
+    assert client.get("/api/jobs/glance").json()["password_wanted"] == 1
 
 
 async def test_a_chore_whose_work_waits_for_the_password_says_so() -> None:

@@ -18,6 +18,9 @@ vi.mock('$lib/jobs/tasks.svelte', () => ({
 
 import RecognitionPane, { runningOn } from './RecognitionPane.svelte';
 import { drilldown } from './drilldown.svelte';
+import { noServerAt } from '../../test-setup';
+
+noServerAt('/api/jobs');
 
 function said(html: string) {
 	return createRawSnippet(() => ({ render: () => html }));

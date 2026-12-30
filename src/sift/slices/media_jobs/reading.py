@@ -240,8 +240,9 @@ _T = TypeVar("_T")
 
 
 #: What a file goes through on its way in, by job type, and what brings one that is not a walk.
-_STEPS_IN = (PROBE, THUMBNAIL, PREVIEW, SPRITE)
-_BRING = ("import", "download")
+STEPS_IN = (PROBE, THUMBNAIL, PREVIEW, SPRITE)
+BRING = ("import", "download")
+SCAN = "scan"
 
 
 async def files_importing(queue: JobQueue, pool: WorkerPool | None) -> tuple[int, str | None]:
@@ -252,7 +253,7 @@ async def files_importing(queue: JobQueue, pool: WorkerPool | None) -> tuple[int
     walks = [one for one in walks if one != PROBE]
     paused = pool is not None and all(pool.holding.pause.holds(one) for one in walks)
     held = paused or await queue.held_by_exclusive()
-    return await queue.being_imported(_STEPS_IN, bring=_BRING, walks=walks, starting=not held)
+    return await queue.being_imported(STEPS_IN, bring=BRING, walks=walks, starting=not held)
 
 
 def _with_the_hour(record: TaskRecord, hour: str | None) -> TaskRecord:

@@ -309,7 +309,7 @@
 
 	function readQueue(): void {
 		imports.forgetRefusal();
-		void imports.refresh();
+		void imports.look();
 		void imports.readDownloads();
 	}
 
@@ -332,7 +332,7 @@
 		void tellShellLogDetail();
 	});
 
-	/* Re-read whenever the connection says the queue moved, never on a timer, at a walking pace. */
+	/* The queue moved: the connection brings the few numbers every page draws. */
 	whenChanged(jobChanges, () => {
 		if (!session.adminUnlocked) return;
 		imports.heardJobs();

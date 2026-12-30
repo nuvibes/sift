@@ -296,7 +296,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `POST /api/jobs/cancel-work`: Cancel Work
 - `POST /api/jobs/clear-canceled`: Clear Canceled Jobs
 - `POST /api/jobs/clear-failed`: Clear Failed Jobs
-- `GET /api/jobs/importing`: Read Importing
+- `GET /api/jobs/glance`: Queue At A Glance
 - `POST /api/jobs/in-use`: In Use
 - `POST /api/jobs/pause`: Pause Work
 - `GET /api/jobs/rebuild-previews`: Count Rebuildable Previews

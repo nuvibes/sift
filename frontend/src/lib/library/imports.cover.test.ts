@@ -1,5 +1,5 @@
 /* The queue for an account that may not read it, and the one read made once the queue is quiet. */
-import { passOf, record } from '$lib/jobs/testing-records';
+import { glanceOf, passOf, record } from '$lib/jobs/testing-records';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '$lib/api/client';
 import type { JobsPage } from '$lib/jobs/family';
@@ -22,9 +22,7 @@ afterEach(() => {
 /** A page with one pass that still has work waiting and nothing outstanding. */
 const quiet = {
 	jobs: [{ id: 'j1', parent_id: null, type: 'import', state: 'running', run_after: null }],
-	working: 1,
 	importing: { files: 1, asset_id: null, name: null },
-	password_wanted: 2,
 	families: { identify: passOf('Identify', record({ left: { on_request: 3 } })) }
 } as unknown as JobsPage;
 
@@ -35,6 +33,7 @@ describe('an account that may not read the queue', () => {
 			mocks.get.mockResolvedValueOnce(quiet);
 			const imports = new Imports();
 			await imports.refresh(false);
+			imports.told(glanceOf({ password_wanted: 2, working: 1, importing: quiet.importing }));
 			expect(imports.passwordWanted).toBe(2);
 			expect(imports.arriving).toBe(1);
 			mocks.get.mockRejectedValue(new ApiError(status, 'refused'));
@@ -43,7 +42,7 @@ describe('an account that may not read the queue', () => {
 
 			expect(imports.problem).toBe("You aren't signed in as an admin.");
 			expect(imports.live).toBe(false);
-			expect(imports.page).toBeNull();
+			expect([imports.page, imports.queue]).toEqual([null, null]);
 			expect([imports.passwordWanted, imports.arriving, imports.working]).toEqual([0, 0, 0]);
 
 			await imports.refresh(false);

@@ -1,4 +1,4 @@
-import { passOf, record } from '$lib/jobs/testing-records';
+import { glanceOf, passOf, record } from '$lib/jobs/testing-records';
 import { flushSync } from 'svelte';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '$lib/api/client';
@@ -31,42 +31,22 @@ function job(
 }
 
 function push(...jobs: Row[]) {
-	imports.apply({ jobs, working: 0 });
+	imports.apply({ jobs });
+}
+
+/** One reading of the queue's few numbers: so many tasks bringing something new, so many scans. */
+function glance(arriving: number, scanning = 0) {
+	imports.glanceAtQueue(glanceOf({ arriving, scanning }));
 }
 
 beforeEach(() => {
 	// A module singleton, so each test starts it from nothing.
 	push();
 	push();
+	glance(0);
 	imports.settled = 0;
 	// The Downloads row's facts are their own read, which a push does not touch. Reset them here.
 	imports.glance(NOTHING_TO_GLANCE_AT);
-});
-
-describe('how busy Sift looks', () => {
-	it('counts the work that ends in something new to look at', () => {
-		push(
-			job('a', 'import', 'running'),
-			job('b', 'thumbnail', 'queued'),
-			job('c', 'download', 'queued')
-		);
-
-		expect(imports.busy).toBe(3);
-	});
-
-	it('does not count a scan, which is Sift reading a folder rather than a file arriving', () => {
-		/* A scan of a large library runs for minutes and produces nothing to draw until it finds
-		 * something. */
-		push(job('a', 'scan', 'running'), job('b', 'fts_reindex', 'queued'));
-
-		expect(imports.busy).toBe(0);
-	});
-
-	it('does not count work that has already finished or failed', () => {
-		push(job('a', 'import', 'done'), job('b', 'thumbnail', 'failed'));
-
-		expect(imports.busy).toBe(0);
-	});
 });
 
 describe('the files arriving, which is what "Importing N files" says', () => {
@@ -99,30 +79,58 @@ describe('the files arriving, which is what "Importing N files" says', () => {
 		expect(imports.tasks?.importing.files).toBe(3);
 	});
 
-	it('follows every beat of the feed, and ends with the import', async () => {
+	it('follows every beat of the feed, and ends with the import, asking nothing', async () => {
 		/* The page of tasks is read once in ten seconds: a line counted from it stood at 60 files
 		   for three seconds after the import was over, and missed one small file altogether. */
 		vi.useFakeTimers();
-		const left = [60, 31, 1, 0];
-		const asked: number[] = [];
-		const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
-			if (url !== '/jobs/importing') throw new Error('not this one');
-			asked.push(Date.now());
-			return importing(left.shift() ?? 0) as never;
-		});
+		const get = vi.spyOn(api, 'get').mockResolvedValue(undefined as never);
 		const mine = new Imports();
 		const seen: number[] = [];
-		for (let beat = 0; beat < 4; beat += 1) {
+		for (const files of [60, 31, 1, 0]) {
+			mine.told(glanceOf({ importing: importing(files) }));
 			mine.heardJobs();
-			await vi.advanceTimersByTimeAsync(1000);
 			seen.push(mine.arriving);
+			await vi.advanceTimersByTimeAsync(1000);
 		}
 		expect(seen).toEqual([60, 31, 1, 0]);
 		await vi.advanceTimersByTimeAsync(30_000);
-		expect(asked, 'nothing is asked while the feed is quiet').toHaveLength(4);
+		expect(get).not.toHaveBeenCalled();
 		mine.stop();
 		get.mockRestore();
 		vi.useRealTimers();
+	});
+
+	it('asks for the count at a bell that brought none, at most once a second', async () => {
+		vi.useFakeTimers();
+		const get = vi
+			.spyOn(api, 'get')
+			.mockResolvedValue(glanceOf({ importing: importing(7) }) as never);
+		const mine = new Imports();
+		for (let ring = 0; ring < 12; ring += 1) {
+			mine.heardJobs();
+			await vi.advanceTimersByTimeAsync(250);
+		}
+		expect(mine.arriving).toBe(7);
+		const asked = get.mock.calls.map(([path]) => path);
+		expect(new Set(asked)).toEqual(new Set(['/jobs/glance']));
+		expect(asked.length).toBeLessThanOrEqual(4);
+		mine.stop();
+		get.mockRestore();
+		vi.useRealTimers();
+	});
+
+	it('keeps what the feed said over an answer asked for before it', async () => {
+		let answer: (said: unknown) => void = () => undefined;
+		const get = vi
+			.spyOn(api, 'get')
+			.mockImplementation(() => new Promise((resolve) => (answer = resolve as never)));
+		const mine = new Imports();
+		const out = mine.look();
+		mine.told(glanceOf({ importing: importing(3), working: 3 }));
+		answer(glanceOf({ importing: importing(60), working: 60 }));
+		await out;
+		expect([mine.arriving, mine.working]).toEqual([3, 3]);
+		get.mockRestore();
 	});
 });
 
@@ -142,24 +150,18 @@ describe('downloads, counted apart for their own indicator', () => {
 		expect(imports.downloading, 'nor by a page with no download on it').toBe(1);
 	});
 
-	it('still counts a download as arriving work for the busy signal', () => {
-		push(job('a', 'download', 'running'), job('c', 'import', 'running'));
-		expect(imports.busy).toBe(2);
-	});
-});
-
-describe('background work, which is what turns the gear', () => {
-	it("reads the whole queue's figure, not the page in hand", () => {
-		/* A queue longer than a page: the newest fifty rows can all be waiting their moment or
-		 * done while Smart Search runs further down, and the gear still turns. */
-		imports.apply({ jobs: [job('a', 'face_scan', 'done')], working: 7 });
-
-		expect(imports.working).toBe(7);
-		expect(imports.busy, 'background work is still not "importing files"').toBe(0);
-
-		imports.apply({ jobs: [job('b', 'face_scan', 'running')], working: 0 });
-
-		expect(imports.working, 'nor counted again off the page').toBe(0);
+	it('is asked for again when a download task moves, and by no other work', async () => {
+		const get = vi.spyOn(api, 'get').mockResolvedValue(NOTHING_TO_GLANCE_AT as never);
+		const mine = new Imports();
+		const said = (working: number, download: Record<string, number>) =>
+			mine.told(glanceOf({ working, followed: { download } }));
+		said(9, { done: 2 });
+		said(8, { done: 2 });
+		expect(get).not.toHaveBeenCalled();
+		said(8, { done: 2, blocked: 1 });
+		expect(get.mock.calls.map(([path]) => path)).toEqual(['/downloads/glance']);
+		mine.stop();
+		get.mockRestore();
 	});
 });
 
@@ -216,18 +218,18 @@ describe('the Downloads status light', () => {
 
 describe('telling a screen to re-ask', () => {
 	it('says so when work finishes, because that is when there is something new to show', () => {
-		push(job('a', 'import', 'running'), job('b', 'thumbnail', 'queued'));
+		glance(2);
 		expect(imports.settled).toBe(0);
 
-		push(job('a', 'import', 'done'), job('b', 'thumbnail', 'done'));
+		glance(0);
 
 		expect(imports.settled).toBe(1);
 	});
 
 	it('stays quiet while work is only being taken on', () => {
 		/* A file being accepted is not a file that can be drawn. */
-		push(job('a', 'import', 'running'));
-		push(job('a', 'import', 'running'), job('b', 'import', 'queued'));
+		glance(1);
+		glance(2);
 
 		expect(imports.settled).toBe(0);
 	});
@@ -238,10 +240,10 @@ describe('telling a screen to re-ask', () => {
 		 * would stay off it until a reload. */
 		imports.settled = 0;
 
-		push(job('s', 'scan', 'running'));
+		glance(0, 1);
 		expect(imports.settled, 'a scan merely starting is not a reason to re-ask').toBe(0);
 
-		push(job('s', 'scan', 'done'));
+		glance(0, 0);
 		expect(imports.settled, 'a scan finishing did not re-ask the grid').toBe(1);
 	});
 });
@@ -420,12 +422,12 @@ describe('a busy queue', () => {
 
 			answers[0]({ jobs: [job('a', 'import', 'running')], importing: NOTHING } as never);
 			await vi.waitFor(() => expect(answers).toHaveLength(2));
-			expect(store.busy).toBe(1);
+			expect(store.page?.jobs).toHaveLength(1);
 			answers[1]({ jobs: [], importing: NOTHING } as never);
 			await Promise.all(asks);
 
 			expect(get).toHaveBeenCalledTimes(2);
-			expect(store.busy).toBe(0);
+			expect(store.page?.jobs).toHaveLength(0);
 		} finally {
 			vi.restoreAllMocks();
 		}
@@ -451,7 +453,7 @@ describe('a busy queue', () => {
 });
 
 describe("the feed's bells while an import rings them every second", () => {
-	it('read the queue and the Downloads row once in each ten seconds', async () => {
+	it('read the tasks once in each ten seconds while a screen draws them, and the Downloads row', async () => {
 		vi.useFakeTimers();
 		try {
 			const get = vi
@@ -459,12 +461,12 @@ describe("the feed's bells while an import rings them every second", () => {
 				.mockImplementation(async (path: string) =>
 					path === '/downloads/glance'
 						? NOTHING_TO_GLANCE_AT
-						: path === '/jobs/importing'
-							? NOTHING
-							: ({ jobs: [], importing: NOTHING } as never)
+						: ({ jobs: [], importing: NOTHING } as never)
 				);
 			const store = new Imports();
+			const drawing = store.drawsTasks();
 			for (let second = 0; second < 60; second += 1) {
+				store.told(glanceOf());
 				store.heardJobs();
 				store.heardDownloads();
 				await vi.advanceTimersByTimeAsync(1000);
@@ -474,6 +476,16 @@ describe("the feed's bells while an import rings them every second", () => {
 			expect(asked('/jobs'), 'the queue was read for every bell').toBeLessThanOrEqual(7);
 			expect(asked('/downloads/glance')).toBeGreaterThanOrEqual(6);
 			expect(asked('/downloads/glance'), 'the row was read for every bell').toBeLessThanOrEqual(7);
+
+			drawing.done();
+			drawing.done();
+			get.mockClear();
+			for (let second = 0; second < 60; second += 1) {
+				store.told(glanceOf());
+				store.heardJobs();
+				await vi.advanceTimersByTimeAsync(1000);
+			}
+			expect(get, 'the tasks were read with no screen drawing them').not.toHaveBeenCalled();
 		} finally {
 			vi.restoreAllMocks();
 			vi.useRealTimers();
@@ -485,6 +497,7 @@ describe("the feed's bells while an import rings them every second", () => {
 		try {
 			const get = vi.spyOn(api, 'get').mockResolvedValue({ jobs: [] } as never);
 			const store = new Imports();
+			store.drawsTasks();
 			store.heardJobs();
 			await vi.advanceTimersByTimeAsync(1000);
 			store.heardJobs();

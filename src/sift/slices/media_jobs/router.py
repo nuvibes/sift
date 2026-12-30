@@ -14,12 +14,11 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import Field
 
-from sift.kernel import attention, device_load, wiring
+from sift.kernel import attention, wiring
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.granted import folder_of_root
-from sift.kernel.access.job_lines import RowLines, lines_for
+from sift.kernel.access.job_lines import RowLines
 from sift.kernel.access.sentences_pieces import text_of
-from sift.kernel.attention import stepping_back, turbo_mode
 from sift.kernel.content import ContentStore
 from sift.kernel.content.dashboard_names import names_for_assets, names_for_roots
 from sift.kernel.content.library import LibraryStore
@@ -45,6 +44,7 @@ from sift.kernel.jobs.failure_words import (
     tools_words,
 )
 from sift.kernel.jobs.families import BACKGROUND, LONG_PASSES, Family, products_of
+from sift.kernel.jobs.glance import QueueGlance
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_enqueue import PRESS
 from sift.kernel.jobs.switchboard import NOTHING_HELD, QuietHold, one_reading
@@ -66,7 +66,6 @@ from sift.slices.media_jobs.activity_families import (
 )
 from sift.slices.media_jobs.activity_wire import Chore as Chore
 from sift.slices.media_jobs.activity_wire import FailureLine as FailureLine
-from sift.slices.media_jobs.activity_wire import Importing as Importing
 from sift.slices.media_jobs.activity_wire import JobsPage as JobsPage
 from sift.slices.media_jobs.activity_wire import JobView as JobView
 from sift.slices.media_jobs.activity_wire import KindOfWork as KindOfWork
@@ -81,9 +80,11 @@ from sift.slices.media_jobs.activity_wire import StepsOfJob as StepsOfJob
 from sift.slices.media_jobs.activity_wire import StepSummary as StepSummary
 from sift.slices.media_jobs.activity_wire import Stopped as Stopped
 from sift.slices.media_jobs.folds import fold_tops
+from sift.slices.media_jobs.glance import glance_at, importing_said, stepping_back_now
 from sift.slices.media_jobs.jobs import REBUILD_PREVIEWS, REBUILD_THUMBNAILS, preview_recipe
-from sift.slices.media_jobs.reading import _timed, files_importing, read_the_tasks
+from sift.slices.media_jobs.reading import _timed, read_the_tasks
 from sift.slices.media_jobs.router_controls import controls, held_views
+from sift.slices.media_jobs.shown import Shown
 
 log = get_logger(__name__)
 
@@ -99,26 +100,6 @@ def _access(request: Request) -> Repository | None:
     """Who may be shown what, or None in a test that builds routes without it. No file is then
     named at all: a name is only ever handed out once it is known the vault is not holding it."""
     return part_or_none(request, ACCESS)
-
-
-class _Shown:
-    """Which files the viewer may be shown by name: seen by them, and not held in their vault."""
-
-    def __init__(self, access: Repository | None, viewer: Viewer) -> None:
-        self._access = access
-        self._viewer = viewer
-
-    async def of(self, asset_ids: Sequence[str]) -> set[str]:
-        if self._access is None or not asset_ids:
-            return set()
-        standing = await self._access.standing_of(self._viewer, asset_ids)
-        return {asset_id for asset_id, concealed in standing.items() if not concealed}
-
-    async def lines(self, database: Database | None, jobs: Sequence[Job]) -> dict[str, RowLines]:
-        """What each of these rows names, for this viewer."""
-        return await lines_for(
-            database, self._access, self._viewer, {job.id: job.payload for job in jobs}
-        )
 
 
 def _library(request: Request) -> LibraryStore | None:
@@ -238,9 +219,7 @@ def _subject_assets(jobs: Sequence[Job]) -> dict[str, str]:
     }
 
 
-async def _subjects(
-    database: Database | None, jobs: Sequence[Job], shown: _Shown
-) -> dict[str, str]:
+async def _subjects(database: Database | None, jobs: Sequence[Job], shown: Shown) -> dict[str, str]:
     """The name of the thing each job is about, by job id, in two lookups for the page; a file gone
     since is left out."""
     if database is None:
@@ -267,19 +246,7 @@ async def _subjects(
     return named
 
 
-async def _importing(
-    database: Database | None, shown: _Shown, files: int, one: str | None
-) -> Importing:
-    """The files on their way in, the one there is by name where this user may be shown it."""
-    if one is None or database is None or one not in await shown.of([one]):
-        return Importing(files=files)
-    name = (await names_for_assets(database, [one])).get(one)
-    return Importing(files=files, asset_id=None if name is None else one, name=name)
-
-
-async def _task_named(
-    database: Database | None, job: Job | None, shown: _Shown
-) -> NamedTask | None:
+async def _task_named(database: Database | None, job: Job | None, shown: Shown) -> NamedTask | None:
     """The one task a press or a count was about, naming its file only where the viewer sees it."""
     if job is None:
         return None
@@ -298,7 +265,7 @@ async def _about_the_rows(
     queue: JobQueue,
     database: Database | None,
     jobs: Sequence[Job],
-    shown: _Shown,
+    shown: Shown,
     *,
     fold: bool,
 ) -> tuple[dict[str, str], dict[str, str], dict[str, StepSummary]]:
@@ -414,17 +381,6 @@ async def _runs_left(
     return RunsLeft(unfinished=unfinished, paused=min(held, unfinished))
 
 
-def _stepping_back_now() -> dict[str, Any]:
-    """Whether Sift is stepping back for other work right now, and for what."""
-    return {
-        "stepping_back": stepping_back(),
-        "turbo_mode": turbo_mode(),
-        "step_back_share": attention.ATTENTION.share,
-        "step_back_for": attention.ATTENTION.cause,
-        "step_back_over": device_load.READER.over if attention.ATTENTION.cause == "others" else [],
-    }
-
-
 async def _page(
     queue: JobQueue,
     work_ahead: WorkAhead,
@@ -439,7 +395,7 @@ async def _page(
     offset: int,
     fold: bool = False,
     older: bool = False,
-    shown: _Shown,
+    shown: Shown,
     library: LibraryStore | None = None,
     refused: Mapping[str, int] | None = None,
 ) -> JobsPage:
@@ -496,10 +452,8 @@ async def _page(
             for key, one in tasks.families.items()
         },
         housekeeping=tasks.chores,
-        importing=await _importing(database, shown, *tasks.importing),
-        **_stepping_back_now(),
-        working=await _timed("working", queue.working([_DOWNLOAD, *upkeep])),
-        password_wanted=sum(tasks.sealed.values()),
+        importing=await importing_said(database, shown, *tasks.importing),
+        **stepping_back_now(),
         paused=pool is not None and pool.holding.held_all,
     )
 
@@ -643,25 +597,24 @@ async def list_jobs(
             offset=offset,
             fold=fold,
             older=older,
-            shown=_Shown(access, viewer),
+            shown=Shown(access, viewer),
             library=library,
             refused={} if refused is None else await refused(viewer),
         )
 
 
-@router.get("/importing")
-async def read_importing(
+@router.get("/glance")
+async def queue_at_a_glance(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
     database: Annotated[Database | None, Depends(_database)],
     pool: Annotated[WorkerPool | None, Depends(_pool)],
     access: Annotated[Repository | None, Depends(_access)],
     viewer: Annotated[Viewer, Depends(require_admin)],
-) -> Importing:
-    """How many files are being imported: `importing` of the page of tasks without the page, so
-    the line over a wall can follow every change the live connection tells of."""
-    async with one_reading():
-        found = await files_importing(queue, pool)
-        return await _importing(database, _Shown(access, viewer), *found)
+) -> QueueGlance:
+    """What every page draws of the queue without the page of tasks: read once as a window opens,
+    and while it has no live connection, which carries the same with its word that the queue
+    moved."""
+    return await glance_at(queue, pool, database, access, viewer)
 
 
 @router.get("/{job_id}/steps")
@@ -682,7 +635,7 @@ async def list_steps(
     if top is None or top.parent_id is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no such task heads a family")
     page = await queue.steps(job_id, limit=limit, offset=offset)
-    shown = _Shown(access, viewer)
+    shown = Shown(access, viewer)
     subjects = await _subjects(database, page.jobs, shown)
     lines = await shown.lines(database, page.jobs)
     assets = {

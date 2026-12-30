@@ -13250,12 +13250,6 @@
             "title": "Older",
             "type": "array"
           },
-          "password_wanted": {
-            "default": 0,
-            "description": "How many tasks, over the whole queue, are parked until somebody gives the password: a saved key sealed since Sift started. What the unlock bar at the top of every screen follows, so a window told Not now asks again when work stops for the key.",
-            "title": "Password Wanted",
-            "type": "integer"
-          },
           "paused": {
             "default": false,
             "description": "Whether somebody paused the whole queue: no new task starts until Resume.",
@@ -13341,12 +13335,6 @@
             },
             "title": "Work",
             "type": "object"
-          },
-          "working": {
-            "default": 0,
-            "description": "How many tasks, over the whole queue, are waiting for now or running, downloads and the upkeep no list shows left out: what turns the rail's gear, whatever page of the list is in hand.",
-            "title": "Working",
-            "type": "integer"
           }
         },
         "required": [
@@ -13368,8 +13356,6 @@
           "step_back_share",
           "step_back_for",
           "step_back_over",
-          "working",
-          "password_wanted",
           "paused"
         ],
         "title": "JobsPage",
@@ -15403,6 +15389,16 @@
             },
             "title": "Opinions",
             "type": "array"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueueGlance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -15410,7 +15406,8 @@
           "marker",
           "opinions",
           "more_opinions",
-          "commands"
+          "commands",
+          "queue"
         ],
         "title": "LiveState",
         "type": "object"
@@ -22744,6 +22741,122 @@
           "explained"
         ],
         "title": "QuarantinedView",
+        "type": "object"
+      },
+      "QueueGlance": {
+        "description": "What the shell and the line over a wall say of the queue.",
+        "properties": {
+          "arriving": {
+            "default": 0,
+            "description": "How many tasks that end in something new on a wall (an import, a download, reading a file, creating its pictures) are waiting for now or running.",
+            "title": "Arriving",
+            "type": "integer"
+          },
+          "followed": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "default": {},
+            "description": "How many tasks of a kind the shell follows apart (a download, the benchmark) are in each state: only when a kind's moves is anything asked about it.",
+            "title": "Followed",
+            "type": "object"
+          },
+          "importing": {
+            "$ref": "#/components/schemas/Importing",
+            "description": "What the line over a wall says."
+          },
+          "password_wanted": {
+            "default": 0,
+            "description": "How many tasks, over the whole queue, are parked until somebody gives the password: a saved key sealed since Sift started. What the unlock bar at the top of every screen follows, so a window told Not now asks again when work stops for the key.",
+            "title": "Password Wanted",
+            "type": "integer"
+          },
+          "running": {
+            "default": 0,
+            "description": "How many of the tasks Activity lists are running: the leaf and the bolt are drawn beside running work only.",
+            "title": "Running",
+            "type": "integer"
+          },
+          "scanning": {
+            "default": 0,
+            "description": "How many scans are waiting for now or running.",
+            "title": "Scanning",
+            "type": "integer"
+          },
+          "step_back_for": {
+            "anyOf": [
+              {
+                "enum": [
+                  "input",
+                  "using",
+                  "playing",
+                  "others"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As on the jobs page.",
+            "title": "Step Back For"
+          },
+          "step_back_over": {
+            "description": "As on the jobs page.",
+            "items": {
+              "enum": [
+                "processor",
+                "graphics",
+                "memory"
+              ],
+              "type": "string"
+            },
+            "title": "Step Back Over",
+            "type": "array"
+          },
+          "step_back_share": {
+            "default": 25,
+            "description": "As on the jobs page.",
+            "title": "Step Back Share",
+            "type": "integer"
+          },
+          "stepping_back": {
+            "default": false,
+            "description": "As on the jobs page.",
+            "title": "Stepping Back",
+            "type": "boolean"
+          },
+          "turbo_mode": {
+            "default": false,
+            "description": "As on the jobs page.",
+            "title": "Turbo Mode",
+            "type": "boolean"
+          },
+          "working": {
+            "default": 0,
+            "description": "How many tasks, over the whole queue, are waiting for now or running, downloads and the upkeep no list shows left out: what turns the rail's gear.",
+            "title": "Working",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "importing",
+          "arriving",
+          "scanning",
+          "followed",
+          "running",
+          "working",
+          "password_wanted",
+          "stepping_back",
+          "turbo_mode",
+          "step_back_share",
+          "step_back_for",
+          "step_back_over"
+        ],
+        "title": "QueueGlance",
         "type": "object"
       },
       "QueueSummary": {
@@ -50481,23 +50594,23 @@
         ]
       }
     },
-    "/api/jobs/importing": {
+    "/api/jobs/glance": {
       "get": {
-        "description": "How many files are being imported: `importing` of the page of tasks without the page, so\nthe line over a wall can follow every change the live connection tells of.",
-        "operationId": "read_importing_api_jobs_importing_get",
+        "description": "What every page draws of the queue without the page of tasks: read once as a window opens,\nand while it has no live connection, which carries the same with its word that the queue\nmoved.",
+        "operationId": "queue_at_a_glance_api_jobs_glance_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Importing"
+                  "$ref": "#/components/schemas/QueueGlance"
                 }
               }
             },
             "description": "Successful Response"
           }
         },
-        "summary": "Read Importing",
+        "summary": "Queue At A Glance",
         "tags": [
           "jobs"
         ]

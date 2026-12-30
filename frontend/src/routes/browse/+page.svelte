@@ -211,7 +211,9 @@
 	whenChanged(libraryChanges, new WalkingPace(readFolders));
 	const asksOfScan = $derived(phoneWidth.yes && session.isAdmin && unread && nothingFound);
 	$effect(() => {
-		if (asksOfScan) void taskList.ensure();
+		if (!asksOfScan) return;
+		void taskList.ensure();
+		return imports.drawsTasks().done;
 	});
 	const scan = $derived(
 		asksOfScan ? scanSays(recordOf(taskList.row(SCAN_TASK), imports.tasks)) : null

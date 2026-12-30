@@ -17,8 +17,9 @@ from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.wire import Wire
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.media_jobs.activity_wire import NamedTask, Stopped
-from sift.slices.media_jobs.router import _access, _database, _Shown, _task_named
+from sift.slices.media_jobs.router import _access, _database, _task_named
 from sift.slices.media_jobs.router_controls import WhichWork, types_of
+from sift.slices.media_jobs.shown import Shown
 
 piles = APIRouter()
 
@@ -31,7 +32,7 @@ def _names_it(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> _NamesIt:
     """How a press on a whole pile names the one task it took, for this viewer."""
-    return lambda job: _task_named(database, job, _Shown(access, viewer))
+    return lambda job: _task_named(database, job, Shown(access, viewer))
 
 
 class Retried(Wire):

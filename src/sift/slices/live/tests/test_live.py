@@ -27,6 +27,8 @@ from sift.kernel.changes import (
     About,
     AssetOpinion,
     ChangeBus,
+    RemoteAction,
+    RemoteCommand,
     announce,
     announce_arrival,
     telling,
@@ -35,9 +37,10 @@ from sift.kernel.changes import (
 from sift.kernel.config import get_settings
 from sift.kernel.db import Database
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
+from sift.kernel.jobs.glance import Importing, QueueGlance
 from sift.kernel.jobs.worker_pool import WorkerPool
 from sift.main import create_app
-from sift.slices.live import MAX_CONNECTIONS_PER_USER
+from sift.slices.live import MAX_CONNECTIONS_PER_USER, tuning
 from sift.slices.live.router import LiveState, _rest, _send, stream_changes
 from sift.slices.live.tuning import BEAT_SECONDS, FULL_AGAIN_SECONDS
 from sift.testing.auth import establish_session
@@ -461,7 +464,93 @@ def test_an_admin_on_a_live_connection_is_told_it(client: TestClient) -> None:
         time.sleep(QUIET_SECONDS)
         bus_of(client).publish(EVERY_ADMIN, About.JOBS)
 
-        assert socket.receive_json()["about"] == ["jobs"]
+        heard = socket.receive_json()
+
+    assert heard["about"] == ["jobs"]
+    assert heard["queue"] == client.get("/api/jobs/glance").json(), "the page has to ask for it"
+
+
+def test_an_old_count_told_with_the_last_word_is_put_right(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A costly count is answered from the one before: an import that ended with that answer left
+    its line up until something else moved. It is looked at again, told once where it moved, and
+    not looked at once nothing is under way."""
+    left = [40, 40, 0]
+    asked: list[int] = []
+
+    async def counted(_viewer: Viewer) -> QueueGlance:
+        asked.append(left[min(len(asked), 2)])
+        return QueueGlance(importing=Importing(files=asked[-1]))
+
+    client.app.state.queue_glance = counted  # type: ignore[attr-defined]
+    sign_in(client, "admin")
+    marker = client.get(STATE).json()["marker"]
+    with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
+        time.sleep(QUIET_SECONDS)
+        bus_of(client).publish(EVERY_ADMIN, About.JOBS)
+        # Long enough for the word, the look that finds nothing new and the one that does.
+        time.sleep(2 * QUIET_SECONDS)
+        heard = [socket.receive_json() for _ in range(messages_waiting(socket))]
+
+    assert [one["queue"]["importing"]["files"] for one in heard] == [40, 0]
+    assert heard[1]["about"] == ["jobs"]
+    assert asked == [40, 40, 0]
+
+
+def test_a_guest_is_brought_nothing_of_the_queue(client: TestClient) -> None:
+    """Back after a while, a guest is told to re-read everything, the queue's subject with it."""
+    sign_in(client, "guest")
+
+    with client.websocket_connect(f"{STREAM}?since=never-this") as socket:
+        heard = socket.receive_json()
+
+    assert "jobs" in heard["about"]
+    assert heard["queue"] is None
+
+
+@pytest.mark.parametrize("fails", ["raises", "never answers"])
+def test_a_queue_that_cannot_be_read_holds_no_message_back(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, fails: str
+) -> None:
+    monkeypatch.setattr(tuning, "GLANCE_DEADLINE_SECONDS", 0.05)
+
+    async def unread(_viewer: Viewer) -> None:
+        if fails == "raises":
+            raise RuntimeError("database is locked")
+        await asyncio.sleep(60)
+
+    client.app.state.queue_glance = unread  # type: ignore[attr-defined]
+    sign_in(client, "admin")
+    marker = client.get(STATE).json()["marker"]
+    with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
+        time.sleep(QUIET_SECONDS)
+        bus_of(client).publish(EVERY_ADMIN, About.JOBS)
+        heard = socket.receive_json()
+
+    assert (heard["about"], heard["queue"]) == (["jobs"], None)
+
+
+def test_a_command_from_a_phone_does_not_wait_for_the_count(client: TestClient) -> None:
+    asked: list[str] = []
+
+    async def counted(viewer: Viewer) -> None:
+        asked.append(viewer.id)
+
+    client.app.state.queue_glance = counted  # type: ignore[attr-defined]
+    admin = sign_in(client, "admin")
+    marker = client.get(STATE).json()["marker"]
+    press = RemoteCommand(id="c1", screen="s1", action=RemoteAction.MUTE, value=1)
+    with client.websocket_connect(f"{STREAM}?since={marker}") as socket:
+        time.sleep(QUIET_SECONDS)
+        asked.clear()
+        (open_now,) = bus_of(client)._by_user[admin]
+        open_now.note(About.JOBS, admins_only=True)
+        open_now.note_command(press, expires_at=time.monotonic() + 60)
+        heard = socket.receive_json()
+
+    assert heard["about"] == ["jobs", "remote"]
+    assert asked == []
 
 
 # --- the bounds ---------------------------------------------------------------------------------

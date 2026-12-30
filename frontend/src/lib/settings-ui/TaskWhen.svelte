@@ -169,6 +169,7 @@
 
 	/* How it stands: its rows on Activity, off the page those are drawn from, each in the words
 	   they are drawn in; or, for upkeep with no row there, its own. */
+	$effect(() => imports.drawsTasks().done);
 	const lines = $derived<RowOfTask[]>(row ? standingOf(row, imports.tasks) : []);
 	const working = $derived(lines.some((one) => one.record.state === 'working'));
 	const eco = $derived(inEcoMode(imports.tasks));

@@ -31,10 +31,10 @@ vi.mock('$lib/api/client', () => ({
 
 vi.mock('$lib/library/imports.svelte', () => ({
 	imports: {
-		page: null,
-		refresh: vi.fn(async function (this: { page: unknown }) {
+		queue: null,
+		look: vi.fn(async function (this: { queue: unknown }) {
 			sent.refreshed += 1;
-			if (sent.stale !== null) this.page = sent.stale;
+			if (sent.stale !== null) this.queue = sent.stale;
 			if (sent.reading) await sent.reading;
 		})
 	}
@@ -60,11 +60,11 @@ import {
 } from './turbo-mode';
 import { imports } from '$lib/library/imports.svelte';
 
-const held = imports as { page: unknown };
+const held = imports as { queue: unknown };
 
 afterEach(() => {
 	where.yes = false;
-	held.page = null;
+	held.queue = null;
 	sent.posts = [];
 	sent.refuse = false;
 	sent.refreshed = 0;
@@ -75,7 +75,7 @@ afterEach(() => {
 });
 
 const page = (running: number, stepping_back: boolean, turbo_mode: boolean) => ({
-	counts: { running },
+	running,
 	stepping_back,
 	turbo_mode
 });
@@ -105,7 +105,7 @@ describe('which of the two is drawn', () => {
 	});
 
 	it('is nothing from a server older than the press, which never says turbo_mode', () => {
-		expect(turboModeState({ counts: { running: 3 }, stepping_back: false }, true)).toBeNull();
+		expect(turboModeState({ running: 3, stepping_back: false }, true)).toBeNull();
 	});
 });
 
@@ -148,22 +148,22 @@ describe('what the tooltip says', () => {
 	});
 
 	it('reads why from the queue page the shell keeps: somebody here, or other programs', () => {
-		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'input' };
+		held.queue = { running: 2, stepping_back: true, step_back_for: 'input' };
 		expect(turboModeTip('less')).toBe(
 			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		expect(leafDimmed('less')).toBe(false);
-		held.page = { step_back_share: 50, step_back_for: 'others', step_back_over: ['graphics'] };
+		held.queue = { step_back_share: 50, step_back_for: 'others', step_back_over: ['graphics'] };
 		expect(turboModeTip('less')).toBe(
 			"Sift's tasks are using half of this device while other programs are using the GPU. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		expect(leafDimmed('less')).toBe(true);
 		expect(leafDimmed('full')).toBe(false);
-		held.page = { step_back_for: 'others' };
+		held.queue = { step_back_for: 'others' };
 		expect(turboModeTip('less')).toBe(
 			"Sift's tasks are using a quarter of this device while other programs are busy. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
-		held.page = null;
+		held.queue = null;
 		expect(leafDimmed('less')).toBe(false);
 		expect(turboModeTip('less')).toBe(
 			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
@@ -174,7 +174,7 @@ describe('what the tooltip says', () => {
 describe('a video playing', () => {
 	it('is its own cause, said in one wording on the leaf, the bolt, the phone and Activity', () => {
 		expect(ecoWhy('playing', ['graphics'])).toBe('a video is playing');
-		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'playing' };
+		held.queue = { running: 2, stepping_back: true, step_back_for: 'playing' };
 		expect(turboModeTip('less')).toBe(
 			"Sift's tasks are using a quarter of this device while a video is playing. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
@@ -188,7 +188,7 @@ describe('a video playing', () => {
 describe("in the app's client mode", () => {
 	it('says the state is the device running Sift, never this one', () => {
 		where.yes = true;
-		held.page = { counts: { running: 2 }, stepping_back: true, step_back_for: 'input' };
+		held.queue = { running: 2, stepping_back: true, step_back_for: 'input' };
 		expect(turboModeTip('less')).toBe(
 			"Sift's tasks are using a quarter of the device running Sift while someone's working there. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
@@ -213,12 +213,12 @@ describe('the press', () => {
 	});
 
 	it("draws the press's own answer immediately, without waiting for the queue's next read", async () => {
-		held.page = { ...page(4, true, false), step_back_for: 'input' };
+		held.queue = { ...page(4, true, false), step_back_for: 'input' };
 		await pressTurboMode(true);
-		expect(held.page).toEqual({ ...page(4, false, true), step_back_for: 'input' });
-		expect(turboModeState(held.page as Parameters<typeof turboModeState>[0], true)).toBe('full');
+		expect(held.queue).toEqual({ ...page(4, false, true), step_back_for: 'input' });
+		expect(turboModeState(held.queue as Parameters<typeof turboModeState>[0], true)).toBe('full');
 		await pressTurboMode(false);
-		expect(turboModeState(held.page as Parameters<typeof turboModeState>[0], true)).toBe('less');
+		expect(turboModeState(held.queue as Parameters<typeof turboModeState>[0], true)).toBe('less');
 	});
 
 	it('says so when the server refuses, and leaves the state where the server has it', async () => {
@@ -229,7 +229,7 @@ describe('the press', () => {
 	});
 
 	it('draws the bolt on the press, before the server answers', async () => {
-		held.page = { ...page(4, true, false), step_back_for: 'input' };
+		held.queue = { ...page(4, true, false), step_back_for: 'input' };
 		let open = () => {};
 		sent.gate = new Promise((resolve) => (open = resolve));
 		const pressing = pressTurboMode(true);
@@ -240,7 +240,7 @@ describe('the press', () => {
 	});
 
 	it('puts the leaf back when the server refuses the press', async () => {
-		held.page = { ...page(4, true, false), step_back_for: 'input' };
+		held.queue = { ...page(4, true, false), step_back_for: 'input' };
 		let open = () => {};
 		sent.gate = new Promise((resolve) => (open = resolve));
 		sent.refuse = true;
@@ -252,7 +252,7 @@ describe('the press', () => {
 	});
 
 	it('keeps the bolt over a queue read that left before the press', async () => {
-		held.page = { ...page(4, true, false), step_back_for: 'input' };
+		held.queue = { ...page(4, true, false), step_back_for: 'input' };
 		let open = () => {};
 		sent.gate = new Promise((resolve) => (open = resolve));
 		sent.stale = { ...page(4, true, false), step_back_for: 'input' };
@@ -262,7 +262,7 @@ describe('the press', () => {
 		open();
 		await pressing;
 		// The stale read has landed inside the refresh; the press stands until the refresh ends.
-		expect(held.page).toEqual(sent.stale);
+		expect(held.queue).toEqual(sent.stale);
 		expect(currentTurboMode(true)).toBe('full');
 		read();
 	});
