@@ -411,6 +411,50 @@ describe('where a clip starts', () => {
 	});
 });
 
+describe('a right-click on the picture', () => {
+	const pressed = () => {
+		const press = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40 });
+		host.querySelector('.stage img, .stage')!.dispatchEvent(press);
+		return press;
+	};
+	const labels = () => rows().map(words);
+
+	it("opens the file's own menu, in place of the browser's", async () => {
+		await open();
+		expect(pressed().defaultPrevented).toBe(true);
+		await eventually(() => expect(labels()).toContain('Remove'));
+		expect(labels()).toEqual(expect.arrayContaining(['Copy link', 'Modify']));
+
+		row('Modify')!.click();
+		await eventually(() =>
+			expect(words(document.querySelector('[role="alertdialog"]'))).toContain('Modify this picture')
+		);
+	});
+
+	it('is drawn on a stage that fills the screen, with only what finishes there', async () => {
+		await open();
+		const stage = host.querySelector('.stage')!;
+		Object.defineProperty(document, 'fullscreenElement', { value: stage, configurable: true });
+		try {
+			pressed();
+			await eventually(() => expect(labels()).toContain('Copy link'));
+			expect(stage.contains(rows()[0])).toBe(true);
+			expect(labels()).not.toContain('Remove');
+			expect(labels()).not.toContain('Modify');
+		} finally {
+			Reflect.deleteProperty(document, 'fullscreenElement');
+		}
+	});
+
+	it('offers nothing about a hidden file', async () => {
+		served.file.concealed = true;
+		await open();
+		pressed();
+		flushSync();
+		expect(document.querySelector('[role="menu"]')).toBeNull();
+	});
+});
+
 describe('a clip that skips badly', () => {
 	it('says so over the picture, with the way to the setting', async () => {
 		Object.assign(served.file, {

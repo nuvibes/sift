@@ -36,6 +36,7 @@
 	import { newSitting } from '$lib/player/sitting.svelte';
 	import { bellsRung, neighboursOf, panelPlace, takeRecord } from '$lib/player/asset-view';
 	import MediaStage from '$lib/components/player/MediaStage.svelte';
+	import StageMenu from '$lib/components/player/StageMenu.svelte';
 	import { swipeBetween, type SwipeWay } from '$lib/components/player/swipe';
 	import { Pages } from '$lib/components/player/pages.svelte';
 	import PagesBeside from '$lib/components/player/PagesBeside.svelte';
@@ -423,6 +424,13 @@
 
 	/* The host wants a selection, and this screen shows one file: an empty one costs nothing. */
 	const selection = new Selection();
+	const surroundings = {
+		selection,
+		refresh: () => void load(),
+		forget: (gone: string) => {
+			if (gone === asset?.id) ongone?.(gone);
+		}
+	};
 
 	/* Follows the id rather than being rebuilt, which would drop out of fullscreen. */
 	$effect(() => {
@@ -555,88 +563,85 @@
 		}}
 		{@attach swipeBetween(() => pages.targets(shownStill?.isMagnified() ?? false))}
 	>
-		<MediaStage
-			notice={!asset.concealed && noticeWords(plan, asset.playback_repair)
-				? stageNotice
-				: undefined}
-			asset={asset.concealed ? undefined : { id: asset.id, filename: label ?? asset.id }}
+		<StageMenu
+			{file}
+			label={label ?? 'This file'}
+			organizing={organizing ?? undefined}
+			around={surroundings}
 		>
-			{#snippet media()}
-				<!-- Asked again: a snippet body is its own scope, so the branch above does not narrow it. -->
-				{#if !asset}
-					<span></span>
-				{:else if asset.concealed}
-					<HiddenFileStage {onnext} {onprevious} />
-				{:else if asset.media_type === 'video'}
-					<!-- The way onwards is handed in: an asset opened by id knows nothing of the grid. `draggable`
+			<MediaStage
+				notice={!asset.concealed && noticeWords(plan, asset.playback_repair)
+					? stageNotice
+					: undefined}
+				asset={asset.concealed ? undefined : { id: asset.id, filename: label ?? asset.id }}
+			>
+				{#snippet media()}
+					<!-- Asked again: a snippet body is its own scope, so the branch above does not narrow it. -->
+					{#if !asset}
+						<span></span>
+					{:else if asset.concealed}
+						<HiddenFileStage {onnext} {onprevious} />
+					{:else if asset.media_type === 'video'}
+						<!-- The way onwards is handed in: an asset opened by id knows nothing of the grid. `draggable`
 					     only where the stage listens for it. -->
-					<Player
-						bind:this={shownClip}
-						id={shownId}
-						onprevious={stepButtons ? onprevious : undefined}
-						onnext={stepButtons ? onnext : undefined}
-						draggable={bridge.canNativeDrag()}
-						poster={thumbUrl(asset)}
-						sprite={asset.sprite}
-						art={asset.art}
-						favorite={asset.favorite}
-						rating={asset.rating}
-						file={{
-							width: asset.width,
-							height: asset.height,
-							container: asset.container,
-							size_bytes: asset.size_bytes,
-							vcodec: asset.vcodec,
-							acodec: asset.acodec,
-							fps: asset.fps,
-							bit_depth: asset.bit_depth
-						}}
-						{onopen}
-						{onplayedthrough}
-						onstarted={() => (pictured(), onstarted?.())}
-						onnoframe={(without) => without && pictured()}
-						{seekTo}
-						{place}
-						onplan={(next) => (plan = next)}
-					/>
-				{:else}
-					<!-- A photograph or a GIF: no browser demuxes GIF through the media stack, so a `<video>`
+						<Player
+							bind:this={shownClip}
+							id={shownId}
+							onprevious={stepButtons ? onprevious : undefined}
+							onnext={stepButtons ? onnext : undefined}
+							draggable={bridge.canNativeDrag()}
+							poster={thumbUrl(asset)}
+							sprite={asset.sprite}
+							art={asset.art}
+							favorite={asset.favorite}
+							rating={asset.rating}
+							file={{
+								width: asset.width,
+								height: asset.height,
+								container: asset.container,
+								size_bytes: asset.size_bytes,
+								vcodec: asset.vcodec,
+								acodec: asset.acodec,
+								fps: asset.fps,
+								bit_depth: asset.bit_depth
+							}}
+							{onopen}
+							{onplayedthrough}
+							onstarted={() => (pictured(), onstarted?.())}
+							onnoframe={(without) => without && pictured()}
+							{seekTo}
+							{place}
+							onplan={(next) => (plan = next)}
+						/>
+					{:else}
+						<!-- A photograph or a GIF: no browser demuxes GIF through the media stack, so a `<video>`
 					     cannot play one. `file` is the detail itself, so the codecs reach the panel. -->
-					<StillView
-						bind:this={shownStill}
-						id={shownId}
-						mediaType={asset.media_type}
-						onprevious={stepButtons ? onprevious : undefined}
-						onnext={stepButtons ? onnext : undefined}
-						durationMs={asset.duration_ms}
-						file={asset}
-						mayNotDraw={asset.browser_may_not_draw}
-						onpicturesize={pictured}
-						{onopen}
-						{onplayedthrough}
-						{reachedByRun}
-					/>
-				{/if}
-				{#if phoneWidth.yes}
-					<PagesBeside {pages} up={band.settled === id} />
-				{/if}
-			{/snippet}
-		</MediaStage>
+						<StillView
+							bind:this={shownStill}
+							id={shownId}
+							mediaType={asset.media_type}
+							onprevious={stepButtons ? onprevious : undefined}
+							onnext={stepButtons ? onnext : undefined}
+							durationMs={asset.duration_ms}
+							file={asset}
+							mayNotDraw={asset.browser_may_not_draw}
+							onpicturesize={pictured}
+							{onopen}
+							{onplayedthrough}
+							{reachedByRun}
+						/>
+					{/if}
+					{#if phoneWidth.yes}
+						<PagesBeside {pages} up={band.settled === id} />
+					{/if}
+				{/snippet}
+			</MediaStage>
+		</StageMenu>
 	</div>
 
 	{#if !asset.concealed}
 		<!-- The verbs from the one host every surface uses, around everything under the stage. -->
-		<FileVerbs
-			items={[file]}
-			organizing={organizing ?? undefined}
-			around={{
-				selection,
-				refresh: () => void load(),
-				forget: (gone) => {
-					if (gone === file.id) ongone?.(gone);
-				}
-			}}
-		>
+		<FileVerbs items={[file]} organizing={organizing ?? undefined} around={surroundings}>
 			{#snippet children(verbs)}
 				{@const on = [file.id]}
 				{@const save = verbs.named('save', on, file.id)}
