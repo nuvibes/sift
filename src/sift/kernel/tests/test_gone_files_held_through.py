@@ -10,7 +10,7 @@ from typing import NamedTuple
 import pytest
 
 import sift.main  # noqa: F401 (every component registers its tables on import)
-from sift.kernel.access import Role, Viewer
+from sift.kernel.access import Role, Viewer, gone_from_hidden
 from sift.kernel.access.history_feed import presses_recent
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
@@ -301,3 +301,16 @@ async def test_history_names_the_file_again_once_nothing_that_held_it_is_in_hidd
     assert not await said()
     await library.show("tag")
     assert await said()
+
+
+async def test_version_three_writes_the_library_folders_trigger_again(library: Library) -> None:
+    """What was kept of a file as an earlier library folder went goes with the next, if it is shown."""
+    await library.db.execute("DROP TRIGGER gone_root_departs")
+    async with library.db.write() as connection:
+        await gone_from_hidden.initialize(connection, 2)
+    await library.db.execute(
+        "INSERT INTO gone_from_hidden (user_id, kind, thing_id, held) VALUES (?, 'asset', ?, 0)",
+        (library.admin.id, FILE),
+    )
+    await library.db.execute("DELETE FROM library_roots")
+    assert await library.held() is None

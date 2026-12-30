@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The files with no row of an admin's, found without walking the library: the same ones as a walk of
-every file in every state the rows go through, and as cheap at four times the library."""
+"""The files an admin's Hidden holds and those with no row of theirs, found without walking the library:
+the same ones as a walk of every file in every state the rows go through, and as cheap at four times
+the library."""
 
 from __future__ import annotations
 
@@ -21,14 +22,22 @@ from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
 
-# With Hidden open, and nothing gone from it, what a page holds back is the files without a row:
-# found from what is kept, or asked of each file.
-_FOUND = splice("WITH {{HIDDEN_ASSETS}} SELECT id FROM hidden_assets", HIDDEN_ASSETS=_HIDDEN_ASSETS)
-_ASKED = splice("SELECT one.id AS id FROM assets one WHERE {{HELD}}", HELD=_file_held("one.id"))
-_WALKED = (
-    "SELECT a.id AS id FROM assets a WHERE NOT EXISTS"
-    " (SELECT 1 FROM viewer_assets r WHERE r.user_id = ? AND r.asset_id = a.id)"
+# What a page holds back of the files on record: found from what is kept, or asked of each file.
+_FOUND = splice(
+    "WITH {{HIDDEN_ASSETS}} SELECT a.id AS id FROM hidden_assets h JOIN assets a ON a.id = h.id",
+    HIDDEN_ASSETS=_HIDDEN_ASSETS,
 )
+_ASKED = splice("SELECT one.id AS id FROM assets one WHERE {{HELD}}", HELD=_file_held("one.id"))
+# A file with no row is held, but for one with no place left that was not hidden.
+_WALKED = """
+SELECT a.id AS id, r.asset_id IS NULL AS missing
+  FROM assets a LEFT JOIN viewer_assets r ON r.user_id = :viewer AND r.asset_id = a.id
+ WHERE r.concealed = 1
+    OR (r.asset_id IS NULL
+        AND (NOT EXISTS (SELECT 1 FROM placeless_assets p WHERE p.asset_id = a.id)
+             OR EXISTS (SELECT 1 FROM asset_user_state s
+                         WHERE s.asset_id = a.id AND s.user_id = :viewer AND s.hidden = 1)))
+"""
 _FILED = (
     "INSERT INTO visibility_filing (user_id, object_type, object_id, after)"
     " VALUES (?, 'root', ?, '')"
@@ -52,16 +61,17 @@ async def library(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncItera
 
 
 async def _same(database: Database, viewer: str) -> bool:
-    """Whether any file is without a row, the page's answer held to a walk of every file: asked of
-    each while a filing of theirs is under way, and found from what is kept at any other time."""
-    walked = {str(row["id"]) for row in await database.fetch_all(_WALKED, (viewer,))}
-    values = {"viewer": viewer, "reveal": 1, "admin": 1}
+    """Whether any file held is without a row, the page's answer held to a walk of every file: asked
+    of each while a filing of theirs is under way, and found from what is kept at any other time."""
+    values = {"viewer": viewer, "reveal": 0, "admin": 1}
+    rows = await database.fetch_all(_WALKED, {"viewer": viewer})
+    walked = {str(row["id"]) for row in rows}
     assert {str(row["id"]) for row in await database.fetch_all(_ASKED, values)} == walked
     filing = await files_to_walk(database, values) is None
     assert filing is await _filing(database, viewer)
     if not filing:
         assert {str(row["id"]) for row in await database.fetch_all(_FOUND, values)} == walked
-    return bool(walked)
+    return any(row["missing"] for row in rows)
 
 
 async def _filing(database: Database, user: str) -> bool:
@@ -94,6 +104,8 @@ async def test_the_kept_answer_is_the_counted_one_in_every_state(library: Librar
     await _file(database, lib, placed=True)
     assert not await _same(database, lib.admin)
     placeless = await _file(database, lib, placed=False)
+    assert not await _same(database, lib.admin)
+    await hide(database, "asset", placeless, lib.admin)
     assert await _same(database, lib.admin)
     await database.execute(
         "INSERT INTO asset_locations (id, asset_id, root_id, rel_path, filename, status,"

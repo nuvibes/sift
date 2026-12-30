@@ -22,9 +22,10 @@ from sift.kernel.access.kept_counts import said_in_hidden
 from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 
-# A file with no row of an admin's has no place, and those are kept; while a filing of theirs may
-# have one still to reach, Hidden is not walked at all (`files_to_walk`).
-_HIDDEN_ASSETS = """
+# A file with no row of an admin's has no place, and those are kept: held as one that went would be.
+# While a filing of theirs may have one still to reach, Hidden is not walked at all (`files_to_walk`).
+_HIDDEN_ASSETS = splice(
+    """
 hidden_assets AS MATERIALIZED (
   SELECT v.asset_id AS id FROM viewer_assets v
    WHERE :reveal = 0 AND v.user_id = :viewer AND v.concealed = 1
@@ -32,11 +33,14 @@ hidden_assets AS MATERIALIZED (
   SELECT p.asset_id FROM placeless_assets p
    WHERE NOT EXISTS (SELECT 1 FROM viewer_assets r
                       WHERE r.user_id = :viewer AND r.asset_id = p.asset_id)
+     AND NOT {{GONE_SAID}}
   UNION
   SELECT went.thing_id FROM gone_from_hidden went
    WHERE :reveal = 0 AND went.user_id = :viewer AND went.kind = 'asset' AND went.held = 1
      AND NOT EXISTS (SELECT 1 FROM assets there WHERE there.id = went.thing_id)
-)"""
+)""",
+    GONE_SAID=gone_file_said("p.asset_id"),
+)
 
 # The things but files an admin's Hidden holds, and whether a folder is in it.
 _HIDDEN_THINGS = splice(

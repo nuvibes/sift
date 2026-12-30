@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from sift.kernel.access.held_places import ANY_HELD, FOLDER_HELD
+from sift.kernel.access.held_places import ANY_HELD, FOLDER_HELD, STILL_HELD
 from sift.kernel.access.kept_counts import FILES, CountsOf, kept_counts
 from sift.kernel.access.visibility_verdict import _FILE_SITES
 from sift.kernel.audience import EVERY_VIEW
@@ -137,10 +137,7 @@ SELECT u.id, '{{KIND}}', {{THING}}, {{HELD}} FROM users u
    AND {{NOT_KEPT}}"""
 
 
-# Whether a gone thing is held still: through one of its holders, or for good with none beside it.
-_STILL_HELD = """COALESCE((SELECT MAX(t.holds) FROM gone_held_through t
-                     WHERE t.user_id = gone_from_hidden.user_id AND t.kind = gone_from_hidden.kind
-                       AND t.thing_id = gone_from_hidden.thing_id), 1)"""
+_STILL_HELD = splice(STILL_HELD, GONE="gone_from_hidden")
 
 # What was kept before its files were taken off it, now that it goes itself.
 _GOES = """
@@ -256,8 +253,9 @@ _OR_HIDDEN_ITSELF = """
         OR EXISTS (SELECT 1 FROM asset_user_state s
                     WHERE s.asset_id = thing_id AND s.user_id = gone_from_hidden.user_id
                       AND s.hidden = 1)"""
+# With what was kept as an earlier library folder of the file went, which was added again since.
 _OF_ROOT_KNOWN_NOW = splice(
-    _KNOWN_NOW,
+    _KNOWN_NOW.replace("known = 0", "(known = 0 OR held = 0)"),
     OR_ITSELF="",
     WHICH="EXISTS (SELECT 1 FROM asset_locations l"
     " WHERE l.asset_id = thing_id AND l.root_id = OLD.id)",
@@ -725,7 +723,7 @@ def say_in_a_copy(database: Path, said_at: int, user_id: str) -> None:
 # --- the table and its triggers ------------------------------------------------------------------
 
 COMPONENT: Final = "gone_from_hidden"
-VERSION: Final = 2
+VERSION: Final = 3
 
 # Each trigger that is missing, or older than one of the verdict's on the same table: a delete runs
 # the newest first, and the verdict's take away what these read.
@@ -793,13 +791,25 @@ async def initialize(connection: Connection, on_disk: int) -> None:
         for statement in (CREATE_THROUGH, CREATE_THROUGH_INDEX, *TURNED):
             await connection.execute(statement)
         await make_first(connection, TRIGGERS, TRIGGERS)
+    # What a library folder's delete keeps of a file whose folder had gone before.
+    elif on_disk < 3:
+        await make_first(connection, TRIGGERS, ["gone_root_departs"])
 
 
 register_schema_initializer(
     COMPONENT,
     VERSION,
     initialize,
-    depends_on=["identity", "library", "content", "user_state", "catalog", "access", "visibility"],
+    depends_on=[
+        "identity",
+        "library",
+        "content",
+        "placeless",
+        "user_state",
+        "catalog",
+        "access",
+        "visibility",
+    ],
     baseline=1,
 )
 # After the verdict's own start check, which may write its triggers again.

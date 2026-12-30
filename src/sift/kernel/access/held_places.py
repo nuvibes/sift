@@ -124,17 +124,44 @@ def gone_held(kind: str, thing: str) -> str:
     return splice(_GONE_HELD_FROM, KIND=kind, THING=thing)
 
 
+#: Whether a gone thing is held still: through one of its holders, or for good with none beside it.
+STILL_HELD = """COALESCE((SELECT MAX(t.holds) FROM gone_held_through t
+                     WHERE t.user_id = {{GONE}}.user_id AND t.kind = {{GONE}}.kind
+                       AND t.thing_id = {{GONE}}.thing_id), 1)"""
+
+#: A file whose every library folder was removed: on record, and in no place anybody can see.
+STRANDED = "EXISTS (SELECT 1 FROM placeless_assets lone WHERE lone.asset_id = {{FILE}})"
+
+# What its delete would hold, asked while it is on record.
+_STRANDED_HELD = """(EXISTS (SELECT 1 FROM gone_from_hidden went
+          WHERE went.user_id = :viewer AND went.kind = 'asset' AND went.thing_id = {{FILE}}
+            AND CASE WHEN went.known = 1 THEN {{STILL}}
+                ELSE EXISTS (SELECT 1 FROM users p
+                              WHERE p.id = went.user_id AND p.pin_hash IS NOT NULL) END)
+     OR EXISTS (SELECT 1 FROM asset_user_state own
+                 WHERE own.asset_id = {{FILE}} AND own.user_id = :viewer AND own.hidden = 1)
+     OR EXISTS (SELECT 1 FROM viewer_assets has
+                 WHERE has.asset_id = {{FILE}} AND has.user_id = :viewer AND has.concealed = 1))"""
+
+
 def gone_file_held(file: str) -> str:
-    """`gone_held` of a file."""
-    return gone_held("'asset'", file)
+    """`gone_held` of a file, or of one with no place left."""
+    return splice(
+        "CASE WHEN {{STRANDED}} THEN {{STRANDED_HELD}} ELSE {{GONE_HELD}} END",
+        STRANDED=splice(STRANDED, FILE=file),
+        STRANDED_HELD=splice(_STRANDED_HELD, FILE=file, STILL=splice(STILL_HELD, GONE="went")),
+        GONE_HELD=gone_held("'asset'", file),
+    )
 
 
 def gone_file_said(file: str) -> str:
-    """Whether an act may name a file as one no longer there: to an admin, and with Hidden shut only
-    one their Hidden does not hold."""
+    """Whether an act may name a file as one no longer there, or in no place: to an admin, and with
+    Hidden shut only one their Hidden does not hold."""
     return splice(
-        """(:admin = 1 AND NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = {{FILE}})
+        """(:admin = 1 AND (NOT EXISTS (SELECT 1 FROM assets gone WHERE gone.id = {{FILE}})
+                           OR {{STRANDED}})
           AND (:reveal = 1 OR NOT {{HELD}}))""",
         FILE=file,
+        STRANDED=splice(STRANDED, FILE=file),
         HELD=gone_file_held(file),
     )

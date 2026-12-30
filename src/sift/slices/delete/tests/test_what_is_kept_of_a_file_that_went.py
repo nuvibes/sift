@@ -139,7 +139,8 @@ async def test_a_file_cleared_after_its_library_folder_went_is_held_from_whose_h
     await library_store.delete_root(managed.root.id, actor=Actor.user(admin.id))
     assert await content_store.remove_asset_if_unplaced(added.asset.id)
 
-    assert await _kept(temp_db, added.asset.id) == (0, {})
+    # Who else was shown it is not known.
+    assert await _kept(temp_db, added.asset.id) == (0, {admin.id: 1} if hidden else {})
     lines, total = await presses_recent(temp_db, admin)
     assert ("sandbar" in repr(lines), len(lines)) == (not hidden, total)
     lines, _ = await presses_recent(temp_db, replace(admin, show_hidden=True))

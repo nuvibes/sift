@@ -732,7 +732,11 @@ def _there(table: str, kind: str) -> str:
 #: Where each kind of subject with a screen lives, and what it is addressed by. The ids go in as one
 #: JSON value: a page may name more than a statement can bind.
 _STILL_THERE: Final[Mapping[str, str]] = {
-    "asset": "SELECT id AS id, id AS address FROM assets WHERE id IN (SELECT value FROM json_each(?))",
+    # One with no place left has no page.
+    "asset": (
+        "SELECT id AS id, id AS address FROM assets WHERE id IN (SELECT value FROM json_each(?))"
+        " AND NOT EXISTS (SELECT 1 FROM placeless_assets p WHERE p.asset_id = assets.id)"
+    ),
     "person": _there("people", "person"),
     "site": _there("sites", "site"),
     "tag": "SELECT id AS id, id AS address FROM tags WHERE id IN (SELECT value FROM json_each(?))",

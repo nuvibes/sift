@@ -64,6 +64,7 @@ import json
 import time
 
 from sift.kernel.access import gone_from_hidden
+from sift.kernel.access.held_places import STILL_HELD
 from sift.kernel.db import (
     Connection,
     register_schema_initializer,
@@ -73,12 +74,13 @@ from sift.kernel.ids import is_id, timestamp_ms
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
 from sift.kernel.migrations import column_exists, table_exists
+from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import DEPARTURES_KEPT, VIA_UPDATE, Subject
 
 log = get_logger(__name__)
 
 COMPONENT = "insights"
-VERSION = 11
+VERSION = 12
 
 _CREATE_DAYS = """
 CREATE TABLE IF NOT EXISTS insight_days (
@@ -221,7 +223,10 @@ _CAPTURE_INDEXES = (
 #: User has a verdict row for a file while it is there (an admin's says it is shown), so finding
 #: none means they went first: `viewers_known` is then 0, and the file counts as an admin's
 #: removal rather than as nobody's. The version 7 step makes this trigger the newer again.
-_FILE_DEPARTS = """
+#: So does one whose library folder was removed first, but whose Hidden held it is still kept
+#: (`gone_from_hidden`), and it counts as hidden there.
+_FILE_DEPARTS = splice(
+    """
 CREATE TRIGGER IF NOT EXISTS insights_file_departs BEFORE DELETE ON assets
 BEGIN
   INSERT INTO file_departures
@@ -239,8 +244,17 @@ BEGIN
     FROM users x JOIN viewer_assets va ON va.user_id = x.id AND va.asset_id = OLD.id
    WHERE NOT EXISTS (SELECT 1 FROM file_departure_viewers d
                       WHERE d.user_id = va.user_id AND d.asset_id = OLD.id);
+  INSERT INTO file_departure_viewers (user_id, asset_id, concealed)
+  SELECT went.user_id, OLD.id, 1
+    FROM users x JOIN gone_from_hidden went
+      ON went.user_id = x.id AND went.kind = 'asset' AND went.thing_id = OLD.id
+   WHERE went.known = 1 AND {{STILL_HELD}}
+     AND NOT EXISTS (SELECT 1 FROM file_departure_viewers d
+                      WHERE d.user_id = went.user_id AND d.asset_id = OLD.id);
 END
-"""
+""",
+    STILL_HELD=splice(STILL_HELD, GONE="went"),
+)
 
 #: Every file History says was deleted before the trigger above existed, and that is not here now:
 #: its id and when it went. What else it was (size, kind, length, Sites) went with it unrecorded.
@@ -362,6 +376,36 @@ SELECT u.id, 'asset', f.asset_id, 0, u.pin_hash IS NOT NULL
   FROM users u CROSS JOIN file_departures f
  WHERE NOT EXISTS (SELECT 1 FROM file_departure_viewers v
                     WHERE v.user_id = u.id AND v.asset_id = f.asset_id)
+""",
+)
+
+# --- version 12: a file cleared after its library folder was removed counts as its Hidden had it ---
+
+_HELD_AS_CLEARED = (
+    """
+INSERT INTO file_departure_viewers (user_id, asset_id, concealed)
+SELECT went.user_id, f.asset_id, 1
+  FROM file_departures f
+  CROSS JOIN users x
+  JOIN gone_from_hidden went
+    ON went.user_id = x.id AND went.kind = 'asset' AND went.thing_id = f.asset_id
+ WHERE f.viewers_known = 0 AND went.known = 1 AND went.held = 1
+   AND NOT EXISTS (SELECT 1 FROM file_departure_viewers d
+                    WHERE d.user_id = went.user_id AND d.asset_id = f.asset_id)
+""",
+    # The days that counted them as shown are added up again.
+    """
+UPDATE insight_progress
+   SET dirty_from = MIN(COALESCE(insight_progress.dirty_from, insight_progress.added_up_to),
+                        s.first),
+       dirty_mark = insight_progress.dirty_mark + 1
+  FROM (SELECT v.user_id AS user_id,
+               date(MIN(COALESCE(f.arrived_at, f.ended_at)), 'unixepoch', 'localtime') AS first
+          FROM file_departures f
+          JOIN file_departure_viewers v ON v.asset_id = f.asset_id
+         WHERE f.viewers_known = 0
+         GROUP BY v.user_id) s
+ WHERE s.user_id = insight_progress.user_id AND s.first <= insight_progress.added_up_to
 """,
 )
 
@@ -706,6 +750,10 @@ async def _since_version_seven(connection: Connection, on_disk: int) -> None:
         await connection.execute(_ADD_UP_USE_AGAIN)
     if on_disk < 11:
         await _keep_whose_hidden(connection)
+    if on_disk < 12:
+        await gone_from_hidden.make_first(connection, _DEPARTS, _DEPARTS)
+        for statement in _HELD_AS_CLEARED:
+            await connection.execute(statement)
 
 
 # `users` comes from the identity component, so it is built before these keys name it. The trigger

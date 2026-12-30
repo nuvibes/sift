@@ -266,3 +266,26 @@ async def test_version_seven_adds_a_column_a_database_from_before_lacks(world: W
         await schema.initialize(connection, 6)
     columns = await world.db.fetch_all("SELECT name FROM pragma_table_info('recaps')")
     assert "metrics_version" in {str(one["name"]) for one in columns}
+
+
+async def test_version_twelve_counts_a_file_cleared_after_its_folder_as_its_hidden_had_it(
+    world: World,
+) -> None:
+    """And adds up again, for whoever hid it, the days that counted it as shown."""
+    other = await world.add_user("u-other")
+    held, shown = await world.add_file(hidden=True), await world.add_file()
+    for gone in (held, shown):
+        await world.run("DELETE FROM assets WHERE id = ?", (gone,))
+    await world.run("DELETE FROM file_departure_viewers")
+    await world.run("UPDATE file_departures SET viewers_known = 0")
+    async with world.db.write() as connection:
+        for user in (world.user, other):
+            await store.start_progress(connection, user, DAY)
+        await schema.initialize(connection, 11)
+
+    rows = await world.db.fetch_all("SELECT * FROM file_departure_viewers")
+    assert [tuple(row) for row in rows] == [(world.user, held, 1)]
+    dirty = await world.db.fetch_all(
+        "SELECT user_id FROM insight_progress WHERE dirty_from IS NOT NULL AND dirty_mark = 1"
+    )
+    assert [row["user_id"] for row in dirty] == [world.user]

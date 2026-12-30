@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Final
 
+from sift.kernel.access.held_places import gone_file_held
 from sift.kernel.db import Row, in_clause
 from sift.kernel.ledger import NAME_NOW
 from sift.kernel.sql_splice import splice
@@ -14,13 +15,26 @@ from sift.kernel.sql_splice import splice
 #: How a reader runs a statement: a `Database.fetch_all` bound method, or what a feature hands in.
 Fetch = Callable[[str, Mapping[str, Any]], Awaitable[Sequence[Row]]]
 
-#: Files that arrived, counted over what this user may see now; no row when none did.
-_FILES_ADDED: Final = """
+# Whether the user's Hidden held a file of `a` with no place left, which has no row to say so.
+_HELD = gone_file_held("a.id").replace(":viewer", ":user")
+
+#: Files that arrived, counted over what this user may see now, with those whose library folder was
+#: removed for an admin; no row when none did.
+_FILES_ADDED: Final = splice(
+    """
 SELECT '' AS key, COUNT(*) AS whole, SUM(x.concealed) AS hidden
   FROM (SELECT va.concealed AS concealed
           FROM assets a INDEXED BY ix_assets_added_id
           CROSS JOIN viewer_assets va ON va.user_id = :user AND va.asset_id = a.id
          WHERE a.added_at >= :start AND a.added_at < :end
+        UNION ALL
+        SELECT {{HELD}}
+          FROM assets a INDEXED BY ix_assets_added_id
+          CROSS JOIN placeless_assets lone ON lone.asset_id = a.id AND a.stranded_at IS NOT NULL
+         WHERE a.added_at >= :start AND a.added_at < :end
+           AND EXISTS (SELECT 1 FROM users u WHERE u.id = :user AND u.role = 'admin')
+           AND NOT EXISTS (SELECT 1 FROM viewer_assets has
+                            WHERE has.user_id = :user AND has.asset_id = a.id)
         UNION ALL
         SELECT COALESCE(v.concealed, 0)
           FROM file_departures f
@@ -30,10 +44,13 @@ SELECT '' AS key, COUNT(*) AS whole, SUM(x.concealed) AS hidden
                 OR (f.viewers_known = 0
                     AND EXISTS (SELECT 1 FROM users u WHERE u.id = :user AND u.role = 'admin')))) x
 HAVING COUNT(*) > 0
-"""
+""",
+    HELD=_HELD,
+)
 
 #: The same by Site, a hidden Site hiding every file it reaches.
-_FILES_ADDED_BY_SITE: Final = """
+_FILES_ADDED_BY_SITE: Final = splice(
+    """
 SELECT x.site_id AS key, COUNT(*) AS whole,
        CASE WHEN EXISTS (SELECT 1 FROM site_user_state h
                           WHERE h.user_id = :user AND h.site_id = x.site_id AND h.hidden = 1)
@@ -45,6 +62,16 @@ SELECT x.site_id AS key, COUNT(*) AS whole,
           JOIN usernames u ON u.id = au.username_id
          WHERE a.added_at >= :start AND a.added_at < :end
         UNION ALL
+        SELECT DISTINCT a.id, u.site_id, {{HELD}}
+          FROM assets a INDEXED BY ix_assets_added_id
+          CROSS JOIN placeless_assets lone ON lone.asset_id = a.id AND a.stranded_at IS NOT NULL
+          JOIN asset_usernames au ON au.asset_id = a.id
+          JOIN usernames u ON u.id = au.username_id
+         WHERE a.added_at >= :start AND a.added_at < :end
+           AND EXISTS (SELECT 1 FROM users w WHERE w.id = :user AND w.role = 'admin')
+           AND NOT EXISTS (SELECT 1 FROM viewer_assets has
+                            WHERE has.user_id = :user AND has.asset_id = a.id)
+        UNION ALL
         SELECT f.asset_id, j.value, COALESCE(v.concealed, 0)
           FROM file_departures f
           JOIN json_each(f.site_ids) j
@@ -54,7 +81,9 @@ SELECT x.site_id AS key, COUNT(*) AS whole,
                 OR (f.viewers_known = 0
                     AND EXISTS (SELECT 1 FROM users w WHERE w.id = :user AND w.role = 'admin')))) x
  GROUP BY x.site_id
-"""
+""",
+    HELD=_HELD,
+)
 
 #: Downloads that finished in the span, for the user who asked for them.
 _DOWNLOADS_FINISHED: Final = """
