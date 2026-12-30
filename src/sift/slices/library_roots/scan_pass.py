@@ -20,8 +20,10 @@ from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam
 from sift.slices.library_roots.asking_for_probes import (
     PROBE,
+    Unfinished,
     _probe_payload,
     _probe_unless_already_coming,
+    finish_what_came_back,
 )
 from sift.slices.library_roots.canceling import ask_again_after_cancel
 from sift.slices.library_roots.moved_files import MovedFiles
@@ -95,8 +97,10 @@ class _ScanPass:
         walk: Walk,
         reindexer: ReindexSeam,
         record_move: MoveRecord | None = None,
+        unfinished: Unfinished | None = None,
     ) -> None:
         self.context = context
+        self.unfinished = unfinished
         self.reindexer = reindexer
         self.settings = settings
         self.service = service
@@ -118,6 +122,7 @@ class _ScanPass:
         self.decided: list[tuple[Walked, str, Verdict]] = []
         self.to_probe: list[str] = []
         self.to_check: list[str] = []
+        self.read_before: list[str] = []
         self.finished = 0
         self.indexed = 0
         self.to_read = 0
@@ -398,6 +403,7 @@ class _ScanPass:
                         verdict=verdict,
                         to_probe=self.to_probe,
                         to_check=self.to_check,
+                        known=self.read_before,
                         folders=self.folders,
                         refused=self.refusals,
                         whole=self.whole,
@@ -444,6 +450,8 @@ class _ScanPass:
         await self.hand_out()
         for asset_id in self.to_check:
             await _probe_unless_already_coming(self.context, asset_id)
+        if self.unfinished is not None:
+            await finish_what_came_back(self.context, self.read_before, self.unfinished)
         # The whole read settled: a restart in the sweep re-reads nothing.
         await self.checkpoint()
 

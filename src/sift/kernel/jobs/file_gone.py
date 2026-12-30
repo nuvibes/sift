@@ -3,9 +3,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 from sift.kernel.audience import EVERY_ADMIN
@@ -46,6 +49,15 @@ SELECT id FROM jobs INDEXED BY ix_jobs_live_asset
    AND type NOT IN (SELECT value FROM json_each(?))
 """
 
+# The waiting tasks about a file, and which.
+_WAITING_FOR_FILES = """
+SELECT id, json_extract(payload, '$.asset_id') AS asset_id FROM jobs INDEXED BY ix_jobs_live_asset
+ WHERE json_extract(payload, '$.asset_id') IS NOT NULL
+   AND state IN ('queued', 'running', 'blocked', 'paused')
+   AND state <> 'running'
+   AND type NOT IN (SELECT value FROM json_each(?))
+"""
+
 # The walks waiting for a library folder, and the folder inside it each names. One that began has a
 # plan and files it took in: it is left to end by itself, finding no folder.
 _WAITING_WALKS = """
@@ -75,6 +87,37 @@ DELETE FROM jobs
 """
 
 
+#: The files whose copies a delete is taking off the disk in this process now, by id: gone from the
+#: disk a moment before Sift forgets them.
+_BEING_DELETED: Counter[str] = Counter()
+
+
+@contextmanager
+def being_deleted(asset_ids: Iterable[str]) -> Iterator[None]:
+    """While a delete takes these files off the disk and forgets them: a task about one of them
+    that finds no file has nothing left to work on, and didn't fail."""
+    these = list(asset_ids)
+    _BEING_DELETED.update(these)
+    try:
+        yield
+    finally:
+        _BEING_DELETED.subtract(these)
+        for one in these:
+            if _BEING_DELETED[one] <= 0:
+                del _BEING_DELETED[one]
+
+
+async def _still_there(content: ContentStore, asset_id: str) -> bool:
+    """Whether the file is in the library, and on the disk where a delete is taking it off."""
+    if await content.get(asset_id) is None:
+        return False
+    copies = await content.locations(asset_id)
+    if not copies or asset_id not in _BEING_DELETED:
+        return bool(copies)
+    paths = [await content.container_path_of(one) for one in copies]
+    return any(await asyncio.to_thread(lambda: [path.exists() for path in paths]))
+
+
 async def ended_with_its_file(
     content: ContentStore, job: Job, error: BaseException
 ) -> Ended | None:
@@ -89,7 +132,7 @@ async def ended_with_its_file(
         or held_for(error) is not None
     ):
         return None
-    if await content.get(asset_id) is not None and await content.locations(asset_id):
+    if await _still_there(content, asset_id):
         return None
     log.info("job.ended_with_its_file", job_id=job.id, job_type=job.type, error=str(error))
     return Ended(Ending.NO_LONGER_APPLIES, NOT_IN_THE_LIBRARY)
@@ -132,6 +175,25 @@ async def let_walks_go(database: Database) -> int:
     return gone
 
 
+async def let_placeless_go(database: Database) -> int:
+    """Let go of the tasks waiting for files that no library folder holds any more; how many. One
+    that is queued ends by itself as it starts; one blocked for what isn't here, or paused, has no
+    start to find out at."""
+    # Here, not at the top: the content store loads this package.
+    from sift.kernel.content.library import files_still_placed
+
+    outliving = (json.dumps(sorted(outliving_job_types())),)
+    waiting = {
+        str(row["id"]): str(row["asset_id"])
+        for row in await database.fetch_all(_WAITING_FOR_FILES, outliving)
+    }
+    placed = await files_still_placed(database, waiting.values())
+    gone = await _let_go(database, [job for job, file in waiting.items() if file not in placed])
+    if gone:
+        log.info("job.let_go_with_folder_files", job_count=gone)
+    return gone
+
+
 async def _let_go(database: Database, waiting: Sequence[str]) -> int:
     """Take these waiting tasks out of the queue, a few to a write; how many still waited."""
     gone = 0
@@ -166,3 +228,4 @@ async def _lighten(connection: Connection, taken: Sequence[Row]) -> None:
 
 register_forgetting(ForgetWaitingTasks.name, ForgetWaitingTasks.tables, ForgetWaitingTasks)
 register_folder_forgetting("waiting-walks", let_walks_go)
+register_folder_forgetting("waiting-files", let_placeless_go)

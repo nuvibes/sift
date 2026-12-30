@@ -16,6 +16,7 @@ import pytest
 from sift.kernel import library_write
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import ContentStore, FolderRow
+from sift.kernel.db import Database
 from sift.kernel.jobs import (
     STOP_TO_CANCEL,
     STOP_TO_HAND_BACK,
@@ -23,6 +24,7 @@ from sift.kernel.jobs import (
     JobContext,
     JobFailedPermanently,
     JobQueue,
+    JobState,
 )
 from sift.slices.delete import service, task, unlinking
 from sift.slices.delete.clearing import Clearing
@@ -463,3 +465,51 @@ async def test_the_row_says_who_has_the_files_and_no_number_where_hidden_holds_o
     await task.SoFar(context, 9, "disk", hidden).waiting(7, 2, by_sift)
 
     assert told == [(7 / 9, said)]
+
+
+async def test_sifts_own_tasks_let_go_of_a_file_being_deleted(
+    press: Any,
+    claimed: Any,
+    run: Any,
+    filed: tuple[FolderRow, list[str]],
+    admin: Viewer,
+    managed: Library,
+    job_queue: JobQueue,
+    held: Held,
+    temp_db: Database,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A thumbnail and then a preview held the file open for all of the wait, and the delete failed
+    with the file open in Sift. The tasks are stopped; one whose file stays all the same is queued
+    again."""
+    held.names = {"clip03.mp4", "clip20.mp4"}
+    await press(filed[0], admin)
+    context = await claimed()
+    rows = await temp_db.fetch_all("SELECT filename, asset_id FROM asset_locations", ())
+    named = {str(row["filename"]): str(row["asset_id"]) for row in rows}
+    ids = {
+        name: await job_queue.enqueue("thumbnail", {"asset_id": named[name]}, require_handler=False)
+        for name in sorted(held.names)
+    }
+    await temp_db.execute(
+        "UPDATE jobs SET state = 'running', claimed_by = 'w' WHERE type = 'thumbnail'", ()
+    )
+    stopped: list[str] = []
+    cancel = JobQueue.cancel
+
+    async def noted(self: JobQueue, job_id: str, **more: Any) -> list[str]:
+        gone = await cancel(self, job_id, **more)
+        stopped.extend(gone)
+        # Open for as long as its task runs; the other is open in another program too.
+        if ids["clip20.mp4"] in gone:
+            held.names.discard("clip20.mp4")
+        return gone
+
+    monkeypatch.setattr(JobQueue, "cancel", noted)
+    with pytest.raises(JobFailedPermanently):
+        await run(context)
+
+    assert _names(managed.path / "harbor") == {"clip03.mp4"}
+    assert sorted(stopped) == sorted(ids.values())
+    states = {name: (await _row(job_queue, one)).state for name, one in ids.items()}
+    assert states == {"clip03.mp4": JobState.QUEUED, "clip20.mp4": JobState.CANCELED}

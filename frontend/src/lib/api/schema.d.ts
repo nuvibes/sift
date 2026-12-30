@@ -17669,7 +17669,7 @@ export interface components {
             by: components["schemas"]["HeldBy"];
             /**
              * Opens
-             * @description For `window`, the hour it opens, HH:MM, where it is known.
+             * @description For `window` and `quiet_hours`, the hour they begin, HH:MM, where it is known.
              */
             opens: string | null;
             /**

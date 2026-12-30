@@ -40,6 +40,7 @@ from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.seams import ReindexSeam, SettingsSeam
 from sift.kernel.sizes import size_said
 from sift.slices.library_roots import quarantine
+from sift.slices.library_roots.asking_for_probes import Unfinished
 from sift.slices.library_roots.canceling import (
     owed_after_a_cancel,
     owed_by_an_earlier_claim,
@@ -284,6 +285,7 @@ async def scan(
     archive_settled: ArchiveSettled | None = None,
     settles_into: Sequence[str] = (),
     record_move: MoveRecord | None = None,
+    unfinished: Unfinished | None = None,
 ) -> None:
     """Walk a root, or one folder of it (`folder_id`), index what is new, and mark what has gone.
 
@@ -316,6 +318,7 @@ async def scan(
         walk=walk,
         reindexer=reindexer,
         record_move=record_move,
+        unfinished=unfinished,
     )
     if named is None:
         await one.settle_moved_folders()
@@ -648,12 +651,14 @@ def register_handlers(
     settles_into: Sequence[str] = (),
     content: ContentStore | None = None,
     record_move: MoveRecord | None = None,
+    unfinished: Unfinished | None = None,
 ) -> None:
     """Claim the job types this slice owns, once at boot, with what each handler needs bound in.
 
     `settles_into` names other features' whole-library passes a walk makes worth running, handed
     down by the composition root because a slice never imports another; `record_move` is the
-    organizer's record of a move, for one a scan finds another program made."""
+    organizer's record of a move, for one a scan finds another program made; `unfinished` says
+    which files still lack something made for a file as it is imported."""
     register_handler(
         SCAN,
         partial(
@@ -664,6 +669,7 @@ def register_handlers(
             archive_settled=archive_settled,
             settles_into=settles_into,
             record_move=record_move,
+            unfinished=unfinished,
         ),
         name="Scanning folder",
         family=Family.SCAN,

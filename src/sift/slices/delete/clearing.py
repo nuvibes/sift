@@ -8,6 +8,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from sift.kernel.jobs.file_gone import being_deleted
 from sift.kernel.library_write import until_free
 from sift.slices.delete.copies import Placed
 from sift.slices.delete.outcome import FolderCleared
@@ -69,6 +70,7 @@ class Clearing:
         await self._tell_waiting(wait)
         await until_free(tried, seconds=wait.seconds, going_on=wait.going_on)
         held = self._held()
+        await wait.give_back(held)
         if not held or wait.going_on():
             return ()
         for one in held:
@@ -104,6 +106,7 @@ class Clearing:
         for start in range(0, len(files), PAGE_FILES):
             if start and not wait.going_on():
                 break
+            await wait.let_go(files[start : start + PAGE_FILES])
             page = await self._as_recorded(files[start : start + PAGE_FILES])
             gone += await self._off(page, again=True)
         if gone and self.progress is not None:
@@ -126,7 +129,8 @@ class Clearing:
         """The files of a page that went; what kept the rest is in `kept`."""
         if not page:
             return []
-        count, stayed = await self.take(page, again=again)
+        with being_deleted(page):
+            count, stayed = await self.take(page, again=again)
         self.ended += count
         # The first refusal is the one whose holder was asked after.
         self.kept.update(

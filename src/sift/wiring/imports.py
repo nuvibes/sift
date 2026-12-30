@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import partial
 from pathlib import Path
 
@@ -226,6 +227,17 @@ def _register_library(
         settles_into=(suggestions.SUGGESTION_SCAN, dedup.EXTRA_COPIES),
         content=store.content,
         record_move=organize.moved_outside,
+        unfinished=partial(_unfinished, app, store),
+    )
+
+
+async def _unfinished(app: FastAPI, store: Storage, asset_ids: Sequence[str]) -> set[str]:
+    """Which of these files the import switches still want something made of. Read off the
+    application when asked: the products are built after the scan is."""
+    policy = wiring.part_of_app(app, importing.SERVICE)
+    products = wiring.part_of_app(app, importing.PRODUCTS)
+    return await importing.FinishedFiles(products, policy, store.content).unfinished_among(
+        asset_ids
     )
 
 

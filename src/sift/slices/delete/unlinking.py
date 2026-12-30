@@ -4,10 +4,10 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final, Literal
+from typing import Final, Literal, Protocol
 
 from sift.kernel.content import Location
 from sift.kernel.lanes import storage_for
@@ -113,14 +113,41 @@ def heard_by_sift(error: OSError) -> bool | None:
     return None if heard is None else bool(heard)
 
 
+class Tasks(Protocol):
+    """The queue, as far as a delete stops the tasks that hold its files open."""
+
+    async def call_off_readers(self, asset_ids: Sequence[str]) -> dict[str, list[str]]: ...
+
+    async def retry(self, job_id: str) -> bool: ...
+
+
 @dataclass(frozen=True, slots=True)
 class HeldWait:
     """The one wait of a delete for the files a program has open: how long, whether it is to go on,
-    and who is told how many it waits for, with whether Sift holds them, as that changes."""
+    and who is told how many it waits for, with whether Sift holds them, as that changes. Sift's
+    own `tasks` on them are stopped first: a file's next task began as the one before it ended, and
+    a delete found the file open for all of its wait."""
 
     going_on: Callable[[], bool]
     waiting: Callable[[Sequence[str], bool], Awaitable[None]]
+    tasks: Tasks | None = None
     seconds: float = field(default_factory=lambda: HELD_WAIT_SECONDS)
+    stopped: dict[str, list[str]] = field(default_factory=dict)
+
+    async def let_go(self, asset_ids: Sequence[str]) -> None:
+        """Stop what Sift is doing with these files."""
+        if self.tasks is None:
+            return
+        for asset_id, jobs in (await self.tasks.call_off_readers(asset_ids)).items():
+            self.stopped.setdefault(asset_id, []).extend(jobs)
+
+    async def give_back(self, stayed: Iterable[str]) -> None:
+        """Queue again what was stopped for the files that stayed."""
+        if self.tasks is None:
+            return
+        for asset_id in stayed:
+            for job_id in self.stopped.pop(asset_id, ()):
+                await self.tasks.retry(job_id)
 
     async def say(self, held: Mapping[str, OSError]) -> None:
         """The files still waited for, by id, each with what the disk said."""

@@ -28,7 +28,7 @@ from sift.kernel.jobs.families import LONG_PASSES, Family, products_of
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.schedules import get_schedule
-from sift.kernel.jobs.task_state import Failed, LastRun, last_of_pass
+from sift.kernel.jobs.task_state import Failed, HeldBy, LastRun, TaskRecord, last_of_pass
 from sift.kernel.jobs.work_ahead import Ahead
 from sift.kernel.log import timing_hook
 from sift.slices.media_jobs.activity_chores import _housekeeping
@@ -255,6 +255,13 @@ async def files_importing(queue: JobQueue, pool: WorkerPool | None) -> tuple[int
     return await queue.being_imported(_STEPS_IN, bring=_BRING, walks=walks, starting=not held)
 
 
+def _with_the_hour(record: TaskRecord, hour: str | None) -> TaskRecord:
+    """The record of work held for quiet hours, with when they begin."""
+    if record.held is None or record.held.by is not HeldBy.QUIET_HOURS:
+        return record
+    return record.model_copy(update={"held": record.held.model_copy(update={"opens": hour})})
+
+
 class TasksRead(NamedTuple):
     """Every pass and chore as one reading of the queue and the library has them."""
 
@@ -285,5 +292,10 @@ async def read_the_tasks(
         "families", _families_and_holds(queue, work, ledger, pool, listed, counted, library, unread)
     )
     chores = await _timed("housekeeping", _housekeeping(queue, summary, ledger, pool, *holds))
+    hour = (await queue.switchboard.quiet_hold()).hour
+    for one in families.values():
+        one.record = _with_the_hour(one.record, hour)
+    for chore in chores:
+        chore.record = _with_the_hour(chore.record, hour)
     importing = await _timed("importing", files_importing(queue, pool))
     return TasksRead(summary, work, listed, families, chores, holds.sealed, importing)

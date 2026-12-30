@@ -101,3 +101,19 @@ def test_a_run_that_left_some_of_its_files_is_not_done(client: TestClient) -> No
         "outcome": "partly",
         "said": "Some stayed.",
     }
+
+
+def test_work_held_for_quiet_hours_says_when_they_begin(client: TestClient) -> None:
+    """A backup put off to them said Waiting for quiet hours, with no hour."""
+    sign_in(client, "admin")
+    tasks = client.get("/api/tasks").json()
+    job = _seed(client, 1, "backup_run")
+    # Open now or not is the clock's: the range is moved to begin an hour from now.
+    begins = time.strftime("%H:00", time.localtime(time.time() + 7200))
+    ends = time.strftime("%H:00", time.localtime(time.time() + 10800))
+    values = {"tasks.quiet_from": begins, "tasks.quiet_until": ends}
+    assert tasks["quiet_hours"]["starts"] != "", "the range is on"
+    assert client.put("/api/settings", json={"values": values}).is_success
+    _write(client, "UPDATE jobs SET state = 'queued', timing = 'quiet' WHERE id = ?", (job,))
+    held = _records(client)["backup"]["held"]
+    assert (held["by"], held["opens"]) == ("quiet_hours", begins)

@@ -20,6 +20,7 @@ from sift.kernel.jobs import (
     retrying,
     sweep,
 )
+from sift.kernel.jobs.queue_rows import UNLOCK_WAIT, WAITING_FOR_LOGIN, WAITS_FOR_A_SIGN_IN
 from sift.kernel.tests.jobs_helpers import (
     OTHER_WORKER,
     WORKER,
@@ -697,6 +698,31 @@ async def test_unblocking_one_kind_of_work_leaves_the_rest_parked(job_queue: Job
     assert released is not None and released.state is JobState.QUEUED
     assert parked is not None and parked.state is JobState.BLOCKED
     assert parked.error == "waiting"
+
+
+@pytest.mark.integration
+async def test_unblocking_by_what_is_waited_for_leaves_the_rest_parked(job_queue: JobQueue) -> None:
+    """Every sign-in put all parked work back in the queue: 173 tasks waiting for models that were
+    not here ran 1,753 times."""
+    waits = {
+        "models": "The models aren't downloaded yet.",
+        "lookup": f"{UNLOCK_WAIT}the AcoustID key.",
+        "older": WAITING_FOR_LOGIN,
+    }
+    ids = {kind: await job_queue.enqueue(noop_handler(kind)) for kind in waits}
+    for _ in waits:
+        job = await job_queue.claim(WORKER)
+        assert job is not None
+        await job_queue.block(job.id, WORKER, waits[job.type])
+
+    released = [
+        one for words in WAITS_FOR_A_SIGN_IN for one in await job_queue.unblock(waiting_for=words)
+    ]
+
+    assert released == [ids["lookup"], ids["older"]]
+    parked = await job_queue.get(ids["models"])
+    assert parked is not None and parked.state is JobState.BLOCKED
+    assert await job_queue.unblock(waiting_for=waits["models"]) == [ids["models"]]
 
 
 @pytest.mark.integration

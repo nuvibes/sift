@@ -20,7 +20,7 @@ from sift.kernel.jobs import (
     WorkerPool,
     register_handler,
 )
-from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY, ended_with_its_file
+from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY, being_deleted, ended_with_its_file
 from sift.kernel.jobs.queue_rows import Ended, Ending, JobBlocked, JobHeld, JobPaused
 from sift.kernel.media_sources import CopiesGone
 from sift.kernel.tests.jobs_helpers import drain
@@ -178,3 +178,31 @@ async def test_a_task_that_outlives_its_file_and_a_wait_of_any_task_are_left_as_
     assert await ends("picture_of_a_creator", failed) is None
     for waits in (JobHeld("the share is away", retry_in=60), JobBlocked("sealed"), JobPaused()):
         assert await ends("thumbnail", waits) is None
+
+
+@pytest.mark.integration
+async def test_a_task_that_finds_no_file_while_a_delete_takes_it_did_not_fail(
+    job_queue: JobQueue, content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    """The file leaves the disk a moment before Sift forgets it: four thumbnails and four
+    fingerprints of 400 files deleted from disk failed, and the row was red."""
+
+    async def nothing(_context: JobContext) -> None:
+        return None
+
+    register_handler("thumbnail", nothing, name="Test job")
+    copy = await _a_file_gone_from_the_disk(content_store, library_root)
+    job = await job_queue.get(await job_queue.enqueue("thumbnail", {"asset_id": copy.asset_id}))
+    assert job is not None
+    failed = RuntimeError("no such file")
+    gone = Ended(Ending.NO_LONGER_APPLIES, NOT_IN_THE_LIBRARY)
+
+    assert await ended_with_its_file(content_store, job, failed) is None, "nobody deletes it"
+    with being_deleted([copy.asset_id]):
+        with being_deleted([copy.asset_id]):
+            assert await ended_with_its_file(content_store, job, failed) == gone
+        assert await ended_with_its_file(content_store, job, failed) == gone
+        (library_root.path / "gone.mp4").write_bytes(b"x")
+        assert await ended_with_its_file(content_store, job, failed) is None, "it is still there"
+    (library_root.path / "gone.mp4").unlink()
+    assert await ended_with_its_file(content_store, job, failed) is None

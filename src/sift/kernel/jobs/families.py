@@ -55,8 +55,6 @@ class Chore:
     """False for work whose length is a person's rather than the machine's: a swap waits for the
     other side before a byte moves, so the runs before it say nothing about this one. Its row takes
     no estimate from them; the running work says where it stands itself (`estimate_itself`)."""
-    waiting: str | None = None
-    """What work that is not priced says while it waits on somebody."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +87,7 @@ HOUSEKEEPING: tuple[Chore, ...] = (
     Chore("download", "Downloads"),
     Chore("transcode", "Video conversions"),
     # A swap, watched like a download.
-    Chore("swap_session", "Swaps", priced=False, waiting="Waiting for the other person"),
+    Chore("swap_session", "Swaps", priced=False),
     # Pressed or on its schedule, one row; its time is its own run's pace.
     Chore("backup_run", "Backups", task="backup", priced=False),
 )

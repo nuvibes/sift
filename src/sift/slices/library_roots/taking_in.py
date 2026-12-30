@@ -202,6 +202,7 @@ async def _take_in(
     verdict: Verdict,
     to_probe: list[str],
     to_check: list[str],
+    known: list[str],
     folders: dict[str, str],
     refused: dict[str, tuple[int, int]],
     whole: dict[str, TakenWhole] | None = None,
@@ -210,7 +211,8 @@ async def _take_in(
     """One file: the gate, the digest, the rows, and `probe`.
 
     `folders`, `refused` and `whole` are the pass's memory across its files; `to_probe` and
-    `to_check` where it collects the probes to hand out once every read is done. `rel_path` is
+    `to_check` where it collects the probes to hand out once every read is done, and `known` the
+    files read that Sift had read before. `rel_path` is
     relative to the ROOT, `item.rel_path` to wherever the walk started. Returns the location paths
     this claimed, which the sweep is judged against: one per file, one per picture of an archive.
     """
@@ -251,7 +253,7 @@ async def _take_in(
     if ingested is None:
         return {rel_path}
     await _forget_refusal(service, refused, root_id=root_id, rel_path=rel_path)
-    _collect_probe(ingested, taken_in=taken_in, to_probe=to_probe, to_check=to_check)
+    _collect_probe(ingested, taken_in=taken_in, to_probe=to_probe, to_check=to_check, known=known)
     return {rel_path}
 
 
@@ -623,7 +625,12 @@ _A_MOMENT = frozenset({Reason.UNREADABLE, Reason.TIMED_OUT})
 
 
 def _collect_probe(
-    ingested: Ingested, *, taken_in: list[str], to_probe: list[str], to_check: list[str]
+    ingested: Ingested,
+    *,
+    taken_in: list[str],
+    to_probe: list[str],
+    to_check: list[str],
+    known: list[str],
 ) -> None:
     """`probe` and nothing else: it starts the thumbnail, the preview and the sprite itself. An
     asset whose probe was lost is asked of the queue (`_probe_unless_already_coming`)."""
@@ -634,6 +641,8 @@ def _collect_probe(
         taken_in.append(ingested.asset.id)
     elif ingested.asset.probed_at is None:
         to_check.append(ingested.asset.id)
+    else:
+        known.append(ingested.asset.id)
 
 
 async def _take_in_archive(

@@ -6,6 +6,7 @@ A switch is per job type and readiness per family; the composition root fills bo
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -76,6 +77,13 @@ class QuietHold:
         hold it, or their hour is not known."""
         held = timing == AT_QUIET or (timing is None and job_type in self.types)
         return self.opens_at if held and not self.open else None
+
+    @property
+    def hour(self) -> str | None:
+        """The hour the range opens on this device's clock, HH:MM, where it is known."""
+        return (
+            None if self.opens_at is None else time.strftime("%H:%M", time.localtime(self.opens_at))
+        )
 
 
 NOTHING_HELD = QuietHold()

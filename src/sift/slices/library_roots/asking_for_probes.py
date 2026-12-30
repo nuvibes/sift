@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Sequence
+
 from sift.kernel.content import VerdictProduct
 from sift.kernel.jobs import JobContext
 
@@ -10,6 +12,29 @@ from sift.kernel.jobs import JobContext
 PROBE = "probe"
 #: A probe's payload field for a file this scan brought into the library.
 NEW_FILE = "new"
+
+
+#: Which of these files still lack something the library makes for a file as it is imported.
+Unfinished = Callable[[Sequence[str]], Awaitable[set[str]]]
+
+ASKED_TOGETHER = 500
+
+
+async def finish_what_came_back(
+    context: JobContext, read: Sequence[str], unfinished: Unfinished
+) -> None:
+    """Of these files Sift knew, those with no location but this scan's own came back with their
+    folder: what is still to be made for one is made as for a new file."""
+    began = context.job.started_at or context.job.created_at
+    for start in range(0, len(read), ASKED_TOGETHER):
+        placed = await context.content.locations_of(read[start : start + ASKED_TOGETHER])
+        back = [
+            asset_id
+            for asset_id, here in placed.items()
+            if here and all(one.first_seen_at >= began for one in here)
+        ]
+        for asset_id in sorted(await unfinished(back)) if back else ():
+            await _probe_unless_already_coming(context, asset_id)
 
 
 async def _probe_if_it_never_was(context: JobContext, *, root_id: str, rel_path: str) -> None:

@@ -24,7 +24,7 @@ from sift.kernel.changes import About, announce_now
 from sift.kernel.client import Client
 from sift.kernel.db import Database, Row, point_read
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import WAITS_FOR_A_SIGN_IN, JobQueue
 from sift.kernel.log import get_logger, security_event
 from sift.kernel.messages import Kind, Thing, post_to_admins
 from sift.kernel.wiring import Part
@@ -938,9 +938,11 @@ class AuthService(ManagedUsers):
             log.warning("auth.key_listener_failed")
 
     async def _release_blocked_jobs(self) -> None:
-        """Return every job that was waiting for a login to the queue; idempotent."""
+        """Return every job that waits for the password to the queue; idempotent. What waits for
+        anything else is no nearer for it, and would run only to be blocked again."""
         if self._queue is not None and self._writing():
-            await self._queue.unblock()
+            for words in WAITS_FOR_A_SIGN_IN:
+                await self._queue.unblock(waiting_for=words)
 
     async def _create_session(
         self,

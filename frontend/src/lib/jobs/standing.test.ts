@@ -39,9 +39,12 @@ describe("a task's state", () => {
 	it('says what holds it, each in its own words', () => {
 		expect(word(held('paused'))).toBe('Paused');
 		expect(word(held('quiet_hours'))).toBe('Waiting for quiet hours');
+		expect(word(held('quiet_hours', { opens: '23:00' }))).toMatch(
+			/^Waiting for quiet hours, which begin at 11 PM$/
+		);
 		expect(word(held('window'))).toBe('Waiting for quiet hours');
 		expect(word(held('window', { opens: '23:00' }))).toBe(
-			'Waiting for quiet hours, which begin at 23:00'
+			'Waiting for quiet hours, which begin at 11 PM'
 		);
 		expect(word(held('benchmark'))).toBe('Paused while Sift runs the benchmark');
 		expect(word(held('database_check'))).toBe('Paused while Sift checks the database');

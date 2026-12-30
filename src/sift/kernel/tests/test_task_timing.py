@@ -128,6 +128,35 @@ async def test_a_press_collapsing_onto_held_work_runs_it_now(
     assert await _claim(queue) == "quiet_work"
 
 
+async def test_a_press_for_quiet_hours_puts_off_to_them_a_run_that_waits_for_changes(
+    held_queue: tuple[JobQueue, Hold],
+) -> None:
+    """The pass an import asked for waits a minute for the last file. A press of Run during quiet
+    hours, it said it had started, and ran in the minute; and a file more does not move it back."""
+    queue, hold = held_queue
+    _noop("any_work")
+    waiting = await queue.enqueue_when_settled("any_work")
+    same = await queue.enqueue("any_work", dedupe=True, requested_by="someone", at="quiet")
+    assert same == waiting
+    await queue.enqueue_when_settled("any_work")
+    row = await queue.get(waiting)
+    assert row is not None
+    assert (row.timing, row.run_after) == ("quiet", None)
+    assert await _claim(queue) is None
+    hold.open = True
+    assert await _claim(queue) == "any_work"
+
+
+async def test_a_press_for_quiet_hours_leaves_one_somebody_pressed_to_run_now(
+    held_queue: tuple[JobQueue, Hold],
+) -> None:
+    queue, _hold = held_queue
+    _noop("any_work")
+    pressed = await queue.enqueue("any_work", {}, requested_by="someone", at="now")
+    assert await queue.enqueue("any_work", {}, dedupe=True, requested_by="b", at="quiet") == pressed
+    assert await _claim(queue) == "any_work"
+
+
 async def test_held_work_asks_for_none_of_the_machine(held_queue: tuple[JobQueue, Hold]) -> None:
     queue, hold = held_queue
     _noop("quiet_work")

@@ -25,6 +25,19 @@ log = get_logger("sift.kernel.jobs.queue")
 #: of rows, seconds of the writer in one statement, so they go a chunk at a time.
 _STOP_CHUNK = 500
 
+#: Why a task is stopped while its file is being deleted.
+CALLED_OFF = "Its file is being deleted."
+
+# The tasks running on some files, by the live rows' index by file, whose states are said word for word.
+_READING = """
+SELECT id, json_extract(payload, '$.asset_id') AS asset_id
+  FROM jobs INDEXED BY ix_jobs_live_asset
+ WHERE json_extract(payload, '$.asset_id') IN (SELECT value FROM json_each(?))
+   AND state IN ('queued', 'running', 'blocked', 'paused')
+   AND state = 'running'
+   AND type NOT IN (SELECT value FROM json_each(?))
+"""
+
 # Cancelling a parent cancels everything under it, however deep. A scan that spawns a probe per
 # file leaves the user one thing to cancel, and they expect it to mean all of it. Read, then
 # cancelled by `_CANCEL_ROWS`.
@@ -366,6 +379,21 @@ class Controls(HandOffs):
         canceled = [row["id"] for row in rows]
         log.info("job.canceled", job_id=job_id, job_count=len(canceled))
         return canceled
+
+    async def call_off_readers(self, asset_ids: Sequence[str]) -> dict[str, list[str]]:
+        """Stop the tasks running on these files, so nothing of Sift's holds one open while it is
+        deleted: the tasks stopped, by file, to be retried where the file stays after all."""
+        # Looked up as it is asked: the registry loads this package.
+        from sift.kernel.jobs.registry import outliving_job_types
+
+        asked = (json.dumps(list(asset_ids)), json.dumps(sorted(outliving_job_types())))
+        stopped: dict[str, list[str]] = {}
+        for row in await self._db.fetch_all(_READING, asked):
+            jobs = await self.cancel(str(row["id"]), why=CALLED_OFF)
+            stopped.setdefault(str(row["asset_id"]), []).extend(jobs)
+        if stopped:
+            log.info("job.called_off_for_a_delete", files=len(stopped))
+        return stopped
 
     async def clear_canceled(self, *, batch: int = _STOP_CHUNK) -> Acted:
         """Forget everything that was stopped. Returns what went.

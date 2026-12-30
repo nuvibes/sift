@@ -65,6 +65,10 @@ async def _recognition_owed(
     recognition: faces.FaceService,
     tiles: semantic.WholePicture,
 ) -> None:
+    # What waits for the models, which may have been put here while Sift was stopped.
+    if await recognition.weights_problem() is None:
+        await queue.unblock(waiting_for=faces.MODELS_NOT_INSTALLED)
+
     # Faces described by another model, measured again from their stored pictures.
     if await hub.get_app(faces.ENABLED_KEY) and await recognition.measured_by_another_model():
         await queue.enqueue_when_settled(faces.FACE_REMEASURE, priority=BACKGROUND_PRIORITY)

@@ -105,7 +105,8 @@ class HeldWork(Wire):
 
     by: HeldBy
     opens: str | None = Field(
-        default=None, description="For `window`, the hour it opens, HH:MM, where it is known."
+        default=None,
+        description="For `window` and `quiet_hours`, the hour they begin, HH:MM, where it is known.",
     )
     tasks: list[str] = Field(
         default_factory=list, description="For `other_tasks`, the tasks ahead of it, by name."

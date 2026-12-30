@@ -34,6 +34,7 @@ from sift.kernel.content.library import FolderMissing
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.forgetting import RemovedFile
+from sift.kernel.jobs.file_gone import being_deleted
 from sift.kernel.ledger import Object
 from sift.kernel.library_write import (
     LibraryWriteRefused,
@@ -182,7 +183,8 @@ class Deleter:
         if mode == "sift":
             ended = await self._forget(asset_id, locations)
         else:
-            ended = await self._delete_from_disk(asset_id, locations, actor=actor)
+            with being_deleted([asset_id]):
+                ended = await self._delete_from_disk(asset_id, locations, actor=actor)
         if ended:
             async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
                 await write_deletions(
@@ -284,16 +286,17 @@ class Deleter:
         reached = 0
         while reached < len(asset_ids):
             page = list(asset_ids[reached : reached + PAGE_FILES])
-            await self._page(
-                page,
-                mode=mode,
-                actor=actor,
-                tally=tally,
-                gone=gone,
-                journal=journal,
-                ours=ours,
-                pacer=pacer,
-            )
+            with being_deleted(page if mode == "disk" else ()):
+                await self._page(
+                    page,
+                    mode=mode,
+                    actor=actor,
+                    tally=tally,
+                    gone=gone,
+                    journal=journal,
+                    ours=ours,
+                    pacer=pacer,
+                )
             reached += len(page)
             if progress is not None and not await progress(reached):
                 break
@@ -328,18 +331,20 @@ class Deleter:
                 if start and not wait.going_on():
                     return False
                 page = files[start : start + PAGE_FILES]
+                await wait.let_go(page)
                 before = {one: tally.waiting.pop(one) for one in page}
-                await self._page(
-                    page,
-                    mode="disk",
-                    actor=actor,
-                    tally=tally,
-                    gone=False,
-                    journal=journal,
-                    ours=ours,
-                    pacer=pacer,
-                    again=True,
-                )
+                with being_deleted(page):
+                    await self._page(
+                        page,
+                        mode="disk",
+                        actor=actor,
+                        tally=tally,
+                        gone=False,
+                        journal=journal,
+                        ours=ours,
+                        pacer=pacer,
+                        again=True,
+                    )
                 # The first refusal is the one whose holder was asked after.
                 tally.waiting.update({one: before[one] for one in page if one in tally.waiting})
             if len(tally.waiting) < len(files):
@@ -348,6 +353,7 @@ class Deleter:
 
         await wait.say(tally.waiting)
         await until_free(tried, seconds=wait.seconds, going_on=wait.going_on)
+        await wait.give_back(tally.waiting)
 
     async def _page(
         self,

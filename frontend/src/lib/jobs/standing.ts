@@ -6,7 +6,7 @@
 import type { components } from '$lib/api/schema';
 import { LABELS } from '$lib/components/common/Badge.svelte';
 import { counted } from '$lib/entity/entity-counts';
-import { NOT_ENOUGH_TO_SAY, sayAgo, sayWhen, sayWindow } from '$lib/shell/when';
+import { clockHour, NOT_ENOUGH_TO_SAY, sayAgo, sayWhen, sayWindow } from '$lib/shell/when';
 import { CALCULATING, CALCULATING_FIRST_FILES, COUNTING_THE_LIBRARY } from './calculating';
 import { COPY } from './JobsScreen.search';
 import { sayDuration } from './labels';
@@ -36,12 +36,17 @@ function joined(names: readonly string[]): string {
 	return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
+function untilQuiet({ opens }: Held): string {
+	return opens
+		? `Waiting for quiet hours, which begin at ${clockHour(opens)}`
+		: 'Waiting for quiet hours';
+}
+
 /** What holds waiting work back. */
 const HELD: Record<Schemas['HeldBy'], (held: Held) => string> = {
 	paused: () => LABELS.paused,
-	quiet_hours: () => 'Waiting for quiet hours',
-	window: ({ opens }) =>
-		opens ? `Waiting for quiet hours, which begin at ${opens}` : 'Waiting for quiet hours',
+	quiet_hours: untilQuiet,
+	window: untilQuiet,
 	benchmark: () => 'Paused while Sift runs the benchmark',
 	database_check: () => 'Paused while Sift checks the database',
 	no_room: ({ room }) =>

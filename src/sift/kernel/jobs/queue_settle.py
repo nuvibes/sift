@@ -231,10 +231,11 @@ _UNASK_PAUSE = (
 )
 
 #: The type is bound TWICE, both the same value: positional binding has no other way to say "every
-#: type" when none is named.
+#: type" when none is named; so are the words a row waits with, matched as `_PARKED_UNTIL_UNLOCKED`.
 _UNBLOCK = (
     "UPDATE jobs SET state = 'queued', error = NULL, updated_at = ? "
-    "WHERE state = 'blocked' AND (? IS NULL OR type = ?) RETURNING id"
+    "WHERE state = 'blocked' AND (? IS NULL OR type = ?)"
+    " AND (? IS NULL OR substr(error, 1, length(?)) = ?) RETURNING id"
 )
 
 # The heartbeat also answers whether anybody is asking the job to stop: the only channel there is.
@@ -578,19 +579,27 @@ class Settling(HandOffs):
             cursor = await connection.execute(_WRITE_STORAGE, (storage, json.dumps(list(job_ids))))
             return cursor.rowcount
 
-    async def unblock(self, *, job_type: str | None = None) -> list[str]:
+    async def unblock(
+        self, *, job_type: str | None = None, waiting_for: str | None = None
+    ) -> list[str]:
         """Return blocked jobs to the queue, and say which ones went.
 
-        A sign-in names no type: its key is what every blocked job waits for. A caller that has
-        supplied ONE thing names the work waiting for it, so unrelated parked work is not claimed,
-        run and parked again on every event.
+        A caller that has supplied ONE thing names the work waiting for it, by its type or by the
+        words it waits with (`waiting_for`, how they begin): any other parked work would be
+        claimed, run and parked again on every event.
         """
+        words = (waiting_for, waiting_for, waiting_for)
         async with self._writing() as connection:
-            rows = await _fetch(connection, _UNBLOCK, (self._now(), job_type, job_type))
+            rows = await _fetch(connection, _UNBLOCK, (self._now(), job_type, job_type, *words))
 
         released = [row["id"] for row in rows]
         if released:
-            log.info("job.unblocked", job_count=len(released), job_type=job_type)
+            log.info(
+                "job.unblocked",
+                job_count=len(released),
+                job_type=job_type,
+                waiting_for=waiting_for,
+            )
             self._work_arrived_unknown()
         return released
 

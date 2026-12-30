@@ -13,6 +13,7 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import Viewer
 from sift.kernel.db import Database
+from sift.kernel.forgetting import forget_gone_folders
 from sift.kernel.jobs import JobContext, JobQueue, WorkerPool, file_gone, register_handler
 from sift.kernel.media_sources import MissingAsset
 from sift.kernel.tests.jobs_helpers import drain
@@ -169,3 +170,33 @@ async def test_many_tasks_go_a_page_to_a_write_found_by_an_index(
         (json.dumps(files), "[]"),
     )
     assert any("ix_jobs_live_asset" in str(row["detail"]) for row in plan)
+
+
+async def test_the_waiting_tasks_of_files_no_folder_holds_go_with_the_folder(
+    temp_db: Database,
+    job_queue: JobQueue,
+    managed: Library,
+    add_file: Any,
+    started: Counter[str],
+) -> None:
+    """Identify's tasks blocked for models that are not here never start to find that their folder
+    was removed: they were still Blocked five minutes later."""
+    files = [
+        (await add_file(managed, kind, source=kind)).asset.id
+        for kind in ("accepted.mp4", "accepted.jpg")
+    ]
+    ids = {
+        (asset_id, state): await job_queue.enqueue("thumbnail", {"asset_id": asset_id, "n": state})
+        for asset_id in files
+        for state in ("blocked", "paused", "running")
+    }
+    outliving = await job_queue.enqueue("picture_of_a_creator", {"asset_id": files[0]})
+    for (_asset_id, state), job_id in ids.items():
+        await temp_db.execute("UPDATE jobs SET state = ? WHERE id = ?", (state, job_id))
+    await temp_db.execute("DELETE FROM asset_locations WHERE asset_id = ?", (files[0],))
+
+    await forget_gone_folders(temp_db)
+
+    left = await _states(temp_db)
+    kept = {ids[files[0], "running"], outliving}
+    assert set(left) == kept | {ids[files[1], one] for one in ("blocked", "paused", "running")}

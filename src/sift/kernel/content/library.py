@@ -443,6 +443,20 @@ SELECT * FROM asset_locations
 """
 
 
+_STILL_PLACED = """
+SELECT DISTINCT asset_id FROM asset_locations
+ WHERE asset_id IN (SELECT value FROM json_each(?))
+"""
+
+
+async def files_still_placed(database: Database, asset_ids: Collection[str]) -> set[str]:
+    """Which of these files some library folder still holds."""
+    if not asset_ids:
+        return set()
+    rows = await database.fetch_all(_STILL_PLACED, (json.dumps(sorted(set(asset_ids))),))
+    return {str(row["asset_id"]) for row in rows}
+
+
 async def folders_still_here(database: Database, ids: Collection[str]) -> set[str]:
     """Which of these library folders, and folders inside them, the library still has."""
     rows = await database.fetch_all(_STILL_HERE, {"ids": json.dumps(sorted(ids))}) if ids else ()

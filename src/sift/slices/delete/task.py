@@ -601,7 +601,7 @@ class _Run:
             await self.deleter.wait_for_held(
                 actor=self.actor,
                 tally=self.tally,
-                wait=HeldWait(self.going_on, self._waiting),
+                wait=HeldWait(self.going_on, self._waiting, self.context.queue),
                 journal=self._journal,
                 ours=self.ours,
             )

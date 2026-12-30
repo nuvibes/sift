@@ -78,10 +78,14 @@ UNLOCK_WAIT = "Waiting for your password to unlock "
 
 
 class WaitingForPassword(JobBlocked):
-    """Its saved secret is sealed until the password is given; `what` is it ("the stash-box keys")."""
+    """Its saved secret is sealed; `what` is it ("the stash-box keys")."""
 
     def __init__(self, what: str) -> None:
         super().__init__(f"{UNLOCK_WAIT}{what}.")
+
+
+WAITING_FOR_LOGIN = "Waiting for someone to sign in"
+WAITS_FOR_A_SIGN_IN = (UNLOCK_WAIT, WAITING_FOR_LOGIN)
 
 
 def waits_for_password(error: str | None) -> bool:
@@ -119,7 +123,7 @@ class NoLongerApplies(Exception):
 
 
 class JobLacksWhatItNeeds(JobFailedPermanently, ValueError):
-    """Queued without something it needs: fails once, in its own words."""
+    """Queued without something it needs: fails once."""
 
 
 class JobCanceled(Exception):

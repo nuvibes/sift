@@ -26,6 +26,7 @@ from sift.slices.faces import service as face_service
 from sift.slices.faces.folder_import import FACE_FOLDER_IMPORT, STAGED_PREFIX
 from sift.slices.faces.models import Depth, ScanStatus
 from sift.slices.faces.references import PersonReport
+from sift.slices.faces.service_weights import MODELS_NOT_INSTALLED
 from sift.testing.logs import uncached_log
 
 pytestmark = pytest.mark.unit
@@ -232,8 +233,8 @@ class RecordingQueue:
     #: What a release finds parked. Empty when nothing was waiting.
     parked: list[str] = field(default_factory=lambda: ["parked-1"])
 
-    async def unblock(self, *, job_type: str | None = None) -> list[str]:
-        self.unblocked.append(job_type)
+    async def unblock(self, *, waiting_for: str | None = None) -> list[str]:
+        self.unblocked.append(waiting_for)
         return list(self.parked)
 
     @property
@@ -867,20 +868,20 @@ async def test_a_release_that_found_nothing_parked_announces_nothing(
     context.queue.parked = []
     with capture_logs() as written:
         await face_jobs.fetch_weights(context, service=Recording())  # type: ignore[arg-type]
-    assert context.queue.unblocked == [face_jobs.FACE_SCAN]
+    assert context.queue.unblocked == [MODELS_NOT_INSTALLED]
     assert [line for line in written if line["event"] == "faces.scans.released"] == []
 
 
 async def test_the_models_arriving_releases_the_scans_that_were_waiting_for_them(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Releasing the jobs parked on the models, by type, so others stay parked."""
+    """Releasing the jobs parked on the models, by what they wait for, so others stay parked."""
     monkeypatch.setattr(face_jobs, "_PROGRESS_TICK", 0)
     context = Context()
 
     await face_jobs.fetch_weights(context, service=Recording())  # type: ignore[arg-type]
 
-    assert context.queue.unblocked == [face_jobs.FACE_SCAN]
+    assert context.queue.unblocked == [MODELS_NOT_INSTALLED]
 
 
 async def test_a_download_that_installed_nothing_releases_nothing(

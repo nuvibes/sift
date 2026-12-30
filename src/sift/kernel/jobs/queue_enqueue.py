@@ -13,7 +13,7 @@ from sift.kernel.db import Connection
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.queue_core import ASKED_AT, Arrival, QueueCore, arrival_of
 from sift.kernel.jobs.queue_rows import UnknownJobType, _check_payload, _fetch
-from sift.kernel.jobs.quiet_hours import AT_NOW, ATS
+from sift.kernel.jobs.quiet_hours import AT_NOW, AT_QUIET, ATS
 from sift.kernel.jobs.switchboard import JobSwitchedOff
 from sift.kernel.jobs.tuning import (
     BACKGROUND_PRIORITY,
@@ -118,6 +118,13 @@ _RUN_NOW = (
     "UPDATE jobs SET timing = 'now', run_after = NULL, updated_at = ?"
     " WHERE id = ? AND state = 'queued'"
     " AND (COALESCE(timing, '') <> 'now' OR run_after IS NOT NULL)"
+)
+
+# Run during quiet hours collapsing onto a row nobody pressed: its own moment, and what it
+# waited for, give way to the range.
+_WAIT_FOR_QUIET = (
+    "UPDATE jobs SET timing = 'quiet', run_after = NULL, error = NULL, updated_at = ?"
+    " WHERE id = ? AND state = 'queued' AND timing IS NULL"
 )
 
 # A wait that is over: the row may be claimed as soon as its quiet hours allow.
@@ -640,6 +647,10 @@ class Enqueuing(QueueCore):
             ):
                 await connection.execute(_RUN_NOW, (now, already))
                 self._work_arrived([arrival_of(job_type, already, AT_NOW, None, serialized)])
+            # AND A PRESS FOR QUIET HOURS PUTS OFF TO THEM what nobody has pressed to run now.
+            elif timing == AT_QUIET and waiting[0]["timing"] is None:
+                await connection.execute(_WAIT_FOR_QUIET, (now, already))
+                self._work_arrived([arrival_of(job_type, already, AT_QUIET, None, serialized)])
             # AND A SETTLE IS A MINUTE AFTER THE LAST FILE, NOT THE FIRST, so the pass runs once
             # the batch has landed.
             elif settle_at is not None:

@@ -7,8 +7,7 @@ import { saveSettings } from '$lib/settings-ui/settings';
 import { COPY } from '$lib/settings-ui/ScheduledTasks.search';
 import { toasts } from '$lib/shell/toasts.svelte';
 import { place, type ToastWords } from '$lib/components/common/toast-pieces';
-import { clock } from '$lib/shell/clock.svelte';
-import { clockTime, timeOfDay } from '$lib/shell/when';
+import { clockHour, timeOfDay } from '$lib/shell/when';
 
 /** Every task, with quiet hours at the top, exactly as the server describes them. */
 export type TasksView = components['schemas']['Tasks'];
@@ -33,17 +32,9 @@ const WHEN_QUIET = 'quiet';
 /** Quiet hours' two ends, as the server holds them: `HH:MM` on this device's clock. */
 type QuietRange = Pick<components['schemas']['QuietHoursView'], 'starts' | 'ends'>;
 
-/** One end of quiet hours in the reader's clock, the short way: "11 PM" on the twelve-hour clock
- * where the minutes are nought, "11:30 PM" where they are not, "23:00" on the twenty-four-hour
- * clock, whose hours are never written without their minutes. */
-export function quietTime(value: string): string {
-	const said = clockTime(value);
-	return clock.hours === '12' ? said.replace(/:00(?!\d)/, '') : said;
-}
-
 /** Quiet hours as a range a person reads: "11 PM to 7 AM", or "23:00 to 07:00". */
 export function quietRange(quiet: QuietRange): string {
-	return COPY.quiet.range(quietTime(quiet.starts), quietTime(quiet.ends));
+	return COPY.quiet.range(clockHour(quiet.starts), clockHour(quiet.ends));
 }
 
 /** What a When is called wherever it is drawn: the server's own words, and for the one that waits
@@ -185,7 +176,7 @@ settingChanges.subscribe(tasksPace);
  * any other. */
 function startSaid(startsAt: number): string {
 	const quiet = taskList.view?.quiet_hours;
-	return quiet && quiet.opens_at === startsAt ? quietTime(quiet.starts) : timeOfDay(startsAt);
+	return quiet && quiet.opens_at === startsAt ? clockHour(quiet.starts) : timeOfDay(startsAt);
 }
 
 /** A lead that ends in Activity, the place to follow a started run, as a link. */

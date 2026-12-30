@@ -235,6 +235,14 @@ export function clockTime(value: string): string {
 	return shapes().clockTime.format(Date.UTC(2000, 0, 1, Number(parts[1]), Number(parts[2])));
 }
 
+/** An hour of the day the short way: "11 PM" on the twelve-hour clock where the minutes are nought,
+ * "11:30 PM" where they are not, "23:00" on the twenty-four-hour clock, whose hours are never
+ * written without their minutes. */
+export function clockHour(value: string): string {
+	const said = clockTime(value);
+	return clock.hours === '12' ? said.replace(/:00(?!\d)/, '') : said;
+}
+
 export function dayOf(at: number): string {
 	return shapes().day.format(at * 1000);
 }

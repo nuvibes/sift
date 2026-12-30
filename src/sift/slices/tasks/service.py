@@ -451,7 +451,7 @@ class TasksService:
                 dry_running=task.id in rehearsing,
             )
             rows = self._rows(task)
-            record = None if rows else self._record(state, quiet.open)
+            record = None if rows else self._record(state, quiet)
             answers.append(replace(state, rows=rows, record=record))
         return answers
 
@@ -477,14 +477,14 @@ class TasksService:
         )
 
     @staticmethod
-    def _record(state: TaskState, quiet_open: bool) -> TaskRecord:
+    def _record(state: TaskState, hours: QuietHours) -> TaskRecord:
         """How upkeep Activity draws no row for stands, from its own rows of the queue."""
-        quiet = not quiet_open and state.held > 0 and state.held >= state.waiting
+        quiet = not hours.open and state.held > 0 and state.held >= state.waiting
         by = HeldBy.PAUSED if state.paused else HeldBy.QUIET_HOURS if quiet else None
         return record_of(
             Facts(
                 on=not state.switched_off,
-                held=None if by is None else HeldWork(by=by),
+                held=None if by is None else HeldWork(by=by, opens=hours.starts if quiet else None),
                 later=None
                 if state.next_run is None or state.waiting
                 else Later(at=state.next_run, why=LaterFor.SCHEDULE, said=LATER_SAID),

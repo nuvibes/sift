@@ -46,6 +46,7 @@ from sift.slices.faces.service import (
     FaceService,
     next_remeasure_page,
 )
+from sift.slices.faces.service_weights import MODELS_NOT_INSTALLED
 from sift.slices.faces.store_left_out import LeftOutStore
 
 log = get_logger(__name__)
@@ -445,8 +446,9 @@ async def fetch_weights(context: JobContext, *, service: FaceService) -> None:
     await context.set_progress(1.0)
     log.info("faces.weights.job_finished", installed=len(installed))
     if installed:
-        # The scans parked on the missing models run now; any that still lack them park again.
-        released = await context.queue.unblock(job_type=FACE_SCAN)
+        # What is parked on the missing models runs now, a file's scan or its task of several
+        # products; any that still lack them park again.
+        released = await context.queue.unblock(waiting_for=MODELS_NOT_INSTALLED)
         if released:
             log.info("faces.scans.released", count=len(released))
         # A family changed before its models arrived can now be measured.

@@ -108,7 +108,7 @@ async def test_a_count_a_moment_behind_the_queue_leaves_the_time_standing(
     alone = ("meaning",)
     _finish(book, clock, alone, 100)
     said = []
-    for left, tasks in ((360, 360), (360, 352), (350, 350), (350, 338)):
+    for left, tasks in ((360, 352), (352, 352), (352, 340), (340, 340)):
         clock.now += 2
         said.append(await _semantic(book, left=left, tasks=tasks, products=alone))
     assert [one.time_unknown for one in said] == [None] * 4

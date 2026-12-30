@@ -204,7 +204,7 @@ function standsAlone(window: string): string {
 }
 
 /** What a sub-task switched off says beside its count: why its files are not in the pass's. */
-export const SUB_TASK_OFF = TURNED_OFF;
+const SUB_TASK_OFF = TURNED_OFF;
 
 /** Where a switched-off pass is switched back on. */
 const CHANGE_IN_IMPORTING = 'Turn on in Import tasks';

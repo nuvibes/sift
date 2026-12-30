@@ -3,7 +3,8 @@
 	 * runs. */
 	import { onMount, type Snippet } from 'svelte';
 	import { Button, LabelledRow, Problem, Skeleton } from '$lib/components/common';
-	import { STAGES, quietRange, quietTime, taskList, type TaskView } from '$lib/jobs/tasks.svelte';
+	import { STAGES, quietRange, taskList, type TaskView } from '$lib/jobs/tasks.svelte';
+	import { clockHour } from '$lib/shell/when';
 	import Importing from './Importing.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import SettingRow from './SettingRow.svelte';
@@ -94,7 +95,7 @@
 		const quiet = taskList.view?.quiet_hours;
 		if (!quiet?.open) return null;
 		if (quiet.closes_at === null) return COPY.quiet.allDay;
-		return COPY.quiet.openNow(quietTime(quiet.ends));
+		return COPY.quiet.openNow(clockHour(quiet.ends));
 	});
 
 	onMount(() => {
