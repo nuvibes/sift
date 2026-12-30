@@ -35,6 +35,7 @@ from sift.kernel.enrichment import Enricher, Naming
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobQueue, WorkAhead, WorkerPool
 from sift.kernel.jobs.ledger import Ledger
+from sift.kernel.jobs.task_state import Refused
 from sift.kernel.lanes import StorageLanes
 from sift.kernel.media import Accelerator
 from sift.kernel.seams import (
@@ -122,6 +123,8 @@ WORK_AHEAD: Part[WorkAhead] = Part("work_ahead")
 POOL: Part[WorkerPool] = Part("pool")
 #: What each run of the long passes cost, and the time-left estimate read from it.
 LEDGER: Part[Ledger] = Part("ledger")
+#: The files each product gave up on, as a user is told of them.
+REFUSED: Part[Refused] = Part("refused")
 WORKBENCH: Part[Workbench] = Part("workbench")
 ENRICHER: Part[Enricher] = Part("enricher")
 #: Turning a name into a row of this library, or finding the row it already is.

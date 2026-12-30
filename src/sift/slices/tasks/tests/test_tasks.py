@@ -507,7 +507,7 @@ async def test_activity_and_tasks_say_one_last_run_for_a_chore_that_is_a_task(
     """
     from sift.kernel.jobs import WorkSummary
     from sift.kernel.jobs.schedules import get_schedule
-    from sift.slices.media_jobs.router import _housekeeping
+    from sift.slices.media_jobs.activity_chores import _housekeeping
 
     task = get_schedule("enrichment")
     assert task is not None and task.job_type is not None
@@ -1333,7 +1333,7 @@ async def test_a_task_whose_job_hands_out_work_ran_for_as_long_as_its_family(
     over when the last of it is, said in the sentence the walk ends with, folded the way Activity
     folds it, and Activity's row for the chore says the same."""
     from sift.kernel.jobs import WorkSummary
-    from sift.slices.media_jobs.router import _housekeeping
+    from sift.slices.media_jobs.activity_chores import _housekeeping
     from sift.testing.fixtures import FakeClock
 
     await temp_db.initialize_schema()

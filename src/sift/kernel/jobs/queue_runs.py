@@ -8,7 +8,7 @@ from collections.abc import Sequence
 
 from sift.kernel.db import Row
 from sift.kernel.jobs.queue_core import QueueCore
-from sift.kernel.jobs.queue_rows import _FOLDED, JobState, TaskRun
+from sift.kernel.jobs.queue_rows import _FOLDED, Ending, JobState, TaskRun
 
 #: The last few runs of each scheduled task, in one read for all of them, so the screen's cost does
 #: not grow with the number of tasks.
@@ -20,13 +20,13 @@ from sift.kernel.jobs.queue_rows import _FOLDED, JobState, TaskRun
 #: only (`noqa: S608`).
 _TASK_RUNS = (
     """
-SELECT id, type, started_at, created_at, state, error, place, runs,
+SELECT id, type, started_at, created_at, state, error, ending, place, runs,
        (SELECT MAX(step.updated_at) FROM jobs AS step WHERE step.root_id = run.id) AS ended_at,
        (SELECT page.note FROM jobs AS page
          WHERE page.root_id = run.id AND page.type = run.type
          ORDER BY page.id DESC LIMIT 1) AS said
   FROM (
-  SELECT id, type, started_at, created_at, state, error,
+  SELECT id, type, started_at, created_at, state, error, ending,
          ROW_NUMBER() OVER (
            -- ordered by the clock: a run is placed by when it began, a moment only the clock
            -- records (`started_at`); created_at stands in for a row from before that column
@@ -34,7 +34,7 @@ SELECT id, type, started_at, created_at, state, error, place, runs,
          ) AS place,
          COUNT(*) OVER (PARTITION BY type) AS runs
     FROM (
-      SELECT jobs.id, jobs.type, jobs.started_at, jobs.created_at,
+      SELECT jobs.id, jobs.type, jobs.started_at, jobs.created_at, jobs.ending,
              CASE WHEN jobs.state = 'failed' THEN jobs.error END AS error,
              CASE WHEN EXISTS (SELECT 1 FROM jobs AS step
                                 WHERE step.root_id = jobs.id
@@ -98,6 +98,7 @@ def _task_runs_from(rows: Sequence[Row]) -> dict[str, list[TaskRun]]:
                 note=None if going else (row["said"] or None),
                 runs_total=int(row["runs"]),
                 error=(row["error"] or None) if row["state"] == "failed" else None,
+                ending=Ending(row["ending"]) if row["ending"] and row["state"] == "done" else None,
             )
         )
     return runs

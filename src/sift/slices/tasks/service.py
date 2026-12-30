@@ -7,7 +7,7 @@ import asyncio
 import json
 import time
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from sift.kernel.access import Viewer
@@ -17,12 +17,15 @@ from sift.kernel.jobs import (
     CANCELABLE_STATES,
     JobQueue,
     JobState,
+    LaterFor,
     TaskRun,
     family_of,
     registered_families,
+    task_state,
 )
 from sift.kernel.jobs.failure_words import in_plain_words
 from sift.kernel.jobs.families import (
+    HOUSEKEEPING,
     LONG_PASSES,
     PRODUCT_FAMILIES,
     PRODUCT_TYPES,
@@ -48,6 +51,20 @@ from sift.kernel.jobs.schedules import (
     registered_schedules,
 )
 from sift.kernel.jobs.switchboard import QuietHold
+from sift.kernel.jobs.task_state import (
+    Doing,
+    Ends,
+    Facts,
+    Held,
+    HeldBy,
+    Later,
+    Left,
+    NoEnd,
+    Standings,
+    TaskRecord,
+    record_of,
+    together,
+)
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import Part
 from sift.slices.tasks.jobs import TASK_DRY_RUN
@@ -80,6 +97,9 @@ ViewerFor = Callable[[str], Awaitable[Viewer | None]]
 #: Dry runs are pressed by hand, so this many covers every task many times over.
 DRY_RUNS_READ = 100
 
+#: What a task whose schedule's next run has not come waits for.
+LATER_SAID = "Waiting for its scheduled time."
+
 #: Half a minute either side of the range is invisible, and it is one small read.
 KEEP_AWAKE_EVERY_SECONDS = 30.0
 
@@ -98,7 +118,7 @@ class LastRun:
 
     ended_at: int
     outcome: str
-    """done, failed or canceled."""
+    """One of `task_state.Outcome`."""
     seconds: int | None
     said: str | None
     """What it did, in its own sentence, or why it failed. None where it said nothing."""
@@ -125,6 +145,7 @@ class TaskState:
     dry_run: LastRun | None = None
     #: Whether a dry run is queued or working, so the row says so until its report lands.
     dry_running: bool = False
+    record: TaskRecord = field(default_factory=lambda: TaskRecord(state=Doing.IDLE))
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,8 +163,9 @@ def _last_job_of(run: TaskRun | None) -> LastRun | None:
     """A one-job task's last finished run in the row's words, or None."""
     if run is None or run.finished_at is None:
         return None
+    outcome = task_state.outcome_of(run.state, run.ending)
     return LastRun(
-        ended_at=run.finished_at, outcome=run.state.value, seconds=run.seconds, said=run.note
+        ended_at=run.finished_at, outcome=outcome.value, seconds=run.seconds, said=run.note
     )
 
 
@@ -164,6 +186,15 @@ def _last_line(event: LedgerEvent | None) -> LastRun | None:
     )
 
 
+def _in_the_record(last: LastRun) -> task_state.LastRun:
+    return task_state.LastRun(
+        ended_at=last.ended_at,
+        seconds=last.seconds,
+        outcome=task_state.Outcome(last.outcome),
+        said=last.said,
+    )
+
+
 def _just_ran(run: Run, ended: int, products: Sequence[str] = ()) -> LastRun:
     """An open run with nothing left, said as the run that just finished: its close waits out a
     gap for more work, and the row says what is true now rather than the run before it. Of a run
@@ -180,17 +211,12 @@ def _just_ran(run: Run, ended: int, products: Sequence[str] = ()) -> LastRun:
 def _last_of(run: RunRecord | None, products: Sequence[str] = ()) -> LastRun | None:
     """How a run from the work ledger ended, in the row's words, or None for no finished run: of
     one shared with other tasks, the part of it that made these `products`."""
-    if run is None or run.finished_at is None:
+    last = task_state.last_of_pass(run, products)
+    if last is None:
         return None
-    # A run stopped part way is CANCELED, never "done".
-    outcome = "done"
-    if run.stopped:
-        outcome = "canceled"
-    elif run.jobs_failed and not run.jobs_done:
-        outcome = "failed"
-    if (mine := own_part(run.spans, products)) is not None:
-        return LastRun(ended_at=mine[1], outcome=outcome, seconds=mine[1] - mine[0], said=None)
-    return LastRun(ended_at=run.finished_at, outcome=outcome, seconds=run.seconds, said=None)
+    return LastRun(
+        ended_at=last.ended_at, outcome=last.outcome.value, seconds=last.seconds, said=None
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,6 +230,8 @@ class _PartOfPasses:
     runs: tuple[str, ...]
     #: The passes it is all of.
     whole: frozenset[Family]
+    #: Every pass some of its work is of.
+    passes: frozenset[Family]
 
 
 _NOTHING_PAUSED = Pause()
@@ -230,7 +258,9 @@ class TasksService:
         folders: ReadFolders | None = None,
         viewer_for: ViewerFor | None = None,
         now: Callable[[], float] = time.time,
+        standings: Callable[[], Awaitable[Standings]] | None = None,
     ) -> None:
+        self._standings = standings  # None: a task's own rows say how it stands.
         self._queue = queue
         # Which parts of each task run alone, and which can be rehearsed (`parts.py`).
         self._parts = dict(parts or {})
@@ -394,6 +424,7 @@ class TasksService:
         files = await self._queue.waiting_files(self._types_of_files(tasks), hold.types)
         cannot_run = await self._cannot_run(pause)
         held_back = await self._held_for_the_benchmark(live)
+        standing = Standings({}, {}) if self._standings is None else await self._standings()
         answers: list[TaskState] = []
         for task in tasks:
             values = {key: await self._read(key) for key in task.keys_read()}
@@ -414,31 +445,65 @@ class TasksService:
             if task.every is not None and moment is not None:
                 waiting = max(0, waiting - 1)
                 held_now = min(held_now, waiting)
-            answers.append(
-                TaskState(
-                    task=task,
-                    when=task.when(values),
-                    on=task.is_on(values),
-                    cadence=task.cadence(values),
-                    labels=task.when_labels(values),
-                    last=None
-                    if held_back and self._put_aside(task, live, carried)
-                    else _just_ran(run, ended, self._products.get(task.id, ()))
-                    if run is not None and ended is not None and not work.running
-                    else lasts.get(task.id),
-                    next_run=self._next(task, values, quiet, work.holding, moment),
-                    waiting=waiting,
-                    held=held_now,
-                    running=work.running or (run is not None and ended is None),
-                    paused=not task.switched_off(values)
-                    and self._paused(task, pause, live, carried, cannot_run),
-                    switched_off=task.switched_off(values),
-                    drawn_keys=task.drawn_keys(values),
-                    dry_run=rehearsed.get(task.id),
-                    dry_running=task.id in rehearsing,
-                )
+            state = TaskState(
+                task=task,
+                when=task.when(values),
+                on=task.is_on(values),
+                cadence=task.cadence(values),
+                labels=task.when_labels(values),
+                last=None
+                if held_back and self._put_aside(task, live, carried)
+                else _just_ran(run, ended, self._products.get(task.id, ()))
+                if run is not None and ended is not None and not work.running
+                else lasts.get(task.id),
+                next_run=self._next(task, values, quiet, work.holding, moment),
+                waiting=waiting,
+                held=held_now,
+                running=work.running or (run is not None and ended is None),
+                paused=not task.switched_off(values)
+                and self._paused(task, pause, live, carried, cannot_run),
+                switched_off=task.switched_off(values),
+                drawn_keys=task.drawn_keys(values),
+                dry_run=rehearsed.get(task.id),
+                dry_running=task.id in rehearsing,
             )
+            answers.append(replace(state, record=self._record(state, standing)))
         return answers
+
+    def _record(self, state: TaskState, standing: Standings) -> TaskRecord:
+        """How this task stands: the record of the chore or the pass it is, of the passes it runs
+        together, or, for a part of a pass or upkeep Activity draws no row for, its own rows'."""
+        task = state.task
+        last = None if state.last is None else _in_the_record(state.last)
+        for chore in HOUSEKEEPING:
+            if chore.task == task.id and chore.job_type in standing.chores:
+                return standing.chores[chore.job_type].model_copy(update={"last": last})
+        mine = self._part_of_passes(task)
+        passes = [
+            standing.passes[one.value]
+            for one in LONG_PASSES
+            if mine is not None and mine.whole and one in mine.passes and one in standing.passes
+        ]
+        if len(passes) == 1:
+            return passes[0].model_copy(update={"last": last})
+        if passes:
+            return together(passes, queued=state.waiting, last=last)
+        quiet = state.held > 0 and state.held >= state.waiting
+        by = HeldBy.PAUSED if state.paused else HeldBy.QUIET_HOURS if quiet else None
+        return record_of(
+            Facts(
+                on=not state.switched_off,
+                held=None if by is None else Held(by=by),
+                later=None
+                if state.next_run is None or state.waiting
+                else Later(at=state.next_run, why=LaterFor.SCHEDULE, said=LATER_SAID),
+                running=int(state.running),
+                waiting=state.waiting,
+                left=Left(queued=state.waiting),
+                ends=Ends(unknown=NoEnd.NOT_PRICED),
+                last=last,
+            )
+        )
 
     async def _held_for_the_benchmark(self, live: Mapping[str, Mapping[str, int]]) -> bool:
         """Whether paused work waits for a job that has the queue to itself."""
@@ -531,13 +596,22 @@ class TasksService:
             products=tuple(products),
             runs=tuple(sorted(one for one in self._carriers if families.get(one) in passes)),
             whole=frozenset(whole),
+            passes=frozenset(passes),
         )
 
+    def products_of(self, task_id: str) -> tuple[str, ...]:
+        """The products this task makes; none for a task that is not products."""
+        return self._products.get(task_id, ())
+
     def _types_counted(self, task: ScheduledTask) -> tuple[str, ...]:
-        """The job types whose rows are this task's work by type alone, not product carriers."""
+        """The job types whose rows are this task's work by type alone, not product carriers: those
+        that follow its When, and those that make its products whatever starts them."""
         types = self.governed(task)
         if task.id in self._products:
-            return tuple(one for one in types if one not in self._carriers)
+            making = [PRODUCT_TYPES[one] for one in self._products[task.id] if one in PRODUCT_TYPES]
+            return tuple(
+                one for one in dict.fromkeys([*types, *making]) if one not in self._carriers
+            )
         return types
 
     def _types_of_files(self, tasks: Sequence[ScheduledTask]) -> list[str]:

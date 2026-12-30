@@ -200,6 +200,7 @@ async def build_sheet(
     for family in RUNS:
         sample[family] = await ledger.recent_runs(family)
     rows: list[BuildRow] = []
+    refused = await refused_by_product(access, content, products, viewer)
     ticked = [product.key for product in products if await product.switched_on()]
     counted = await count_lacking(products, content, products.keys(), ticked)
     for product in products:
@@ -219,7 +220,7 @@ async def build_sheet(
                 switched_on=on,
                 files=files,
                 seconds_per_file=None if seconds is None else round(seconds, 2),
-                cannot=await _left_out_count(access, content, viewer, product.key),
+                cannot=refused.get(product.key, 0),
             )
         )
     unfinished = await queue.unfinished_by_type()
@@ -235,19 +236,20 @@ async def build_sheet(
     )
 
 
-async def _left_out_count(
-    access: Repository, content: ContentStore, viewer: Viewer, product: str
-) -> int:
-    """How many files this product gave up on, as the wall its line opens counts them.
-
-    The table's own count first, because it is one index read and nearly always nought: a product
-    that has given up on nothing needs no scoped count to say so. Otherwise the Files wall's total
-    for `left_out:<product>`, for this viewer (`Repository.count_visible`), which is the number the
-    wall the link opens will say.
-    """
-    if await content.verdict_count(product) == 0:
-        return 0
-    return await access.count_visible(viewer, AssetFilter(where=Where("left_out", (product,))))
+async def refused_by_product(
+    access: Repository, content: ContentStore, products: ProductRegistry, viewer: Viewer
+) -> dict[str, int]:
+    """Each product's files it gave up on, of those with any, as the wall its line opens counts
+    them (`left_out:<product>`, for this viewer), so the line and the wall say one number."""
+    given_up = await content.products_given_up_on()
+    counted = {
+        product.key: await access.count_visible(
+            viewer, AssetFilter(where=Where("left_out", (product.key,)))
+        )
+        for product in products
+        if product.key in given_up
+    }
+    return {key: files for key, files in counted.items() if files}
 
 
 @router.post("/build", response_model=BuildStarted, dependencies=[Depends(csrf_protect)])

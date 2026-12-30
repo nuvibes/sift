@@ -184,6 +184,8 @@ class TaskRun:
     runs_total: int
     #: Why a failed run failed, as the head's row records it, or None.
     error: str | None = None
+    #: How a done run ended where it did not do all it was asked (`Ending`), or None.
+    ending: Ending | None = None
 
     @property
     def seconds(self) -> int | None:

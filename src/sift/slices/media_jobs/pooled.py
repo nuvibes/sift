@@ -16,6 +16,7 @@ from sift.kernel.jobs import registered_product_carriers, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead
+from sift.kernel.jobs.task_state import NoEnd
 from sift.kernel.jobs.time_left import ANY_KIND, Import, Key
 from sift.slices.media_jobs.activity_wire import FamilyOfWork, KindOfWork
 from sift.slices.media_jobs.job_types import PROBE
@@ -660,7 +661,7 @@ def _shown(
             update={
                 "quick_seconds": None,
                 "slow_seconds": None,
-                "time_unknown": _calculating(ledger, family),
+                **_calculating(ledger, family),
             }
         )
         return
@@ -731,7 +732,12 @@ async def say(
 
 def _said_stalled(row: FamilyOfWork) -> FamilyOfWork:
     return row.model_copy(
-        update={"quick_seconds": None, "slow_seconds": None, "time_unknown": STALLED}
+        update={
+            "quick_seconds": None,
+            "slow_seconds": None,
+            "time_unknown": STALLED,
+            "no_end": NoEnd.STALLED,
+        }
     )
 
 
@@ -844,13 +850,15 @@ def _unsettled(
         update |= {
             "quick_seconds": None,
             "slow_seconds": None,
-            "time_unknown": _calculating(ledger, family),
+            **_calculating(ledger, family),
         }
     answer[family.value] = row.model_copy(update=update)
 
 
-def _calculating(ledger: Ledger, family: Family) -> str:
+def _calculating(ledger: Ledger, family: Family) -> dict[str, object]:
     """What a row says while it has no range: that nothing of its work has finished yet, or that
     it is measuring. One answer for a row priced and a row whose count is being taken again, so
     the two never take turns on screen, and no clock: when a rate is quoted is the work's."""
-    return FIRST_FILES if ledger.ready_in(family) is None else time_left.MEASURING
+    if ledger.ready_in(family) is None:
+        return {"time_unknown": FIRST_FILES, "no_end": NoEnd.FIRST_FILES}
+    return {"time_unknown": time_left.MEASURING, "no_end": NoEnd.MEASURING}

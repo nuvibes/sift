@@ -322,3 +322,13 @@ def why_left_out(code: str, reason: str, detected: str | None = None) -> str:
     if code == "format_not_processed":
         return reason if reason in _NAMED else format_refused(detected or refused_format(reason))
     return VERDICT_WORDS.get(code) or in_plain_words(reason)
+
+
+#: The kinds that end the same way however often they are tried: the cause is in the work.
+_STAYS = frozenset({"retired", "folder-removed", "format-not-processed", "unreadable"})
+
+
+def retry_helps(error: str) -> bool:
+    """Whether running failed work again may end another way."""
+    kind = kind_of(error)
+    return kind is None or kind.name not in _STAYS

@@ -40,7 +40,7 @@ pytestmark = pytest.mark.unit
 EVERY_ROW = _counting(FilesToRead(uncounted=1))
 ROUTER = sys.modules[not_known_yet.__module__]
 share_pace = sys.modules[ShareWaits.__module__]
-ROUTES = sys.modules["sift.slices.media_jobs.router"]
+reading = sys.modules["sift.slices.media_jobs.reading"]
 
 
 def _family(label: str, *, waiting: int, quick: int | None, slow: int | None) -> FamilyOfWork:
@@ -343,13 +343,13 @@ def test_a_pass_whose_task_is_not_registered_keeps_its_own_runs(
     def task(job_type: str | None) -> Any:
         return lambda task_id: SimpleNamespace(job_type=job_type and f"{job_type}-{task_id}")
 
-    monkeypatch.setattr(ROUTES, "get_schedule", task("run"))
-    tasked = ROUTES._run_types()
-    monkeypatch.setattr(ROUTES, "get_schedule", lambda _task: None)
-    unregistered = ROUTES._run_types()
-    monkeypatch.setattr(ROUTES, "get_schedule", task(None))
-    assert ROUTES._run_types() == unregistered
-    for family, task_id in ROUTER.FAMILY_TASKS.items():
+    monkeypatch.setattr(reading, "get_schedule", task("run"))
+    tasked = reading._run_types()
+    monkeypatch.setattr(reading, "get_schedule", lambda _task: None)
+    unregistered = reading._run_types()
+    monkeypatch.setattr(reading, "get_schedule", task(None))
+    assert reading._run_types() == unregistered
+    for family, task_id in reading.FAMILY_TASKS.items():
         assert tasked[family] == [*unregistered[family], f"run-{task_id}"]
 
 

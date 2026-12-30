@@ -504,7 +504,8 @@ async def test_a_count_older_than_a_runs_end_holds_the_shown_range_and_is_not_sc
     pooled._STEADY.forget(Family.GENERATE)
     fresh = await _priced_together(_answer(), WORK, KINDS, book, 4, False, recount=2.5)
     # The words a priced row with no range says (`_calculating`), with no clock.
-    assert fresh["generate"].time_unknown == pooled._calculating(book, Family.GENERATE)
+    said = pooled._calculating(book, Family.GENERATE)
+    assert (fresh["generate"].time_unknown, fresh["generate"].no_end) == tuple(said.values())
     assert fresh["generate"].time_unknown == MEASURING
 
 

@@ -24,6 +24,7 @@ from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.work_ahead import Ahead
 from sift.kernel.jobs.worker_pool import WorkerPool
+from sift.slices.media_jobs.activity_waits import PAUSED_FOR_THE_BENCHMARK
 from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.performance import (
     benchmark,
@@ -60,7 +61,7 @@ WORK = "stand_in_picture"
 ENDS = "pass"
 STAYS = f"import time; time.sleep({HELD_SECONDS})"
 
-activity = importlib.import_module("sift.slices.media_jobs.router")
+activity = importlib.import_module("sift.slices.media_jobs.reading")
 
 
 class Pictures:
@@ -196,7 +197,7 @@ async def test_work_a_benchmark_holds_back_is_paused_says_so_and_its_wait_is_not
         families, _ = await activity._families_and_holds(
             job_queue, work, None, pool, summary.states, Ahead()
         )
-        assert families[Family.GENERATE.value].reason == activity.PAUSED_FOR_THE_BENCHMARK
+        assert families[Family.GENERATE.value].reason == PAUSED_FOR_THE_BENCHMARK
 
         holds.release.set()
         await _until(lambda: pictures.running == 12)

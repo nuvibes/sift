@@ -74,10 +74,10 @@ def test_the_page_says_when_scheduled_and_put_off_work_starts_and_why(
 
     chores = {one["job_type"]: one for one in page["housekeeping"]}
     backup, duplicates = chores["backup_run"], chores["dedup_scan"]
-    assert backup["later"] == {"at": later, "why": "schedule", "said": SCHEDULED}
+    assert backup["later"] == {"at": later, "why": "schedule", "said": SCHEDULED, "folders": []}
     assert (backup["outstanding"], backup["reason"]) == (0, SCHEDULED)
     assert (backup["quick_seconds"], backup["slow_seconds"]) == (None, None)
-    assert duplicates["later"] == {"at": later, "why": "settling", "said": SETTLING}
+    assert duplicates["later"] == {"at": later, "why": "settling", "said": SETTLING, "folders": []}
     assert duplicates["reason"] == SETTLING
     enrichment = chores["stash_box_scan"]
     assert (enrichment["later"]["why"], enrichment["reason"]) == (

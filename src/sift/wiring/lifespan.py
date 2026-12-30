@@ -12,6 +12,7 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager, suppress
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
 from fastapi import FastAPI
@@ -64,6 +65,7 @@ from sift.slices import (
     workbench,
 )
 from sift.slices.diagnosis import RECORDER
+from sift.slices.importing.router import refused_by_product
 from sift.slices.media_jobs.router import say_while_running
 from sift.slices.semantic.kept_files import prints_kept_for
 from sift.wiring.backups import build_backup, build_libraries
@@ -313,6 +315,7 @@ async def _build_features(
         products, wiring.part_of_app(app, importing.SERVICE), store.content
     )
     build_work_ahead(app, store, queue, products, understanding)
+    provide(app, wiring.REFUSED, partial(refused_by_product, store.access, store.content, products))
     await build_search(app, store, queue)
     build_selections(app, store, queue)
     return _Built(queue, marks, master_keys, hub, downloads, segment_cache, understanding)

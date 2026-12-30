@@ -50,7 +50,7 @@ SELECT a.id, {{PRESENT}} AS present, a.probed_at IS NOT NULL AS probed,
     PRESENT=HAS_A_PRESENT_COPY,
 )
 
-_COUNT_VERDICTS = "SELECT COUNT(*) AS total FROM file_verdicts WHERE product = ? AND transient = 0"
+_REFUSING = "SELECT DISTINCT product FROM file_verdicts WHERE transient = 0"
 
 _VERDICTED_IDS = "SELECT asset_id FROM file_verdicts WHERE product = ? AND transient = 0"
 
@@ -159,10 +159,9 @@ class Verdicts(StoreCore):
         rows = await self._db.fetch_all(_VERDICTED_IDS, (str(product),))
         return {str(row["asset_id"]) for row in rows}
 
-    async def verdict_count(self, product: VerdictProduct | str) -> int:
-        """How many files this product has given up on. The sheet's own line for the row."""
-        (row,) = await self._db.fetch_all(_COUNT_VERDICTS, (str(product),))
-        return int(row["total"])
+    async def products_given_up_on(self) -> set[str]:
+        """The products that have given up on any file: nearly always none, and one read."""
+        return {str(row["product"]) for row in await self._db.fetch_all(_REFUSING, ())}
 
     async def clear_verdicts(self, product: VerdictProduct | str) -> int:
         """Forget every verdict for this product, so the next Build offers those files again.

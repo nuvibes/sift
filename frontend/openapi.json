@@ -3445,6 +3445,10 @@
             "description": "Why this chore is not running, in one sentence, or null: 'Waiting for quiet hours.' while its outstanding work waits for them and the range is shut, 'Paused.' while a pause holds it, whether or not any of it waits. The same sentence a long pass carries in its own `reason`.",
             "title": "Reason"
           },
+          "record": {
+            "$ref": "#/components/schemas/TaskRecord",
+            "description": "How this work stands, the same record its task has on Tasks."
+          },
           "running": {
             "default": 0,
             "description": "How many of these are being worked on now.",
@@ -3479,6 +3483,7 @@
         "required": [
           "job_type",
           "label",
+          "record",
           "running",
           "outstanding",
           "later",
@@ -5590,6 +5595,20 @@
         "title": "Dismissal",
         "type": "object"
       },
+      "Doing": {
+        "description": "What a task is doing. Each value is one answer, with its reason beside it.",
+        "enum": [
+          "working",
+          "due",
+          "later",
+          "held",
+          "idle",
+          "off",
+          "cannot_run"
+        ],
+        "title": "Doing",
+        "type": "string"
+      },
       "DownloadAccepted": {
         "description": "A link was handed to the downloader. Watch the download row to see it fetch and import.",
         "properties": {
@@ -7008,6 +7027,50 @@
         "title": "Ending",
         "type": "string"
       },
+      "Ends": {
+        "description": "When some work ends: a range in seconds from now, or the one reason there is none.",
+        "properties": {
+          "quick": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quick"
+          },
+          "slow": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slow"
+          },
+          "unknown": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoEnd"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "quick",
+          "slow",
+          "unknown"
+        ],
+        "title": "Ends",
+        "type": "object"
+      },
       "EnrichEntities": {
         "description": "Ask the stash-boxes about some people, sites or tags, by id: a name is not an identity.",
         "properties": {
@@ -7790,6 +7853,39 @@
         "title": "FacetValue",
         "type": "object"
       },
+      "Failed": {
+        "description": "The failed runs a person can still act on.",
+        "properties": {
+          "retry_helps": {
+            "description": "Whether running it again may end another way: no for a failure of a kind that stays (a file that is damaged).",
+            "title": "Retry Helps",
+            "type": "boolean"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the newest of them failed, in plain words.",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "runs",
+          "why",
+          "retry_helps"
+        ],
+        "title": "Failed",
+        "type": "object"
+      },
       "FailedHour": {
         "description": "An hour with sign-ins refused from outside the local network.",
         "properties": {
@@ -7938,6 +8034,16 @@
             "description": "How many files wait for their task's own run, in one sentence said after the time left, or null: while only files being imported run, the time left is theirs alone.",
             "title": "For Task"
           },
+          "held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/sift__kernel__jobs__task_state__Held"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -7964,6 +8070,16 @@
               }
             ],
             "description": "Where every waiting task of this pass is put off: when the first of them starts and why, `said` being the row's `reason`."
+          },
+          "no_end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NoEnd"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "on": {
             "default": true,
@@ -8044,6 +8160,10 @@
             ],
             "description": "Why this pass is not running, in one sentence, or null while it is. Said here rather than worked out on the screen: only the server knows whether a family's types are capped to nothing for the night or held behind another pass.",
             "title": "Reason"
+          },
+          "record": {
+            "$ref": "#/components/schemas/TaskRecord",
+            "description": "How this pass stands, the same record its task has on Tasks."
           },
           "running": {
             "default": 0,
@@ -8144,6 +8264,9 @@
         },
         "required": [
           "label",
+          "record",
+          "held",
+          "no_end",
           "outstanding",
           "waiting",
           "waiting_files",
@@ -12274,28 +12397,6 @@
         "title": "HardwareView",
         "type": "object"
       },
-      "Held": {
-        "description": "What is paused after a press: the whole queue, and the job types paused one by one.",
-        "properties": {
-          "paused": {
-            "title": "Paused",
-            "type": "boolean"
-          },
-          "types": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Types",
-            "type": "array"
-          }
-        },
-        "required": [
-          "paused",
-          "types"
-        ],
-        "title": "Held",
-        "type": "object"
-      },
       "HeldBackFile": {
         "description": "A file the new models haven't described, which holds the switch back.",
         "properties": {
@@ -12343,6 +12444,21 @@
         ],
         "title": "HeldBackFiles",
         "type": "object"
+      },
+      "HeldBy": {
+        "description": "What keeps a task's waiting work from starting.",
+        "enum": [
+          "paused",
+          "quiet_hours",
+          "window",
+          "benchmark",
+          "database_check",
+          "no_room",
+          "password",
+          "other_tasks"
+        ],
+        "title": "HeldBy",
+        "type": "string"
       },
       "HeldFaces": {
         "description": "Face descriptions swaps brought for somebody this library already had, held until added,\nand the devices they came from where that is known (none for a swap History no longer has).",
@@ -14269,6 +14385,51 @@
         "title": "LastPassView",
         "type": "object"
       },
+      "LastRun": {
+        "description": "How a task's last run ended.",
+        "properties": {
+          "ended_at": {
+            "description": "When it ended, in seconds since the epoch.",
+            "title": "Ended At",
+            "type": "integer"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it did in its own sentence, or why it failed; null where it said nothing.",
+            "title": "Said"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long it took, or null where that is not known.",
+            "title": "Seconds"
+          }
+        },
+        "required": [
+          "ended_at",
+          "seconds",
+          "outcome",
+          "said"
+        ],
+        "title": "LastRun",
+        "type": "object"
+      },
       "LastRunView": {
         "description": "How a task's last run ended.",
         "properties": {
@@ -14278,9 +14439,7 @@
             "type": "integer"
           },
           "outcome": {
-            "description": "done, failed or canceled.",
-            "title": "Outcome",
-            "type": "string"
+            "$ref": "#/components/schemas/Outcome"
           },
           "report": {
             "anyOf": [
@@ -14336,6 +14495,14 @@
             "title": "At",
             "type": "integer"
           },
+          "folders": {
+            "description": "The library folders that do not answer, where all of it waits for them.",
+            "items": {
+              "$ref": "#/components/schemas/NamedFolder"
+            },
+            "title": "Folders",
+            "type": "array"
+          },
           "said": {
             "description": "What it waits for, in one sentence, with no time in it.",
             "title": "Said",
@@ -14349,7 +14516,8 @@
         "required": [
           "at",
           "why",
-          "said"
+          "said",
+          "folders"
         ],
         "title": "Later",
         "type": "object"
@@ -14933,6 +15101,36 @@
           "gone"
         ],
         "title": "LedgerThingView",
+        "type": "object"
+      },
+      "Left": {
+        "description": "What a task still has to do, in files (in runs, for a task that is not files). The three\nare apart, and together they are all of it.",
+        "properties": {
+          "coming": {
+            "default": 0,
+            "description": "What is handed out by itself later: files not read yet.",
+            "title": "Coming",
+            "type": "integer"
+          },
+          "on_request": {
+            "default": 0,
+            "description": "What starts only when somebody runs the task.",
+            "title": "On Request",
+            "type": "integer"
+          },
+          "queued": {
+            "default": 0,
+            "description": "What a task is queued or running for.",
+            "title": "Queued",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "coming",
+          "on_request"
+        ],
+        "title": "Left",
         "type": "object"
       },
       "LeftCopyView": {
@@ -19307,6 +19505,19 @@
         "title": "NewStashLibrary",
         "type": "object"
       },
+      "NoEnd": {
+        "description": "Why nothing can say when a task's work ends.",
+        "enum": [
+          "counting",
+          "first_files",
+          "measuring",
+          "stalled",
+          "a_person",
+          "not_priced"
+        ],
+        "title": "NoEnd",
+        "type": "string"
+      },
       "OCountWrite": {
         "description": "One press of the O mark, one press taken back, or the tally cleared.",
         "properties": {
@@ -19909,6 +20120,19 @@
         ],
         "title": "OthersPersonView",
         "type": "object"
+      },
+      "Outcome": {
+        "description": "How a run ended.",
+        "enum": [
+          "done",
+          "partly",
+          "nothing_to_do",
+          "no_longer_applies",
+          "failed",
+          "canceled"
+        ],
+        "title": "Outcome",
+        "type": "string"
       },
       "PackExportRequest": {
         "description": "Which People and waiting entries go in the file (both empty is everybody), and whether\ntheir pictures do, which is opt-in.",
@@ -34535,6 +34759,151 @@
         "title": "TakenAddress",
         "type": "object"
       },
+      "TaskRecord": {
+        "description": "One task as it stands, the same on every screen.",
+        "properties": {
+          "done": {
+            "default": 0,
+            "description": "Files that have this work, counted.",
+            "title": "Done",
+            "type": "integer"
+          },
+          "ends": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ends"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When what is queued ends, or null where nothing counts down to an end."
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/sift__kernel__jobs__task_state__Held"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "later": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Later"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left": {
+            "$ref": "#/components/schemas/Left"
+          },
+          "on": {
+            "description": "What its running tasks are making, by product key.",
+            "items": {
+              "type": "string"
+            },
+            "title": "On",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it can't run here, in its feature's own words, or null.",
+            "title": "Problem"
+          },
+          "refused": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Files this work was tried on and can't be done for, by product key: in no part of `left`, `done` or `total`. Counted as this user sees the library.",
+            "title": "Refused",
+            "type": "object"
+          },
+          "running": {
+            "default": 0,
+            "description": "How many of its tasks are running now.",
+            "title": "Running",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/Doing",
+            "description": "`working`: under way. `due`: queued, and next to start. `later`: starts at a moment of its own (`later`). `held`: kept from starting (`held`). `idle`: nothing it would start by itself now; `left` says what waits. `off`: turned off. `cannot_run`: this device can't run it (`problem`)."
+          },
+          "total": {
+            "default": 0,
+            "description": "`done` and all of `left`: every file that wants it.",
+            "title": "Total",
+            "type": "integer"
+          },
+          "waiting": {
+            "default": 0,
+            "description": "How many of its tasks are queued and due.",
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "with_the_read": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ends"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While files are still coming, when the last of them is done too: never before the scan is. Null with none coming."
+          }
+        },
+        "required": [
+          "state",
+          "held",
+          "later",
+          "problem",
+          "on",
+          "running",
+          "waiting",
+          "left",
+          "done",
+          "total",
+          "refused",
+          "ends",
+          "with_the_read",
+          "last",
+          "failed"
+        ],
+        "title": "TaskRecord",
+        "type": "object"
+      },
       "TaskStarted": {
         "description": "What one press queued.",
         "properties": {
@@ -34728,6 +35097,10 @@
             "title": "Reads",
             "type": "array"
           },
+          "record": {
+            "$ref": "#/components/schemas/TaskRecord",
+            "description": "How it stands, the same record its row has on Activity."
+          },
           "running": {
             "description": "Whether a run of it is going: any of its work running this moment, or its pass's run still open in the work ledger, which closes a little after its last task.",
             "title": "Running",
@@ -34806,6 +35179,7 @@
           "set_in",
           "last",
           "next_run",
+          "record",
           "waiting",
           "unit",
           "units",
@@ -37007,6 +37381,41 @@
         "title": "ZipsInFolder",
         "type": "object"
       },
+      "sift__kernel__jobs__task_state__Held": {
+        "description": "What keeps waiting work from starting.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/HeldBy"
+          },
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `window`, the hour it opens, HH:MM, where it is known.",
+            "title": "Opens"
+          },
+          "tasks": {
+            "description": "For `other_tasks`, the tasks ahead of it, by name.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "opens",
+          "tasks"
+        ],
+        "title": "Held",
+        "type": "object"
+      },
       "sift__slices__collections__models__CoverWrite": {
         "description": "Which item to wear as the cover (it must be in the collection), or null for none.",
         "properties": {
@@ -37139,6 +37548,28 @@
           "vault"
         ],
         "title": "VaultWrite",
+        "type": "object"
+      },
+      "sift__slices__media_jobs__router_controls__Held": {
+        "description": "What is paused after a press: the whole queue, and the job types paused one by one.",
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paused",
+          "types"
+        ],
+        "title": "Held",
         "type": "object"
       },
       "sift__slices__people__models__CoverWrite": {
@@ -50011,7 +50442,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Held"
+                  "$ref": "#/components/schemas/sift__slices__media_jobs__router_controls__Held"
                 }
               }
             },
@@ -50137,7 +50568,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Held"
+                  "$ref": "#/components/schemas/sift__slices__media_jobs__router_controls__Held"
                 }
               }
             },

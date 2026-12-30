@@ -9,6 +9,7 @@ now | Run during quiet hours, which every other button that starts the same work
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -20,6 +21,7 @@ from sift.kernel.jobs import unlisted_job_types
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import one_reading
+from sift.kernel.jobs.task_state import Outcome, TaskRecord, with_refused
 from sift.kernel.settings_registry import get_registered
 from sift.kernel.wire import DiskPath, MayQuoteAPath, Wire
 from sift.kernel.wiring import part_of, part_or_none
@@ -70,7 +72,7 @@ class LastRunView(Wire):
     """How a task's last run ended."""
 
     ended_at: int = Field(description="When it ended, in seconds since the epoch.")
-    outcome: str = Field(description="done, failed or canceled.")
+    outcome: Outcome
     seconds: int | None = Field(description="How long it took, or null where that is not known.")
     said: MayQuoteAPath | None = Field(
         description="What it did in its own sentence, or why it failed; null where it said nothing."
@@ -135,6 +137,9 @@ class TaskView(Wire):
     last: LastRunView | None = Field(description="How its last run ended, or null if none has.")
     next_run: int | None = Field(
         description="When it next starts on its own, or null: press-only, or waiting for work."
+    )
+    record: TaskRecord = Field(
+        description="How it stands, the same record its row has on Activity."
     )
     waiting: int = Field(description="Its work not started yet, counted in `unit`.")
     unit: str = Field(description="What one of `waiting` is, said once: file, or run.")
@@ -263,7 +268,7 @@ def _last_view(last: LastRun | None) -> LastRunView | None:
         if last is None
         else LastRunView(
             ended_at=last.ended_at,
-            outcome=last.outcome,
+            outcome=Outcome(last.outcome),
             seconds=last.seconds,
             said=last.said,
             report=_report_view(last.report),
@@ -304,10 +309,14 @@ async def read_tasks(
     """
     # Every setting the screen asks, read once for it.
     async with one_reading():
-        return await _tasks(viewer, service, _pause(request))
+        refused = part_or_none(request, wiring.REFUSED)
+        given_up = {} if refused is None else await refused(viewer)
+        return await _tasks(viewer, service, _pause(request), given_up)
 
 
-async def _tasks(viewer: Viewer, service: TasksService, pause: Pause) -> Tasks:
+async def _tasks(
+    viewer: Viewer, service: TasksService, pause: Pause, refused: Mapping[str, int]
+) -> Tasks:
     quiet = await service.quiet_hours()
     states = await service.states(viewer, pause)
     return Tasks(
@@ -338,6 +347,7 @@ async def _tasks(viewer: Viewer, service: TasksService, pause: Pause) -> Tasks:
                 set_in=state.task.set_in,
                 last=_last_view(state.last),
                 next_run=state.next_run,
+                record=with_refused(state.record, service.products_of(state.task.id), refused),
                 waiting=state.waiting,
                 unit=state.task.unit[0],
                 units=state.task.unit[1],

@@ -331,7 +331,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_time_left.py \
     src/sift/kernel/tests/test_job_schedules.py src/sift/kernel/tests/test_switchboard.py \
     src/sift/kernel/tests/test_paging.py \
-    src/sift/kernel/tests/test_task_timing.py src/sift/kernel/tests/test_work_ahead.py \
+    src/sift/kernel/tests/test_task_timing.py src/sift/kernel/tests/test_task_state.py src/sift/kernel/tests/test_work_ahead.py \
     src/sift/kernel/tests/test_failure_words.py src/sift/kernel/tests/test_jobs_line.py \
     src/sift/kernel/tests/test_waiting_for_password.py src/sift/kernel/tests/test_history_pressed.py \
     src/sift/kernel/tests/test_jobs_carry_forward.py src/sift/kernel/tests/test_jobs_give_way.py src/sift/kernel/tests/test_jobs_storage_known.py \

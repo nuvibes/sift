@@ -7,9 +7,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import time
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from functools import partial
-from typing import Annotated, Any, Literal, NamedTuple, TypeVar
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import Field
@@ -31,46 +31,36 @@ from sift.kernel.jobs import (
     JobPage,
     JobQueue,
     JobState,
-    PutOff,
     WorkAhead,
     WorkerPool,
-    WorkKind,
-    WorkSummary,
     by_itself_job_types,
     later_for,
-    registered_families,
     registered_job_names,
-    registered_product_carriers,
     unlisted_job_types,
     waits_for_password,
 )
-from sift.kernel.jobs.failure_words import in_one_line, in_plain_words, kind_of, tools_words
-from sift.kernel.jobs.families import BACKGROUND, LONG_PASSES, Family
+from sift.kernel.jobs.failure_words import (
+    in_one_line,
+    tools_words,
+)
+from sift.kernel.jobs.families import BACKGROUND, LONG_PASSES, Family, products_of
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_enqueue import PRESS
-from sift.kernel.jobs.queue_rows import FilesToRead
-from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.switchboard import one_reading
-from sift.kernel.jobs.work_ahead import Ahead
-from sift.kernel.log import JobCost, costing, get_logger, timing_hook
+from sift.kernel.jobs.task_state import (
+    Refused,
+    with_refused,
+)
+from sift.kernel.log import JobCost, costing, get_logger
 from sift.kernel.sampling import PREVIEW_SHAPE_SETTING, preview_shape
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.wire import Wire, details_on, pieces_of
 from sift.kernel.wiring import ACCESS, DATABASE, LEDGER, LIBRARY, part_or_none
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.media_jobs import pooled
-from sift.slices.media_jobs.activity_chores import _housekeeping as _housekeeping
 from sift.slices.media_jobs.activity_families import (
-    _UNFINISHED_STATES,
-    FAMILY_TASKS,
     Away,
-    _families,
-    _held_for_quiet_hours,
     later_of,
-    over_folders,
-)
-from sift.slices.media_jobs.activity_families import (
-    PAUSED_FOR_THE_BENCHMARK as PAUSED_FOR_THE_BENCHMARK,
 )
 from sift.slices.media_jobs.activity_wire import Chore as Chore
 from sift.slices.media_jobs.activity_wire import FailureLine as FailureLine
@@ -88,9 +78,8 @@ from sift.slices.media_jobs.activity_wire import StepSummary as StepSummary
 from sift.slices.media_jobs.activity_wire import Stopped as Stopped
 from sift.slices.media_jobs.folds import fold_tops
 from sift.slices.media_jobs.jobs import REBUILD_PREVIEWS, REBUILD_THUMBNAILS, preview_recipe
-from sift.slices.media_jobs.presses import read_presses
+from sift.slices.media_jobs.reading import _timed, read_the_tasks
 from sift.slices.media_jobs.router_controls import controls, held_views
-from sift.slices.media_jobs.share_pace import _paced_by, _pool_bound
 
 log = get_logger(__name__)
 
@@ -145,6 +134,11 @@ def _pool(request: Request) -> WorkerPool | None:
     return part_or_none(request, wiring.POOL)
 
 
+def _refused(request: Request) -> Refused | None:
+    """The files each product gave up on, or None in a test built without the products."""
+    return part_or_none(request, wiring.REFUSED)
+
+
 #: What a row of a type this version has no handler for is called: work an older release did.
 OLDER_TASK = "Task from an older version"
 
@@ -165,7 +159,7 @@ def _later(job: Job) -> Later | None:
     if job.state is not JobState.QUEUED or job.run_after is None or job.run_after <= time.time():
         return None
     why = later_for(job.type, words=job.error, scheduled=job.payload.get("scheduled") is True)
-    return later_of([Away(job.error or "", None, job.run_after, why)])[0]
+    return later_of([Away(job.error or "", None, job.run_after, why)])
 
 
 def _view(
@@ -278,123 +272,6 @@ async def _task_named(
     return NamedTask(name=_name_of(job), subject=subject, subject_kind=kind, subject_id=subject_id)
 
 
-class _Holds(NamedTuple):
-    """What quiet hours hold, what waits for the password, and whether the disk has room."""
-
-    held: Mapping[str, int]
-    sealed: dict[str, int]
-    room: bool
-    away: Mapping[str, Sequence[Away]]
-
-
-async def _folders_of(
-    library: LibraryStore | None, away: Mapping[str, Sequence[PutOff]], names: Mapping[str, str]
-) -> dict[str, NamedFolder]:
-    """Each library folder a row put off is about, by its root, of those Sift still has."""
-    if library is None:
-        return {}
-    roots = {one.root_id for rows in away.values() for one in rows if one.root_id in names}
-    found = {}
-    for root_id in filter(None, roots):
-        row = await library.root_folder(root_id)
-        found[root_id] = NamedFolder(id=None if row is None else row.id, name=names[root_id])
-    return found
-
-
-async def _families_and_holds(
-    queue: JobQueue,
-    work: dict[str, KindOfWork],
-    ledger: Ledger | None,
-    pool: WorkerPool | None,
-    listed: dict[str, dict[str, int]],
-    counted: Ahead,
-    library: LibraryStore | None = None,
-    unread: FilesToRead | None = None,
-) -> tuple[dict[str, FamilyOfWork], _Holds]:
-    """The long passes' rows, with what holds their work back."""
-    held = await _held_for_quiet_hours(queue.switchboard, queue)
-    sealed = await queue.waiting_for_password()
-    presses, live = await read_presses(
-        queue, {kind for kind, one in work.items() if one.waiting is not None}
-    )
-    put_off = await queue.put_off()
-    names = {} if library is None else {root.id: root.name for root in await library.roots()}
-    away = over_folders(put_off, await _folders_of(library, put_off, names))
-    families = await _families(
-        work,
-        ledger,
-        queue.switchboard,
-        pool,
-        queue,
-        listed,
-        held=held,
-        kinds=counted.by_kind,
-        standing=counted.standing,
-        arriving=counted.arriving,
-        presses=presses,
-        live=live,
-        unread=unread,
-        recount=None if counted.settled else counted.recount_in,
-        known=counted.known,
-        pace=await _paced_by(library),
-        pool_bound=_pool_bound(),
-        benchmark=await queue.held_by_exclusive(),
-        checking=queue.database_being_checked,
-        put_off=away,
-    )
-    roots = None if library is None else names.keys()
-    for key, (failed, why) in (await _failed_runs(queue, roots)).items():
-        families[key] = families[key].model_copy(update={"failed": failed, "last_error": why})
-    return families, _Holds(held, sealed, await queue.switchboard.room(), away)
-
-
-def _run_types() -> dict[Family, list[str]]:
-    """A pass's run types: its own less each file's work and the carriers, and its task's."""
-    left_out = by_itself_job_types() | registered_product_carriers()
-    runs: dict[Family, list[str]] = {family: [] for family in LONG_PASSES}
-    for job_type, family in registered_families().items():
-        if family in runs and job_type not in left_out:
-            runs[family].append(job_type)
-    for family, task_id in FAMILY_TASKS.items():
-        task = get_schedule(task_id)
-        if task is not None and task.job_type is not None:
-            runs[family].append(task.job_type)
-    return runs
-
-
-def _over(job: Job) -> tuple[str, object]:
-    return job.type, (job.payload or {}).get(_ROOT_KEY)
-
-
-async def _failed_runs(
-    queue: JobQueue, roots: Collection[str] | None = None
-) -> dict[str, tuple[int, str]]:
-    """Each pass's failed runs a person can still act on, with the newest one's reason in plain
-    words: none over a folder gone from `roots`, none a later walk of its folder made good, and no
-    restart a later scan of any kind made good."""
-    of = {job_type: family for family, types in _run_types().items() for job_type in types}
-    failed = (await queue.list(state=JobState.FAILED, among=sorted(of), limit=MAX_PAGE_SIZE)).jobs
-    if not failed:
-        return {}
-    done = (await queue.list(state=JobState.DONE, among=sorted({one.type for one in failed}))).jobs
-    # A walk whose folder had gone walked nothing, so it makes no earlier one good.
-    done = [one for one in done if one.ending is None]
-    ran = {_over(one): one.updated_at for one in reversed(done)}
-    walked = {_over(one): one.updated_at for one in reversed(done) if "paths" not in one.payload}
-    answer: dict[str, tuple[int, str]] = {}
-    for one in failed:
-        root = one.payload.get(_ROOT_KEY)
-        restarted = getattr(kind_of(one.error or ""), "name", None) == "restarted"
-        if (roots is not None and root is not None and root not in roots) or (
-            (ran if restarted else walked).get(_over(one), 0) > one.updated_at
-        ):
-            continue
-        family = of[one.type].value
-        count, why = answer.get(family, (0, in_plain_words(one.error or "")))
-        answer[family] = (count + 1, why)
-    return answer
-
-
 async def _about_the_rows(
     queue: JobQueue,
     database: Database | None,
@@ -413,50 +290,6 @@ async def _about_the_rows(
         await fold_tops(queue, database, jobs, subjects, assets, shown.of, _named) if fold else {}
     )
     return subjects, assets, folded
-
-
-async def _work_of(
-    summary: WorkSummary, work_ahead: WorkAhead, upkeep: frozenset[str]
-) -> tuple[dict[str, KindOfWork], Ahead]:
-    """Each kind of work's run, from the queue's tally and one count of what the library has left."""
-    finished = {
-        kind: sum(n for state, n in by_state.items() if state not in _UNFINISHED_STATES)
-        for kind, by_state in summary.states.items()
-    }
-    work_ahead.observe((kind for kind, one in summary.run.items() if one.outstanding > 0), finished)
-    # Never waits, a process's first read included: that one is said still counting.
-    counted = await work_ahead.counted(wait=False)
-    ahead = counted.waiting
-    # Every kind either half knows about: a counter with no jobs yet, or jobs with no counter.
-    work: dict[str, KindOfWork] = {}
-    for kind in (set(summary.run) | set(ahead)) - upkeep:
-        one = summary.run.get(kind, WorkKind())
-        left = ahead.get(kind)
-        if left is None:
-            # Nothing in the library counts a walk's files: the queue is all there is.
-            work[kind] = KindOfWork(
-                done=one.done,
-                outstanding=one.outstanding + one.later,
-                later=one.later,
-                failed=one.failed,
-            )
-            continue
-        # Counted from the library; else from what is left (`run_of`), since the queue's window of
-        # finished jobs moves.
-        done = counted.done.get(kind)
-        work[kind] = KindOfWork(
-            done=work_ahead.run_of(
-                kind, left=left, done_already=one.done, busy=one.outstanding > 0
-            ).done
-            if done is None
-            else done,
-            outstanding=one.outstanding + one.later,
-            later=one.later,
-            failed=one.failed,
-            waiting=left,
-            total=None if done is None else done + left,
-        )
-    return work, counted
 
 
 async def _row_counts(
@@ -497,18 +330,8 @@ def _views(
     ]
 
 
-async def _timed(name: str, read: Awaitable[_T]) -> _T:
-    """One part of the Tasks page's read, timed: a slow one is said at Normal detail."""
-    with timing_hook(f"jobs.page.{name}", level="debug", slow_ms=PAGE_PART_SLOW_MS):
-        return await read
-
-
 #: The downloads' kind, written out: a slice never imports another.
 _DOWNLOAD = "download"
-
-#: A part of the page's read slower than this is said at Normal detail.
-PAGE_PART_SLOW_MS = 250.0
-_T = TypeVar("_T")
 
 
 async def _listed(queue: JobQueue, fold: bool, state: JobState | None, **narrowed: Any) -> JobPage:
@@ -567,13 +390,15 @@ async def _page(
     older: bool = False,
     shown: _Shown,
     library: LibraryStore | None = None,
+    refused: Mapping[str, int] | None = None,
 ) -> JobsPage:
     # Upkeep is never listed unless named; work Sift started by itself only where it failed.
     upkeep = unlisted_job_types()
     unnamed = job_type is None and parent_id is None
     quiet = sorted((by_itself_job_types() | BACKGROUND) - upkeep) if unnamed else []
-    # The queue's shape first: "Runs from older versions" are kinds no handler claims (a press is no kind).
-    summary = await _timed("summary", queue.work_summary())
+    # The tasks first: "Runs from older versions" are kinds no handler claims (a press is no kind).
+    tasks = await read_the_tasks(queue, work_ahead, ledger, pool, library)
+    summary, work, listed = tasks.summary, tasks.work, tasks.listed
     claimed = registered_job_names()
     gone = sorted(kind for kind in summary.states if kind not in {*claimed, *upkeep, PRESS})
     # On a page of families a state is the one a family's row shows (`folded`), never a row's own.
@@ -590,9 +415,6 @@ async def _page(
     page = await _timed("list", listing(state, limit=limit, offset=offset))
     about = _about_the_rows(queue, database, page.jobs, shown, fold=fold)
     subjects, assets, folded = await _timed("rows", about)
-    # What is still to come, so a bar's total does not climb as a pass queues a page at a time.
-    work, counted = await _timed("work", _work_of(summary, work_ahead, upkeep))
-    listed = {kind: by_state for kind, by_state in summary.states.items() if kind not in upkeep}
     counts = await _timed("counts", _row_counts(queue, listed, quiet))
     tallies = _tallies(
         families=page.by_state if fold else None,
@@ -605,11 +427,6 @@ async def _page(
     failed = _task_named(database, await _one_failed(listing, page, folded, tallies), shown)
     lines = await _timed("lines", shown.lines(database, page.jobs))
     places = await _timed("places", queue.positions_of(_in_line(page.jobs)))
-    unread = await _timed("unread", work_ahead.unread_now(counted))
-    families, holds = await _timed(
-        "families", _families_and_holds(queue, work, ledger, pool, listed, counted, library, unread)
-    )
-    chores = await _timed("housekeeping", _housekeeping(queue, summary, ledger, pool, *holds))
     views = _views(page.jobs, subjects, assets, places, folded, lines)
     return JobsPage(
         jobs=held_views(views, page.jobs, pool),
@@ -621,11 +438,16 @@ async def _page(
         names={kind: claimed[kind] for kind in listed if kind in claimed},
         older=[kind for kind in gone if kind in listed],
         work=work,
-        families=families,
-        housekeeping=chores,
+        families={
+            key: one.model_copy(
+                update={"record": with_refused(one.record, products_of(Family(key)), refused or {})}
+            )
+            for key, one in tasks.families.items()
+        },
+        housekeeping=tasks.chores,
         **_stepping_back_now(),
         working=await _timed("working", queue.working([_DOWNLOAD, *upkeep])),
-        password_wanted=sum(holds.sealed.values()),
+        password_wanted=sum(tasks.sealed.values()),
         paused=pool is not None and pool.holding.held_all,
     )
 
@@ -706,14 +528,9 @@ async def _say_now(
     pool: WorkerPool | None,
     library: LibraryStore | None,
 ) -> None:
-    """The families as the page reads them, for what their rows say; the answer goes nowhere."""
-    upkeep = unlisted_job_types()
+    """The tasks as the page reads them, for what their rows say; the answer goes nowhere."""
     async with one_reading():
-        summary = await queue.work_summary()
-        work, counted = await _work_of(summary, work_ahead, upkeep)
-        listed = {kind: by_state for kind, by_state in summary.states.items() if kind not in upkeep}
-        unread = await work_ahead.unread_now(counted)
-        await _families_and_holds(queue, work, ledger, pool, listed, counted, library, unread)
+        await read_the_tasks(queue, work_ahead, ledger, pool, library)
 
 
 @router.get("")
@@ -726,6 +543,7 @@ async def list_jobs(
     access: Annotated[Repository | None, Depends(_access)],
     library: Annotated[LibraryStore | None, Depends(_library)],
     viewer: Annotated[Viewer, Depends(require_admin)],
+    refused: Annotated[Refused | None, Depends(_refused)],
     state: JobState | None = None,
     type: str | None = None,
     parent_id: str | None = None,
@@ -775,6 +593,7 @@ async def list_jobs(
             older=older,
             shown=_Shown(access, viewer),
             library=library,
+            refused={} if refused is None else await refused(viewer),
         )
 
 

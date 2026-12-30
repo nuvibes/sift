@@ -15,6 +15,7 @@ from sift.kernel.content import ContentStore, LibraryStore, Owed, Owes, owes_pro
 from sift.kernel.jobs import JobQueue, WorkAhead, by_itself_job_types, registered_families
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.queue_rows import FilesToRead
+from sift.kernel.jobs.switchboard import one_reading
 from sift.kernel.jobs.work_ahead import Standing
 from sift.kernel.log import get_logger
 from sift.kernel.wiring import provide
@@ -107,7 +108,8 @@ async def _at_one_moment(
     asks: dict[str, Owes] = {}
     for job_type, key in _COUNTED.items():
         try:
-            asked = await _asked_of(products, key)
+            async with one_reading():
+                asked = await _asked_of(products, key)
         except Exception as exc:
             # Left out, which is "not known": nought would say its work is finished.
             log.warning("work_ahead.product_unread", product=key, error=str(exc))

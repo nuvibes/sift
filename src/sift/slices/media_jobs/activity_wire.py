@@ -12,8 +12,10 @@ from sift.kernel.budget import STEP_BACK_SHARE
 from sift.kernel.jobs import (
     Ending,
     JobState,
-    LaterFor,
 )
+from sift.kernel.jobs.task_state import Doing, Held, NoEnd, TaskRecord
+from sift.kernel.jobs.task_state import Later as Later
+from sift.kernel.jobs.task_state import NamedFolder as NamedFolder
 from sift.kernel.wire import HistoryDetail, HistoryPiece, MayQuoteAPath, Wire
 
 
@@ -32,32 +34,11 @@ class NamedTask(Wire):
     )
 
 
-class NamedFolder(Wire):
-    """A library folder a row names."""
-
-    id: str | None = Field(
-        default=None, description="The folder's id for the link to it, null before its first scan."
-    )
-    name: str
-
-
 class Stopped(Wire):
     """How many jobs were stopped, and which where it was one."""
 
     stopped: int
     task: NamedTask | None = None
-
-
-class Later(Wire):
-    """When waiting work starts, where that is a moment of its own, and what it waits for."""
-
-    at: int = Field(description="The moment it may start, as unix seconds; the soonest of several.")
-    why: LaterFor = Field(
-        description="`schedule`: its schedule's next run. `settling`: it runs once the changes that "
-        "asked for it have stopped, and `at` moves while they go on. `put_off`: it was put off, or "
-        "is tried again, for the reason in `said`."
-    )
-    said: str = Field(description="What it waits for, in one sentence, with no time in it.")
 
 
 class FailureLine(Wire):
@@ -273,6 +254,12 @@ class FamilyOfWork(Wire):
     """
 
     label: str
+    record: TaskRecord = Field(
+        default_factory=lambda: TaskRecord(state=Doing.IDLE),
+        description="How this pass stands, the same record its task has on Tasks.",
+    )
+    held: Held | None = None
+    no_end: NoEnd | None = None
     outstanding: int = Field(
         default=0,
         description="Jobs of this family's own kinds still queued or running, PLUS every task of a "
@@ -427,6 +414,10 @@ class Chore(Wire):
 
     job_type: str
     label: str
+    record: TaskRecord = Field(
+        default_factory=lambda: TaskRecord(state=Doing.IDLE),
+        description="How this work stands, the same record its task has on Tasks.",
+    )
     running: int = Field(default=0, description="How many of these are being worked on now.")
     outstanding: int = Field(
         default=0,

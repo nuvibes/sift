@@ -14093,6 +14093,8 @@ export interface components {
              * @description Why this chore is not running, in one sentence, or null: 'Waiting for quiet hours.' while its outstanding work waits for them and the range is shut, 'Paused.' while a pause holds it, whether or not any of it waits. The same sentence a long pass carries in its own `reason`.
              */
             reason: string | null;
+            /** @description How this work stands, the same record its task has on Tasks. */
+            record: components["schemas"]["TaskRecord"];
             /**
              * Running
              * @description How many of these are being worked on now.
@@ -14974,6 +14976,12 @@ export interface components {
             version: string;
         };
         /**
+         * Doing
+         * @description What a task is doing. Each value is one answer, with its reason beside it.
+         * @enum {string}
+         */
+        Doing: "working" | "due" | "later" | "held" | "idle" | "off" | "cannot_run";
+        /**
          * DownloadAccepted
          * @description A link was handed to the downloader. Watch the download row to see it fetch and import.
          */
@@ -15429,6 +15437,17 @@ export interface components {
          */
         Ending: "nothing_to_do" | "partly" | "no_longer_applies";
         /**
+         * Ends
+         * @description When some work ends: a range in seconds from now, or the one reason there is none.
+         */
+        Ends: {
+            /** Quick */
+            quick: number | null;
+            /** Slow */
+            slow: number | null;
+            unknown: components["schemas"]["NoEnd"] | null;
+        };
+        /**
          * EnrichEntities
          * @description Ask the stash-boxes about some people, sites or tags, by id: a name is not an identity.
          */
@@ -15790,6 +15809,24 @@ export interface components {
             value: string;
         };
         /**
+         * Failed
+         * @description The failed runs a person can still act on.
+         */
+        Failed: {
+            /**
+             * Retry Helps
+             * @description Whether running it again may end another way: no for a failure of a kind that stays (a file that is damaged).
+             */
+            retry_helps: boolean;
+            /** Runs */
+            runs: number;
+            /**
+             * Why
+             * @description Why the newest of them failed, in plain words.
+             */
+            why: string | null;
+        };
+        /**
          * FailedHour
          * @description An hour with sign-ins refused from outside the local network.
          */
@@ -15879,6 +15916,7 @@ export interface components {
              * @description How many files wait for their task's own run, in one sentence said after the time left, or null: while only files being imported run, the time left is theirs alone.
              */
             for_task: string | null;
+            held: components["schemas"]["sift__kernel__jobs__task_state__Held"] | null;
             /** Label */
             label: string;
             /**
@@ -15888,6 +15926,7 @@ export interface components {
             last_error: string | null;
             /** @description Where every waiting task of this pass is put off: when the first of them starts and why, `said` being the row's `reason`. */
             later: components["schemas"]["Later"] | null;
+            no_end: components["schemas"]["NoEnd"] | null;
             /**
              * On
              * @description Whether this pass is switched on. True for a family with no switch, which is what having no switch means. The KEY is deliberately not sent: the settings screen draws every switch from the registry it is declared in, so a copy of the key here would be a field nothing reads.
@@ -15937,6 +15976,8 @@ export interface components {
              * @description Why this pass is not running, in one sentence, or null while it is. Said here rather than worked out on the screen: only the server knows whether a family's types are capped to nothing for the night or held behind another pass.
              */
             reason: string | null;
+            /** @description How this pass stands, the same record its task has on Tasks. */
+            record: components["schemas"]["TaskRecord"];
             /**
              * Running
              * @description How many of this pass's tasks are running now.
@@ -17769,16 +17810,6 @@ export interface components {
             worker_concurrency: number;
         };
         /**
-         * Held
-         * @description What is paused after a press: the whole queue, and the job types paused one by one.
-         */
-        Held: {
-            /** Paused */
-            paused: boolean;
-            /** Types */
-            types: string[];
-        };
-        /**
          * HeldBackFile
          * @description A file the new models haven't described, which holds the switch back.
          */
@@ -17798,6 +17829,12 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * HeldBy
+         * @description What keeps a task's waiting work from starting.
+         * @enum {string}
+         */
+        HeldBy: "paused" | "quiet_hours" | "window" | "benchmark" | "database_check" | "no_room" | "password" | "other_tasks";
         /**
          * HeldFaces
          * @description Face descriptions swaps brought for somebody this library already had, held until added,
@@ -18653,6 +18690,28 @@ export interface components {
             removed: number;
         };
         /**
+         * LastRun
+         * @description How a task's last run ended.
+         */
+        LastRun: {
+            /**
+             * Ended At
+             * @description When it ended, in seconds since the epoch.
+             */
+            ended_at: number;
+            outcome: components["schemas"]["Outcome"];
+            /**
+             * Said
+             * @description What it did in its own sentence, or why it failed; null where it said nothing.
+             */
+            said: string | null;
+            /**
+             * Seconds
+             * @description How long it took, or null where that is not known.
+             */
+            seconds: number | null;
+        };
+        /**
          * LastRunView
          * @description How a task's last run ended.
          */
@@ -18662,11 +18721,7 @@ export interface components {
              * @description When it ended, in seconds since the epoch.
              */
             ended_at: number;
-            /**
-             * Outcome
-             * @description done, failed or canceled.
-             */
-            outcome: string;
+            outcome: components["schemas"]["Outcome"];
             /** @description A dry run's report as fields; null for any other run. */
             report: components["schemas"]["DryReportView"] | null;
             /**
@@ -18690,6 +18745,11 @@ export interface components {
              * @description The moment it may start, as unix seconds; the soonest of several.
              */
             at: number;
+            /**
+             * Folders
+             * @description The library folders that do not answer, where all of it waits for them.
+             */
+            folders: components["schemas"]["NamedFolder"][];
             /**
              * Said
              * @description What it waits for, in one sentence, with no time in it.
@@ -18953,6 +19013,31 @@ export interface components {
             kind: string;
             /** Name */
             name: string | null;
+        };
+        /**
+         * Left
+         * @description What a task still has to do, in files (in runs, for a task that is not files). The three
+         *     are apart, and together they are all of it.
+         */
+        Left: {
+            /**
+             * Coming
+             * @description What is handed out by itself later: files not read yet.
+             * @default 0
+             */
+            coming: number;
+            /**
+             * On Request
+             * @description What starts only when somebody runs the task.
+             * @default 0
+             */
+            on_request: number;
+            /**
+             * Queued
+             * @description What a task is queued or running for.
+             * @default 0
+             */
+            queued: number;
         };
         /**
          * LeftCopyView
@@ -20883,6 +20968,12 @@ export interface components {
             pictures: boolean;
         };
         /**
+         * NoEnd
+         * @description Why nothing can say when a task's work ends.
+         * @enum {string}
+         */
+        NoEnd: "counting" | "first_files" | "measuring" | "stalled" | "a_person" | "not_priced";
+        /**
          * OCountWrite
          * @description One press of the O mark, one press taken back, or the tally cleared.
          */
@@ -21172,6 +21263,12 @@ export interface components {
             /** Waiting */
             waiting: number;
         };
+        /**
+         * Outcome
+         * @description How a run ended.
+         * @enum {string}
+         */
+        Outcome: "done" | "partly" | "nothing_to_do" | "no_longer_applies" | "failed" | "canceled";
         /**
          * PackExportRequest
          * @description Which People and waiting entries go in the file (both empty is everybody), and whether
@@ -27316,6 +27413,64 @@ export interface components {
             site: string;
         };
         /**
+         * TaskRecord
+         * @description One task as it stands, the same on every screen.
+         */
+        TaskRecord: {
+            /**
+             * Done
+             * @description Files that have this work, counted.
+             * @default 0
+             */
+            done: number;
+            /** @description When what is queued ends, or null where nothing counts down to an end. */
+            ends: components["schemas"]["Ends"] | null;
+            failed: components["schemas"]["Failed"] | null;
+            held: components["schemas"]["sift__kernel__jobs__task_state__Held"] | null;
+            last: components["schemas"]["LastRun"] | null;
+            later: components["schemas"]["Later"] | null;
+            left: components["schemas"]["Left"];
+            /**
+             * On
+             * @description What its running tasks are making, by product key.
+             */
+            on: string[];
+            /**
+             * Problem
+             * @description Why it can't run here, in its feature's own words, or null.
+             */
+            problem: string | null;
+            /**
+             * Refused
+             * @description Files this work was tried on and can't be done for, by product key: in no part of `left`, `done` or `total`. Counted as this user sees the library.
+             */
+            refused: {
+                [key: string]: number;
+            };
+            /**
+             * Running
+             * @description How many of its tasks are running now.
+             * @default 0
+             */
+            running: number;
+            /** @description `working`: under way. `due`: queued, and next to start. `later`: starts at a moment of its own (`later`). `held`: kept from starting (`held`). `idle`: nothing it would start by itself now; `left` says what waits. `off`: turned off. `cannot_run`: this device can't run it (`problem`). */
+            state: components["schemas"]["Doing"];
+            /**
+             * Total
+             * @description `done` and all of `left`: every file that wants it.
+             * @default 0
+             */
+            total: number;
+            /**
+             * Waiting
+             * @description How many of its tasks are queued and due.
+             * @default 0
+             */
+            waiting: number;
+            /** @description While files are still coming, when the last of them is done too: never before the scan is. Null with none coming. */
+            with_the_read: components["schemas"]["Ends"] | null;
+        };
+        /**
          * TaskStarted
          * @description What one press queued.
          */
@@ -27438,6 +27593,8 @@ export interface components {
              * @description For a stage that is several tasks' work, the tasks its When reads; else empty.
              */
             reads: string[];
+            /** @description How it stands, the same record its row has on Activity. */
+            record: components["schemas"]["TaskRecord"];
             /**
              * Running
              * @description Whether a run of it is going: any of its work running this moment, or its pass's run still open in the work ledger, which closes a little after its last task.
@@ -28449,6 +28606,23 @@ export interface components {
             zips: components["schemas"]["ZipInFolder"][];
         };
         /**
+         * Held
+         * @description What keeps waiting work from starting.
+         */
+        sift__kernel__jobs__task_state__Held: {
+            by: components["schemas"]["HeldBy"];
+            /**
+             * Opens
+             * @description For `window`, the hour it opens, HH:MM, where it is known.
+             */
+            opens: string | null;
+            /**
+             * Tasks
+             * @description For `other_tasks`, the tasks ahead of it, by name.
+             */
+            tasks: string[];
+        };
+        /**
          * CoverWrite
          * @description Which item to wear as the cover (it must be in the collection), or null for none.
          */
@@ -28502,6 +28676,16 @@ export interface components {
         sift__slices__collections__models__VaultWrite: {
             /** Vault */
             vault: boolean;
+        };
+        /**
+         * Held
+         * @description What is paused after a press: the whole queue, and the job types paused one by one.
+         */
+        sift__slices__media_jobs__router_controls__Held: {
+            /** Paused */
+            paused: boolean;
+            /** Types */
+            types: string[];
         };
         /**
          * CoverWrite
@@ -36426,7 +36610,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Held"];
+                    "application/json": components["schemas"]["sift__slices__media_jobs__router_controls__Held"];
                 };
             };
             /** @description Validation Error */
@@ -36539,7 +36723,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Held"];
+                    "application/json": components["schemas"]["sift__slices__media_jobs__router_controls__Held"];
                 };
             };
             /** @description Validation Error */

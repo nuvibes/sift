@@ -46,7 +46,8 @@ def test_no_statement_is_asked_once_per_task(
     client.get(TASKS)
     with _counted(monkeypatch) as seen:
         assert client.get(TASKS).status_code == 200
-    # The tasks writing their own History line too: every one's newest line in one read.
-    assert [name for name, n in seen.items() if n > 1] == []
+    # The tasks writing their own History line too: every one's newest line in one read. Twice is
+    # the tasks' own read of a relation and the passes' records', which Activity reads alone.
+    assert [name for name, n in seen.items() if n > 2] == []
     # Every setting the screen asks, from one reading of them.
     assert "settings.app_value" not in seen

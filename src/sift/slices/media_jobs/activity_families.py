@@ -8,21 +8,16 @@ import time
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
-from typing import NamedTuple
 
 from sift.kernel.jobs import (
     CANCELABLE_STATES,
     JobQueue,
     JobState,
-    LaterFor,
-    PutOff,
     WorkerPool,
     counted_as,
-    later_for,
     registered_families,
     registered_product_carriers,
 )
-from sift.kernel.jobs.failure_words import in_plain_words, kind_of
 from sift.kernel.jobs.families import (
     CHECKS,
     FAMILY_LABELS,
@@ -35,9 +30,34 @@ from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Estimate, Ledger
 from sift.kernel.jobs.queue import LiveProducts, LiveWork
 from sift.kernel.jobs.queue_rows import FilesToRead
-from sift.kernel.jobs.room import ROOM_FLOOR_BYTES
 from sift.kernel.jobs.switchboard import Readiness, Switch, Switchboard
-from sift.kernel.sizes import size_said
+from sift.kernel.jobs.task_state import (
+    Failed,
+    Held,
+    HeldBy,
+    LastRun,
+    NoEnd,
+)
+from sift.slices.media_jobs.activity_records import recorded
+from sift.slices.media_jobs.activity_waits import LATER_WORDS as LATER_WORDS
+from sift.slices.media_jobs.activity_waits import NO_ROOM as NO_ROOM
+from sift.slices.media_jobs.activity_waits import NOTHING_WAITING as NOTHING_WAITING
+from sift.slices.media_jobs.activity_waits import (
+    PAUSED_FOR_THE_BENCHMARK as PAUSED_FOR_THE_BENCHMARK,
+)
+from sift.slices.media_jobs.activity_waits import PAUSED_FOR_THE_CHECK as PAUSED_FOR_THE_CHECK
+from sift.slices.media_jobs.activity_waits import WAITING_FOR_FOLDER as WAITING_FOR_FOLDER
+from sift.slices.media_jobs.activity_waits import WAITING_FOR_FOLDERS as WAITING_FOR_FOLDERS
+from sift.slices.media_jobs.activity_waits import WAITING_FOR_NAMED as WAITING_FOR_NAMED
+from sift.slices.media_jobs.activity_waits import WAITING_FOR_PASSES as WAITING_FOR_PASSES
+from sift.slices.media_jobs.activity_waits import WAITING_FOR_QUIET_HOURS as WAITING_FOR_QUIET_HOURS
+from sift.slices.media_jobs.activity_waits import WAITING_FOR_WINDOW as WAITING_FOR_WINDOW
+from sift.slices.media_jobs.activity_waits import WAITING_FOR_WINDOW_AT as WAITING_FOR_WINDOW_AT
+from sift.slices.media_jobs.activity_waits import Away as Away
+from sift.slices.media_jobs.activity_waits import _held_by as _held_by
+from sift.slices.media_jobs.activity_waits import held_words as held_words
+from sift.slices.media_jobs.activity_waits import later_of as later_of
+from sift.slices.media_jobs.activity_waits import over_folders as over_folders
 from sift.slices.media_jobs.activity_wire import (
     FamilyOfWork,
     KindOfWork,
@@ -49,26 +69,20 @@ from sift.slices.media_jobs.pooled import FIRST_FILES, RAN_WITHIN, Priced, price
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
 from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.router_controls import (
-    PAUSED,
     parts_off,
     paused_parts,
     runs,
     switched_off,
 )
-from sift.slices.media_jobs.share_pace import _joined
 from sift.slices.media_jobs.work_coming import less_standing, with_unread
 
-#: What a pass that is not running says, in one sentence each: only the server can tell them apart.
-NOTHING_WAITING = "Up to date"
-WAITING_FOR_WINDOW = "Waiting for quiet hours."
-#: With the hour the window opens, where the family declared it (`Switchboard.declare_window`).
-WAITING_FOR_WINDOW_AT = "Waiting for quiet hours, which begin at {opens}."
-#: A family whose every unfinished job waits for quiet hours; their hour is drawn at the top of Tasks.
-WAITING_FOR_QUIET_HOURS = "Waiting for quiet hours."
-PAUSED_FOR_THE_BENCHMARK = "Paused while Sift runs the benchmark."
-PAUSED_FOR_THE_CHECK = "Paused while Sift checks the database."
 AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
-_HOLD: dict[str, object] = {"time_unknown": AFTER_THE_BENCHMARK, "for_task": None, "pace": None}
+_HOLD: dict[str, object] = {
+    "time_unknown": AFTER_THE_BENCHMARK,
+    "no_end": None,
+    "for_task": None,
+    "pace": None,
+}
 #: What the Scan row and every pass after it say in place of a time before the first count of
 #: what each has left lands, and while a folder is uncounted.
 CALCULATING_THE_COUNT = "Calculating: counting the files in your library"
@@ -76,21 +90,8 @@ _CALCULATING: dict[str, object] = {
     "quick_seconds": None,
     "slow_seconds": None,
     "time_unknown": CALCULATING_THE_COUNT,
+    "no_end": NoEnd.COUNTING,
 }
-#: A pass with work waiting and none of it running while every worker is on the passes named.
-WAITING_FOR_PASSES = "Waiting for {tasks}."
-#: A pass whose every waiting task is put off until its library folder answers again.
-WAITING_FOR_FOLDER = "Waiting for the library folder."
-WAITING_FOR_FOLDERS = "Waiting for {folders:,} library folders."
-#: The same with the folders named: those Sift still has, as `_joined` writes them.
-WAITING_FOR_NAMED = "Waiting for {folders} to answer."
-#: Work whose moment is still ahead, with no words of its own (`schedules.LaterFor`).
-LATER_WORDS = {
-    LaterFor.SCHEDULE: "Waiting for its scheduled time.",
-    LaterFor.SETTLING: "Waiting for changes to the library to finish.",
-}
-#: Work nobody pressed that waits for space on the disk Sift works on (`kernel/jobs/room.py`).
-NO_ROOM = f"Blocked: less than {size_said(ROOM_FLOOR_BYTES)} free on the disk Sift works on."
 
 
 async def _held_for_quiet_hours(board: Switchboard, queue: JobQueue | None) -> Mapping[str, int]:
@@ -233,6 +234,9 @@ async def _families(
     pool_bound: bool = True,
     known: bool = True,
     put_off: Mapping[str, Sequence[Away]] | None = None,
+    coming: Mapping[str, int] | None = None,
+    lasts: Mapping[str, LastRun] | None = None,
+    failed: Mapping[str, Failed] | None = None,
 ) -> dict[str, FamilyOfWork]:
     """The long passes, each with its estimate, its reason and what it may do. `presses` alone
     describe a family whose live work is theirs; `unread` is what the walks have still to read;
@@ -240,9 +244,7 @@ async def _families(
     left is under way: each row says it is calculating, and none is priced or scored."""
     grouped = _job_types_by_family()
     lines = await _carrier_lines(queue, live)
-    if unread is not None:
-        arriving = with_unread(work, arriving or {}, unread)[1]
-        work, kinds = with_unread(work, kinds or {}, unread)
+    work, kinds, arriving = _with_the_unread(work, kinds or {}, arriving or {}, unread)
     reads = _Reads(
         work=work,
         ledger=ledger,
@@ -256,16 +258,18 @@ async def _families(
         carried=await _carried(work, queue, lines),
         lines=lines,
         carriers=registered_product_carriers(),
-        # What quiet hours are holding back, read once for every family: the pool's caps alone
-        # would say "Running" over a family whose every job is held at the claim.
         held_rows=held if held is not None else await _held_for_quiet_hours(board, queue),
         benchmark=benchmark,
         checking=checking,
         room=await board.room(),
         standing=standing or {},
         arriving=arriving or {},
+        lasts=lasts or {},
+        failed=failed or {},
     )
     answer, alone, standing_by_type = await _rows(grouped, reads)
+    # The pass's own tasks, before the read's are counted as work of the passes after it.
+    own = {key: one.outstanding for key, one in answer.items()}
     answer = ending(pictured_in_the_read(answer, alone), recount, ledger, alone)
     figures: dict[str, Priced] = {}
     if not known:
@@ -286,12 +290,39 @@ async def _families(
             unread=unread,
             recount=recount,
         )
+    answer = await _told(answer, alone, unread, pace, ledger, figures)
+    return recorded(_held_by_the_benchmark(answer), reads, own, coming or {}, unread, recount)
+
+
+def _with_the_unread(
+    work: Mapping[str, KindOfWork],
+    kinds: Mapping[str, Mapping[str, float]],
+    arriving: Mapping[str, Mapping[str, float]],
+    unread: FilesToRead | None,
+) -> tuple[
+    Mapping[str, KindOfWork], Mapping[str, Mapping[str, float]], Mapping[str, Mapping[str, float]]
+]:
+    """The work, its mix and what is on its way, with the walks' files not taken in yet."""
+    if unread is None:
+        return work, kinds, arriving
+    return *with_unread(work, kinds, unread), with_unread(work, arriving, unread)[1]
+
+
+async def _told(
+    answer: dict[str, FamilyOfWork],
+    alone: Collection[str],
+    unread: FilesToRead | None,
+    pace: str | None,
+    ledger: Ledger | None,
+    figures: Mapping[str, Priced],
+) -> dict[str, FamilyOfWork]:
+    """The rows as the screen says them, after every rule that moves a time, and said in the log:
+    the time the watcher reads is the one scored."""
     answer = not_before_the_read(answer, alone, listing=_listing_again(unread))
     answer = _no_time_while_paused(not_known_yet(answer, counting=_counting(unread), pace=pace))
     if ledger is not None:
-        # What the screen says, after the read's floor: the time the watcher reads is the one scored.
         await say(answer, ledger, figures)
-    return _held_by_the_benchmark(answer)
+    return answer
 
 
 def _held_by_the_benchmark(answer: Mapping[str, FamilyOfWork]) -> dict[str, FamilyOfWork]:
@@ -362,6 +393,8 @@ class _Reads:
     room: bool = True
     standing: Mapping[str, int] = field(default_factory=dict)
     arriving: Mapping[str, Mapping[str, float]] = field(default_factory=dict)
+    lasts: Mapping[str, LastRun] = field(default_factory=dict)
+    failed: Mapping[str, Failed] = field(default_factory=dict)
 
 
 async def _own_work(
@@ -427,6 +460,19 @@ async def _family(
     pause = Pause() if reads.pool is None else reads.pool.holding.pause
     paused = pause.covers(types, _live(reads, family, types))
     parts = paused_parts(pause, parts)
+    at_rest = outstanding > 0 and not running
+    held = _held_by(
+        paused=paused,
+        allowed=on and ready,
+        # Asked only of a held family: the hour is the answer to "held until when".
+        window=Held(by=HeldBy.WINDOW, opens=await reads.board.window_opens(family))
+        if held_now
+        else None,
+        quiet=held_by(held_rows=reads.held_rows),
+        by_check=reads.checking and at_rest,
+        by_benchmark=reads.benchmark and at_rest,
+        no_room=not reads.room and at_rest,
+    )
     done, total, waiting, for_task = _in_files(family, parts, (done, total), left, priced, reads)
     row = FamilyOfWork(
         label=FAMILY_LABELS[family],
@@ -449,21 +495,8 @@ async def _family(
         for_task=_for_task(for_task, more=True) if 0 < standing < left else None,
         waiting_for_task=for_task,
         paused=paused,
-        reason=PAUSED
-        if paused
-        else _reason(
-            left=left,
-            outstanding=outstanding,
-            on=on,
-            ready=ready,
-            held=held_now,
-            # Asked only of a held family: the hour is the answer to "held until when".
-            opens=await reads.board.window_opens(family) if held_now else None,
-            quiet=held_by(held_rows=reads.held_rows),
-            by_check=reads.checking and outstanding > 0 and not running,
-            by_benchmark=reads.benchmark and outstanding > 0 and not running,
-            no_room=not reads.room and outstanding > 0 and not running,
-        ),
+        held=held,
+        reason=_reason(held, up_to_date=on and ready and left <= 0 and outstanding == 0),
         task=FAMILY_TASKS.get(family),
         runs=runs(family, off),
         running=running,
@@ -471,6 +504,13 @@ async def _family(
     if press is None or not press.alone:
         return row, False, standing
     return _why_no_time(row, press, left), True, standing
+
+
+def _reason(held: Held | None, *, up_to_date: bool) -> str | None:
+    """Why the pass is not running, in one sentence, or None while it is or could be."""
+    if held is not None:
+        return held_words(held)
+    return NOTHING_WAITING if up_to_date else None
 
 
 def _why_no_time(row: FamilyOfWork, press: Presses, left: float) -> FamilyOfWork:
@@ -481,7 +521,7 @@ def _why_no_time(row: FamilyOfWork, press: Presses, left: float) -> FamilyOfWork
         # Pressed before its count was kept, and not weighed by its first page: no time yet.
         return row.model_copy(update=_CALCULATING)
     if row.quick_seconds is None and left > 0:
-        return row.model_copy(update={"time_unknown": FIRST_FILES})
+        return row.model_copy(update={"time_unknown": FIRST_FILES, "no_end": NoEnd.FIRST_FILES})
     return row
 
 
@@ -720,6 +760,7 @@ _NOT_RUNNING: dict[str, object] = {
     "quick_seconds": None,
     "slow_seconds": None,
     "time_unknown": None,
+    "no_end": None,
     "pace": None,
     "for_task": None,
 }
@@ -754,9 +795,10 @@ def not_running(
         away = [one for job_type in row.types for one in put_off.get(job_type, ())]
         waiting_for: list[NamedFolder] = []
         later: Later | None = None
+        held: Held | None = None
         if away and len(away) >= row.outstanding:
-            later, waiting_for = later_of(away)
-            said = later.said
+            later = later_of(away)
+            said, waiting_for = later.said, later.folders
         elif (
             pool is not None
             and holders
@@ -764,67 +806,20 @@ def not_running(
             and now - _RAN.get(key, -math.inf) >= RAN_WITHIN
             and (ledger is None or ledger.open_run(Family(key)) is None)
         ):
-            said = WAITING_FOR_PASSES.format(tasks=_joined(holders))
+            held = Held(by=HeldBy.OTHER_TASKS, tasks=holders)
+            said = held_words(held)
         else:
             continue
         answer[key] = row.model_copy(
-            update={**_NOT_RUNNING, "reason": said, "waiting_for": waiting_for, "later": later}
+            update={
+                **_NOT_RUNNING,
+                "reason": said,
+                "held": held,
+                "waiting_for": waiting_for,
+                "later": later,
+            }
         )
     return answer
-
-
-class Away(NamedTuple):
-    """A row put off to later: the words it was put off with, and its library folder, where it is
-    over one Sift still has."""
-
-    words: str
-    folder: NamedFolder | None = None
-    at: int = 0
-    why: LaterFor = LaterFor.PUT_OFF
-
-
-def over_folders(
-    put_off: Mapping[str, Sequence[PutOff]], folders: Mapping[str, NamedFolder]
-) -> dict[str, list[Away]]:
-    """The rows put off to later by type, each with its library folder, of `folders` by root."""
-    return {
-        job_type: [
-            Away(
-                one.words,
-                folders.get(one.root_id or ""),
-                one.at,
-                later_for(job_type, words=one.words, scheduled=one.scheduled),
-            )
-            for one in rows
-        ]
-        for job_type, rows in put_off.items()
-    }
-
-
-def later_of(away: Sequence[Away]) -> tuple[Later, list[NamedFolder]]:
-    """When work that is all put off starts and what it waits for: the words of what was put off
-    with some, before what waits for changes to finish, before a schedule's next run."""
-    whys = {one.why for one in away}
-    why = next(
-        one for one in (LaterFor.PUT_OFF, LaterFor.SETTLING, LaterFor.SCHEDULE) if one in whys
-    )
-    rows = [one for one in away if one.why is why]
-    said, folders = _put_off_words(rows) if why is LaterFor.PUT_OFF else (LATER_WORDS[why], [])
-    return Later(at=min(one.at for one in rows), why=why, said=said), folders
-
-
-def _put_off_words(away: Sequence[Away]) -> tuple[str, list[NamedFolder]]:
-    """What a pass whose every waiting task is put off says: its folders that do not answer, by
-    name (counted where Sift has none of them any more), or the plain words of the first."""
-    if any(getattr(kind_of(one.words), "name", None) != "library-unreachable" for one in away):
-        return in_plain_words(away[0].words), []
-    named = {(one.folder.id, one.folder.name): one.folder for one in away if one.folder is not None}
-    if named:
-        folders = sorted(named.values(), key=lambda one: one.name)
-        return WAITING_FOR_NAMED.format(folders=_joined([one.name for one in folders])), folders
-    if len(away) == 1:
-        return WAITING_FOR_FOLDER, []
-    return WAITING_FOR_FOLDERS.format(folders=len(away)), []
 
 
 #: The passes made from the files the read takes in: none can finish before the read does.
@@ -872,6 +867,7 @@ def not_before_the_read(
                 "quick_seconds": None,
                 "slow_seconds": None,
                 "time_unknown": reading.time_unknown,
+                "no_end": reading.no_end,
             }
         else:
             update = {
@@ -898,13 +894,7 @@ def not_known_yet(
         row = answer.get(family.value)
         # A row with words of its own (waiting behind another pass, held) says them, no time.
         if row is not None and row.reason is None:
-            answer[family.value] = row.model_copy(
-                update={
-                    "quick_seconds": None,
-                    "slow_seconds": None,
-                    "time_unknown": CALCULATING_THE_COUNT,
-                }
-            )
+            answer[family.value] = row.model_copy(update=_CALCULATING)
     return answer
 
 
@@ -964,36 +954,3 @@ async def _carried(
         if len(seen) == 1:
             single[job_type] = next(iter(seen))
     return left, outstanding, single
-
-
-def _reason(
-    *,
-    left: float,
-    outstanding: int,
-    on: bool,
-    ready: bool,
-    held: bool,
-    opens: str | None = None,
-    quiet: bool = False,
-    by_check: bool = False,
-    by_benchmark: bool = False,
-    no_room: bool = False,
-) -> str | None:
-    """Why this pass is not running, in one sentence, or None while it is."""
-    if not on or not ready:
-        # Both already have their own words on the family; a third copy could only disagree.
-        return None
-    if by_check:
-        return PAUSED_FOR_THE_CHECK
-    if by_benchmark:
-        return PAUSED_FOR_THE_BENCHMARK
-    if no_room:
-        return NO_ROOM
-    if held:
-        return WAITING_FOR_WINDOW if opens is None else WAITING_FOR_WINDOW_AT.format(opens=opens)
-    if quiet:
-        return WAITING_FOR_QUIET_HOURS
-    if left <= 0 and outstanding == 0:
-        return NOTHING_WAITING
-    # Work nobody has started is not a reason: its estimate is what somebody pressing Run now reads.
-    return None

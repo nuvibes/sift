@@ -892,8 +892,7 @@ async def test_a_verdict_is_written_once_per_file_and_product_and_can_be_taken_b
 
     # Standing verdicts only: the transient one on `other` is not a verdict a pass leaves out.
     assert await store.verdicted_among(VerdictProduct.THUMBNAILS, [one, other, "nobody"]) == {one}
-    assert await store.verdict_count(VerdictProduct.THUMBNAILS) == 1
-    assert await store.verdict_count(VerdictProduct.FACES) == 1
+    assert await store.products_given_up_on() == {"thumbnails", "faces"}
 
     # A scan saw the file again: what was true of a moment is gone, what was true of the bytes
     # stays.

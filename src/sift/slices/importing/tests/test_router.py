@@ -108,7 +108,7 @@ class _Wall:
         self.asked.append(asset_filter)
         where = asset_filter.where
         assert isinstance(where, Where) and where.key == "left_out"
-        return await self._content.verdict_count(str(where.values[0]))
+        return len(await self._content.verdicted_ids(str(where.values[0])))
 
 
 def _wall(content: ContentStore) -> Repository:
