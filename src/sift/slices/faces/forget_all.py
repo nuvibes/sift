@@ -19,7 +19,7 @@ from pathlib import Path
 
 from sift.kernel.cache_stamp import bump_every_cache_stamp
 from sift.kernel.changes import About, announce
-from sift.kernel.db import Database, Row
+from sift.kernel.db import Database
 from sift.kernel.db_writer import PagePacer, timed_writes
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.vocabulary import Subject
@@ -89,7 +89,12 @@ async def forget_all(
     pacer = PagePacer(FIRST_BATCH, most=MOST_BATCH)
     while True:
         with timed_writes() as held:
-            rows = await _unname(database, pacer.size)
+            async with database.write() as connection:
+                rows = list(await connection.execute_fetchall(_CLAIMS, (pacer.size,)))
+                await connection.executemany(
+                    _TAKE_NAME, [(str(one["asset_id"]), str(one["person_id"])) for one in rows]
+                )
+                await connection.executemany(_TAKE_CLAIM, [(int(one["rowid"]),) for one in rows])
         if not rows:
             break
         index_ms = 0.0
@@ -132,17 +137,6 @@ async def forget_all(
     if progress is not None:
         await progress(1.0)
     return unnamed
-
-
-async def _unname(database: Database, most: int) -> list[Row]:
-    """One write taking up to `most` of the names this feature put on files, and its claims."""
-    async with database.write() as connection:
-        rows = list(await connection.execute_fetchall(_CLAIMS, (most,)))
-        await connection.executemany(
-            _TAKE_NAME, [(str(one["asset_id"]), str(one["person_id"])) for one in rows]
-        )
-        await connection.executemany(_TAKE_CLAIM, [(int(one["rowid"]),) for one in rows])
-    return rows
 
 
 def remove_tree(root: Path) -> None:

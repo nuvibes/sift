@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What Faces says of a person costs by that person, not by the library, and says the same to an
+"""A person's own page in Faces costs by that person, not by the library, and reads the same to an
 administrator, to a guest, and with Hidden shut or open."""
 
 from __future__ import annotations
