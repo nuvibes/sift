@@ -529,21 +529,40 @@ def _steady(pacer: db_writer.PagePacer, apart_ms: float, each_ms: float, pages: 
     return sizes
 
 
-def test_a_page_whose_cost_does_not_fall_with_it_is_not_cut_away() -> None:
-    """34 ms a page whatever it holds: cut once to learn it, then kept."""
+def test_a_page_whose_cost_does_not_fall_with_it_grows_to_its_most() -> None:
+    """34 ms a page whatever it holds: the fewest pages are the least held."""
     plain = _steady(db_writer.PagePacer(100, most=1_000), 34.0, 0.0, 40)
     assert plain[-1] == 1, "without `apart`, down to one item a page"
-    kept = _steady(db_writer.PagePacer(100, most=1_000, apart=True), 34.0, 0.0, 40)
-    assert kept[1] < 100 and set(kept[2:]) == {100}
+    for first in (1, 100):
+        told = _steady(db_writer.PagePacer(first, most=1_000, apart=True), 34.0, 0.0, 40)
+        assert told[-1] == 1_000
 
 
 def test_a_page_with_a_cost_apart_is_sized_by_what_its_items_add() -> None:
-    sizes = _steady(db_writer.PagePacer(100, most=1_000, apart=True), 30.0, 0.5, 40)
-    assert sizes[-1] == 50, "50 items add the 25 ms aimed at"
+    for first in (1, 100):
+        sizes = _steady(db_writer.PagePacer(first, most=1_000, apart=True), 30.0, 0.5, 40)
+        assert sizes[-1] == 50, "50 items add the 25 ms aimed at"
+
+
+def test_a_page_at_its_least_is_tried_larger_again_after_a_try_that_stalled() -> None:
+    pacer = db_writer.PagePacer(1, most=1_000, apart=True)
+    pacer.held(34.0)
+    assert pacer.size == 2
+    pacer.held(5_000.0)
+    assert pacer.size == 1, "by that try its items are what it costs"
+    sizes = _steady(pacer, 34.0, 0.0, 2 * db_writer.TRY_LARGER_EVERY)
+    assert sizes[: db_writer.TRY_LARGER_EVERY - 1] == [1] * (db_writer.TRY_LARGER_EVERY - 1)
+    assert sizes[-1] == 1_000
+
+
+def test_a_page_whose_every_item_is_over_the_target_is_seldom_tried_larger() -> None:
+    pages = 10 * db_writer.TRY_LARGER_EVERY
+    sizes = _steady(db_writer.PagePacer(1, most=1_000, apart=True), 0.0, 40.0, pages)
+    assert max(sizes) == 2 and sizes.count(2) <= 10
 
 
 def test_a_page_whose_cost_falls_with_it_is_sized_the_same_either_way() -> None:
-    for apart_ms, each_ms in ((0.0, 1.0), (5.0, 0.1), (20.0, 0.7), (0.0, 40.0)):
+    for apart_ms, each_ms in ((0.0, 1.0), (5.0, 0.1), (20.0, 0.7)):
         plain = _steady(db_writer.PagePacer(50, most=1_000), apart_ms, each_ms, 30)
         told = _steady(db_writer.PagePacer(50, most=1_000, apart=True), apart_ms, each_ms, 30)
         assert told == plain
