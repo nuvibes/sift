@@ -10,7 +10,13 @@ from pathlib import PurePosixPath
 from typing import Final
 
 from sift.kernel.access.constraints import AssetFilter, Where
-from sift.kernel.access.repository.assets import _PRESENT_LOCATIONS_OF_ASSETS, newest_filed_query
+from sift.kernel.access.repository.asset_positions import their_ids_query
+from sift.kernel.access.repository.assets import (
+    _PRESENT_LOCATIONS_OF_ASSETS,
+    DEFAULT_SORT,
+    newest_filed_query,
+)
+from sift.kernel.access.repository.read_file_counts import WordMatches, _Asked, _asks_rows
 from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.repository.views import Actionable, AssetView, Memberships, _is_object_id
 from sift.kernel.access.viewer import Viewer
@@ -92,6 +98,37 @@ class ListedFileReads(FileReads):
             return set()
         rows = await self._db.fetch_all(_VISIBLE_OF, {"ids": json.dumps(wanted)} | seen_by(viewer))
         return {str(row["asset_id"]) for row in rows}
+
+    async def visible_ids(
+        self,
+        viewer: Viewer,
+        asset_filter: AssetFilter,
+        *,
+        hidden_only: bool = False,
+        words: WordMatches | None = None,
+    ) -> list[str]:
+        """The ids of every file `visible_assets` would count for this viewer, newest first: one
+        statement over the rows its total counts, so one moment of the library."""
+        asked = _Asked(DEFAULT_SORT, None, None, None, hidden_only, False, None)
+        page = await self._page_of(
+            viewer, asked, asset_filter, words, limit=1, offset=0, after=None
+        )
+        if page is None:
+            return []
+        params = self._asked_params(
+            viewer,
+            asked,
+            reveal=page.reveal,
+            limit=1,
+            offset=0,
+            pinned_first=False,
+            bound=page.count_bound,
+        )
+        theirs = not viewer.is_admin and _asks_rows(page.asset_filter.where)
+        # nosemgrep: sift-no-string-built-sql (the filter's own text and module constants)
+        row = await self._db.fetch_one(their_ids_query(page.count_where, theirs=theirs), params)
+        listed = "" if row is None else str(row["ids"] or "")
+        return sorted(listed.split(","), reverse=True) if listed else []
 
     async def sizes_of(self, viewer: Viewer, asset_ids: Sequence[str]) -> tuple[int, int]:
         """The bytes of these files this viewer may see and how many of them had a size, in one
