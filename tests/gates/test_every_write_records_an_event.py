@@ -205,6 +205,7 @@ NOT_AN_ACT: dict[str, str] = {
     # Statements held in a mapping, a tuple or an import.
     "kernel.access.catalog.makers.mark_created_by_box": "which box invented a row, stamped moments after the creation the caller records; provenance, nobody decided it",
     "kernel.access.catalog.makers.clear_created_by_box": "the foreign key's SET NULL written by hand when a box is removed; the rows themselves do not change",
+    "kernel.access.repository.store.make_grant": "a helper on the caller's connection; `grant` and the selection press each write the event of the share",
     "kernel.access.repository.store.forget_object": "the grants of a thing that is being deleted; the delete is the act and the deleter records it",
     "kernel.access.repository.store.forget_items": "the grants of files that have ended; the delete is the act and the deleter records it",
     "slices.people.service_merges.merge_person_record": "one step of an enrichment; the run's own writer records it with the box that answered",

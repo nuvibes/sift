@@ -148,6 +148,15 @@ async def test_an_upload_from_a_signed_in_caller_streams_without_holding_memory(
     assert peak < 16 * MB
 
 
+async def test_a_path_the_router_takes_with_a_line_break_after_it_has_its_routes_cap() -> None:
+    status, taken, _peak = await _post(
+        _app(signed_in=ADMIN), "/api/capture/import/file\n", 8 * MB, outside=False
+    )
+    assert (status, taken > 8 * MB) == (200, True)
+    assert upload_of("POST", "/api/loops\n") is None
+    assert upload_of("POST", "/api/capture/import/file\n\n") is None
+
+
 async def test_an_upload_without_a_session_is_held_to_the_json_cap() -> None:
     status, taken, _peak = await _post(
         _app(signed_in=None), "/api/capture/import/file", 8 * MB, outside=False

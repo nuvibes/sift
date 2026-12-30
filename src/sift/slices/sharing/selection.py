@@ -14,18 +14,16 @@ from sift.kernel.access import (
     Named,
     ObjectType,
     Viewer,
-    groups,
     visibility_deferred,
     visibility_withdrawing,
 )
 from sift.kernel.access.granted import held_on_files
-from sift.kernel.access.repository.grants import _INSERT_GRANT
+from sift.kernel.access.repository.store import make_grant, take_grant
 from sift.kernel.audience import Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
 from sift.kernel.changes import About, announce, announce_taken
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PRESS_HOLD_TARGET_MS
-from sift.kernel.ids import new_id
 from sift.kernel.ledger import Actor, Object, record_event
 from sift.kernel.log import security_event
 from sift.kernel.messages import Kind, Thing, post_message, take_back_on
@@ -145,27 +143,11 @@ class SelectionSharing:
     async def _do(self, connection: Connection, press: _Press, one: Shared, named: Named) -> None:
         """One thing's grant, its line in History and the guest's message."""
         object_type, object_id = one
-        going = {
-            "type": object_type.value,
-            "object": object_id,
-            "user": press.guest.id,
-            "effect": press.dropped.value,
-        }
-        await connection.execute(groups.KEEP_FOR_THE_GROUP, going)
-        await connection.execute(groups.DROP_UNLESS_A_GROUP_GIVES, going)
+        guest = press.guest.id
+        await take_grant(connection, object_type, object_id, guest, press.dropped)
         if not press.back:
-            made = await connection.execute_fetchall(
-                _INSERT_GRANT,
-                (
-                    new_id(),
-                    object_type.value,
-                    object_id,
-                    press.guest.id,
-                    press.effect.value,
-                    int(time.time()),
-                ),
-            )
-            await groups.made_direct(connection, str(next(iter(made))["id"]))
+            now = int(time.time())
+            await make_grant(connection, object_type, object_id, guest, press.effect, now)
         await record_event(
             connection,
             actor=Actor.user(press.by),

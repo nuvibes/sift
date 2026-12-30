@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 
 from starlette.requests import HTTPConnection
 from starlette.responses import JSONResponse
+from starlette.routing import compile_path
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from sift.kernel.access import Viewer
@@ -56,12 +57,11 @@ class Upload:
     _shape: re.Pattern[str] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        parts = re.split(r"\{[^{}]+\}", self.path)
-        shape = "[^/]+".join(re.escape(part) for part in parts)
-        object.__setattr__(self, "_shape", re.compile(shape))
+        # The router's own pattern, so a path it hands this route has this route's cap.
+        object.__setattr__(self, "_shape", compile_path(self.path)[0])
 
     def answers(self, method: str, path: str) -> bool:
-        return method == self.method and self._shape.fullmatch(path) is not None
+        return method == self.method and self._shape.match(path) is not None
 
 
 #: Every route allowed a body past `MAX_BODY_BYTES`. A gate holds this to the routes that read a form.

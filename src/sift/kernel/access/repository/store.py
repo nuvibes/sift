@@ -269,25 +269,14 @@ class Repository(
         """
         self._check_object(object_type, object_id)
 
-        async def directly(connection: Connection, rows: list[Row]) -> None:
-            await groups.made_direct(connection, str(rows[0]["id"]))
-
-        rows = await self._write_for(
-            subject_user_id,
-            _INSERT_GRANT,
-            (
-                new_id(),
-                object_type.value,
-                object_id,
-                subject_user_id,
-                effect.value,
-                self._now(),
-            ),
-            events=() if event is None else (event,),
-            then=directly,
-            write=self._pressed(subject_user_id, taking=effect is Effect.RESTRICT),
-        )
-        granted = _grant_from_row(rows[0])
+        write = self._pressed(subject_user_id, taking=effect is Effect.RESTRICT)
+        async with write or self._db.write() as connection:
+            row = await make_grant(
+                connection, object_type, object_id, subject_user_id, effect, self._now()
+            )
+            await _record(connection, () if event is None else (event,))
+            announce(await bump_cache_stamp(connection, subject_user_id), About.LIBRARY)
+        granted = _grant_from_row(row)
         log.info(
             "access.granted",
             object_type=granted.object_type.value,
@@ -312,27 +301,13 @@ class Repository(
         user is in still gives it, the row stays as the group's.
         """
         self._check_object(object_type, object_id)
-        named = {
-            "type": object_type.value,
-            "object": object_id,
-            "user": subject_user_id,
-            "effect": effect.value,
-        }
-
-        async def unless_a_group_gives(connection: Connection, rows: list[Row]) -> None:
-            del rows
-            await connection.execute(groups.DROP_UNLESS_A_GROUP_GIVES, named)
-
         # The one that most has to be atomic. Taking a share away and leaving that user's
         # pictures reachable from their own browser is the revoke not having happened.
-        await self._write_for(
-            subject_user_id,
-            groups.KEEP_FOR_THE_GROUP,
-            named,
-            events=() if event is None else (event,),
-            then=unless_a_group_gives,
-            write=self._pressed(subject_user_id, taking=effect is Effect.SHARE),
-        )
+        write = self._pressed(subject_user_id, taking=effect is Effect.SHARE)
+        async with write or self._db.write() as connection:
+            await take_grant(connection, object_type, object_id, subject_user_id, effect)
+            await _record(connection, () if event is None else (event,))
+            announce(await bump_cache_stamp(connection, subject_user_id), About.LIBRARY)
         log.info(
             "access.revoked",
             object_type=object_type.value,
@@ -557,13 +532,10 @@ class Repository(
         *,
         events: Sequence[Recording] = (),
         opinion: OpinionWrite | None = None,
-        then: Callable[[Connection, list[Row]], Awaitable[None]] | None = None,
-        taken: bool = False,
         write: AbstractAsyncContextManager[Connection] | None = None,
-    ) -> list[Row]:
-        """A write that changes what one user may see, and the note that says so. `then` is the
-        rest of the same change, given the rows the statement answered; `taken`, whether it can
-        only take from them; `write`, the write it is made in where it is not a plain one.
+    ) -> None:
+        """A write that changes what one user may see, and the note that says so. `write` is the
+        write it is made in where it is not a plain one.
 
         One transaction, so no window leaves old pictures readable after the change. `events` ride
         in it too, since these acts leave nothing else behind. `opinion` is read BEFORE the
@@ -581,9 +553,7 @@ class Repository(
                     kind=opinion.kind,
                 )
             )
-            rows = list(await connection.execute_fetchall(sql, params))
-            if then is not None:
-                await then(connection, rows)
+            await connection.execute(sql, params)
             if opinion is not None:
                 await record_opinion(
                     connection,
@@ -596,17 +566,47 @@ class Repository(
                     at=self._now(),
                 )
             await _record(connection, events)
-            told = await bump_cache_stamp(connection, user_id)
-            if taken:
-                announce_taken(told)
-            else:
-                announce(told, About.LIBRARY)
-            return rows
+            announce(await bump_cache_stamp(connection, user_id), About.LIBRARY)
 
 
 _GROUP_RESTRICTS = (
     "SELECT 1 FROM acl_group_grants WHERE group_id = ? AND effect = 'restrict' LIMIT 1"
 )
+
+
+async def make_grant(
+    connection: Connection,
+    object_type: ObjectType,
+    object_id: str | None,
+    user_id: str,
+    effect: Effect,
+    now: int,
+) -> Row:
+    """One grant made to a user directly, in the caller's write: the row there already, or a new
+    one. The caller checks the object and tells the user."""
+    values = (new_id(), object_type.value, object_id, user_id, effect.value, now)
+    [row] = await connection.execute_fetchall(_INSERT_GRANT, values)
+    await groups.made_direct(connection, str(row["id"]))
+    return row
+
+
+async def take_grant(
+    connection: Connection,
+    object_type: ObjectType,
+    object_id: str | None,
+    user_id: str,
+    effect: Effect,
+) -> None:
+    """One grant taken back, in the caller's write. Where a group the user is in still gives it,
+    the row stays as the group's."""
+    named = {
+        "type": object_type.value,
+        "object": object_id,
+        "user": user_id,
+        "effect": effect.value,
+    }
+    await connection.execute(groups.KEEP_FOR_THE_GROUP, named)
+    await connection.execute(groups.DROP_UNLESS_A_GROUP_GIVES, named)
 
 
 async def _record(connection: Connection, events: Sequence[Recording]) -> None:
