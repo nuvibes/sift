@@ -15,10 +15,11 @@ from sift.kernel.access.constraints import NO_FILTER
 from sift.kernel.access.viewer import Role
 from sift.kernel.content.library import LibraryStore
 from sift.kernel.db import Database
+from sift.kernel.db_writer import PRESS_FIRST_PAGE
 from sift.kernel.ids import new_id
 from sift.kernel.library_write import forget_folder
 from sift.testing.fixtures import create_user, hide
-from sift.testing.writes import some_files
+from sift.testing.writes import Writes, count_of, some_files
 
 pytestmark = pytest.mark.anyio
 
@@ -139,3 +140,29 @@ async def test_files_nothing_held_are_shown_as_before_when_their_folder_row_goes
     await library.scan_finds_it_gone(INNER)
     everything = {library.inner, library.both, library.beside}
     assert await library.shown(library.admin) == await library.shown(library.guest) == everything
+
+
+async def test_many_files_are_given_what_held_them_a_page_a_write(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """More files than one page takes: each page is a write of its own, and none is left out."""
+    more = await some_files(library.db, 3 * PRESS_FIRST_PAGE)
+    async with library.db.write() as connection:
+        for at, file in enumerate(more):
+            await connection.execute(
+                _PLACED, (new_id(), file, ROOT, INNER, f"tide/pool/m{at}.jpg", f"m{at}.jpg")
+            )
+    await hide(library.db, "folder", ABOVE, library.admin.id)
+    await library.db.execute(_GRANT, (new_id(), "folder", ABOVE, library.guest.id, "restrict"))
+    writes = Writes(library.db, monkeypatch)
+
+    await library.access.keep_what_folders_held([INNER])
+
+    assert writes.opened > 2
+    held = "SELECT COUNT(*) AS n FROM asset_user_state WHERE user_id = ? AND hidden = 1"
+    kept = "SELECT COUNT(*) AS n FROM acl_grants WHERE object_type = 'item' AND effect = 'restrict'"
+    assert await count_of(library.db, held, (library.admin.id,)) == len(more) + 2
+    assert await count_of(library.db, kept) == len(more) + 2
+    await library.scan_finds_it_gone(INNER)
+    assert await library.shown(library.admin) == await library.shown(library.guest)
+    assert await library.shown(library.guest) == {library.beside}

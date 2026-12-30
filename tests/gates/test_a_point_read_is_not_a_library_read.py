@@ -245,8 +245,9 @@ def _walked_in_views(library: Path, statement: str, views: dict[str, str]) -> se
 
 
 #: What the text for a reader still owed files walks, in a view of what is owed. On a thread, and
-#: only while they are owed: to be taken out of here, never added to.
-_WALKED_ON_A_THREAD = {"access.facet_presence": {"folder_ancestry"}}
+#: only while they are owed: to be taken out of here, never added to. None is left: the panel's
+#: read stopped walking the folders when the moves that wait were numbered.
+_WALKED_ON_A_THREAD: dict[str, set[str]] = {}
 
 
 @pytest.mark.parametrize("declared", _declared(), ids=lambda read: read.name)
