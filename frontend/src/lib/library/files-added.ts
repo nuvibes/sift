@@ -3,11 +3,11 @@
 import type { components } from '$lib/api/schema';
 import { thing, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { filesSaid } from '$lib/entity/entity-counts';
+import type { BulkWriteDone } from './bulk';
 
 /** The server's answer to a press that puts files on or in one thing: `only` is the one file it
  * added, and absent where the press added none or several. */
-export type FilesAdded = components['schemas']['BulkWriteDone'] &
-	Partial<Pick<components['schemas']['FilesAdded'], 'only'>>;
+export type FilesAdded = BulkWriteDone & Partial<Pick<components['schemas']['FilesAdded'], 'only'>>;
 
 /** "a.mp4", linked, or "3 files"; `many` counts them in the wall's own noun. */
 export function addedFiles(

@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from sift.kernel import paths
+from sift.kernel import long_paths, paths
 from sift.kernel.content.library import (
     NotAFolder,
     NotWritable,
@@ -101,7 +101,7 @@ def test_a_resolve_that_gives_up_and_hands_the_link_back_is_refused(
     and the answer still being a symlink is the tell. Forced, whatever interpreter runs."""
     loop = tmp_path / "loop"
     os.symlink(loop, loop)
-    real = paths.real_path
+    real = long_paths.real_path
     monkeypatch.setattr(paths, "real_path", lambda path: str(loop) if path == loop else real(path))
     with pytest.raises(PathEscape):
         confine(tmp_path, loop)

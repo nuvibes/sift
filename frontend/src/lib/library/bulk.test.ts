@@ -12,6 +12,7 @@ import {
 } from '$lib/library/bulk';
 
 import { wordsOf } from '$lib/components/common/toast-pieces';
+import type { FilesAdded } from './files-added';
 
 /* What a write over a selection left out, said once for the whole application. */
 
@@ -30,7 +31,7 @@ function lastToast(): {
 	return { message: String(call[0] ?? ''), ...(call[1] ?? {}) };
 }
 
-const done = (over: Partial<BulkWriteDone> = {}): BulkWriteDone => ({
+const done = (over: Partial<FilesAdded> = {}): FilesAdded => ({
 	changed: 0,
 	skipped: 0,
 	reason: null,

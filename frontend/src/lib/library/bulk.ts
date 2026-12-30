@@ -15,8 +15,11 @@ import {
 } from '$lib/components/common/toast-pieces';
 import type { FilesAdded } from './files-added';
 
-/** The server's own shape. Generated from the schema it publishes, never hand-copied. */
-export type BulkWriteDone = components['schemas']['BulkWriteDone'];
+/** What every bulk write answers, from the schema the server publishes. */
+export type BulkWriteDone = Pick<
+	components['schemas']['BulkWriteStarted'],
+	'changed' | 'skipped' | 'reason' | 'reason_many' | 'vault_locked'
+>;
 
 /** Say what a bulk write could not do, if it could not do all of it. */
 /** The server's reason, worded for the number this screen is about to say. */
