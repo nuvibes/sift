@@ -589,8 +589,8 @@ def test_a_share_that_stops_improving_is_not_pushed_wider() -> None:
     assert curve.best is not None and curve.best.at_once == 2
 
 
-def test_a_share_that_climbs_within_the_margin_is_not_told_it_delivered_less() -> None:
-    """Wider levels did deliver a little more, so the sentence says that, never "less"."""
+def test_a_share_that_climbs_within_the_margin_is_read_as_wide_as_it_loses_nothing() -> None:
+    """The fewest readers near the best rate are 2, and 8 read no worse: 8 are used, said so."""
     share = a_share(
         a_storage_level(1, 20),
         a_storage_level(2, 23),
@@ -598,10 +598,11 @@ def test_a_share_that_climbs_within_the_margin_is_not_told_it_delivered_less() -
         a_storage_level(8, 23.8),
     )
     assert share.best is not None and share.best.at_once == 2
-    assert share.collapsed is False
+    assert share.used is not None and share.used.at_once == 8
     found = selftest.recommend_share_reads([share], current={})
     assert found is not None
-    assert "delivered under 5% more" in found.reason
+    assert "8 at the same time read no measurably slower than 2" in found.reason
+    assert "no higher number was tried" in found.reason
     assert "delivered less" not in found.reason
     assert (
         "1 at the same time 20 MB/s, 2 at the same time 23 MB/s, 4 at the same time 24 MB/s, 8 at the same time 24 MB/s"
@@ -611,17 +612,14 @@ def test_a_share_that_climbs_within_the_margin_is_not_told_it_delivered_less() -
     assert alone is not None and "1 file at the same time" in alone.reason
 
 
-def test_a_share_with_no_readings_did_not_collapse() -> None:
-    """Nothing was read, so nothing fell over: "delivered less" needs two readings to compare."""
+def test_a_share_with_no_readings_has_no_readers_to_use() -> None:
     share = a_share()
-    assert share.best is None
-    assert share.collapsed is False
+    assert share.best is None and share.used is None and share.limit is None
 
 
 def test_a_share_that_really_fell_over_still_says_it_delivered_less() -> None:
-    """The other half of the same branch: four readers delivered half of what two did."""
+    """Four readers delivered half of what two did."""
     share = a_share(a_storage_level(1, 45), a_storage_level(2, 80), a_storage_level(4, 42))
-    assert share.collapsed is True
     found = selftest.recommend_share_reads([share], current={})
     assert found is not None
     assert "delivered less, not more" in found.reason

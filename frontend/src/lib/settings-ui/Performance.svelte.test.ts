@@ -1340,6 +1340,7 @@ describe('testing this machine', () => {
 					remote: true,
 					failed: null,
 					best_at_once: 1,
+					reads_at_once: 1,
 					levels: [
 						{ at_once: 1, seconds: 4, megabytes: 88, megabytes_per_second: 22 },
 						{ at_once: 8, seconds: 4, megabytes: 104, megabytes_per_second: 26 }
@@ -1382,6 +1383,7 @@ describe('testing this machine', () => {
 						remote: false,
 						folder_count: 1,
 						best_at_once: 16,
+						reads_at_once: null,
 						ceiling_mb_per_second: 5259.4,
 						levels: [{ at_once: 16, seconds: 4, megabytes: 900, megabytes_per_second: 5259.4 }]
 					}
@@ -1396,7 +1398,7 @@ describe('testing this machine', () => {
 		expect(said(nas.querySelector('[data-testid="storage-glance"]'))).toBe(
 			'Up to 34.6 MB/s Reads 1 file at a time'
 		);
-		// A local drive is not held to its quickest, so it says where it was quickest.
+		// A local drive with no limit says where it was quickest.
 		expect(said(nvme.querySelector('.name'))).toBe('Drive C:');
 		expect(said(nvme.querySelector('.help'))).toBe('1 library folder');
 		expect(said(nvme.querySelector('[data-testid="storage-glance"]'))).toBe(
@@ -1407,6 +1409,35 @@ describe('testing this machine', () => {
 		expect(said(panel()?.querySelector('[data-testid="self-test-seek-speeds"]'))).toBe(
 			COPY.measure.seekSpeeds
 		);
+	});
+
+	it('says the number a share or a limited drive is read at, and why it is past the bold line', async () => {
+		const share = {
+			...ON_A_SHARE.measurement?.storages?.[0],
+			reads_at_once: 8
+		};
+		const drive = { ...share, storage: 'D:', label: 'drive D:', remote: false, reads_at_once: 1 };
+		const measurement = { ...ON_A_SHARE.measurement, storages: [share, drive] };
+		await withTest({ ...ON_A_SHARE, share_reads_now: 0, measurement } as unknown as SelfTest);
+
+		const [nas, disk] = drives();
+		expect(said(nas.querySelector('[data-testid="storage-glance"]'))).toContain(
+			'Sift uses 8 simultaneous reads'
+		);
+		expect(said(nas.querySelector('[data-testid="storage-ladder"] .best dt'))).toBe('1 read');
+		expect(said(nas.querySelector('[data-testid="storage-wider"]'))).toBe(COPY.measure.widerReads);
+		expect(said(disk.querySelector('[data-testid="storage-glance"]'))).toContain(
+			'Reads 1 file at a time'
+		);
+		expect(disk.querySelector('[data-testid="storage-wider"]')).toBeNull();
+	});
+
+	it('leaves the reason out where one number is set for every share', async () => {
+		const share = { ...ON_A_SHARE.measurement?.storages?.[0], reads_at_once: 8 };
+		const measurement = { ...ON_A_SHARE.measurement, storages: [share] };
+		await withTest({ ...ON_A_SHARE, measurement } as unknown as SelfTest);
+
+		expect(drives()[0].querySelector('[data-testid="storage-wider"]')).toBeNull();
 	});
 
 	it('keeps every figure of a storage under Details, shut until opened', async () => {
@@ -1433,7 +1464,10 @@ describe('testing this machine', () => {
 			...ON_A_SHARE,
 			measurement: {
 				...ON_A_SHARE.measurement,
-				storages: [share, { ...share, storage: 'C:\\', label: 'drive C:', remote: false }]
+				storages: [
+					share,
+					{ ...share, storage: 'C:\\', label: 'drive C:', remote: false, reads_at_once: null }
+				]
 			}
 		} as unknown as SelfTest);
 

@@ -161,6 +161,8 @@ export const COPY = {
 			n === 1 ? 'Reads 1 file at a time' : `Sift uses ${n} simultaneous reads`,
 		quickestAt: (n: number) =>
 			n === 1 ? 'Quickest reading 1 file at a time' : `Quickest at ${n} simultaneous reads`,
+		widerReads:
+			'Sift uses more simultaneous reads than the line in bold. Most of its reads are small, and more at the same time cost no speed here.',
 		/* A step of a drive's ladder. */
 		reads: (n: number) => (n === 1 ? '1 read' : `${n} simultaneous reads`),
 		details: 'Details',

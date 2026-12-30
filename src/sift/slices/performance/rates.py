@@ -293,6 +293,7 @@ def measurement_from_json(text: str) -> Measurement | None:
                     why=curve.get("why"),
                     sure=bool(curve.get("sure", True)),
                     rounds=int(curve.get("rounds", 0)),
+                    searched=curve.get("searched"),
                 )
                 for curve in raw.get("storages", ())
             ),
@@ -312,14 +313,15 @@ register_schema_initializer(COMPONENT, VERSION, initialize, baseline=2)
 
 @dataclass(frozen=True)
 class StorageRate:
-    """What one storage measured at the widest level still worth having."""
+    """What one storage measured: how many files Sift reads there together, and its best rate."""
 
     at_once: int
-    """How many files it serves at the same time before delivering less."""
+    """How many files it serves at the same time without reading measurably worse."""
     megabytes_per_second: float
-    """What it delivered at that width, to all the readers together."""
+    """What it delivered at its best with the fewest readers, to all of them together."""
     seek_seconds: float
-    """What one reader paid per seek at that width."""
+    """What one reader paid per seek at that best, never at the wider `at_once`: a seek and a whole
+    read are priced against each other, so both are taken at one width."""
 
 
 @dataclass(frozen=True)
@@ -383,13 +385,13 @@ class MachineRates:
         return {key: one.at_once for key, one in self.storages.items()}
 
     def local_limits(self) -> dict[str, int]:
-        """The local drives measured worse with more readers (`StorageCurve.worse_wider`), each with
-        the number it read best at: the only local drives the lanes cap."""
+        """The local drives that lose their pace with more readers (`StorageCurve.worse_wider`), each
+        with the number Sift uses there: the only local drives the lanes cap."""
         curves = self.measurement.storages if self.measurement is not None else ()
         return {
-            curve.storage: best.at_once
+            curve.storage: limit
             for curve in curves
-            if not curve.remote and (best := curve.best) is not None and curve.worse_wider
+            if not curve.remote and (limit := curve.limit) is not None
         }
 
     @classmethod
@@ -422,16 +424,24 @@ class MachineRates:
         )
 
 
+def storage_rate(curve: StorageCurve) -> StorageRate | None:
+    """What one storage's curve says of it by today's rule; None where it was not measured."""
+    best, used = curve.best, curve.used
+    if best is None or used is None:
+        return None
+    return StorageRate(
+        at_once=used.at_once,
+        megabytes_per_second=best.megabytes_per_second,
+        seek_seconds=best.seconds_per_seek,
+    )
+
+
 def storage_rates(measurement: Measurement) -> dict[str, StorageRate]:
-    """Each storage's rate at the level the curve's rule chooses, where one was measured."""
+    """Each measured storage's rate (`storage_rate`)."""
     return {
-        curve.storage: StorageRate(
-            at_once=best.at_once,
-            megabytes_per_second=best.megabytes_per_second,
-            seek_seconds=best.seconds_per_seek,
-        )
+        curve.storage: rate
         for curve in measurement.storages
-        if (best := curve.best) is not None
+        if (rate := storage_rate(curve)) is not None
     }
 
 

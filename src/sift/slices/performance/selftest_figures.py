@@ -14,6 +14,10 @@ from sift.slices.performance.clip import Decode
 #: The answer is the smallest level within this share of the best: wider buys only noise.
 NEAR_BEST = 0.95
 
+#: A wider level under this share of the best rate loses more than its places are worth: a drop past
+#: a quarter is more than the readings of one storage scatter (up to about 17% either way).
+KEEPS_PACE = 0.75
+
 #: Above this the application was not keeping up: the quarter second the server warns at.
 TOO_BUSY_SECONDS = 0.25
 
@@ -214,6 +218,14 @@ def _mbps(level: StorageLevel) -> float:
     return level.megabytes_per_second
 
 
+def reads_worse(level: StorageLevel, top: StorageLevel) -> bool:
+    """Whether `level` reads measurably worse than `top`, the best one: the high end of its readings
+    is under the low end of the best's and under `NEAR_BEST` of it, or it lost past `KEEPS_PACE`."""
+    high = _mbps(level) if level.high is None else level.high
+    low = _mbps(top) if top.low is None else top.low
+    return high < min(low, NEAR_BEST * _mbps(top)) or _mbps(level) < KEEPS_PACE * _mbps(top)
+
+
 def storage_name(storage: str) -> str:
     """A storage named once and shortly: a share by its path, a drive by its letter."""
     bare = storage.rstrip("\\/")
@@ -254,6 +266,8 @@ class StorageCurve:
     """The measuring's answer (`choosing`), None on a curve measured the earlier way."""
     sure: bool = True
     rounds: int = 0
+    searched: int | None = None
+    """The readers that got more done with everything else running, where that moved them."""
 
     @property
     def name(self) -> str:
@@ -292,9 +306,35 @@ class StorageCurve:
 
     @property
     def best(self) -> StorageLevel | None:
+        """The fewest readers that read at the storage's best rate."""
         if self.why is not None:
             return next((one for one in self.levels if one.at_once == self.chosen), None)
         return near_best(self.eligible, key=_mbps)
+
+    @property
+    def used(self) -> StorageLevel | None:
+        """The level whose readers Sift uses: the widest that reads no worse than the best. Most
+        reads are small, so places run out before the rate does. None past a worse level or slow
+        seeks, however it reads itself: a limit lets every narrower number run too."""
+        if self.best is None:
+            return None
+        if self.searched is not None:
+            return next((one for one in self.levels if one.at_once == self.searched), None)
+        used = top = max(self.eligible, key=_mbps)
+        for one in self.levels:
+            if one.at_once <= top.at_once:
+                continue
+            if not one.quick_enough or reads_worse(one, top):
+                break
+            used = one
+        return used
+
+    @property
+    def limit(self) -> int | None:
+        """The most readers the lanes allow here: a share's own number, a local drive's only where
+        more readers cost it its pace (`worse_wider`), else None."""
+        used = self.used
+        return used.at_once if used is not None and (self.remote or self.worse_wider) else None
 
     @property
     def ceiling(self) -> float | None:
@@ -303,40 +343,30 @@ class StorageCurve:
 
     @property
     def too_slow(self) -> StorageLevel | None:
-        """The first level wider than the answer whose seeks passed the bound, if one did."""
-        best = self.best
+        """The first level wider than the one used whose seeks passed the bound, if one did."""
+        used = self.used
         return next(
             (
                 one
                 for one in self.levels
-                if best and one.at_once > best.at_once and not one.quick_enough
+                if used and one.at_once > used.at_once and not one.quick_enough
             ),
             None,
         )
 
     @property
-    def collapsed(self) -> bool:
-        """Whether the level after the answer delivered less, rather than merely not enough more."""
-        best = self.best
-        if best is None:
-            return False
-        after = [one for one in self.levels if one.at_once > best.at_once]
-        return bool(after) and after[0].megabytes_per_second < best.megabytes_per_second
-
-    @property
     def worse_wider(self) -> bool:
-        """Whether reading wider than the answer was measured worse: a wider level read less past
-        the spread of both, or its seeks passed the bound. What caps a local drive's readers."""
-        best = self.best
-        if best is None:
+        """Whether more readers than the level used cost this storage its pace, as a spinning disk's
+        do: a wider level lost past `KEEPS_PACE`, or its seeks passed the bound. What caps a local
+        drive's readers."""
+        used = self.used
+        if used is None:
             return False
-        if self.too_slow is not None:
-            return True
-        floor = best.low if best.low is not None else best.megabytes_per_second
+        least = KEEPS_PACE * max(_mbps(one) for one in self.eligible)
         return any(
-            (one.high if one.high is not None else one.megabytes_per_second) < floor
+            not one.quick_enough or _mbps(one) < least
             for one in self.levels
-            if one.at_once > best.at_once
+            if one.at_once > used.at_once
         )
 
 

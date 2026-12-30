@@ -164,54 +164,68 @@ def _tasks_said(jobs: int, measured: int, threads: int) -> str:
     return f"{said}."
 
 
-def _share_said(curve: StorageCurve, best: StorageLevel) -> str:
-    """One share's number, the readings it came from, and why wider was not chosen."""
+def _share_said(curve: StorageCurve, best: StorageLevel, used: StorageLevel) -> str:
+    """One share's number, the readings it came from, and why not more or fewer."""
     readings = ", ".join(
         f"{level.at_once} at the same time {level.megabytes_per_second:.0f} MB/s"
         for level in curve.levels
     )
     slow = curve.too_slow
-    if slow is not None:
+    if curve.searched is not None:
+        why = "with everything else running, this number got more done"
+    elif slow is not None:
         why = (
             f"at {slow.at_once} each jump inside a file took {slow.seconds_per_seek:.2f} s, "
             "longer than the quarter second a person notices"
         )
-    elif best.at_once == curve.levels[-1].at_once:
+    elif used.at_once == curve.levels[-1].at_once:
         why = "no higher number was tried"
-    elif curve.collapsed:
-        why = "reading more at the same time delivered less, not more"
     else:
-        why = f"reading more at the same time delivered under {round((1 - NEAR_BEST) * 100)}% more"
-    files = "file" if best.at_once == 1 else "files"
+        why = "reading more at the same time delivered less, not more"
+    files = "file" if used.at_once == 1 else "files"
+    small = ""
+    if used.at_once > best.at_once:
+        small = (
+            f" {used.at_once} at the same time read no measurably slower than {best.at_once}, and "
+            "most of Sift's reads are small, so Sift reads as many files at the same time as "
+            "loses no speed."
+        )
     sure = sureness(best.low, best.high, best.megabytes_per_second, "MB/s")
     if curve.why is not None:
-        why = "no higher number was measurably faster"
-        if slow is not None:
-            why = (
-                f"at {slow.at_once} each jump inside a file took {slow.seconds_per_seek:.2f} s, "
-                "longer than the quarter second a person notices"
+        # A sure choice explains the fewest readers, so it is said only where they are the ones used.
+        said = used.at_once == best.at_once or not curve.sure
+        sure = (
+            how_sure(
+                curve.why,
+                sure=curve.sure,
+                rounds=curve.rounds,
+                low=best.low,
+                high=best.high,
+                unit="MB/s",
             )
-        sure = how_sure(
-            curve.why,
-            sure=curve.sure,
-            rounds=curve.rounds,
-            low=best.low,
-            high=best.high,
-            unit="MB/s",
+            if said
+            else ""
         )
-    return f"Measured on {curve.name}: {best.at_once} {files} at the same time ({readings}); {why}.{sure}"
+    return (
+        f"Measured on {curve.name}: {used.at_once} {files} at the same time ({readings}); "
+        f"{why}.{small}{sure}"
+    )
 
 
 def recommend_share_reads(
     storages: Sequence[StorageCurve], *, current: dict[str, int]
 ) -> Recommendation | None:
     """Automatic, or the number set where every share measured it; None where none was measured."""
-    measured = [(one, one.best) for one in storages if one.remote and one.best is not None]
+    measured = [
+        (one, best, used)
+        for one in storages
+        if one.remote and (best := one.best) is not None and (used := one.used) is not None
+    ]
     if not measured:
         return None
-    found = " ".join(_share_said(curve, best) for curve, best in measured if best is not None)
+    found = " ".join(_share_said(curve, best, used) for curve, best, used in measured)
     now = current.get(SHARE_READS_KEY, AS_MEASURED)
-    same = all(best is not None and best.at_once == now for _curve, best in measured)
+    same = all(used.at_once == now for _curve, _best, used in measured)
     return Recommendation(
         key=SHARE_READS_KEY,
         label="How many files are read at the same time from a network share",

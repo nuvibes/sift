@@ -428,9 +428,9 @@ async def measure_storage(
         return found or choosing.Choice(None, choosing.OUT_OF_TIME)
 
     choice, figures, rounds = await _first_then_wider(chosen_of, widths, kept)
-    curve, chosen = _settled_curve(curve, choice, figures, rounds, kept, totals, slow)
+    curve = _settled_curve(curve, choice, figures, rounds, kept, totals, slow)
     log.info("performance.selftest.storage_choice", storage=one.storage, **choice.as_dict())
-    width = chosen if any(level.at_once == chosen for level in curve.levels) else 1
+    width = curve.used.at_once if curve.used is not None else 1
     return await photos_measured(curve, walked, width, run_level, one, deadline)
 
 
@@ -463,9 +463,8 @@ def _settled_curve(
     kept: int | None,
     totals: Mapping[int, list[float]],
     slow: Mapping[int, StorageLevel],
-) -> tuple[StorageCurve, int]:
-    """The curve with its measured levels and the number chosen, or kept where it couldn't tell;
-    that number beside it."""
+) -> StorageCurve:
+    """The curve with its measured levels and the number chosen, or kept where it couldn't tell."""
     held = kept if kept is not None else CAREFUL_READS
     chosen, sure = choice.settled(held, kept=kept is not None)
     measured = tuple(
@@ -476,7 +475,7 @@ def _settled_curve(
     untried = None
     if choice.chosen is None:
         untried = f"Sift couldn't tell for sure: {CANT_TELL.get(choice.why, choice.why)}."
-    settled = replace(
+    return replace(
         curve,
         levels=measured,
         chosen=chosen,
@@ -485,7 +484,6 @@ def _settled_curve(
         rounds=rounds,
         unmeasured=untried,
     )
-    return settled, chosen
 
 
 def _storage_level(

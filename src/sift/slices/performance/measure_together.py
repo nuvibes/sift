@@ -257,9 +257,9 @@ def plan_for(
         on_card=card is not None and card.best is not None,
         widths=tuple(widths),
         reads=tuple(
-            Reads(storage=one.storage, label=one.label, at_once=best.at_once)
+            Reads(storage=one.storage, label=one.label, at_once=used.at_once)
             for one in storages
-            if (best := one.best) is not None
+            if (used := one.used) is not None
         ),
     )
 

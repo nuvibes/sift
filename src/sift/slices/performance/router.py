@@ -109,6 +109,7 @@ def _storage_view(curve: selftest.StorageCurve, folders: _On) -> StorageCurveVie
         remote=curve.remote,
         failed=curve.failed,
         best_at_once=curve.best.at_once if curve.best is not None else None,
+        reads_at_once=curve.limit,
         levels=[
             StorageLevelView(
                 at_once=level.at_once,

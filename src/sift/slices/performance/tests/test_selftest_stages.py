@@ -52,16 +52,16 @@ def test_a_share_chosen_in_turns_says_how_sure_and_why_not_wider() -> None:
         storage=SHARE,
         label="Photos",
         remote=True,
-        levels=(_level(1, 40), _level(2, 60), _level(4, 61)),
+        levels=(_level(1, 40), _level(2, 60), _level(4, 41)),
         chosen=2,
         why=choosing.CLEAR,
         rounds=3,
     )
-    best = curve.best
-    assert best is not None and best.at_once == 2
-    said = selftest_advice._share_said(curve, best)
+    best, used = curve.best, curve.used
+    assert best is not None and best.at_once == 2 and used == best
+    said = selftest_advice._share_said(curve, best, used)
     assert "2 files at the same time" in said
-    assert "no higher number was measurably faster." in said
+    assert "reading more at the same time delivered less, not more." in said
     assert "Sift is sure of this number, because each number was read 3 times in turn" in said
 
 

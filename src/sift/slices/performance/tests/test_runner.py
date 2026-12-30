@@ -1065,7 +1065,7 @@ def test_the_search_may_move_only_what_automatic_resolves_and_no_typed_number() 
     room = running.room_for(measured, card, {selftest.WORKER_COUNT_KEY: 6}, 16)
     assert room.most_tasks == 15 and room.most_previews == 3
     assert room.typed == frozenset({"tasks"})
-    assert room.readers["\\\\nas\\a\\"] == (1, 2, 4)
+    assert room.readers["\\\\nas\\a\\"] == (1, 2), "4 passed the seek bound"
     shared = running.room_for(measured, None, {selftest.SHARE_READS_KEY: 2}, 16)
     assert "\\\\nas\\a\\" in shared.typed and shared.most_previews == 1
 
@@ -1078,6 +1078,11 @@ def test_a_storage_s_readers_follow_the_search_only_to_a_width_it_read() -> None
         mix = mixes.Mix(8, 2, reads=((curve.storage, width),))
         return measure_together.Together(search=mixes.Search(advised=mix, settled=mix))
 
-    assert running.with_searched_reads(measured, ended(2)).storages[0].chosen == 2
-    assert running.with_searched_reads(measured, ended(64)).storages[0].chosen == 1
+    [advised] = measured.storages
+    assert advised.used is not None and advised.used.at_once == 2
+    [moved] = running.with_searched_reads(measured, ended(1)).storages
+    assert moved.used is not None and moved.used.at_once == 1
+    assert moved.chosen == 1, "what was measured alone stands"
+    assert running.with_searched_reads(measured, ended(2)).storages[0].searched is None
+    assert running.with_searched_reads(measured, ended(64)).storages[0].searched is None
     assert running.with_searched_reads(measured, None) is measured

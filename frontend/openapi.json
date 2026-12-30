@@ -31323,6 +31323,17 @@
             ],
             "title": "Read Megabytes"
           },
+          "reads_at_once": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads At Once"
+          },
           "remote": {
             "title": "Remote",
             "type": "boolean"
@@ -31363,6 +31374,7 @@
           "levels",
           "failed",
           "best_at_once",
+          "reads_at_once",
           "ceiling_mb_per_second",
           "small_files_per_second",
           "small_mb_per_second",

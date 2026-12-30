@@ -25926,6 +25926,8 @@ export interface components {
             listed_per_second: number | null;
             /** Read Megabytes */
             read_megabytes: number | null;
+            /** Reads At Once */
+            reads_at_once: number | null;
             /** Remote */
             remote: boolean;
             /** Small Files Per Second */

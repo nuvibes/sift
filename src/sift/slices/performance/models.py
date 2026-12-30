@@ -53,6 +53,8 @@ class StorageCurveView(Wire):
     levels: list[StorageLevelView] = Field(default=[])
     failed: str | None = None
     best_at_once: int | None = None
+    reads_at_once: int | None = None
+    """The most files Sift reads here at the same time; null for a local drive it doesn't limit."""
     ceiling_mb_per_second: float | None = None
     """The most any level gave: what the storage can give."""
     small_files_per_second: float | None = None

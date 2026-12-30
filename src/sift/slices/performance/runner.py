@@ -51,9 +51,9 @@ from sift.slices.performance.rates import (
     MachineRates,
     Pending,
     RatesStore,
-    StorageRate,
     Told,
     now,
+    storage_rate,
 )
 from sift.slices.performance.selftest import (
     OUT_OF_TIME,
@@ -807,26 +807,19 @@ class SelfTestRunner:
             current = await self._current()
             self._show(merged, self.recommend(merged, current=current, run=found), found)
             await self._remember(one, curve)
-            best = curve.best
+            rate = storage_rate(curve)
             # Never a first row: one holding only a share would make the device read as measured.
-            if kept is not None and best is not None:
+            if kept is not None and rate is not None:
                 await self._rates.save(
                     replace(
                         kept,
                         measured_at=now(),
-                        storages={
-                            **kept.storages,
-                            storage: StorageRate(
-                                at_once=best.at_once,
-                                megabytes_per_second=best.megabytes_per_second,
-                                seek_seconds=best.seconds_per_seek,
-                            ),
-                        },
+                        storages={**kept.storages, storage: rate},
                         measurement=merged,
                         told={key: one for key, one in kept.told.items() if key != storage},
                     )
                 )
-                log.info("performance.selftest.storage_kept", storage=storage, at_once=best.at_once)
+                log.info("performance.selftest.storage_kept", storage=storage, at_once=rate.at_once)
             return curve
         finally:
             state.running = False
@@ -852,7 +845,8 @@ def room_for(
     measurement: Measurement, card: CardCurve | None, current: dict[str, int], threads: int
 ) -> mixes.Room:
     """Where the search may move each number: tasks below the threads, previews to the widest the
-    card counted, each storage's readers among the widths it was read at; a typed number stays."""
+    card counted, each storage's readers among the widths whose seeks stayed quick; a typed number
+    stays."""
     widest = max((one.at_once for one in card.levels if one.counted), default=1) if card else 1
     typed = {
         name
@@ -869,7 +863,7 @@ def room_for(
         most_previews=widest,
         readers={
             one.storage: tuple(
-                level.at_once for level in one.levels if level.megabytes_per_second > 0
+                level.at_once for level in one.eligible if level.megabytes_per_second > 0
             )
             for one in measurement.storages
         },
@@ -889,9 +883,10 @@ def with_searched_reads(measurement: Measurement, together: Together | None) -> 
         return measurement
     widths = dict(search.settled.reads)
     storages = tuple(
-        replace(one, chosen=widths[one.storage])
+        replace(one, searched=widths[one.storage])
         if one.storage in widths
-        and widths[one.storage] != one.chosen
+        and one.used is not None
+        and widths[one.storage] != one.used.at_once
         and one.why is not None
         and any(level.at_once == widths[one.storage] for level in one.levels)
         else one

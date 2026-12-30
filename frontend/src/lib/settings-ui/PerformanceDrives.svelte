@@ -27,12 +27,18 @@
 		return rates.length > 0 ? Math.max(...rates) : null;
 	}
 
-	/* A share is read at the number set for every share, else its own; a local drive is not
-	   held to its quickest, so it says where it was quickest instead. */
+	/* A share is read at the number set for every share, else its own. A local drive has a limit
+	   only where more reads slow it down; without one it says where it was quickest instead. */
 	function width(one: Storage): string | null {
 		if (one.remote && shareReads > 0) return M.readsAt(shareReads);
-		if (one.best_at_once === null || one.best_at_once === undefined) return null;
-		return one.remote ? M.readsAt(one.best_at_once) : M.quickestAt(one.best_at_once);
+		if (one.reads_at_once) return M.readsAt(one.reads_at_once);
+		return one.best_at_once ? M.quickestAt(one.best_at_once) : null;
+	}
+
+	/* Whether Sift reads wider here than the line in bold, by the storage's own number. */
+	function wider(one: Storage): boolean {
+		if (one.remote && shareReads > 0) return false;
+		return (one.reads_at_once ?? 0) > (one.best_at_once ?? 0);
 	}
 
 	function ladder(one: Storage): Reading[] {
@@ -90,6 +96,7 @@
 					{#if steps.length > 0 || more.length > 0 || one.folders}
 						<Fold summary={M.details}>
 							{#if steps.length > 0}<Readings rows={steps} compact testid="storage-ladder" />{/if}
+							{#if wider(one)}<p class="said" data-testid="storage-wider">{M.widerReads}</p>{/if}
 							{#if more.length > 0}<Readings rows={more} compact testid="storage-rates" />{/if}
 							{#if one.folders}
 								<p class="said names" data-testid="storage-folders">
