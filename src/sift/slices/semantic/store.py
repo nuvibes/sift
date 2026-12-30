@@ -21,8 +21,9 @@ from sift.kernel.access.viewer import Viewer
 from sift.kernel.audience import EVERY_ADMIN, NOBODY, Audience
 from sift.kernel.changes import About, announce_now, who_may_see_these_files
 from sift.kernel.db import Connection, Database, in_clause
+from sift.kernel.db_judged import Run, in_one_trip
 from sift.kernel.forgetting import register_forgetting
-from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.log import get_logger
 from sift.kernel.sql_splice import splice
 from sift.kernel.wiring import Part
 from sift.slices.semantic.kept_files import frames_kept_for, kept_for
@@ -70,6 +71,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS semantic_files USING vec0(
   embedding float[768]
 )
 """
+_KEY_GIVEN = "SELECT last_insert_rowid()"
 _INSERT_FILE = "INSERT INTO semantic_files(revision, embedding) VALUES (?, ?)"
 _FORGET_FILE = "DELETE FROM semantic_files WHERE rowid = ?"
 
@@ -238,6 +240,46 @@ class Neighbour:
     distance: float
 
 
+@dataclass(frozen=True, slots=True)
+class Description:
+    """What one set of models says of one file, as the index stores it."""
+
+    asset_id: str
+    revision: str
+    #: Each frame's moment in milliseconds and its numbers.
+    frames: tuple[tuple[int, bytes], ...]
+    #: The whole file's numbers, empty where it has none.
+    pooled: bytes
+
+
+def description(
+    asset_id: str, frames: Sequence[tuple[int, Sequence[float]]], *, revision: str
+) -> Description:
+    """One file's numbers made ready before the write, which then holds the writer for its rows
+    alone."""
+    for _, vector in frames:
+        if len(vector) != DIMENSION:
+            raise ValueError(
+                f"a frame description has {len(vector)} numbers, and this index holds {DIMENSION}"
+            )
+    whole = _pooled([vector for _, vector in frames])
+    return Description(
+        asset_id=asset_id,
+        revision=revision,
+        frames=tuple((at_ms, _pack(vector)) for at_ms, vector in frames),
+        pooled=_pack(whole) if whole else b"",
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Keyed:
+    """One description as written: its key in the files' index, 0 for none, and its frames'."""
+
+    of: Description
+    file: int
+    frames: tuple[int, ...]
+
+
 def _unpack(raw: bytes) -> tuple[float, ...]:
     """The numbers read back for one file, so things like it can be found."""
     return struct.unpack(f"{len(raw) // 4}f", raw)
@@ -260,44 +302,63 @@ def _pack(vector: Sequence[float]) -> bytes:
     return struct.pack(f"{len(vector)}f", *vector)
 
 
-async def _forget_file(connection: Connection, asset_id: str, revision: str | None) -> None:
+def _forget_file(run: Run, asset_id: str, revision: str | None) -> None:
     """Take one file out of the files' index, by its key: under one set, or every set."""
     if revision is None:
-        keys = await connection.execute_fetchall(_FILE_KEY_OF, (asset_id,))
+        keys = run(_FILE_KEY_OF, (asset_id,))
     else:
-        keys = await connection.execute_fetchall(_FILE_KEY_OF_SET, (asset_id, revision))
+        keys = run(_FILE_KEY_OF_SET, (asset_id, revision))
     for row in keys:
-        await connection.execute(_FORGET_FILE, (int(row[0]),))
-        await connection.execute(_FORGET_FILE_KEY, (int(row[0]),))
+        run(_FORGET_FILE, (int(row[0]),))
+        run(_FORGET_FILE_KEY, (int(row[0]),))
 
 
-async def _forget_in(connection: Connection, asset_id: str, revision: str | None = None) -> None:
+def _forget_in(run: Run, asset_id: str, revision: str | None = None) -> None:
     """Everything held about one file, inside the caller's write: under one set's revision, or
     with None under every set, as for a file that has left the library."""
     if revision is None:
-        rows = await connection.execute_fetchall(_FRAMES_KEYED, (asset_id,))
+        rows = run(_FRAMES_KEYED, (asset_id,))
     else:
-        rows = await connection.execute_fetchall(_FRAMES_KEYED_OF, (asset_id, revision))
-    keyed = [(int(row[0]),) for row in rows]
-    if keyed:
-        await connection.executemany(_CLEAR_FRAME, keyed)
-        await connection.executemany(_FORGET_FRAME_VECTOR, keyed)
-        await connection.executemany(_FORGET_FRAME_KEY, keyed)
+        rows = run(_FRAMES_KEYED_OF, (asset_id, revision))
+    for row in rows:
+        for forget in (_CLEAR_FRAME, _FORGET_FRAME_VECTOR, _FORGET_FRAME_KEY):
+            run(forget, (int(row[0]),))
     if revision is None:
-        await connection.execute(_FORGET_POOLED, (asset_id,))
+        run(_FORGET_POOLED, (asset_id,))
     else:
-        await connection.execute(_FORGET_POOLED_OF_SET, (asset_id, revision))
-    await _forget_file(connection, asset_id, revision)
+        run(_FORGET_POOLED_OF_SET, (asset_id, revision))
+    _forget_file(run, asset_id, revision)
 
 
-async def _keep_file(connection: Connection, asset_id: str, revision: str, pooled: bytes) -> int:
+def _keep_file(run: Run, asset_id: str, revision: str, pooled: bytes) -> int:
     """One file's pooled description, kept and put in the files' index in the caller's write;
     returns its key there."""
-    await connection.execute(_KEEP_POOLED, (asset_id, revision, pooled))
-    await _forget_file(connection, asset_id, revision)
-    cursor = await connection.execute(_INSERT_FILE, (revision, pooled))
-    await connection.execute(_KEEP_FILE_KEY, (cursor.lastrowid, asset_id, revision))
-    return int(cursor.lastrowid or 0)
+    run(_KEEP_POOLED, (asset_id, revision, pooled))
+    _forget_file(run, asset_id, revision)
+    run(_INSERT_FILE, (revision, pooled))
+    file = _key_given(run)
+    run(_KEEP_FILE_KEY, (file, asset_id, revision))
+    return file
+
+
+def _key_given(run: Run) -> int:
+    """The key the insert just before was given."""
+    return int(run(_KEY_GIVEN, ())[0][0])
+
+
+def replace_in(run: Run, one: Description) -> Keyed:
+    """One file's rows under its revision, in place of what was held, inside the caller's write;
+    `VectorStore.landed` is told once it has committed."""
+    _forget_in(run, one.asset_id, one.revision)
+    keys: list[int] = []
+    for at_ms, packed in one.frames:
+        run(_INSERT, (one.revision, one.asset_id, at_ms, packed))
+        frame = _key_given(run)
+        run(_KEEP_FRAME_KEY, (frame, one.asset_id, one.revision))
+        run(_KEEP_FRAME_VECTOR, (frame, one.asset_id, one.revision, at_ms, packed))
+        keys.append(frame)
+    file = _keep_file(run, one.asset_id, one.revision, one.pooled) if one.pooled else 0
+    return Keyed(one, file, tuple(keys))
 
 
 class VectorStore:
@@ -309,6 +370,11 @@ class VectorStore:
         self._kept = kept_for(database)
         self._frames = frames_kept_for(database)
         self._frames.filled = frame_vectors_filled
+
+    @property
+    def database(self) -> Database:
+        """Where the index is, for the pass's own writes (`writing`)."""
+        return self._database
 
     def keep_within(self, total_ram_bytes: int | None) -> None:
         """How much memory this machine has, which sizes the copies searches rank in memory."""
@@ -366,39 +432,26 @@ class VectorStore:
         self, asset_id: str, frames: Sequence[tuple[int, Sequence[float]]], *, revision: str
     ) -> None:
         """Replace what one file holds under `revision` with these frames, in one transaction;
-        what another set holds for it stays."""
+        what another set holds for it stays. A pass hands its files to `writing` instead."""
         await self.ensure_ready()
-        file = 0
-        pooled = b""
-        held: list[tuple[int, int, bytes]] = []
-        with timing_hook("semantic.put", level="debug", frames=len(frames)) as timing:
-            async with self._database.write() as connection:
-                timing.acquired()
-                shown = await who_may_see_these_files(connection, [asset_id])
-                await _forget_in(connection, asset_id, revision)
-                for at_ms, vector in frames:
-                    if len(vector) != DIMENSION:
-                        raise ValueError(
-                            f"a frame description has {len(vector)} numbers, and this index holds "
-                            f"{DIMENSION}"
-                        )
-                    packed = _pack(vector)
-                    cursor = await connection.execute(_INSERT, (revision, asset_id, at_ms, packed))
-                    frame = int(cursor.lastrowid or 0)
-                    await connection.execute(_KEEP_FRAME_KEY, (frame, asset_id, revision))
-                    await connection.execute(
-                        _KEEP_FRAME_VECTOR, (frame, asset_id, revision, at_ms, packed)
-                    )
-                    held.append((frame, at_ms, packed))
-                # The whole-file description from the numbers in hand, sparing `describes` its scan.
-                whole = _pooled([vector for _, vector in frames])
-                if whole:
-                    pooled = _pack(whole)
-                    file = await _keep_file(connection, asset_id, revision, pooled)
-        # After the commit: a ranking taken while the write was open is kept under the old count.
+        one = description(asset_id, frames, revision=revision)
+        async with self._database.write() as connection:
+            shown = await who_may_see_these_files(connection, [asset_id])
+            keyed = await in_one_trip(connection, lambda run: replace_in(run, one))
+        self.landed(shown, [keyed])
+
+    def landed(self, shown: Audience, written: Sequence[Keyed]) -> None:
+        """Told after the commit: a ranking taken while the write was open is kept under the old
+        count. `shown` is everybody shown any of the files."""
         _moved(shown)
-        self._frames.noted(asset_id, revision, held)
-        self._kept.noted(asset_id, revision, file, pooled)
+        for one in written:
+            asset_id, revision = one.of.asset_id, one.of.revision
+            held = [
+                (key, at_ms, packed)
+                for key, (at_ms, packed) in zip(one.frames, one.of.frames, strict=True)
+            ]
+            self._frames.noted(asset_id, revision, held)
+            self._kept.noted(asset_id, revision, one.file, one.of.pooled)
 
     async def forget(self, asset_id: str) -> None:
         """Drop everything held about one file. Safe when there is nothing."""
@@ -406,7 +459,7 @@ class VectorStore:
             return
         async with self._database.write() as connection:
             shown = await who_may_see_these_files(connection, [asset_id])
-            await _forget_in(connection, asset_id)
+            await in_one_trip(connection, lambda run: _forget_in(run, asset_id))
         _moved(shown)
         self._kept.forgotten(asset_id)
         self._frames.forgotten(asset_id)
@@ -528,7 +581,9 @@ class VectorStore:
             packed = _pack(pooled)
             async with self._database.write() as connection:
                 shown = await who_may_see_these_files(connection, [asset_id])
-                file = await _keep_file(connection, asset_id, revision, packed)
+                file = await in_one_trip(
+                    connection, lambda run: _keep_file(run, asset_id, revision, packed)
+                )
             _moved(shown)
             self._kept.noted(asset_id, revision, file, packed)
         return pooled
@@ -579,13 +634,17 @@ class VectorStore:
         if not gone or not self.available or not await self.built():
             return 0
         left = list(gone)
+
+        def some(run: Run) -> None:
+            began = time.monotonic()
+            # The frames, pooled reading and keys go together: no foreign key reaches any.
+            _forget_in(run, left.pop())
+            while left and time.monotonic() - began < PRUNE_SECONDS:
+                _forget_in(run, left.pop())
+
         while left:
             async with self._database.write() as connection:
-                began = time.monotonic()
-                # The frames, pooled reading and keys go together: no foreign key reaches any.
-                await _forget_in(connection, left.pop())
-                while left and time.monotonic() - began < PRUNE_SECONDS:
-                    await _forget_in(connection, left.pop())
+                await in_one_trip(connection, some)
             await asyncio.sleep(0)
         # Files already gone: whoever was shown one was told as it went.
         _moved(NOBODY)

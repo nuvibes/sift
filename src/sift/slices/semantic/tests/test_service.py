@@ -120,22 +120,21 @@ def picture() -> np.ndarray:
     return np.zeros((FRAME_SIZE, FRAME_SIZE, 3), dtype=np.uint8)
 
 
+async def _a_row(database: Database, *asset_ids: str) -> None:
+    """These files in the library: a description of any other file is refused."""
+    for asset_id in asset_ids:
+        await database.execute(
+            "INSERT OR IGNORE INTO assets (id, identity, media_type, size_bytes, added_at) "
+            "VALUES (?, ?, 'image', 1, 1700000000)",
+            (asset_id, f"digest-{asset_id}"),
+        )
+
+
 async def described(
     database: Database, service: SemanticService, asset_id: str, *, revision: str = REVISION
 ) -> None:
-    """A file in the library with its frames kept AND the work list told, the way a pass leaves it.
-
-    Both halves, because reading a file's description asks the work list first. See
-    `SemanticService._frames_of`. Frames without a row there are either a deleted file's leftovers
-    (nothing cascades off a virtual table) or a stop between the two writes, and neither is a
-    described file. Writing only the frames would be a state the pass itself never leaves behind:
-    `_describe_one` marks the file on the line after it keeps them.
-    """
-    await database.execute(
-        "INSERT OR IGNORE INTO assets (id, identity, media_type, size_bytes, added_at) "
-        "VALUES (?, ?, 'image', 1, 1700000000)",
-        (asset_id, f"digest-{asset_id}"),
-    )
+    """A file in the library, described as a pass leaves it, and on record under `revision` too."""
+    await _a_row(database, asset_id)
     await service.describe_frames(asset_id, [(0, picture())])
     await Records(database).mark(asset_id, revision=revision, frames=1, at_ms=1)
 
@@ -180,8 +179,11 @@ async def test_nothing_is_described_while_the_switch_is_off(wired: Any) -> None:
     assert embedder.described == []
 
 
-async def test_with_the_switch_on_frames_are_described_and_kept(wired: Any) -> None:
+async def test_with_the_switch_on_frames_are_described_and_kept(
+    wired: Any, temp_db: Database
+) -> None:
     service, preferences, embedder, _reader = wired
+    await _a_row(temp_db, "asset-1")
     preferences.values[semantic_settings.ENABLED_KEY] = True
 
     kept = await service.describe_frames("asset-1", [(0, picture()), (1000, picture())])
@@ -189,6 +191,7 @@ async def test_with_the_switch_on_frames_are_described_and_kept(wired: Any) -> N
     assert kept == 2
     assert embedder.described == [2]
     assert await service.indexed_frames() == 2
+    assert await service.described_count() == 1
 
 
 async def test_a_file_with_no_moments_costs_nothing(wired: Any) -> None:
@@ -583,9 +586,10 @@ async def test_removing_the_index_goes_a_batch_per_write_to_the_end(
     preferences.values[semantic_settings.ENABLED_KEY] = True
     reader.moments = [Moment(pixels=picture(), at_ms=at) for at in (0, 1000, 2000)]
     await service.describe_asset(await _an_asset(content_store, settings, tmp_path))
+    database = service._store._database
+    await _a_row(database, "asset-2")
     await service.describe_frames("asset-2", [(0, picture())])
     assert await service.indexed_frames() > 1
-    database = service._store._database
 
     async def held() -> tuple[int, int]:
         moments = await database.fetch_one("SELECT COUNT(*) AS held FROM semantic_frames")
@@ -625,6 +629,7 @@ async def test_releasing_when_nothing_is_loaded_is_not_an_error(wired: Any) -> N
 async def test_the_nearest_files_come_back_through_the_service(wired: Any) -> None:
     service, preferences, _embedder, _reader = wired
     preferences.values[semantic_settings.ENABLED_KEY] = True
+    await _a_row(service._store.database, "asset-1")
     await service.describe_frames("asset-1", [(0, picture())])
 
     found = await service.nearest([1.0] + [0.0] * (DIMENSION - 1), limit=5)

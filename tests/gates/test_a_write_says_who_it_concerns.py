@@ -449,6 +449,8 @@ SILENT: dict[str, str] = {
     ),
     "semantic.store.ensure_ready": "makes the index table before its first write; no screen lists it",
     "semantic.store.put": "one file's frames in the index, by the describing job",
+    "semantic.writing._write_queued": "several files' frames in the index, by their describing jobs",
+    "semantic.writing._write_together": "several files' frames in the index and the record of them",
     "semantic.store.forget": "one file's frames dropped from the index when it ends",
     "semantic.store.describes": "a pooled vector kept on the way past a lookalike question; stores nothing new",
     "semantic.store.prune": "the vectors of files that left the library, dropped by a job",

@@ -13,6 +13,7 @@ from sift.kernel.changes import About, telling
 from sift.kernel.content import Lack
 from sift.kernel.content.dashboard_names import names_for_assets
 from sift.kernel.db import Database, in_clause
+from sift.kernel.db_judged import Run
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import Subject
@@ -137,6 +138,11 @@ class Described:
     a description is still ABOUT the file: nothing forgets one when a file's bytes are rewritten in
     place, so a caller deciding whether to describe again compares this against when the file was
     last read."""
+
+
+def mark_in(run: Run, asset_id: str, *, revision: str, frames: int, at_ms: int) -> None:
+    """Record a file as described, inside the caller's write (`in_one_trip`)."""
+    run(_MARK, (asset_id, revision, frames, at_ms))
 
 
 class Records:

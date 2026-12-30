@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 
@@ -44,6 +44,9 @@ from sift.slices.semantic.store import (
     Written,
 )
 from sift.slices.semantic.tidy import clear_other_sets
+
+if TYPE_CHECKING:
+    from sift.slices.semantic.writing import DescriptionWriter
 
 log = get_logger(__name__)
 
@@ -202,6 +205,7 @@ class SemanticService:
         self._library_set: LibrarySet | None = None
         #: The embedder whose word model a prepare has already asked for, loaded or not.
         self._prepared_for: Embedder | None = None
+        self._writer: DescriptionWriter | None = None
 
     @property
     def settings(self) -> Settings:
@@ -471,6 +475,14 @@ class SemanticService:
             return []
         return await self._store.nearest(vector, revision=revision, limit=limit, asker=asker)
 
+    def _descriptions(self) -> DescriptionWriter:
+        """The one queue every file's description is written through, made on first use."""
+        if self._writer is None:
+            from sift.slices.semantic.writing import DescriptionWriter  # only a pass writes any
+
+            self._writer = DescriptionWriter(self._store)
+        return self._writer
+
     async def describe_frames(
         self,
         asset_id: str,
@@ -478,19 +490,20 @@ class SemanticService:
         *,
         embedder: Embedder | None = None,
     ) -> int:
-        """Describe one file's sampled frames and keep them under the set read, or `embedder`'s;
-        nothing while off. Returns how many."""
+        """Describe one file's sampled frames, keep them under the set read, or `embedder`'s, and
+        record the file as described; nothing while off. Returns how many."""
         if not frames:
             return 0
         if not await self.enabled():
             return 0
         embedder = embedder or await self.embedder()
         described = await embedder.describe_pictures([frame for _, frame in frames])
-        await self._store.put(
+        await self._descriptions().keep(
             asset_id,
             # `strict`: a missing description would shift every later moment onto the wrong picture.
             [(at_ms, vector) for (at_ms, _), vector in zip(frames, described, strict=True)],
             revision=embedder.revision,
+            at_ms=now_ms(),
         )
         return len(described)
 
@@ -676,13 +689,9 @@ class SemanticService:
                 transient=False,
             )
             return 0
-        described = await self.describe_frames(
+        return await self.describe_frames(
             asset_id, [(moment.at_ms, moment.pixels) for moment in moments], embedder=embedder
         )
-        await self._records.mark(
-            asset_id, revision=embedder.revision, frames=described, at_ms=now_ms()
-        )
-        return described
 
     # --- moving a library to the set every device runs ----------------------------------------
 

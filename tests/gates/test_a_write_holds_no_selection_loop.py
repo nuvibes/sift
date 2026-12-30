@@ -226,7 +226,6 @@ BOUNDED: dict[str, str] = {
     "slices/semantic/store.py::clear_revision::executemany [(str(row[1]), revision) for row in files]": (
         "one batch of a set's files, `CLEAR_SET_BATCH`"
     ),
-    "slices/semantic/store.py::put::frames": "one file's frames",
     "slices/settings_hub/defaults.py::tell_changed_defaults::_changed_between(before, now)": (
         "the settings changed between releases"
     ),

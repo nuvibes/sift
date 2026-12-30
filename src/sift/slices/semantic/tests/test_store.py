@@ -259,7 +259,7 @@ async def test_replacing_or_forgetting_a_file_reads_only_its_own_frames(
         await database.close()
 
     on_frames = [run for run in hearing if run.name.startswith("delete:semantic_frames#")]
-    assert len(on_frames) == 2
+    assert len(on_frames) == 3, "one for each frame the file had"
     assert sum(run.steps for run in on_frames) < others
     assert {one.asset_id for one in frames_left} <= {f"other{n}" for n in range(others)}
 
