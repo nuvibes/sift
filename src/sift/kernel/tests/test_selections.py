@@ -13,8 +13,8 @@ from pydantic import ValidationError
 
 from sift.kernel.access import AssetFilter, Repository, Role, Viewer, Where
 from sift.kernel.access.job_lines import Kept as ThingKept
+from sift.kernel.access.job_lines import Run, lines_for, plain
 from sift.kernel.access.job_lines import kept as kept_lines
-from sift.kernel.access.job_lines import lines_for, plain
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
@@ -185,6 +185,57 @@ async def test_a_selection_is_the_wall_as_it_stood_when_it_was_made(
     assert sorted(listed) == sorted(view.asset.id for view in wall.items)
     assert listed == sorted(listed, reverse=True)
     assert len(pages) == kept.pages > 2
+
+
+async def test_what_every_file_is_on_is_read_as_far_as_something_still_is(
+    temp_db: Database,
+    access: Repository,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    small_pages: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _library(temp_db, world, 5)
+    total = (await access.visible_assets(actors.admin, limit=1)).total
+    kept = await selections.make(actors.admin, EVERYTHING, wall="", files=total)
+    pages = await _pages_of(selections, SelectionAsked(id=kept.id))
+    listed = [one for page in pages for one in page]
+    tag, near = world.tag, new_id()
+    await temp_db.execute("INSERT INTO tags (id, name, created_at) VALUES (?, 'near', 0)", (near,))
+    put = "INSERT OR IGNORE INTO asset_tags (asset_id, tag_id) VALUES (?, ?)"
+    for file in listed:
+        await temp_db.execute(put, (file, tag))
+    for file in listed[:-1]:
+        await temp_db.execute(put, (file, near))
+    asked: list[list[str]] = []
+    counted = access.memberships_of
+
+    async def counting(files: Sequence[str], *, kinds: Sequence[str]) -> Any:
+        asked.append(sorted(kinds))
+        return await counted(files, kinds=kinds)
+
+    monkeypatch.setattr(access, "memberships_of", counting)
+    kinds = ("collections", "tags")
+
+    whole = await selections.on_every_file(actors.admin, SelectionAsked(id=kept.id), kinds)
+    assert (whole["tags"], whole.get("collections", set())) == ({tag}, set())
+    # A kind nothing is on all of is asked about no further.
+    assert asked[0] == ["collections", "tags"]
+    assert asked[-1] == ["tags"]
+    assert len(asked) == kept.pages
+
+    # A file unticked is not in it, so what the rest are on is on all of it.
+    less = SelectionAsked(id=kept.id, except_ids=[listed[-1]])
+    assert (await selections.on_every_file(actors.admin, less, kinds))["tags"] == {tag, near}
+
+    await temp_db.execute("DELETE FROM asset_tags WHERE asset_id = ?", (listed[0],))
+    asked.clear()
+    none = await selections.on_every_file(actors.admin, SelectionAsked(id=kept.id), kinds)
+    assert not any(none.values())
+    assert len(asked) == 1
+    with pytest.raises(SelectionRefused, match=GONE):
+        await selections.on_every_file(actors.guest, SelectionAsked(id=kept.id), kinds)
 
 
 async def test_a_guests_selection_holds_only_what_the_guest_may_see(
@@ -380,7 +431,7 @@ async def test_a_second_action_is_refused_with_the_name_of_the_first(
     # Once its row names something, the refusal does too, as the message over it says it.
     context = await _claimed(job_queue)
     await temp_db.execute("UPDATE tags SET name = 'dunes' WHERE id = ?", (world.tag,))
-    said = ["Add ", ThingKept("tag", world.tag, "a tag"), " to 2 files"]
+    said: list[Run] = ["Add ", ThingKept("tag", world.tag, "a tag"), " to 2 files"]
     await context.keep({"title": plain(said), **kept_lines(title=said)})
     with pytest.raises(SelectionRefused) as named:
         await actions.start(actors.admin, asked, "mark", {})
@@ -389,6 +440,34 @@ async def test_a_second_action_is_refused_with_the_name_of_the_first(
     await actions.run(context)
     await job_queue.complete(first, "worker")
     assert await actions.start(actors.admin, asked, "mark", {}) != first
+
+
+async def test_one_let_go_while_a_press_is_on_its_way_keeps_its_files_for_the_task(
+    temp_db: Database,
+    world: World,
+    actors: Actors,
+    selections: Selections,
+    actions: Actions,
+    marks: Marks,
+    job_queue: JobQueue,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _library(temp_db, world, 2)
+    kept = await selections.make(actors.admin, EVERYTHING, wall="", files=2)
+    letting_go: list[asyncio.Task[None]] = []
+    enqueue = job_queue.enqueue
+
+    async def slowly(*asked: Any, **more: Any) -> str:
+        letting_go.append(asyncio.create_task(selections.drop(actors.admin, kept.id)))
+        await asyncio.sleep(0.05)
+        return await enqueue(*asked, **more)
+
+    monkeypatch.setattr(job_queue, "enqueue", slowly)
+    await actions.start(actors.admin, SelectionAsked(id=kept.id), "mark", {})
+    await asyncio.gather(*letting_go)
+
+    await actions.run(await _claimed(job_queue))
+    assert len(marks.files) == kept.files > 0
 
 
 async def test_a_task_run_again_waits_its_turn_too(

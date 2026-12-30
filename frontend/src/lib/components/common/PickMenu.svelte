@@ -268,6 +268,10 @@
 
 	/** Picking toggles a row: the mark moves immediately and the write's answer settles it. */
 	function choose(choice: PickChoice): void {
+		heldUntilClosed(put(choice));
+	}
+
+	function put(choice: PickChoice): Promise<PickLanded> {
 		const before = onAlready[choice.id] ?? 'none';
 		const wasPicked = picked.includes(choice.id);
 		const off = marking && before === 'all';
@@ -278,7 +282,7 @@
 		const mine = opening;
 		const reply = off ? onunpick?.(choice) : onpick(choice);
 		/* `void` is landed; a throw is refused. */
-		const landing = Promise.resolve(reply).then(
+		return Promise.resolve(reply).then(
 			(landed): PickLanded => {
 				const said = typeof landed === 'string' ? landed : 'landed';
 				if (said !== 'refused') noteUse(kind, { id: choice.id, name: choice.name });
@@ -290,7 +294,6 @@
 				return 'refused';
 			}
 		);
-		heldUntilClosed(landing);
 	}
 
 	/* This menu's picks not yet reported to `onfinished`, and whether its close is awaited. */
@@ -346,13 +349,21 @@
 		if (choice) pickAndStay(event, choice);
 	}
 
-	async function make(): Promise<void> {
+	function make(): void {
 		const name = typed.trim();
 		if (!oncreate || name === '' || making) return;
 		making = true;
+		// Held from the press: the menu may close before the new one is created and picked.
+		heldUntilClosed(created(name, oncreate));
+	}
+
+	async function created(
+		name: string,
+		create: (name: string) => Promise<PickChoice | null>
+	): Promise<PickLanded> {
 		try {
-			const made = await oncreate(name);
-			if (made) choose(made);
+			const made = await create(name);
+			return made ? await put(made) : 'refused';
 		} catch (failure) {
 			/* A refused create is said, in the server's words where it gave any (`PickDialog`). */
 			toasts.show(
@@ -361,6 +372,7 @@
 					: `${name} couldn't be created`,
 				{ tone: 'error', failure }
 			);
+			return 'refused';
 		} finally {
 			making = false;
 		}
@@ -405,7 +417,7 @@
 			return;
 		}
 		if (shown.length === 0 && canMake) {
-			void make();
+			make();
 			return;
 		}
 		intoTheRows(event.currentTarget);
@@ -528,11 +540,11 @@
 						<!-- "Create", never "Make". The same two gestures as every row above. -->
 						<ContextMenu.Item
 							class="item"
-							onSelect={() => void make()}
+							onSelect={make}
 							oncontextmenu={(event: MouseEvent) => {
 								event.preventDefault();
 								event.stopPropagation();
-								void make();
+								make();
 							}}
 						>
 							<Icon name="add" size={16} />

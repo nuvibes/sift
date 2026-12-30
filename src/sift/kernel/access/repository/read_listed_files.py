@@ -5,8 +5,9 @@ their sizes, their names on disk and what they carry."""
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from pathlib import PurePosixPath
+from typing import Final
 
 from sift.kernel.access.constraints import AssetFilter, Where
 from sift.kernel.access.repository.assets import _PRESENT_LOCATIONS_OF_ASSETS, newest_filed_query
@@ -69,6 +70,15 @@ _SITE_MEMBERSHIPS = (
     " FROM asset_usernames aa JOIN usernames ac ON ac.id = aa.username_id"
     " WHERE aa.asset_id IN (?*) GROUP BY ac.site_id"
 )
+
+_MEMBERSHIPS: Final = {
+    "people": _PERSON_MEMBERSHIPS,
+    "sites": _SITE_MEMBERSHIPS,
+    "collections": _COLLECTION_MEMBERSHIPS,
+    "photo_sets": _PHOTO_SET_MEMBERSHIPS,
+    "tags": _TAG_MEMBERSHIPS,
+    "songs": _SONG_MEMBERSHIPS,
+}
 
 
 class ListedFileReads(FileReads):
@@ -180,39 +190,27 @@ class ListedFileReads(FileReads):
             hidden=tuple(one for one in allowed if standing[one]),
         )
 
-    async def memberships_of(self, asset_ids: Sequence[str]) -> Memberships:
+    async def memberships_of(
+        self, asset_ids: Sequence[str], *, kinds: Collection[str] = tuple(_MEMBERSHIPS)
+    ) -> Memberships:
         """How many of these files carry each person, Site, collection, photo set, song and tag:
         what a picker needs to draw a tick or a half tick.
 
         **Hand it only ids `actionable_of` allowed.** It takes no viewer, so nobody can read a scope
-        into it (the statements say why there is none). Paged: a selection runs to thousands."""
+        into it (the statements say why there is none). Paged: a selection runs to thousands. A
+        kind left out of `kinds` is not read, and comes back empty."""
         wanted = [asset_id for asset_id in dict.fromkeys(asset_ids) if _is_object_id(asset_id)]
-        tallies: list[dict[str, int]] = [{}, {}, {}, {}, {}, {}]
-        statements = (
-            _PERSON_MEMBERSHIPS,
-            _SITE_MEMBERSHIPS,
-            _COLLECTION_MEMBERSHIPS,
-            _PHOTO_SET_MEMBERSHIPS,
-            _TAG_MEMBERSHIPS,
-            _SONG_MEMBERSHIPS,
-        )
+        tallies: dict[str, dict[str, int]] = {kind: {} for kind in _MEMBERSHIPS}
         for start in range(0, len(wanted), MAX_PAGE_SIZE):
             chunk = wanted[start : start + MAX_PAGE_SIZE]
-            for tally, statement in zip(tallies, statements, strict=True):
-                sql, values = in_clause(statement, chunk)
+            for kind in kinds:
+                tally = tallies[kind]
+                sql, values = in_clause(_MEMBERSHIPS[kind], chunk)
                 for row in await self._db.fetch_all(sql, values):
                     # Added rather than assigned: a selection wider than one page is several
                     # statements, and each answers about its own page only.
                     tally[str(row["id"])] = tally.get(str(row["id"]), 0) + int(row["carried"])
-        people, sites, collections, photo_sets, tags, songs = tallies
-        return Memberships(
-            people=people,
-            sites=sites,
-            collections=collections,
-            photo_sets=photo_sets,
-            tags=tags,
-            songs=songs,
-        )
+        return Memberships(**tallies)
 
     async def names_on_disk(self, viewer: Viewer, asset_ids: Sequence[str]) -> dict[str, str]:
         """What each of these files is called now (a renamed file keeps its `original_filename`),

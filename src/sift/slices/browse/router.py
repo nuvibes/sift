@@ -60,6 +60,7 @@ from sift.kernel.paging import MAX_PAGE_SIZE, resume_at
 from sift.kernel.partial_write import UNCHANGED
 from sift.kernel.sampling import sprite_frames
 from sift.kernel.seams import DisagreementSeam, FilterEngine, Narrowed, ReindexSeam
+from sift.kernel.selections import SELECTIONS, Selections
 from sift.kernel.serving import keeps, serve_file
 from sift.kernel.wire import FacetCounts, FacetValue, UndoPoint, filter_problems
 from sift.kernel.wiring import FILTER_ENGINE, SETTINGS_HUB, part_of
@@ -97,6 +98,10 @@ _NOT_FOUND = "Sift couldn't find this file"
 
 def _service(request: Request) -> BrowseService:
     return part_of(request, SERVICE)
+
+
+def _selections(request: Request) -> Selections:
+    return part_of(request, SELECTIONS)
 
 
 def _filters(request: Request) -> FilterEngine:
@@ -503,6 +508,7 @@ async def memberships_of_assets(
     body: MembershipAsk,
     access: Annotated[Repository, Depends(wiring.access)],
     service: Annotated[BrowseService, Depends(_service)],
+    selections: Annotated[Selections, Depends(_selections)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
 ) -> Memberships:
     """What these files are already on, so a picker can tick each row: the collections this viewer
@@ -510,6 +516,14 @@ async def memberships_of_assets(
 
     **This writes nothing.**
     """
+    if body.selection is not None:
+        kinds = ("collections", *(_ADMINS_LISTS if viewer.is_admin else ()))
+        on = await selections.on_every_file(viewer, body.selection, kinds)
+        ticked = await access.addable_collections(viewer, sorted(on.get("collections", ())))
+        on |= {"collections": set(ticked)}
+        return Memberships.model_validate(
+            {kind: Membership(all=sorted(on.get(kind, ()))) for kind in kinds}
+        )
     actionable = await access.actionable_of(viewer, body.asset_ids)
     asked = list(actionable.allowed)
     if not asked:

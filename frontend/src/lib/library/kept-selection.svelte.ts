@@ -50,6 +50,8 @@ export class KeptSelection {
 
 	#following = 0;
 	#letGo = false;
+	/* An Undo on screen acts on it again: until one does, only the day's own clearing deletes it. */
+	#undoable = false;
 
 	private constructor(answer: KeptAnswer) {
 		this.id = answer.id;
@@ -115,19 +117,31 @@ export class KeptSelection {
 	}
 
 	#deleteWhenDone(): void {
-		if (!this.#letGo || this.#following > 0) return;
+		if (!this.#letGo || this.#following > 0 || this.#undoable) return;
 		// One already gone, or not reached, goes with the day's own clearing.
 		void api.del(addressOf(this.id)).catch(() => undefined);
 	}
 
-	/** Follow the task an action was handed to, from the app rather than a screen: one toast until
-	 * it ends, then every wall reads again. `wording` is a finished task's note as this person is
-	 * told it. */
-	async follow(
-		jobId: string,
+	/** Send an action, and follow the task it is handed to. The server deletes the files of a selection
+	 * let go that no task has, so it is not told while the action is on its way. */
+	async act(
+		send: () => Promise<{ job_id?: string | null }>,
 		files: number,
-		wording: (note: string) => string = (note) => note
+		told?: Told
 	): Promise<void> {
+		this.#following += 1;
+		try {
+			const { job_id: jobId } = await send();
+			if (jobId) void this.#follow(jobId, files, told);
+		} finally {
+			this.#following -= 1;
+			this.#deleteWhenDone();
+		}
+	}
+
+	/* Follow the task an action was handed to, from the app rather than a screen: one toast until
+	 * it ends, then every wall reads again. */
+	async #follow(jobId: string, files: number, { wording, undo }: Told = {}): Promise<void> {
 		this.#following += 1;
 		const turn = accountTurn();
 		const toast = toasts.show(SENT, {
@@ -144,6 +158,8 @@ export class KeptSelection {
 			)
 		);
 		this.#following -= 1;
+		const theirs = ended?.state === 'done' ? undo : undefined;
+		this.#undoable = theirs !== undefined && toasts.has(toast);
 		if (turn !== accountTurn()) {
 			toasts.dismiss(toast);
 			return;
@@ -151,10 +167,13 @@ export class KeptSelection {
 		this.#deleteWhenDone();
 		recorded.changed();
 		libraryChanges.changed();
-		const { words, tone } = outcome(ended && { ...ended, note: wording(ended.note ?? '') });
+		const { words, tone } = outcome(
+			ended && wording ? { ...ended, note: wording(ended.note ?? '') } : ended
+		);
 		const door = ended?.undo;
-		const undo = door ? { label: 'Undo', run: () => void takeBack(door, words) } : undefined;
-		if (toasts.has(toast)) toasts.settle(toast, words, tone, undefined, undo);
+		const back = theirs ?? (door ? () => void takeBack(door, words) : undefined);
+		const press = back && { label: 'Undo', run: back };
+		if (toasts.has(toast)) toasts.settle(toast, words, tone, undefined, press);
 		else if (tone === 'error') toasts.show(words, { tone });
 	}
 
@@ -180,6 +199,14 @@ export class KeptSelection {
 			}
 		}
 	}
+}
+
+/** How the one who pressed is told of their task. */
+export interface Told {
+	/** What its note says once it has ended, where the row every admin reads says less. */
+	wording?: (note: string) => string;
+	/** What takes it back, for an act that History does not. */
+	undo?: () => void;
 }
 
 const SENT = 'Working on the files you selected';

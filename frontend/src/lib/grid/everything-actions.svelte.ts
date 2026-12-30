@@ -3,23 +3,23 @@
  * toast (`KeptSelection.follow`). The acts over files held by id are `AssetActions`. */
 
 import { api } from '$lib/api/client';
-import type { PickChoice, PickLanded, VerbPick } from '$lib/components/common/verbs';
+import type { OnAlready, PickChoice, PickLanded, VerbPick } from '$lib/components/common/verbs';
 import { songs } from '$lib/entity/songs.svelte';
 import { tags } from '$lib/entity/tags.svelte';
 import { overFiles, type FilesWritten } from '$lib/library/bulk';
 import { collections } from '$lib/library/collections.svelte';
-import type { Everything } from '$lib/library/kept-selection.svelte';
+import type { Everything, Told } from '$lib/library/kept-selection.svelte';
 import { photoSets } from '$lib/library/photo-sets.svelte';
 import { setFilesPinned } from '$lib/library/pinning.svelte';
 import { ratingScale } from '$lib/library/rating.svelte';
+import type { components } from '$lib/api/schema';
 import { toasts } from '$lib/shell/toasts.svelte';
 import type { DeleteMode } from './actions.svelte';
 import type { FileVerbHandlers } from './verbs';
 import { said, type WallPicks } from './wall-picks.svelte';
 
 type Lists = Pick<FileVerbHandlers, 'tag' | 'collect' | 'photoSet' | 'song'>;
-/** How the one who pressed is told what a finished task's note says. */
-type Wording = (note: string) => string;
+type OnEvery = components['schemas']['Memberships'];
 type Send = () => Promise<Pick<FilesWritten, 'job_id'>>;
 
 export class EverythingActions {
@@ -31,10 +31,9 @@ export class EverythingActions {
 
 	/** Send it, and follow its task. A refusal is said in the server's words, and leaves the
 	 * selection as it is unless the server no longer has it. */
-	async #press(whole: Everything, send: Send, unsaid: string, wording?: Wording): Promise<boolean> {
+	async #press(whole: Everything, send: Send, unsaid: string, told?: Told): Promise<boolean> {
 		try {
-			const { job_id: jobId } = await send();
-			if (jobId) void whole.kept.follow(jobId, whole.count, wording);
+			await whole.kept.act(send, whole.count, told);
 			return true;
 		} catch (failure) {
 			toasts.show(said(failure) ?? unsaid, { tone: 'error', failure });
@@ -44,8 +43,8 @@ export class EverythingActions {
 	}
 
 	/** The act is the last of this selection: it lets go once the task has it. */
-	async #last(whole: Everything, send: Send, unsaid: string, wording?: Wording): Promise<void> {
-		if (await this.#press(whole, send, unsaid, wording)) this.#picks.clear();
+	async #last(whole: Everything, send: Send, unsaid: string, told?: Told): Promise<void> {
+		if (await this.#press(whole, send, unsaid, told)) this.#picks.clear();
 	}
 
 	favorite(whole: Everything, favorite: boolean): Promise<void> {
@@ -69,7 +68,7 @@ export class EverythingActions {
 					api.post<FilesWritten>('/assets/rating', { body: { ...files, rating } })
 				),
 			"Sift couldn't save the ratings",
-			(note) => note.replace(/^Saved the ratings? of/, ratingScale.given(rating))
+			{ wording: (note) => note.replace(/^Saved the ratings? of/, ratingScale.given(rating)) }
 		);
 	}
 
@@ -99,20 +98,42 @@ export class EverythingActions {
 		);
 	}
 
-	/* A list's rows over everything: nothing says which of them the files are on already, so none
-	 * wears a tick and a press only adds. */
+	/* What every file of a selection is on, asked once a selection until something is written. */
+	#onAll: { of: Everything; answer: Promise<OnEvery> } | null = null;
+
+	#onEvery(whole: Everything): Promise<OnEvery> {
+		if (this.#onAll?.of !== whole) {
+			const body = { selection: whole.asked };
+			const answer = api.post<OnEvery>('/assets/memberships', { body });
+			this.#onAll = { of: whole, answer };
+			// Not kept where it could not be read: the next opening asks again.
+			answer.catch(() => (this.#onAll = null));
+		}
+		return this.#onAll.answer;
+	}
+
+	/* A list's rows over everything: a tick on what every file is on, which a press takes off. What
+	 * only some are on wears none, and a press puts the rest on it. */
 	#list(
 		whole: Everything,
 		list: VerbPick,
-		put: (choice: PickChoice) => Promise<FilesWritten>,
+		on: (answer: OnEvery) => components['schemas']['Membership'] | null | undefined,
+		put: (choice: PickChoice, add: boolean) => Promise<FilesWritten>,
 		unsaid: string
 	): VerbPick {
+		const press = async (choice: PickChoice, add: boolean): Promise<PickLanded> => {
+			this.#onAll = null;
+			const why = add ? unsaid : 'Nothing was removed. Try again.';
+			return (await this.#press(whole, () => put(choice, add), why)) ? 'landed' : 'refused';
+		};
 		return {
 			...list,
-			already: undefined,
-			unpick: undefined,
-			pick: async (_ids, choice): Promise<PickLanded> =>
-				(await this.#press(whole, () => put(choice), unsaid)) ? 'landed' : 'refused'
+			already: async () => {
+				const all = on(await this.#onEvery(whole))?.all ?? [];
+				return Object.fromEntries(all.map((id): [string, OnAlready] => [id, 'all']));
+			},
+			pick: (_ids, choice) => press(choice, true),
+			unpick: (_ids, choice) => press(choice, false)
 		};
 	}
 
@@ -122,25 +143,30 @@ export class EverythingActions {
 			tag: this.#list(
 				whole,
 				lists.tag,
-				(one) => tags.assign(whole, [one.id]),
+				(on) => on.tags,
+				(one, add) => tags.assign(whole, [one.id], add),
 				"Sift couldn't add the tags"
 			),
 			collect: this.#list(
 				whole,
 				lists.collect,
-				(one) => collections.add(one.id, whole),
+				(on) => on.collections,
+				(one, add) =>
+					add ? collections.add(one.id, whole) : collections.removeItems(one.id, whole),
 				"Sift couldn't add the files to the Collection"
 			),
 			photoSet: this.#list(
 				whole,
 				lists.photoSet,
-				(one) => photoSets.add(one.id, whole),
+				(on) => on.photo_sets,
+				(one, add) => (add ? photoSets.add(one.id, whole) : photoSets.remove(one.id, whole)),
 				"Sift couldn't add the files to the Photo Set"
 			),
 			song: this.#list(
 				whole,
 				lists.song,
-				(one) => songs.add(one.id, whole),
+				(on) => on.songs,
+				(one, add) => (add ? songs.add(one.id, whole) : songs.remove(one.id, whole)),
 				"Sift couldn't add the files to the song"
 			),
 			favorite: () => void this.favorite(whole, favorite),

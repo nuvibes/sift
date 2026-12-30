@@ -19924,13 +19924,18 @@ export interface components {
          * @description Which files a picker is about to draw ticks for; a POST, as the ids overflow an address.
          */
         MembershipAsk: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * Memberships
          * @description What a set of files is already on, per kind, as the pickers draw it. The lists only an admin
-         *     adds to are absent for anybody else, never empty under their names.
+         *     adds to are absent for anybody else, never empty under their names. Of a whole selection only
+         *     what is on every file is told: no `some`, and nothing of the heart.
          */
         Memberships: {
             collections: components["schemas"]["Membership"];

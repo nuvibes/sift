@@ -12,7 +12,8 @@ import { WallPicks } from './wall-picks.svelte';
 const server = vi.hoisted(() => ({
 	task: null as Record<string, unknown> | null,
 	refused: null as string | null,
-	lost: false
+	lost: false,
+	on: { tags: { all: ['one'], some: [] }, collections: { all: [], some: [] } }
 }));
 
 vi.mock('$lib/api/client', async (importOriginal) => {
@@ -26,6 +27,7 @@ vi.mock('$lib/api/client', async (importOriginal) => {
 				return { id: 'sel', files: 5000, state: 'ready', task: server.task };
 			}),
 			post: vi.fn(async (path: string) => {
+				if (path === '/assets/memberships') return server.on;
 				if (path === '/selections') return { id: 'sel', files: 5000, state: 'ready', task: null };
 				if (server.refused) {
 					const words = server.refused;
@@ -104,13 +106,37 @@ describe('what each act sends', () => {
 	] as const)(
 		'a pick from the %s list keeps the selection for the next',
 		async (list, to, body) => {
-			const { pick, already, unpick } = acts.handlers(all(), lists, true)[list];
+			const { pick } = acts.handlers(all(), lists, true)[list];
 			expect(await pick([], { id: 'one', name: 'dunes' })).toBe('landed');
 			expect(api.post).toHaveBeenCalledWith(to, { body: { selection, ...body } });
-			expect(already ?? unpick).toBeUndefined();
 			expect(picks.count).toBe(4999);
 		}
 	);
+
+	it('ticks what every file is on, and a press takes it off all of them', async () => {
+		const { tag, collect, photoSet, song } = acts.handlers(all(), lists, true);
+		expect(await tag.already!([])).toEqual({ one: 'all' });
+		expect(await collect.already!([])).toEqual({});
+		expect(vi.mocked(api.post).mock.calls).toEqual([
+			['/assets/memberships', { body: { selection } }]
+		]);
+
+		const one = { id: 'one', name: 'dunes' };
+		for (const list of [tag, collect, photoSet, song])
+			expect(await list.unpick!([], one)).toBe('landed');
+		expect(vi.mocked(api.post).mock.calls.slice(1)).toEqual([
+			['/assets/tags', { body: { selection, tag_ids: ['one'], add: false } }],
+			['/collections/one/items', { body: { selection, action: 'remove' } }],
+			['/photo-sets/one/items', { query: { remove: true }, body: { selection } }],
+			['/songs/one/files', { query: { remove: true }, body: { selection } }]
+		]);
+		expect(picks.count).toBe(4999);
+		// Written to since, so asked again; and after an answer that never came.
+		vi.mocked(api.post).mockRejectedValueOnce(new Error('down'));
+		await expect(tag.already!([])).rejects.toThrow('down');
+		expect(await tag.already!([])).toEqual({ one: 'all' });
+		expect(api.post).toHaveBeenLastCalledWith('/assets/memberships', { body: { selection } });
+	});
 
 	it('is said in the server\u2019s words where it is refused, and unticks the row', async () => {
 		server.refused = 'Sift is still working on that selection.';
@@ -119,6 +145,20 @@ describe('what each act sends', () => {
 		expect(said()?.message).toBe('Sift is still working on that selection');
 		expect(picks.count).toBe(4999);
 	});
+});
+
+it('is not let go while a press is on its way', async () => {
+	let answer = (_: unknown) => {};
+	vi.mocked(api.post).mockImplementationOnce(() => new Promise((done) => (answer = done)));
+	const pressed = acts.handlers(all(), lists, true).tag.pick([], { id: 'one', name: 'dunes' });
+	picks.clear();
+	expect(api.del).not.toHaveBeenCalled();
+	server.task = { job_id: 'job', title: 'Tag', state: 'done', progress: 1, note: 'Done.' };
+	answer({ job_id: 'job' });
+	await pressed;
+	expect(api.del).not.toHaveBeenCalled();
+	await vi.advanceTimersByTimeAsync(FOLLOWED_EVERY_MS);
+	expect(api.del).toHaveBeenCalledTimes(1);
 });
 
 describe('its task', () => {

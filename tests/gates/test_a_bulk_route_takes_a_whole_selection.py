@@ -27,7 +27,6 @@ CAPPED: dict[str, str] = {
 
 #: Not an action on a selection: a question a screen asks of the files it has, or an answer.
 NOT_AN_ACTION: dict[str, str] = {
-    "browse.models.MembershipAsk": "what the ticks of a picker read, for the files on screen",
     "delete.router.DeleteFollowed": "the files of a delete that a screen still shows",
     "faces.models_http.NamingAsk": "the faces of the files a person was just taken off",
     "insights.keep_router.KeptList": "an answer: the files of a Collection offered by a recap",

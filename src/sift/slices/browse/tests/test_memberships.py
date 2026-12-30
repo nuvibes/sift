@@ -51,6 +51,44 @@ def test_a_tag_on_every_file_is_separated_from_one_on_some(
     assert tags["some"] == [only_one]
 
 
+def test_a_whole_selection_is_told_what_every_file_of_it_is_on(
+    client: TestClient, library: Library
+) -> None:
+    admin = sign_in(client, "admin")
+    both, only_one, shelf, theirs = new_id(), new_id(), new_id(), new_id()
+    guest = sign_in(client, "guest")
+    write(
+        db_path(client),
+        [
+            (_TAG, (both, "on both")),
+            (_TAG, (only_one, "on one")),
+            (_ON, (library.shared, both)),
+            (_ON, (library.private, both)),
+            (_ON, (library.shared, only_one)),
+            (_COLLECTION, (shelf, "holds both")),
+            (_GUESTS_COLLECTION, (theirs, "the guest's own", guest)),
+            *(
+                (_IN, (one, file))
+                for one in (shelf, theirs)
+                for file in (library.shared, library.private)
+            ),
+        ],
+    )
+    assert sign_in(client, "admin") == admin
+    made = client.post("/api/selections").json()["id"]
+
+    def told(**more: object) -> dict[str, dict[str, list[str]]]:
+        asked = {"selection": {"id": made, **more}}
+        return dict(client.post("/api/assets/memberships", json=asked).json())
+
+    said = told()
+    assert (said["tags"], said["collections"]) == (
+        {"all": [both], "some": []},
+        {"all": [shelf], "some": []},
+    )
+    assert set(told(except_ids=[library.private])["tags"]["all"]) == {both, only_one}
+
+
 def test_a_collection_holding_neither_file_is_named_in_neither_list(
     client: TestClient, library: Library
 ) -> None:

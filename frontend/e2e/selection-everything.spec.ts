@@ -55,6 +55,33 @@ test('a task acts on every file that matches, less the one unticked', async ({ p
 		);
 		expect((await held()).filter((one) => one.favorite)).toHaveLength(FILES - 1);
 
+		/* A tag on all of them is ticked, and a press on it takes it off all of them. */
+		const name = `low sun ${Date.now()}`;
+		await everything();
+		await bar(page).getByRole('button', { name: 'Add to' }).click();
+		await page.getByRole('menuitem', { name: 'Tag', exact: true }).click();
+		const list = page.locator('.pick');
+		await list.locator('input').fill(name);
+		await list.getByRole('menuitem', { name: `Create ${name}` }).click();
+		await expect(page.locator('.toast .message').last()).toHaveText(
+			`Added the tag ${name} to ${FILES} files`,
+			{ timeout: 60_000 }
+		);
+		const tagged = async () => {
+			const answer = await page.request.get('/api/assets', { params: { tags: name } });
+			return ((await answer.json()) as { total: number }).total;
+		};
+		expect(await tagged()).toBe(FILES);
+		await expect(bar(page)).toBeHidden();
+		await everything();
+		await bar(page).getByRole('button', { name: 'Add to' }).click();
+		await page.getByRole('menuitem', { name: 'Tag', exact: true }).click();
+		const row = list.getByRole('menuitemcheckbox', { name });
+		await expect(row).toBeChecked();
+		await row.click();
+		await expect.poll(tagged, { timeout: 60_000 }).toBe(0);
+		await expect(bar(page)).toBeHidden();
+
 		await everything();
 		await bar(page).getByRole('button', { name: 'Remove' }).click();
 		await page.getByRole('button', { name: 'Remove from Sift' }).click();

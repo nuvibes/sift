@@ -204,6 +204,23 @@ describe('when the picks are over', () => {
 		expect(finished).toHaveBeenCalledTimes(1);
 	});
 
+	it('is told of one created as the menu closed, once it is picked', async () => {
+		const finished = vi.fn();
+		let answer = (_: { id: string; name: string }) => {};
+		const create = () => new Promise<{ id: string; name: string }>((done) => (answer = done));
+		const pick = await openTheList({ finished, create });
+		await type('Fern');
+		row('Create Fern').click();
+		await vi.advanceTimersByTimeAsync(500);
+		await settle();
+		expect(list()).toBeNull();
+		expect(finished).not.toHaveBeenCalled();
+		answer({ id: 't-fern', name: 'Fern' });
+		await settle();
+		expect(pick).toHaveBeenCalledWith(['f-otter'], { id: 't-fern', name: 'Fern' });
+		expect(finished).toHaveBeenCalledTimes(1);
+	});
+
 	it('is told at the pick, in a menu that says nothing about closing', async () => {
 		owner.missing = true;
 		const finished = vi.fn();

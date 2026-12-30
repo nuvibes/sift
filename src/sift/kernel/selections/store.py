@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -173,7 +173,8 @@ class Selections:
         self._lister: Lister | None = None
         #: Only one list at a time is held in memory, and two readers of one selection list it once.
         self._listing = asyncio.Lock()
-        #: Between a selection found free and the task that takes it.
+        #: Between a selection found free and the task that takes it, and while one is let go: its
+        #: files are deleted where no task has it, so a press on its way is not passed over.
         self._taking = asyncio.Lock()
 
     def listed_by(self, lister: Lister) -> None:
@@ -187,7 +188,8 @@ class Selections:
         wall counted them. Listed before this answers where they are few, else by a task."""
         made = new_id()
         if files > MOST_WHILE_WAITING:
-            await self._insert(made, viewer, question, wall=wall, files=files)
+            async with self._taking:
+                await self._insert(made, viewer, question, wall=wall, files=files)
             await self._queue.enqueue(
                 LIST_FILES,
                 {"selection_id": made},
@@ -196,7 +198,8 @@ class Selections:
             )
         else:
             listed = await self._read(viewer, question)
-            await self._insert(made, viewer, question, wall=wall, files=len(listed))
+            async with self._taking:
+                await self._insert(made, viewer, question, wall=wall, files=len(listed))
             await self._write(made, listed)
         await self.clear()
         return await self._row(made)
@@ -353,10 +356,38 @@ class Selections:
         files = await self.ids_on(asked, page)
         return None if files is None else await self._access.actionable_of(viewer, files)
 
+    async def on_every_file(
+        self, viewer: Viewer, asked: SelectionAsked, kinds: Collection[str]
+    ) -> dict[str, set[str]]:
+        """The things of these kinds that every file this viewer may act on now is on: what can be
+        taken off all of them. A page is asked only about the kinds something is still on all of,
+        so the read ends at the first page that leaves none."""
+        kept = await self.of(viewer, asked.id)
+        found: dict[str, set[str]] | None = None
+        for page in range(kept.pages if kept.listed else 0):
+            files = await self.page(viewer, asked, page)
+            if files is None or not files.allowed:
+                continue
+            left = kinds if found is None else [kind for kind, on in found.items() if on]
+            counted = await self._access.memberships_of(files.allowed, kinds=left)
+            on_all = {
+                kind: {
+                    one
+                    for one, carried in getattr(counted, kind).items()
+                    if carried == len(files.allowed)
+                }
+                for kind in left
+            }
+            found = {kind: on if found is None else on & found[kind] for kind, on in on_all.items()}
+            if not any(found.values()):
+                break
+        return found or {}
+
     async def drop(self, viewer: Viewer, selection_id: str) -> None:
         """Let a selection go: gone for its User now, and its files once no task is at them."""
-        await self.of(viewer, selection_id)
-        await self._db.execute(_DROP, (selection_id, viewer.id))
+        async with self._taking:
+            await self.of(viewer, selection_id)
+            await self._db.execute(_DROP, (selection_id, viewer.id))
         await self.clear()
 
     async def sweep(self) -> int:

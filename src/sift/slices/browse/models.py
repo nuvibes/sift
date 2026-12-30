@@ -8,6 +8,7 @@ from pydantic import Field
 from sift.kernel.access import AssetView, GrantMark
 from sift.kernel.covers import CoveredEvent
 from sift.kernel.jobs.failure_words import why_left_out
+from sift.kernel.selections import FilesAsked
 from sift.kernel.wire import AdminNote, FacetCounts, FilterProblem, UndoPoint, Wire
 
 
@@ -173,10 +174,10 @@ class AssetPageResponse(Wire):
 MAX_BULK_ASSETS = 500
 
 
-class MembershipAsk(Wire):
+class MembershipAsk(FilesAsked):
     """Which files a picker is about to draw ticks for; a POST, as the ids overflow an address."""
 
-    asset_ids: list[str] = Field(min_length=1, max_length=MAX_BULK_ASSETS)
+    asset_ids: list[str] = Field(default=[], max_length=MAX_BULK_ASSETS)
 
 
 class Membership(Wire):
@@ -188,7 +189,8 @@ class Membership(Wire):
 
 class Memberships(Wire):
     """What a set of files is already on, per kind, as the pickers draw it. The lists only an admin
-    adds to are absent for anybody else, never empty under their names."""
+    adds to are absent for anybody else, never empty under their names. Of a whole selection only
+    what is on every file is told: no `some`, and nothing of the heart."""
 
     people: Membership | None = None
     sites: Membership | None = None
