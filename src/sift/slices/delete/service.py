@@ -609,6 +609,10 @@ class Deleter:
         it, `resumed` where files went before. With `wait`, the files a program had open are tried
         again before the folders go."""
         folder = await self._folder_to_delete(folder_id, actor)
+        # A file of it with another copy elsewhere stays in the library: what kept it out of
+        # somebody's sight through this folder is given to the file before its copy here goes.
+        under = await self._library.folders_under(folder)
+        await self._access.keep_what_folders_held([folder.id, *(one.id for one in under)])
         directories = await self._directories_of(folder)
         copies, added = asked_for(await self._files_under(directories, actor=actor), only)
         run = Clearing(
