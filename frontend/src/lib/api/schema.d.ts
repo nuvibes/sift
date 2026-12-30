@@ -14015,9 +14015,11 @@ export interface components {
              * @description How it ended: done, failed or canceled.
              */
             last_state: string | null;
+            /** @description With nothing of it due, when the next one put off starts and why, `said` being the row's `reason` unless something else holds it. */
+            later: components["schemas"]["Later"] | null;
             /**
              * Outstanding
-             * @description How many are queued, running, blocked or held, all together.
+             * @description How many are due and queued, running, blocked or held, all together. One put off to a later moment is not among them: see `later`.
              * @default 0
              */
             outstanding: number;
@@ -15353,6 +15355,12 @@ export interface components {
          */
         Effect: "share" | "restrict";
         /**
+         * Ending
+         * @description How a run that did not fail ended, where "done" would say too much (`jobs.ending`).
+         * @enum {string}
+         */
+        Ending: "nothing_to_do" | "partly" | "no_longer_applies";
+        /**
          * EnrichEntities
          * @description Ask the stash-boxes about some people, sites or tags, by id: a name is not an identity.
          */
@@ -15805,6 +15813,8 @@ export interface components {
              * @description Why the newest of them failed, in plain words, or null while none stands.
              */
             last_error: string | null;
+            /** @description Where every waiting task of this pass is put off: when the first of them starts and why, `said` being the row's `reason`. */
+            later: components["schemas"]["Later"] | null;
             /**
              * On
              * @description Whether this pass is switched on. True for a family with no switch, which is what having no switch means. The KEY is deliberately not sent: the settings screen draws every switch from the registry it is declared in, so a copy of the key here would be a field nothing reads.
@@ -18094,10 +18104,12 @@ export interface components {
             attempts: number;
             /** Created At */
             created_at: number;
+            ending: components["schemas"]["Ending"] | null;
             /** Error */
             error: string | null;
             /** Id */
             id: string;
+            later: components["schemas"]["Later"] | null;
             /** Max Attempts */
             max_attempts: number;
             /** Name */
@@ -18404,6 +18416,12 @@ export interface components {
             /** Failed */
             failed: number;
             /**
+             * Later
+             * @description Of `outstanding`, how many are put off to a later moment.
+             * @default 0
+             */
+            later: number;
+            /**
              * Left Units
              * @description How many files the outstanding jobs still have in front of them, weighed by what each has reported done. Files, not rows.
              * @default 0
@@ -18553,6 +18571,31 @@ export interface components {
              */
             seconds: number | null;
         };
+        /**
+         * Later
+         * @description When waiting work starts, where that is a moment of its own, and what it waits for.
+         */
+        Later: {
+            /**
+             * At
+             * @description The moment it may start, as unix seconds; the soonest of several.
+             */
+            at: number;
+            /**
+             * Said
+             * @description What it waits for, in one sentence, with no time in it.
+             */
+            said: string;
+            /** @description `schedule`: its schedule's next run. `settling`: it runs once the changes that asked for it have stopped, and `at` moves while they go on. `put_off`: it was put off, or is tried again, for the reason in `said`. */
+            why: components["schemas"]["LaterFor"];
+        };
+        /**
+         * LaterFor
+         * @description Why a waiting row starts at a moment of its own: its schedule's, once the changes that asked
+         *     for it have stopped (`enqueue_when_settled`), or put off with words of its own.
+         * @enum {string}
+         */
+        LaterFor: "schedule" | "settling" | "put_off";
         /**
          * LatestAsked
          * @description Which tool to look up: only yt-dlp, the one that goes stale in weeks.
