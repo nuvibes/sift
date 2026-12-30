@@ -7,13 +7,14 @@ set before an edit never reach a guest. A row goes with its act, its set, or its
 
 from __future__ import annotations
 
-from sift.kernel.access.photo_sets_deleting import CREATE_DELETING
+from sift.kernel.access.photo_sets_deleting import CREATE_DELETING, not_being_deleted
 from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.ledger import place_under
 from sift.kernel.migrations import column_exists
+from sift.kernel.sql_splice import splice
 
 UNDO_COMPONENT = "photo_set_undo"
-UNDO_VERSION = 5
+UNDO_VERSION = 6
 
 #: Where each file taken out of a set stood, so Undo puts it back in its place.
 _CREATE_PLACES = """
@@ -99,6 +100,21 @@ _FILLING_INDEX = (
 )
 
 
+#: The presses whose every set was deleted before a delete began to say so on the receipt: marked
+#: as a delete now marks them, so History offers no Undo that would undo nothing.
+NONE_LEFT_BEFORE = splice(
+    """
+UPDATE workbench_decisions SET payload = json_set(payload, '$.none_left', json('true'))
+ WHERE queue = ? AND reversed_at IS NULL
+   AND CASE WHEN json_valid(payload) THEN json_array_length(payload, '$.sets') > 0 END
+   AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(workbench_decisions.payload)
+                                                THEN workbench_decisions.payload ELSE '{}' END,
+                                           '$.sets') one
+                     JOIN photo_sets ps ON ps.id = one.value ->> 'id' WHERE {{STANDS}})""",
+    STANDS=not_being_deleted("ps.id"),
+)
+
+
 async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> None:
     """Both tables, on a new library and on one from before Undo kept anything; then the filling."""
     await connection.execute(_CREATE_PLACES)
@@ -116,6 +132,11 @@ async def initialize_photo_set_undo(connection: Connection, on_disk: int) -> Non
         await _presses_before_on(connection)
     await connection.execute(_CREATE_KEPT_OUT)
     await connection.execute(_KEPT_OUT_INDEX)
+    if 0 < on_disk < 6:
+        from sift.slices.photo_sets.by_hand import QUEUE
+
+        # nosemgrep: sift-no-string-built-sql (module constants)
+        await connection.execute(NONE_LEFT_BEFORE, (QUEUE,))
 
 
 async def _presses_before_on(connection: Connection) -> None:

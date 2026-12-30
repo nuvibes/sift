@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.ids import new_id
-from sift.slices.photo_sets import by_hand
+from sift.slices.photo_sets import by_hand, schema
 from sift.slices.photo_sets.tests.conftest import (
     Shoot,
     db_path,
@@ -301,6 +301,31 @@ def test_history_offers_no_undo_once_every_set_of_the_press_is_deleted(
     undone = client.post(f"/api/workbench/decisions/{receipt}/undo").json()
     assert (undone["undone"], undone["put_back"], undone["of"]) == (False, 0, 2)
     assert not _undo_offered(client, receipt)
+
+
+def test_a_press_whose_sets_were_deleted_before_is_marked_once_and_no_other(
+    client: TestClient, shoot: Shoot
+) -> None:
+    """A library from before a delete said so on the receipt: the step says it for it."""
+    sign_in(client, "admin")
+    garden = _folder(client, shoot, "garden", ("image",))
+    gone = client.post(ROUTE, json={"folder_ids": [shoot.folder]}).json()
+    stands = client.post(ROUTE, json={"folder_ids": [garden]}).json()
+    assert client.delete(f"/api/photo-sets/{gone['created'][0]['id']}").status_code == 204
+    as_before = (
+        "UPDATE workbench_decisions SET payload = json_remove(payload, '$.none_left') WHERE id = ?"
+    )
+    # One receipt that cannot be read stands beside them: the step passes over it.
+    pier = _folder(client, shoot, "pier", ("image",))
+    unread = client.post(ROUTE, json={"folder_ids": [pier]}).json()["receipt"]
+    not_a_record = "UPDATE workbench_decisions SET payload = 'not a record' WHERE id = ?"
+    write(db_path(client), [(as_before, (gone["receipt"],)), (not_a_record, (unread,))])
+    assert _undo_offered(client, gone["receipt"])
+
+    write(db_path(client), [(schema.NONE_LEFT_BEFORE, (by_hand.QUEUE,))])
+
+    assert not _undo_offered(client, gone["receipt"])
+    assert _undo_offered(client, stands["receipt"])
 
 
 def test_undo_takes_back_the_set_still_there_and_is_then_spent(
