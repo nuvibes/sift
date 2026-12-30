@@ -28236,11 +28236,42 @@
         "title": "SelectionAsked",
         "type": "object"
       },
+      "SelectionGrantStarted": {
+        "description": "The reply to a share or restrict of many things.",
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "SelectionGrantStarted",
+        "type": "object"
+      },
       "SelectionGrantWrite": {
-        "description": "One share or restrict of a whole selection, made or taken back.",
+        "description": "One share or restrict of many things, made or taken back: a list of them, or every file of\na selection Sift keeps.",
         "properties": {
           "effect": {
             "$ref": "#/components/schemas/Effect"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SelectionAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "subject_user_id": {
             "maxLength": 64,
@@ -28249,17 +28280,16 @@
             "type": "string"
           },
           "things": {
+            "default": [],
             "items": {
               "$ref": "#/components/schemas/SharedThing"
             },
             "maxItems": 500,
-            "minItems": 1,
             "title": "Things",
             "type": "array"
           }
         },
         "required": [
-          "things",
           "subject_user_id",
           "effect"
         ],
@@ -61051,7 +61081,7 @@
     },
     "/api/sharing/selection": {
       "put": {
-        "description": "Share a selection with one guest, or restrict it from them; refused whole where one thing\nof it is not there.",
+        "description": "Share a selection with one guest, or restrict it from them; refused whole where one thing\nof it is not there. A whole selection of files is handed to a task, which leaves out a file\nthat is not there anymore.",
         "operationId": "share_selection_api_sharing_selection_put",
         "requestBody": {
           "content": {
@@ -61064,7 +61094,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionGrantStarted"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {
@@ -61086,7 +61123,7 @@
     },
     "/api/sharing/selection/revoke": {
       "post": {
-        "description": "Take one grant back from each thing of a selection, effective on the subject's very next\nrequest.",
+        "description": "Take one grant back from each thing of a selection, effective on the subject's very next\nrequest; a whole selection of files is handed to a task.",
         "operationId": "revoke_selection_api_sharing_selection_revoke_post",
         "requestBody": {
           "content": {
@@ -61099,7 +61136,14 @@
           "required": true
         },
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelectionGrantStarted"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {

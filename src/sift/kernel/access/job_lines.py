@@ -16,11 +16,12 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from sift.kernel.access.held_places import gone_file_held
+from sift.kernel.access.history_actors import _names_of
 from sift.kernel.access.history_events import gone_files_told, gone_things_told, subjects_present
 from sift.kernel.access.repository import Repository
 from sift.kernel.access.sentences_failed import FAILED
 from sift.kernel.access.sentences_ledger import Group
-from sift.kernel.access.sentences_pieces import Line, Piece, said, thing
+from sift.kernel.access.sentences_pieces import USERS_PANE, Line, Piece, said, thing
 from sift.kernel.access.sentences_things import heading, with_its_kind
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.content.dashboard_names import names_for_assets
@@ -31,7 +32,7 @@ from sift.kernel.sql_splice import splice
 SAID: Final = "said"
 
 #: The kinds whose name alone does not say what it names.
-_KIND_SAID = frozenset({"photo_set", "site", "tag"})
+_KIND_SAID = frozenset({"login", "photo_set", "site", "tag"})
 
 #: The most things "Show which" keeps for one row.
 MOST_KEPT: Final = 100
@@ -66,8 +67,8 @@ _FILES_AT: Final = 3
 
 @dataclass(frozen=True, slots=True)
 class Kept:
-    """A file, a folder, a Photo Set, a person, a Site or a tag in a task's line; `otherwise` is
-    said where it may not be named. `files` are some of a folder's, for a task that deletes it: the
+    """A file, a folder, a Photo Set, a person, a Site, a tag or a guest in a task's line;
+    `otherwise` is said where it may not be named. `files` are some of a folder's, for a task that deletes it: the
     History line of each names the folder it went with."""
 
     kind: str
@@ -272,6 +273,7 @@ async def _named(
                 named["folder", key] = thing("folder", key, one.name)
     named |= await _catalog_named(access, viewer, things)
     named |= await _sets_named(access, viewer, things)
+    named |= await _guests_named(database, viewer, things)
     return named | await _things_when_deleted(database, viewer, things), held
 
 
@@ -304,6 +306,20 @@ async def _sets_named(
         return {}
     shown = await access.photo_set_names(viewer, sets)
     return {("photo_set", key): thing("photo_set", key, name) for key, name in shown.items()}
+
+
+async def _guests_named(
+    database: Database, viewer: Viewer, things: Sequence[tuple[str, str]]
+) -> dict[tuple[str, str], Piece]:
+    """The guests among these, for an admin: who else uses Sift is nothing a guest is told."""
+    guests = [key for kind, key in things if kind == "login"]
+    if not guests or not viewer.is_admin:
+        return {}
+    named = await _names_of(database, guests)
+    return {
+        ("login", key): thing("login", key, name, href=USERS_PANE["login"])
+        for key, name in named.items()
+    }
 
 
 async def _things_when_deleted(

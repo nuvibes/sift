@@ -12,6 +12,7 @@ from sift.kernel.access import Effect, ObjectType, Repository, Viewer, group_thi
 from sift.kernel.access.granted import MOST_PER_PAGE, granted_things, granted_to
 from sift.kernel.db import Database
 from sift.kernel.paging import MAX_PAGE_SIZE
+from sift.kernel.selections import Actions, SelectionAsked, actions_of
 from sift.kernel.wiring import part_of
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.sharing.groups import (
@@ -39,6 +40,7 @@ from sift.slices.sharing.models import (
     GroupThingResponse,
     GroupThingsResponse,
     GroupWrite,
+    SelectionGrantStarted,
     SelectionGrantWrite,
     ShareableUserResponse,
     SharePanel,
@@ -53,6 +55,7 @@ from sift.slices.sharing.service import (
     SharingService,
     SubjectNotAGuest,
 )
+from sift.slices.sharing.whole_selection import SHARE
 
 router = APIRouter(tags=["sharing"])
 
@@ -277,20 +280,34 @@ async def revoke(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 
 
-@router.put(
-    "/sharing/selection",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(csrf_protect)],
-)
+async def _started(
+    actions: Actions,
+    admin: Viewer,
+    selection: SelectionAsked,
+    body: SelectionGrantWrite,
+    *,
+    back: bool,
+) -> SelectionGrantStarted:
+    """Every file of a selection Sift keeps, handed to a task."""
+    asked = {"subject_user_id": body.subject_user_id, "effect": body.effect.value, "back": back}
+    return SelectionGrantStarted(job_id=await actions.start(admin, selection, SHARE, asked))
+
+
+@router.put("/sharing/selection", dependencies=[Depends(csrf_protect)])
 async def share_selection(
     body: SelectionGrantWrite,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
-) -> None:
+    actions: Annotated[Actions, Depends(actions_of)],
+) -> SelectionGrantStarted:
     """Share a selection with one guest, or restrict it from them; refused whole where one thing
-    of it is not there."""
+    of it is not there. A whole selection of files is handed to a task, which leaves out a file
+    that is not there anymore."""
     things = [(one.object_type, one.object_id) for one in body.things]
     try:
+        if body.selection is not None:
+            await service.require_guest(body.subject_user_id)
+            return await _started(actions, admin, body.selection, body, back=False)
         await service.share_many(admin, things, body.subject_user_id, body.effect)
     except (NoSuchSubject, NoSuchObject) as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
@@ -298,20 +315,20 @@ async def share_selection(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     except InertGrant as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return SelectionGrantStarted()
 
 
-@router.post(
-    "/sharing/selection/revoke",
-    status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(csrf_protect)],
-)
+@router.post("/sharing/selection/revoke", dependencies=[Depends(csrf_protect)])
 async def revoke_selection(
     body: SelectionGrantWrite,
     admin: Annotated[Viewer, Depends(require_admin)],
     service: Annotated[SharingService, Depends(_service)],
-) -> None:
+    actions: Annotated[Actions, Depends(actions_of)],
+) -> SelectionGrantStarted:
     """Take one grant back from each thing of a selection, effective on the subject's very next
-    request."""
+    request; a whole selection of files is handed to a task."""
+    if body.selection is not None:
+        return await _started(actions, admin, body.selection, body, back=True)
     things = [(one.object_type, one.object_id) for one in body.things]
     try:
         await service.revoke_many(admin, things, body.subject_user_id, body.effect)
@@ -319,6 +336,7 @@ async def revoke_selection(
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except InertGrant as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    return SelectionGrantStarted()
 
 
 _NAME_TAKEN = "A group already has that name."

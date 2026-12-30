@@ -8726,7 +8726,8 @@ export interface paths {
         /**
          * Share Selection
          * @description Share a selection with one guest, or restrict it from them; refused whole where one thing
-         *     of it is not there.
+         *     of it is not there. A whole selection of files is handed to a task, which leaves out a file
+         *     that is not there anymore.
          */
         put: operations["share_selection_api_sharing_selection_put"];
         post?: never;
@@ -8748,7 +8749,7 @@ export interface paths {
         /**
          * Revoke Selection
          * @description Take one grant back from each thing of a selection, effective on the subject's very next
-         *     request.
+         *     request; a whole selection of files is handed to a task.
          */
         post: operations["revoke_selection_api_sharing_selection_revoke_post"];
         delete?: never;
@@ -24624,14 +24625,27 @@ export interface components {
             id: string;
         };
         /**
+         * SelectionGrantStarted
+         * @description The reply to a share or restrict of many things.
+         */
+        SelectionGrantStarted: {
+            /** Job Id */
+            job_id: string | null;
+        };
+        /**
          * SelectionGrantWrite
-         * @description One share or restrict of a whole selection, made or taken back.
+         * @description One share or restrict of many things, made or taken back: a list of them, or every file of
+         *     a selection Sift keeps.
          */
         SelectionGrantWrite: {
             effect: components["schemas"]["Effect"];
+            selection?: components["schemas"]["SelectionAsked"] | null;
             /** Subject User Id */
             subject_user_id: string;
-            /** Things */
+            /**
+             * Things
+             * @default []
+             */
             things: components["schemas"]["SharedThing"][];
         };
         /**
@@ -42814,11 +42828,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SelectionGrantStarted"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -42845,11 +42861,13 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SelectionGrantStarted"];
+                };
             };
             /** @description Validation Error */
             422: {

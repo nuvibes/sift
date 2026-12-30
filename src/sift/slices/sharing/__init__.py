@@ -32,6 +32,7 @@ from sift.slices.sharing.service import (
     SharingService,
     SubjectNotAGuest,
 )
+from sift.slices.sharing.whole_selection import register_actions
 
 __all__ = [
     "SERVICE",
@@ -42,5 +43,6 @@ __all__ = [
     "SharingError",
     "SharingService",
     "SubjectNotAGuest",
+    "register_actions",
     "router",
 ]

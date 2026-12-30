@@ -8,7 +8,16 @@ from fastapi import FastAPI
 from sift.kernel import selections, wiring
 from sift.kernel.jobs import JobQueue
 from sift.kernel.wiring import provide
-from sift.slices import browse, collections, organize, photo_sets, songs, tags_ratings, vault
+from sift.slices import (
+    browse,
+    collections,
+    organize,
+    photo_sets,
+    sharing,
+    songs,
+    tags_ratings,
+    vault,
+)
 from sift.wiring.built import Storage
 
 
@@ -49,4 +58,5 @@ def build_selections(app: FastAPI, store: Storage, queue: JobQueue) -> None:
         reindexer=reindexer,
     )
     vault.register_actions(actions, access=store.access)
+    sharing.register_actions(actions, service=wiring.part_of_app(app, sharing.SERVICE))
     selections.register_handlers(selections=kept, actions=actions)

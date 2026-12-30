@@ -3,9 +3,12 @@
 
 from __future__ import annotations
 
-from pydantic import Field
+from typing import Self
+
+from pydantic import Field, model_validator
 
 from sift.kernel.access import ConcealerType, Effect, ObjectType
+from sift.kernel.selections import SelectionAsked
 from sift.kernel.wire import Wire
 
 # Bounded so nothing absurd reaches a query; absent for the global object, which names nothing.
@@ -34,11 +37,26 @@ class SharedThing(Wire):
 
 
 class SelectionGrantWrite(Wire):
-    """One share or restrict of a whole selection, made or taken back."""
+    """One share or restrict of many things, made or taken back: a list of them, or every file of
+    a selection Sift keeps."""
 
-    things: list[SharedThing] = Field(min_length=1, max_length=MAX_SHARED_AT_ONCE)
+    things: list[SharedThing] = Field(default=[], max_length=MAX_SHARED_AT_ONCE)
+    selection: SelectionAsked | None = None
     subject_user_id: str = _UserId
     effect: Effect
+
+    @model_validator(mode="after")
+    def _one_of_them(self) -> Self:
+        if bool(self.things) == (self.selection is not None):
+            raise ValueError("name some things or a selection, and not both")
+        return self
+
+
+class SelectionGrantStarted(Wire):
+    """The reply to a share or restrict of many things."""
+
+    #: The task a whole selection was handed to; None for a list, done before this answered.
+    job_id: str | None = None
 
 
 class GroupName(Wire):

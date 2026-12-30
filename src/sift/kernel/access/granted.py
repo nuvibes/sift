@@ -9,6 +9,7 @@ Read from what the visibility triggers already keep (`viewer_stats`, `viewer_ent
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from sift.kernel.access.group_things import held_from
@@ -313,3 +314,23 @@ async def granted_things(
         else one
         for one in things
     ]
+
+
+# What each of some files holds for one guest that was made to them and not by a group alone.
+_HELD_ON_FILES = (
+    "SELECT g.object_id AS file, g.effect AS effect FROM json_each(:files) f"
+    " CROSS JOIN acl_grants g ON g.object_type = 'item' AND g.object_id = f.value"
+    " AND g.subject_user_id = :guest"
+    " WHERE NOT EXISTS (SELECT 1 FROM acl_grants_by_group b WHERE b.grant_id = g.id)"
+)
+
+
+async def held_on_files(
+    database: Database, files: Sequence[str], guest_id: str
+) -> dict[str, set[str]]:
+    """The effects each of these files holds for one guest by a grant of its own."""
+    held: dict[str, set[str]] = {}
+    asked = {"files": json.dumps(list(files)), "guest": guest_id}
+    for row in await database.fetch_all(_HELD_ON_FILES, asked):
+        held.setdefault(str(row["file"]), set()).add(str(row["effect"]))
+    return held

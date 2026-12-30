@@ -177,7 +177,7 @@ class SharingService:
         effect: Effect,
     ) -> list[GrantView]:
         """Make one grant, replacing the opposite effect, and hand back the whole panel."""
-        await self._require_guest(subject_user_id)
+        await self.require_guest(subject_user_id)
         await self._require_shareable(object_type, object_id)
         opposite = Effect.RESTRICT if effect is Effect.SHARE else Effect.SHARE
         made = await self._recording(viewer, given(effect), object_type, object_id, subject_user_id)
@@ -241,7 +241,7 @@ class SharingService:
     ) -> None:
         """`share` for each of a selection, as one press: nothing is written where one of them
         cannot be shared."""
-        await self._require_guest(subject_user_id)
+        await self.require_guest(subject_user_id)
         await self._press_many(viewer, things, subject_user_id, effect, back=False)
 
     async def revoke_many(
@@ -249,6 +249,22 @@ class SharingService:
     ) -> None:
         """`revoke` for each of a selection, as one press."""
         await self._press_many(viewer, things, subject_user_id, effect, back=True)
+
+    async def on_files(
+        self,
+        viewer: Viewer,
+        files: Sequence[str],
+        subject_user_id: str,
+        effect: Effect,
+        *,
+        back: bool,
+    ) -> list[str]:
+        """`share_many`, or `revoke_many` with `back`, for a page of a whole selection of files,
+        already checked; the files it changed."""
+        if not back:
+            await self.require_guest(subject_user_id)
+        guest = Named("login", subject_user_id, await self._username(subject_user_id))
+        return await self._selection.files(viewer, files, guest, effect, back=back)
 
     async def _press_many(
         self,
@@ -357,7 +373,7 @@ class SharingService:
         if await self._missing([(object_type, object_id)], shareable=True) is not None:
             raise NoSuchObject(f"there's no such {_WORDS[object_type]}")
 
-    async def _require_guest(self, subject_user_id: str) -> None:
+    async def require_guest(self, subject_user_id: str) -> None:
         """The user a grant is about to name, proved to be one a grant can mean something to."""
         row = await self._db.fetch_one(_USER_ROLE, (subject_user_id,))
         if row is None:

@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from sift.kernel.access import Effect, Named, ObjectType, Viewer, groups, visibility_deferred
+from sift.kernel.access.granted import held_on_files
 from sift.kernel.access.repository.grants import _INSERT_GRANT
 from sift.kernel.audience import Audience
 from sift.kernel.cache_stamp import bump_cache_stamp
@@ -68,6 +69,23 @@ class SelectionSharing:
         self._named = named
         self._about = about
         self._fold_soon = fold_soon
+
+    async def files(
+        self, viewer: Viewer, files: Sequence[str], guest: Named, effect: Effect, *, back: bool
+    ) -> list[str]:
+        """Do to these files, already checked, what `press` does, less those it would leave as they
+        are; the files it changed."""
+        held = await held_on_files(self._db, files, guest.id)
+        # Made is this effect alone, and taken back is without it.
+        changed = [
+            one
+            for one in files
+            if (effect.value in held.get(one, ()) if back else held.get(one) != {effect.value})
+        ]
+        if changed:
+            things = [(ObjectType.ITEM, one) for one in changed]
+            await self.press(viewer, things, guest, effect, back=back)
+        return changed
 
     async def press(
         self, viewer: Viewer, things: Sequence[Shared], guest: Named, effect: Effect, *, back: bool

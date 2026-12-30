@@ -89,7 +89,7 @@ def _both(
     told = _events(client, begun)
     sent = {"things": things, "subject_user_id": together, "effect": effect}
     answer = client.request(method, f"{SELECTION}{path}", json=sent)
-    assert answer.status_code == 204, answer.text
+    assert answer.status_code == 200, answer.text
     assert _events(client, begun + len(told)) == told
     assert len(told) == len(things)
     assert _left(client, one_by_one) == _left(client, together)
@@ -137,7 +137,7 @@ def test_history_reads_a_selection_as_one_line_and_the_guest_sees_it(
     sign_in(client, "admin")
     things = _things(library, reach)[2:4]
     body = {"things": [*things, things[0]], "subject_user_id": guest, "effect": "share"}
-    assert client.put(SELECTION, json=body).status_code == 204
+    assert client.put(SELECTION, json=body).status_code == 200
     line = feed_lines(client)[0]["what"]
     assert line.startswith("You shared ") and line.endswith(" with guest sharing-guest")
     assert len(_events(client, 0)) == 2, "a thing named twice is shared once"
@@ -180,7 +180,7 @@ def test_only_a_guest_is_shared_with_and_never_their_own_collection(
         ([folder], admin, 409),
         ([folder], new_id(), 404),
         ([folder, *both], guest, 404),
-        ([folder, both[0]], guest, 204),
+        ([folder, both[0]], guest, 200),
     ):
         body = {"things": things, "subject_user_id": subject, "effect": "share"}
         assert client.put(SELECTION, json=body).status_code == status
@@ -219,7 +219,7 @@ def test_a_selection_is_one_write_until_it_holds_the_writer_too_long(
 
     monkeypatch.setattr(selection.SelectionSharing, "_page", counted)
     body = {"things": _things(library, reach), "subject_user_id": guest, "effect": "share"}
-    assert client.put(SELECTION, json=body).status_code == 204
+    assert client.put(SELECTION, json=body).status_code == 200
     assert len(done) == writes and sum(done) == 8
     assert len(_left(client, guest)[0]) == 8
     assert _read(client, "SELECT 1 FROM visibility_may_defer") == []
