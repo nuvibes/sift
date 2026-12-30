@@ -38,6 +38,7 @@ from sift.kernel.db_base import DATABASE_FILENAME
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.tuning import PRIORITY_MIN
+from sift.kernel.log import root_handed_back
 from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices.auth.tuning import SESSION_TOUCH_INTERVAL_SECONDS
@@ -549,7 +550,13 @@ def walk(
         db_path.parent.mkdir(parents=True, exist_ok=True)
         lib = asyncio.run(fixture_library(files, seed, db_path, viewer_rows))
         names = named(db_path, lib)
-        with _hearing() as heard, _conditions(where), pytest.MonkeyPatch.context() as patch:
+        # The start's log is a file in this folder: held open, it keeps the folder on disk.
+        with (
+            root_handed_back(),
+            _hearing() as heard,
+            _conditions(where),
+            pytest.MonkeyPatch.context() as patch,
+        ):
             patch.setattr(lifespan, "log", _ReadySpy(lifespan.log, heard))
             # Pages sized by their hold would make the walk's figures depend on the machine.
             patch.setattr(visibility_refill, "PACED", visibility_refill.Paced.largest)

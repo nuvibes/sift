@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -193,8 +194,22 @@ def test_a_walks_statements_are_planned_on_one_connection(
 
 
 @pytest.fixture(scope="module")
-def walked(tmp_path_factory: pytest.TempPathFactory) -> ledger.Walk:
-    return ledger.walk(300, directory=tmp_path_factory.mktemp("walked"))
+def temp(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Where the walk makes its folder, as the ledger's script has it make one."""
+    return tmp_path_factory.mktemp("temp")
+
+
+@pytest.fixture(scope="module")
+def walked(temp: Path) -> ledger.Walk:
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(tempfile, "tempdir", str(temp))
+        return ledger.walk(300)
+
+
+def test_a_walk_leaves_no_folder_behind(walked: ledger.Walk, temp: Path) -> None:
+    """A file still open keeps its folder on Windows, and nothing says so."""
+    assert walked.seen and not walked.library.path.exists()
+    assert list(temp.iterdir()) == []
 
 
 def _left_running(during: str | None) -> asyncio.Task[None]:
