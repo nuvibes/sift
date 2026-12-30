@@ -1119,6 +1119,15 @@ def test_the_container_is_its_own_question() -> None:
     assert scalar(Term(Field.FILETYPE, ".MKV"), now=NOW) == Where("container", ("mkv",))
 
 
+@pytest.mark.parametrize(
+    ("typed", "held"),
+    [("m4v", "mp4"), (".M4V", "mp4"), ("jpg", "jpeg"), ("heif", "heic"), ("webp", "webp")],
+)
+def test_a_file_type_is_asked_by_its_extension_too(typed: str, held: str) -> None:
+    """A file is held under its type's name, so an extension of that type asks for the type."""
+    assert scalar(Term(Field.FILETYPE, typed), now=NOW) == Where("container", (held,))
+
+
 def test_a_named_picture_size_is_a_band_and_not_a_number() -> None:
     """A named picture size covers up to just under the next name; few files are exactly 1080."""
     banded = scalar(Term(Field.RESOLUTION, "1080p"), now=NOW)

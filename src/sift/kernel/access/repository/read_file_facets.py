@@ -335,10 +335,14 @@ class FileFacets(LackingColumns):
         return (stored, whole, rest) if lacking is None else ([lacking], True, rest)
 
     async def _bare(self, viewer: Viewer, facet: str) -> bool:
-        """Whether a guest is shown no file carrying the column's dimension."""
+        """Whether a guest is shown no file carrying the column's dimension. While their counts
+        refill, no count of one says nothing."""
         if viewer.is_admin or facet not in FACET_PRESENCE:
             return False
-        return await self._db.fetch_one(_CARRIES_ANY[facet], (viewer.id,)) is None
+        if await self._db.fetch_one(_CARRIES_ANY[facet], (viewer.id,)) is not None:
+            return False
+        stats = await self._db.fetch_one(_VIEWER_STATS, (viewer.id,))
+        return stats is None or not stats["refilling"]
 
     async def _folder_binds(
         self, viewer: Viewer, facet: str

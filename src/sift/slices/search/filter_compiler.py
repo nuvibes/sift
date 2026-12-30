@@ -540,7 +540,9 @@ class FilterCompiler:
             parts = tuple(
                 self._build(part, found, folders, now=now, admin=admin) for part in node.parts
             )
-            return AllOf(parts) if node.op is Op.ALL else AnyOf(parts)
+            if node.op is Op.ALL:
+                return AllOf(_listed(parts, Not))
+            return AnyOf(_listed(parts, Where))
         if isinstance(node, Negated):
             return Not(self._build(node.part, found, folders, now=now, admin=admin))
         if isinstance(node, Presence):
@@ -570,6 +572,26 @@ class FilterCompiler:
             folders.append(ids)
             return Where("folder", (len(folders) - 1,))
         return Where(_DIMENSION[node.field], ids)
+
+
+#: The conditions that hold for any one of the things they list.
+_LISTS = frozenset(_DIMENSION.values())
+
+
+def _listed(parts: tuple[Constraint, ...], of: type[Not] | type[Where]) -> tuple[Constraint, ...]:
+    """The parts with any of several names of one dimension (`of` a `Where`), or none of them
+    (`of` a `Not`), as one list: a condition each reads the dimension's files once for each."""
+    kept: dict[object, Constraint] = {}
+    names: dict[str, tuple[object, ...]] = {}
+    for at, part in enumerate(parts):
+        one = part.part if isinstance(part, Not) else part
+        if not isinstance(part, of) or not isinstance(one, Where) or one.key not in _LISTS:
+            kept[at] = part
+            continue
+        names[one.key] = names.get(one.key, ()) + one.values
+        listed = Where(one.key, names[one.key])
+        kept[one.key] = Not(listed) if of is Not else listed
+    return tuple(kept.values())
 
 
 def _closest(

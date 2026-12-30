@@ -9,8 +9,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
-from typing import Annotated
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from functools import partial
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 
@@ -211,11 +212,10 @@ async def _page_response(
     )
 
 
-async def _anchor_offset(
+async def _place_of(
     service: BrowseService,
     viewer: Viewer,
     start: str,
-    near: int | None,
     *,
     hidden: bool,
     pinned_first: bool,
@@ -224,9 +224,9 @@ async def _anchor_offset(
     ordering: str,
     seed: int | None,
     shuffle_width: int | None = None,
-) -> int:
-    """Where the anchor sits in this screen's results, or where the page was when it is gone."""
-    at = await service.position_of(
+) -> int | None:
+    """Where the anchor sits in this screen's results, or None when it is not in them."""
+    return await service.position_of(
         viewer,
         start,
         hidden_only=hidden,
@@ -243,8 +243,30 @@ async def _anchor_offset(
         seed=seed,
         shuffle_width=shuffle_width,
     )
-    # Not found is where the page was (`near`), or the top, not a refusal. See `resume_at`.
-    return resume_at(at, near)
+
+
+#: How often a page that opens at a file is read while writes keep moving the file off it.
+_ANCHOR_READS = 3
+
+
+async def _anchored(
+    place: Callable[[], Awaitable[int | None]],
+    read: Callable[..., Awaitable[AssetPage]],
+    start: str,
+    near: int | None,
+) -> tuple[int, AssetPage]:
+    """Where the page that opens at a file begins, and the page. The two are two reads, so a write
+    between them can leave the page without the file: both are then read again."""
+    reads = 0
+    while True:
+        at = await place()
+        # Not found is where the page was (`near`), or the top, not a refusal. See `resume_at`.
+        offset = resume_at(at, near)
+        page = await read(offset=offset)
+        reads += 1
+        there = at is None or any(view.asset.id == start for view in page.items)
+        if there or reads == _ANCHOR_READS:
+            return offset, page
 
 
 async def _summaries(
@@ -352,35 +374,33 @@ async def list_assets(
         username=username,
         need=offset + limit,
     )
-    # Where the anchor sits in THIS screen's results, read as the page below is.
-    if start is not None:
-        offset = await _anchor_offset(
-            service,
-            viewer,
-            start,
-            near,
-            hidden=hidden,
-            pinned_first=pinned_first,
-            asset_filter=asset_filter,
-            photo_set=photo_set,
-            ordering=ordering,
-            seed=seed,
-            shuffle_width=shuffle_width,
-        )
-    result = await service.page(
+
+    # What the page and the anchor's place are both read by.
+    walked: dict[str, Any] = {
+        "pinned_first": pinned_first,
+        "asset_filter": asset_filter,
+        "seed": seed,
+        "shuffle_width": shuffle_width,
+    }
+    read = partial(
+        service.page,
         viewer,
         limit=limit,
-        offset=offset,
         hidden_only=hidden,
         photo_set_id=photo_set,
-        pinned_first=pinned_first,
-        asset_filter=asset_filter,
         sort=ordering,
-        seed=seed,
-        shuffle_width=shuffle_width,
         after=after,
         count_total=counted,
+        **walked,
     )
+    if start is None:
+        result = await read(offset=offset)
+    else:
+        # Where the anchor sits in THIS screen's results, read as the page is.
+        place = partial(
+            _place_of, service, viewer, start, hidden=hidden, photo_set=photo_set, ordering=ordering
+        )
+        offset, result = await _anchored(partial(place, **walked), read, start, near)
     items = await _summaries(
         request, service, access, content, database, viewer, result, found.left_out
     )

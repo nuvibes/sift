@@ -21,6 +21,7 @@ from sift.kernel.access import (
 from sift.kernel.access.constraints import same_music_where
 from sift.kernel.content import VerdictProduct
 from sift.kernel.ids import is_id
+from sift.kernel.ingress import ALLOWED_MEDIA
 from sift.slices.search.filter_fields import (
     _NUMBER,
     ENTITY_FIELDS,
@@ -445,12 +446,21 @@ def _codec(value: str) -> str:
     return aliases.get(text, text)
 
 
+#: The type a file is held as, by an extension that is not the name of one: `.m4v` as `mp4`.
+_HELD_AS = {
+    extension.lstrip("."): one.name
+    for one in reversed(ALLOWED_MEDIA)
+    for extension in one.extensions
+    if extension.lstrip(".") not in {held.name for held in ALLOWED_MEDIA}
+}
+
+
 def _container(value: str) -> str:
-    """A file type, without the dot somebody may have typed in front of it."""
+    """A file type, without the dot somebody may have typed in front of it, or by an extension."""
     text = value.strip().lower().lstrip(".")
     if not text:
         raise Unreadable("use a file type, like mp4")
-    return text
+    return _HELD_AS.get(text, text)
 
 
 def _first_spellings(words: Mapping[str, object]) -> tuple[str, ...]:

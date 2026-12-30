@@ -114,6 +114,26 @@ def _panel_steps(path: Path, viewer: Viewer, facets: Sequence[str], asked: Asset
         stepped.connection.close()
 
 
+async def test_sites_a_guest_hid_and_is_not_shown_cost_what_one_does(
+    access: Repository, actors: Actors, temp_db: Database, tmp_path: Path
+) -> None:
+    ids = await _library(temp_db, plain=20)
+    await access.grant(ObjectType.ROOT, ids["root"], actors.guest.id, Effect.SHARE)
+    unshown = [new_id() for _ in range(30)]
+    async with temp_db.write() as connection:
+        for at, site in enumerate(unshown):
+            await connection.execute(
+                "INSERT INTO sites (id, name) VALUES (?, ?)", (site, f"Quay {at}")
+            )
+    guest = replace(actors.guest, concealment=Concealment.PLACEHOLDER)
+    question = (tmp_path / "test.sqlite3", guest, ["media", "sites", "usernames"], NO_FILTER)
+    await hide(temp_db, "site", unshown[0], guest.id)
+    one = await asyncio.to_thread(_panel_steps, *question)
+    for site in unshown[1:]:
+        await hide(temp_db, "site", site, guest.id)
+    assert await asyncio.to_thread(_panel_steps, *question) == one
+
+
 @pytest.mark.parametrize("asked", [NO_FILTER, _IMAGES], ids=["every file", "images"])
 async def test_the_panel_behind_placeholders_is_flat(
     actors: Actors, temp_db: Database, tmp_path: Path, asked: AssetFilter
