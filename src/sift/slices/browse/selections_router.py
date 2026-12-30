@@ -18,7 +18,7 @@ from sift.kernel.jobs import TERMINAL_STATES
 from sift.kernel.seams import FilterEngine
 from sift.kernel.selections import SELECTIONS, Kept, Selections
 from sift.kernel.selections.store import LIST_FILES, Lister, title_of
-from sift.kernel.wire import Wire
+from sift.kernel.wire import MayQuoteAPath, Wire
 from sift.kernel.wiring import FILTER_ENGINE, part_of
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.browse.service import SERVICE, BrowseService
@@ -40,7 +40,7 @@ class SelectionTask(Wire):
     state: str
     progress: float
     #: How far it is while it runs, and what it did once it has ended.
-    note: str | None = None
+    note: MayQuoteAPath | None = None
 
 
 class SelectionView(Wire):
