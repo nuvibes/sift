@@ -177,10 +177,11 @@ async def test_a_models_download_fails_unless_the_test_answers_it_itself(
         given.append(options["session_factory"])
         return True
 
-    monkeypatch.setattr(weights, "fetch_resumable", fetched)
+    monkeypatch.setattr("sift.kernel.fetch.fetch_resumable", fetched)
     no_model_arrives(monkeypatch)
+    asked = vars(weights)["fetch_resumable"]
     with pytest.raises(FetchFailed):
-        await weights.fetch_resumable("https://example.com/a", tmp_path / "a.part")
+        await asked("https://example.com/a", tmp_path / "a.part")
     own: Any = object()
-    assert await weights.fetch_resumable("https://example.com/a", tmp_path, session_factory=own)
+    assert await asked("https://example.com/a", tmp_path, session_factory=own)
     assert given == [own]
