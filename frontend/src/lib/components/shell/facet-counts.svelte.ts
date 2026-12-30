@@ -1,9 +1,9 @@
 /*
  * THE FACET PANEL'S COUNTS, held ready before the panel opens.
  *
- * Asked when a filterable screen has drawn its first page, and again whenever the live feed says
- * the library moved, with the old numbers left drawn until the new ones land. "Counting..." is
- * then only for a question never asked on this tab. One batch in flight and one waiting, the
+ * Asked when a filterable screen has drawn its first page, and while the panel is open again
+ * whenever the live feed says the library moved. A panel opened on older numbers draws them until
+ * the new ones land, so "Counting..." is only for a question never asked on this tab. One batch in flight and one waiting, the
  * newest question, so a toggle asks each column once; the batch out is stopped when the newest
  * question asks the same columns over another set.
  */
@@ -449,10 +449,15 @@ interface AskedAhead {
 
 /**
  * Ask the counts for the columns the panel would open on, on a screen with filters, once it has
- * drawn its first page (or a second has passed), and again on every bell. Called from setup.
+ * drawn its first page (or a second has passed). Called from setup. A bell is the open panel's to
+ * ask for: each column is a count over the whole library, and a closed one draws none of them. Only
+ * something taken from this account is asked for here too, so what is held never names it for long.
  */
 export function countsAhead(asked: () => AskedAhead | null): void {
 	let settled = $state(false);
+	let ahead: FacetQuestion | null = null;
+	let askedOf = '';
+	let takings = libraryChanges.takings;
 	$effect(() => {
 		void screenBar.tools.subject;
 		settled = false;
@@ -460,14 +465,24 @@ export function countsAhead(asked: () => AskedAhead | null): void {
 		return () => clearTimeout(waited);
 	});
 	$effect(() => {
-		void libraryChanges.generation;
-		void arrivals.generation;
 		const tools = screenBar.tools;
 		const now = asked();
+		ahead = null;
 		if (now === null || !ableTo(tools.filterable)) return;
 		if (tools.count === undefined && !settled) return;
 		const noun = tools.subject ?? 'asset';
 		const facets = rememberedColumns(noun, tools.fixed).filter((one) => !isASpan(noun, one));
-		facetCounts.ask({ noun, facets, query: now.query, within: now.within });
+		ahead = { noun, facets, query: now.query, within: now.within };
+		// The wall's own re-reads run this again with the same question.
+		const key = keyOf(ahead);
+		if (key === askedOf) return;
+		askedOf = key;
+		facetCounts.ask(ahead);
+	});
+	$effect(() => {
+		void libraryChanges.generation;
+		if (libraryChanges.takings === takings) return;
+		takings = libraryChanges.takings;
+		if (ahead !== null) facetCounts.ask(ahead);
 	});
 }
