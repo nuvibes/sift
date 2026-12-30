@@ -3,14 +3,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
-const mocks = vi.hoisted(() => ({ fetchGrants: vi.fn(), put: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetchGrants: vi.fn(), putAll: vi.fn() }));
 vi.mock('$lib/library/sharing', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/library/sharing')>()),
 	fetchUsers: async () => [{ id: 'u2', username: 'quillmoss', role: 'guest' }],
 	fetchSources: async () => [],
 	fetchVaultSources: async () => [],
 	fetchGrants: mocks.fetchGrants,
-	put: mocks.put
+	putAll: mocks.putAll
 }));
 vi.mock('$lib/library/guest-groups', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/library/guest-groups')>()),
@@ -43,7 +43,7 @@ async function press(label: string): Promise<void> {
 beforeEach(() => {
 	vi.clearAllMocks();
 	mocks.fetchGrants.mockResolvedValue([]);
-	mocks.put.mockResolvedValue(undefined);
+	mocks.putAll.mockResolvedValue(undefined);
 	sheets = mount(FolderSheets, { target: document.body, props: { onapplied } }) as typeof sheets;
 	flushSync();
 });
@@ -61,10 +61,9 @@ it('shares every folder handed to it with the guest pressed, and says when that 
 	await press('Share');
 	await press('Apply');
 	await vi.waitFor(() => expect(onapplied).toHaveBeenCalledTimes(1));
-	expect(mocks.put.mock.calls.map(([target, guest, wanted]) => [target, guest, wanted])).toEqual([
-		[BEACH, 'u2', 'shared'],
-		[HARBOUR, 'u2', 'shared']
-	]);
+	expect(mocks.putAll.mock.calls.map(([things, guest, wanted]) => [things, guest, wanted])).toEqual(
+		[[[BEACH, HARBOUR], 'u2', 'shared']]
+	);
 });
 
 it('opens nothing for no folders', () => {

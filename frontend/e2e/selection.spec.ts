@@ -252,10 +252,10 @@ test('and Apply writes a grant for each of them', async ({ page }) => {
 		route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
 	);
 	const written: string[] = [];
-	await page.route('**/api/sharing', (route) => {
-		if (route.request().method() !== 'PUT') return route.continue();
-		written.push(String(route.request().postDataJSON().object_id));
-		return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+	await page.route('**/api/sharing/selection', (route) => {
+		const { things } = route.request().postDataJSON() as { things: { object_id: string }[] };
+		written.push(...things.map((one) => one.object_id));
+		return route.fulfill({ status: 204 });
 	});
 
 	await pickFirst(page, 3);
