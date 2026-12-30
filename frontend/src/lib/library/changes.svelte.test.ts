@@ -53,7 +53,6 @@ function root(id = 'r1') {
 		shared_here: false,
 		restricted_here: false,
 		guests_off: false,
-		still_hidden: 0,
 		// Which disk it is on.
 		machine: null,
 		scanning: false
