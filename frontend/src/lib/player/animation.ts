@@ -30,7 +30,11 @@ export interface Animation {
 	close(): void;
 }
 
-/** Null where this browser cannot decode one; failures go to `onfail`. `held` starts it stopped. */
+/**
+ * Null where this browser cannot decode one; failures go to `onfail`. `held` starts it stopped.
+ * `signal` ends it from the first moment on, while its file is still being read: from then on it
+ * draws nothing and says nothing, so the next GIF can have the same canvas.
+ */
 export async function driveAnimation(
 	url: string,
 	canvas: HTMLCanvasElement,
@@ -38,6 +42,7 @@ export async function driveAnimation(
 		held?: boolean;
 		onsize?: (size: { width: number; height: number }) => void;
 		onfail?: () => void;
+		signal?: AbortSignal;
 	} = {}
 ): Promise<Animation | null> {
 	if (!canDriveAnimations()) return null;
@@ -71,6 +76,12 @@ export async function driveAnimation(
 		}
 	};
 
+	function fail(): void {
+		if (closed) return;
+		options.onfail?.();
+		control.close();
+	}
+
 	async function step(): Promise<void> {
 		if (closed || stopped || decoder === null) return;
 		const track = decoder.tracks.selectedTrack;
@@ -89,35 +100,36 @@ export async function driveAnimation(
 			if (stopped) return;
 			waiting = setTimeout(() => void step(), Math.max(20, holds));
 		} catch {
-			// A frame that will not decode ends the GIF.
-			options.onfail?.();
-			control.close();
+			// A frame that will not decode ends the GIF; one refused by its own closing is no failure.
+			fail();
 		}
 	}
 
+	if (options.signal?.aborted) return control;
+	options.signal?.addEventListener('abort', () => control.close(), { once: true });
+
 	try {
-		const answer = await fetchInSession(url);
+		const answer = await fetchInSession(url, { signal: options.signal });
 		if (!answer.ok) throw new Error(`${answer.status}`);
 		const type = answer.headers.get('content-type') ?? 'image/gif';
 		const data = await answer.arrayBuffer();
 		if (closed) return control;
 		decoder = new ImageDecoder({ data, type });
 		await decoder.tracks.ready;
-		if (closed) {
-			decoder.close();
-			decoder = null;
-			return control;
-		}
+		if (closed) return control;
 		// Drawn even while held, or a cell opening paused shows nothing.
 		const { image } = await decoder.decode({ frameIndex: 0 });
+		if (closed) {
+			image.close();
+			return control;
+		}
 		drawFrame(canvas, image);
 		options.onsize?.({ width: image.displayWidth, height: image.displayHeight });
 		image.close();
 		at = 1;
 		if (!stopped) void step();
 	} catch {
-		options.onfail?.();
-		control.close();
+		fail();
 	}
 
 	return control;

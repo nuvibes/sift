@@ -135,4 +135,96 @@ describe('a browser that can', () => {
 
 		expect(failed).toHaveBeenCalled();
 	});
+	/* One canvas, one GIF after the other: the first is ended while its file is still being read, so
+	   nobody holds its control yet, and what it drew then would stand over the next one. */
+	it.each(['its file', 'its header', 'its first frame'])(
+		'draws nothing and says nothing once ended while reading %s',
+		async (waits) => {
+			const closed = decoderThatHolds(6);
+			let goOn!: () => void;
+			const late = new Promise<void>((done) => (goOn = done));
+			const Whole = globalThis.ImageDecoder as unknown as new () => {
+				tracks: { ready: Promise<void> };
+				decode(asked: { frameIndex: number }): Promise<unknown>;
+			};
+			vi.stubGlobal(
+				'ImageDecoder',
+				class extends Whole {
+					constructor() {
+						super();
+						if (waits === 'its header') this.tracks.ready = late;
+					}
+					async decode(asked: { frameIndex: number }) {
+						if (waits === 'its first frame') await late;
+						return super.decode(asked);
+					}
+				}
+			);
+			if (waits === 'its file') {
+				const whole = globalThis.fetch;
+				vi.stubGlobal('fetch', async (...asked: Parameters<typeof fetch>) => {
+					await late;
+					return whole(...asked);
+				});
+			}
+			const canvas = document.createElement('canvas');
+			const [size, failed, ending] = [vi.fn(), vi.fn(), new AbortController()];
+
+			const made = driveAnimation('/api/assets/a/stream', canvas, {
+				onsize: size,
+				onfail: failed,
+				signal: ending.signal
+			});
+			await new Promise((done) => setTimeout(done, 0));
+			ending.abort();
+			goOn();
+			await made;
+
+			expect(canvas.width, 'the canvas was drawn on').toBe(300);
+			expect(size).not.toHaveBeenCalled();
+			expect(failed).not.toHaveBeenCalled();
+			if (waits === 'its first frame') expect(closed).toEqual(['decoder', 'frame 0']);
+			else expect(closed).not.toContain('frame 0');
+		}
+	);
+
+	it('reads no file when it was ended before it began', async () => {
+		decoderThatHolds(6);
+		const asked = vi.fn();
+		vi.stubGlobal('fetch', asked);
+
+		await driveAnimation('/api/assets/a/stream', document.createElement('canvas'), {
+			signal: AbortSignal.abort()
+		});
+
+		expect(asked).not.toHaveBeenCalled();
+	});
+
+	it('says no failure of a frame refused because the GIF was closed', async () => {
+		decoderThatHolds(6);
+		const Whole = globalThis.ImageDecoder as unknown as new () => {
+			decode(asked: { frameIndex: number }): Promise<unknown>;
+		};
+		let refuse: ((why: Error) => void) | null = null;
+		vi.stubGlobal(
+			'ImageDecoder',
+			class extends Whole {
+				decode(asked: { frameIndex: number }) {
+					if (asked.frameIndex === 0) return super.decode(asked);
+					return new Promise((_done, no) => (refuse = no));
+				}
+			}
+		);
+		const failed = vi.fn();
+		const made = await driveAnimation('/api/assets/a/stream', document.createElement('canvas'), {
+			onfail: failed
+		});
+		await vi.waitFor(() => expect(refuse).not.toBeNull());
+
+		made?.close();
+		refuse!(new Error('Aborted due to close()'));
+		await new Promise((done) => setTimeout(done, 0));
+
+		expect(failed).not.toHaveBeenCalled();
+	});
 });

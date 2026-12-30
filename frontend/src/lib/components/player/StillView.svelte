@@ -132,6 +132,7 @@
 	);
 	let frozen = $state<HTMLCanvasElement | null>(null);
 	let running: Animation | null = null;
+	let ending: AbortController | null = null;
 	let animating: string | null = null;
 	let paused = $state(false);
 	const stopped = $derived(held || paused);
@@ -146,29 +147,24 @@
 		const canvas = frozen;
 		const wanted = driven ? id : null;
 		if (wanted === animating) return;
-		running?.close();
+		ending?.abort();
 		running = null;
 		animating = wanted;
 		if (wanted === null || canvas === null) return;
 		const heldAtStart = held;
+		const ended = new AbortController();
+		ending = ended;
 		void driveAnimation(`/api/assets/${wanted}/stream`, canvas, {
 			held: stopped,
-			// A GIF replaced meanwhile, closed or still being read, says nothing of the one now here.
-			onsize: (size) => {
-				if (animating === wanted) onpicturesize?.(size);
-			},
-			onfail: () => {
-				if (animating === wanted) unreachable = true;
-			}
+			// Ended when the next GIF takes the canvas, however far its file has been read.
+			signal: ended.signal,
+			onsize: (size) => onpicturesize?.(size),
+			onfail: () => (unreachable = true)
 		}).then((made) => {
-			// The picture moved on during the fetch: closed, not left decoding.
-			if (made === null) return;
-			if (animating !== wanted) made.close();
-			else {
-				running = made;
-				// Held or let go while the file was being read.
-				if (held !== heldAtStart) (stopped ? made.pause : made.play)();
-			}
+			if (made === null || ended.signal.aborted) return;
+			running = made;
+			// Held or let go while the file was being read.
+			if (held !== heldAtStart) (stopped ? made.pause : made.play)();
 		});
 	});
 	$effect(() => {
@@ -176,7 +172,7 @@
 		else running?.play();
 	});
 	onDestroy(() => {
-		running?.close();
+		ending?.abort();
 		running = null;
 	});
 	function toggleHeld(): void {
