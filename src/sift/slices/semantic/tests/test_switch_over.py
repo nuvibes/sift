@@ -21,6 +21,7 @@ from sift.kernel.access import Repository
 from sift.kernel.config import Settings, libraries_folder
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
+from sift.kernel.jobs import JobQueue
 from sift.slices.semantic import needed, weights
 from sift.slices.semantic import schema as semantic_schema
 from sift.slices.semantic import settings as semantic_settings
@@ -1111,3 +1112,40 @@ def test_a_note_that_says_so_already_is_not_written_again(
     needed.note_needs(settings, ["compact", "standard", "compact"])
 
     assert written == []
+
+
+async def test_a_walk_canceled_before_it_hands_out_a_file_says_the_switch_is_on_hold(
+    wired: Wired,
+    content_store: ContentStore,
+    settings: Settings,
+    tmp_path: Path,
+    job_queue: JobQueue,
+    clean_handlers: None,
+) -> None:
+    """Canceled as it waits, it runs nothing that could say so: the cancel asks for the check, once.
+    With no switch-over under way, a cancel asks for nothing."""
+    from sift.kernel.jobs import JobContext
+    from sift.slices.semantic import jobs
+
+    service = wired.service
+    jobs.register_handlers(service=service, tiles=object(), queue=job_queue)  # type: ignore[arg-type]
+    walk = [jobs.SEMANTIC_SWITCH, jobs.SEMANTIC_DESCRIBE_BESIDE]
+    await job_queue.enqueue(jobs.SEMANTIC_SWITCH, {})
+    await job_queue.stop_types(walk)
+    assert await job_queue.newest_of(jobs.SEMANTIC_SWITCH_CHECK, limit=5) == []
+
+    (only,) = await files(content_store, settings, tmp_path, 1)
+    await service.describe_asset(only)
+    await service.begin_switch()
+    await job_queue.enqueue(jobs.SEMANTIC_SWITCH, {})
+    await job_queue.enqueue(jobs.SEMANTIC_DESCRIBE_BESIDE, {"asset_id": only})
+    await job_queue.stop_types(walk)
+
+    (check,) = await job_queue.newest_of(jobs.SEMANTIC_SWITCH_CHECK, limit=5)
+    claimed = await job_queue.claim("w")
+    assert claimed is not None and claimed.id == check.id
+    await jobs.switch_check(
+        JobContext(job=claimed, worker_id="w", queue=job_queue), service=service
+    )
+    said = await job_queue.get(check.id)
+    assert said is not None and said.note == jobs.SWITCH_ON_HOLD

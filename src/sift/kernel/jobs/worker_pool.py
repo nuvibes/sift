@@ -51,7 +51,7 @@ from sift.kernel.jobs.queue import (
     NoLongerApplies,
 )
 from sift.kernel.jobs.queue_core import ASKED_AT, StoragesOf
-from sift.kernel.jobs.recovery import unless_refused
+from sift.kernel.jobs.recovery import forget_in_hand, unless_refused, write_down_in_hand
 from sift.kernel.jobs.registry import (
     _ALONE,
     _BY_ITSELF,
@@ -231,6 +231,7 @@ class WorkerPool:
         ledger: Ledger | None = None,
         woken_by: Sequence[Listen] = (),
         storages_of: StoragesOf | None = None,
+        in_hand_at: Path | None = None,
     ) -> None:
         _check_concurrency(concurrency)
         _check_limits(limits)
@@ -251,6 +252,8 @@ class WorkerPool:
         self._read_config = read_config
         self._reconcile_interval = reconcile_interval
         self._ledger = ledger
+        #: Where a stop that cannot write to the database leaves the tasks it cuts off.
+        self._in_hand_at = in_hand_at
         self._stop = asyncio.Event()
         self._waking = Waking(woken_by)
         #: Changed only by synchronous code, so never under an await and never locked.
@@ -380,7 +383,8 @@ class WorkerPool:
         # A pause pressed a moment before the stop is kept for the next start.
         await self.holding.kept()
         # Before the wait: a stop cut short by its grace or a watchdog still charges nothing.
-        await unless_refused(self._queue.mark_stopping)
+        if not await unless_refused(self._queue.mark_stopping):
+            await write_down_in_hand(self._in_hand_at, self._queue)
         tasks = [worker.task for worker in (*self._workers, *self._retiring)]
         tasks += [worker.task for worker in self._kept]
         self._kept = []
@@ -405,7 +409,8 @@ class WorkerPool:
         await asyncio.gather(*tasks, return_exceptions=True)
         self._stop_listening()
         # After the gather, so only what the shutdown interrupted is still running.
-        await unless_refused(self._queue.release_running)
+        if await unless_refused(self._queue.release_running):
+            await forget_in_hand(self._in_hand_at)
         await self.minute.say(self._concurrency, self._queue)
         log.info("jobs.pool.stop")
 

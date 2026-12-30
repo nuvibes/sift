@@ -16,6 +16,7 @@ from sift.kernel.db import Database, readers_for
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import JobQueue, recover
+from sift.kernel.jobs.recovery import IN_HAND_FILENAME
 from sift.kernel.wiring import provide
 from sift.wiring.built import Storage
 
@@ -64,5 +65,5 @@ async def open_the_queue(store: Storage) -> JobQueue:
     # start-up check finds damage while this puts it back.
     if not store.database.damage.writing_stopped:
         with suppress(LibraryDamaged):
-            await recover(queue)
+            await recover(queue, in_hand_at=store.database.path.parent / IN_HAND_FILENAME)
     return queue

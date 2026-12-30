@@ -18,6 +18,7 @@
     "kernel/db_writer.py": "the library's database",
     "kernel/fetch.py": "a file fetched into Sift's own folders",
     "kernel/hardware.py": "what the system says of the machine",
+    "kernel/jobs/recovery.py": "the tasks a stop cut off, in a small file of Sift's own",
     "kernel/jobs/room.py": "a task's own workspace",
     "kernel/jobs/time_left.py": "a reading of a process, no file",
     "kernel/jobs/worker_pool.py": "a task's own workspace",

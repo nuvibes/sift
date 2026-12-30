@@ -94,6 +94,24 @@ class HandOffs(QueueCore):
         """
         self._settled_listeners.setdefault(job_type, []).append(listener)
 
+    def listen_for_canceled(self, job_type: str, listener: Callable[[], Awaitable[None]]) -> None:
+        """Be told that work of this type was canceled, waiting or running: once a cancel, however
+        many rows it took and of how many of the listener's types. After the last of them has
+        landed. A listener that raises is logged."""
+        self._canceled_listeners.setdefault(job_type, []).append(listener)
+
+    async def _tell_canceled(self, rows: Sequence[Row]) -> None:
+        listeners = [
+            one
+            for kind in dict.fromkeys(str(row["type"]) for row in rows)
+            for one in self._canceled_listeners.get(kind, ())
+        ]
+        for listener in dict.fromkeys(listeners):
+            try:
+                await listener()
+            except Exception:
+                log.exception("job.canceled_listener_failed")
+
     async def _tell_ended(self, job_id: str) -> None:
         """Tell every admin's Activity that a run ended, where this job was the last of it."""
         row = await self._db.fetch_one(_RUN_GOES_ON, (job_id,))

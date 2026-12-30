@@ -327,9 +327,11 @@ class Controls(HandOffs):
         found: list[Row] = []
         for sql, params in reads:
             found.extend(await self._db.fetch_all(sql, params))
-        return await self._cancel_rows(
+        rows = await self._cancel_rows(
             _stop_order(found), named=named, said=said, on_canceled=on_canceled, settled=settled
         )
+        await self._tell_canceled(rows)
+        return rows
 
     async def _acted(self, ids: Sequence[str]) -> Acted:
         """What a press took, by the rows that are still there."""

@@ -344,6 +344,7 @@ _cov_jobs() {
     src/sift/kernel/tests/test_a_pressed_walk_is_served_first.py \
     src/sift/kernel/tests/test_jobs_a_pause_spares_watched_work.py \
     src/sift/kernel/tests/test_a_pause_reaches_running_work.py \
+    src/sift/kernel/tests/test_a_stop_the_database_refuses.py \
     src/sift/kernel/tests/test_a_paused_pass_holds_its_products.py \
     src/sift/kernel/tests/test_a_worker_is_kept_for_short_walks.py \
     src/sift/kernel/tests/test_jobs_a_storage_that_stopped_answering.py \

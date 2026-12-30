@@ -377,6 +377,13 @@ _STOPPING_BEGINS = "Sift was stopping while this ran%"
 _MARK_STOPPING = "UPDATE jobs SET note = ? WHERE state = 'running' RETURNING id"
 _REFUND_STOPPED = "UPDATE jobs SET attempts = MAX(attempts - 1, 0) WHERE state = 'running' AND note LIKE ? RETURNING id"
 
+# The same of the rows a stop could not mark, by the ids it wrote down (`recovery`).
+_REFUND_IN_HAND = """
+UPDATE jobs SET attempts = MAX(attempts - 1, 0)
+ WHERE state = 'running' AND id IN (SELECT value FROM json_each(?))
+RETURNING id
+"""
+
 # A job ASKED TO PAUSE lands `paused` here and in both reclaims, so "pause it, then quit" does not
 # come back running, and its note is left alone.
 _RELEASE_RUNNING = """
@@ -871,6 +878,14 @@ class Settling(HandOffs):
         called at boot, before the reclaim. Returns their ids."""
         async with self._writing() as connection:
             rows = await _fetch(connection, _REFUND_STOPPED, (_STOPPING_BEGINS,))
+        return [str(row["id"]) for row in rows]
+
+    async def refund_in_hand(self, job_ids: Sequence[str]) -> list[str]:
+        """Give back the attempt of each of these rows still running. Returns their ids."""
+        if not job_ids:
+            return []
+        async with self._writing() as connection:
+            rows = await _fetch(connection, _REFUND_IN_HAND, (json.dumps(list(job_ids)),))
         return [str(row["id"]) for row in rows]
 
     async def release_running(self) -> list[str]:

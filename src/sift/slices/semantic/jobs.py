@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Sequence
 from contextlib import suppress
+from functools import partial
 
 from sift.kernel.access.job_lines import Kept, Run, kept, plain
 from sift.kernel.content import Reach
@@ -206,6 +207,13 @@ async def describe_beside(context: JobContext, *, service: SemanticService) -> N
     log.info("semantic.described_beside", asset_id=asset_id, frames=frames)
 
 
+async def check_after_a_cancel(queue: JobQueue, service: SemanticService) -> None:
+    """A cancel of a switch-over's walk or files: the check says it is on hold, and where to carry
+    on. A canceled row runs nothing, so nothing of it would ask."""
+    if (await service.library_set()).beside is not None:
+        await queue.enqueue_when_settled(SEMANTIC_SWITCH_CHECK, delay=0)
+
+
 async def switch_check(context: JobContext, *, service: SemanticService) -> None:
     """Once the switch-over's files, or an import's, stop landing: switch when no file is left that
     can be described, walk again for the files not tried yet, and wait for the ones that were. A
@@ -397,8 +405,16 @@ async def fetch_models(context: JobContext, *, service: SemanticService) -> None
 
 
 def register_handlers(
-    *, service: SemanticService, tiles: WholePicture, settles_into: Sequence[str] = ()
+    *,
+    service: SemanticService,
+    tiles: WholePicture,
+    queue: JobQueue | None = None,
+    settles_into: Sequence[str] = (),
 ) -> None:
+    if queue is not None:
+        canceled = partial(check_after_a_cancel, queue, service)
+        for kind in (SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE):
+            queue.listen_for_canceled(kind, canceled)
     register_handler(
         SEMANTIC_DESCRIBE,
         lambda context: describe(context, service=service, settles_into=settles_into),

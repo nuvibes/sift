@@ -109,8 +109,7 @@ class QueueCore:
         #: The types at their cap as the last claim found them, and when: work of one wakes nobody,
         #: since the worker that ends the running one claims next.
         self._full: tuple[int, frozenset[str]] | None = None
-        #: Why the last claim could take nothing at all (`queue_claim.STOPPED_*`), or None; and
-        #: the kinds it held back and why (`queue_claim.HELD_*`), for the workers' minute.
+        #: Why the last claim took nothing (`queue_claim.STOPPED_*`), and the kinds it held (`HELD_*`).
         self.claim_stopped: str | None = None
         self.held_by: dict[str, str] = {}
         #: How a row's storage is looked up as it is queued; None writes none.
@@ -127,6 +126,8 @@ class QueueCore:
         self._quiet_unrecorded: set[str] = set()
         #: Who is told that a job of a type has settled (`listen_for_settled`).
         self._settled_listeners: dict[str, list[Callable[[str], Awaitable[None]]]] = {}
+        #: Who is told, once a cancel, that work of a type was canceled (`listen_for_canceled`).
+        self._canceled_listeners: dict[str, list[Callable[[], Awaitable[None]]]] = {}
         #: Finished jobs whose settle waits on a busy database: never reclaimed meanwhile.
         self.settling: set[str] = set()
         #: The jobs held by a worker of this process, each with its worker, and when the last

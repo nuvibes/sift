@@ -27,6 +27,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_core import StoragesOf
+from sift.kernel.jobs.recovery import IN_HAND_FILENAME
 from sift.kernel.jobs.rollup import SoFar
 from sift.kernel.log import get_logger, set_stage_sink
 from sift.kernel.threads import size_shared_pool
@@ -433,6 +434,7 @@ async def build_workers(
         # A press for turbo mode or eco mode takes effect now, not at the next reconfigure.
         woken_by=(attention.ATTENTION.listen,),
         shutdown_grace=STOP_GRACE_SECONDS,
+        in_hand_at=store.database.path.parent / IN_HAND_FILENAME,
         storages_of=storages_of_assets(
             store.content.locations_of, store.library.roots, store.content.with_a_local_copy
         ),

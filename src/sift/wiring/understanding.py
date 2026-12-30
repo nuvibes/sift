@@ -390,6 +390,7 @@ def _build_semantic(
     hardware: HardwareReport,
     store: Storage,
     hub: settings_hub.SettingsService,
+    queue: JobQueue,
 ) -> semantic.SemanticService:
     # Searching by appearance: making the store reads and creates nothing, and absence is reported.
     vectors = semantic.VectorStore(store.database)
@@ -412,7 +413,7 @@ def _build_semantic(
     # The HEIF photographs described from one tile of the grid, for a start to ask about.
     tiles = semantic.WholePicture(content=store.content, records=described)
     provide(app, semantic.WHOLE_PICTURE, tiles)
-    semantic.register_handlers(service=meaning, tiles=tiles)
+    semantic.register_handlers(service=meaning, tiles=tiles, queue=queue)
     # Asking a model what words mean, for a search box that must not know how.
     provide(app, wiring.SEMANTIC_SEARCH, semantic.SemanticSearch(meaning))
     return meaning
@@ -499,7 +500,7 @@ def build_understanding(
     _register_face_piles(board, face_service, queue)
     _register_stash_piles(app, store, board)
     _build_stash_entities(app, settings, store, face_service)
-    meaning = _build_semantic(app, settings, hardware, store, hub)
+    meaning = _build_semantic(app, settings, hardware, store, hub, queue)
     marks = _build_watermarks(app, settings, hardware, store, hub, workbench_store, board)
     _build_photo_sets(app, store, workbench_store, board, queue)
     return Understanding(faces=face_service, semantic=meaning, watermarks=marks, workbench=board)
