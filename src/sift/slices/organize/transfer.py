@@ -640,10 +640,22 @@ def prune_empty(directory: Path, side: Waited | None = None) -> bool:
     whether it is gone. Blocking."""
     side = side or Waited()
     for here in sorted((one for one, _names in _walked(directory, side)), key=len, reverse=True):
-        with contextlib.suppress(OSError), side:
-            os.rmdir(here)
+        with side:
+            remove_empty(Path(here))
     with side:
         return not os.path.lexists(directory)
+
+
+def remove_empty(directory: Path) -> bool:
+    """Remove one folder the disk says is empty; whether this removed it. A link to a folder stays:
+    removing one never asks what is behind it. Blocking."""
+    if os.path.islink(directory) or os.path.isjunction(directory):
+        return False
+    try:
+        os.rmdir(directory)
+    except OSError:
+        return False
+    return True
 
 
 def _whole(target: Path, transfer: Transfer, side: Waited) -> bool:

@@ -14,7 +14,7 @@ export const MOVE_COPY = {
 	heading: 'Move finished files',
 	help: "Move files to another folder once Sift finishes importing them, so one folder holds only what's new.",
 	held: "Sift can't hold back files another program writes into the folder, so each one moves as soon as Sift finishes with it. An archive moves as one file, after Sift finishes every picture in it.",
-	kept: 'The original folder stays, even when every file in it has moved.',
+	kept: 'Sift removes a folder inside the original folder once every file in it has moved, and the original folder stays.',
 	shared:
 		'Anyone you shared the original folder with keeps seeing the files only if you share the new folder with them too.',
 	add: 'Add a rule',

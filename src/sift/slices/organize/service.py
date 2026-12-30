@@ -464,7 +464,8 @@ class Organizer:
         # Back into the library folder it came from, which a move between two of them changed.
         root = await self._writable_root(await self._source_root_id(row))
         back = str(row["from_rel_path"])
-        await self._check_way_back(root, back)
+        # A rule's move takes the folder it empties with it, so its Undo brings the folder back too.
+        await self._check_way_back(root, back, remake=bool(row["moved_by_sift"]))
         undone = await self._relocate(
             location,
             root,
@@ -501,8 +502,9 @@ class Organizer:
                 return folder.root_id
         return str(row["root_id"])
 
-    async def _check_way_back(self, root: Root, rel_path: str) -> None:
-        """Refuse in a sentence that is true when the file's old place cannot take it back now.
+    async def _check_way_back(self, root: Root, rel_path: str, *, remake: bool = False) -> None:
+        """Refuse in a sentence that is true when the file's old place cannot take it back now;
+        with `remake`, a folder that is gone is made again.
 
         Asked first for the sentence; the move itself still claims the name, so nothing is
         overwritten if it is taken meanwhile.
@@ -520,6 +522,8 @@ class Organizer:
                 "Sift can't use that name for a file. Choose a different name."
             ) from refusal
         destination = await self._confined(root_path, root_path / back)
+        if remake:
+            await self._made_way(root, back)
         if not await ask(root_path, destination.parent.is_dir):
             raise OrganizeRefused(
                 "The folder the file came from is no longer there, so Sift can't move it back."

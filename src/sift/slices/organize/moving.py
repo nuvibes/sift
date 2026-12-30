@@ -8,7 +8,8 @@ Two kinds of task, one job type, one running at a time:
 
     a folder's rule (`rules`): every finished file under the folder, oldest first, to the rule's
     target. An archive goes as one file, once every picture indexed from it is finished. "As files finish" is looked for here every few minutes; "only when pressed" waits
-    for Move finished files now.
+    for Move finished files now. A run that leaves no file behind removes the folders it emptied
+    (`emptied`).
 
 A file is finished when nothing the library makes for arriving files is still lacking from it
 (a file a pass gave up on counts as finished) and nothing is queued or running for it. A target
@@ -51,10 +52,20 @@ from sift.kernel.sizes import size_said
 from sift.kernel.storage_waits import NOT_ANSWERING
 from sift.kernel.vocabulary import MOVE_QUEUE
 from sift.kernel.wiring import Part
-from sift.kernel.workbench import DOER, Named, Piece, Preview, Recorded, Reversal, Worded
-from sift.slices.organize import transfer
+from sift.kernel.workbench import (
+    DOER,
+    Named,
+    Piece,
+    Preview,
+    Recorded,
+    Reversal,
+    Worded,
+    payload_held,
+)
+from sift.slices.organize import emptied, transfer
 from sift.slices.organize.asking import answered, ask
 from sift.slices.organize.batch import moves_of
+from sift.slices.organize.emptied import Emptied, Out
 from sift.slices.organize.flight import Flight, Held, Pace, pace_for
 from sift.slices.organize.rules import Placed, Rule, RuleStore, Timing, nearest
 from sift.slices.organize.service import Organizer, OrganizeRefused
@@ -168,6 +179,7 @@ class Mover:
         self._tree = TreeReads(database)
         self.finished: Finished = finished or NothingOwed()
         self._touched = touched
+        self._emptied = Emptied(database, library, access)
         #: Waits in a row per target library folder, for the Moves people pressed.
         self._waits: dict[str, int] = {}
         #: Folders changing location, run by the same task (`changing`); set by whoever built it.
@@ -381,6 +393,9 @@ class Mover:
             raise
         await self._touched(tally.assets)
         await self._rules.say(rule_id, tally.stayed.words(), now=self._organizer.now())
+        if not tally.stayed.files:
+            ruled = {one.folder_id for one in await self._rules.all()}
+            await self._emptied.remove(placed, ruled, tally.out)
         return tally.ended()
 
     async def _turn_over(self, rule: Rule, started: int) -> bool:
@@ -400,27 +415,29 @@ class Mover:
         """One file of a rule, moved or left with the reason; a target that cannot take it holds
         the rule."""
         try:
-            moved = await self._move_ready(one, placed)
+            moved, move_id = await self._move_ready(one, placed)
         except OrganizeRefused as refused:
             if (why := await self._cannot_take(root, one.to_rel_path, 0)) is not None:
                 raise _Wait(why) from refused
             tally.stayed.add(refused.counted, str(refused))
             return
+        tally.out.append(Out(one.archive or one.location.rel_path, move_id))
         await tally.moved(moved, one.size)
 
-    async def _move_ready(self, one: Ready, placed: Placed) -> list[str]:
+    async def _move_ready(self, one: Ready, placed: Placed) -> tuple[list[str], str | None]:
         """One finished file to its place under the rule's target, its copy checked as the rule
-        says; the pictures that moved."""
+        says; the pictures that moved, and the move its Undo takes back, none for an archive."""
         root_id = placed.target.root_id
         with transfer.checking(whole=placed.rule.checked):
             if one.archive is not None:
-                return await self._organizer.move_archive_to(
+                pictures = await self._organizer.move_archive_to(
                     one.location.root_id, one.archive, root_id=root_id, rel_path=one.to_rel_path
                 )
+                return pictures, None
             moved = await self._organizer.move_to(
                 one.location.id, root_id=root_id, rel_path=one.to_rel_path
             )
-        return [moved.asset_id]
+        return [moved.asset_id], moved.move_id
 
     async def _carry(self, context: JobContext) -> Ended | None:
         """A Move somebody pressed whose files go to another disk, small files several at once."""
@@ -572,6 +589,8 @@ class _Tally:
         self._files = 0
         self.assets: list[str] = []
         self.stayed = transfer.Stayed()
+        #: What a rule's run moved out, for the folders it leaves empty.
+        self.out: list[Out] = []
         #: Another move waited, so the rest goes after it.
         self.gave_way = False
 
@@ -630,7 +649,8 @@ async def _between(context: JobContext) -> None:
 
 
 class MoveReceipts:
-    """One file's move as App History says it and takes it back, as the file's own Undo does."""
+    """One file's move, or the folders a rule's run emptied, as App History says it and takes it
+    back, as each file's own Undo does."""
 
     name = MOVE_QUEUE
     reversible = True
@@ -638,6 +658,10 @@ class MoveReceipts:
     def __init__(self, organizer: Organizer, *, touched: Touched) -> None:
         self._organizer = organizer
         self._touched = touched
+
+    def is_final(self, payload: str) -> bool:
+        """Whether the act was only folders removed: no file left them by a move that can go back."""
+        return emptied.FOLDERS in payload_held(payload) and not moves_of(payload)
 
     async def pictures_of(self, viewer: Viewer, payload: str) -> tuple[Preview, ...]:
         """Nothing: the line names the file."""
@@ -663,7 +687,7 @@ class MoveReceipts:
         """ "You moved beach.mp4 to the folder Trips", or None for a receipt that names no file."""
         file = next((one for one in recorded.subjects if one.kind == "asset"), None)
         if file is None:
-            return None
+            return emptied.worded(recorded)
         said: tuple[Piece, ...] = (
             DOER,
             " moved ",
