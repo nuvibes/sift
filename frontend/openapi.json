@@ -26645,6 +26645,17 @@
       "RootView": {
         "description": "A library root, as a screen is allowed to see it; the path only reaches an admin.",
         "properties": {
+          "cannot_write": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cannot Write"
+          },
           "created_at": {
             "title": "Created At",
             "type": "integer"
@@ -26757,6 +26768,7 @@
           "machine",
           "reachable",
           "presence",
+          "cannot_write",
           "scanning",
           "still_hidden"
         ],

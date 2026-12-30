@@ -24157,6 +24157,8 @@ export interface components {
          * @description A library root, as a screen is allowed to see it; the path only reaches an admin.
          */
         RootView: {
+            /** Cannot Write */
+            cannot_write: string | null;
             /** Created At */
             created_at: number;
             /**
