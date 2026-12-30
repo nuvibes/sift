@@ -386,7 +386,8 @@ export interface paths {
         put?: never;
         /**
          * Assign Tags
-         * @description Attach or detach tags on files, moving none; an unresolved file is skipped and counted.
+         * @description Attach or detach tags on files, moving none; an unresolved file is skipped and counted. A
+         *     whole selection is handed to a task.
          */
         post: operations["assign_tags_api_assets_tags_post"];
         delete?: never;
@@ -13814,6 +13815,33 @@ export interface components {
             vault_locked: boolean;
         };
         /**
+         * BulkWriteStarted
+         * @description The reply of a write that takes a whole selection as well, which a task does.
+         */
+        BulkWriteStarted: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /** Job Id */
+            job_id: string | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
+        };
+        /**
          * Calendar
          * @description Every day of a period so far with its figure, drawn as a heat-map a day to a cell.
          */
@@ -16001,10 +16029,14 @@ export interface components {
          * @description The heart over a whole selection, one target state for all of them.
          */
         FavoriteMany: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
             /** Favorite */
             favorite: boolean;
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * FetchStarted
@@ -16431,6 +16463,34 @@ export interface components {
              * @default 0
              */
             changed: number;
+            only: components["schemas"]["FileNamed"] | null;
+            /** Reason */
+            reason: string | null;
+            /** Reason Many */
+            reason_many: string | null;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /**
+             * Vault Locked
+             * @default false
+             */
+            vault_locked: boolean;
+        };
+        /**
+         * FilesAddedStarted
+         * @description `BulkWriteStarted` for a press that puts files on or in one thing.
+         */
+        FilesAddedStarted: {
+            /**
+             * Changed
+             * @default 0
+             */
+            changed: number;
+            /** Job Id */
+            job_id: string | null;
             only: components["schemas"]["FileNamed"] | null;
             /** Reason */
             reason: string | null;
@@ -21915,10 +21975,14 @@ export interface components {
          * @description The pin over a whole selection, one target state for all of them.
          */
         PinMany: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
             /** Pinned */
             pinned: boolean;
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /** PinSetRequest */
         PinSetRequest: {
@@ -22500,10 +22564,14 @@ export interface components {
          * @description One rating across a selection, or null to clear it across all of them.
          */
         RatingMany: {
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
             /** Rating */
             rating?: number | null;
+            selection?: components["schemas"]["SelectionAsked"] | null;
         };
         /**
          * ReadStash
@@ -24616,6 +24684,19 @@ export interface components {
             from_ms: number;
             /** To Ms */
             to_ms: number;
+        };
+        /**
+         * SelectionAsked
+         * @description A selection Sift keeps, less the files unticked since it was made.
+         */
+        SelectionAsked: {
+            /**
+             * Except Ids
+             * @default []
+             */
+            except_ids: string[];
+            /** Id */
+            id: string;
         };
         /**
          * SelectionGrantWrite
@@ -27025,8 +27106,12 @@ export interface components {
              * @default true
              */
             add: boolean;
-            /** Asset Ids */
+            /**
+             * Asset Ids
+             * @default []
+             */
             asset_ids: string[];
+            selection?: components["schemas"]["SelectionAsked"] | null;
             /** Tag Ids */
             tag_ids: string[];
         };
@@ -28937,7 +29022,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["BulkWriteStarted"];
                 };
             };
             /** @description Validation Error */
@@ -29069,7 +29154,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["BulkWriteStarted"];
                 };
             };
             /** @description Validation Error */
@@ -29134,7 +29219,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BulkWriteDone"];
+                    "application/json": components["schemas"]["BulkWriteStarted"];
                 };
             };
             /** @description Validation Error */
@@ -29266,7 +29351,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilesAdded"];
+                    "application/json": components["schemas"]["FilesAddedStarted"];
                 };
             };
             /** @description Validation Error */
