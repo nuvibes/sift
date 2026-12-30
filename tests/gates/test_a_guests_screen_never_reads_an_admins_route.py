@@ -32,6 +32,9 @@ pytestmark = [pytest.mark.gate]
 #: A read whose own function does not ask, and what does.
 ASKED_ELSEWHERE: dict[tuple[str, str], str] = {
     ("lib/desktop/server-shell.ts", "/api/desktop/log"): "the Logs tab, an admin's, reads it",
+    ("lib/library/ModelsOffer.svelte", "/api/performance/models"): (
+        "it asks again about an offer that was read for an admin alone"
+    ),
     ("lib/player/snapshot.ts", "/api/jobs/*/steps"): "follows a save only an admin's press makes",
     ("lib/player/snapshot.ts", "/api/jobs"): "follows a save only an admin's press makes",
     ("lib/settings-ui/Recorder.svelte", "/api/diagnosis/*/export"): (
