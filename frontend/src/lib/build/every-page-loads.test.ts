@@ -81,7 +81,6 @@ const NEEDS_NONE: Record<string, string> = {
 
 /** Drawn the older way so far; a file leaves this list with the change that gives it its own. */
 const NOT_YET: readonly string[] = [
-	WALL,
 	CARDS,
 	...DRAWN_BY.downloads,
 	DETAIL,

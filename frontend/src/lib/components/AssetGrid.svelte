@@ -59,6 +59,7 @@
 	import { dragOut } from '$lib/capture/copy-out';
 	import ImportingLine from '$lib/components/ImportingLine.svelte';
 	import ImportSkeleton from '$lib/components/ImportSkeleton.svelte';
+	import { Loading, TileSkeleton } from '$lib/components/common';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import {
 		ASSET_SOURCE,
@@ -688,7 +689,12 @@
 				<Problem message={unreadSays(problem)} />
 			{/each}
 
-			{#if grid.failed && nothing}
+			{#if grid.loading && grid.loaded === 0 && handedOver.length === 0}
+				<!-- The rows the files will stand in, at this wall's own height. -->
+				<Loading>
+					<TileSkeleton rowHeight={grid.rowHeight} gutter={grid.gutter} caption={grid.caption} />
+				</Loading>
+			{:else if grid.failed && nothing}
 				{@render nothing(grid.failure)}
 			{:else if grid.failed}
 				<p class="note">{grid.failed}</p>
