@@ -62,6 +62,31 @@ def _seen_by(client: TestClient, username: str) -> list[str]:
     return seen
 
 
+def test_a_sheet_open_on_many_things_reads_them_in_one_request(
+    client: TestClient, library: Library
+) -> None:
+    """Each thing's guests and groups, in the order asked; a guest is refused."""
+    guest = sign_in(client, "guest", username="inside")
+    sign_in(client, "admin")
+    group = client.post(GROUPS, json={"name": "Crew"}).json()["id"]
+    tag = {"object_type": "tag", "object_id": library.tag}
+    person = {"object_type": "person", "object_id": library.person}
+    assert client.put("/api/sharing", json={**tag, "subject_user_id": guest, "effect": "share"})
+    assert client.put(f"{GROUPS}/grants", json={**person, "group_id": group, "effect": "restrict"})
+
+    found = client.post("/api/sharing/on", json={"things": [person, tag]})
+    assert found.status_code == 200, found.text
+    of_person, of_tag = found.json()
+    assert of_person == client.get(f"{GROUPS}/on", params=person).json()
+    assert of_tag == client.get(f"{GROUPS}/on", params=tag).json()
+    assert [one["effect"] for one in of_person["groups"]] == ["restrict"]
+    assert [one["subject_user_id"] for one in of_tag["grants"]] == [guest]
+
+    assert client.post("/api/sharing/on", json={"things": []}).status_code == 422
+    sign_in(client, "guest", username="inside")
+    assert client.post("/api/sharing/on", json={"things": [tag]}).status_code == 403
+
+
 def test_a_group_given_a_tag_reaches_its_guests_and_a_guest_taken_out_loses_it_at_once(
     client: TestClient, library: Library
 ) -> None:

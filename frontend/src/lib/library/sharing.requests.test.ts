@@ -17,6 +17,7 @@ import {
 	putAll,
 	revoke,
 	sourceHref,
+	panelOf,
 	sourceLabel,
 	subjectOf,
 	unhide,
@@ -139,14 +140,43 @@ describe('what the panel asks', () => {
 		await fetchUsers();
 		await fetchSources(target('tag', 'beach'));
 		await fetchVaultSources(target('tag', 'beach'));
-		await fetchGrants(target('global', 'everything', null));
-
 		expect(vi.mocked(api.get).mock.calls).toEqual([
 			['/sharing/users'],
 			['/sharing/sources', { query: { object_type: 'tag', object_id: 'x1' } }],
-			['/sharing/hidden-by', { query: { object_type: 'tag', object_id: 'x1' } }],
-			['/sharing', { query: { object_type: 'global', object_id: undefined } }]
+			['/sharing/hidden-by', { query: { object_type: 'tag', object_id: 'x1' } }]
 		]);
+	});
+
+	it('reads every thing asked about in one turn in one request, each thing once', async () => {
+		const beach = { grants: [{ id: 'g1' }], groups: [] };
+		const all = { grants: [], groups: [{ group_id: 'c1' }] };
+		vi.mocked(api.post).mockResolvedValue([beach, all] as never);
+
+		const read = await Promise.all([
+			fetchGrants(target('tag', 'beach')),
+			fetchGrants(target('global', 'everything', null)),
+			panelOf(target('tag', 'beach'))
+		]);
+
+		expect(read).toEqual([beach.grants, all.grants, beach]);
+		expect(vi.mocked(api.post).mock.calls).toEqual([
+			[
+				'/sharing/on',
+				{
+					body: {
+						things: [
+							{ object_type: 'tag', object_id: 'x1' },
+							{ object_type: 'global', object_id: null }
+						]
+					}
+				}
+			]
+		]);
+	});
+
+	it('fails every read of a request that failed', async () => {
+		vi.mocked(api.post).mockRejectedValue(new Error('refused'));
+		await expect(fetchGrants(target('tag', 'beach'))).rejects.toThrow('refused');
 	});
 
 	it('takes one grant back from one user', async () => {

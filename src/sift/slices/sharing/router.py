@@ -52,6 +52,7 @@ from sift.slices.sharing.models import (
     ShareableUserResponse,
     SharePanel,
     SharePanelNow,
+    ThingsAsked,
     VaultSourceResponse,
 )
 from sift.slices.sharing.service import (
@@ -494,6 +495,21 @@ async def groups_on_object(
     del admin
     try:
         return await _panel(service, object_type, object_id)
+    except InertGrant as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+
+
+@router.post("/sharing/on", dependencies=[Depends(csrf_protect)])
+async def panels_of_things(
+    body: ThingsAsked,
+    admin: Annotated[Viewer, Depends(require_admin)],
+    service: Annotated[SharingService, Depends(_service)],
+) -> list[SharePanel]:
+    """Who each of these things is shared with or kept from, in the order asked: one request for
+    a sheet open on many."""
+    del admin
+    try:
+        return [await _panel(service, one.object_type, one.object_id) for one in body.things]
     except InertGrant as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
 

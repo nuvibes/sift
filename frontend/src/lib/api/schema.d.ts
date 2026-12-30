@@ -8808,6 +8808,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sharing/on": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Panels Of Things
+         * @description Who each of these things is shared with or kept from, in the order asked: one request for
+         *     a sheet open on many.
+         */
+        post: operations["panels_of_things_api_sharing_on_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sharing/revoke": {
         parameters: {
             query?: never;
@@ -28065,6 +28086,14 @@ export interface components {
             tasks: components["schemas"]["TaskView"][];
         };
         /**
+         * ThingsAsked
+         * @description The things a Share sheet is open on.
+         */
+        ThingsAsked: {
+            /** Things */
+            things: components["schemas"]["SharedThing"][];
+        };
+        /**
          * TidyResult
          * @description What one run removed, and where everything stands afterwards.
          *
@@ -43459,6 +43488,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VaultSourceResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    panels_of_things_api_sharing_on_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThingsAsked"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharePanel"][];
                 };
             };
             /** @description Validation Error */

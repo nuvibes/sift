@@ -98,6 +98,8 @@ beforeEach(() => {
 			if (path === '/library/folders') return json({ folders });
 			if (path === '/library/roots') return json({ roots });
 			if (path === '/sharing/groups/on') return json({ groups: [] });
+			if (path === '/sharing/on')
+				return json(one.body.things.map(() => ({ grants: [], groups: [] })));
 			if (path.startsWith('/sharing')) return json([]);
 			return json(path in EMPTY ? EMPTY[path] : {});
 		})
@@ -123,8 +125,11 @@ const words = (at: Element | null | undefined) =>
 const said = () => vi.mocked(toasts.show).mock.calls.map(([one]) => wordsOf(one));
 const asked = (method: string, path: string) =>
 	sent.filter((one) => one.method === method && one.path === path);
+/* The things the sheet last asked about. */
 const sharedAbout = () =>
-	asked('GET', '/sharing').map((one) => new URLSearchParams(one.query).get('object_id'));
+	(asked('POST', '/sharing/on').at(-1)?.body.things ?? []).map(
+		(one: { object_id: string }) => one.object_id
+	);
 const subject = (id: string) => host.querySelector<HTMLElement>(`[data-tile-id="${id}"]`)!;
 const buttonReading = (label: string, within: ParentNode = document) =>
 	[...within.querySelectorAll<HTMLButtonElement>('button')].find(

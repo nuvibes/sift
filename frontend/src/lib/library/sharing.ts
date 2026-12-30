@@ -288,10 +288,49 @@ export async function fetchSources(target: ShareTarget): Promise<GrantSource[]> 
 	});
 }
 
-export async function fetchGrants(target: ShareTarget): Promise<Grant[]> {
-	return api.get<Grant[]>('/sharing', {
-		query: { object_type: target.type, object_id: target.id ?? undefined }
+/** The most things one request may name, as the server holds it. */
+const MOST_AT_ONCE = 500;
+
+type SharePanel = components['schemas']['SharePanel'];
+interface Asked {
+	target: ShareTarget;
+	done: (panel: SharePanel) => void;
+	failed: (error: unknown) => void;
+}
+let asked: Asked[] = [];
+
+/** Who one thing is shared with or kept from, guests and groups. Every thing asked for in one turn
+ * goes in one request: a sheet open on many things asks once, not twice a thing. */
+export function panelOf(target: ShareTarget): Promise<SharePanel> {
+	return new Promise((done, failed) => {
+		if (asked.length === 0) queueMicrotask(() => void readAsked());
+		asked.push({ target, done, failed });
 	});
+}
+
+async function readAsked(): Promise<void> {
+	// A thing asked about twice in the turn (its guests, its groups) is read once.
+	const by = new Map<string, Asked[]>();
+	for (const one of asked) {
+		const key = `${one.target.type}:${one.target.id ?? ''}`;
+		by.set(key, [...(by.get(key) ?? []), one]);
+	}
+	asked = [];
+	const all = [...by.values()];
+	for (let at = 0; at < all.length; at += MOST_AT_ONCE) {
+		const part = all.slice(at, at + MOST_AT_ONCE);
+		const things = part.map(([{ target }]) => ({ object_type: target.type, object_id: target.id }));
+		try {
+			const found = await api.post<SharePanel[]>('/sharing/on', { body: { things } });
+			part.forEach((same, nth) => same.forEach((one) => one.done(found[nth])));
+		} catch (error) {
+			part.forEach((same) => same.forEach((one) => one.failed(error)));
+		}
+	}
+}
+
+export async function fetchGrants(target: ShareTarget): Promise<Grant[]> {
+	return (await panelOf(target)).grants;
 }
 
 /** Make a grant. Answers the whole panel afterwards, not the row just written. */
@@ -364,9 +403,6 @@ export async function put(
 	}
 	return task;
 }
-
-/** The most things one request may name, as the server holds it. */
-const MOST_AT_ONCE = 500;
 
 type SelectionAnswer = components['schemas']['SelectionGrantStarted'];
 

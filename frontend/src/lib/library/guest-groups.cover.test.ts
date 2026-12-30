@@ -82,14 +82,14 @@ describe('reading a group', () => {
 	});
 
 	it('answers the groups that hold one thing, and names no id for everything', async () => {
-		mocks.get.mockResolvedValue({ groups: [held('g1', 'share')] });
+		mocks.post.mockResolvedValue([{ grants: [], groups: [held('g1', 'share')] }]);
 
 		expect(await fetchGroupGrants(TAG)).toEqual([held('g1', 'share')]);
 		await fetchGroupGrants({ type: 'global', id: null, label: 'everything' });
 
-		expect(mocks.get.mock.calls).toEqual([
-			['/sharing/groups/on', { query: { object_type: 'tag', object_id: 't1' } }],
-			['/sharing/groups/on', { query: { object_type: 'global', object_id: undefined } }]
+		expect(mocks.post.mock.calls).toEqual([
+			['/sharing/on', { body: { things: [{ object_type: 'tag', object_id: 't1' }] } }],
+			['/sharing/on', { body: { things: [{ object_type: 'global', object_id: null }] } }]
 		]);
 	});
 

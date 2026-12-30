@@ -35884,6 +35884,25 @@
         "title": "Tasks",
         "type": "object"
       },
+      "ThingsAsked": {
+        "description": "The things a Share sheet is open on.",
+        "properties": {
+          "things": {
+            "items": {
+              "$ref": "#/components/schemas/SharedThing"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Things",
+            "type": "array"
+          }
+        },
+        "required": [
+          "things"
+        ],
+        "title": "ThingsAsked",
+        "type": "object"
+      },
       "TidyResult": {
         "description": "What one run removed, and where everything stands afterwards.\n\nThe fresh survey comes back with the result rather than being asked for separately: removing\nrows strands the files they named, so the counts genuinely do move in ways a client could not\npredict, and a screen that showed its old numbers after a run would be wrong every time.",
         "properties": {
@@ -62150,6 +62169,52 @@
           }
         },
         "summary": "Vault Sources",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sharing/on": {
+      "post": {
+        "description": "Who each of these things is shared with or kept from, in the order asked: one request for\na sheet open on many.",
+        "operationId": "panels_of_things_api_sharing_on_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThingsAsked"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SharePanel"
+                  },
+                  "title": "Response Panels Of Things Api Sharing On Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Panels Of Things",
         "tags": [
           "sharing"
         ]

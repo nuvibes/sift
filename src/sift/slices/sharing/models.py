@@ -36,6 +36,12 @@ class SharedThing(Wire):
     object_id: str | None = _ObjectId
 
 
+class ThingsAsked(Wire):
+    """The things a Share sheet is open on."""
+
+    things: list[SharedThing] = Field(min_length=1, max_length=MAX_SHARED_AT_ONCE)
+
+
 class SelectionGrantWrite(Wire):
     """One share or restrict of many things, made or taken back: a list of them, or every file of
     a selection Sift keeps."""

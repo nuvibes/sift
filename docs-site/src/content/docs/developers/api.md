@@ -613,6 +613,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `DELETE /api/sharing/groups/{group_id}/members/{user_id}`: Take Out Of Group
 - `GET /api/sharing/groups/{group_id}/things`: Things Of A Group
 - `GET /api/sharing/hidden-by`: Vault Sources
+- `POST /api/sharing/on`: Panels Of Things
 - `POST /api/sharing/revoke`: Revoke
 - `PUT /api/sharing/selection`: Share Selection
 - `POST /api/sharing/selection/revoke`: Revoke Selection

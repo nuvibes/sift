@@ -70,6 +70,8 @@ beforeEach(() => {
 			const answer = answers[`${one.method} ${one.path}`]?.();
 			if (answer) return answer;
 			if (one.path === '/sharing/groups/on') return json({ groups: [] });
+			if (one.path === '/sharing/on')
+				return json(one.body.things.map(() => ({ grants: [], groups: [] })));
 			return json(one.path.startsWith('/sharing') ? [] : {});
 		})
 	);
@@ -119,7 +121,11 @@ const row = (label: string) =>
 			?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
 	].find((one) => words(one) === label);
 
-const sharedAbout = () => asked('GET', '/sharing').map((one) => one.query.get('object_id'));
+/* The things the sheet last asked about. */
+const sharedAbout = () =>
+	(asked('POST', '/sharing/on').at(-1)?.body.things ?? []).map(
+		(one: { object_id: string }) => one.object_id
+	);
 
 async function openMenuOn(id: string, holding: string) {
 	tile(id).dispatchEvent(
@@ -226,7 +232,7 @@ describe("a folder's menu", () => {
 		pick('inner-1', 'inner-2');
 		await choose('inner-1', 'Share');
 		await dialog('2 folders');
-		await eventually(() => expect(sharedAbout()).toEqual(['inner-1', 'inner-1', 'inner-2']));
+		await eventually(() => expect(sharedAbout()).toEqual(['inner-1', 'inner-2']));
 	});
 
 	it("aims Add to at the folder's own files, and says when it holds none", async () => {

@@ -10,6 +10,7 @@ import { place, thing, type ToastPiece } from '$lib/components/common/toast-piec
 import { counted } from '$lib/entity/entity-counts';
 import {
 	hasTask,
+	panelOf,
 	type Effect,
 	type Grant,
 	type Reading,
@@ -100,10 +101,7 @@ export function takeOutOfGroup(id: string, userId: string): Promise<GroupMembers
 
 /** The groups one thing is shared with or kept from. */
 export async function fetchGroupGrants(target: ShareTarget): Promise<GroupGrant[]> {
-	const panel = await api.get<SharePanel>('/sharing/groups/on', {
-		query: { object_type: target.type, object_id: target.id ?? undefined }
-	});
-	return panel.groups;
+	return (await panelOf(target)).groups;
 }
 
 function write(path: '/sharing/groups/grants' | '/sharing/groups/grants/revoke') {
