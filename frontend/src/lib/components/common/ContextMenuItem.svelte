@@ -23,6 +23,7 @@
 	import Hint from './Hint.svelte';
 	import Scroller from './Scroller.svelte';
 	import { theMenu } from './menu-portal';
+	import { opensOnAPress } from './menu-touch';
 	import { givesWayToARestingPointer } from './menu-resting.svelte';
 	import { phoneWidth } from './phone-width.svelte';
 	import SheetHead from './SheetHead.svelte';
@@ -115,7 +116,12 @@
 {#snippet row()}
 	{#if children}
 		<ContextMenu.Sub bind:open={subOpen}>
-			<ContextMenu.SubTrigger class="item" {disabled} bind:ref={subTrigger}>
+			<ContextMenu.SubTrigger
+				class="item"
+				{disabled}
+				bind:ref={subTrigger}
+				onpointermove={phoneWidth.yes ? opensOnAPress : undefined}
+			>
 				{#if icon}<Icon name={icon} {filled} />{/if}
 				<span class="said">
 					<span>{label}</span>

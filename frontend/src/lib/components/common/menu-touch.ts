@@ -59,6 +59,17 @@ export function refusesTheHold(event: MouseEvent, pressKind: string | null): boo
 	return hold;
 }
 
+/** On a sheet, a row's own rows take the sheet's place, so a mouse passing over the row opens
+ * nothing: they would come up under a press already on its way. Runs before the library's own
+ * handler, which opens them, and keeps the light it puts on the row. */
+export function opensOnAPress(event: PointerEvent): void {
+	if (event.pointerType !== 'mouse') return;
+	event.preventDefault();
+	const row = event.currentTarget;
+	if (row instanceof HTMLElement && !row.hasAttribute('data-disabled'))
+		row.focus({ preventScroll: true });
+}
+
 /** What the browser's own menu offers to download, share or copy. */
 const PICTURES = 'img, video, canvas';
 

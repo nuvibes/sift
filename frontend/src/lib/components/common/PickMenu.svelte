@@ -42,6 +42,7 @@
 	import Checkbox from './Checkbox.svelte';
 	import Tooltip from './Tooltip.svelte';
 	import { theMenu } from './menu-portal';
+	import { opensOnAPress } from './menu-touch';
 	import { givesWayToARestingPointer } from './menu-resting.svelte';
 	import { phoneWidth } from './phone-width.svelte';
 	import SheetHead from './SheetHead.svelte';
@@ -561,7 +562,11 @@
 	{@render list()}
 {:else}
 	<ContextMenu.Sub bind:open={flyoutOpen} onOpenChange={opened}>
-		<ContextMenu.SubTrigger class="item" bind:ref={flyoutTrigger}>
+		<ContextMenu.SubTrigger
+			class="item"
+			bind:ref={flyoutTrigger}
+			onpointermove={phoneWidth.yes ? opensOnAPress : undefined}
+		>
 			<!-- The glyph only when there is one. -->
 			{#if icon}<Icon name={icon} {filled} />{/if}
 			<span>{label}</span>

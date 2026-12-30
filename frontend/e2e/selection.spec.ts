@@ -748,6 +748,39 @@ test('Recently viewed offers the same verbs as the grid', async ({ page }) => {
 	expect(fromWatched.length).toBeGreaterThan(3);
 });
 
+test('on a narrow window a mouse opens the stars with a press, and the press picks none', async ({
+	page
+}) => {
+	/* The stars take the sheet's place, so opened by a pointer passing over Rating they were under
+	 * the press on its way, which then picked one. */
+	await openGrid(page);
+	let rated = 0;
+	await page.route('**/api/assets/rating', (route) => {
+		rated += 1;
+		return route.fulfill({ status: 200, contentType: 'application/json', body: '{"changed":2}' });
+	});
+	await pickFirst(page, 2);
+	await page.setViewportSize({ width: 420, height: 900 });
+	await bar(page).getByRole('button', { name: 'More for 2 files' }).click();
+	const row = page.getByRole('menuitem', { name: 'Rating' });
+	await expect(row).toBeVisible();
+	const stars = page.getByRole('menuitemradio', { name: '3 stars' });
+
+	await row.hover();
+	await page.waitForTimeout(400);
+	await expect(stars).toBeHidden();
+	await expect(row).toBeFocused();
+
+	await page.mouse.down();
+	await page.waitForTimeout(160);
+	await page.mouse.up();
+	await expect(stars).toBeVisible();
+	await page.waitForTimeout(300);
+	expect(rated).toBe(0);
+	await stars.click();
+	await expect.poll(() => rated).toBe(1);
+});
+
 /* Everything the question matches, kept by the server: the offer, the bar with it, and every tile. */
 for (const width of [2286, 420]) {
 	test(`every file that matches is picked by one press, at ${width}`, async ({ page }, info) => {

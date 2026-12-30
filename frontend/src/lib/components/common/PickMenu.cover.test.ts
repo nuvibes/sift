@@ -325,6 +325,17 @@ describe('on a phone', () => {
 		await aMoment();
 		expect(list()).toBeNull();
 		expect(document.querySelector('.menu-sheet'), 'the whole menu went').not.toBeNull();
+		[...document.querySelectorAll('[role="menuitem"]')]
+			.find((one) => words(one) === 'Tag')!
+			.dispatchEvent(
+				new PointerEvent('pointermove', {
+					bubbles: true,
+					cancelable: true,
+					pointerType: 'mouse'
+				})
+			);
+		await aMoment();
+		expect(list(), 'a mouse passing over opened it again').toBeNull();
 		expect(pressBack()).toBe(true);
 		await vi.waitFor(() => {
 			flushSync();

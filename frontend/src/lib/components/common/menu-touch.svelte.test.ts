@@ -315,6 +315,29 @@ describe('at a phone width every menu is a sheet', () => {
 		await vi.waitFor(() => expect(row().getAttribute('aria-checked')).toBe('true'));
 	});
 
+	it('opens a row\u2019s own rows on a press, never on a mouse passing over', async () => {
+		/* They take the sheet's place, so opened in passing they were under the press on its way. */
+		phoneWidth.yes = true;
+		const host = document.createElement('div');
+		document.body.append(host);
+		instance = mount(ItemProbe, { target: host, props: {} });
+		flushSync();
+		host.querySelector('button')?.click();
+		const row = (name: string) =>
+			[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+				(one) => words(one) === name
+			);
+		await vi.waitFor(() => expect(row('Add to')).toBeTruthy());
+
+		row('Add to')!.dispatchEvent(pointer('pointermove', 'mouse'));
+		flushSync();
+		expect(row('Collection')).toBeUndefined();
+		expect(document.activeElement).toBe(row('Add to'));
+
+		row('Add to')!.click();
+		await vi.waitFor(() => expect(row('Collection')).toBeTruthy());
+	});
+
 	it('does not let a mouse or pen press that opened the sheet choose a row by letting go on it', async () => {
 		/* A mouse or a pen opens the door on the way DOWN, so the sheet is under the pointer before
 		   it comes up, and the library's row answers a `pointerup` it saw no press for by clicking
