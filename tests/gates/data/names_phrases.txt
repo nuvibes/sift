@@ -665,3 +665,6 @@ Save Title
 Unpin Tags
 Pin Media
 With Hidden
+Add Ada Lovelace
+Added Ada Lovelace
+Removed Ada Lovelace
