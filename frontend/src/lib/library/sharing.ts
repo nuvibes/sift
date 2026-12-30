@@ -213,7 +213,7 @@ export async function unhide(source: VaultSource): Promise<StillHidden | void> {
 		case 'folder':
 			return setFolderVault(id, false);
 		case 'root':
-			return api.patch<void>(`/library/roots/${id}`, { body });
+			return api.patch<StillHidden>(`/library/roots/${id}`, { body });
 		case 'collection':
 			return api.put<void>(`/collections/${id}/vault`, { body });
 		case 'tag':

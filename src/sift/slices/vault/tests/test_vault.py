@@ -279,6 +279,21 @@ def test_what_another_user_still_has_hidden_is_not_counted(
     assert set_folder_vault(client, library.clips, False).json() == {"still_hidden": 0}
 
 
+def test_a_library_folder_brought_back_says_how_many_files_that_left_it_stay_hidden(
+    client: TestClient, library: Library
+) -> None:
+    """A folder removed from a hidden library folder leaves its files a hide of their own."""
+    sign_in_with_pin(client)
+    change = f"/api/library/roots/{library.root}"
+    assert client.patch(change, json={"vault": True}).json()["still_hidden"] == 0
+    write(db_path(client), [("DELETE FROM folders WHERE id = ?", (library.clips,))])
+    assert unlock(client) == 200
+
+    assert client.patch(change, json={"vault": False}).json()["still_hidden"] == 2
+    assert set_asset_vault(client, library.first, False).status_code == 204
+    assert client.patch(change, json={"vault": False}).json()["still_hidden"] == 1
+
+
 # --- locked placeholders ----------------------------------------------------------------------
 
 

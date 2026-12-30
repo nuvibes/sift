@@ -26524,6 +26524,11 @@
             "title": "Shared Here",
             "type": "boolean"
           },
+          "still_hidden": {
+            "default": 0,
+            "title": "Still Hidden",
+            "type": "integer"
+          },
           "vault": {
             "title": "Vault",
             "type": "boolean"
@@ -26544,7 +26549,8 @@
           "machine",
           "reachable",
           "presence",
-          "scanning"
+          "scanning",
+          "still_hidden"
         ],
         "title": "RootView",
         "type": "object"
@@ -52587,7 +52593,7 @@
         ]
       },
       "patch": {
-        "description": "Change whether this user keeps a root in the vault: hiding needs a PIN, showing needs Hidden\nopen.",
+        "description": "Change whether this user keeps a root in the vault: hiding needs a PIN, showing needs Hidden\nopen. Shown again, it answers how many files that left it are still hidden by themselves.",
         "operationId": "change_root_api_library_roots__root_id__patch",
         "parameters": [
           {

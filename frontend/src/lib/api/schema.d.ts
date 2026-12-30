@@ -6063,7 +6063,7 @@ export interface paths {
         /**
          * Change Root
          * @description Change whether this user keeps a root in the vault: hiding needs a PIN, showing needs Hidden
-         *     open.
+         *     open. Shown again, it answers how many files that left it are still hidden by themselves.
          */
         patch: operations["change_root_api_library_roots__root_id__patch"];
         trace?: never;
@@ -24101,6 +24101,11 @@ export interface components {
              * @default false
              */
             shared_here: boolean;
+            /**
+             * Still Hidden
+             * @default 0
+             */
+            still_hidden: number;
             /** Vault */
             vault: boolean;
         };

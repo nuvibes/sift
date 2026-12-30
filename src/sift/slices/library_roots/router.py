@@ -21,6 +21,7 @@ from sift.kernel.access import (
     Viewer,
 )
 from sift.kernel.access.catalog import marked_folders
+from sift.kernel.access.held_follows import still_hidden_through
 from sift.kernel.access.history_sources import folder_ids
 from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
@@ -365,9 +366,10 @@ async def change_root(
     request: Request,
     library: Annotated[LibraryStore, Depends(wiring.library)],
     viewer: Annotated[Viewer, Depends(require_admin)],
+    database: Annotated[Database, Depends(wiring.database)],
 ) -> RootView:
     """Change whether this user keeps a root in the vault: hiding needs a PIN, showing needs Hidden
-    open."""
+    open. Shown again, it answers how many files that left it are still hidden by themselves."""
     if body.vault:
         await require_vault_pin(request, viewer)
     if body.vault is False and not viewer.show_hidden:
@@ -382,7 +384,10 @@ async def change_root(
         )
     if body.vault is not None:
         await library.set_root_hidden(viewer.id, root_id, hidden=body.vault)
-    return _root_view(root, hidden=root_id in await library.hidden_roots(viewer.id))
+    view = _root_view(root, hidden=root_id in await library.hidden_roots(viewer.id))
+    if body.vault is False:
+        view.still_hidden = await still_hidden_through(database, viewer, root_id)
+    return view
 
 
 @router.delete(

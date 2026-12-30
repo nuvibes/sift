@@ -267,6 +267,19 @@ describe('taking one back out', () => {
 		);
 	});
 
+	it('says the same of a library folder, named in words', async () => {
+		mocks.unhide.mockResolvedValue({ still_hidden: 1 });
+		await open([source({ source_type: 'root', source_id: 'r1', source_name: 'Films' })]);
+
+		button('Unhide')?.click();
+		await tick();
+		await tick();
+
+		const said = mocks.show.mock.calls[0][0];
+		expect(wordsOf(said)).toBe('Unhid Films. 1 file that left Films is still in Hidden.');
+		expect(said[1]).toBe('Films');
+	});
+
 	it('tells the rest of the app the library moved', async () => {
 		// Whatever came back out is on a screen again, and so is the thing this panel is about if
 		// that was the last thing hiding it.

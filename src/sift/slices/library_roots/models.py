@@ -35,6 +35,8 @@ class RootView(Wire):
     presence: Literal["here", "silent", "missing"] | None = None
     #: A scan of it is waiting or under way, so folders inside it may still arrive.
     scanning: bool = False
+    #: Answered when it is shown again: the files that left it and stay hidden by themselves.
+    still_hidden: int = 0
 
 
 class RootsView(Wire):

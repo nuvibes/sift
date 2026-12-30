@@ -118,14 +118,15 @@ async function inOneRequest(
 	return none;
 }
 
-/** Said where a folder is unhidden from a panel naming it, which tells nothing else. */
+/** Said where a folder is unhidden from a panel naming it, which tells nothing else. A library
+ * folder is named in words: it has no page of its own to open. */
 export function sayStillHidden(
-	folder: Pick<VaultSource, 'source_id' | 'source_name'>,
-	answer: StillHidden | void
+	folder: Pick<VaultSource, 'source_id' | 'source_name' | 'source_type'>,
+	answer: Pick<StillHidden, 'still_hidden'> | void
 ): void {
 	if (!answer?.still_hidden || folder.source_id == null) return;
 	const name = folder.source_name ?? 'the folder';
-	const said = thing('folder', folder.source_id, name);
+	const said = folder.source_type === 'root' ? name : thing('folder', folder.source_id, name);
 	toasts.show(['Unhid ', said, ...stillInHidden(answer.still_hidden, name)], { tone: 'success' });
 }
 
