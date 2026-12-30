@@ -169,6 +169,25 @@
 		onhover?.(item.id, hovering);
 	}
 
+	/* Which file the focus was on: plain, so the focus leaving reads nothing of the row. A list that
+	 * moves this tile takes the focus off it in the middle of its own update, where a row worked out
+	 * leaves the list following nothing; so it is told once the update is over. */
+	let focusedOn: string | null = null;
+
+	function focused() {
+		focusedOn = item.id;
+		onhover?.(focusedOn, true);
+	}
+
+	function left() {
+		const was = focusedOn;
+		focusedOn = null;
+		if (was === null) return;
+		queueMicrotask(() => {
+			if (focusedOn !== was) onhover?.(was, false);
+		});
+	}
+
 	function onKeydown(event: KeyboardEvent) {
 		if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
@@ -208,8 +227,8 @@
 			onkeydown={onKeydown}
 			onpointerenter={(event) => pointed(event, true)}
 			onpointerleave={(event) => pointed(event, false)}
-			onfocus={() => onhover?.(item.id, true)}
-			onblur={() => onhover?.(item.id, false)}
+			onfocus={focused}
+			onblur={left}
 		>
 			{#if broken}
 				<span class="flat missing">

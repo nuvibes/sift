@@ -49,16 +49,50 @@ async function hint(on: Element): Promise<string> {
 	});
 }
 
-it('plays for the keyboard as it does for the pointer: on focus, until focus leaves', () => {
+it('plays for the keyboard as it does for the pointer: on focus, until focus leaves', async () => {
 	const onhover = vi.fn();
 	draw({}, { onhover });
 	tile().dispatchEvent(new FocusEvent('focus'));
 	expect(onhover.mock.calls).toEqual([['a1', true]]);
 	tile().dispatchEvent(new FocusEvent('blur'));
+	await Promise.resolve();
 	expect(onhover.mock.calls).toEqual([
 		['a1', true],
 		['a1', false]
 	]);
+
+	// Left and come back to in one go, it has not been left.
+	for (const type of ['focus', 'blur', 'focus']) tile().dispatchEvent(new FocusEvent(type));
+	await Promise.resolve();
+	expect(onhover).toHaveBeenLastCalledWith('a1', true);
+});
+
+/* A browser takes the focus off a tile as its list moves it, in the middle of the list's update: a
+   row worked out there leaves the list following nothing. */
+it('reads nothing of its row as the focus leaves it, and tells once that is over', async () => {
+	const onhover = vi.fn();
+	let read = 0;
+	drawn = mount(Tile, {
+		target: host,
+		props: {
+			get item() {
+				read += 1;
+				return { id: 'a1', media_type: 'image' };
+			},
+			width: 200,
+			height: 200,
+			onhover
+		}
+	});
+	flushSync();
+	tile().dispatchEvent(new FocusEvent('focus'));
+
+	read = 0;
+	tile().dispatchEvent(new FocusEvent('blur'));
+	expect(read, 'how often the row was read').toBe(0);
+	expect(onhover).toHaveBeenCalledTimes(1);
+	await Promise.resolve();
+	expect(onhover).toHaveBeenLastCalledWith('a1', false);
 });
 
 it('says why a still is not there, on hover, where there is a reason', async () => {
