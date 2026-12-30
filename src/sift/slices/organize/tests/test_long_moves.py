@@ -16,11 +16,13 @@ import pytest
 
 from sift.kernel.access import Viewer
 from sift.kernel.content import LibraryStore
+from sift.kernel.content.transfers import Step, Transfer, TransferStore
+from sift.kernel.db import Database
 from sift.kernel.long_paths import plain_path, system_path, system_tree
 from sift.slices.organize import service as organize_service
 from sift.slices.organize import transfer
-from sift.slices.organize.service import Organizer
-from sift.testing.short_paths import turn_long_paths_off
+from sift.slices.organize.service import Organizer, OrganizeRefused
+from sift.testing.short_paths import FILE, turn_long_paths_off
 
 from .conftest import CORPUS, Library
 
@@ -85,3 +87,126 @@ async def test_what_a_folder_holds_past_the_limit_goes_with_it(
     assert files_under(target) == [f"{DEEP}/{DEEP}/notes.txt"]
     assert transfer.prune_empty(source)
     assert not os.path.lexists(system_path(source))
+
+
+# --- the scratch name -------------------------------------------------------------------------
+
+
+def test_a_scratch_name_is_fourteen_characters_whatever_the_file_is_called() -> None:
+    assert transfer.working_name("01HX0000000000000000000101") == ".00000101.sift"
+
+
+@pytest.mark.parametrize(
+    ("name", "ours"),
+    [
+        (".00000101.sift", True),
+        (".beach.mp4.01HX0000000000000000000101.sift-part", True),
+        ("beach.sift", False),
+        (".settings.sift", False),
+        ("beach.sift-part", False),
+    ],
+)
+def test_a_scratch_file_of_this_version_or_an_earlier_one_is_known(name: str, ours: bool) -> None:
+    assert transfer.is_working(name) is ours
+
+
+def test_scratch_files_are_not_carried_and_a_file_that_only_looks_like_one_is(
+    tmp_path: Path,
+) -> None:
+    source, target = tmp_path / "from", tmp_path / "to"
+    source.mkdir()
+    target.mkdir()
+    old = ".beach.mp4.01HX0000000000000000000101.sift-part"
+    for name in (".00000101.sift", old, "project.sift"):
+        (source / name).write_bytes(b"part")
+
+    moved, _stayed = transfer.carry_loose(source, target, "01HX0000000000000000000102", set())
+
+    assert moved == 1
+    assert files_under(target) == ["project.sift"]
+
+
+async def test_a_path_that_just_fits_is_moved_without_a_longer_one(
+    organizer: Organizer,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The fault as it was met: the file fits, and only the copy's scratch name did not."""
+    name = "a" * 40 + ".mp4"
+    ingested = await add_file(managed, name)
+    folder = "f" * (FILE - len(str(second_managed.path / "x" / name)) + 1)
+    assert len(str(second_managed.path / folder / name)) == FILE
+    monkeypatch.setattr(organize_service, "same_filesystem", lambda one, other: False)
+    row = await library_store.upsert_folder(second_managed.root.id, folder)
+    os.makedirs(system_path(second_managed.path / folder))
+    asked = turn_long_paths_off(monkeypatch)
+
+    await organizer.move(ingested.asset.id, folder_id=row.id, actor=admin)
+
+    assert files_under(second_managed.path) == [f"{folder}/{name}"]
+    assert max(len(plain_path(one)) for one in asked if folder in one) == FILE
+
+
+async def test_a_file_that_has_the_scratch_name_is_never_removed(
+    organizer: Organizer,
+    library_store: LibraryStore,
+    managed: Library,
+    second_managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ingested = await add_file(managed, "a.mp4")
+    monkeypatch.setattr(organize_service, "same_filesystem", lambda one, other: False)
+    monkeypatch.setattr(transfer, "new_id", lambda: "01HX0000000000000000000101")
+    theirs = second_managed.path / ".00000101.sift"
+    theirs.write_bytes(b"somebody else's")
+    top = await library_store.root_folder(second_managed.root.id)
+    assert top is not None
+
+    with pytest.raises(OrganizeRefused) as refused:
+        await organizer.move(ingested.asset.id, folder_id=top.id, actor=admin)
+
+    assert str(refused.value) == transfer.SCRATCH_TAKEN
+    assert theirs.read_bytes() == b"somebody else's"
+    assert files_under(managed.path) == ["a.mp4"]
+    assert await organizer.settle_moves() == 0
+    assert theirs.exists()
+
+
+@pytest.mark.parametrize(
+    "scratch", [".00000101.sift", ".a.mp4.01HX0000000000000000000101.sift-part"]
+)
+async def test_what_a_stop_left_is_cleared_under_its_new_name_and_its_old_one(
+    organizer: Organizer,
+    temp_db: Database,
+    managed: Library,
+    second_managed: Library,
+    add_file: Callable[..., Any],
+    scratch: str,
+) -> None:
+    ingested = await add_file(managed, "a.mp4")
+    left = second_managed.path / scratch
+    left.write_bytes(b"half")
+    interrupted = Transfer(
+        id="01HX0000000000000000000101",
+        location_id=ingested.location.id,
+        asset_id=ingested.asset.id,
+        from_root_id=managed.root.id,
+        from_rel_path="a.mp4",
+        to_root_id=second_managed.root.id,
+        to_rel_path="a.mp4",
+        to_folder_id=None,
+        staging=scratch,
+        step=Step.INTENT,
+    )
+    await TransferStore(temp_db).begin(interrupted, now=1)
+
+    assert await organizer.settle_moves() == 0
+
+    assert not left.exists()
+    assert files_under(managed.path) == ["a.mp4"]

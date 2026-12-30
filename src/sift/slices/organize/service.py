@@ -707,7 +707,7 @@ class Organizer:
         if await ask(destination.parent, partial(os.path.exists, system_path(destination))):
             raise NameTaken(_choose_another(name))
 
-        working = await self._confined(root_path, destination.parent / working_name(name, new_id()))
+        working = await self._confined(root_path, destination.parent / working_name(new_id()))
         return Staged(
             asset_id=location.asset_id,
             location_id=location.id,

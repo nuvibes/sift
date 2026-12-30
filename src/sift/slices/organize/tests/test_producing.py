@@ -36,15 +36,15 @@ async def test_a_scratch_name_is_one_the_folder_scan_walks_past() -> None:
     Asserted against the walk's own extension list rather than a hand-written one, so this fails if
     either side changes and the two stop agreeing.
     """
-    scratch = Path(working_name("clip-10MB.mp4", "01HX0000000000000000000101"))
+    scratch = Path(working_name("01HX0000000000000000000101"))
     assert scratch.suffix.lower() not in ALLOWED_EXTENSIONS
     assert scratch.name.endswith(WORKING_SUFFIX)
 
 
 async def test_two_at_once_build_in_different_files() -> None:
     """Two runs producing the same output name must not write into each other's scratch file."""
-    first = working_name("clip-10MB.mp4", "01HX0000000000000000000101")
-    second = working_name("clip-10MB.mp4", "01HX0000000000000000000102")
+    first = working_name("01HX0000000000000000000101")
+    second = working_name("01HX0000000000000000000102")
     assert first != second
 
 

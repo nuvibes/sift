@@ -582,7 +582,7 @@ async def test_the_scratch_name_is_one_the_folder_scan_walks_past() -> None:
     from sift.kernel.ingress import ALLOWED_EXTENSIONS
     from sift.slices.organize.service import working_name
 
-    scratch = Path(working_name("clip-10MB.mp4", "01HX0000000000000000000101"))
+    scratch = Path(working_name("01HX0000000000000000000101"))
     assert scratch.suffix.lower() not in ALLOWED_EXTENSIONS
 
 

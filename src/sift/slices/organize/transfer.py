@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import os
+import re
 import shutil
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from contextvars import ContextVar
@@ -47,9 +48,12 @@ from sift.kernel.storage_waits import (
 
 log = get_logger(__name__)
 
-#: What a scratch file in a library folder is called: no media extension, so the walk skips it, and
-#: an id, so two operations never share one.
-WORKING_SUFFIX = ".sift-part"
+#: What a scratch file in a library folder ends with: no media extension, so the walk skips it.
+WORKING_SUFFIX = ".sift"
+
+#: A scratch name, and the one earlier versions gave: the file's own name with 38 characters more,
+#: which a stop may have left behind.
+_WORKING = re.compile(r"\.[0-9A-Z]{8}\.sift|\..+\.sift-part", re.DOTALL)
 
 #: How much of a file is read or written at a time.
 CHUNK = 4 * 1024 * 1024
@@ -69,13 +73,24 @@ async def nothing_carried(*where: str) -> None:
     del where
 
 
-def working_name(filename: str, token: str) -> str:
-    """The scratch name a file is built or copied under, before it is given its real one."""
-    return f".{filename}.{token}{WORKING_SUFFIX}"
+def working_name(token: str) -> str:
+    """The scratch name a file is built or copied under, before it is given its real one: 14
+    characters whatever the file is called, so a path that fits is not made too long by it. The end
+    of an id is its random part, so two operations never share one."""
+    return f".{token[-8:]}{WORKING_SUFFIX}"
+
+
+def is_working(name: str) -> bool:
+    """Whether this is a scratch name, of this version or an earlier one."""
+    return _WORKING.fullmatch(name) is not None
 
 
 class TransferRefused(LibraryWriteRefused):
     """A move between disks did not happen, and the file is still where it was."""
+
+
+class _ScratchTaken(Exception):
+    """Something else has the scratch name: left alone, as it is not this move's to remove."""
 
 
 class _Changed(Exception):
@@ -84,6 +99,10 @@ class _Changed(Exception):
 
 NOT_THE_SAME = (
     "The copy Sift made didn't match the file when it was read back, so the file stays where it "
+    "was. Try again."
+)
+SCRATCH_TAKEN = (
+    "Something in that folder already has the name Sift gave its copy, so the file stays where it "
     "was. Try again."
 )
 CHANGED = "The file changed while Sift was copying it, so it stays where it was. Try again later."
@@ -173,7 +192,10 @@ def copy_checked(source: Path, staging: Path) -> tuple[int, str]:
         reading = open(system_path(source), "rb")  # noqa: SIM115 (closed by the `with` below)
     with reading:
         with there:
-            writing = open(system_path(staging), "xb")  # noqa: SIM115
+            try:
+                writing = open(system_path(staging), "xb")  # noqa: SIM115
+            except FileExistsError as taken:
+                raise _ScratchTaken(staging.name) from taken
         with writing:
             size = copy_bytes(reading, writing, here, there, hasher.update)
             written_out(writing, there)
@@ -306,7 +328,7 @@ class Transferer:
             to_root_id=to_root_id,
             to_rel_path=to_rel_path,
             to_folder_id=to_folder_id,
-            staging=working_name(destination.name, token),
+            staging=working_name(token),
             step=Step.INTENT,
         )
         return cast(Location, await self._carry_out(transfer, source, destination))
@@ -334,7 +356,7 @@ class Transferer:
             to_root_id=to_root_id,
             to_rel_path=to_rel_path,
             to_folder_id=to_folder_id,
-            staging=working_name(destination.name, token),
+            staging=working_name(token),
             step=Step.INTENT,
             archive=True,
         )
@@ -373,6 +395,9 @@ class Transferer:
                 raise TransferRefused(NOT_THE_SAME)
             await self._store.verified(transfer.id, size=size, digest=digested, now=self._now())
             await lanes.ask(destination, partial(place, staging, destination))
+        except _ScratchTaken as taken:
+            await self._store.finish(transfer.id)
+            raise TransferRefused(SCRATCH_TAKEN) from taken
         except FileExistsError as taken:
             await self._take_back(transfer, staging)
             raise TransferRefused(name_taken(destination.name), counted=SAME_NAME) from taken
@@ -579,7 +604,7 @@ def carry_loose(
         for name in sorted(names):
             source = Path(here) / name
             inside = source.relative_to(source_dir).as_posix()
-            if name.endswith(WORKING_SUFFIX) or inside in kept:
+            if is_working(name) or inside in kept:
                 continue
             try:
                 _carry_one(source, target_dir / inside, token)
@@ -592,7 +617,7 @@ def carry_loose(
 def _carry_one(source: Path, destination: Path, token: str) -> None:
     """One file with no row: moved, or refused with why it stays. Blocking."""
     here, there = _sides()
-    staging = destination.parent / working_name(destination.name, token)
+    staging = destination.parent / working_name(token)
     with there:
         os.makedirs(system_path(destination.parent), exist_ok=True)
     try:
