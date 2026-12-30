@@ -27,7 +27,6 @@ async def test_the_card_and_the_sheet_say_all_a_removed_file_comes_back_without(
 
     _, lost = summary.decision.split("A file you removed from Sift comes back as a new file, ")
     assert lost == (
-        "without its tags, people, Collections, Loops, ratings, Favorites, views, sharing or "
-        "anything else added to it, hiding it included."
+        "without its tags, people, Collections, Loops, ratings, Favorites, views, sharing or hiding."
     )
     assert lost in SHEET.read_text(encoding="utf-8")

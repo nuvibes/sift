@@ -175,7 +175,7 @@
 	/* A removal deletes the file's whole record, so all of it is said, in the words of Skipped's own
 	   card (`SkippedQueue.survey`). */
 	const LOST =
-		'without its tags, people, Collections, Loops, ratings, Favorites, views, sharing or anything else added to it, hiding it included.';
+		'without its tags, people, Collections, Loops, ratings, Favorites, views, sharing or hiding.';
 	const siftNote = $derived(
 		count === 1
 			? `Your file stays on disk, and scans skip the file until you press Try again under Organize > Skipped. The file then comes back as a new file, ${LOST}`

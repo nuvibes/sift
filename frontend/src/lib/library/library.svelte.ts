@@ -85,6 +85,7 @@ export class Library {
 
 	/** Whether each share answers, put on the rows once known. */
 	async #hearShares(): Promise<void> {
+		if (!session.isAdmin) return;
 		try {
 			const { roots } = await api.get<components['schemas']['RootsView']>('/library/roots');
 			const now = new Map(roots.map((root) => [root.id, root]));
