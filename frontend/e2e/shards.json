@@ -30,6 +30,7 @@
 		"pager-and-marks.spec.ts",
 		"phone-bar.spec.ts",
 		"phone-finger.spec.ts",
+		"pin-then-turn.spec.ts",
 		"profile.spec.ts",
 		"rail-arrangement.spec.ts",
 		"recent.spec.ts",

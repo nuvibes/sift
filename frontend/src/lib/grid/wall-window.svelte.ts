@@ -6,12 +6,17 @@
 import { tick, untrack } from 'svelte';
 import { tilesNear, viewInSteps, type Wall, type WallView } from './justify';
 
+/* What an element says as it loses the focus. */
+const LEAVING = ['blur', 'focusout'] as const;
+
 export class WallWindow {
 	/** The box the tiles are placed in, whose top is where the wall's coordinates begin. */
 	box = $state<HTMLElement | null>(null);
 	#scroller: HTMLElement | null = null;
 	#view = $state<WallView>({ top: 0, height: 0 });
 	#wall: () => Wall;
+	/** What has the focus in the wall, while its tiles are being laid. */
+	#moving: HTMLElement | null = null;
 
 	readonly near = $derived.by(() => tilesNear(this.#wall().tiles, this.#view));
 
@@ -62,6 +67,41 @@ export class WallWindow {
 		$effect(() => {
 			if (this.box) this.look();
 		});
+		/* Before the tiles are laid again, and once they are. */
+		$effect.pre(() => {
+			void this.near;
+			const at = document.activeElement;
+			const within = untrack(() => this.box)?.contains(at);
+			this.#moving = within && at instanceof HTMLElement ? at : null;
+		});
+		$effect(() => {
+			void this.near;
+			this.#laid();
+		});
+		$effect(() => {
+			const box = this.box;
+			if (!box) return;
+			for (const type of LEAVING) box.addEventListener(type, this.#stay, true);
+			return () => {
+				for (const type of LEAVING) box.removeEventListener(type, this.#stay, true);
+			};
+		});
+	}
+
+	/* A browser takes the focus off an element as it is moved, and says so there and then, with the
+	 * list half laid. A tile answering that reads its own row from inside the list's update, which
+	 * leaves the list following nothing: no later page is drawn. A tile moved has not been left, so
+	 * nobody is told, and it has the focus again once the tiles are down. */
+	#stay = (event: FocusEvent): void => {
+		if (this.#moving !== null && event.target === this.#moving && event.relatedTarget === null)
+			event.stopImmediatePropagation();
+	};
+
+	#laid(): void {
+		const moved = this.#moving;
+		this.#moving = null;
+		if (moved?.isConnected && document.activeElement === document.body)
+			moved.focus({ preventScroll: true });
 	}
 
 	/** Read what the box shows now. UNTRACKED: the attachment that follows the box calls this, and
