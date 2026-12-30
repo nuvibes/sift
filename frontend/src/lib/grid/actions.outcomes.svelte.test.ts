@@ -193,6 +193,44 @@ describe('moving to a folder', () => {
 		expect(said()).toEqual(["a.mp4 and b.mp4 couldn't be moved. That folder is read-only."]);
 	});
 
+	it.each([
+		['the one file', { changed: 1, undo: { kind: 'move', id: 'm1' }, undo_files: 1 }, true],
+		['every file', { changed: 2, undo: { kind: 'press', id: 'p1' }, undo_files: 2 }, true],
+		['more than these', { changed: 2, undo: { kind: 'press', id: 'p1' }, undo_files: 3 }, false],
+		[
+			'what a task adds to',
+			{ changed: 1, queued: 1, undo: { kind: 'press', id: 'p1' }, undo_files: 1 },
+			false
+		],
+		['nothing History has', { changed: 1, undo: null, undo_files: 0 }, false]
+	])('offers an Undo that takes back %s: %s', async (_name, answer, offered) => {
+		post.mockResolvedValueOnce({ ...WROTE, queued: 0, ...answer } as never);
+		await wall().actions.move(['a', 'b'].slice(0, answer.changed), 'd1');
+		const action = vi.mocked(toasts.show).mock.calls[0][1]?.action;
+		expect(action?.label).toBe(offered ? 'Undo' : undefined);
+		if (!action) return;
+		post.mockClear();
+		post.mockResolvedValueOnce({ undone: answer.changed, of: answer.changed } as never);
+		action.run();
+		await vi.waitFor(() => expect(said().at(-1)).toMatch(/^Undone: Moved /));
+		expect(post.mock.calls[0][0]).toBe(
+			answer.undo?.kind === 'move' ? '/moves/m1/undo' : '/ledger/p1/undo-all'
+		);
+	});
+
+	it('gives the reason of several files in the plural', async () => {
+		post.mockResolvedValueOnce({
+			...WROTE,
+			changed: 0,
+			skipped: 2,
+			queued: 0,
+			reason: 'Sift has the file open.',
+			reason_many: 'Sift has the files open.'
+		} as never);
+		await wall().actions.move(['a', 'b'], 'd1');
+		expect(said()).toEqual(['Sift has the files open.']);
+	});
+
 	it('names the one copy only for one file', async () => {
 		post.mockResolvedValue({ ...WROTE, queued: 0 } as never);
 		await wall().actions.move(['a'], 'd1', 'l1');

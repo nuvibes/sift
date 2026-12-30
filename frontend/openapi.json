@@ -18072,6 +18072,21 @@
             "title": "Skipped",
             "type": "integer"
           },
+          "undo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UndoPoint"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undo_files": {
+            "default": 0,
+            "title": "Undo Files",
+            "type": "integer"
+          },
           "vault_locked": {
             "default": false,
             "title": "Vault Locked",
@@ -18086,6 +18101,8 @@
           "vault_locked",
           "queued",
           "job_id",
+          "undo",
+          "undo_files",
           "left"
         ],
         "title": "MoveManyDone",

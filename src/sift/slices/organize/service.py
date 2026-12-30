@@ -42,6 +42,7 @@ from sift.kernel.library_write import (
     Staged,
     because,
     check_folder_may_change,
+    held_open,
     require_root,
 )
 from sift.kernel.log import get_logger
@@ -52,6 +53,7 @@ from sift.kernel.storage_waits import NOT_ANSWERING, HeardPath, heard
 from sift.kernel.wiring import Part
 from sift.slices.organize.asking import answered, ask, clear
 from sift.slices.organize.asking import rename as rename_file
+from sift.slices.organize.held import OPEN, once_free
 from sift.slices.organize.made_folders import MadeFolders
 from sift.slices.organize.move_rows import move_row
 from sift.slices.organize.receipts import MoveKind, record_act, take_back
@@ -79,6 +81,10 @@ class OrganizeRefused(LibraryWriteRefused):
 
     It extends the kernel's refusal, so a feature reaching this through the write seam can catch it.
     """
+
+
+class HeldOpen(OrganizeRefused):
+    """A program has the file open, so it can't be moved or renamed for now (`held`)."""
 
 
 class NameTaken(OrganizeRefused, JobFailedPermanently):
@@ -176,9 +182,11 @@ def claim_and_move(
         # Ours to remove: only this function ever held this path.
         with contextlib.suppress(OSError):
             os.unlink(system_path(destination))
+        if held_open(failure):
+            raise HeldOpen(OPEN[0], counted=OPEN[1]) from failure
         raise OrganizeRefused(
-            f"Sift couldn't move that file{because(failure)}. Check that it isn't open in "
-            "another program and that Sift is allowed to write to this folder."
+            f"Sift couldn't move that file{because(failure)}. Check that Sift is allowed to write "
+            "to this folder."
         ) from failure
 
 
@@ -385,7 +393,9 @@ class Organizer:
         await self._check_writable(source.parent)
         await self._check_writable(destination.parent)
         if await self._same_disk(source, destination):
-            await rename_file(partial(claim_and_move, taken=name_taken), source, destination)
+            await once_free(
+                partial(claim_and_move, taken=name_taken), source, destination, HeldOpen
+            )
             await self._content.relocate_archive(
                 from_root_id,
                 archive_rel_path,
@@ -792,7 +802,7 @@ class Organizer:
         if await self._same_disk(source, destination):
             # A move keeps the name the file has, so there is no other name to choose.
             taken = _choose_another if kind == "rename" else name_taken
-            await rename_file(partial(claim_and_move, taken=taken), source, destination)
+            await once_free(partial(claim_and_move, taken=taken), source, destination, HeldOpen)
             moved = await self._content.relocate(
                 location.id, root_id=root.id, rel_path=to_rel_path, folder_id=to_folder_id
             )

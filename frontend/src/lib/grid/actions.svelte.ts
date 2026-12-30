@@ -9,7 +9,12 @@ import { copyText } from '$lib/shell/clipboard';
 import { saveAsset, saveEach } from '$lib/capture/copy-out';
 import { collections } from '$lib/library/collections.svelte';
 import type { Selection } from '$lib/components/common';
-import { thing, type ToastPiece, type ToastWords } from '$lib/components/common/toast-pieces';
+import {
+	thing,
+	wordsOf,
+	type ToastPiece,
+	type ToastWords
+} from '$lib/components/common/toast-pieces';
 import type { Choice } from '$lib/components/common/PickDialog.svelte';
 import { setHidden as applyHidden } from '$lib/library/hiding';
 import { filesGone, filesLeaving, libraryChanges } from '$lib/library/changes.svelte';
@@ -25,6 +30,7 @@ import {
 	leftNamed,
 	mergeBulk,
 	overChunks,
+	reasonFor,
 	sayable,
 	type BulkWriteDone,
 	type DeleteDone,
@@ -38,6 +44,7 @@ import type { components } from '$lib/api/schema';
 import { ratingScale } from '$lib/library/rating.svelte';
 import type { OpinionPatch } from '$lib/library/changes.svelte';
 import { setFilesPinned } from '$lib/library/pinning.svelte';
+import { takeBack } from '$lib/library/take-back';
 
 /** The least a row must be for the bar to act on it; `hidden` absent reads as false. */
 export type Actionable = Pick<
@@ -672,6 +679,8 @@ export class AssetActions<Item extends Actionable> {
 			);
 		}
 		if (!this.#around.setState) this.#around.refresh?.();
+		if (done.changed === 0 && ids.length > 1)
+			toasts.show(ratingScale.already(rating), { tone: 'success' });
 		this.#done(
 			done.changed,
 			before,
@@ -863,11 +872,13 @@ export class AssetActions<Item extends Actionable> {
 		/* Files going to another drive are copied and checked by a task; the answer says how many. */
 		let queued = 0;
 		const left: FileLeft[] = [];
+		let last: Partial<components['schemas']['MoveManyDone']> = {};
 		const done = await overChunks(ids, async (chunk) => {
 			const answer = await api.post<components['schemas']['MoveManyDone']>('/assets/move', {
 				body: { asset_ids: chunk, folder_id: folderId, ...copy }
 			});
 			queued += answer.queued;
+			if (answer.undo) last = answer;
 			left.push(...(answer.left ?? []));
 			return answer;
 		});
@@ -878,8 +889,15 @@ export class AssetActions<Item extends Actionable> {
 		if (done.changed > 0) {
 			libraryChanges.changed();
 			const to = folderName ? [' to ', thing('folder', folderId, folderName)] : [];
-			toasts.show(sayable(['Moved ', this.#oneOf(went, done.changed), ...to]), {
-				tone: 'success'
+			const words = sayable(['Moved ', this.#oneOf(went, done.changed), ...to]);
+			/* Only where it takes back these files and no others: the task's own join their line. */
+			const { undo, undo_files: takes } = last;
+			const theirs = undo && takes === done.changed && (queued === 0 || undo.kind === 'move');
+			toasts.show(words, {
+				tone: 'success',
+				...(theirs
+					? { action: { label: 'Undo', run: () => void takeBack(undo, wordsOf(words)) } }
+					: {})
 			});
 		}
 		if (queued > 0) {
@@ -894,11 +912,12 @@ export class AssetActions<Item extends Actionable> {
 		}
 		if (done.skipped > 0) {
 			// The server's sentence says how to fix it.
-			const why = done.reason ? `. ${done.reason}` : '';
+			const reason = reasonFor(done, done.skipped);
+			const why = reason ? `. ${reason}` : '';
 			toasts.show(
 				left.length > 0
 					? [...leftNamed(left, done.skipped, ''), ` couldn't be moved${why}`]
-					: (done.reason ?? "Sift couldn't move some of the files"),
+					: (reason ?? "Sift couldn't move some of the files"),
 				{ tone: 'error' }
 			);
 		}

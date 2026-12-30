@@ -11,7 +11,7 @@ from pydantic import Field, model_validator
 from sift.kernel.filenames import MAX_FILENAME_LENGTH
 from sift.kernel.reach import BulkWriteDone, FileLeft
 from sift.kernel.selections import FilesAsked
-from sift.kernel.wire import Wire
+from sift.kernel.wire import UndoPoint, Wire
 from sift.slices.organize.batch import MOST_FILES
 
 
@@ -163,6 +163,10 @@ class MoveManyDone(BulkWriteDone):
 
     queued: int = 0
     job_id: str | None = None
+    #: What takes the files that moved now back, and how many files that is: a line of History can
+    #: hold more than this answer's, and one Undo goes with a press of several requests.
+    undo: UndoPoint | None = None
+    undo_files: int = 0
     #: The files of `skipped` this admin may be shown, by name.
     left: list[FileLeft] = Field(default_factory=list)
 

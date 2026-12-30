@@ -79,6 +79,7 @@ from sift.slices.organize.asking import answered, ask
 from sift.slices.organize.batch import moves_of
 from sift.slices.organize.emptied import Emptied, Out
 from sift.slices.organize.flight import Flight, Held, Pace, pace_for
+from sift.slices.organize.held import TASK_WAIT_SECONDS, waiting_for_held
 from sift.slices.organize.left import WHEN_AGAIN, LeftBehind, Trip
 from sift.slices.organize.move_rows import put_back
 from sift.slices.organize.rules import Placed, Rule, RuleStore, Timing, nearest
@@ -443,6 +444,10 @@ class Mover:
     async def run(self, context: JobContext) -> Ended | None:
         """One task: a rule's finished files, a Move somebody pressed, or a folder changing
         location."""
+        with waiting_for_held(TASK_WAIT_SECONDS):
+            return await self._run(context)
+
+    async def _run(self, context: JobContext) -> Ended | None:
         # One left part way (by a stop, or a disk that stopped answering) is finished or taken back
         # before its file is looked at again.
         await self._organizer.settle_moves()
@@ -761,7 +766,7 @@ class _Tally:
 
     def said(self) -> str:
         moved = self._files
-        head = f"Moved {'1 file' if moved == 1 else f'{moved} files'} ({size_said(self._done)})."
+        head = f"Moved {files_said(moved)} ({size_said(self._done)})."
         stayed = self.stayed.words()
         said = head if stayed is None else f"{head} {stayed}"
         return f"{said} {GAVE_WAY}" if self.gave_way else said
@@ -823,8 +828,11 @@ class MoveReceipts:
 
     async def reverse(self, viewer: Viewer, receipt_id: str, payload: str) -> Reversal:
         """Move the file back to where it was, or say why it stays."""
+        with waiting_for_held():
+            return await self._reversed(viewer, moves_of(payload))
+
+    async def _reversed(self, viewer: Viewer, moves: Sequence[str]) -> Reversal:
         returned: list[str] = []
-        moves = moves_of(payload)
         said = None
         by_a_rule = False
         for move_id in reversed(moves):

@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from sift.kernel import wiring
 from sift.kernel.access import Repository, Viewer
+from sift.kernel.access.history_feed import press_of
 from sift.kernel.access.into_sight import IntoSight
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
@@ -31,10 +32,12 @@ from sift.kernel.reach import ConcealedByVault, files_left, vault_locked
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.selections import SELECTIONS, SelectionAsked, Selections
 from sift.kernel.storage_waits import NOT_ANSWERING
+from sift.kernel.wire import UndoPoint
 from sift.kernel.wiring import part_of
 from sift.kernel.workbench import Recorder
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.organize.batch import PREVIEW_ROWS, WORDS, BatchRenamer
+from sift.slices.organize.held import waiting_for_held
 from sift.slices.organize.models import (
     FolderLocationRequest,
     FolderLocationStarted,
@@ -182,12 +185,13 @@ async def rename(
 ) -> OrganizeDone:
     """Give a file a different name, in the folder it is already in."""
     try:
-        organized = await organizer.rename(
-            asset_id,
-            new_name=body.name if body else "",
-            actor=viewer,
-            location_id=body.location_id if body else None,
-        )
+        with waiting_for_held():
+            organized = await organizer.rename(
+                asset_id,
+                new_name=body.name if body else "",
+                actor=viewer,
+                location_id=body.location_id if body else None,
+            )
         # The name and the path are both indexed. Known by id, so it is rewritten now.
         await reindexer.touched(asset_id)
         return _done(organized)
@@ -203,7 +207,11 @@ class _Went:
     #: The files that go to another disk, which a task moves.
     later: list[str] = field(default_factory=list)
     stayed: list[str] = field(default_factory=list)
+    #: The last of `moved`, whose line in History is all of theirs.
+    last: Organized | None = None
     reason: str | None = None
+    #: The same of several files.
+    reason_many: str | None = None
     locked: bool = False
 
 
@@ -221,17 +229,29 @@ async def _move_each(organizer: Organizer, body: MoveManyRequest, *, by: Viewer)
                 asset_id, folder_id=body.folder_id, actor=by, location_id=body.location_id
             )
             went.moved.append(organized.asset_id)
+            went.last = organized
         except OrganizeRefused as refused:
             went.stayed.append(asset_id)
             if isinstance(refused, ConcealedByVault) and not went.locked:
                 went.locked = True
-                went.reason = str(refused)
+                went.reason, went.reason_many = str(refused), refused.counted
             elif went.reason is None:
-                went.reason = str(refused)
+                went.reason, went.reason_many = str(refused), refused.counted
         except StoppedAnswering:
             went.stayed.append(asset_id)
             went.reason = went.reason or NOT_ANSWERING
     return went
+
+
+async def _undo_of(went: _Went, database: Database, viewer: Viewer) -> tuple[UndoPoint | None, int]:
+    """How what moved now is taken back, and how many files that is: one file's own Undo, or the
+    Undo of the line in History, which holds every file moved to that folder within the minute."""
+    if went.last is None:
+        return None, 0
+    if len(went.moved) == 1:
+        return UndoPoint(kind="move", id=went.last.move_id), 1
+    acts = await press_of(database, viewer, went.last.act_id)
+    return (UndoPoint(kind="press", id=went.last.act_id), len(acts)) if acts else (None, 0)
 
 
 async def _move_whole(
@@ -275,7 +295,8 @@ async def move_many(
     if body.selection is not None:
         whole = await _move_whole(mover, selections, body.selection, body.folder_id, by=viewer)
         return MoveManyDone(job_id=whole)
-    went = await _move_each(organizer, body, by=viewer)
+    with waiting_for_held():
+        went = await _move_each(organizer, body, by=viewer)
     moved, later, stayed = went.moved, went.later, went.stayed
     if moved:
         # The path is indexed as well as the name, so moving a file changes what finds it. Once
@@ -286,6 +307,7 @@ async def move_many(
         job_id = await mover.queue_move(
             later, folder_id=body.folder_id, by=viewer.id, location_id=body.location_id
         )
+    undo, undo_files = await _undo_of(went, database, viewer)
     log.info(
         "organize.moved_many",
         moved=len(moved),
@@ -297,9 +319,12 @@ async def move_many(
         changed=len(moved),
         skipped=len(stayed),
         reason=went.reason,
+        reason_many=went.reason_many,
         vault_locked=went.locked,
         queued=len(later),
         job_id=job_id,
+        undo=undo,
+        undo_files=undo_files,
         left=await files_left(access, database, viewer, stayed),
     )
 
@@ -434,7 +459,8 @@ async def undo(
 ) -> OrganizeDone:
     """Put a file back at the name and folder it had before its last rename or move."""
     try:
-        organized = await organizer.undo(move_id, actor=viewer)
+        with waiting_for_held():
+            organized = await organizer.undo(move_id, actor=viewer)
         # Undo puts the file back at its old name, which is another change to indexed text.
         await reindexer.touched(organized.asset_id)
         return _done(organized)

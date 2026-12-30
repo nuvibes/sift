@@ -20443,6 +20443,12 @@ export interface components {
              * @default 0
              */
             skipped: number;
+            undo: components["schemas"]["UndoPoint"] | null;
+            /**
+             * Undo Files
+             * @default 0
+             */
+            undo_files: number;
             /**
              * Vault Locked
              * @default false

@@ -467,10 +467,17 @@ describe('a rating set from the bar', () => {
 		mocked.post.mockResolvedValue({ ...done, changed: 1 });
 		await actions.favorite(['a', 'b']);
 		expect(said.mock.calls[1][0]).toEqual(['Favorited ', thing('asset', 'b', 'b.mp4')]);
+	});
 
-		// Every one was so already: the tiles show it, as they do for a single file.
+	it('says so where every file had that rating already', async () => {
 		mocked.post.mockResolvedValue(done);
-		await actions.rate(three, 4);
+		const { actions } = around([file('a', { rating: 6 }), file('b', { rating: 6 })]);
+		await actions.rate(['a', 'b'], 6);
+		expect(lastToast().message).toBe('Already rated 3 stars');
+		await actions.rate(['a', 'b'], null);
+		expect(lastToast().message).toBe('No rating to clear');
+		// A single file's own tile shows it.
+		await actions.rate(['a'], 6);
 		expect(said).toHaveBeenCalledTimes(2);
 	});
 

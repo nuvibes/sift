@@ -65,6 +65,12 @@ class RatingScale {
 		return stars === null ? 'Cleared the rating on' : `Gave ${starred(stars)} to`;
 	}
 
+	/** What a rating every file already has is said as: "Already rated 3 stars". */
+	already(stored: number | null): string {
+		const stars = this.shown(stored);
+		return stars === null ? 'No rating to clear' : `Already rated ${starred(stars)}`;
+	}
+
 	/** The ratings drawn as this many stars, as a filter asks for them: one, or the two at five. */
 	range(star: number): string {
 		return this.stars === STORED_MAX ? String(star) : `${star * 2 - 1}..${star * 2}`;
