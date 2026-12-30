@@ -100,7 +100,8 @@ class SkippedQueue:
             decision=(
                 "Sift can't import these files, and leaves them where they are. Choose Try again "
                 "to include a file in the next scan. A file you removed from Sift comes back as "
-                "a new file, without its tags."
+                "a new file, without its tags, people, Collections, Loops, ratings, Favorites, "
+                "views, sharing or anything else added to it, hiding it included."
             ),
             icon="rule_folder",
             count=await self._service.rejection_count(viewer),
