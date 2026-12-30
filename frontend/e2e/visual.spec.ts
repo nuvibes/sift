@@ -3,12 +3,15 @@ import {
 	test as base,
 	type APIRequestContext,
 	type Cookie,
+	type LaunchOptions,
 	type Locator,
 	type Page
 } from '@playwright/test';
 
-import { signIn } from './admin';
+import { signIn, tipsSeen } from './admin';
 import { COUNTING_THE_LIBRARY } from '../src/lib/jobs/calculating';
+import { PORTS_IN_ORDER } from './launch';
+import { rewrite } from './routes';
 import { stillFor } from './settled';
 import { PRESSED_VIEWPORTS } from './widths';
 
@@ -53,7 +56,8 @@ interface Session {
 
 /* One sign-in per worker, lent to every test as its cookies: the server takes one sign-in at a time
  * per name and address, and a photograph per test would otherwise be a queue of logins. */
-const test = base.extend<object, { session: Session }>({
+const test = base.extend<object, { session: Session; launchOptions: LaunchOptions }>({
+	launchOptions: [PORTS_IN_ORDER, { scope: 'worker' }],
 	session: [
 		async ({ browser }, use) => {
 			if (!READY) {
@@ -70,6 +74,15 @@ const test = base.extend<object, { session: Session }>({
 	],
 	page: async ({ page, session }, use) => {
 		await page.context().addCookies(session.cookies);
+		// A tour not yet closed would lie over the screen. Answered as closed; nothing is written.
+		const closed = session.server ? await tipsSeen(page) : {};
+		await page.route('**/api/settings/interface', (route) =>
+			route.request().method() === 'GET'
+				? rewrite<{ state: Record<string, string> }>(route, ({ state }) =>
+						Object.assign(state, closed)
+					)
+				: route.fallback()
+		);
 		await use(page);
 	}
 });
@@ -82,6 +95,14 @@ const REST_WITHIN_MS = 60_000;
 const LOOK_AGAIN_MS = 500;
 
 test.describe.configure({ timeout: 3 * REST_WITHIN_MS });
+
+/*
+ * What still counts as the same photograph. One build photographed twice differs by steps of 6 in
+ * 255 at most, which nobody sees; one changed word is 200 pixels and more. So a colour may drift
+ * by about 10 in 255, and not one pixel by more: a share of the photograph (1 per cent is 16,000
+ * pixels) lets a whole paragraph change unseen.
+ */
+const THE_SAME = { maxDiffPixels: 0, threshold: 0.04 } as const;
 
 /* What the server is doing now, as one line that is the same on two looks only when nothing moved,
  * and whether any of it is running. Work held for later is queued and still, so it is at rest. */
@@ -128,9 +149,7 @@ async function atRest(server: APIRequestContext | null): Promise<void> {
 
 /* An element marked `data-live` says something else later with nobody touching the interface (an
  * age, a count of files, how the last run went). It is covered in the photograph, and held to one
- * line of its parent's width, so longer words cannot move what is under it. Covered by its own
- * ground and not by the photograph's mask, which is painted over a shut fold and past the edge of
- * a scrolling box, on whatever is drawn there. One marked
+ * line of its parent's width, so longer words cannot move what is under it. One marked
  * `data-live="sometimes"` is there only some of the time (a line said during quiet hours) and is
  * taken out, with the box drawn only to hold it. */
 const HELD = `
@@ -151,6 +170,21 @@ const HELD = `
 	}
 	[data-ground] {
 		visibility: hidden !important;
+	}
+	:is(main, [role='dialog']) :is(img, video) {
+		object-position: 99999px 99999px !important;
+		background: magenta !important;
+	}
+`;
+
+/* Covered by its own ground, never by the photograph's mask: that is painted over the page, on
+ * whatever floats in front, a shut fold lies over or a scrolling box cuts off. */
+const covered = (what: string): string => `
+	:is(${what}) {
+		background: magenta !important;
+	}
+	:is(${what}) > * {
+		opacity: 0 !important;
 	}
 `;
 
@@ -175,7 +209,7 @@ async function settle(page: Page): Promise<void> {
 const PICTURES = 'main img, main video, [role="dialog"] img, [role="dialog"] video';
 
 /* A picture drawn blurred is the ground the interface stands on, and its box reaches past whatever
- * clips it. The mask would paint that whole box over the interface, so `HELD` hides it instead. */
+ * clips it, so `HELD` hides it rather than filling that box. */
 async function markGrounds(page: Page): Promise<void> {
 	await page.locator(PICTURES).evaluateAll((pictures) => {
 		for (const picture of pictures) {
@@ -188,38 +222,34 @@ async function markGrounds(page: Page): Promise<void> {
 interface Screen {
 	name: string;
 	path: string;
-	/** What else to mask, where a screen's content is chosen afresh on every visit. */
+	/** What else to cover, where a screen's content is chosen afresh on every visit. */
 	also?: string;
 	/** What to bring to the top first, for a part of a screen that starts below the window. */
 	from?: string;
 }
 
-/* The library's own pictures are masked: what is compared is the interface around them, and a
+/* The library's own pictures are covered: what is compared is the interface around them, and a
  * picture that changes because the library did is not a change to the interface. */
 async function screen(
 	page: Page,
 	server: APIRequestContext | null,
 	{ name, path, also, from }: Screen
 ): Promise<void> {
-	const masked = page
-		.locator([PICTURES, ...(also ? [also] : [])].join(', '))
-		.and(page.locator(':not([data-ground])'));
 	for (const [at, size] of PRESSED_VIEWPORTS.entries()) {
 		await page.setViewportSize(size);
 		await atRest(server);
-		await page.goto(path);
-		await settle(page);
-		// A first count starts when a screen asks for it; the screen draws it when it lands.
-		await expect(page.getByText(COUNTING_THE_LIBRARY)).toHaveCount(0, { timeout: REST_WITHIN_MS });
-		await page.addStyleTag({ content: HELD });
+		// A first count starts when a screen asks for it, so the screen is opened again until it has it.
+		await expect(async () => {
+			await page.goto(path);
+			await settle(page);
+			await expect(page.getByText(COUNTING_THE_LIBRARY)).toHaveCount(0, { timeout: 2_000 });
+		}).toPass({ timeout: REST_WITHIN_MS });
+		await page.addStyleTag({ content: also ? HELD + covered(also) : HELD });
 		await markGrounds(page);
 		if (from) await page.locator(from).evaluate((part) => part.scrollIntoView());
 		// The design width keeps the name its photographs always had; the others say their width.
 		const called = at === 0 ? `screen-${name}.png` : `screen-${name}-${size.width}.png`;
-		await expect.soft(page, `${name} at ${size.width}`).toHaveScreenshot(called, {
-			maxDiffPixelRatio: 0.01,
-			mask: [masked]
-		});
+		await expect.soft(page, `${name} at ${size.width}`).toHaveScreenshot(called, THE_SAME);
 	}
 }
 
@@ -305,7 +335,7 @@ test('every entry of the design gallery', async ({ page, session }) => {
 			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
 		);
 		// Animations stopped at their end, so an entry that arrives on a motion is photographed at rest.
-		await expect.soft(entry, id).toHaveScreenshot(`design-${id}.png`, { animations: 'disabled' });
+		await expect.soft(entry, id).toHaveScreenshot(`design-${id}.png`, THE_SAME);
 	}
 });
 
