@@ -4,7 +4,7 @@ and a task waits for the drive and carries on with nothing lost from its count."
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -16,11 +16,13 @@ from sift.kernel.content import ContentStore, FolderRow, LibraryStore
 from sift.kernel.jobs import JobQueue
 from sift.kernel.tests.silent_disk import SilentDisk
 from sift.slices.delete import service
+from sift.slices.delete.clearing import Clearing
 from sift.slices.delete.refusals import FOLDER_SILENT, SILENT, SILENT_MANY, DeleteRefused, why_kept
 from sift.slices.delete.service import Deleter
 from sift.slices.delete.tests import test_a_large_folder_goes_exactly as folders
 from sift.slices.delete.tests import test_task as selections
 from sift.slices.delete.tests.conftest import Library
+from sift.slices.delete.unlinking import DriveSilent
 
 FILES, _again, _row = folders.FILES, folders._again, folders._row
 claimed, filed, forgets, press, run = (
@@ -162,3 +164,22 @@ async def test_a_folders_task_waits_for_the_drive_and_counts_every_file(
 
     assert (await _row(job_queue, said.job_id)).note == f"Deleted {FILES} files from disk."
     assert not harbor.exists()
+
+
+async def test_a_folders_task_waits_though_the_drive_answers_the_next_question() -> None:
+    """Going on to the folder itself, it would have failed for a file that was only late."""
+    stopped = lanes.StoppedAnswering(Path("clip.mp4"), "drive")
+
+    async def silent(page: Mapping[str, Any], *, again: bool) -> tuple[int, dict[str, OSError]]:
+        return 0, dict.fromkeys(page, DriveSilent(stopped))
+
+    async def starting(_page: list[str]) -> None:
+        return None
+
+    task = Clearing({"clip": []}, {}, silent, recorded=False, starting=starting)
+    with pytest.raises(lanes.StoppedAnswering):
+        await task.pages()
+
+    pressed = Clearing({"clip": []}, {}, silent, recorded=False)
+    assert await pressed.pages() == ()
+    assert list(pressed.kept) == ["clip"], "a press says so instead"
