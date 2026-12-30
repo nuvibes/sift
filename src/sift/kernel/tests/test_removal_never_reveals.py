@@ -110,11 +110,11 @@ async def test_a_file_that_stays_is_not_shown_by_a_row_going(
     assert not await library.shown(kept_from), "removal never reveals"
     assert await library.shown(still_shown), "and hides from nobody else"
     # What was given to the file is written down as given, unless its library folder holds it still.
-    carried = await library.db.fetch_all("SELECT user_id, held FROM held_carried")
+    carried = await library.db.fetch_all("SELECT user_id, held, through FROM held_carried")
     if holder == "root" and removal != "the library folder" and removal != "the copy":
         assert not carried
     else:
-        assert [(str(row[0]), str(row[1])) for row in carried] == [(kept_from.id, held)]
+        assert [tuple(map(str, row)) for row in carried] == [(kept_from.id, held, place)]
 
 
 @pytest.mark.parametrize("removal", REMOVALS)

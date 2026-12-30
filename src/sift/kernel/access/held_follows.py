@@ -26,22 +26,25 @@ _NOW = "CAST(strftime('%s', 'now') AS INTEGER)"
 
 #: What was given to a file because a place that held it went, and when: History says by it that
 #: Sift kept the file hidden, or private from a guest, and not that somebody hid or restricted it.
+#: `through` is the folder or library folder whose hide or restrict it was, so showing that one
+#: again can say how many files stay hidden by themselves.
 CREATE: Final = """
 CREATE TABLE IF NOT EXISTS held_carried (
   user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
   held     TEXT NOT NULL CHECK (held IN ('hidden', 'restricted')),
   at       INTEGER NOT NULL,
+  through  TEXT NOT NULL,
   PRIMARY KEY (asset_id, user_id, held)
 ) WITHOUT ROWID
 """
 
 # Written before the hide and the restrict themselves, so each is told from one already there.
 MARK: Final = """
-INSERT INTO held_carried (user_id, asset_id, held, at)
-SELECT held.user_id, held.asset_id, '{{AS}}', {{NOW}} FROM ({{HELD}}) held
+INSERT INTO held_carried (user_id, asset_id, held, at, through)
+SELECT held.user_id, held.asset_id, '{{AS}}', {{NOW}}, held.through FROM ({{HELD}}) held
  WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id = held.asset_id) AND NOT EXISTS ({{ALREADY}})
-ON CONFLICT(asset_id, user_id, held) DO UPDATE SET at = excluded.at"""
+ON CONFLICT(asset_id, user_id, held) DO UPDATE SET at = excluded.at, through = excluded.through"""
 ALREADY: Final = {
     "hidden": "SELECT 1 FROM asset_user_state x WHERE x.asset_id = held.asset_id"
     " AND x.user_id = held.user_id AND x.hidden = 1",
@@ -79,33 +82,37 @@ class _Held:
 _HIDES = _Held(
     "s.user_id",
     "folder_user_state s ON s.folder_id = {{FOLDER}} AND s.hidden = 1",
-    "SELECT {{FILE}} AS asset_id, s.user_id AS user_id FROM root_user_state s{{FILES}}"
+    "SELECT {{FILE}} AS asset_id, s.user_id AS user_id, s.root_id AS through"
+    " FROM root_user_state s{{FILES}}"
     " WHERE s.root_id = {{ROOT}} AND s.hidden = 1",
 )
 _RESTRICTS = _Held(
     "s.subject_user_id",
     "acl_grants s ON s.object_type = 'folder' AND s.object_id = {{FOLDER}}"
     " AND s.effect = 'restrict'",
-    "SELECT {{FILE}} AS asset_id, s.subject_user_id AS user_id FROM acl_grants s{{FILES}}"
+    "SELECT {{FILE}} AS asset_id, s.subject_user_id AS user_id, s.object_id AS through"
+    " FROM acl_grants s{{FILES}}"
     " WHERE s.object_type = 'root' AND s.object_id = {{ROOT}} AND s.effect = 'restrict'",
 )
 
 # Who holds the copy `OLD` through a folder above it, or through its library folder.
 _OF_COPY = """
-SELECT OLD.asset_id AS asset_id, {{WHO}} AS user_id FROM folder_ancestry an
+SELECT OLD.asset_id AS asset_id, {{WHO}} AS user_id, an.ancestor_id AS through
+  FROM folder_ancestry an
   CROSS JOIN {{ABOVE}}
  WHERE an.folder_id = OLD.folder_id
 UNION {{OF_ROOT}}"""
 # Who holds each file with a copy under the folder `OLD`: through a folder above it or itself, or
 # through one under it that the copy is in.
 _OF_FOLDER = """
-SELECT l.asset_id AS asset_id, {{WHO}} AS user_id FROM folder_ancestry up
+SELECT l.asset_id AS asset_id, {{WHO}} AS user_id, up.ancestor_id AS through
+  FROM folder_ancestry up
   CROSS JOIN {{ABOVE}}
   CROSS JOIN folder_ancestry d ON d.ancestor_id = OLD.id
   CROSS JOIN asset_locations l ON l.folder_id = d.folder_id
  WHERE up.folder_id = OLD.id
 UNION
-SELECT l.asset_id, {{WHO}} FROM folder_ancestry sub
+SELECT l.asset_id, {{WHO}}, sub.folder_id FROM folder_ancestry sub
   CROSS JOIN {{UNDER}}
   CROSS JOIN folder_ancestry d ON d.ancestor_id = sub.folder_id
   CROSS JOIN asset_locations l ON l.folder_id = d.folder_id
@@ -113,7 +120,7 @@ SELECT l.asset_id, {{WHO}} FROM folder_ancestry sub
 # Who holds each file with a copy in the library folder `OLD`: through it, or through a folder of
 # it above the copy.
 _OF_ROOT = """
-SELECT l.asset_id AS asset_id, {{WHO}} AS user_id FROM folders f
+SELECT l.asset_id AS asset_id, {{WHO}} AS user_id, f.id AS through FROM folders f
   CROSS JOIN {{ABOVE}}
   CROSS JOIN folder_ancestry d ON d.ancestor_id = f.id
   CROSS JOIN asset_locations l ON l.folder_id = d.folder_id

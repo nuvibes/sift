@@ -1475,6 +1475,7 @@
     },
     "held_carried": {
       "columns": {
+        "through": "text not null",
         "user_id": "text not null references users ( id ) on delete cascade",
         "asset_id": "text not null references assets ( id ) on delete cascade",
         "held": "text not null check ( held in ( 'hidden' , 'restricted' ) )",

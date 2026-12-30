@@ -76,8 +76,13 @@ _HIDE_OF_ROOT = _HIDDEN.replace(
     _IN_ROOT + "\n  CROSS JOIN root_user_state h ON h.root_id = l.root_id AND h.hidden = 1",
 )
 
-_RESTRICTED = "SELECT DISTINCT l.asset_id AS asset_id, g.subject_user_id AS user_id{{FROM}}"
-_HIDDEN_FROM = "SELECT DISTINCT l.asset_id AS asset_id, h.user_id AS user_id{{FROM}}"
+_RESTRICTED = (
+    "SELECT DISTINCT l.asset_id AS asset_id, g.subject_user_id AS user_id,"
+    " g.object_id AS through{{FROM}}"
+)
+_HIDDEN_FROM = (
+    "SELECT DISTINCT l.asset_id AS asset_id, h.user_id AS user_id, {{THROUGH}} AS through{{FROM}}"
+)
 _KEPT_FROM = _RESTRICTED.replace(
     "{{FROM}}",
     _ABOVE + "\n  CROSS JOIN acl_grants g ON g.object_type = 'folder'"
@@ -113,7 +118,7 @@ def _marks(hidden_from: str, kept_from: str) -> tuple[str, str]:
 
 _MARKS = {
     _HIDE: _marks(
-        _HIDDEN_FROM.replace(
+        _HIDDEN_FROM.replace("{{THROUGH}}", "h.folder_id").replace(
             "{{FROM}}",
             _ABOVE
             + "\n  CROSS JOIN folder_user_state h ON h.folder_id = an.ancestor_id AND h.hidden = 1",
@@ -121,7 +126,7 @@ _MARKS = {
         _KEPT_FROM,
     ),
     _HIDE_OF_ROOT: _marks(
-        _HIDDEN_FROM.replace(
+        _HIDDEN_FROM.replace("{{THROUGH}}", "h.root_id").replace(
             "{{FROM}}",
             _IN_ROOT + "\n  CROSS JOIN root_user_state h ON h.root_id = l.root_id AND h.hidden = 1",
         ),
