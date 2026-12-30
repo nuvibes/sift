@@ -239,6 +239,7 @@ def test_what_windows_itself_refuses_is_reached_through_the_seam(tmp_path: Path)
     folder = tmp_path / DEEP / DEEP
     os.makedirs(system_tree(folder))
     file = folder / "a.mp4"
+    before = long_paths.long_paths_on()
     with long_paths_really_off():
         assert not long_paths.long_paths_on()
         with open_whole(file, "xb") as writing:
@@ -253,7 +254,8 @@ def test_what_windows_itself_refuses_is_reached_through_the_seam(tmp_path: Path)
             assert isinstance(heard.raw, Heard)
         found = [(path, entry.is_file()) for path, entry in listed(folder)]
     assert found == [(file, True)]
-    assert file.stat().st_size == 14, "and the process reads long paths again"
+    assert long_paths.long_paths_on() is before, "the process reads long paths as it did"
+    assert os.stat(system_path(file)).st_size == 14
     assert tool_path(file) == "\\\\?\\" + str(file)
     assert tool_path("C:\\a.mp4") == "C:\\a.mp4"
 
