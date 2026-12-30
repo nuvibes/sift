@@ -5,7 +5,6 @@ back, and is never written from a stale answer, an unreachable box, or a subject
 from __future__ import annotations
 
 from collections.abc import Mapping
-from types import SimpleNamespace
 
 import pytest
 
@@ -91,11 +90,11 @@ class _Sees:
     def __init__(self, *shown: str) -> None:
         self._shown = set(shown)
 
-    async def visible_people(self, _viewer: Viewer, ids: list[str]) -> dict[str, object]:
-        return {one: SimpleNamespace(name=one) for one in ids if one in self._shown}
+    async def people_shown(self, _viewer: Viewer, ids: list[str]) -> set[str]:
+        return self._shown.intersection(ids)
 
-    visible_sites = visible_people
-    visible_tags = visible_people
+    sites_shown = people_shown
+    tags_shown = people_shown
 
 
 ADMIN = Viewer(id="admin", role=Role.ADMIN)

@@ -3,14 +3,23 @@
 
 from __future__ import annotations
 
+import re
+import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
+from contextlib import closing
+from pathlib import Path
+
 import pytest
 
+import sift
+from sift.kernel.access import Repository
 from sift.kernel.db import Database
+from sift.kernel.ids import new_id
 from sift.kernel.migrations import (
     MigrationError,
     check_allows,
     column_exists,
     rebuild_in_place,
+    table_exists,
     widen_a_check,
 )
 
@@ -125,3 +134,93 @@ async def test_a_rebuild_that_fails_puts_the_rename_rule_back(temp_db: Database)
         async with temp_db.write() as connection:
             await rebuild_in_place(connection, ("DROP TABLE nowhere",))
     assert await _legacy_alter_table(temp_db) == 0
+
+
+async def test_a_table_is_there_from_when_it_is_made_until_it_is_dropped(temp_db: Database) -> None:
+    async with temp_db.write() as connection:
+        assert not await table_exists(connection, "jobs")
+        await connection.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
+        assert await table_exists(connection, "jobs")
+        await connection.execute("ALTER TABLE jobs RENAME TO work")
+        assert not await table_exists(connection, "jobs")
+        assert await table_exists(connection, "work")
+        await connection.execute("DROP TABLE work")
+        assert not await table_exists(connection, "work")
+        await connection.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
+        await connection.execute("CREATE INDEX of_jobs ON jobs(id)")
+        assert not await table_exists(connection, "of_jobs"), "an index is not a table"
+        await connection.execute("CREATE TEMP TABLE passing (id TEXT)")
+        assert not await table_exists(connection, "passing"), "nor is one of this connection's own"
+
+
+async def test_a_table_taken_back_or_made_by_another_connection_is_known(
+    temp_db: Database,
+) -> None:
+    await temp_db.execute("CREATE TABLE held (id TEXT PRIMARY KEY)")
+    with pytest.raises(RuntimeError, match="taken back"):
+        async with temp_db.write() as connection:
+            # A row first: the driver opens a transaction for a row and not for a table.
+            await connection.execute("INSERT INTO held (id) VALUES ('one')")
+            await connection.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
+            assert await table_exists(connection, "jobs")
+            raise RuntimeError("taken back")
+    async with temp_db.write() as connection:
+        assert not await table_exists(connection, "jobs")
+    with closing(sqlite3.connect(temp_db.path)) as other:
+        other.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
+    async with temp_db.write() as connection:
+        assert await table_exists(connection, "jobs")
+    with closing(sqlite3.connect(temp_db.path)) as other:
+        other.execute("DROP TABLE jobs")
+    async with temp_db.write() as connection:
+        assert not await table_exists(connection, "jobs")
+
+
+_MORE = (
+    "CREATE TABLE one (id TEXT PRIMARY KEY, two TEXT, three TEXT)",
+    "CREATE INDEX one_two ON one(two)",
+    "CREATE INDEX one_three ON one(three)",
+    "CREATE TABLE four (id TEXT PRIMARY KEY)",
+    "CREATE VIEW five AS SELECT id FROM one",
+)
+
+
+async def test_asking_for_a_table_costs_the_same_in_a_schema_of_any_size(
+    temp_db: Database,
+) -> None:
+    async def steps() -> int:
+        taken = 0
+
+        def one() -> int:
+            nonlocal taken
+            taken += 1
+            return 0
+
+        async with temp_db.write() as connection:
+            await table_exists(connection, "jobs")
+            await connection.set_progress_handler(one, 1)
+            try:
+                assert await table_exists(connection, "jobs")
+                assert not await table_exists(connection, new_id())
+            finally:
+                await connection.set_progress_handler(None, 0)  # type: ignore[arg-type]
+        return taken
+
+    await temp_db.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
+    small = await steps()
+    for statement in _MORE:
+        await temp_db.execute(statement)
+    assert await steps() == small
+
+
+async def test_no_view_is_asked_for_as_a_table(access: Repository, temp_db: Database) -> None:
+    """The one kind of name `table_exists` would answer wrongly for."""
+    views = {
+        str(row["name"])
+        for row in await temp_db.fetch_all("SELECT name FROM sqlite_master WHERE type = 'view'")
+    }
+    asked: set[str] = set()
+    for path in Path(sift.__file__).parent.rglob("*.py"):
+        if "tests" not in path.parts:
+            asked.update(re.findall(r'table_exists\(\s*\w+, "(\w+)"', path.read_text("utf-8")))
+    assert views and asked and not views & asked

@@ -31,12 +31,15 @@ from sift.kernel.access.repository.views import (
     _shown_cover,
     _tag_from_row,
 )
-from sift.kernel.access.repository.walls import covers_by_ids, plain_order
+from sift.kernel.access.repository.walls import covers_by_ids, plain_order, shown_by_ids
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
 
 #: The same tags by id with their covers and nothing else: what a chip asks (`covers_by_ids`).
 _TAG_COVERS_BY_IDS = covers_by_ids(TAGS_BY_ID, "TAGS_BY_ID")
+
+#: Which of them this viewer may be shown, and nothing about them (`shown_by_ids`).
+_TAGS_SHOWN_BY_IDS = shown_by_ids(TAGS_BY_ID, "TAGS_BY_ID")
 
 
 class TagReads(RepositoryCore):
@@ -208,6 +211,17 @@ class TagReads(RepositoryCore):
                 _shown_cover,
             )
         }
+
+    async def tags_shown(self, viewer: Viewer, tag_ids: Sequence[str]) -> set[str]:
+        """Which of these ids `visible_tags` would answer for. See `people_shown`."""
+        return set(
+            await self._by_ids(
+                _TAGS_SHOWN_BY_IDS,
+                tag_ids,
+                lambda chunk: self._tag_params(viewer, tag_id=None, limit=chunk),
+                lambda row: str(row["id"]),
+            )
+        )
 
     async def position_of_tag(
         self,

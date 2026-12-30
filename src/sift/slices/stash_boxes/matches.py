@@ -36,9 +36,13 @@ from sift.slices.stash_boxes.taken_back import (
 # WHICH WAITING ANSWERS ARE STILL QUESTIONS: none about a file kept local now.
 
 #: What is still waiting, surest first. The order is the product: somebody working through a pile
-#: should meet the answers that need the least thought at the top of it.
+#: should meet the answers that need the least thought at the top of it. One statement for the page
+#: and how many there are, since the kept-local rule reads every file it keeps; one row with no match
+#: on it says the total of a page past the end.
 _MATCHES_WAITING = (
-    "SELECT * FROM asset_stash_box_matches WHERE state = 'waiting'"
+    "WITH pile AS MATERIALIZED ("
+    "SELECT asset_id, box_id, grade, found_at FROM asset_stash_box_matches"
+    " WHERE state = 'waiting'"
     " AND asset_id NOT IN (SELECT id FROM assets WHERE keep_local = 1)"  # nosemgrep: sift-no-asset-sql-outside-kernel
     " AND asset_id NOT IN ("
     "SELECT ap.asset_id FROM asset_people ap"
@@ -60,33 +64,14 @@ _MATCHES_WAITING = (
     " CROSS JOIN asset_locations fl ON fl.folder_id = fan.folder_id"  # nosemgrep: sift-no-asset-sql-outside-kernel
     " WHERE kf.keep_local = 1"
     ")"
+    "), page AS MATERIALIZED (SELECT asset_id, box_id, ROW_NUMBER() OVER () AS place FROM ("
+    "SELECT asset_id, box_id FROM pile"
     " ORDER BY grade = 'certain' DESC, grade = 'likely' DESC, found_at ASC, asset_id ASC"
-    " LIMIT ? OFFSET ?"
-)
-
-_COUNT_WAITING = (
-    "SELECT COUNT(*) AS n FROM asset_stash_box_matches WHERE state = 'waiting'"
-    " AND asset_id NOT IN (SELECT id FROM assets WHERE keep_local = 1)"  # nosemgrep: sift-no-asset-sql-outside-kernel
-    " AND asset_id NOT IN ("
-    "SELECT ap.asset_id FROM asset_people ap"
-    " JOIN people p ON p.id = ap.person_id AND p.keep_local = 1"
-    " UNION SELECT atg.asset_id FROM asset_tags atg"
-    " JOIN tags t ON t.id = atg.tag_id AND t.keep_local = 1"
-    " UNION SELECT aa.asset_id FROM asset_usernames aa"
-    " JOIN usernames ac ON ac.id = aa.username_id"
-    " JOIN ("
-    "WITH RECURSIVE reach_up(site_id, ancestor_id) AS ("
-    "SELECT id, id FROM sites"
-    " UNION SELECT r.site_id, p.parent_id FROM reach_up r"
-    " JOIN sites p ON p.id = r.ancestor_id WHERE p.parent_id IS NOT NULL)"
-    " SELECT site_id, ancestor_id FROM reach_up"
-    ") reach ON reach.site_id = ac.site_id"
-    " JOIN sites pl ON pl.id = reach.ancestor_id AND pl.keep_local = 1"
-    " UNION SELECT fl.asset_id FROM folders kf"  # nosemgrep: sift-no-asset-sql-outside-kernel
-    " CROSS JOIN folder_ancestry fan ON fan.ancestor_id = kf.id"
-    " CROSS JOIN asset_locations fl ON fl.folder_id = fan.folder_id"  # nosemgrep: sift-no-asset-sql-outside-kernel
-    " WHERE kf.keep_local = 1"
-    ")"
+    " LIMIT ? OFFSET ?))"
+    " SELECT m.*, counted.n AS total FROM (SELECT COUNT(*) AS n FROM pile) counted"
+    " LEFT JOIN page ON 1"
+    " LEFT JOIN asset_stash_box_matches m ON m.asset_id = page.asset_id AND m.box_id = page.box_id"
+    " ORDER BY page.place"
 )
 
 #: What was answered, newest answer first: the other state of the same pile, one press away on the
@@ -264,16 +249,16 @@ class MatchPile(LinkingBoxes):
         """
         if asset_id is None:
             rows = await self._db.fetch_all(_MATCHES_WAITING, (limit, offset))
-            counted = await self._db.fetch_one(_COUNT_WAITING)
-        elif await self.kept_local(Subject.ASSET, asset_id):
+            shown = [row for row in rows if row["asset_id"] is not None]
+            return [await self._match(row) for row in shown], int(rows[0]["total"])
+        if await self.kept_local(Subject.ASSET, asset_id):
             # One file's share of the pile, under the same rule the whole pile's statement carries:
             # an answer about a file kept local now is not a question anybody can say yes to. Asked
             # through the one predicate rather than a third copy of the statement, because it is
             # one file and the door's own point read answers it.
             return [], 0
-        else:
-            rows = await self._db.fetch_all(_MATCHES_WAITING_FOR, (asset_id, limit, offset))
-            counted = await self._db.fetch_one(_COUNT_WAITING_FOR, (asset_id,))
+        rows = await self._db.fetch_all(_MATCHES_WAITING_FOR, (asset_id, limit, offset))
+        counted = await self._db.fetch_one(_COUNT_WAITING_FOR, (asset_id,))
         return [await self._match(row) for row in rows], int(counted["n"]) if counted else 0
 
     async def match_position(self, asset_id: str, box_id: str, *, answered: bool) -> int | None:

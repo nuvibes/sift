@@ -26,7 +26,7 @@ from sift.slices.stash_boxes.models import (
     UndecidedEntity,
     UndecidedList,
 )
-from sift.slices.stash_boxes.queue import name_of, names_of
+from sift.slices.stash_boxes.queue import name_of, shown_of
 from sift.slices.stash_boxes.router_base import (
     LEDGER_PAGE,
     _exists,
@@ -67,8 +67,8 @@ async def linked_ledger(
     kind = _subject(subject) if subject else None
     names = {box.id: box.name for box in await service.boxes()}
     keys = await service.ledger_keys(subject=kind)
-    # Every row's subject in one scoped read per kind. See `names_of`.
-    seen = await names_of(access, viewer, ((one.subject, one.local_id) for one in keys))
+    # Every row's subject in one scoped read per kind. See `shown_of`.
+    seen = await shown_of(access, viewer, ((one.subject, one.local_id) for one in keys))
     shown = [one for one in keys if (one.subject, one.local_id) in seen]
     if start is not None:
         local_id, _, box_id = start.rpartition(":")
@@ -122,8 +122,8 @@ async def undecided(
     """
     keys = await service.undecided_keys()
     # One scoped read per kind rather than one per row, since each Site resolved alone costs the
-    # whole Sites wall's counts. See `names_of`.
-    seen = await names_of(access, viewer, keys)
+    # whole Sites wall's counts. See `shown_of`.
+    seen = await shown_of(access, viewer, keys)
     shown = [one for one in keys if one in seen]
     if start is not None:
         at = next((place for place, one in enumerate(shown) if one[1] == start), None)
@@ -164,7 +164,7 @@ async def studio_questions(
     be shown, as every list on the stash-box page is.
     """
     asked = await studios.questions()
-    seen = await names_of(access, viewer, ((Subject.SITE, one.site_id) for one in asked))
+    seen = await shown_of(access, viewer, ((Subject.SITE, one.site_id) for one in asked))
     shown = [one for one in asked if (Subject.SITE, one.site_id) in seen]
     return StudioQuestions(
         items=[

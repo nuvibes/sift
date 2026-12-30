@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import itertools
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -775,6 +776,37 @@ async def test_the_cover_reads_answer_the_rows_and_covers_the_wall_reads_do(
     assert hidden not in covers
     assert covers[shown_on].cover_asset_id == world.solo, "a cover is read, or this proves little"
     assert covers[seen].cover_asset_id is None, "she is shown, the hidden file is not"
+
+
+async def test_what_is_shown_among_ids_is_what_the_wall_reads_answer_for(
+    access: Repository, actors: Actors, world: World, temp_db: Database
+) -> None:
+    """The ids alone are the wall's own rows, for each viewer and with Hidden open: one rule for who
+    is seen. More people than one read asks about, so every chunk is in the answer."""
+    hidden = await _person(temp_db, "Someone Concealed", hidden_by=actors.admin)
+    people = [world.person, hidden, new_id()]
+    people += [await _person(temp_db, f"Person {n}") for n in range(3)]
+    under = await _person(temp_db, "Ada Lovelace")
+    await temp_db.execute(
+        "INSERT INTO asset_people (asset_id, person_id) VALUES (?, ?)", (world.twin, under)
+    )
+    await hide(temp_db, "asset", world.twin, actors.admin.id)
+    await hide(temp_db, "site", world.site, actors.admin.id)
+    await access.grant(ObjectType.ITEM, world.solo, actors.guest.id, Effect.SHARE)
+    people.append(under)
+    sites, tags = [world.site, new_id()], [world.tag, new_id()]
+    for viewer in (actors.admin, replace(actors.admin, show_hidden=True), actors.guest):
+        with pytest.MonkeyPatch.context() as small:
+            small.setattr("sift.kernel.access.repository.read_people.MAX_PAGE_SIZE", 2)
+            shown = await access.people_shown(viewer, people)
+        assert shown == set(await access.visible_people(viewer, people))
+        assert (hidden in shown) == viewer.show_hidden
+        assert await access.sites_shown(viewer, sites) == set(
+            await access.visible_sites(viewer, sites)
+        )
+        assert await access.tags_shown(viewer, tags) == set(await access.visible_tags(viewer, tags))
+    assert await access.people_shown(actors.guest, people) == {world.person}
+    assert await access.sites_shown(actors.admin, sites) == set()
 
 
 async def test_the_batched_person_read_keeps_every_chunk_and_not_just_the_last(

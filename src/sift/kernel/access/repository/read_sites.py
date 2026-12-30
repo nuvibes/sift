@@ -35,9 +35,12 @@ from sift.kernel.access.repository.views import (
     _site_from_row,
     _username_from_row,
 )
-from sift.kernel.access.repository.walls import own_tags_of, plain_order
+from sift.kernel.access.repository.walls import own_tags_of, plain_order, shown_by_ids
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
+
+#: Which of a handful of Sites this viewer may be shown, and nothing about them (`shown_by_ids`).
+_SITES_SHOWN_BY_IDS = shown_by_ids(SITES_BY_ID, "SITES_BY_ID")
 
 
 class SiteReads(RepositoryCore):
@@ -456,3 +459,14 @@ class SiteReads(RepositoryCore):
                 _site_from_row,
             )
         }
+
+    async def sites_shown(self, viewer: Viewer, site_ids: Sequence[str]) -> set[str]:
+        """Which of these ids `visible_sites` would answer for. See `people_shown`."""
+        return set(
+            await self._by_ids(
+                _SITES_SHOWN_BY_IDS,
+                site_ids,
+                lambda chunk: self._site_params(viewer, site_id=None, limit=chunk),
+                lambda row: str(row["id"]),
+            )
+        )

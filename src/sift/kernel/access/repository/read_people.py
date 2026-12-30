@@ -42,6 +42,7 @@ from sift.kernel.access.repository.walls import (
     only_values_of,
     own_tags_of,
     plain_order,
+    shown_by_ids,
 )
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.paging import MAX_PAGE_SIZE
@@ -71,6 +72,9 @@ _PEOPLE_BY_IDS = _one_seam(
 
 #: The same people by id with their covers and nothing else: what a chip asks (`covers_by_ids`).
 _PEOPLE_COVERS_BY_IDS = covers_by_ids(_PEOPLE_BY_IDS, "_PEOPLE_BY_IDS")
+
+#: Which of them this viewer may be shown, and nothing about them (`shown_by_ids`).
+_PEOPLE_SHOWN_BY_IDS = shown_by_ids(_PEOPLE_BY_IDS, "_PEOPLE_BY_IDS")
 
 #: Everybody with reference faces this viewer may be shown, as the unfiltered wall reads them, one
 #: page in the order of their names; beside each row how many match and how many of those may
@@ -362,6 +366,23 @@ class PeopleReads(RepositoryCore):
             )
             found.update((one.id, one) for one in map(_shown_cover, rows))
         return found
+
+    async def people_shown(self, viewer: Viewer, person_ids: Sequence[str]) -> set[str]:
+        """Which of these ids `visible_people` would answer for, read without the rows: a list
+        that names one page asks this of all of it."""
+        wanted = sorted(set(person_ids))
+        shown: set[str] = set()
+        for start in range(0, len(wanted), MAX_PAGE_SIZE):
+            chunk = wanted[start : start + MAX_PAGE_SIZE]
+            rows = await self._db.fetch_all(
+                _PEOPLE_SHOWN_BY_IDS,
+                self._unfiltered()
+                | self._person_params(
+                    viewer, person_id=None, person_ids=json.dumps(chunk), limit=len(chunk)
+                ),
+            )
+            shown.update(str(row["id"]) for row in rows)
+        return shown
 
     async def known_people_page(
         self, viewer: Viewer, *, name: str = "", offset: int = 0, limit: int | None = None

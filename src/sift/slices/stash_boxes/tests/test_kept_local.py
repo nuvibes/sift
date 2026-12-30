@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from typing import Any
 
 import pytest
 
@@ -27,6 +28,7 @@ from sift.kernel.secret_store import SecretStore
 from sift.slices.stash_boxes.adapter import Box
 from sift.slices.stash_boxes.service import KEPT_LOCAL, KeptLocal, StashBoxService
 from sift.testing.fixtures import create_user
+from sift.testing.steps import Counted
 
 A_KEY = b"0" * 32
 
@@ -497,19 +499,50 @@ def test_kept_local_over_carries_the_site_reach_fragment() -> None:
 
 
 def test_the_pile_carries_the_kernels_kept_local_rule() -> None:
-    """The pile's two statements write the kernel's rule out (the SQL rule refuses a joined
+    """The pile's statement writes the kernel's rule out (the SQL rule refuses a joined
     constant), so this holds both copies to it byte for byte: the file's own switch, and every file
     under a person, a tag or a Site kept local: `constraints.KEPT_LOCAL_FILES`, the same fragment
     the walls read."""
     from sift.kernel.access.constraints import KEPT_LOCAL_FILES
     from sift.slices.stash_boxes.matches import (
-        _COUNT_WAITING,
         _MATCH_WAITING_POSITION,
         _MATCHES_WAITING,
     )
 
     own = "asset_id NOT IN (SELECT id FROM assets WHERE keep_local = 1)"
-    # And the third copy: where a waiting match sits on the pile, which must count the same pile.
-    for statement in (_MATCHES_WAITING, _COUNT_WAITING, _MATCH_WAITING_POSITION):
+    # And the second copy: where a waiting match sits on the pile, which must count the same pile.
+    for statement in (_MATCHES_WAITING, _MATCH_WAITING_POSITION):
         assert own in statement
         assert f"asset_id NOT IN ({KEPT_LOCAL_FILES})" in statement
+
+
+async def test_a_page_of_the_pile_and_its_total_are_one_read_of_it(
+    service: StashBoxService, temp_db: Database, adapter: _Adapter
+) -> None:
+    """Surest first, with what is kept local on neither the page nor the total, also past the
+    end; and the files kept local are read once for both."""
+    box = await _a_box(service)
+    grades = ("unsure", "likely", "certain", "unsure", "certain", "likely")
+    for n, grade in enumerate(grades):
+        await _a_file(temp_db, f"file-{n}", kept=n == 2)
+        await temp_db.execute(
+            "INSERT INTO asset_stash_box_matches"
+            " (asset_id, box_id, remote_id, payload, grade, state, found_at)"
+            " VALUES (?, ?, ?, '[]', ?, 'waiting', ?)",
+            (f"file-{n}", box, f"r{n}", grade, 100 - n),
+        )
+    order = ["file-4", "file-5", "file-1", "file-3", "file-0"]
+    for limit, offset in ((60, 0), (2, 0), (2, 2), (2, 4), (2, 6)):
+        found, total = await service.waiting(limit=limit, offset=offset)
+        assert ([one.asset_id for one in found], total) == (order[offset : offset + limit], 5)
+
+    counted: Any = Counted(temp_db.path)
+    try:
+        reading = StashBoxService(counted, SecretStore(temp_db), adapter)  # type: ignore[arg-type]
+        await reading.waiting(limit=2)
+        assert sum("asset_stash_box_matches" in text for text in counted.texts) == 1
+    finally:
+        counted.connection.close()
+
+    await temp_db.execute("DELETE FROM asset_stash_box_matches")
+    assert await service.waiting(limit=2) == ([], 0)

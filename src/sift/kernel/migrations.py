@@ -11,9 +11,10 @@ class MigrationError(RuntimeError):
 
 
 async def table_exists(connection: Connection, table: str) -> bool:
-    """Whether a table is in the database, parameterized as the injection control."""
+    """Whether a table is in the database, asked of the schema the connection holds, which a
+    CREATE, a DROP and a rollback all move. A view would answer too, so none is asked for here."""
     rows = await connection.execute_fetchall(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+        "SELECT 1 FROM pragma_table_info(?, 'main') LIMIT 1", (table,)
     )
     return bool(rows)
 

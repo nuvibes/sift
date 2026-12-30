@@ -40,18 +40,28 @@ SELECT s.asset_id AS asset_id FROM stored_twice s
  LIMIT :limit
 """
 
-#: What each user is allowed and hidden at each copy's place, by the verdict's own fragments.
+#: What each user is allowed and hidden at each copy's place, by the verdict's own fragments: each
+#: folder judged once, however many of the copies are in it.
 _PLACE_FOR_EVERY_USER = splice(
     """
-SELECT l.id AS location_id, p.user_id AS user_id,
-       CASE WHEN r.id IS NULL THEN 1 ELSE {{PLACE_RESTRICTED}} END AS restricted,
-       CASE WHEN r.id IS NULL THEN 0 ELSE {{PLACE_SHARED}} END AS shared,
-       CASE WHEN r.id IS NULL THEN 1 ELSE {{PLACE_VAULTED}} END AS vaulted
-  FROM asset_locations l
- CROSS JOIN (SELECT id AS user_id FROM users) p
-  LEFT JOIN library_roots r ON r.id = l.root_id{{PLACE_REACHED_JOIN}}
- WHERE l.id IN (SELECT value FROM json_each(:ids))
- ORDER BY l.id, p.user_id
+WITH copies AS MATERIALIZED (
+  SELECT id, root_id, folder_id FROM asset_locations
+   WHERE id IN (SELECT value FROM json_each(:ids))
+),
+places AS MATERIALIZED (
+  SELECT l.root_id, l.folder_id,
+         group_concat(p.user_id || ':'
+           || CASE WHEN r.id IS NULL THEN 1 ELSE {{PLACE_RESTRICTED}} END
+           || CASE WHEN r.id IS NULL THEN 0 ELSE {{PLACE_SHARED}} END
+           || CASE WHEN r.id IS NULL THEN 1 ELSE {{PLACE_VAULTED}} END,
+           ',' ORDER BY p.user_id) AS said
+    FROM (SELECT DISTINCT root_id, folder_id FROM copies) l
+   CROSS JOIN (SELECT id AS user_id FROM users) p
+    LEFT JOIN library_roots r ON r.id = l.root_id{{PLACE_REACHED_JOIN}}
+   GROUP BY l.root_id, l.folder_id
+)
+SELECT c.id AS location_id, s.said AS said
+  FROM copies c JOIN places s ON s.root_id = c.root_id AND s.folder_id IS c.folder_id
 """,
     PLACE_RESTRICTED=PLACE_RESTRICTED,
     PLACE_SHARED=PLACE_SHARED,
@@ -100,12 +110,7 @@ class ExtraCopyReads:
         if not location_ids:
             return {}
         rows = await self._db.fetch_all(_PLACE_FOR_EVERY_USER, {"ids": json.dumps(location_ids)})
-        said: dict[str, list[str]] = {}
-        for row in rows:
-            said.setdefault(str(row["location_id"]), []).append(
-                f"{row['user_id']}:{row['restricted']}{row['shared']}{row['vaulted']}"
-            )
-        return {location_id: ",".join(bits) for location_id, bits in said.items()}
+        return {str(row["location_id"]): str(row["said"]) for row in rows}
 
     async def anchoring(self, location_ids: Sequence[str]) -> set[str]:
         """The copies whose folder a Photo Set holding their file was made from."""

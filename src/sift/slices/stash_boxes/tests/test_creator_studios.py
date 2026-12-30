@@ -346,19 +346,14 @@ class _Access:
     async def get_asset(self, viewer: Viewer, asset_id: str) -> object:
         return object()
 
-    async def visible_sites(self, viewer: Viewer, ids: list[str]) -> dict[str, object]:
-        return {one: _Named(one) for one in ids}
+    async def sites_shown(self, viewer: Viewer, ids: list[str]) -> set[str]:
+        return set(ids)
 
-    async def visible_people(self, viewer: Viewer, ids: list[str]) -> dict[str, object]:
-        return {}
+    async def people_shown(self, viewer: Viewer, ids: list[str]) -> set[str]:
+        return set()
 
-    async def visible_tags(self, viewer: Viewer, ids: list[str]) -> dict[str, object]:
-        return {}
-
-
-class _Named:
-    def __init__(self, name: str) -> None:
-        self.name = name
+    async def tags_shown(self, viewer: Viewer, ids: list[str]) -> set[str]:
+        return set()
 
 
 class _Content:

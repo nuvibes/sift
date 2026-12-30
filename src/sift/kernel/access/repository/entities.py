@@ -564,11 +564,12 @@ stored(id, kind, n) AS (
   -- files (`loop_tag` in the loops statement). Not a pair (no file carries the tag), so each is
   -- read here against the Loop's own stored count, which is alive exactly when the Loop's file is
   -- one this viewer may be shown, by the same vault test as the pairs; and counted only when no
-  -- alive pair already reached it, because a Loop reached both ways is one Loop.
+  -- alive pair already reached it, because a Loop reached both ways is one Loop. In this order by
+  -- name: with most Loops under one tag, the planner reads every Loop for every card.
   SELECT s.id, 'loop', COUNT(*)
     FROM page s
-    CROSS JOIN loop_tags lt ON lt.tag_id = s.id
-    JOIN {{KEPT_LOOPS}} ec
+    CROSS JOIN loop_tags lt INDEXED BY ix_loop_tags_tag ON lt.tag_id = s.id
+    CROSS JOIN {{KEPT_LOOPS}} ec
       ON ec.user_id = :viewer AND ec.kind = 'loop' AND ec.object_id = lt.loop_id
    WHERE :kind = 'tag'
      AND CASE WHEN :reveal = 1 THEN ec.permitted ELSE ec.permitted - ec.concealed END > 0

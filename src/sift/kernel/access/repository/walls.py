@@ -151,18 +151,23 @@ def covers_by_ids(statement: str, name: str) -> str:
     """A wall's read by ids reprojected to the row's id and its cover columns alone, in no order:
     the same rows the wall would show this viewer, each cover gated by the wall's own expression,
     without the counts, names and marks a card needs and a chip does not."""
-    wall = _wall(statement, name)
-    columns = _columns_of(wall.columns)
+    columns = _columns_of(_wall(statement, name).columns)
     missing = [one for one in COVER_COLUMNS if one not in columns]
     if missing:  # pragma: no cover (reaching this means a wall's projection was edited)
         raise RuntimeError(f"{name} no longer projects {', '.join(missing)}")
-    picked = ",\n       ".join(f"{columns[one]} AS {one}" for one in COVER_COLUMNS)
-    return (
-        wall.ctes
-        + f"{_SELECT_AT}{wall.alias}.id AS id,\n       {picked}"
-        + wall.from_at
-        + wall.body
-    )
+    return _ids_and(statement, name, *(f"{columns[one]} AS {one}" for one in COVER_COLUMNS))
+
+
+def shown_by_ids(statement: str, name: str) -> str:
+    """The same rows with nothing read but each one's id, for a caller that only asks which of
+    its own ids this viewer may be shown."""
+    return _ids_and(statement, name)
+
+
+def _ids_and(statement: str, name: str, *picked: str) -> str:
+    wall = _wall(statement, name)
+    columns = ",\n       ".join((f"{wall.alias}.id AS id", *picked))
+    return wall.ctes + _SELECT_AT + columns + wall.from_at + wall.body
 
 
 #: A row only a file in the vault puts on a wall is a LOCKED TILE: every file under it this viewer

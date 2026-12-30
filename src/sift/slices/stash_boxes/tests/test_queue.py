@@ -305,29 +305,27 @@ async def test_a_record_missing_a_field_it_once_had_is_a_decision_that_cannot_be
         assert await queue.reverse(ADMIN, "r1", payload) is False
 
 
-async def test_names_are_read_once_per_kind_and_only_where_the_viewer_may_see_them() -> None:
-    """A person, a Site and a tag each named by their own batched read; one this viewer may not
-    see is absent rather than named."""
-    from types import SimpleNamespace
-
-    from sift.slices.stash_boxes.queue import names_of
+async def test_what_is_shown_is_asked_once_per_kind_and_names_nothing() -> None:
+    """A person, a Site and a tag each by their own batched read; one this viewer may not see is
+    absent."""
+    from sift.slices.stash_boxes.queue import shown_of
 
     asked: list[tuple[str, list[str]]] = []
 
     class Access:
-        async def visible_people(self, viewer: Viewer, ids: list[str]) -> dict[str, object]:
+        async def people_shown(self, viewer: Viewer, ids: list[str]) -> set[str]:
             asked.append(("people", list(ids)))
-            return {"p1": SimpleNamespace(name="Ada Byron")}
+            return {"p1"}
 
-        async def visible_sites(self, viewer: Viewer, ids: list[str]) -> dict[str, object]:
+        async def sites_shown(self, viewer: Viewer, ids: list[str]) -> set[str]:
             asked.append(("sites", list(ids)))
-            return {"s1": SimpleNamespace(name="Northlight")}
+            return {"s1"}
 
-        async def visible_tags(self, viewer: Viewer, ids: list[str]) -> dict[str, object]:
+        async def tags_shown(self, viewer: Viewer, ids: list[str]) -> set[str]:
             asked.append(("tags", list(ids)))
-            return {"t1": SimpleNamespace(name="outdoor")}
+            return {"t1"}
 
-    named = await names_of(
+    shown = await shown_of(
         Access(),  # type: ignore[arg-type]
         Viewer(id="account-1", role=Role.ADMIN),
         [
@@ -338,9 +336,5 @@ async def test_names_are_read_once_per_kind_and_only_where_the_viewer_may_see_th
         ],
     )
 
-    assert named == {
-        (Subject.PERSON, "p1"): "Ada Byron",
-        (Subject.SITE, "s1"): "Northlight",
-        (Subject.TAG, "t1"): "outdoor",
-    }
+    assert shown == {(Subject.PERSON, "p1"), (Subject.SITE, "s1"), (Subject.TAG, "t1")}
     assert asked == [("people", ["p1"]), ("sites", ["s1"]), ("tags", ["t1", "t2"])]

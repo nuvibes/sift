@@ -219,24 +219,22 @@ async def name_of(
     return None if tag is None else tag.name
 
 
-async def names_of(
+async def shown_of(
     access: Repository, viewer: Viewer, subjects: Iterable[tuple[Subject, str]]
-) -> dict[tuple[Subject, str], str]:
-    """What each subject is called for this viewer, one scoped read per kind; absent if unseen."""
+) -> set[tuple[Subject, str]]:
+    """Which of these subjects this viewer may be shown, one scoped read per kind, naming none."""
     wanted: dict[Subject, list[str]] = {}
     for subject, local_id in subjects:
         wanted.setdefault(subject, []).append(local_id)
-    named: dict[tuple[Subject, str], str] = {}
-    if people := wanted.get(Subject.PERSON):
-        for local_id, person in (await access.visible_people(viewer, people)).items():
-            named[(Subject.PERSON, local_id)] = person.name
-    if sites := wanted.get(Subject.SITE):
-        for local_id, site in (await access.visible_sites(viewer, sites)).items():
-            named[(Subject.SITE, local_id)] = site.name
-    if tags := wanted.get(Subject.TAG):
-        for local_id, tag in (await access.visible_tags(viewer, tags)).items():
-            named[(Subject.TAG, local_id)] = tag.name
-    return named
+    shown: set[tuple[Subject, str]] = set()
+    for subject, read in (
+        (Subject.PERSON, access.people_shown),
+        (Subject.SITE, access.sites_shown),
+        (Subject.TAG, access.tags_shown),
+    ):
+        if ids := wanted.get(subject):
+            shown.update((subject, local_id) for local_id in await read(viewer, ids))
+    return shown
 
 
 class LinkedQueue:
@@ -262,7 +260,7 @@ class LinkedQueue:
     async def survey(self, viewer: Viewer) -> Summary:
         # Counted over what this viewer may be shown, as the page is.
         keys = await self._service.ledger_keys()
-        seen = await names_of(self._access, viewer, ((one.subject, one.local_id) for one in keys))
+        seen = await shown_of(self._access, viewer, ((one.subject, one.local_id) for one in keys))
         return Summary(
             name=LINKED,
             title=self.title,
@@ -303,7 +301,7 @@ class UndecidedQueue:
 
     async def survey(self, viewer: Viewer) -> Summary:
         keys = await self._service.undecided_keys()
-        seen = await names_of(self._access, viewer, keys)
+        seen = await shown_of(self._access, viewer, keys)
         return Summary(
             name=UNDECIDED,
             title=self.title,
@@ -345,7 +343,7 @@ class StudioQueue:
 
     async def survey(self, viewer: Viewer) -> Summary:
         asked = await self._studios.questions()
-        seen = await names_of(self._access, viewer, ((Subject.SITE, one.site_id) for one in asked))
+        seen = await shown_of(self._access, viewer, ((Subject.SITE, one.site_id) for one in asked))
         return Summary(
             name=STUDIOS,
             title=self.title,
