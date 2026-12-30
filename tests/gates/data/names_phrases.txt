@@ -74,6 +74,7 @@ Client Mode
 Close Friends
 Close Sift
 Cloudflare Tunnel
+Collection Beach
 Collection Best
 Collection Keepers
 Collection Marram
@@ -410,6 +411,7 @@ Show Tags
 Sift Downloads
 Simple Icons
 Since Stash
+Site Beach
 Site Cedar Vale
 Site Discord
 Site Foo
