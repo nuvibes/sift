@@ -159,6 +159,20 @@ describe('where each library folder is', () => {
 		expect(badge()).toBe('On a disk in the computer running Sift');
 	});
 
+	it('says why Sift may not write in a folder, beside where the folder is', async () => {
+		const why = "Sift isn't allowed to write in this folder.";
+		const badges = () =>
+			[...host!.querySelectorAll('.badge')].map((one) => one.getAttribute('aria-label'));
+		serving([root({ cannot_write: why })]);
+		await open();
+		expect(badges()).toEqual([why, 'On a disk in the computer running Sift']);
+		void unmount(mounted!);
+
+		serving([root({ cannot_write: null })]);
+		await open();
+		expect(badges()).toEqual(['On a disk in the computer running Sift']);
+	});
+
 	it('says when Sift cannot see a local folder', async () => {
 		serving([root({ reachable: false })]);
 		await open();

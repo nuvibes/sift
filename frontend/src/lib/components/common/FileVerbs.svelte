@@ -831,6 +831,8 @@
 		if (session.isAdmin) loadSongLookup();
 		// The same for Run task's passes: an admin's list, loaded by the first menu that wants it.
 		if (session.isAdmin) loadRunNowGroups();
+		// One file whose folder Sift may not write in: no door that writes beside it opens either.
+		const writable = movable.possible && !(ids.length === 1 && unorganizable[ids[0]]);
 		return fileVerbs(
 			{
 				...facts,
@@ -856,9 +858,8 @@
 				rating: sharedRating(ids),
 				allLocked: allLocked(ids),
 				allPinned: allArePinned(ids),
-				canMove: movable.possible && !(ids.length === 1 && unorganizable[ids[0]]),
-				// Compressing needs a folder Sift may write to, which Move proves too.
-				canCompress: movable.possible
+				canMove: writable,
+				canCompress: writable
 			},
 			saving
 		);

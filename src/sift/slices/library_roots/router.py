@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, status
 
-from sift.kernel import wiring
+from sift.kernel import lanes, wiring
 from sift.kernel.access import (
     Folder,
     FolderContents,
@@ -27,12 +27,12 @@ from sift.kernel.audience import EVERY_ADMIN
 from sift.kernel.changes import About, announce
 from sift.kernel.config import Settings
 from sift.kernel.content import FolderRow, LibraryError, LibraryStore, Root, RootKind
-from sift.kernel.content.library import FolderNotAnswering
+from sift.kernel.content.library import FolderMissing, FolderNotAnswering, FolderSilent
 from sift.kernel.db import Database
 from sift.kernel.hardware import machine_name
 from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
 from sift.kernel.ledger import Actor
-from sift.kernel.library_write import LibraryWriteRefused
+from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
 from sift.kernel.paths import PathEscape, Presence, confine, is_writable, presence
 from sift.kernel.seams import SettingsSeam
@@ -108,6 +108,28 @@ async def _presence_elsewhere(path: Path) -> Presence:
         return "silent"
 
 
+#: What a library folder Sift may not write in costs, for the sentence on its row.
+_ROW_COST = "Sift can't rename, move or modify the files in it"
+
+
+async def _why_not_written(path: Path) -> str | None:
+    """The reason this folder refuses writing now; None too where the disk did not say in time."""
+    try:
+        await asyncio.wait_for(check_folder_may_change(path, so=_ROW_COST), _REACHABLE_TIMEOUT)
+    except LibraryWriteRefused as refused:
+        gone = isinstance(refused.__cause__, FolderMissing | FolderSilent)
+        return None if gone else str(refused)
+    except (TimeoutError, lanes.StoppedAnswering):
+        return None
+    return None
+
+
+async def _refusing(roots: Sequence[Root]) -> dict[str, str | None]:
+    """The reason each of these library folders refuses writing, all asked together."""
+    said = await asyncio.gather(*(_why_not_written(Path(one.abs_path)) for one in roots))
+    return dict(zip((one.id for one in roots), said, strict=True))
+
+
 def _refused(refusal: LibraryError) -> HTTPException:
     """A folder that can't be used is a 400; one whose storage didn't answer, a 409 to try again."""
     silent = isinstance(refusal, FolderNotAnswering)
@@ -123,6 +145,7 @@ def _root_view(
     mark: GrantMark | None = None,
     reachable: bool | None = None,
     presence: Presence | None = None,
+    cannot_write: str | None = None,
     machine: str | None = None,
     scanning: bool = False,
     placed: bool = True,
@@ -143,6 +166,7 @@ def _root_view(
         guests_off=mark.guests_off if mark else False,
         reachable=reachable,
         presence=presence,
+        cannot_write=cannot_write,
         machine=machine if placed else None,
         scanning=scanning,
     )
@@ -307,6 +331,7 @@ async def list_roots(
     for root in roots:
         if root.kind != RootKind.NAS:
             where[root.id] = presence(Path(root.abs_path))
+    cannot_write = await _refusing([root for root in roots if where.get(root.id) == "here"])
     # `reachable` is the older one-word reading of `presence`.
     reachable = {root_id: found == "here" for root_id, found in where.items()}
     # One machine runs this server, so one answer for every local root.
@@ -321,6 +346,7 @@ async def list_roots(
                 mark=marks.get(tops[root.id].id) if root.id in tops else None,
                 reachable=reachable.get(root.id),
                 presence=where.get(root.id),
+                cannot_write=cannot_write.get(root.id),
                 machine=None if root.kind == RootKind.NAS else here,
                 scanning=root.id in scanning,
                 placed=not answering_outside(),

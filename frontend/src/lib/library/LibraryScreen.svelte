@@ -621,6 +621,13 @@
 
 						{#snippet trailing()}
 							<span class="marks">
+								{#if root.cannot_write}
+									<Tooltip label={root.cannot_write}>
+										<span class="badge down" role="img" aria-label={root.cannot_write}>
+											<Icon name="warning" size={14} />
+										</span>
+									</Tooltip>
+								{/if}
 								{#if root.kind === 'nas'}
 									<!--
 										Two states, because the server proves two: the folder answers,

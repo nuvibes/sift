@@ -85,3 +85,50 @@ it("says the folders couldn't be read, not that every folder is read-only", asyn
 	expect(said).toContain("Sift couldn't read your folders. Try again in a moment.");
 	expect(said.join(' ')).not.toContain('read-only');
 });
+
+it.each([
+	['refuses writing', false, ['compress', 'edit'], []],
+	['may be written in', true, [], ['compress', 'move', 'rename', 'edit']]
+])(
+	'offers what writes beside one file by whether its folder %s',
+	async (_how, can_organize, greyed, offered) => {
+		get.mockImplementation(async (path: string) => {
+			if (path === '/library/roots') return ROOTS;
+			if (path === '/library/folders') return FOLDERS;
+			if (path === '/assets/f-otter/organize')
+				return { can_organize, reason: can_organize ? null : 'Not here.', copies: [] };
+			return {};
+		});
+		session.viewer = { role: 'admin', can_save_to_device: true } as Viewer;
+		movable.forget();
+		await movable.ensure();
+		let menu: ((ids: string[], subjectId?: string) => Verb[]) | null = null;
+		const file = { media_type: 'video', favorite: false, rating: null, concealed: false };
+		instance = mount(Probe, {
+			target: document.body,
+			props: {
+				items: ['f-otter', 'f-heron'].map((id) => ({
+					...file,
+					id,
+					original_filename: `${id}.mp4`
+				})),
+				selection: new Selection(),
+				ondoors: (doors: { menu: typeof menu }) => (menu = doors.menu)
+			}
+		});
+		flushSync();
+		const drawn = (ids: string[]) =>
+			flatVerbs(menu!(ids, ids[0])).filter((verb) =>
+				['move', 'rename', 'edit', 'compress'].includes(verb.id)
+			);
+		drawn(['f-otter']);
+
+		await vi.waitFor(() => {
+			const now = drawn(['f-otter']);
+			expect(now.filter((verb) => verb.disabled).map((verb) => verb.id)).toEqual(greyed);
+			expect(now.filter((verb) => !verb.disabled).map((verb) => verb.id)).toEqual(offered);
+		});
+		// Several files are not asked one by one: each folder answers when the press reaches it.
+		expect(drawn(['f-otter', 'f-heron']).every((verb) => !verb.disabled)).toBe(true);
+	}
+);

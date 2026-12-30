@@ -114,9 +114,11 @@ describe('a share that takes its time to answer', () => {
 			]
 		]);
 
-		waiting[0]([share('r1', { reachable: false, presence: 'silent' })]);
+		const cannot_write = 'Not here.';
+		waiting[0]([share('r1', { reachable: false, presence: 'silent', cannot_write })]);
 		await vi.waitFor(() => expect(library.roots[0].reachable).toBe(false));
 		expect(library.roots[0].presence).toBe('silent');
+		expect(library.roots[0].cannot_write).toBe(cannot_write);
 		expect(said(library)[1]).toEqual(['r2', true]);
 	});
 

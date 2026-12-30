@@ -33,6 +33,9 @@ class RootView(Wire):
     #: The folder answered (here), its drive or share did not (silent), or the folder is gone
     #: (missing).
     presence: Literal["here", "silent", "missing"] | None = None
+    #: Why Sift may not write in the folder, said for the person; None where it may, and where
+    #: `presence` already says what is wrong.
+    cannot_write: str | None = None
     #: A scan of it is waiting or under way, so folders inside it may still arrive.
     scanning: bool = False
     #: Answered when it is shown again: the files that left it and stay hidden by themselves.

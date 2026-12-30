@@ -46,6 +46,8 @@ function root(id = 'r1') {
 		created_at: 0,
 		reachable: true,
 		presence: 'here' as const,
+		cannot_write: null,
+		still_hidden: 0,
 		shared: false,
 		restricted: false,
 		shared_here: false,

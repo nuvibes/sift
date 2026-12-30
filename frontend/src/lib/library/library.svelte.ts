@@ -19,7 +19,9 @@ const notAsked = (root: Root) => root.reachable === null;
 
 /** A row with what another reading of it heard from its share. */
 function answered(root: Root, heard: Root | undefined): Root {
-	return heard ? { ...root, reachable: heard.reachable, presence: heard.presence } : root;
+	if (!heard) return root;
+	const { reachable, presence, cannot_write } = heard;
+	return { ...root, reachable, presence, cannot_write };
 }
 
 export class Library {
