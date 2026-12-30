@@ -18,7 +18,7 @@ from sift.kernel.access import Role, Viewer
 from sift.kernel.access.sentences import text_of
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.wire import HistoryPiece
-from sift.slices.insights import path, recaps, recaps_draw, recaps_recipes, store
+from sift.slices.insights import path, recaps, recaps_draw, recaps_periods, recaps_recipes, store
 from sift.slices.insights.metrics import METRICS_VERSION
 from sift.slices.insights.recaps import PeriodKind, due, period_of
 from sift.slices.insights.recaps_models import NamedThing, Recap, RecapCard, RecapHead, Recipe
@@ -469,10 +469,11 @@ def test_a_span_is_sought_and_never_walks_the_days_outside_it() -> None:
     assert totals.of(wanted, wanted + timedelta(days=1)) == {("sittings", ""): (2, 2)}
     assert asked < 50
     name, day = recaps.source("sittings"), recaps.source("sittings", f"@{wanted}~{wanted}")
-    hidden = recaps_draw._Hidden(totals, recaps_draw._figures_of([name, day]))
+    whole, one = recaps_draw._apart(name), recaps_draw._apart(day)
+    hidden = recaps_draw._Hidden(totals, {(whole.metric, whole.base)})
     asked = 0
-    month = {"": (wanted, wanted + timedelta(days=30))}
-    assert (hidden.part(name, month), hidden.part(day, month)) == (31, 1)
+    month = {"": (str(wanted), str(wanted + timedelta(days=30)))}
+    assert (hidden.part(whole, month), hidden.part(one, month)) == (31, 1)
     assert asked == 0
 
 
@@ -489,12 +490,35 @@ async def test_the_list_counts_its_cards_without_saying_them(
     shown = [len((await open_as(world, recap_id, one)).cards) for one in readers]
 
     def said_aloud(*_: object) -> None:
-        raise AssertionError("a card was said")
+        raise AssertionError("a card was said, or what it said was read")
 
     monkeypatch.setattr(recaps_draw, "_spoken", said_aloud)
+    monkeypatch.setattr(recaps_draw, "kept_cards", said_aloud)
     listed = [await recaps.heads(world.db, one, today=OCTOBER_FIRST) for one in readers]
     assert [heads[0].cards for heads, _ in listed] == shown
     assert len(set(shown)) > 1
+
+
+async def test_a_source_is_read_apart_once_however_many_recaps_keep_it(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await september(world)
+    await made(world)
+    row, *_ = await store.recaps_of(world.db, world.user)
+    period = recaps.period_from_key(row.period)
+    assert period is not None
+    kept = [(period, recaps_draw.kept_cards(row.body))]
+    names: list[str] = []
+    parts = recaps_periods._parts
+
+    def counted(name: str) -> tuple[str, str, str]:
+        names.append(name)
+        return parts(name)
+
+    monkeypatch.setattr(recaps_draw, "_parts", counted)
+    once = await recaps_draw._hidden_parts(world.db, world.user, kept)
+    assert await recaps_draw._hidden_parts(world.db, world.user, kept * 5) == once * 5
+    assert len(names) == 2 * len(set(names)) > 0
 
 
 async def test_the_days_are_read_in_order_whatever_order_they_came_in(

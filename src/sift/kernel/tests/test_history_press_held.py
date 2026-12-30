@@ -12,7 +12,7 @@ import pytest
 
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access import history_feed, history_held, visibility_refill
-from sift.kernel.access.history_events import _FILTERED, NOTHING_HIDDEN
+from sift.kernel.access.history_events import _FILTERED, DEFAULT_LIMIT, NOTHING_HIDDEN
 from sift.kernel.access.history_feed import Press, presses_recent
 from sift.kernel.access.history_press_totals import totals_differences
 from sift.kernel.access.viewer import Role, Viewer
@@ -167,14 +167,11 @@ async def _same_as_walked(db: Database) -> None:
                 patch.setattr(history_feed, "_asked_of_closings", asked)
                 patch.setattr(history_held, "ACTS_A_FILE", 10_000 if closings else -1)
                 patch.setattr(history_held, "ACTS_A_THING", 10_000 if closings else -1)
-                stored, total = await presses_recent(db, viewer)
-                way = (viewer.show_hidden, closings)
-                assert [_line(one) for one in stored] == await _walked(db, viewer), way
-                assert total == await _shown(db, viewer, None) == len(stored), way
-        for kind in KINDS[1:]:
-            lines, total = await presses_recent(db, viewer, kind=kind)
-            assert total == len(lines) == await _shown(db, viewer, kind), (viewer.show_hidden, kind)
-            assert [_line(one) for one in lines] == await _walked(db, viewer, kind), kind
+                for kind in KINDS:
+                    lines, total = await presses_recent(db, viewer, kind=kind)
+                    way = (viewer.show_hidden, closings, kind)
+                    assert total == len(lines) == await _shown(db, viewer, kind), way
+                    assert [_line(one) for one in lines] == await _walked(db, viewer, kind), way
 
 
 async def test_every_write_that_hides_or_shows_leaves_the_line_the_walk_gives(
@@ -382,21 +379,45 @@ async def test_what_hidden_holds_is_sought_and_not_walked_for_each_press(record:
     assert few < many < few + 200 * FILES, (few, many)
 
 
-async def test_a_kind_costs_its_presses_and_never_their_acts(record: Database) -> None:
+@pytest.mark.parametrize("closings", [False, True])
+async def test_a_kind_costs_its_presses_and_never_their_acts(
+    record: Database, closings: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def asked(*_args: object) -> bool:
+        return closings
+
+    monkeypatch.setattr(history_feed, "_asked_of_closings", asked)
+
     async def steps(acts: int) -> int:
         await record.execute("DELETE FROM workbench_decisions")
         await _press(record, acts)
-        return await _cost(record, "hits AS", "person")
+        return await _cost(record, "hits AS" if closings else "unshown AS", "person")
 
     small, large = await steps(300), await steps(1_200)
     assert 0 < large <= small * 1.1, (small, large)
 
 
-async def _page_steps(db: Database, kind: str | None) -> int:
+async def test_a_kind_asks_the_vault_only_of_presses_hidden_holds_an_act_of(
+    record: Database,
+) -> None:
+    """A press in sight costs its place in the count, and one act in Hidden is still off the page."""
+    await record.execute("UPDATE viewer_assets SET concealed = 1 WHERE asset_id = 'a0010'")
+
+    async def steps(first: int, presses: int) -> int:
+        for n in range(first, presses):
+            await _press(record, 1, first=n, at=AT + n * 9_000)
+        assert (await presses_recent(record, ADMIN, kind="person"))[1] == presses - 1
+        return await _page_steps(record, "person", limit=10)
+
+    few, many = await steps(0, 60), await steps(60, 180)
+    assert 0 < many - few < 60 * 120, (few, many)
+
+
+async def _page_steps(db: Database, kind: str | None, *, limit: int = DEFAULT_LIMIT) -> int:
     """The engine steps of every statement of one page."""
     counted = Counted(db.path)
     try:
-        await presses_recent(cast(Database, counted), ADMIN, kind=kind)
+        await presses_recent(cast(Database, counted), ADMIN, kind=kind, limit=limit)
         return sum(counted.each)
     finally:
         counted.connection.close()

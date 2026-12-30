@@ -183,8 +183,8 @@ class _Totals:
         start = bisect_left(self.rows, low, key=_DAY)
         return self.rows[start : bisect_right(self.rows, high, lo=start, key=_DAY)]
 
-    def of(self, first: date, last: date) -> dict[tuple[str, str], tuple[int, int]]:
-        low, high = first.isoformat(), last.isoformat()
+    def of(self, first: date | str, last: date | str) -> dict[tuple[str, str], tuple[int, int]]:
+        low, high = str(first), str(last)
         out: dict[tuple[str, str], tuple[int, int]] = {}
         for row in self.between(low, high):
             whole, hidden = out.get((row.metric, row.key), (0, 0))

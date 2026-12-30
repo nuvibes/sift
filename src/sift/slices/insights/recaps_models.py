@@ -136,9 +136,15 @@ class Recipe(Wire):
     wall: Wall | None = None
 
 
-class KeptCard(RecapCard):
+class KeptRecipe(Wire):
+    """What a frozen card is drawn from, without what it said when it was made."""
+
+    kind: CardKind
+    recipe: Recipe | None = None
+
+
+class KeptCard(RecapCard, KeptRecipe):
     """A card as frozen in `recaps.body`. `hidden_things` here is every id the card names."""
 
-    recipe: Recipe | None = None
     #: The file `accent_hue` was read from: a reader who may not be shown it is not given its hue.
     accent_of: str | None = None

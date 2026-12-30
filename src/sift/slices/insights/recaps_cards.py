@@ -87,6 +87,8 @@ class Said:
     cover: str | None = None
     rows: tuple[NamedRow, ...] = ()
     chart: Chart | None = None
+    #: The time in each clock hour, made the card's chart as it is said: a counted card needs none.
+    hours: Mapping[str, int] | None = None
     calendar: Calendar | None = None
     cells: tuple[Cell, ...] = ()
     #: What the card leads with: a few words, and a line or two over its figure.
@@ -215,18 +217,9 @@ def _when(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said
     if hour is None or (day is None and period.kind is not PeriodKind.DAY):
         return None
     busiest = statements.busiest_hour(int(hour[0]), hour[1], period.hours)
-    hours = Chart(
-        unit="ms",
-        bars=[
-            Bar(
-                label=key,
-                parts=[BarPart(kind="all", value=figures.get(source("viewed_ms:hour", key), 0))],
-            )
-            for key in _HOURS
-        ],
-    )
+    hours = {key: figures.get(source("viewed_ms:hour", key), 0) for key in _HOURS}
     if day is None:
-        return Said(busiest or (), source("viewed_ms:hour", hour[0]), "Viewed", "ms", chart=hours)
+        return Said(busiest or (), source("viewed_ms:hour", hour[0]), "Viewed", "ms", hours=hours)
     weekday = statements.busiest_weekday(
         period.said_on(today), int(day[0]), day[1], figures.get(source("viewed_ms"), 0)
     )
@@ -237,7 +230,7 @@ def _when(figures: Figures, recipe: Recipe, period: Period, today: date) -> Said
         source("viewed_ms:weekday", day[0]),
         "Viewed",
         "ms",
-        chart=hours,
+        hours=hours,
     )
 
 
@@ -712,6 +705,13 @@ def _figure_names(words: Said) -> tuple[str, ...]:
     return (words.figure,) if isinstance(words.figure, str) else words.figure
 
 
+def _by_hour(hours: Mapping[str, int]) -> Chart:
+    return Chart(
+        unit="ms",
+        bars=[Bar(label=key, parts=[BarPart(kind="all", value=n)]) for key, n in hours.items()],
+    )
+
+
 def _said(kind: str, words: Said | None, figures: Figures) -> RecapCard | None:
     if words is None:
         return None
@@ -736,7 +736,7 @@ def _said(kind: str, words: Said | None, figures: Figures) -> RecapCard | None:
         figure=figure,
         cover=words.cover,
         rows=list(words.rows),
-        chart=words.chart,
+        chart=words.chart if words.hours is None else _by_hour(words.hours),
         calendar=words.calendar,
         wall=words.wall,
         figures=[

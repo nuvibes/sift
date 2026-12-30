@@ -38,12 +38,12 @@ from __future__ import annotations
 import asyncio
 import math
 from bisect import bisect_left, bisect_right
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, replace
 from datetime import date
 from io import BytesIO
-from typing import cast
+from typing import NamedTuple, cast
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -71,6 +71,7 @@ from sift.slices.insights.recaps_cards import (
 from sift.slices.insights.recaps_models import (
     CardKind,
     KeptCard,
+    KeptRecipe,
     NamedThing,
     RecapCard,
     RecapHead,
@@ -98,15 +99,21 @@ from sift.slices.insights.store import RecapRow
 log = get_logger(__name__)
 
 _CARDS: TypeAdapter[list[KeptCard]] = TypeAdapter(list[KeptCard])
+_RECIPES: TypeAdapter[list[KeptRecipe]] = TypeAdapter(list[KeptRecipe])
 
 
-def kept_cards(body: str) -> list[KeptCard]:
-    """The cards a recap keeps. A body that does not read as cards draws as none, and says so."""
+def _read[T](cards: TypeAdapter[list[T]], body: str) -> list[T]:
+    """What a recap keeps. A body that does not read as cards draws as none, and says so."""
     try:
-        return _CARDS.validate_json(body)
+        return cards.validate_json(body)
     except ValidationError:
         log.warning("insights.recap_unreadable")
         return []
+
+
+def kept_cards(body: str) -> list[KeptCard]:
+    """The cards a recap keeps."""
+    return _read(_CARDS, body)
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,7 +129,7 @@ def _stub(kind: str) -> RecapCard:
 
 
 def _draw(
-    cards: Sequence[KeptCard],
+    cards: Sequence[KeptRecipe],
     period: Period | None,
     viewer: Viewer,
     hidden: Mapping[str, int],
@@ -149,7 +156,7 @@ def _draw(
 
 
 def _draw_cards(
-    cards: Sequence[KeptCard],
+    cards: Sequence[KeptRecipe],
     period: Period | None,
     viewer: Viewer,
     hidden: Mapping[str, int],
@@ -173,14 +180,18 @@ def _draw_cards(
     for card in cards:
         recipe = card.recipe
         if recipe is None or period is None:
-            out.append(RecapCard(**card.model_dump(exclude=_KEPT_ONLY)))
+            whole_card = isinstance(card, KeptCard)
+            out.append(
+                RecapCard(**card.model_dump(exclude=_KEPT_ONLY)) if whole_card else _stub(card.kind)
+            )
             continue
+        partly = any(hidden.get(name) for name in recipe.sources)
         # A named thing is hidden for this reader now when all of its figure in the period is:
         # the store's split says so for a hidden person or Site, for one whose every file is, and
         # for a hidden file.
         gone_now = [
             one.id
-            for one in recipe.named
+            for one in (recipe.named if partly else ())
             if any(
                 (whole := recipe.sources.get(name, 0)) > 0 and hidden.get(name, 0) >= whole
                 for name in _naming(one, recipe)
@@ -196,13 +207,12 @@ def _draw_cards(
             something_hidden = True
             _leave_stub(out, card.kind, placeholder)
             continue
-        figures = {
-            name: _without_hidden(hidden, name, whole) if locked else whole
-            for name, whole in recipe.sources.items()
-        }
-        figures.update(dict.fromkeys(taken, 0))
-        if locked and any(hidden.get(name, 0) for name in recipe.sources):
+        figures = recipe.sources
+        if locked and partly:
             something_hidden = True
+            figures = {name: _without_hidden(hidden, name, n) for name, n in figures.items()}
+        if taken:
+            figures = {**figures, **dict.fromkeys(taken, 0)}
         if counting:
             words = BUILT[card.kind](figures, recipe, period, today)
             drawn = None if words is None else _stub(card.kind)
@@ -275,7 +285,7 @@ def _without_hidden(hidden: Mapping[str, int], name: str, whole: int) -> int:
     return whole - min(hidden.get(name, 0), whole)
 
 
-def _short(cards: Sequence[KeptCard], hidden: Mapping[str, int]) -> bool:
+def _short(cards: Sequence[KeptRecipe], hidden: Mapping[str, int]) -> bool:
     """Whether the visits this reader may be told of fall under the floor a recap needs."""
     sittings = next(
         (
@@ -399,12 +409,35 @@ def _naming(one: NamedThing, recipe: Recipe) -> list[str]:
     ]
 
 
-def _sources_of(cards: Sequence[KeptCard]) -> set[str]:
+def _sources_of(cards: Sequence[KeptRecipe]) -> set[str]:
     return {name for card in cards if card.recipe is not None for name in card.recipe.sources}
 
 
+class _Source(NamedTuple):
+    """A source's name read apart, once for every recap that keeps it."""
+
+    scope: str
+    metric: str
+    key: str
+    #: The key its rows are kept under, and the days it is read over where it says its own.
+    base: str
+    days: tuple[str, str] | None
+
+
+def _apart(name: str) -> _Source:
+    scope, metric, key = _parts(name)
+    span = span_of(key)
+    if span is None:
+        return _Source(scope, metric, key, key, None)
+    return _Source(scope, metric, key, span[0], _iso(span[1:]))
+
+
+def _iso(days: tuple[date, date]) -> tuple[str, str]:
+    return days[0].isoformat(), days[1].isoformat()
+
+
 async def _hidden_parts(
-    database: Database, user_id: str, recaps: Sequence[tuple[Period, Sequence[KeptCard]]]
+    database: Database, user_id: str, recaps: Sequence[tuple[Period, Sequence[KeptRecipe]]]
 ) -> list[dict[str, int]]:
     """The hidden part of every source of every recap, NOW, from one read of the rows they span.
 
@@ -412,41 +445,39 @@ async def _hidden_parts(
     share their days, so a read per recap would read most days several times. The period before a
     recap's is read only where one of its cards compares with it.
     """
-    if not recaps:
-        return []
-    metrics = {_parts(name)[1] for _, cards in recaps for name in _sources_of(cards)} & _READS
+    names = [_sources_of(cards) for _, cards in recaps]
+    apart = {name: _apart(name) for name in set().union(*names)}
+    metrics = {one.metric for one in apart.values()} & _READS
     metrics |= {FILES_COUNTED[metric] for metric in metrics if metric in FILES_COUNTED}
     if not metrics:
         return [{} for _ in recaps]
 
-    def windows(period: Period, cards: Sequence[KeptCard]) -> dict[str, tuple[date, date]]:
-        """The days each scope of these cards' sources was read over."""
+    def windows(period: Period, scopes: AbstractSet[str]) -> dict[str, tuple[date, date]]:
+        """The days each scope of a recap's sources was read over."""
         before = period.previous()
         spans = {"": (period.first, period.last), PREV: (before.first, before.last)}
         spans[USUAL] = _usual_window(period)
-        scopes = {_parts(name)[0] for name in _sources_of(cards)} | {""}
         return {scope: spans[scope] for scope in scopes}
 
-    spans = [windows(period, cards) for period, cards in recaps]
+    spans = [
+        windows(period, {apart[name].scope for name in of} | {""})
+        for (period, _), of in zip(recaps, names, strict=True)
+    ]
     first = min(window[0] for span in spans for window in span.values())
     last = max(window[1] for span in spans for window in span.values())
-    figures = _figures_of(name for _, cards in recaps for name in _sources_of(cards))
+    figures = {(one.metric, one.base) for one in apart.values()}
     named = store.Named(figures, _COUNTED)
     hidden = _Hidden(await _totals(database, user_id, first, last, metrics, named), figures)
-    return [
-        {name: hidden.part(name, span) for name in _sources_of(cards)}
-        for (_, cards), span in zip(recaps, spans, strict=True)
-    ]
-
-
-def _figures_of(names: Iterable[str]) -> set[tuple[str, str]]:
-    """The (metric, key) each of these sources is read from."""
-    return {(metric, _over(key, None)[0]) for _, metric, key in map(_parts, names)}
+    parts: list[dict[str, int]] = []
+    for of, span in zip(names, spans, strict=True):
+        days = {scope: _iso(window) for scope, window in span.items()}
+        parts.append({name: hidden.part(apart[name], days) for name in of})
+    return parts
 
 
 class _Hidden:
     """The hidden part of any source of these figures over any of its days, from one walk of the rows: each
-    figure keeps its own days and their running sum, so a recap costs what its cards name."""
+    figure keeps the days it has one on and their running sum, so a recap costs what its cards name."""
 
     def __init__(self, rows: _Totals, wanted: AbstractSet[tuple[str, str]]) -> None:
         self._sums: dict[tuple[str, str], tuple[list[str], list[int]]] = {}
@@ -454,33 +485,29 @@ class _Hidden:
         for row in rows.rows:
             if row.metric in _COUNTED:
                 files.append(row)
-            if (row.metric, row.key) not in wanted:
+            if not row.hidden or (row.metric, row.key) not in wanted:
                 continue
             days, sums = self._sums.setdefault((row.metric, row.key), ([], [0]))
             days.append(row.day)
             sums.append(sums[-1] + row.hidden)
         self._files = _Totals(tuple(files))
 
-    def part(self, name: str, windows: Mapping[str, tuple[date, date]]) -> int:
+    def part(self, one: _Source, windows: Mapping[str, tuple[str, str]]) -> int:
         """`windows` is the days each scope was read over; a source of one part of its period (a
         day, a month) says its own."""
-        scope, metric, key = _parts(name)
-        base, (first, last) = _over(key, windows[scope])
-        if metric in FILES_COUNTED and base == key:
-            return self._files.of(first, last).get((metric, key), (0, 0))[1]
-        days, sums = self._sums.get((metric, base), ([], [0]))
-        low = bisect_left(days, first.isoformat())
-        return sums[bisect_right(days, last.isoformat(), lo=low)] - sums[low]
+        first, last = one.days or windows[one.scope]
+        if one.metric in FILES_COUNTED and one.days is None:
+            return self._files.of(first, last).get((one.metric, one.key), (0, 0))[1]
+        found = self._sums.get((one.metric, one.base))
+        if found is None:
+            return 0
+        days, sums = found
+        low = bisect_left(days, first)
+        return sums[bisect_right(days, last, lo=low)] - sums[low]
 
 
 #: The metrics a count of files is read from: its own and the one that names the files.
 _COUNTED = frozenset(FILES_COUNTED) | frozenset(FILES_COUNTED.values())
-
-
-def _over[T](key: str, whole: T) -> tuple[str, tuple[date, date] | T]:
-    """A source's key with the days it is read over: its own, or `whole`."""
-    span = span_of(key)
-    return (key, whole) if span is None else (span[0], span[1:])
 
 
 @dataclass(frozen=True, slots=True)
@@ -526,8 +553,14 @@ async def _open_all(
     `only_counting` is the list's case: an open vault is shown every card as it was made, so where
     all that is wanted is how many there are, an open vault's reader costs no read of the rows.
     """
-    kept = [
-        (row, _on_clock(period_from_key(row.period), hours), kept_cards(row.body)) for row in rows
+    # What a card said when it was made is most of a body, and a count reads none of it.
+    kept: list[tuple[RecapRow, Period | None, Sequence[KeptRecipe]]] = [
+        (
+            row,
+            _on_clock(period_from_key(row.period), hours),
+            _read(_RECIPES, row.body) if only_counting else kept_cards(row.body),
+        )
+        for row in rows
     ]
     periods = [(period, cards) for _, period, cards in kept if period is not None]
     found: list[dict[str, int]] = (
@@ -545,13 +578,14 @@ async def _open_all(
         if drawn is not None:
             if not only_counting:
                 await _month_pictures(database, viewer.id, cards, drawn.cards)
-                await _coloured(database, viewer, today, cards, drawn.cards, row.left_out)
+                whole = [card for card in cards if isinstance(card, KeptCard)]
+                await _coloured(database, viewer, today, whole, drawn.cards, row.left_out)
             out.append(_Opened(row, period, drawn))
     return out
 
 
 async def _files_held(
-    database: Database, viewer: Viewer, recaps: Sequence[Sequence[KeptCard]]
+    database: Database, viewer: Viewer, recaps: Sequence[Sequence[KeptRecipe]]
 ) -> frozenset[str]:
     """The files these recaps name that a locked reader is not shown now, from one read."""
     if viewer.show_hidden:
@@ -568,7 +602,7 @@ async def _files_held(
 
 
 def _without(
-    cards: Sequence[KeptCard], hidden: Mapping[str, int], held: frozenset[str]
+    cards: Sequence[KeptRecipe], hidden: Mapping[str, int], held: frozenset[str]
 ) -> Mapping[str, int]:
     """The hidden parts, with every figure that names a held file hidden whole: a name is the
     wall's question asked now, whatever the day's rows still say."""
@@ -613,7 +647,7 @@ MONTH_PICTURES = 3
 
 
 async def _month_pictures(
-    database: Database, user_id: str, kept: Sequence[KeptCard], cards: Sequence[RecapCard]
+    database: Database, user_id: str, kept: Sequence[KeptRecipe], cards: Sequence[RecapCard]
 ) -> None:
     """The first and last month's most viewed files beside their shares, as many of each, read
     when the card is drawn from those months' own rows. Never a file with any hidden part, nor one

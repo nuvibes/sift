@@ -218,15 +218,23 @@ SELECT COUNT(*) AS presses FROM workbench_decisions t INDEXED BY ix_workbench_cl
 """
 
 
-async def _asked_of_closings(database: Database, values: dict[str, object]) -> bool:
-    """Whether `_LARGE_PAGE` is the page to read: Hidden holds more files than there are presses,
+async def _asked_of_closings(
+    database: Database, values: dict[str, object], presses: int | None = None
+) -> bool:
+    """Whether the vault is asked of the closings: Hidden holds more files than there are presses,
     or not every file it holds can be told from its rows."""
     files = await files_to_walk(database, values)
     if not files:
         return files is None
-    (held,) = await database.fetch_all(_PRESSES)
-    return files > int(held["presses"])
+    if presses is None:
+        (held,) = await database.fetch_all(_PRESSES)
+        presses = int(held["presses"])
+    return files > presses
 
+
+# Whether the press the closing `{{C}}` ends is about a thing of the kind.
+_ABOUT_KIND = """EXISTS (SELECT 1 FROM workbench_press_subjects s
+                  WHERE s.press_id = {{C}}.press_id AND s.kind = :kind)"""
 
 # The presses a narrowing to one kind holds: of the presses about a thing of that kind, each with an
 # act the feed holds, which ends at the first one found; so a kind costs its presses, not its acts.
@@ -235,8 +243,7 @@ WITH hits AS MATERIALIZED (
   SELECT t.id AS id
     FROM workbench_decisions t INDEXED BY ix_workbench_closings
    WHERE t.closes = 1 AND {{KEPT}}
-     AND EXISTS (SELECT 1 FROM workbench_press_subjects s
-                  WHERE s.press_id = t.press_id AND s.kind = :kind)
+     AND {{ABOUT}}
      AND EXISTS (SELECT 1 FROM workbench_decisions d
                   WHERE d.press_id = t.press_id AND {{FILES_ALLOW}}
 {{FILTERED}}
@@ -255,6 +262,7 @@ page AS (
 ){{LINES}}""",
     HITS=_KIND_HITS,
     KEPT=splice(_NARROWED, C="t"),
+    ABOUT=splice(_ABOUT_KIND, C="t"),
     FILES_ALLOW=FILES_ALLOW,
     LINES=_lines("(SELECT COUNT(*) FROM hits)"),
     NOTHING_HIDDEN=NOTHING_HIDDEN,
@@ -266,9 +274,57 @@ _FOLDED_KIND_TOTAL = splice(
     "{{HITS}}\nSELECT COUNT(*) AS total FROM hits\n",
     HITS=_KIND_HITS,
     KEPT=splice(_NARROWED, C="t"),
+    ABOUT=splice(_ABOUT_KIND, C="t"),
     FILES_ALLOW=FILES_ALLOW,
     NOTHING_HIDDEN=NOTHING_HIDDEN,
     FILTERED=_FILTERED,
+)
+
+# How many presses are about a thing of one kind, whoever may see them.
+_OF_KIND = splice(
+    "SELECT COUNT(*) AS presses FROM workbench_decisions t INDEXED BY ix_workbench_closings\n"
+    " WHERE t.closes = 1 AND {{KEPT}} AND {{ABOUT}}\n",
+    KEPT=splice(_NARROWED, C="t"),
+    ABOUT=splice(_ABOUT_KIND, C="t"),
+)
+
+# `_FOLDED_KIND_PAGE` for an admin, read from what the vault holds back as `_ADMIN_PAGE` is: a press
+# about the kind is on the feed unless each of its acts naming the kind is held back, so only a
+# press with such an act among those held back is asked. `:about` is what `_OF_KIND` counted.
+_KIND_UNSHOWN = splice(
+    """WITH {{HELD_BACK}},
+pressed AS MATERIALIZED (
+  SELECT d.id AS id, d.press_id AS press_id, {{HELD_SURELY}} AS surely
+    FROM held_back h CROSS JOIN workbench_decisions d ON d.id = h.id
+   WHERE EXISTS (SELECT 1 FROM workbench_decision_subjects s
+                  WHERE s.decision_id = d.id AND s.kind = :kind)
+),
+unshown AS MATERIALIZED (
+  SELECT t.id AS id
+    FROM (SELECT DISTINCT press_id FROM pressed) held
+   CROSS JOIN workbench_decisions t ON t.press_id = held.press_id AND t.closes = 1
+   WHERE {{KEPT}}
+     AND NOT EXISTS (SELECT 1 FROM workbench_decisions d
+                      WHERE d.press_id = held.press_id
+                        AND d.id NOT IN (SELECT id FROM pressed WHERE surely)
+{{FILTERED}}
+{{NOTHING_HIDDEN}})
+)""",
+    HELD_BACK=HELD_BACK,
+    HELD_SURELY=HELD_SURELY,
+    KEPT=splice(_NARROWED, C="t"),
+    FILTERED=_FILTERED,
+    NOTHING_HIDDEN=NOTHING_HIDDEN,
+)
+_KIND_COUNT = "(:about - (SELECT COUNT(*) FROM unshown))"
+_ADMIN_KIND_PAGE = splice(
+    _ADMIN_LINES,
+    UNSHOWN=_KIND_UNSHOWN,
+    KEPT=splice(f"{_NARROWED}\n     AND {_ABOUT_KIND}", C="c"),
+    LINES=_lines(_KIND_COUNT),
+)
+_ADMIN_KIND_TOTAL = splice(
+    "{{UNSHOWN}}\nSELECT {{COUNT}} AS total\n", UNSHOWN=_KIND_UNSHOWN, COUNT=_KIND_COUNT
 )
 
 # The acts of each folded line on a page (`:lines`, a JSON list of `[top, press label, oldest moment,
@@ -498,6 +554,24 @@ def _fold_values(
     }
 
 
+async def _page_read(
+    database: Database, viewer: Viewer, kind: str | None, values: dict[str, object]
+) -> tuple[str, str, dict[str, object]]:
+    """The page and the total to read, whichever costs less, and what they bind."""
+    if kind is None:
+        if not viewer.is_admin:
+            return _FOLDED_PAGE, _FOLDED_TOTAL, values
+        if await _asked_of_closings(database, values):
+            return _LARGE_PAGE, _LARGE_TOTAL, values
+        return _ADMIN_PAGE, _ADMIN_TOTAL, values
+    if viewer.is_admin:
+        (about,) = await database.fetch_all(_OF_KIND, values)
+        of_kind = int(about["presses"])
+        if not await _asked_of_closings(database, values, of_kind):
+            return _ADMIN_KIND_PAGE, _ADMIN_KIND_TOTAL, {**values, "about": of_kind}
+    return _FOLDED_KIND_PAGE, _FOLDED_KIND_TOTAL, values
+
+
 async def presses_recent(
     database: Database,
     viewer: Viewer,
@@ -516,14 +590,7 @@ async def presses_recent(
     were done with and about, one walk of the stretch of time each folded press spans.
     """
     values = _fold_values(viewer, kind, verb, decisions)
-    page, total = (
-        (_FOLDED_PAGE, _FOLDED_TOTAL) if kind is None else (_FOLDED_KIND_PAGE, _FOLDED_KIND_TOTAL)
-    )
-    if kind is None and viewer.is_admin:
-        if await _asked_of_closings(database, values):
-            page, total = _LARGE_PAGE, _LARGE_TOTAL
-        else:
-            page, total = _ADMIN_PAGE, _ADMIN_TOTAL
+    page, total, values = await _page_read(database, viewer, kind, values)
     rows = [
         dict(row)
         for row in await database.fetch_all(
