@@ -51,6 +51,7 @@ from sift.slices.swap import (
 )
 from sift.slices.swap.handshake import PASTED_FIELD, rejoin_until
 from sift.slices.swap.models import (
+    AddedFiles,
     CodeAnswer,
     GroupFiles,
     JoinSwap,
@@ -742,6 +743,23 @@ async def refused_files(
     if await sessions.row(session_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
     return session_view.refused_page(sessions.live(session_id), offset=offset, limit=limit)
+
+
+@router.get("/swap/sessions/{session_id}/added-files")
+async def added_files(
+    session_id: str,
+    request: Request,
+    sessions: Annotated[SwapSessions, Depends(_sessions)],
+    viewer: Annotated[Viewer, Depends(require_admin)],
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+) -> AddedFiles:
+    """A page of the files this swap has added to your library so far, which stay there."""
+    if await sessions.row(session_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that swap.")
+    return await session_view.added_page(
+        sessions.live(session_id), wiring.access(request), viewer, offset=offset, limit=limit
+    )
 
 
 @router.post("/swap/token/read", dependencies=[Depends(csrf_protect)])

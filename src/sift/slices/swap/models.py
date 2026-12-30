@@ -944,6 +944,14 @@ class ReceiptThing(Wire):
     reason: RefusedWhy | None = None
 
 
+class AddedFiles(Wire):
+    """A page of the files a running swap has added to this library, in the order they were added.
+    One the reader may not be told of keeps its place, with no name and no id."""
+
+    files: list[ReceiptThing] = Field(default=[])
+    total: int = 0
+
+
 class ReceiptListed(Wire):
     """A count the receipt kept the things of: the one, where it is one, and whether there is a
     list to open. A receipt written before they were kept has none of these."""

@@ -13,6 +13,7 @@ import { COPY as SITES } from '$lib/settings-ui/Sites.search';
 import { thing, type ToastWords } from '$lib/components/common/toast-pieces';
 import { leftOutPieces, namedFile } from './left-out';
 import type {
+	AddedFiles,
 	GroupFiles,
 	KeptOutFile,
 	KeptOutFiles,
@@ -161,6 +162,13 @@ export function sharedFiles(id: string, offset = 0): Promise<SharedFiles> {
 /** A page of the files that couldn't be imported, past the ones the session itself names. */
 export function refusedFiles(id: string, offset = 0): Promise<RefusedFiles> {
 	return api.get<RefusedFiles>(`/swap/sessions/${encodeURIComponent(id)}/refused-files`, {
+		query: { offset, limit: GROUP_PAGE }
+	});
+}
+
+/** A page of the files a running swap has added to this library so far. */
+export function addedFiles(id: string, offset = 0): Promise<AddedFiles> {
+	return api.get<AddedFiles>(`/swap/sessions/${encodeURIComponent(id)}/added-files`, {
 		query: { offset, limit: GROUP_PAGE }
 	});
 }

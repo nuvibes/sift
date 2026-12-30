@@ -28,6 +28,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import os
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -46,6 +47,7 @@ from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PagePacer
 from sift.kernel.ledger import Actor, record_event
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.vocabulary import VIA_SWAP, Subject
 from sift.kernel.wiring import Part
 from sift.slices.swap import receipt_lists, undo_plan
@@ -799,7 +801,7 @@ def _changed(root: str, location: Any) -> bool:
     if location.archive_rel_path is not None or location.size_bytes is None:
         return False
     try:
-        now = (Path(root) / location.rel_path).stat()
+        now = os.stat(system_path(Path(root) / location.rel_path))
     except OSError:
         return False
     return now.st_size != location.size_bytes or (

@@ -11424,6 +11424,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/swap/sessions/{session_id}/added-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Added Files
+         * @description A page of the files this swap has added to your library so far, which stay there.
+         */
+        get: operations["added_files_api_swap_sessions__session_id__added_files_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/swap/sessions/{session_id}/code": {
         parameters: {
             query?: never;
@@ -12754,6 +12774,23 @@ export interface components {
             requests_per_minute: number;
             /** Route */
             route?: string | null;
+        };
+        /**
+         * AddedFiles
+         * @description A page of the files a running swap has added to this library, in the order they were added.
+         *     One the reader may not be told of keeps its place, with no name and no id.
+         */
+        AddedFiles: {
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["ReceiptThing"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /**
          * AgainRequest
@@ -47468,6 +47505,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SwapSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    added_files_api_swap_sessions__session_id__added_files_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedFiles"];
                 };
             };
             /** @description Validation Error */

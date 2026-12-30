@@ -125,9 +125,10 @@ async def test_a_token_is_read_before_join_without_a_dial(world: Any) -> None:  
 
 async def test_a_page_try_now_and_the_answer_refuse_what_is_not_there(world: Any) -> None:  # noqa: F811
     client, _sessions, _hoster, _route = world
+    provide(client._transport.app, wiring.ACCESS, SimpleNamespace())
     assert (await client.get("/api/swap/sessions/nope/groups/loose/files")).status_code == 404
     assert (await client.post("/api/swap/sessions/nope/retry")).status_code == 404
-    for page in ("shared-files", "refused-files"):
+    for page in ("shared-files", "refused-files", "added-files"):
         assert (await client.get(f"/api/swap/sessions/nope/{page}")).status_code == 404
     started = await client.post(
         "/api/swap/start",
@@ -144,7 +145,7 @@ async def test_a_page_try_now_and_the_answer_refuse_what_is_not_there(world: Any
     # A waiting host: the token's expiry, and nothing of a manifest yet.
     view = (await client.get(f"/api/swap/sessions/{session_id}")).json()
     assert view["token_expires"] == started.json()["expires"] and view["manifest"] is None
-    for page in ("shared-files", "refused-files"):
+    for page in ("shared-files", "refused-files", "added-files"):
         nothing = await client.get(f"/api/swap/sessions/{session_id}/{page}?limit=200")
         assert nothing.json() == {"files": [], "total": 0}
     # A group the offer does not have is said so; an answer with no offer, as before.

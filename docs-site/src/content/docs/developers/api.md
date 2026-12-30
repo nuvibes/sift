@@ -731,6 +731,7 @@ This reference lists every route Sift answers, grouped by what it's about. The f
 - `GET /api/swap/sent`: Guests Sent Files
 - `GET /api/swap/sent/{guest_id}`: Files Sent To A Guest
 - `GET /api/swap/sessions/{session_id}`: Swap Session
+- `GET /api/swap/sessions/{session_id}/added-files`: Added Files
 - `POST /api/swap/sessions/{session_id}/code`: Answer Code
 - `POST /api/swap/sessions/{session_id}/end`: End Swap
 - `GET /api/swap/sessions/{session_id}/groups/{key}/files`: Group Files

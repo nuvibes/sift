@@ -6,14 +6,17 @@ from __future__ import annotations
 
 from typing import cast
 
+from sift.kernel.access import Repository, Viewer
 from sift.slices.swap.diff import shared_files
 from sift.slices.swap.guest import GuestSession
 from sift.slices.swap.host import HostSession
 from sift.slices.swap.live import _Live
 from sift.slices.swap.models import (
     MAX_REFUSED_NAMED,
+    AddedFiles,
     CrossingNow,
     ManifestGroup,
+    ReceiptThing,
     RefusedFile,
     RefusedFiles,
     SharedFiles,
@@ -22,6 +25,7 @@ from sift.slices.swap.receipt import refused_files
 from sift.slices.swap.receiving import _Receiving
 from sift.slices.swap.sending import _Sending
 from sift.slices.swap.session_extras import LiveExtras, receiving_extras, sending_extras
+from sift.slices.swap.weight import names_shown
 
 
 def extras_of(live: _Live) -> LiveExtras:
@@ -82,6 +86,31 @@ def refused_page(live: _Live | None, *, offset: int, limit: int) -> RefusedFiles
         files=refused_files(receiving.offer, receiving.refusals, offset=offset, limit=limit),
         total=len(receiving.refusals),
     )
+
+
+async def added_page(
+    live: _Live | None, access: Repository, viewer: Viewer, *, offset: int, limit: int
+) -> AddedFiles:
+    """The files counted as added here, by the name each has now. One let go because Hidden holds
+    it comes last, and is named only while this viewer's Hidden is unlocked."""
+    receiving = None if live is None else live.receiving_half()
+    if receiving is None or receiving.offer is None:
+        return AddedFiles()
+    landed = receiving.landed
+    order = [*landed, *sorted(receiving.done_files - landed.keys())]
+    page = order[offset : offset + limit]
+    asked = [landed[index].asset_id for index in page if index in landed]
+    names = await names_shown(access, viewer, asked) if asked else {}
+    files: list[ReceiptThing] = []
+    for index in page:
+        if index in landed:
+            key = landed[index].asset_id
+            name = names.get(key)
+            files.append(ReceiptThing(kind="asset", id=key if name else None, name=name))
+        else:
+            title = receiving.offer.files[index].title if viewer.show_hidden else None
+            files.append(ReceiptThing(kind="received", name=title))
+    return AddedFiles(files=files, total=len(order))
 
 
 def shared_page(live: _Live | None, *, offset: int, limit: int) -> SharedFiles:

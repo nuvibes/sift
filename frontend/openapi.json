@@ -196,6 +196,30 @@
         "title": "AddBox",
         "type": "object"
       },
+      "AddedFiles": {
+        "description": "A page of the files a running swap has added to this library, in the order they were added.\nOne the reader may not be told of keeps its place, with no name and no id.",
+        "properties": {
+          "files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReceiptThing"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "total"
+        ],
+        "title": "AddedFiles",
+        "type": "object"
+      },
       "AgainRequest": {
         "description": "The caller's own password, given again on a live session.",
         "properties": {
@@ -69419,6 +69443,72 @@
           }
         },
         "summary": "Swap Session",
+        "tags": [
+          "swap"
+        ]
+      }
+    },
+    "/api/swap/sessions/{session_id}/added-files": {
+      "get": {
+        "description": "A page of the files this swap has added to your library so far, which stay there.",
+        "operationId": "added_files_api_swap_sessions__session_id__added_files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedFiles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Added Files",
         "tags": [
           "swap"
         ]

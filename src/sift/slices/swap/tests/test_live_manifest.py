@@ -8,6 +8,7 @@ is read back as the receipt."""
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -153,6 +154,50 @@ def rig_live(rig: Any) -> Any:
     live = rig.sessions.live(rig.id)
     assert live is not None
     return live
+
+
+class _Shown:
+    """The library's access, as far as a list of names reads it: `x-b` is in Hidden."""
+
+    async def assets_of(self, _viewer: object, asset_ids: Any) -> dict[str, Any]:
+        return {
+            one: SimpleNamespace(
+                asset=SimpleNamespace(title=None, original_filename="clip00.mp4"),
+                concealed=one == "x-b",
+            )
+            for one in asset_ids
+        }
+
+    async def names_on_disk(self, _viewer: object, _asset_ids: Any) -> dict[str, str]:
+        return {"x-a": "clip01.mp4", "x-b": "clip02.mp4"}
+
+
+@pytest.mark.unit
+async def test_the_files_added_so_far_are_listed_by_name_and_hidden_ones_never() -> None:
+    """In the order they landed; one only Hidden holds keeps its place and says nothing."""
+    landed = {
+        index: Landed(asset_id=key, location_id="l", was_duplicate=False, folder_id="f")
+        for index, key in ((1, "x-b"), (0, "x-a"))
+    }
+    receiving = SimpleNamespace(offer=_filed_offer(), landed=landed, done_files={0, 1, 2})
+    live: Any = SimpleNamespace(receiving_half=lambda: receiving)
+    access: Any = _Shown()
+
+    async def listed(*, unlocked: bool, offset: int = 0) -> tuple[list[tuple[Any, ...]], int]:
+        viewer: Any = SimpleNamespace(show_hidden=unlocked)
+        page = await session_view.added_page(live, access, viewer, offset=offset, limit=2)
+        return [(one.kind, one.id, one.name) for one in page.files], page.total
+
+    assert await listed(unlocked=False) == (
+        [("asset", None, None), ("asset", "x-a", "clip01.mp4")],
+        3,
+    )
+    assert await listed(unlocked=False, offset=2) == ([("received", None, None)], 3)
+    assert await listed(unlocked=True) == (
+        [("asset", "x-b", "clip02.mp4"), ("asset", "x-a", "clip01.mp4")],
+        3,
+    )
+    assert await listed(unlocked=True, offset=2) == ([("received", None, "c")], 3)
 
 
 @pytest.mark.integration

@@ -260,6 +260,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("GET", "/api/swap/sessions/{session_id}/refused-files"): Case(
         Policy.ADMIN, params={"session_id": "no-such-swap"}, answers_anyway=404
     ),
+    ("GET", "/api/swap/sessions/{session_id}/added-files"): Case(
+        Policy.ADMIN, params={"session_id": "no-such-swap"}, answers_anyway=404
+    ),
     ("POST", "/api/swap/token/read"): Case(
         Policy.ADMIN, body={"token": "not-a-token"}, answers_anyway=409
     ),

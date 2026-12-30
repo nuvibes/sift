@@ -10,6 +10,7 @@ export type ManifestFile = Schemas['ManifestFile'];
 export type GroupFiles = Schemas['GroupFiles'];
 export type Crossing = Schemas['CrossingNow'];
 export type RefusedFile = Schemas['RefusedFile'];
+export type AddedFiles = Schemas['AddedFiles'];
 export type RefusedFiles = Schemas['RefusedFiles'];
 export type SharedFile = Schemas['SharedFile'];
 export type SharedFiles = Schemas['SharedFiles'];

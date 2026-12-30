@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import dataclasses
 import io
+import os
 import random
 import time
 from pathlib import Path
@@ -26,6 +27,7 @@ from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, FolderRow, LibraryStore, Root
 from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
+from sift.kernel.long_paths import system_path
 from sift.slices.delete.service import Deleter
 from sift.slices.library_roots.service import LibraryService
 from sift.slices.swap import ingest, leftovers, receipt
@@ -45,6 +47,7 @@ from sift.slices.swap.tests.test_ingest import (  # noqa: F401 (the landing's ow
 )
 from sift.slices.swap.tests.test_session import VIEWER, _database
 from sift.testing.fixtures import create_user
+from sift.testing.short_paths import turn_long_paths_off
 from sift.testing.writes import Writes
 
 #: The Undo's measure: three hundred files, as the brief asks it to be proven on.
@@ -807,6 +810,47 @@ async def test_an_undo_takes_only_what_still_is_the_swaps_own(
     assert moved_to.exists() and edited.exists() and other.exists()
     said = receipt.undone_of(row, None, undone, 1)
     assert (said.files, said.changed) == (1, 1)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(os.name != "nt", reason="the limit is Windows' own")
+async def test_a_file_edited_at_a_path_past_the_limit_is_kept_by_the_undo(
+    lander: tuple[Lander, Any, Any],  # noqa: F811
+    session: LandingSession,  # noqa: F811
+    temp_db: Database,
+    library: Root,  # noqa: F811
+    library_store: LibraryStore,
+    content_store: ContentStore,
+    access: Repository,
+    remover: Deleter,
+    admin: Viewer,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A plain stat of such a path fails where long paths are off, and the edit went unseen."""
+    run, _told, _faces = lander
+    landed = await run(
+        _received(_staged(tmp_path, "k1.part", _picture(30)), key="k1", name="clip00.jpg"),
+        session=_wanting(session, "k1"),
+    )
+    short = await _place_of(content_store, library, landed.asset_id)
+    deep = short.with_name("d" * 240 + ".jpg")
+    assert len(str(deep)) > 260
+    os.rename(short, system_path(deep))
+    await temp_db.execute(
+        "UPDATE asset_locations SET filename = ?, rel_path = ? WHERE asset_id = ?",
+        (deep.name, deep.relative_to(library.abs_path).as_posix(), landed.asset_id),
+    )
+    with open(system_path(deep), "ab") as handle:
+        handle.write(b"the person's own change")
+    row = await _ended(temp_db, session.id)
+    turn_long_paths_off(monkeypatch)
+
+    undone = await receipt.undo(
+        row, database=temp_db, library=library_store, access=access, remover=remover, actor=admin
+    )
+    assert (undone.files, undone.changed) == (0, 1)
+    assert os.path.exists(system_path(deep))
 
 
 @pytest.mark.unit

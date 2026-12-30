@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DIRECTION, SESSION } from './samples';
 import {
+	addedFiles,
 	endedWords,
 	groupFiles,
 	leftOutFiles,
@@ -28,12 +29,14 @@ describe('the lists behind a swap', () => {
 		await sharedFiles('s/1');
 		await sharedFiles('s/1', 100);
 		await refusedFiles('s/1', 200);
+		await addedFiles('s/1', 100);
 		await groupFiles('s/1', 'person:7', 100);
 
 		expect(mocks.get.mock.calls).toEqual([
 			['/swap/sessions/s%2F1/shared-files', { query: { offset: 0, limit: 100 } }],
 			['/swap/sessions/s%2F1/shared-files', { query: { offset: 100, limit: 100 } }],
 			['/swap/sessions/s%2F1/refused-files', { query: { offset: 200, limit: 100 } }],
+			['/swap/sessions/s%2F1/added-files', { query: { offset: 100, limit: 100 } }],
 			['/swap/sessions/s%2F1/groups/person%3A7/files', { query: { offset: 100, limit: 100 } }]
 		]);
 	});
