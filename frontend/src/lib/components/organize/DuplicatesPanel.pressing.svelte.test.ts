@@ -255,6 +255,21 @@ describe('confirming the page', () => {
 		expect(sentBody.body.groups.map((one) => one.keep)).toEqual(['a', 'b']);
 	});
 
+	it('opens its counts to the files that go and the files that stay, each a link', async () => {
+		await draw();
+		await press('Delete other copies on this page');
+		const lists = [...(dialog().querySelectorAll('details ul') ?? [])];
+		expect(lists.map((one) => one.getAttribute('aria-label'))).toEqual([
+			'Files Sift deletes permanently',
+			'Files Sift keeps'
+		]);
+		expect(lists.map((one) => [...one.querySelectorAll('li')].map(words))).toEqual([
+			['a-copy.mp4', 'b-copy.mp4'],
+			['a.mp4', 'b.mp4']
+		]);
+		expect(lists[0].querySelectorAll('a')).toHaveLength(2);
+	});
+
 	it('keeps the copy marked by hand when the list is read again under the question', async () => {
 		await draw();
 		await press('Keep b-copy.mp4 instead');

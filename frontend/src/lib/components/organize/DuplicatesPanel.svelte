@@ -30,6 +30,8 @@
 	import { chainHref } from '$lib/organize/addresses';
 	import { openAsset } from '$lib/player/asset-view';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
+	import CountedFiles from '$lib/components/organize/CountedFiles.svelte';
+	import { eachOnce, keptIn } from '$lib/components/organize/counted-files';
 	import NotDeletedList from '$lib/components/organize/NotDeletedList.svelte';
 	import AssetLink from '$lib/components/common/AssetLink.svelte';
 	import { NotDeleted } from '$lib/organize/not-deleted.svelte';
@@ -235,13 +237,7 @@
 	}
 
 	/** These files as a toast names them, each a link. */
-	const linked = (files: GroupFile[]) =>
-		filesNamed(files.map((one) => ({ id: one.id, name: nameOf(one) })));
-
-	/* A GIF is grouped twice, once by each method. */
-	const eachOnce = (files: GroupFile[]) => [
-		...new Map(files.map((one) => [one.id, one] as const)).values()
-	];
+	const linked = (files: GroupFile[]) => filesNamed(named(files));
 
 	/** Ask about deleting the other copies: of this group, or of every marked one on the page. */
 	function askToDelete(group: Group | null) {
@@ -271,12 +267,12 @@
 		return ['Kept ', ...linked(kept), `, and permanently deleted ${gone} from your disk`];
 	}
 
+	const named = (files: GroupFile[]) => files.map((one) => ({ id: one.id, name: nameOf(one) }));
+
 	async function doConfirm() {
 		const marked = deleting;
 		const going = eachOnce(view.goingFrom(marked));
-		const kept = eachOnce(
-			marked.flatMap(({ group, keep }) => group.files.filter((one) => one.id === keep))
-		);
+		const kept = keptIn(marked);
 		const outcome = await view.confirmMarked(marked);
 		const missing = kept.filter((one) => outcome.keptMissing.includes(one.id));
 		const leftAlone = [missingMessage(missing), movedMessage(outcome.unknown)].filter(Boolean);
@@ -773,8 +769,17 @@
 	{consequence}
 	confirmLabel="Delete other copies"
 	destructive
+	extra={deletingOne ? undefined : countedFiles}
 	onconfirm={doConfirm}
 />
+
+{#snippet countedFiles()}
+	<CountedFiles
+		going={named(eachOnce(view.goingFrom(deleting)))}
+		kept={named(keptIn(deleting))}
+		onfollowed={() => (confirmOpen = false)}
+	/>
+{/snippet}
 
 <ConfirmDialog
 	bind:open={carryOpen}
