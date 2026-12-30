@@ -36,6 +36,7 @@ from sift.kernel.content import ContentStore
 from sift.kernel.content.backlog import BUILD_TASK
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_base import DATABASE_FILENAME
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.http import CSRF_HEADER_NAME, SESSION_COOKIE_NAME
 from sift.kernel.log import root_handed_back
 from sift.kernel.wiring import DATABASE, QUEUE, part_of_app
@@ -555,6 +556,14 @@ def _hearing() -> Iterator[_Heard]:
         budget.heard = None
 
 
+_HELD = PagePacer.held
+
+
+def as_if_quick(pacer: PagePacer, _held_ms: float, *, carried: int | None = None) -> None:
+    """`PagePacer.held` with every page timed at nothing: the same pages on any machine."""
+    _HELD(pacer, 0.0, carried=carried)
+
+
 def walk(
     files: int, seed: int = SEED, directory: Path | None = None, viewer_rows: float = 1.0
 ) -> Walk:
@@ -578,6 +587,7 @@ def walk(
             patch.setattr(lifespan, "log", _ReadySpy(lifespan.log, heard))
             # Pages sized by their hold would make the walk's figures depend on the machine.
             patch.setattr(visibility_refill, "PACED", visibility_refill.Paced.largest)
+            patch.setattr(PagePacer, "held", as_if_quick)
             app = create_app()
             with TestClient(_Labelled(app)) as client:
                 # Inside the client, so its portal is open.

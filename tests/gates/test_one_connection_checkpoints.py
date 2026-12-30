@@ -34,6 +34,7 @@ OTHER_FILES = {
     ): "asks for the exclusive lock only, granted when nothing has it open",
     ("slices/backup/service.py", "drop_manifest"): "a restored file before it becomes a library",
     ("testing/statement_ledger.py", "named"): "the ledger's synthetic library, before its start",
+    ("testing/statement_asks.py", "seed"): "the ledger's synthetic library, before its start",
     ("slices/backup/service.py", "BackupService._stamp"): "the snapshot this backup just made",
     ("slices/stash_migration/reader.py", "copy_in"): "Sift's own copy of another program's file",
     ("kernel/db_repair.py", "_rebuild"): "the repair's copy and rebuilt file, with Sift stopped",

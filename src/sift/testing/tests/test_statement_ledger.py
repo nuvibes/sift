@@ -18,6 +18,7 @@ from sift.kernel.content import ContentStore
 from sift.kernel.content.backlog import BUILD_TASK
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.db_judged import statement_name
+from sift.kernel.db_writer import PagePacer
 from sift.kernel.jobs import queue_switchboard
 from sift.kernel.jobs.queue_settle import _ADD_TO_WEIGHT
 from sift.slices.auth.service import _TOUCH_SESSION
@@ -438,6 +439,20 @@ def test_a_pass_does_not_raise_what_a_screen_may_cost() -> None:
         "select:t#1": 16,
         "select:t#1@pass": 9_000,
     }
+
+
+def test_the_walks_pages_do_not_follow_the_machines_speed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(PagePacer, "held", ledger.as_if_quick)
+
+    def sizes(held_ms: float) -> list[int]:
+        pacer, found = PagePacer(100, most=5_000, least=10), []
+        for _ in range(8):
+            found.append(pacer.size)
+            pacer.held(held_ms)
+        return found
+
+    assert sizes(1.0) == sizes(900.0)
+    assert sizes(900.0)[-1] == 5_000
 
 
 def test_every_read_of_an_area_is_answered(walked: ledger.Walk) -> None:

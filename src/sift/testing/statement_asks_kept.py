@@ -7,6 +7,7 @@ Not asked: a route that puts its question to a stash-box, which the walk has non
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Mapping
 
@@ -39,7 +40,7 @@ INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filenam
                              first_seen_at, last_seen_at)
 SELECT 'C' || substr(id, 2), asset_id, root_id, folder_id, rel_path || '.second',
        filename || '.second', status, 0, 0
-  FROM asset_locations WHERE rowid % ? = 0
+  FROM asset_locations WHERE asset_id IN (SELECT value FROM json_each(?))
 """
 _MATCHED = """
 INSERT INTO asset_stash_box_matches
@@ -118,7 +119,8 @@ def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
     connection.execute(_MADE_LOOP, (_GUESTS_LOOP, lib.guest_video, lib.guests[0]))
     connection.execute(_MORE_LOOPS, (lib.admin, _EVERY))
     connection.execute(_TAGGED_LOOPS, (lib.tag,))
-    connection.execute(_SECOND_COPIES, (_EVERY,))
+    # A few at any size: many in one write are a large move, which every later read would wait out.
+    connection.execute(_SECOND_COPIES, (json.dumps([lib.asset, lib.video, lib.guest_asset]),))
 
 
 def loops(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
