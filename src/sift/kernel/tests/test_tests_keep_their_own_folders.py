@@ -45,3 +45,17 @@ def test_a_database_in_a_default_folder_is_refused(name: str) -> None:
 
 def test_a_database_in_a_folder_of_the_test_opens(tmp_path: Path) -> None:
     assert Database(tmp_path / "sift.sqlite3").path == tmp_path / "sift.sqlite3"
+
+
+def test_a_run_clears_only_what_a_run_cut_long_ago_left(tmp_path: Path) -> None:
+    old, going, anothers = (
+        tmp_path / name for name in ("sift-tests-old", "sift-tests-going", "somebody-elses")
+    )
+    now = 1_700_000_000.0
+    for folder, age in ((old, 25 * 3600), (going, 3600), (anothers, 25 * 3600)):
+        (folder / "temp").mkdir(parents=True)
+        os.utime(folder, (now - age, now - age))
+
+    own_folders.let_go_of_cut_runs(tmp_path, now)
+
+    assert sorted(one.name for one in tmp_path.iterdir()) == [going.name, anothers.name]

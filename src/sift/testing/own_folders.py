@@ -8,9 +8,11 @@ saying where goes into the session's own as well, and leaves with it.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,11 @@ _ROOTS: list[Path] = []
 
 #: The temporary folder every run on this machine shares, for what one run says to another.
 EVERY_RUNS = Path(tempfile.gettempdir())
+
+_NAMED = "sift-tests-"
+
+#: No run lasts this long, so a run's folder this old is one a cut run never removed.
+_CUT_AFTER_SECONDS = 24 * 60 * 60
 
 
 def default_folders() -> dict[str, Path]:
@@ -53,8 +60,18 @@ def refuse_default(path: Path) -> None:
             )
 
 
+def let_go_of_cut_runs(folder: Path, now: float) -> None:
+    """Remove the folders of runs that were ended before they could remove their own."""
+    for left in folder.glob(f"{_NAMED}*"):
+        with contextlib.suppress(OSError):  # another run may be removing the same one
+            if now - left.stat().st_mtime > _CUT_AFTER_SECONDS:
+                shutil.rmtree(left, ignore_errors=True)
+
+
 def pytest_configure(config: pytest.Config) -> None:
-    root = Path(tempfile.mkdtemp(prefix="sift-tests-"))
+    if not hasattr(config, "workerinput"):
+        let_go_of_cut_runs(EVERY_RUNS, time.time())
+    root = Path(tempfile.mkdtemp(prefix=_NAMED))
     _ROOTS.append(root)
     # pytest's own folder stays where it was: it keeps the last few runs to be looked at.
     os.environ.setdefault("PYTEST_DEBUG_TEMPROOT", str(EVERY_RUNS))
