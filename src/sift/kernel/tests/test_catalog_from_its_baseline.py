@@ -43,6 +43,8 @@ LATER_INDEXES = (
     "ix_people_kept_from_swaps",
     "ix_sites_kept_from_swaps",
     "ix_tags_kept_from_swaps",
+    "ix_song_files_from",
+    "ix_people_name",
 )
 
 

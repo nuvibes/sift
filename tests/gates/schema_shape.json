@@ -8,7 +8,7 @@
     "benchmarks": 3,
     "library": 7,
     "content": 42,
-    "catalog": 101,
+    "catalog": 102,
     "dedup": 9,
     "jobs": 25,
     "download": 41,
@@ -4258,7 +4258,9 @@
     "ux_songs_recording": "create unique index ux_songs_recording on songs ( recording_id ) where recording_id is not null",
     "ux_tunnels_name": "create unique index ux_tunnels_name on tunnels ( name collate nocase )",
     "ux_usernames_number": "create unique index ux_usernames_number on usernames ( site_id , number ) where number is not null",
-    "ix_visibility_move_files_since": "create index ix_visibility_move_files_since on visibility_move_files ( since , asset_id )"
+    "ix_visibility_move_files_since": "create index ix_visibility_move_files_since on visibility_move_files ( since , asset_id )",
+    "ix_people_name": "create index ix_people_name on people ( name collate nocase )",
+    "ix_song_files_from": "create index ix_song_files_from on song_files ( from_asset_id ) where from_asset_id is not null"
   },
   "triggers": {
     "asset_titles_added": "assets",

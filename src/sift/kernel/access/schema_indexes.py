@@ -47,6 +47,14 @@ USERNAME_FILINGS_INDEX = (
     " ON asset_usernames(username_id, decided_at, asset_id)"
 )
 
+#: The files whose song came from another, partial: deleting a file looks for them. And a person
+#: by a typed name, case aside.
+SONG_ORIGIN_AND_NAME_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_song_files_from"
+    " ON song_files(from_asset_id) WHERE from_asset_id IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS ix_people_name ON people(name COLLATE NOCASE)",
+)
+
 _CATALOG_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_asset_links_asset ON asset_links(asset_id)",
     "CREATE INDEX IF NOT EXISTS ix_asset_people_person ON asset_people(person_id)",
@@ -74,6 +82,7 @@ _CATALOG_INDEXES = (
     # Partial on the one value anybody asks for.
     "CREATE INDEX IF NOT EXISTS ix_people_kept_local ON people(id) WHERE keep_local = 1",
     schema_columns.INDEX_PEOPLE_KEPT_FROM_SWAPS,
+    *SONG_ORIGIN_AND_NAME_INDEXES,
     "CREATE INDEX IF NOT EXISTS ix_people_aliases_alias ON people_aliases(alias COLLATE NOCASE)",
     "CREATE INDEX IF NOT EXISTS ix_people_aliases_person ON people_aliases(person_id)",
     *ALIASES_MERGED_INDEXES,

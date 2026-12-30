@@ -18,6 +18,7 @@ from sift.kernel.access.schema import _COVER_TABLES, file_tags_in_a_tree
 from sift.kernel.access.schema_indexes import (
     _CATALOG_82_INDEXES,
     _SONG_INDEXES,
+    SONG_ORIGIN_AND_NAME_INDEXES,
     USERNAME_FILINGS_INDEX,
 )
 from sift.kernel.access.schema_tables import (
@@ -150,6 +151,13 @@ async def username_filings_by_moment(connection: Connection) -> None:
     await connection.execute(USERNAME_FILINGS_INDEX)
 
 
+async def index_song_origins_and_names(connection: Connection) -> None:
+    """Step 102: the files whose song came from a file, and a person by name, each found by a
+    seek."""
+    for statement in SONG_ORIGIN_AND_NAME_INDEXES:
+        await connection.execute(statement)
+
+
 _LATER_STEPS = (
     (90, let_go_of_broken_references),
     (91, schema_columns.forget_the_arrangements),
@@ -163,6 +171,7 @@ _LATER_STEPS = (
     (99, default_covers.filed_by_a_picture),
     (100, merging.start),
     (101, alias_sources.start),
+    (102, index_song_origins_and_names),
 )
 
 
