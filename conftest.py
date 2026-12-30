@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 pytest_plugins = [
-    "sift.testing.sqlite_counter",
+    "sift.kernel.db_memory_counter",
     "sift.testing.own_folders",
     "sift.testing.leaving_the_machine",
     "sift.testing.fixtures",

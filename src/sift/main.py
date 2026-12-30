@@ -7,6 +7,10 @@ from __future__ import annotations
 from sift.kernel import crash_record  # noqa: F401
 
 # isort: split
+# Before anything opens a connection.
+from sift.kernel import db_memory_counter  # noqa: F401
+
+# isort: split
 
 import asyncio
 import atexit

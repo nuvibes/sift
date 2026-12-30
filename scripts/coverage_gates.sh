@@ -840,6 +840,8 @@ _cov_db() {
 _cov_db_held() { _cov src/sift/kernel/tests/test_db_held.py --cov=sift.kernel.db_held; }
 # Which of two texts a statement runs: the wrong one tells a reader what they have lost.
 _cov_db_two_texts() { _cov src/sift/kernel/tests/test_db_two_texts.py --cov=sift.kernel.db_two_texts; }
+# Reconfiguring SQLite under an open connection is undefined, so what refuses it is held whole.
+_cov_db_memory_counter() { _cov src/sift/kernel/tests/test_db_memory_counter.py --cov=sift.kernel.db_memory_counter; }
 # Whether forgetting where a file was would show it to somebody it is kept from.
 _cov_kept_from() { _cov src/sift/slices/library_roots/tests/test_a_move_leaves_no_old_place.py --cov=sift.kernel.content.kept_from; }
 # What Sift writes down about itself, which is the only thing anybody has to go on when it is
@@ -1365,6 +1367,7 @@ COV_FNS=(
   _cov_use_history
   _cov_db_held
   _cov_db_two_texts
+  _cov_db_memory_counter
   _cov_kept_from
 )
 

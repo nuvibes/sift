@@ -178,6 +178,7 @@
 0.2	src/sift/kernel/tests/test_db_inline_schema.py
 0.0	src/sift/kernel/tests/test_db_invariants_in_order.py
 3.4	src/sift/kernel/tests/test_db_lead_and_inline_reads.py
+3.0	src/sift/kernel/tests/test_db_memory_counter.py
 0.5	src/sift/kernel/tests/test_db_readers_in_turn.py
 0.4	src/sift/kernel/tests/test_db_readers_open_one_at_a_time.py
 11.6	src/sift/kernel/tests/test_db_statistics_behind_start.py
@@ -1397,7 +1398,6 @@
 0.0	src/sift/testing/tests/test_logger_registry.py
 0.0	src/sift/testing/tests/test_logs.py
 2.7	src/sift/testing/tests/test_passed_output.py
-0.2	src/sift/testing/tests/test_sqlite_counter.py
 120.8	src/sift/testing/tests/test_statement_ledger.py
 0.2	src/sift/testing/tests/test_steps.py
 31.2	src/sift/testing/tests/test_time_limit.py

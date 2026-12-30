@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A test process runs SQLite without its memory counter.
+"""SQLite's memory counter, switched off by importing this module before a connection opens.
 
 One lock guards the counter for the whole process, so connections that read Sift's schema together
-queue on it. Without it, SQLite's memory figures and its soft heap limit say and do nothing in a
-test process.
+queue on it: seven opened together took 850 ms over a first read, and 60 without it. SQLite's own
+memory figures and its soft heap limit then say and do nothing; Sift uses neither.
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import _sqlite3
 import ctypes
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel
 import sys
-import warnings
 from typing import Any
 
 _CONFIG_MEMSTATUS = 9
@@ -63,7 +62,5 @@ def _switched_off() -> str:
         return f"the SQLite library cannot be loaded by name: {refused}"
 
 
-#: Why this process still counts, or "" where it does not: decided before a test opens a connection.
+#: Why this process still counts, or "" where it does not; the start says it (`sqlite.capabilities`).
 LEFT_ALONE = _switched_off()
-if LEFT_ALONE:
-    warnings.warn(f"SQLite's memory counter stays on: {LEFT_ALONE}", stacklevel=1)

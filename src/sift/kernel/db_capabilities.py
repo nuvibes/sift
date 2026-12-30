@@ -9,6 +9,7 @@ from typing import Any
 
 from sift.kernel.db_base import DatabaseError
 from sift.kernel.db_engine import carries_the_fix, say_the_engine
+from sift.kernel.db_memory_counter import LEFT_ALONE
 from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
@@ -102,6 +103,7 @@ def check_sqlite_capabilities(
         version=found.version,
         fts5=found.fts5,
         load_extension=found.load_extension,
+        memory_counter=LEFT_ALONE or "off",
     )
     say_the_engine()
     if not found.load_extension:

@@ -29,11 +29,11 @@ OTHERS = {
     "kernel/db_capabilities.py": (1, "what the engine can do, asked in memory"),
     "kernel/db_damage.py": (1, "the check for damage"),
     "kernel/db_library.py": (7, "a file asked whether it is a library, and a copy of one"),
+    "kernel/db_memory_counter.py": (1, "the memory counter, asked in memory"),
     "kernel/db_readers.py": (1, "the check of the whole file"),
     "kernel/db_repair.py": (4, "a damaged library written out again"),
     "slices/backup/service.py": (3, "a backup checked, and a copy made of the library"),
     "slices/stash_migration/reader.py": (3, "another application's library"),
-    "testing/sqlite_counter.py": (1, "the memory counter, asked in memory"),
     "testing/statement_ledger.py": (2, "a statement explained as it ran"),
     "testing/writes.py": (1, "how many values a statement binds, asked in memory"),
 }

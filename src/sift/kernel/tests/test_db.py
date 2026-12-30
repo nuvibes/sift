@@ -37,6 +37,7 @@ from sift.kernel.db import (
     register_schema_initializer,
     registered_point_reads,
 )
+from sift.kernel.db_memory_counter import LEFT_ALONE
 from sift.testing.eventually import EVENTUALLY_SECONDS, until
 from sift.testing.writes import most_bound_values
 
@@ -166,7 +167,15 @@ def test_the_version_and_the_capabilities_are_logged(said: Recorded) -> None:
     check_sqlite_capabilities(SqliteCapabilities(version="3.46.1", fts5=True, load_extension=True))
 
     assert said.info == [
-        ("sqlite.capabilities", {"version": "3.46.1", "fts5": True, "load_extension": True})
+        (
+            "sqlite.capabilities",
+            {
+                "version": "3.46.1",
+                "fts5": True,
+                "load_extension": True,
+                "memory_counter": LEFT_ALONE or "off",
+            },
+        )
     ]
 
 
