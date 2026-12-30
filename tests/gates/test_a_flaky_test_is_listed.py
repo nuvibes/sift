@@ -13,6 +13,9 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import subprocess
+import sys
+import tomllib
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -310,3 +313,40 @@ def test_the_hunt_runs_what_the_suite_runs_with_no_second_try() -> None:
     assert shards == list(range(len(shards)))
     assert f'"${{{{ matrix.shard }}}}" {len(shards)} >' in scripts(hunt["tests"])
     assert "outcomes.py hunt" in scripts(hunt["failed"])
+
+
+def test_what_only_a_failed_try_reached_is_not_covered(tmp_path: Path) -> None:
+    (tmp_path / "measured.py").write_text(
+        "def answer(first):\n    if first:\n        return 1\n    return 2\n", encoding="utf-8"
+    )
+    (tmp_path / "test_measured.py").write_text(
+        "import measured\n\ntries = []\n\n\ndef test_answer():\n"
+        "    tries.append(1)\n    assert measured.answer(len(tries) == 1) == 2\n",
+        encoding="utf-8",
+    )
+    coverage = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "coverage"
+    ]
+    left_out = coverage["report"]["contexts"][0]
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    (tmp_path / ".coveragerc").write_text(f"[report]\ncontexts = {left_out}\n", encoding="utf-8")
+
+    asked = ("-p", "no:cacheprovider", "--reruns", "1", "--cov=measured")
+    asked += ("--cov-report=term-missing", "--cov-config=.coveragerc")
+
+    def missing(*more: str) -> str:
+        said = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", *asked, *more],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        ).stdout
+        assert "1 passed, 1 rerun" in said, said
+        line = next(one for one in said.splitlines() if one.startswith("measured.py"))
+        return line.partition("%")[2].strip()
+
+    assert missing() == "", "both tries counted together reach every line"
+    assert missing("-p", "sift.testing.failed_tries") == "3"
+    assert missing("-p", "sift.testing.failed_tries", "-n", "1") == "3", "a worker's too"

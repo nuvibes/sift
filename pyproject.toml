@@ -336,6 +336,8 @@ omit = [
 ]
 
 [tool.coverage.report]
+# Not what only a failed try of a test reached (src/sift/testing/failed_tries.py).
+contexts = ["^(?!a failed try$)"]
 exclude_also = [
     "if TYPE_CHECKING:",
     "raise NotImplementedError",

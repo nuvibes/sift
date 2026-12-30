@@ -27,6 +27,7 @@ pytest_plugins = [
     "sift.testing.bytes_compared",
     "sift.testing.passed_output",
     "sift.testing.time_limit",
+    "sift.testing.failed_tries",
     "sift.testing.step_workers",
 ]
 
