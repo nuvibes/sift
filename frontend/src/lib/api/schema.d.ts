@@ -29045,6 +29045,12 @@ export interface components {
             /** @description A pass on Activity, by its key. */
             family?: components["schemas"]["Family"] | null;
             /**
+             * Importing
+             * @description The files being imported: their reading and their pictures, and not a run of Generate somebody pressed.
+             * @default false
+             */
+            importing: boolean;
+            /**
              * Type
              * @description One sub-task of a pass, by its job type.
              */

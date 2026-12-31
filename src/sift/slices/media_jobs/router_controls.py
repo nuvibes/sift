@@ -30,6 +30,7 @@ from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_or_none
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.media_jobs.activity_wire import JobView, KindOfWork, PartOfWork, RunPress
+from sift.slices.media_jobs.job_types import STEPS_IN
 
 controls = APIRouter()
 
@@ -158,6 +159,11 @@ class WhichWork(Wire):
     type: str | None = Field(
         default=None, max_length=64, description="One sub-task of a pass, by its job type."
     )
+    importing: bool = Field(
+        default=False,
+        description="The files being imported: their reading and their pictures, and not a run of "
+        "Generate somebody pressed.",
+    )
 
 
 class Held(Wire):
@@ -169,7 +175,11 @@ class Held(Wire):
 
 def types_of(which: WhichWork) -> tuple[list[str], list[str]] | None:
     """The job types and products a press names, or None for the whole queue; a 404 for a name
-    nobody runs. A pass's products reach its work run as another pass's per-file steps."""
+    nobody runs. A pass's products reach its work run as another pass's per-file steps; an import
+    names none, so the tasks of a run of Generate, which name theirs, stay as they are."""
+    if which.importing:
+        reading = {t for t, f in registered_families().items() if CHECKS.get(t, f) is Family.SCAN}
+        return sorted(reading.union(STEPS_IN)), []
     if which.type is not None:
         if which.type not in registered_families():
             raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no task by that name.")

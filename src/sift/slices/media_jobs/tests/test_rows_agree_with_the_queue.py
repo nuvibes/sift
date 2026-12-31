@@ -24,6 +24,7 @@ from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs import pooled
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.activity_wire import KindOfWork
+from sift.slices.media_jobs.job_types import STEPS_IN
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.tests.test_api import app, client, seed, sign_in
 from sift.testing.jobs import seed_job
@@ -257,3 +258,18 @@ def test_what_is_left_is_counted_again_as_a_pause_lands(app: FastAPI, client: Te
     ahead._asked_at = 1.0
     queue._pause_waits_for(set())
     assert ahead._asked_at is None
+
+
+def test_an_import_goes_on_alone_with_its_files_pictures(app: FastAPI, client: TestClient) -> None:
+    """Its Resume freed the reading alone, so it could not finish; a run of Generate stays paused,
+    whose tasks name the same products."""
+    sign_in(client, "admin")
+    client.post("/api/jobs/pause", json={})
+    held = client.post("/api/jobs/resume", json={"importing": True}).json()
+    pause = app.state.pool.holding.pause
+    assert not held["paused"]
+    assert not any(pause.holds(one) for one in ("scan", CHECK, *STEPS_IN))
+    for product in ("thumbnails", "previews", "fingerprints"):
+        assert pause.holds("generate_file", (product,)), product
+    assert pause.holds("generate", ("thumbnails",)) and pause.holds("fingerprint_file")
+    assert client.post("/api/jobs/resume-all").json() == {"paused": False, "types": []}

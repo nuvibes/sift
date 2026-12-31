@@ -38126,6 +38126,12 @@
             ],
             "description": "A pass on Activity, by its key."
           },
+          "importing": {
+            "default": false,
+            "description": "The files being imported: their reading and their pictures, and not a run of Generate somebody pressed.",
+            "title": "Importing",
+            "type": "boolean"
+          },
           "type": {
             "anyOf": [
               {

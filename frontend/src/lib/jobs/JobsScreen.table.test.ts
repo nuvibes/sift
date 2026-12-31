@@ -220,7 +220,7 @@ describe('a row of the table', () => {
 		expect(posted).toEqual([{ path: '/jobs/resume', body: { family: 'scan' } }]);
 	});
 
-	it('says of a run the benchmark holds that it is paused and why, and resumes a paused one with its pass', async () => {
+	it('says of a run the benchmark holds that it is paused and why, and resumes a paused import with its pictures', async () => {
 		const steps = {
 			...{ count: 9, by_state: { queued: 9 }, state: 'running' as const, subject: null },
 			...{ subject_id: null, failure: null, at_least: false, cap: 1000 }
@@ -251,7 +251,7 @@ describe('a row of the table', () => {
 		});
 		press('Resume: Scanning folder').click();
 		await vi.waitFor(() =>
-			expect(posted).toEqual([{ path: '/jobs/resume', body: { family: 'scan' } }])
+			expect(posted).toEqual([{ path: '/jobs/resume', body: { importing: true } }])
 		);
 	});
 

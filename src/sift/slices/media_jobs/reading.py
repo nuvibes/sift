@@ -41,7 +41,7 @@ from sift.slices.media_jobs.activity_families import (
 )
 from sift.slices.media_jobs.activity_waits import Away, over_folders
 from sift.slices.media_jobs.activity_wire import Chore, KindOfWork, NamedFolder
-from sift.slices.media_jobs.job_types import PREVIEW, PROBE, SPRITE, THUMBNAIL
+from sift.slices.media_jobs.job_types import PROBE, STEPS_IN
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.presses import read_presses
 from sift.slices.media_jobs.share_pace import _paced_by, _pool_bound
@@ -254,8 +254,7 @@ PAGE_PART_SLOW_MS = 250.0
 _T = TypeVar("_T")
 
 
-#: What a file goes through on its way in, by job type, and what brings one that is not a walk.
-STEPS_IN = (PROBE, THUMBNAIL, PREVIEW, SPRITE)
+#: What brings a file that is not a walk.
 BRING = ("import", "download")
 SCAN = "scan"
 

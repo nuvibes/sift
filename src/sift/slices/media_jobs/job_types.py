@@ -57,3 +57,6 @@ _PICTURE_KINDS: dict[str, DerivativeKind] = {
     PREVIEW: DerivativeKind.PREVIEW,
     SPRITE: DerivativeKind.SPRITE,
 }
+
+#: What a file goes through on its way in, by job type: its read, and its pictures.
+STEPS_IN = (PROBE, THUMBNAIL, PREVIEW, SPRITE)
