@@ -30,7 +30,7 @@ from typing import Any, Final
 
 from sift.kernel.access import Repository, Viewer
 from sift.kernel.access.constraints import FILES_LEAVING_TASK
-from sift.kernel.access.job_lines import MOST_KEPT, Counted, Run, kept, plain
+from sift.kernel.access.job_lines import MOST_KEPT, SAID, Counted, Run, kept, plain
 from sift.kernel.access.sentences_pieces import files
 from sift.kernel.jobs import (
     STOP_TO_CANCEL,
@@ -452,6 +452,16 @@ class _Ended:
     run_again: Mapping[str, Any] = field(default_factory=dict)
 
 
+def _title_alone(names: Mapping[str, Any]) -> dict[str, Any]:
+    """The title among what a stretch's row names: a delete of a whole wall learns its own as it
+    runs, and the row keeps it while the rest waits. The lines that say how the stretch ended are
+    its next run's to write."""
+    said = names.get(SAID) or {}
+    return {key: names[key] for key in ("title",) if key in names} | {
+        SAID: {key: said[key] for key in ("title", "counting") if key in said}
+    }
+
+
 async def delete_files(
     context: JobContext, *, deleter: Deleter, access: Repository, whole: Whole | None = None
 ) -> Ended | None:
@@ -469,7 +479,9 @@ async def delete_files(
         await context.say_canceled({**ended.run_again, **ended.names}, plain(ended.note))
         raise
     if ended.handed_back is not None:
-        await context.carry_forward({**context.payload, **ended.handed_back}, plain(ended.note))
+        await context.carry_forward(
+            {**context.payload, **_title_alone(ended.names), **ended.handed_back}, plain(ended.note)
+        )
     await context.keep(ended.names)
     await context.set_note(plain(ended.note))
     if ended.failed is not None:

@@ -158,6 +158,9 @@ async def test_a_stop_hands_the_selection_back_and_never_its_files(
 
     half = await job_queue.get(context.job.id)
     assert half is not None and "asset_ids" not in half.payload
+    # Named while the rest waits, and not by how this stretch ended, which the next one says anew.
+    assert half.payload["title"] == "Delete 40 files from disk"
+    assert set(half.payload["said"]) == {"title", "counting"}
     assert len(await deleter.gone_of(ids)) == half.payload["removed"] == PAGE_FILES - 1
     # The row alone carries what stayed, as the task's own folder may be cleared with the cache.
     elsewhere = replace(capabilities, workspaces=Workspaces(tmp_path / "elsewhere"))
