@@ -34,6 +34,7 @@ from sift.kernel.access.history_events import (
     events_recent,
     subjects_of,
 )
+from sift.kernel.access.history_names import said_now
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database
 from sift.kernel.ledger import Actor, Object, record_event
@@ -331,41 +332,80 @@ async def test_a_deleted_file_s_events_stay_for_an_admin_and_for_nobody_else(
     assert await events_recent(temp_db, actors.guest) == []
 
 
-async def test_a_subject_with_no_snapshot_is_named_now_and_a_gone_one_stays_nameless(
+async def test_a_subject_is_named_now_and_a_gone_one_by_the_name_stored(
     temp_db: Database, world: World, actors: Actors
 ) -> None:
-    """A row written before names were snapshotted names its subject as it is called NOW, for
-    every reader of `subjects_of`, so the Collection's own page does not say "You added a file to
-    it" about a file the feed beside it names. A subject that has gone
-    stays nameless: there is nothing to read, and the reader says it has gone."""
+    """An older line says a thing by the name it has today, whether a name was stored with the event
+    or not, for every reader of `subjects_of`. One that has gone keeps the name stored; with none
+    stored it stays nameless, and the reader says it has gone."""
     event = await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
         verb="linked",
         subject=[
-            Subject(kind="asset", id=world.solo, name="kept-name.mp4"),
+            Subject(kind="asset", id=world.solo, name="name-then.mp4"),
             Subject(kind="asset", id=world.twin, name="old-name.mp4"),
             Subject(kind="asset", id="01GONEGONEGONEGONEGONEGONE", name="went.mp4"),
+            Subject(kind="asset", id="01GONEGONEGONEGONEGONEGON2", name="last-name.mp4"),
         ],
         object=Object(kind="person", id=world.person, name=_PERSON_NAME),
     )
     async with temp_db.write() as connection:
         await connection.execute(
             "UPDATE workbench_decision_subjects SET name = NULL"
-            " WHERE decision_id = ? AND subject_id <> ?",
-            (event, world.solo),
+            " WHERE decision_id = ? AND subject_id IN (?, '01GONEGONEGONEGONEGONEGONE')",
+            (event, world.twin),
         )
         await connection.execute(
             "UPDATE assets SET title = 'new-name.mp4' WHERE id = ?", (world.twin,)
+        )
+        await connection.execute(
+            "UPDATE assets SET title = 'name-today.mp4' WHERE id = ?", (world.solo,)
         )
 
     named = {one.id: one.name for one in (await subjects_of(temp_db, [event]))[event]}
 
     assert named == {
-        world.solo: "kept-name.mp4",
+        world.solo: "name-today.mp4",
         world.twin: "new-name.mp4",
         "01GONEGONEGONEGONEGONEGONE": None,
+        "01GONEGONEGONEGONEGONEGON2": "last-name.mp4",
     }
+
+
+async def test_a_line_names_its_object_today_and_a_rename_keeps_the_names_of_its_time(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """The rename's own line is where the older name is found."""
+    linked = await _event(
+        temp_db,
+        actor=Actor.user(actors.admin.id),
+        verb="linked",
+        subject=Subject(kind="asset", id=world.solo, name="a.mp4"),
+        object=Object(kind="person", id=world.person, name="First Name"),
+    )
+    renamed = await _event(
+        temp_db,
+        actor=Actor.user(actors.admin.id),
+        verb="renamed",
+        subject=Subject(kind="person", id=world.person, name="Second Name"),
+    )
+    await temp_db.execute("UPDATE people SET name = 'Third Name' WHERE id = ?", (world.person,))
+
+    lines = {one.id: one for one in await events_recent(temp_db, actors.admin)}
+
+    assert lines[linked].object is not None and lines[linked].object.name == "Third Name"
+    assert [one.name for one in lines[renamed].subjects] == ["Second Name"]
+
+
+@pytest.mark.parametrize(
+    ("stored", "today", "said"),
+    [("Trips/Beach", "Beach", "Trips/Beach"), ("Trips/Beach", "Coast", "Coast"), (None, "A", "A")],
+)
+def test_a_folder_keeps_its_stored_path_until_it_is_renamed(
+    stored: str | None, today: str, said: str
+) -> None:
+    assert said_now("folder", stored, "f", {("folder", "f"): today}) == said
 
 
 async def test_a_page_past_the_end_is_empty_rather_than_an_error(

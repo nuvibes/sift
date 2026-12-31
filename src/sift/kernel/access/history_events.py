@@ -16,7 +16,7 @@ from sift.kernel.access.held_places import (
     gone_held,
 )
 from sift.kernel.access.history_names import names_now as names_now
-from sift.kernel.access.history_names import objects_named
+from sift.kernel.access.history_names import objects_named, said_now, says_its_time
 from sift.kernel.access.kept_counts import SAID_LISTED, said_in_hidden
 from sift.kernel.access.merged import MERGED_HELD
 from sift.kernel.access.merging import staying
@@ -33,7 +33,7 @@ MAX_LIMIT = 1000
 
 @dataclass(frozen=True, slots=True)
 class Thing:
-    """A row an event names, with its name then: a snapshot, since an event outlives it."""
+    """A row an event names, by its name now, or the one stored with the event once it has gone."""
 
     kind: str
     id: str
@@ -298,8 +298,9 @@ _RECENT = splice(
 )
 
 _SUBJECTS_OF = (
-    "SELECT decision_id, kind, subject_id, name FROM workbench_decision_subjects"
-    " WHERE decision_id IN (?*)"
+    "SELECT s.decision_id, s.kind, s.subject_id, s.name, d.verb"
+    " FROM workbench_decision_subjects s CROSS JOIN workbench_decisions d ON d.id = s.decision_id"
+    " WHERE s.decision_id IN (?*)"
 )
 
 
@@ -445,12 +446,12 @@ async def subjects_of(database: Database, event_ids: Sequence[str]) -> dict[str,
         return {}
     statement, values = in_clause(_SUBJECTS_OF, sorted(set(event_ids)))
     rows = [dict(row) for row in await database.fetch_all(statement, values)]
-    # A subject with no snapshot is named now, here, so every reader says the same act alike.
-    nameless: dict[str, list[str]] = {}
+    # Named now, here, so every reader says the same act alike.
+    asked: dict[str, list[str]] = {}
     for mapping in rows:
-        if mapping["name"] is None:
-            nameless.setdefault(str(mapping["kind"]), []).append(str(mapping["subject_id"]))
-    now = await names_now(database, nameless) if nameless else {}
+        if not says_its_time(mapping["verb"], mapping["name"]):
+            asked.setdefault(str(mapping["kind"]), []).append(str(mapping["subject_id"]))
+    now = await names_now(database, asked) if asked else {}
     named: dict[str, list[Thing]] = {}
     for mapping in rows:
         kind, subject_id = str(mapping["kind"]), str(mapping["subject_id"])
@@ -460,8 +461,8 @@ async def subjects_of(database: Database, event_ids: Sequence[str]) -> dict[str,
                 id=subject_id,
                 name=(
                     str(mapping["name"])
-                    if mapping["name"] is not None
-                    else now.get((kind, subject_id))
+                    if says_its_time(mapping["verb"], mapping["name"])
+                    else said_now(kind, mapping["name"], subject_id, now)
                 ),
             )
         )
@@ -531,15 +532,12 @@ async def press_files(
             {**values, "limit": max(1, min(limit, PRESS_FILES_PAGE)), "offset": max(0, offset)},
         )
     ]
-    nameless = [str(row["id"]) for row in rows if row["name"] is None]
-    now = await names_now(database, {"asset": nameless}) if nameless else {}
+    now = await names_now(database, {"asset": [str(row["id"]) for row in rows]})
     return [
         Thing(
             kind="asset",
             id=str(row["id"]),
-            name=str(row["name"])
-            if row["name"] is not None
-            else now.get(("asset", str(row["id"]))),
+            name=said_now("asset", row["name"], str(row["id"]), now),
         )
         for row in rows
     ], total
@@ -570,15 +568,12 @@ async def fold_files(
     rows = await database.fetch_all(
         _FOLD_FILES, {**values, "limit": PRESS_FILES_PAGE, "offset": max(0, offset)}
     )
-    nameless = [str(row["id"]) for row in rows if row["name"] is None]
-    now = await names_now(database, {"asset": nameless}) if nameless else {}
+    now = await names_now(database, {"asset": [str(row["id"]) for row in rows]})
     return [
         Thing(
             kind="asset",
             id=str(row["id"]),
-            name=str(row["name"])
-            if row["name"] is not None
-            else now.get(("asset", str(row["id"]))),
+            name=said_now("asset", row["name"], str(row["id"]), now),
         )
         for row in rows
     ], total

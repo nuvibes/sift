@@ -18,7 +18,7 @@ from sift.kernel.access.history_events import (
     _event,
     verdict_of,
 )
-from sift.kernel.access.history_names import names_now, objects_named
+from sift.kernel.access.history_names import names_now, objects_named, said_now
 from sift.kernel.access.merging import staying
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.db import Database, Row, point_read
@@ -258,8 +258,7 @@ def _asked(viewer: Viewer, site_id: str) -> dict[str, object]:
 
 
 async def _days_of(database: Database, rows: Sequence[Row]) -> list[DownloadDay]:
-    nameless = [str(row["file"]) for row in rows if row["name"] is None]
-    now = await names_now(database, {"asset": nameless}) if nameless else {}
+    now = await names_now(database, {"asset": [str(row["file"]) for row in rows]})
     lines: dict[tuple[object, ...], list[Row]] = {}
     for row in rows:
         lines.setdefault((row["day"], row["actor_kind"], row["told_as"]), []).append(row)
@@ -275,9 +274,7 @@ async def _days_of(database: Database, rows: Sequence[Row]) -> list[DownloadDay]
                 Thing(
                     kind="asset",
                     id=str(row["file"]),
-                    name=str(row["name"])
-                    if row["name"] is not None
-                    else now.get(("asset", str(row["file"]))),
+                    name=said_now("asset", row["name"], str(row["file"]), now),
                 )
                 for row in page
             ),

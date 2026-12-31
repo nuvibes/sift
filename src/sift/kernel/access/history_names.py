@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a thing an older event named is called now, where the row wrote no name down.
+"""What a thing an event named is called now.
 
-A name is a snapshot stored with the event (see `history_events.Thing`) and stays the answer where
-there is one. Otherwise a thing still there is named live (`kernel.ledger.NAME_NOW`), one gone keeps
-its kind, and a tunnel-valued setting's ids are said by the tunnels' names now. One read per kind.
+A line says a thing by the name it has today (`kernel.ledger.NAME_NOW`): the name stored with the
+event answers for one that has gone, and in the line of a rename, which is where an older name is
+found. One gone with no name stored keeps its kind, and a tunnel-valued setting's ids are said by
+the tunnels' names now. One read per kind.
 """
 
 from __future__ import annotations
@@ -22,6 +23,23 @@ if TYPE_CHECKING:  # pragma: no cover
 
 #: How many ids one read binds, under SQLite's variable limit and far over an ordinary page.
 _NAMES_PER_READ: Final = 10_000
+
+
+#: The act whose line says the names of its own time.
+_NAMES_ITS_TIME: Final = "renamed"
+
+
+def said_now(
+    kind: str, stored: str | None, thing_id: str, now: Mapping[tuple[str, str], str]
+) -> str | None:
+    """The name a line says: today's, else the one stored. A folder still called what the end of
+    its stored path says keeps the path."""
+    today = now.get((kind, thing_id))
+    if today is None or stored is None:
+        return today or stored
+    if kind == "folder" and stored.rpartition("/")[2] == today:
+        return stored
+    return today
 
 
 async def names_now(
@@ -93,18 +111,26 @@ async def _tunnels_said(database: Database, events: list[LedgerEvent]) -> list[L
 
 
 async def objects_named(database: Database, events: Sequence[LedgerEvent]) -> list[LedgerEvent]:
-    """The events, each nameless object named as it is now where it is still there."""
+    """The events, each object named as it is now where it is still there."""
     events = await _tunnels_said(database, list(events))
-    nameless: dict[str, list[str]] = {}
+    asked: dict[str, list[str]] = {}
     for one in events:
-        if one.object is not None and one.object.name is None:
-            nameless.setdefault(one.object.kind, []).append(one.object.id)
-    now = await names_now(database, nameless) if nameless else {}
+        if one.object is not None and not says_its_time(one.verb, one.object.name):
+            asked.setdefault(one.object.kind, []).append(one.object.id)
+    now = await names_now(database, asked) if asked else {}
     return [
-        replace(one, object=replace(one.object, name=now[(one.object.kind, one.object.id)]))
-        if one.object is not None
-        and one.object.name is None
-        and (one.object.kind, one.object.id) in now
+        replace(
+            one,
+            object=replace(
+                one.object, name=said_now(one.object.kind, one.object.name, one.object.id, now)
+            ),
+        )
+        if one.object is not None and not says_its_time(one.verb, one.object.name)
         else one
         for one in events
     ]
+
+
+def says_its_time(verb: str | None, stored: str | None) -> bool:
+    """Whether a line keeps the name stored with it: a rename's, where one was stored."""
+    return verb == _NAMES_ITS_TIME and stored is not None
