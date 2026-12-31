@@ -244,7 +244,7 @@ describe('the failed pile', () => {
 
 		await fromOptions('Clear the', 'failed');
 
-		await vi.waitFor(() => expect(said()).toContain("Couldn't clear the tasks"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't clear the tasks"));
 	});
 
 	it('says so when it could not be tried again', async () => {
@@ -253,7 +253,7 @@ describe('the failed pile', () => {
 
 		await fromOptions('Try again');
 
-		await vi.waitFor(() => expect(said()).toContain("Couldn't run the failed tasks again"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't run the failed tasks again"));
 	});
 });
 
@@ -277,7 +277,9 @@ describe("a task's own row", () => {
 		[...host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Try again: "]')][0].click();
 
 		await vi.waitFor(() =>
-			expect(said()).toContain("Couldn't run the task \u201cChecking what to identify\u201d again")
+			expect(said()).toContain(
+				"Sift couldn't run the task \u201cChecking what to identify\u201d again"
+			)
 		);
 	});
 
@@ -303,6 +305,6 @@ describe("a task's own row", () => {
 		flushSync();
 		await confirm('Cancel task');
 
-		await vi.waitFor(() => expect(said()).toContain("Couldn't cancel heron-pier.mp4"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't cancel heron-pier.mp4"));
 	});
 });

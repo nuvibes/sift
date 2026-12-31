@@ -272,22 +272,22 @@ export async function fetchInSession(input: string, init?: RequestInit): Promise
 function messageFor(status: number): string {
 	switch (status) {
 		case 400:
-			return "That request wasn't valid.";
+			return 'Something was wrong with that request.';
 		case 401:
-			return 'Please sign in.';
+			return 'Sign in first.';
 		case 403:
 			return "You don't have permission to do that.";
 		case 404:
 			return "Sift couldn't find that.";
 		case 409:
-			return "That's already done.";
+			return 'That was already done.';
 		case 422:
-			return "Some of those details weren't valid.";
+			return "Some of those details aren't valid.";
 		case 429:
 			return 'Too many attempts. Wait a moment and try again.';
 		default:
 			return status >= 500
-				? 'Something went wrong in Sift. Try again in a moment.'
+				? 'Something went wrong. Try again in a moment.'
 				: "Sift couldn't do that. Try again in a moment.";
 	}
 }

@@ -303,10 +303,10 @@ describe('what a value reads as', () => {
 		 */
 		const glyphs = new Set<string>();
 		for (const [way, said] of [
-			['faces', 'Sift: from a face'],
-			['folder', 'Sift: from a folder name'],
-			['filename', 'Sift: from a file name'],
-			['watermark', 'Sift: from a watermark']
+			['faces', 'Sift, from a face'],
+			['folder', 'Sift, from a folder name'],
+			['filename', 'Sift, from a filename'],
+			['watermark', 'Sift, from a watermark']
 		]) {
 			expect(facetValueLabel('enriched', way)).toBe(said);
 			const glyph = facetValueIcon('enriched', way);
@@ -432,11 +432,11 @@ describe('the columns belong to the noun', () => {
 	});
 
 	it('reads who made a file in the words and the glyph of the Created by line', () => {
-		expect(facetValueLabel('created', 'compress')).toBe('Sift: while compressing files');
-		expect(facetValueLabel('created', 'edit')).toBe('Sift: while editing files');
-		expect(facetValueLabel('created', 'download')).toBe('Sift: from a download');
-		expect(facetValueLabel('created', 'swap')).toBe('Sift: from a swap');
-		expect(facetValueLabel('created', 'library')).toBe('Sift: from a library folder');
+		expect(facetValueLabel('created', 'compress')).toBe('Sift, while compressing files');
+		expect(facetValueLabel('created', 'edit')).toBe('Sift, while editing files');
+		expect(facetValueLabel('created', 'download')).toBe('Sift, from a download');
+		expect(facetValueLabel('created', 'swap')).toBe('Sift, from a Swap');
+		expect(facetValueLabel('created', 'library')).toBe('Sift, from a library folder');
 		expect(facetValueIcon('created', 'compress')).toBe('compress');
 		expect(facetValueIcon('created', 'edit')).toBe('design_services');
 		expect(facetValueIcon('created', 'swap')).toBe('swap_horiz');
@@ -603,7 +603,7 @@ describe('songs on the walls', () => {
 	});
 
 	it('says AcoustID as a row of the Enriched by column, with the Music glyph', () => {
-		expect(facetValueLabel('enriched', 'acoustid')).toBe('AcoustID: from the music');
+		expect(facetValueLabel('enriched', 'acoustid')).toBe('AcoustID, from the music');
 		expect(facetValueIcon('enriched', 'acoustid')).toBe('music_note_2');
 	});
 });
@@ -720,7 +720,7 @@ describe('the files of one History line, as the chip says them', () => {
 
 		expect(filingLabel(line, null)).toBe('a Site by Sift on Sep 12, 2026');
 		expect(filingLabel({ ...line, parameter: 'tagged' }, null)).toBe(
-			'a tag by Sift on Sep 12, 2026'
+			'a Tag by Sift on Sep 12, 2026'
 		);
 		expect(filingLabel({ ...line, parameter: 'named' }, null)).toBe(
 			'somebody by Sift on Sep 12, 2026'
@@ -731,11 +731,11 @@ describe('the files of one History line, as the chip says them', () => {
 describe('the Created by column on the walls of things', () => {
 	it('names the task Sift made each by, as the thing page says it', () => {
 		expect(facetValueLabel('created', 'facial_fingerprints')).toBe(
-			'Sift: from facial fingerprints'
+			'Sift, from facial fingerprints'
 		);
-		expect(facetValueLabel('created', 'folder')).toBe('Sift: from a folder name');
-		expect(facetValueLabel('created', 'filename')).toBe('Sift: from a file name');
-		expect(facetValueLabel('created', 'stash')).toBe('Sift: from a stash-box answer');
+		expect(facetValueLabel('created', 'folder')).toBe('Sift, from a folder name');
+		expect(facetValueLabel('created', 'filename')).toBe('Sift, from a filename');
+		expect(facetValueLabel('created', 'stash')).toBe('Sift, from a stash-box');
 		// What Sift made before the task was recorded keeps its own row.
 		expect(facetValueLabel('created', 'sift')).toBe('Sift');
 	});

@@ -69,12 +69,12 @@ export function ecoWhy(
 	elsewhere = false
 ): string {
 	if (cause === 'playing') return 'a video is playing';
-	if (cause === 'using') return "someone's using Sift";
-	if (cause !== 'others') return elsewhere ? "someone's working there" : "you're working";
+	if (cause === 'using') return 'someone is using Sift';
+	if (cause !== 'others') return elsewhere ? 'someone is using it' : "you're working";
 	const named = (over ?? []).map((one) => BUSY_WORDS[one]).filter(Boolean);
-	if (named.length === 0) return 'other programs are busy';
+	if (named.length === 0) return 'other apps are busy';
 	const last = named.pop();
-	return `other programs are using ${named.length > 0 ? `${named.join(', ')} and ` : ''}${last}`;
+	return `other apps are using ${named.length > 0 ? `${named.join(', ')} and ` : ''}${last}`;
 }
 
 /** What the leaf's tooltip, a phone's row and the Activity line say in eco mode. */
@@ -96,12 +96,12 @@ export const TURBO_MODE_COPY = {
 	name: 'Turbo mode',
 	/* The leaf's Hint heading; the bolt's is `name`. */
 	ecoName: 'Eco mode',
-	lessPress: 'Press to switch to turbo mode, which lets Sift use the whole device',
+	lessPress: 'Click to use turbo mode, which lets Sift use the whole computer',
 	/* What runs, by its number: turbo mode lets every task run, and what waits on a drive or for its
 	   turn uses nothing. */
 	full: (running: number, why: string, of = device(false)) =>
 		`Sift is running ${running.toLocaleString()} ${running === 1 ? 'task' : 'tasks'} and may use all of ${of}, even though ${why}`,
-	fullPress: 'Press to go back to eco mode, which leaves room for other programs',
+	fullPress: 'Click to use eco mode, which leaves resources for your other apps',
 	/* The press on a phone's row, where there is room for a verb. */
 	useTurbo: 'Use turbo mode',
 	stepBack: 'Use eco mode',

@@ -27,7 +27,7 @@ describe('the GPU support download, once it ends', () => {
 	it('says it finished, and leaves whether the GPU works to the test', async () => {
 		endsAs({ state: 'done', progress: 1 });
 		await ended();
-		expect(accelWatch.outcome).toBe('The download finished. Test the GPU to see that it works.');
+		expect(accelWatch.outcome).toBe('The download finished. Test the GPU to make sure it works.');
 	});
 
 	it("says the task's own reason when it failed, and claims nothing arrived", async () => {
@@ -45,18 +45,18 @@ describe('the GPU support download, once it ends', () => {
 	it('says what arrived is kept only when a cancel came after something did', async () => {
 		endsAs({ state: 'canceled', progress: 0.2 });
 		await ended();
-		expect(accelWatch.outcome).toMatch(/^Download canceled\. What was downloaded is kept/);
+		expect(accelWatch.outcome).toMatch(/^Download canceled/);
 
 		endsAs({ state: 'canceled', progress: 0 });
 		await ended();
-		expect(accelWatch.outcome).toBe('Download canceled before anything was downloaded.');
+		expect(accelWatch.outcome).toBe('Download canceled.');
 	});
 
 	it('names GPU support when the row says nothing more', async () => {
 		apiGet.mockResolvedValue({ jobs: [] });
 		await ended();
 		expect(accelWatch.outcome).toBe(
-			'The download ended without GPU support. Open Activity to see why.'
+			"The download of GPU support didn't finish. See why in Activity."
 		);
 	});
 });

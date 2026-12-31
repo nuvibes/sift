@@ -227,7 +227,7 @@ describe('the held card', () => {
 		const onresume = vi.fn();
 		render(item('paused'), { onresume });
 		expect(words(host.querySelector('.held .consequence'))).toBe(
-			'Paused. What is downloaded so far is kept.'
+			'Paused. Resume continues from where the download stopped.'
 		);
 		// Not the app's failure line: that is red, and red is for things that are actually wrong.
 		expect(host.querySelector('.problem')).toBeNull();
@@ -276,7 +276,7 @@ describe('the files a download left out', () => {
 		render(item('done', { asset_id: 'a1', left_out_name: 'clip-0.mp4', ...known }));
 		await vi.waitFor(() => {
 			flushSync();
-			expect(valueOf('Files left out')).toContain(until);
+			expect(valueOf("Files that weren't downloaded")).toContain(until);
 		});
 	}
 
@@ -295,14 +295,14 @@ describe('the files a download left out', () => {
 		more?.click();
 		flushSync();
 		expect(host.querySelectorAll('.losses li')).toHaveLength(7);
-		expect(host.textContent).not.toContain('kept the names of the first');
+		expect(host.textContent).not.toContain('Sift only saved the names of the first');
 	});
 
 	it('says how many it kept the names of, where that is fewer', async () => {
 		await opened(
 			Promise.resolve({ files: [], left_out: lost(2) }),
 			{ files_left_out: 1200 },
-			'Sift kept the names of the first 2 of 1,200 files left out.'
+			"Sift only saved the names of the first 2 of the 1,200 files it didn't download."
 		);
 	});
 
@@ -310,22 +310,20 @@ describe('the files a download left out', () => {
 		await opened(
 			Promise.reject(new Error('gone')),
 			{ files_left_out: 2 },
-			"The files left out couldn't be loaded. Reload the page to try again."
+			"Sift couldn't load the files it didn't download. Reload the page to try again."
 		);
 	});
 
 	it('says a row kept only the count, and asks for nothing', () => {
 		vi.mocked(api.get).mockClear();
 		render(item('done', { asset_id: 'a1', files_left_out: 3 }));
-		expect(valueOf('Files left out')).toBe(
-			"3 files. Sift didn't keep the files' names when the download finished."
+		expect(valueOf("Files that weren't downloaded")).toBe(
+			"3 files. Sift didn't save their filenames."
 		);
 		render(item('done', { asset_id: 'a1', files_left_out: 1 }));
-		expect(valueOf('Files left out')).toBe(
-			"1 file. Sift didn't keep the file's name when the download finished."
-		);
+		expect(valueOf("Files that weren't downloaded")).toBe("1 file. Sift didn't save its filename.");
 		render(item('running', { files_left_out: 3 }));
-		expect(terms()).not.toContain('Files left out');
+		expect(terms()).not.toContain("Files that weren't downloaded");
 		expect(api.get).not.toHaveBeenCalled();
 	});
 });
@@ -344,9 +342,7 @@ describe('the failure card', () => {
 			raw: 'forbidden \u2014 from example.test \u2014 tier 2'
 		});
 		expect(words(host.querySelector('.problem'))).toBe('The Site refused the request.');
-		expect(words(host.querySelector('.consequence'))).toBe(
-			"Nothing was downloaded. There's no file in your library from this link."
-		);
+		expect(words(host.querySelector('.consequence'))).toBe("This link didn't download any files.");
 		expect(words(host.querySelector('.raw'))).toBe(
 			'forbidden \u2014 from example.test \u2014 tier 2'
 		);
@@ -360,7 +356,7 @@ describe('the failure card', () => {
 			onretry: vi.fn()
 		});
 		expect(words(host.querySelector('.consequence'))).toBe(
-			'Nothing will be downloaded from this Site until Sift has cookies for it.'
+			'You need to add cookies for this Site before you can download from it.'
 		);
 		const fixes = [...(host.querySelector('.fixes')?.querySelectorAll('button') ?? [])].map((one) =>
 			words(one)

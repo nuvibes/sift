@@ -5,8 +5,8 @@ import { api } from '$lib/api/client';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
 import PasswordStrength from './PasswordStrength.svelte';
 
-const PENDING = "A password that hasn't turned up in a leak";
-const LEAKED = 'This password has turned up in a leak';
+const PENDING = "A password that isn't on a list of leaked passwords";
+const LEAKED = 'This password is on a list of leaked passwords';
 
 let drawn: Record<string, unknown> | undefined;
 let props: { password: string };

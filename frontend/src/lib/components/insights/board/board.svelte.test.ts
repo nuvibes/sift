@@ -74,7 +74,9 @@ describe('the board on a phone', () => {
 		const people = tile('people');
 		expect(people.classList.contains('quiet')).toBe(true);
 		expect(people.querySelector('.recap-card')).toBeNull();
-		expect(words(people.querySelector('.says'))).toContain('No People in the files you viewed.');
+		expect(words(people.querySelector('.says'))).toContain(
+			"The files you viewed don't have any People."
+		);
 		expect(people.querySelector('a.open')?.getAttribute('href')).toBe('/s#most_viewed-person');
 	});
 

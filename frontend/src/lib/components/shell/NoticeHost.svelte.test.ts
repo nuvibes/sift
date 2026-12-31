@@ -101,7 +101,7 @@ describe('a Site waiting for Cookies', () => {
 		waiting = ['Sunhollow'];
 		await draw();
 		expect(notices.showing?.sentence).toBe(
-			'Sunhollow needs your cookies before its downloads can start.'
+			'Sunhollow needs cookies before its downloads can start.'
 		);
 		await press(NOTICE_WORDS.cookiesWaiting.action);
 		expect(mocks.goto).toHaveBeenCalledWith('/downloads?show=needs');
@@ -126,7 +126,7 @@ describe('a Site waiting for Cookies', () => {
 		waiting = ['Sunhollow', 'Tidewater'];
 		await draw();
 		expect(notices.showing?.sentence).toBe(
-			'2 Sites need your cookies before their downloads can start.'
+			'2 Sites need cookies before their downloads can start.'
 		);
 	});
 });
@@ -167,9 +167,9 @@ describe("beside swap mode's drawer", () => {
 		await draw();
 		await vi.waitFor(() => {
 			flushSync();
-			expect(words(document.body)).toContain("You don't have a tunnel yet");
+			expect(words(document.body)).toContain('You need a tunnel for');
 		});
-		expect(words(document.body).split('goes through a tunnel')).toHaveLength(2);
+		expect(words(document.body).split('You need a tunnel for')).toHaveLength(2);
 		const presses = [...document.querySelectorAll('button')].filter(
 			(one) => words(one) === 'Open Sites and Tunnels settings'
 		);

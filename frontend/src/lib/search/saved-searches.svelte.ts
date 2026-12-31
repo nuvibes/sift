@@ -24,14 +24,14 @@ export type SavedSearch = Omit<components['schemas']['SavedSearchOut'], 'named' 
 const SAID = new SvelteMap<string, string>();
 
 const THING: Record<string, string> = {
-	tags: 'a tag',
-	people: 'a person',
+	tags: 'a Tag',
+	people: 'a Person',
 	sites: 'a Site',
 	platforms: 'a Site',
 	collections: 'a Collection',
 	photo_sets: 'a Photo Set',
-	songs: 'a song',
-	song: 'a song',
+	songs: 'a Song',
+	song: 'a Song',
 	in: 'a folder',
 	folder: 'a folder'
 };

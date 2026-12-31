@@ -384,9 +384,9 @@ describe("Hidden's one press", () => {
 		expect(hiddenPress.label).toBe('Unlock Hidden');
 
 		shellVault.loaded = true;
-		expect(hiddenPress.label).toBe('Set a PIN to use Hidden');
+		expect(hiddenPress.label).toBe('Create a PIN to use Hidden');
 
 		shellVault.pinSet = true;
-		expect(hiddenPress.label).toBe('Unlock Hidden (PIN)');
+		expect(hiddenPress.label).toBe('Unlock Hidden with your PIN');
 	});
 });

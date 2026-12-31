@@ -45,7 +45,7 @@ describe('a mark pointed at', () => {
 			'shared with nobody who can sign in',
 			{ shared: true, guests_off: true, onopen: () => {} },
 			'Shared:',
-			'Every guest this item is shared with has sign-in turned off'
+			'Everyone you shared this item with has sign-in turned off'
 		],
 		[
 			'restricted',
@@ -63,19 +63,19 @@ describe('a mark pointed at', () => {
 			'hidden',
 			{ hidden: true },
 			'Hidden:',
-			'shown to you only after you unlock Hidden with your PIN'
+			'only visible to you after you unlock Hidden with your PIN'
 		],
 		[
 			'kept local',
 			{ refused: 'local' },
 			'Kept local:',
-			'nothing inside is sent to a stash-box or offered in a swap'
+			"Sift doesn't look up anything inside on a stash-box, and you can't add it to a Swap"
 		],
 		[
-			'kept out of swaps',
+			'kept out of Swaps',
 			{ refused: 'swap' },
-			'Kept out of swaps:',
-			'nothing inside is offered in a swap'
+			'Kept out of Swaps:',
+			"You can't add anything inside to a Swap"
 		]
 	])('says what %s means', (_, props, lead, rest) => {
 		const [mark, ...others] = draw(props);
@@ -92,10 +92,10 @@ describe('a mark pointed at', () => {
 	});
 });
 
-describe('a thing kept out of swaps', () => {
+describe('a thing kept out of Swaps', () => {
 	it.each<['local' | 'swap', string]>([
 		['local', 'Kept local'],
-		['swap', 'Kept out of swaps']
+		['swap', 'Kept out of Swaps']
 	])('%s: is named for a screen reader and is nothing to press', (refused, name) => {
 		const [mark] = draw({ refused });
 		expect(named(mark)).toBe(name);
@@ -107,7 +107,7 @@ describe('a thing kept out of swaps', () => {
 		expect(marks.map(named)).toEqual([
 			'Shared with guests you chose, set on the item itself',
 			'Hidden',
-			'Kept out of swaps'
+			'Kept out of Swaps'
 		]);
 	});
 });

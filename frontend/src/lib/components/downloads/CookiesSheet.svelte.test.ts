@@ -59,7 +59,7 @@ const SITES = [
 		supported: true,
 		names_creators: false,
 		cookies: 'not_needed',
-		cookies_why: 'Everything downloads without cookies.',
+		cookies_why: 'You can download everything without cookies.',
 		cookies_with_a_tool: null
 	},
 	{
@@ -236,7 +236,7 @@ describe('the four states, in words', () => {
 		);
 		imports.sitesWaiting = [{ key: 'quillbrook', name: 'Quillbrook', downloads: 2 }];
 		await render();
-		expect(words()).toContain('Quillbrook needs your cookies before its downloads can start.');
+		expect(words()).toContain('Quillbrook needs cookies before its downloads can start.');
 		imports.sitesWaiting = [];
 	});
 
@@ -260,7 +260,7 @@ describe('the four states, in words', () => {
 
 	it.each([
 		['ending_soon', 'The Tidewater cookies expire soon.'],
-		['expired', 'The Marchfield cookies have expired.']
+		['expired', 'The Marchfield cookies expired.']
 	])('says which Site when only one is %s', async (state, sentence) => {
 		mocks.get.mockImplementation((path: string) =>
 			Promise.resolve(
@@ -354,7 +354,7 @@ describe('the read-back in front of Save', () => {
 		await paste('a shopping list');
 
 		expect(words()).toContain(
-			"That isn't a cookies file. Export a cookies file with a browser extension while you're signed in to Sunhollow."
+			"This isn't a cookies file. Export one using a browser extension while you're signed in to Sunhollow."
 		);
 		expect(button('Save cookies').disabled).toBe(true);
 	});
@@ -386,7 +386,7 @@ describe('the read-back in front of Save', () => {
 		await paste('a shopping list');
 
 		const said = document.querySelector('.readback .badge .unseen');
-		expect(said?.textContent).toBe('Not a cookies file');
+		expect(said?.textContent).toBe("This isn't a cookies file");
 		expect(
 			said?.closest('[aria-hidden="true"]'),
 			'the badge is read before its sentence'
@@ -406,7 +406,7 @@ describe('the read-back in front of Save', () => {
 		await paste('sunhollow.example\tTRUE\t/\tTRUE\t0\tsid\told');
 
 		expect(words()).toContain(
-			'These cookies have already expired. Open the Site in your browser to get new cookies, then export a new cookies file.'
+			'These cookies already expired. Open the Site in your browser, then export its cookies again.'
 		);
 		expect(button('Save cookies').disabled).toBe(true);
 	});
@@ -461,7 +461,7 @@ describe('the two asks', () => {
 
 		expect(words()).toContain('Delete the Sunhollow cookies?');
 		expect(words()).toContain(
-			"Downloads that need these cookies wait until you add new ones. Files you've already downloaded stay in your library."
+			"Downloads that need these cookies wait until you add new ones. This doesn't delete files you already downloaded."
 		);
 		expect(mocks.del).not.toHaveBeenCalled();
 	});
@@ -517,7 +517,7 @@ describe('the table', () => {
 		await render();
 
 		expect(rowOf('Sunhollow')).toContain('Age-restricted videos need cookies.');
-		expect(rowOf('Tidewater')).toContain('Everything downloads without cookies.');
+		expect(rowOf('Tidewater')).toContain('You can download everything without cookies.');
 		expect(rowOf('Marchfield')).toContain('Every post needs them.');
 		expect(rowOf('Quillbrook')).toContain('Sift never sends cookies here.');
 	});
@@ -584,7 +584,7 @@ describe('the table', () => {
 		box.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
 		expect(rows()).toEqual([]);
-		expect(words()).toContain('No Site matches that search.');
+		expect(words()).toContain('No matching Sites.');
 	});
 });
 

@@ -35,16 +35,18 @@ describe("the watermark models' download, once it ends", () => {
 		await ended();
 
 		expect(modelFetch.running).toBe(false);
-		expect(modelFetch.outcome).toBe('The models are downloaded. Sift can read watermarks now.');
+		expect(modelFetch.outcome).toBe(
+			'Sift downloaded the models. You can use watermark recognition now.'
+		);
 	});
 
 	it('says it ended without them when they are not, or when the server could not be asked', async () => {
 		asked.status.mockResolvedValue({ ready: false });
 		await ended();
-		expect(modelFetch.outcome).toContain('The download ended without the models');
+		expect(modelFetch.outcome).toContain("The download of the models didn't finish");
 
 		asked.status.mockRejectedValue(new Error('offline'));
 		await ended();
-		expect(modelFetch.outcome).toContain('The download ended without the models');
+		expect(modelFetch.outcome).toContain("The download of the models didn't finish");
 	});
 });

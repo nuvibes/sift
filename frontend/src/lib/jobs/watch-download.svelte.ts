@@ -81,7 +81,7 @@ export class DownloadWatch {
 		/** What to say and do when it ends, however it ended. */
 		private readonly finished: () => Promise<string>,
 		/** What to say when following it became impossible. */
-		private readonly lost = "Couldn't show the download's progress here. Open Activity to follow the download."
+		private readonly lost = "Sift couldn't show the download's progress here. Open Activity to follow the download."
 	) {}
 
 	/** Whether there is a download to draw a bar for. */

@@ -65,7 +65,7 @@ async function pass(ms: number): Promise<void> {
 	flushSync();
 }
 
-const said = () => document.querySelector('h1')?.textContent?.trim() === "Sift isn't answering";
+const said = () => document.querySelector('h1')?.textContent?.trim() === "Sift isn't responding";
 const screen = () => document.querySelector('.screen');
 
 beforeEach(() => {
@@ -85,7 +85,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-it("says Sift isn't answering in one page heading, and offers to try again", async () => {
+it("says Sift isn't responding in one page heading, and offers to try again", async () => {
 	vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('no server')));
 	const shell = draw();
 	await pass(0);
@@ -95,9 +95,9 @@ it("says Sift isn't answering in one page heading, and offers to try again", asy
 
 	const headings = [...document.querySelectorAll('h1, h2, h3')];
 	expect(headings.map((one) => [one.tagName, one.textContent?.trim()])).toEqual([
-		['H1', "Sift isn't answering"]
+		['H1', "Sift isn't responding"]
 	]);
-	expect(document.querySelector('main')?.textContent).toContain("didn't respond");
+	expect(document.querySelector('main')?.textContent).toContain("isn't responding");
 	expect(document.querySelector('main button')?.textContent?.trim()).toBe('Try again');
 	expect(document.querySelector('.screen')).toBeNull();
 	void unmount(shell);

@@ -295,7 +295,7 @@ describe('a name that is not there', () => {
 	it('is said to match nothing where none can be created', async () => {
 		await openTheList();
 		await type('sedge');
-		expect(words(list())).toContain('Nothing matches what you typed.');
+		expect(words(list())).toContain('No matches.');
 		expect(words(list())).not.toContain('Create');
 	});
 });

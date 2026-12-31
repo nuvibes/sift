@@ -112,11 +112,11 @@ describe('which of the two is drawn', () => {
 describe('what the tooltip says', () => {
 	it('names eco mode, why, the share, and what a press does', () => {
 		expect(turboModeTip('less', 25, 'input', [])).toBe(
-			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
+			"Sift's tasks are using a quarter of this device while you're working. Click to use turbo mode, which lets Sift use the whole computer."
 		);
 		held.queue = { running: 6 };
 		expect(turboModeTip('full', 25, 'input', [])).toBe(
-			"Sift is running 6 tasks and may use all of this device, even though you're working. Press to go back to eco mode, which leaves room for other programs."
+			"Sift is running 6 tasks and may use all of this device, even though you're working. Click to use eco mode, which leaves resources for your other apps."
 		);
 	});
 
@@ -133,42 +133,42 @@ describe('what the tooltip says', () => {
 	});
 
 	it('names what other programs keep busy, where the server says', () => {
-		expect(ecoWhy('others', ['graphics'])).toBe('other programs are using the GPU');
+		expect(ecoWhy('others', ['graphics'])).toBe('other apps are using the GPU');
 		expect(ecoWhy('others', ['processor', 'memory'])).toBe(
-			'other programs are using the CPU and most of the memory'
+			'other apps are using the CPU and most of the memory'
 		);
 		expect(ecoWhy('others', ['processor', 'graphics', 'memory'])).toBe(
-			'other programs are using the CPU, the GPU and most of the memory'
+			'other apps are using the CPU, the GPU and most of the memory'
 		);
-		expect(ecoWhy('others', [])).toBe('other programs are busy');
-		expect(ecoWhy('others', null)).toBe('other programs are busy');
+		expect(ecoWhy('others', [])).toBe('other apps are busy');
+		expect(ecoWhy('others', null)).toBe('other apps are busy');
 		expect(ecoWhy('input', ['graphics'])).toBe("you're working");
 		held.queue = { running: 1 };
 		expect(turboModeSays('full', 25, 'others', ['processor'])).toBe(
-			'Sift is running 1 task and may use all of this device, even though other programs are using the CPU'
+			'Sift is running 1 task and may use all of this device, even though other apps are using the CPU'
 		);
 	});
 
 	it('reads why from the queue page the shell keeps: somebody here, or other programs', () => {
 		held.queue = { running: 2, stepping_back: true, step_back_for: 'input' };
 		expect(turboModeTip('less')).toBe(
-			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
+			"Sift's tasks are using a quarter of this device while you're working. Click to use turbo mode, which lets Sift use the whole computer."
 		);
 		expect(leafDimmed('less')).toBe(false);
 		held.queue = { step_back_share: 50, step_back_for: 'others', step_back_over: ['graphics'] };
 		expect(turboModeTip('less')).toBe(
-			"Sift's tasks are using half of this device while other programs are using the GPU. Press to switch to turbo mode, which lets Sift use the whole device."
+			"Sift's tasks are using half of this device while other apps are using the GPU. Click to use turbo mode, which lets Sift use the whole computer."
 		);
 		expect(leafDimmed('less')).toBe(true);
 		expect(leafDimmed('full')).toBe(false);
 		held.queue = { step_back_for: 'others' };
 		expect(turboModeTip('less')).toBe(
-			"Sift's tasks are using a quarter of this device while other programs are busy. Press to switch to turbo mode, which lets Sift use the whole device."
+			"Sift's tasks are using a quarter of this device while other apps are busy. Click to use turbo mode, which lets Sift use the whole computer."
 		);
 		held.queue = null;
 		expect(leafDimmed('less')).toBe(false);
 		expect(turboModeTip('less')).toBe(
-			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
+			"Sift's tasks are using a quarter of this device while you're working. Click to use turbo mode, which lets Sift use the whole computer."
 		);
 	});
 });
@@ -178,7 +178,7 @@ describe('a video playing', () => {
 		expect(ecoWhy('playing', ['graphics'])).toBe('a video is playing');
 		held.queue = { running: 2, stepping_back: true, step_back_for: 'playing' };
 		expect(turboModeTip('less')).toBe(
-			"Sift's tasks are using a quarter of this device while a video is playing. Press to switch to turbo mode, which lets Sift use the whole device."
+			"Sift's tasks are using a quarter of this device while a video is playing. Click to use turbo mode, which lets Sift use the whole computer."
 		);
 		expect(turboModeSays('full', 25)).toBe(
 			'Sift is running 2 tasks and may use all of this device, even though a video is playing'
@@ -192,13 +192,13 @@ describe("in the app's client mode", () => {
 		where.yes = true;
 		held.queue = { running: 2, stepping_back: true, step_back_for: 'input' };
 		expect(turboModeTip('less')).toBe(
-			"Sift's tasks are using a quarter of the device running Sift while someone's working there. Press to switch to turbo mode, which lets Sift use the whole device."
+			"Sift's tasks are using a quarter of the device running Sift while someone is using it. Click to use turbo mode, which lets Sift use the whole computer."
 		);
 		expect(turboModeTip('full', 50, 'playing', [])).toBe(
-			'Sift is running 2 tasks and may use all of the device running Sift, even though a video is playing. Press to go back to eco mode, which leaves room for other programs.'
+			'Sift is running 2 tasks and may use all of the device running Sift, even though a video is playing. Click to use eco mode, which leaves resources for your other apps.'
 		);
 		expect(usingShare(25, 'others', ['processor'], true)).toBe(
-			"Sift's tasks are using a quarter of the device running Sift while other programs are using the CPU"
+			"Sift's tasks are using a quarter of the device running Sift while other apps are using the CPU"
 		);
 	});
 });

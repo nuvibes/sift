@@ -196,7 +196,7 @@ describe('the rows that go somewhere', () => {
 		row('link', [ONE]).run?.([ONE]);
 		await settle();
 
-		expect(said()).toContain("The link couldn't be copied");
+		expect(said()).toContain("Sift couldn't copy the link");
 	});
 });
 

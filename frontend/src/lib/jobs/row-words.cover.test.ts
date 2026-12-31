@@ -9,17 +9,17 @@ const task = (type: string, by_state: Record<string, number> = {}) =>
 
 it('says a canceled benchmark starts the paused tasks again and keeps the last result', () => {
 	expect(consequenceFor(task('performance_benchmark', { queued: 3 }))).toBe(
-		"The tasks the benchmark paused start again, and the last benchmark's result stays. You can run the benchmark again afterwards."
+		"The tasks the benchmark paused continue, and Sift keeps the last benchmark's result. You can run the benchmark again later."
 	);
 });
 
 it('counts only the tasks still to finish', () => {
-	const kept = 'Work already done is kept, and you can run the task again afterwards.';
+	const kept = "Work that's already done stays, and you can run the task again.";
 	expect(consequenceFor(task('scan', { queued: 1, done: 8 }))).toBe(
-		`This also cancels the 1 task this task started and hasn't finished. ${kept}`
+		`This also cancels the 1 task that this task started. ${kept}`
 	);
 	expect(consequenceFor(task('scan', { queued: 2, running: 1, failed: 4 }))).toBe(
-		`This also cancels the 3 tasks this task started and hasn't finished. ${kept}`
+		`This also cancels the 3 tasks that this task started. ${kept}`
 	);
 	expect(consequenceFor(task('scan', { done: 8 }))).toBe(kept);
 });

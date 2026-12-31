@@ -48,10 +48,10 @@ describe("a task's state", () => {
 		);
 		expect(word(held('benchmark'))).toBe('Paused while Sift runs the benchmark');
 		expect(word(held('database_check'))).toBe('Paused while Sift checks the database');
-		expect(word(held('password'))).toBe('Blocked: enter your password to continue');
+		expect(word(held('password'))).toBe('Blocked. Enter your password to continue');
 		expect(word(held('no_room'))).toBe('Blocked');
 		expect(word(held('no_room', { room: '2 GB' }))).toBe(
-			'Blocked: less than 2 GB free on the disk Sift works on'
+			'Blocked. The disk Sift uses has less than 2 GB of free space'
 		);
 		expect(tone(held('paused'))).toBe('warn');
 	});
@@ -93,7 +93,7 @@ describe('when a task ends', () => {
 		expect(endSaid(range(900, 300))).toBe('Calculating: waiting for the first files to finish');
 		expect(endSaid(noEnd('counting'))).toBe('Calculating: counting the files in your library');
 		expect(endSaid(noEnd('measuring'))).toBe('Calculating');
-		expect(endSaid(noEnd('stalled'))).toBe('Waiting for other work');
+		expect(endSaid(noEnd('stalled'))).toBe('Waiting for other tasks');
 		expect(endSaid(noEnd('a_person'))).toBe('Waiting for the other person');
 		expect(endSaid(noEnd('not_priced'))).toBe('');
 	});
@@ -108,7 +108,7 @@ describe("a task's last run", () => {
 	it('says when and how it ended, and is not finished where it left some of its work', () => {
 		expect(ended('done')).toBe('2 hours ago, 1 min');
 		expect(ended('done', null)).toBe('2 hours ago');
-		expect(ended('partly')).toBe('2 hours ago, with some work left');
+		expect(ended('partly')).toBe('2 hours ago, with some files left');
 		expect(ended('nothing_to_do')).toBe('2 hours ago, with nothing to do');
 		expect(ended('no_longer_applies')).toBe('2 hours ago, no longer needed');
 		expect(ended('failed')).toBe('2 hours ago, failed');
@@ -194,7 +194,7 @@ it('says a scan read so far and still to read while a folder is counted', () => 
 				ends: noEnd(unknown)
 			})
 		);
-	expect(scan(620, 'counting')).toBe('337,544 files read, 620 still to read');
+	expect(scan(620, 'counting')).toBe('337,544 files processed, 620 remaining');
 	expect(scan(0, 'counting')).toBe('337,544 files read');
 	expect(scan(620, 'measuring')).toBe('337,544 of 338,164 files');
 });

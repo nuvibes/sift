@@ -106,7 +106,7 @@ describe('the unlock bar', () => {
 		render();
 
 		expect(bar()?.textContent?.replace(/\s+/g, ' ')).toContain(
-			'Sift restarted, so your saved keys, cookies and tunnels are locked. Enter your password to unlock them.'
+			'Your saved keys, cookies and tunnels are locked because Sift restarted. Enter your password to unlock them.'
 		);
 		expect(host.querySelector('input[type="password"]')).not.toBeNull();
 		const presses = [...host.querySelectorAll('button')].map((one) => one.textContent?.trim());

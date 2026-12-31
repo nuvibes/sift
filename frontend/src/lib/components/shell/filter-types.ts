@@ -250,24 +250,24 @@ export function typeOf(column: Facet): string {
 /** What each wall's cards are, as a greyed row's reason names them. */
 export const NOUNS: Record<Subject, string> = {
 	asset: 'files',
-	person: 'people',
+	person: 'People',
 	site: 'Sites',
-	tag: 'tags',
+	tag: 'Tags',
 	collection: 'Collections',
 	photo_set: 'Photo Sets',
-	song: 'songs',
+	song: 'Songs',
 	download: 'downloads'
 };
 
 /** One of a wall's cards, for a count of one. */
 const NOUN: Record<Subject, string> = {
 	asset: 'file',
-	person: 'person',
+	person: 'Person',
 	site: 'Site',
-	tag: 'tag',
+	tag: 'Tag',
 	collection: 'Collection',
 	photo_set: 'Photo Set',
-	song: 'song',
+	song: 'Song',
 	download: 'download'
 };
 
@@ -353,9 +353,9 @@ const LACKS: Record<string, Lacks | Partial<Record<Subject, Lacks>>> = {
 	cover: EVERY_CARD,
 	disagrees: EVERY_CARD,
 	category: 'has a category',
-	part_of: 'is part of another tag',
+	part_of: 'is part of another Tag',
 	whose: EVERY_CARD,
-	artists: { asset: 'has a song with an artist', song: 'has an artist' }
+	artists: { asset: 'has a Song with an artist', song: 'has an artist' }
 };
 
 /** Whether a column says why it is empty in words of its own, for the test that every one does. */
@@ -368,20 +368,20 @@ export function lacksSaid(subject: Subject, column: Facet): Lacks | undefined {
 export function emptyColumnSaid(subject: Subject, key: string): string {
 	const column = BY_SUBJECT[subject].find((one) => one.key === key);
 	const lacks = column && lacksSaid(subject, column);
-	if (lacks === undefined) return 'Nothing to filter by here.';
+	if (lacks === undefined) return "There's nothing to filter by here.";
 	return lacks === null
-		? `No ${NOUNS[subject]} here to filter.`
+		? `There aren't any ${NOUNS[subject]} to filter.`
 		: `No ${NOUN[subject]} here ${lacks}.`;
 }
 
 /** A filter that could mean something here and is not built yet: said, never left out. */
-export const NOT_YET = 'not on this page yet';
+export const NOT_YET = 'not available on this page';
 
 /** Why the download queue has no column but its Site: nothing in it is a file of the library. */
-const NOT_IN_THE_LIBRARY = "a download isn't in the library yet";
+const NOT_IN_THE_LIBRARY = "downloads aren't in your library yet";
 
 /** Why a guest sees an admin's column greyed: the server answers it to an admin only. */
-export const ADMIN_ONLY = 'only an admin can use this filter';
+export const ADMIN_ONLY = 'only admins can use this filter';
 
 /** Why a column every row of this wall answers alike is greyed, by its key. */
 const ALIKE = 'every file here has the same value';
@@ -415,9 +415,9 @@ const FILTER_TYPES: Record<string, FilterType> = {
 	media: { about: FILES },
 	tags: {
 		about: ['asset', 'person', 'site', 'collection', 'photo_set'],
-		why: { tag: 'tags are grouped under Part of instead', song: 'a song has no tags of its own' }
+		why: { tag: 'use the Part of filter for Tags instead', song: 'a Song has no Tags of its own' }
 	},
-	people: { about: FILES, why: { person: ONE_CARD_EACH('person') } },
+	people: { about: FILES, why: { person: ONE_CARD_EACH('Person') } },
 	in: { about: FILES },
 	rating: { about: EVERY },
 	fav: { about: EVERY },
@@ -429,11 +429,11 @@ const FILTER_TYPES: Record<string, FilterType> = {
 	size: { about: FILES },
 	sites: {
 		about: ['asset', 'download'],
-		why: { site: 'a Site inside another Site is under Network' }
+		why: { site: 'use Network for a Site inside another Site' }
 	},
 	collections: { about: FILES, why: { collection: ONE_CARD_EACH('Collection') } },
 	photo_sets: { about: FILES, why: { photo_set: ONE_CARD_EACH('Photo Set') } },
-	songs: { about: FILES, why: { song: ONE_CARD_EACH('song') } },
+	songs: { about: FILES, why: { song: ONE_CARD_EACH('Song') } },
 	filetype: { about: FILES },
 	vcodec: { about: FILES },
 	acodec: { about: FILES },

@@ -65,7 +65,7 @@
 		{/each}
 	</div>
 {:else if failed}
-	<Problem {failure} message="Get to know Sift couldn't be loaded. Try again in a moment." />
+	<Problem {failure} message="Sift couldn't load Get to know Sift. Try again in a moment." />
 {:else}
 	<Skeleton lines={3} />
 {/if}

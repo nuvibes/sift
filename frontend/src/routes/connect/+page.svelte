@@ -85,7 +85,7 @@
 {#if inTheApp}
 	<DoorCard
 		heading="Which computer is your library on?"
-		explain="Type the address of the computer running Sift. It's usually something like http://192.168.1.20:5171."
+		explain="Enter the address of the computer running Sift, such as http://192.168.1.20:5171."
 		onsubmit={connect}
 	>
 		<Field label="Address">
@@ -140,25 +140,23 @@
 		     acting THERE, with the one exception Windows makes (its permission prompt is pressed at
 		     the computer running Sift). -->
 		<p class="quiet">
-			Nothing is stored on this device but the address. Your library, and everything in it, stays on
-			the computer running Sift.
+			This device only stores the address. Your library stays on the computer running Sift.
 		</p>
 		<p class="quiet">
-			From here you can do everything the Sift app can do on the computer running Sift, its settings
-			and a restart included. The one exception is the Windows permission prompt, which you approve
-			there.
+			You can do everything from here that you can on the computer running Sift, except for Windows
+			permission prompts. You need to answer those there.
 		</p>
 	</DoorCard>
 {:else}
 	<DoorCard
-		heading="This screen belongs to the Sift app"
-		explain="The Sift app uses this screen to ask which computer your library is on."
+		heading="This page is for the Sift app"
+		explain="The Sift app uses this page to ask where your library is."
 	>
 		<!-- The same note the other door says its "already running" in (`/start`): one fact, one
 		     shape, whichever of the two a browser lands on. -->
 		<Note>
-			This Sift is already running, so you don't need to type an address. To open a different
-			library, use the Sift app.
+			You're already using Sift, so you don't need to enter an address. To open a different library,
+			use the Sift app.
 		</Note>
 	</DoorCard>
 {/if}

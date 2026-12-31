@@ -46,7 +46,7 @@ it('says a save that failed, and keeps the sheet and the name for another try', 
 
 	send();
 	await vi.waitFor(() =>
-		expect(show).toHaveBeenCalledExactlyOnceWith("That filter couldn't be saved. Try again.", {
+		expect(show).toHaveBeenCalledExactlyOnceWith("Sift couldn't save that filter. Try again.", {
 			tone: 'error',
 			failure: expect.anything()
 		})

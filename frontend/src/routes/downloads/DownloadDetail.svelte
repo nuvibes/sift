@@ -112,8 +112,8 @@
 	/* What the failure COST, which the sentence does not say. */
 	const consequence = $derived(
 		item.status === 'blocked'
-			? 'Nothing will be downloaded from this Site until Sift has cookies for it.'
-			: "Nothing was downloaded. There's no file in your library from this link."
+			? 'You need to add cookies for this Site before you can download from it.'
+			: "This link didn't download any files."
 	);
 
 	const shownUrl = $derived(item.shown_url ?? item.url ?? '');
@@ -142,7 +142,7 @@
 	{#if held}
 		<!-- A held download, and the one question it raises answered before anything else. -->
 		<div class="held">
-			<p class="consequence">Paused. What is downloaded so far is kept.</p>
+			<p class="consequence">Paused. Resume continues from where the download stopped.</p>
 			<div class="fixes">
 				{#if offers.has('resume')}
 					<Button tone="primary" icon="play_arrow" onclick={() => onresume?.(item.id)}>
@@ -280,16 +280,16 @@
 		{/if}
 
 		{#if lost > 0}
-			<dt>Files left out</dt>
+			<dt>Files that weren't downloaded</dt>
 			<dd>
 				{#if !keptWhich}
 					{lost === 1
-						? "1 file. Sift didn't keep the file's name when the download finished."
-						: `${counted(lost)} files. Sift didn't keep the files' names when the download finished.`}
+						? "1 file. Sift didn't save its filename."
+						: `${counted(lost)} files. Sift didn't save their filenames.`}
 				{:else if unread}
 					<Problem
 						{failure}
-						message="The files left out couldn't be loaded. Reload the page to try again."
+						message="Sift couldn't load the files it didn't download. Reload the page to try again."
 					/>
 				{:else}
 					<ul class="losses">
@@ -303,8 +303,9 @@
 					<ShowMore of={steps} noun="files" />
 					{#if leftOut.length > 0 && lost > leftOut.length}
 						<p class="reason">
-							Sift kept the names of the first {counted(leftOut.length)} of {counted(lost)} files left
-							out.
+							Sift only saved the names of the first {counted(leftOut.length)} of the {counted(
+								lost
+							)} files it didn't download.
 						</p>
 					{/if}
 				{/if}

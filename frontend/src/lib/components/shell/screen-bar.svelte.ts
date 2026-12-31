@@ -65,10 +65,10 @@ export function ableTo(capability: Capability | undefined): boolean {
 
 // For a screen that said nothing; the bar is still above it, and its controls still answer.
 export const NOT_HERE = {
-	filter: 'Nothing to filter on this screen',
-	sort: 'Nothing to sort on this screen',
-	resize: 'Nothing to resize on this screen',
-	play: 'Nothing to preview on this screen'
+	filter: "There's nothing to filter on this page",
+	sort: "There's nothing to sort on this page",
+	resize: "There's nothing to resize on this page",
+	play: "There's nothing to preview on this page"
 } as const;
 
 /** What a control says when it cannot act: the screen's own reason, or the general one. */

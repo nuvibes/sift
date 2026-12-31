@@ -135,7 +135,7 @@
 	}
 
 	/* What to do about it; the colour in force stays. */
-	const ERROR = 'Type a color as # and six digits, using 0 to 9 and a to f.';
+	const ERROR = 'Enter a color as # and six characters, using 0 to 9 and A to F.';
 
 	/** A hex typed and left, believed on `change`, never per keystroke. */
 	function take(text: string): void {

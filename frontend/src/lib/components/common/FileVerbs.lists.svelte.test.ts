@@ -217,7 +217,7 @@ describe('taking the files back off a list', () => {
 		{
 			id: 'song',
 			wrote: () => vi.spyOn(songs, 'remove').mockResolvedValue(WROTE),
-			says: 'f-otter.mp4 was removed from the song Marram'
+			says: 'f-otter.mp4 was removed from the Song Marram'
 		}
 	];
 
@@ -297,7 +297,7 @@ describe('taking the files back off a list', () => {
 
 		expect(await collect.unpick?.([ONE], CHOICE)).toBe('refused');
 
-		expect(said()).toEqual(['Nothing was removed. Try again.']);
+		expect(said()).toEqual(["Sift couldn't remove that. Try again."]);
 	});
 
 	it('refuses an empty set without a write', async () => {

@@ -5,7 +5,7 @@ import { signInAsAdmin } from './admin';
 /* A page whose first questions, or whose own scripts, are lost or never answered: it asks again, or
  * says so. The page's clock is Playwright's, so the wait is passed rather than sat through. */
 
-const sentence = (page: Page) => page.getByRole('heading', { name: "Sift isn't answering" });
+const sentence = (page: Page) => page.getByRole('heading', { name: "Sift isn't responding" });
 const again = (page: Page) => page.getByRole('button', { name: 'Try again' });
 const box = (page: Page) => page.getByLabel('Paste a link');
 

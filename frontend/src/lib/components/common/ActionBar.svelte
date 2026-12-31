@@ -175,8 +175,8 @@
 		{:else if onstartagain}
 			<span class="all">
 				<span class="full" role="status">
-					{MOST_UNTICKED.toLocaleString()}
-					{many} unticked is the most Sift can leave out.
+					You can deselect up to {MOST_UNTICKED.toLocaleString()}
+					{many}.
 				</span>
 				<Button tone="ghost" disabled={picking !== null} onclick={() => pick(onstartagain)}>
 					Select all again

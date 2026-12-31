@@ -27,8 +27,7 @@
      object, and one looking different would read as one being more serious. -->
 {#if build.stale}
 	<ShellBanner>
-		Sift has been updated, but this window still shows the older version. Refresh to use the new
-		version.
+		Sift was updated. Reload the page to use the new version.
 		{#snippet action()}
 			<Button tone="primary" icon="cached" onclick={() => build.reload()}>Refresh</Button>
 		{/snippet}

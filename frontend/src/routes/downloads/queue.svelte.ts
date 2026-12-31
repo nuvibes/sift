@@ -40,13 +40,13 @@ function choiceBody(choices: PasteChoices): Record<string, unknown> {
 function said(answer: PastedLinks): string | undefined {
 	const notes: string[] = [];
 	if (answer.refused.length > 0) {
-		notes.push(`These aren't links: ${answer.refused.map((one) => one.url).join(', ')}`);
+		notes.push(`These aren't valid links: ${answer.refused.map((one) => one.url).join(', ')}`);
 	}
 	if (answer.left_over.length > 0) {
 		notes.push(
 			answer.left_over.length === 1
-				? `${answer.left_over[0]} didn't fit in one paste and is still in the box`
-				: `${counted(answer.left_over.length)} links didn't fit in one paste and are still in the box`
+				? `${answer.left_over[0]} didn't fit and is still in the box`
+				: `${counted(answer.left_over.length)} links didn't fit and are still in the box`
 		);
 	}
 	if (notes.length === 0) return undefined;
@@ -68,7 +68,7 @@ type DownloadsPage = components['schemas']['DownloadsPage'];
 /** What a playlist or channel address turned out to hold. Reported before anything is queued. */
 export type BulkPreview = components['schemas']['BulkPreview'];
 
-const NOT_ALLOWED = "Only an admin can change downloads, and you aren't signed in as one.";
+const NOT_ALLOWED = "Only admins can change downloads, and you aren't signed in as one.";
 
 /** The states that mean there is still work to happen. */
 const ACTIVE = new Set(['queued', 'running', 'blocked', 'paused']);

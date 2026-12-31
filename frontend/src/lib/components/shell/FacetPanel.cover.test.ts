@@ -203,14 +203,14 @@ describe('which dimension a column shows', () => {
 	it('pages five on and five back, and stops at the first', () => {
 		draw();
 		const first = columns();
-		expect(named('Show earlier filters').disabled).toBe(true);
-		named('Show further filters').click();
+		expect(named('Show previous filters').disabled).toBe(true);
+		named('Show more filters').click();
 		flushSync();
 		expect(columns().filter((one) => first.includes(one))).toEqual([]);
-		named('Show earlier filters').click();
+		named('Show previous filters').click();
 		flushSync();
 		expect(columns()).toEqual(first);
-		expect(named('Show earlier filters').disabled).toBe(true);
+		expect(named('Show previous filters').disabled).toBe(true);
 	});
 
 	it('says why a filter is not offered here, under its own mark, and does not choose it', async () => {

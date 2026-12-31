@@ -43,7 +43,7 @@ describe('the toast after Run now', () => {
 	it('sends somebody to Activity for work Activity draws', async () => {
 		mocks.answer = answered(true);
 		await pressTask('duplicates', 'now');
-		expect(mocks.shown.map(wordsOf)).toEqual(['Started. Follow the task in Activity.']);
+		expect(mocks.shown.map(wordsOf)).toEqual(['Started. You can follow it in Activity.']);
 		// Activity is the way to it, not a word.
 		expect(mocks.shown[0]).toContainEqual(
 			expect.objectContaining({ href: '/settings/tasks?show=now' })
@@ -54,7 +54,7 @@ describe('the toast after Run now', () => {
 		mocks.answer = { ...answered(true), paused: true };
 		const queued = await pressTask('scan', 'now');
 		expect(mocks.shown.map(wordsOf)).toEqual([
-			'Queued, but the task is paused. To start it, resume the task in Activity.'
+			"The task is in the queue, but it's paused. Resume it in Activity."
 		]);
 		expect(mocks.shown[0]).toContainEqual(
 			expect.objectContaining({ href: '/settings/tasks?show=now' })
@@ -66,7 +66,7 @@ describe('the toast after Run now', () => {
 		mocks.answer = { ...answered(true), starts_at: null, paused: true };
 		await pressTask('scan', 'quiet');
 		expect(mocks.shown.map(wordsOf)).toEqual([
-			'Queued, but the task is paused. To start it, resume the task in Activity.'
+			"The task is in the queue, but it's paused. Resume it in Activity."
 		]);
 	});
 
@@ -75,10 +75,10 @@ describe('the toast after Run now', () => {
 		await pressTask('generate', 'now');
 		mocks.answer = { ...answered(true), benchmark_first: true, named: 'Fingerprints' };
 		await pressTask('generate', 'now', { parts: ['fingerprints'] });
-		const first = 'The benchmark runs first, once, and takes up to 10 minutes.';
+		const first = 'The benchmark runs first. It only runs once and takes up to 10 minutes.';
 		expect(mocks.shown.map(wordsOf)).toEqual([
-			`Started. ${first} Follow the task in Activity.`,
-			`Started for Fingerprints. ${first} Follow the task in Activity.`
+			`Started. ${first} You can follow it in Activity.`,
+			`Started for Fingerprints. ${first} You can follow it in Activity.`
 		]);
 	});
 
@@ -91,8 +91,8 @@ describe('the toast after Run now', () => {
 		await pressTask('scan', 'now', {}, 'Scan');
 		expect(mocks.shown).toEqual([
 			'You started Generate for Thumbnails. Its row shows the progress.',
-			'You started Scan. The benchmark runs first, once, and takes up to 10 minutes.',
-			'Scan is queued but paused. Resume it to start it.'
+			'You started Scan. The benchmark runs first. It only runs once and takes up to 10 minutes.',
+			'Scan is paused. Resume it to continue.'
 		]);
 	});
 
@@ -108,7 +108,7 @@ describe('a press of several tasks', () => {
 		mocks.answer = answered(true);
 		mocks.byPath['/tasks/generate/run'] = { ...answered(true), job_ids: [] };
 		await pressTasks([{ task: 'generate', parts: ['fingerprints'] }, { task: 'music' }], 'now');
-		expect(mocks.shown.map(wordsOf)).toEqual(['Started. Follow the task in Activity.']);
+		expect(mocks.shown.map(wordsOf)).toEqual(['Started. You can follow it in Activity.']);
 	});
 
 	it('says nothing was to run once when none of them found any', async () => {

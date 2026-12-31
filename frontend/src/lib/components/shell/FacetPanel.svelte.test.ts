@@ -179,7 +179,7 @@ describe('what the panel asks the server for', () => {
 		 * The drawing is what the control asserts.
 		 */
 		draw();
-		const further = host!.querySelector('[aria-label="Show further filters"]') as HTMLElement;
+		const further = host!.querySelector('[aria-label="Show more filters"]') as HTMLElement;
 		expect(further, 'the panel draws no way to reach the later columns').not.toBeNull();
 
 		/* The span column is the one that draws a calendar instead of a list to tick, and `.when` is
@@ -517,7 +517,7 @@ describe('the Folder column box, which asks the server', () => {
 		await settled();
 		expect(box(), 'a column with one value lost its box').not.toBeNull();
 		type('zz');
-		expect(column().textContent).toContain('Nothing matches what you typed.');
+		expect(column().textContent).toContain('No matches.');
 		expect(box(), 'the text can no longer be changed').not.toBeNull();
 
 		/* The column empties under the text: the box stays for it, and goes once it is cleared. */
@@ -525,7 +525,7 @@ describe('the Folder column box, which asks the server', () => {
 		facetCounts.reset();
 		libraryChanges.generation += 1;
 		await settled();
-		expect(column().textContent).toContain('Nothing matches what you typed.');
+		expect(column().textContent).toContain('No matches.');
 		expect(box(), 'the box went with its text still in it').not.toBeNull();
 		type('');
 		expect(box(), 'an empty column drew a box').toBeNull();
@@ -924,7 +924,7 @@ describe('the columns an EDIT opens on', () => {
 		// NO `flushSync` before the press, deliberately. Effects run after the component mounts, so the
 		// real ordering is: drawn, pressed, effect. Flushed first, the seeding has already happened and
 		// the test cannot see an effect that undoes a press, which is exactly the fault.
-		const further = host!.querySelector('[aria-label="Show further filters"]') as HTMLElement;
+		const further = host!.querySelector('[aria-label="Show more filters"]') as HTMLElement;
 		further.click();
 		flushSync();
 
@@ -1097,11 +1097,21 @@ describe('what a column draws', () => {
 
 		expect(host!.querySelectorAll('.column').length, 'the empty columns were dropped').toBe(5);
 		expect([...host!.querySelectorAll('.column')].map((one) => one.textContent)).toEqual([
-			expect.stringContaining('No tag here has a category.'),
-			expect.stringContaining('No tag here is part of another tag.'),
-			expect.stringContaining('No tags here to filter.'),
-			expect.stringContaining('No tags here to filter.'),
-			expect.stringContaining('No tag here was created by you, Sift or a stash-box.')
+			expect.stringContaining(
+				' What this column shows \ue574 Category  \ue5cf       No Tag here has a category.    '
+			),
+			expect.stringContaining(
+				' What this column shows \uefb7 Part of  \ue5cf       No Tag here is part of another Tag.    '
+			),
+			expect.stringContaining(
+				" What this column shows \uf7ec Enriched by  \ue5cf       There aren't any Tags to filter.    "
+			),
+			expect.stringContaining(
+				" What this column shows \ue413 Has a cover photo  \ue5cf       There aren't any Tags to filter.    "
+			),
+			expect.stringContaining(
+				' What this column shows \ue1a1 Created by  \ue5cf       No Tag here was created by you, Sift or a stash-box.    '
+			)
 		]);
 		expect(host!.querySelector('[role="alert"]')).toBeNull();
 	});
@@ -1301,7 +1311,7 @@ describe('a named-thing column of files', () => {
 		const said = [...(column?.querySelectorAll('.value .name') ?? [])].map(
 			(one) => one.textContent
 		);
-		expect(said).toEqual(['Has tags', 'No tags', 't0', 't1', 't2']);
+		expect(said).toEqual(['Has Tags', 'No Tags', 't0', 't1', 't2']);
 		expect(column?.querySelector('.show-more button')?.textContent).toContain('Show 3 more');
 	});
 
@@ -1380,12 +1390,12 @@ describe('a named-thing column of files', () => {
 			['t2', 't7'],
 			[{ value: 'any', count: 2 }, { value: 'none', count: 9 }, ...NINE]
 		);
-		expect(rows()).toEqual(['Has tags', 'No tags', 't7', 't0', 't2']);
+		expect(rows()).toEqual(['Has Tags', 'No Tags', 't7', 't0', 't2']);
 
 		// Once the list is long enough to hold it, it stands where its count puts it.
 		host?.querySelector<HTMLButtonElement>('.column .show-more [data-step="more"]')?.click();
 		flushSync();
-		expect(rows()).toEqual(['Has tags', 'No tags', ...NINE.slice(0, 8).map((one) => one.value)]);
+		expect(rows()).toEqual(['Has Tags', 'No Tags', ...NINE.slice(0, 8).map((one) => one.value)]);
 	});
 
 	it('leaves a value picked within the five where it is, and never draws a sixth', async () => {
@@ -1466,8 +1476,8 @@ describe('the Tags column of a wall of things', () => {
 				{ value: 'any', count: 30 }
 			];
 			expect(await column(subject, 'tags', values)).toEqual([
-				'Has tags',
-				'No tags',
+				'Has Tags',
+				'No Tags',
 				't0',
 				't1',
 				't2'
@@ -1488,7 +1498,7 @@ describe('the Tags column of a wall of things', () => {
 });
 
 describe('a search that holds all the filters it can', () => {
-	const FULL = "You've reached the 3 filters a search can hold, so remove a filter to add another.";
+	const FULL = 'You can use up to 3 filters. Remove one to add another.';
 	const REASON = 'This search has more than 3 filters, so remove some filters to search again.';
 
 	/** The panel with three the most, `carried` filters held and the first tag ticked. */

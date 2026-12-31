@@ -90,7 +90,7 @@ describe('who is offered a tour', () => {
 		await show({ role: 'guest' });
 		expect(heading()).toBe('Search');
 		expect(step()?.querySelector('p')?.textContent).toBe(
-			'Type a name, a tag or what you remember of a file to find it.'
+			'Search for a name, a Tag or a description of the file.'
 		);
 		expect(step()?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Step 1 of 3');
 	});
@@ -129,7 +129,7 @@ describe('walking a tour', () => {
 		await show({ role: 'guest' });
 		expect(ringed()).toEqual(['search']);
 		press('Next');
-		expect(heading()).toBe('Filter, and save the filter');
+		expect(heading()).toBe('Filters');
 		expect(ringed()).toEqual(['filter']);
 		press('Back');
 		expect(heading()).toBe('Search');
@@ -170,7 +170,7 @@ describe('walking a tour', () => {
 
 			at.page.state = {};
 			flushSync();
-			expect(heading()).toBe('Filter, and save the filter');
+			expect(heading()).toBe('Filters');
 			expect(ringed()).toEqual(['filter']);
 		}
 	);

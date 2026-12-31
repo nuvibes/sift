@@ -42,13 +42,12 @@
 	     draw differently (a page carries the glyph and title, a block its sentence alone). -->
 	{#if scope === 'page'}
 		<Empty scope="page" icon="event_repeat" title="No recaps yet">
-			Sift creates a recap after each day, week, month or year with ten or more views, and the recap
-			appears here.
+			Sift creates a recap for each day, week, month and year with at least ten views.
 		</Empty>
 	{:else}
 		<Empty scope="block">
-			No recaps yet. Sift creates a recap after each day, week, month or year with ten or more
-			views, and the recap appears here.
+			No recaps yet. Sift creates a recap for each day, week, month and year with at least ten
+			views.
 		</Empty>
 	{/if}
 {:else if shown.length > 0}

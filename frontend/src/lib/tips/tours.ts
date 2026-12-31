@@ -38,7 +38,7 @@ export interface Tour {
 export const TOURS: readonly Tour[] = [
 	{
 		id: 'tour.first_run',
-		name: 'The first look around',
+		name: 'A quick look at Sift',
 		who: 'admin',
 		page: '/browse',
 		on: true,
@@ -49,32 +49,32 @@ export const TOURS: readonly Tour[] = [
 				at: 'add',
 				mark: 'add',
 				heading: 'Add files here',
-				sentence: 'Choose a folder and Sift scans it, leaving your files where they are.'
+				sentence: "Choose a folder to import its files. Sift doesn't move them."
 			},
 			{
 				at: 'rail-settings',
 				mark: 'calendar_clock',
 				heading: 'Library tasks',
-				sentence: 'Settings > Tasks and Activity shows what Sift is doing with your files.',
+				sentence: 'See what Sift is working on in Settings > Tasks and Activity.',
 				placement: 'right'
 			},
 			{
 				at: 'search',
 				mark: 'search',
-				heading: 'Search by what is in a file',
-				sentence: 'Type what you remember, and Smart Search finds it without any tags.'
+				heading: 'Smart Search',
+				sentence: 'Find files using natural language descriptions.'
 			},
 			{
 				at: 'filter',
 				mark: 'filter_alt',
 				heading: 'Save a filter',
-				sentence: 'Save the filters you use most and open any page with them already on.'
+				sentence: 'Save the filters you use most, and choose which ones apply when you open a page.'
 			}
 		]
 	},
 	{
 		id: 'tour.guest',
-		name: 'Getting around as a guest',
+		name: 'Using Sift as a guest',
 		who: 'guest',
 		page: '/browse',
 		on: true,
@@ -83,25 +83,25 @@ export const TOURS: readonly Tour[] = [
 				at: 'search',
 				mark: 'search',
 				heading: 'Search',
-				sentence: 'Type a name, a tag or what you remember of a file to find it.'
+				sentence: 'Search for a name, a Tag or a description of the file.'
 			},
 			{
 				at: 'filter',
 				mark: 'filter_alt',
-				heading: 'Filter, and save the filter',
-				sentence: 'Filter the wall by People, Tags and more, and save the filters you use most.'
+				heading: 'Filters',
+				sentence: 'Filter your files by People, Tags and more, and save the filters you use most.'
 			},
 			{
 				at: 'preview',
 				mark: 'autoplay',
 				heading: 'Preview on hover',
-				sentence: 'Press to change whether tiles play a short preview as you point at them.'
+				sentence: 'Choose whether files play a short preview when you point at them.'
 			}
 		]
 	},
 	{
 		id: 'tour.first_swap',
-		name: 'Your first swap',
+		name: 'Your first Swap',
 		who: 'admin',
 		page: '/browse',
 		on: true,
@@ -113,15 +113,14 @@ export const TOURS: readonly Tour[] = [
 				at: 'swap-tunnel',
 				mark: 'hub',
 				heading: 'Choose a tunnel',
-				sentence:
-					'Choose the tunnel your swap goes through, or add one in Settings > Sites and Tunnels first.'
+				sentence: 'Select a tunnel for your Swap, or add one in Settings > Sites and Tunnels first.'
 			},
 			{
 				at: 'swap-start',
 				mark: 'play_arrow',
 				heading: 'Start',
 				sentence:
-					'Press Start for a token to send the other person. When they join, you both compare a code before anything is shown.'
+					'Click Start to get a token, and send it to the other person. After they join, you both compare a code before you share anything.'
 			}
 		]
 	},
@@ -138,37 +137,35 @@ export const TOURS: readonly Tour[] = [
 				at: 'theater-start',
 				mark: 'interactive_space',
 				heading: 'Start the wall',
-				sentence: 'Play some files at random, the files you selected, or a Saved Layout.'
+				sentence: 'Play random files, files you selected or a Saved Layout.'
 			},
 			{
 				// The bar stands for the cells, which draw nothing until the wall starts.
 				at: 'theater-bar',
 				mark: 'casino',
 				heading: "A cell's controls",
-				sentence:
-					'Use this bar, or right-click a cell, where Randomize, Hear only this cell and Full screen come first.',
+				sentence: 'Use this bar, or right-click a cell for more options.',
 				placement: 'top'
 			},
 			{
 				at: 'theater-all',
 				mark: 'grid_view',
 				heading: 'All cells',
-				sentence: 'Press All or Ctrl + A, and the controls reach every cell.',
+				sentence: 'Click All or press Ctrl + A to control every cell.',
 				placement: 'top'
 			},
 			{
 				at: 'theater-bar',
 				mark: 'keyboard',
 				heading: 'Number keys',
-				sentence:
-					"Press a cell's number to choose the cell this bar controls, and point at a cell to see its number.",
+				sentence: "Press a cell's number to control it. Point at a cell to see its number.",
 				placement: 'top'
 			},
 			{
 				at: 'filter',
 				mark: 'filter_alt',
 				heading: 'What plays',
-				sentence: 'Open the filter panel to set what one cell plays, or all of them.'
+				sentence: 'Open the filter panel to change what one cell or every cell plays.'
 			}
 		]
 	}

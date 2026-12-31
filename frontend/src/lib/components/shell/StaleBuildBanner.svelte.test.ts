@@ -46,7 +46,7 @@ describe('a window running a version the server no longer serves', () => {
 		build.stale = true;
 		draw();
 
-		expect(host.textContent).toContain('Sift has been updated');
+		expect(host.textContent).toContain('Sift was updated');
 		expect(host.querySelector('button')?.textContent?.trim()).toContain('Refresh');
 	});
 

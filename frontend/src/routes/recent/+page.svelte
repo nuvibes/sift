@@ -30,12 +30,7 @@
 	fixedSort="viewed"
 	icon="history"
 	title="Recently viewed"
-	empty={emptyWallSays(
-		'recently viewed files',
-		typedHere,
-		false,
-		'Nothing viewed yet. Files you open appear here, so you can get back to them.'
-	)}
+	empty={emptyWallSays('recently viewed files', typedHere, false, 'No recently viewed files yet.')}
 >
 	{#snippet tools()}
 		<WallControls

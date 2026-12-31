@@ -65,9 +65,9 @@ export const MORE_ICON_USES = {
 		where: "The rail's Insights and the heading of that screen."
 	},
 	shoppingmode: {
-		what: 'A tag you applied',
+		what: 'A Tag you applied',
 		where:
-			"The rail's Tags, the tag filter, the tag verb, and the Part of column on the Tags wall. A label on a string, which is what a tag is. A search row falls back to it, so every glyph below exists to keep other filters from showing as tags."
+			"The rail's Tags, the Tag filter, the Tag verb, and the Part of column on the Tags wall. A label on a string, which is what a Tag is. A search row falls back to it, so every glyph below exists to keep other filters from showing as Tags."
 	},
 	camera_roll: {
 		what: 'What KIND of thing the file is: video, picture or GIF',
@@ -102,7 +102,7 @@ export const MORE_ICON_USES = {
 	titlecase: {
 		what: "The name you gave a file, which isn't the name on disk",
 		where:
-			"The Title row on the search dropdown. File name is the other half of that pair and wears the files glyph, because it's about the file, not what it was called."
+			"The Title row on the search dropdown. Filename is the other half of that pair and wears the files glyph, because it's about the file, not what it was called."
 	},
 	undereye: {
 		what: 'Watched: you have opened it',
@@ -186,14 +186,14 @@ export const MORE_ICON_USES = {
 		where: 'Organize, on the group of fields where a stash-box disagrees with the library.'
 	},
 	swap_horiz: {
-		what: 'A swap with another Sift',
+		what: 'A Swap with another Sift',
 		where:
-			"Settings > Tasks and Activity > App History, on the lines where a swap with another Sift starts or ends. Also the lines where something is kept out of swaps or let back in. It also marks the Created by column's swap row, the Swap door in Downloads, the swap screen's heading and the top bar's swap mode control. The arrows cross because files can go both ways. Two arrows pointing at each other mean two answers that disagree."
+			"Settings > Tasks and Activity > App History, on the lines where a Swap with another Sift starts or ends. Also the lines where something is kept out of Swaps or let back in. It also marks the Created by column's swap row, the Swap door in Downloads, the Swap screen's heading and the top bar's swap mode control. The arrows cross because files can go both ways. Two arrows pointing at each other mean two answers that disagree."
 	},
 	swap_horizontal_circle: {
-		what: 'Picked for a swap',
+		what: 'Picked for a Swap',
 		where:
-			'Filled, in the accent, over the picture of a tile or a card picked in swap mode. The swap arrows in a disc, because a pick is marked with a filled shape and the bare arrows have none.'
+			'Filled, in the accent, over the picture of a tile or a card picked in swap mode. The Swap arrows in a disc, because a pick is marked with a filled shape and the bare arrows have none.'
 	},
 	link_off: {
 		what: 'Taking that back',
@@ -210,7 +210,7 @@ export const MORE_ICON_USES = {
 		where:
 			"The rail's People, the Identify settings and their Identify now, Identify now under a file's Run task, a face group, and the person filter."
 	},
-	artist: { what: 'Who a song credits', where: 'The Artists column on the Music wall.' },
+	artist: { what: 'Who a Song credits', where: 'The Artists column on the Music wall.' },
 	picture_in_picture: {
 		what: 'Open mini player',
 		where: 'The player, the Audio player, Theater and the Remote.'
@@ -327,7 +327,7 @@ export const MORE_ICON_USES = {
 			"The player's endless mode, and a theater cell set never to move on. Also the Loops screen on the rail, and the Loops column of the filter panel."
 	},
 	casino: {
-		what: 'Pick at random',
+		what: 'Choose a random file',
 		where: "The player's surprise-me, and a theater cell that chooses its own next clip."
 	},
 	home_storage: {
@@ -363,7 +363,7 @@ export const MORE_ICON_USES = {
 	filter_alt: {
 		what: 'Filter it',
 		where:
-			"The filter panel on the bar, and a theater cell's own filter. Filled, in the accent, over the picture of a card picked on an entity page's tab, to show that card is filtering the page's files. And Add to filter on picked people, tags, Sites and Collections, which adds them to the filter on Browse."
+			"The filter panel on the bar, and a theater cell's own filter. Filled, in the accent, over the picture of a card picked on an entity page's tab, to show that card is filtering the page's files. And Add to filter on picked people, Tags, Sites and Collections, which adds them to the filter on Browse."
 	},
 	filter_plus: {
 		what: 'Keep these filters',
@@ -416,7 +416,7 @@ export const MORE_ICON_USES = {
 	data_info_alert: {
 		what: 'Something about this record is waiting to be read.',
 		where:
-			"Beside the History tab on a person, a Site or a tag, where a stash-box disagrees with the record. It isn't the triangle next to it, which means something went wrong. Two answers about one field is a question, not a fault."
+			"Beside the History tab on a person, a Site or a Tag, where a stash-box disagrees with the record. It isn't the triangle next to it, which means something went wrong. Two answers about one field is a question, not a fault."
 	},
 	wc: {
 		what: 'Gender',
@@ -451,7 +451,7 @@ export const MORE_ICON_USES = {
 		where: "The Career facet on the People wall, for the year a person's work began."
 	},
 	category: {
-		what: "A tag's category",
+		what: "A Tag's category",
 		where: 'The Category facet on the Tags wall, and its chip.'
 	},
 	event: {
@@ -527,7 +527,7 @@ export const MORE_ICON_USES = {
 			'The top bar, left of the tile size. It opens your own messages and wears how many are unread.'
 	},
 	folder_zip: {
-		what: 'A ZIP file of pictures you can create a Photo Set from',
+		what: 'A .zip file of pictures you can create a Photo Set from',
 		where: "Browse, among a folder's folders, for an admin."
 	}
 } satisfies Partial<Record<IconName, IconUse>>;

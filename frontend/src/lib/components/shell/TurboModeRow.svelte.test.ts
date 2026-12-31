@@ -57,7 +57,7 @@ describe('the row at the top of More', () => {
 		const row = draw({ ...working, step_back_for: 'others', step_back_over: ['graphics'] });
 		const drawnRow = row.querySelector('.turbo-mode-row');
 		expect(drawnRow?.classList.contains('dimmed')).toBe(true);
-		expect(drawnRow?.textContent).toContain('other programs are using the GPU');
+		expect(drawnRow?.textContent).toContain('other apps are using the GPU');
 		const at = source.indexOf('.turbo-mode-row.dimmed > :global(');
 		expect(source.slice(at, source.indexOf('}', at))).toContain(
 			'opacity: var(--disabled-opacity);'

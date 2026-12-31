@@ -58,8 +58,8 @@ const LABELS: Record<string, Record<string, string>> = {
 	fav: { yes: 'Favorite', no: 'Not a favorite' },
 	loops: { any: 'Has Loops', none: 'No Loops' },
 	// Said whole, for the reason the Loops row above is.
-	songs: { any: 'Has a song', none: 'No song' },
-	tags: { any: 'Has tags', none: 'No tags' },
+	songs: { any: 'Has a Song', none: 'No Song' },
+	tags: { any: 'Has Tags', none: 'No Tags' },
 	people: { any: 'Has people', none: 'No people' },
 	sites: { any: 'Has a Site', none: 'No Site' },
 	collections: { any: 'In a Collection', none: 'In no Collection' },
@@ -77,35 +77,35 @@ const LABELS: Record<string, Record<string, string>> = {
 	// `stash` is the union of the box rows; its word stays for a chip built from an address.
 	enriched: {
 		stash: 'A stash-box',
-		faces: 'Sift: from a face',
-		folder: 'Sift: from a folder name',
+		faces: 'Sift, from a face',
+		folder: 'Sift, from a folder name',
 		/* Sift read the file's own name, which told it the Site, never who is in it. */
-		filename: 'Sift: from a file name',
+		filename: 'Sift, from a filename',
 		/* Its own row: a name and a mark often disagree. */
-		watermark: 'Sift: from a watermark',
+		watermark: 'Sift, from a watermark',
 		/* A file-name inference confirmed by two fields inside the file; worth checking. */
-		metadata: 'Sift: from file metadata',
+		metadata: 'Sift, from file metadata',
 		/* AcoustID's name first, as a stash-box's row, because AcoustID said it and Sift asked. */
-		acoustid: 'AcoustID: from the music',
+		acoustid: 'AcoustID, from the music',
 		/* Never values of this facet: words for the Created by line (`madeBySaid`). */
-		download: 'Sift: from a download',
+		download: 'Sift, from a download',
 		/* A row (a file, a person, a Site, a Username) that arrived from another install. */
-		swap: 'Sift: from a swap',
+		swap: 'Sift, from a Swap',
 		/* A file Sift added from a library folder, as its History says (see `FILE_MAKERS`). */
-		library: 'Sift: from a library folder',
-		mirror: 'Sift: from a mirror folder',
-		produced: 'Sift: while creating a copy',
-		archive: 'Sift: from an archive',
+		library: 'Sift, from a library folder',
+		mirror: 'Sift, from a folder named after a username',
+		produced: 'Sift, while creating a copy',
+		archive: 'Sift, from a .zip file',
 		/* Retired: a Photo Set Sift created from a proposed shoot carries it still. */
 		shoot: 'Sift: from a shoot',
 		/* A song made from what AcoustID answered; never a value of the facet. */
-		music_lookup: 'Sift: from AcoustID',
+		music_lookup: 'Sift, from AcoustID',
 		/* A person made from a facial fingerprints file or a folder of pictures; never a value. */
-		facial_fingerprints: 'Sift: from facial fingerprints',
+		facial_fingerprints: 'Sift, from facial fingerprints',
 		/* What a Stash library imported: the library's own record, copied, so not `stash`. */
-		stash_library: 'Sift: from a Stash library',
+		stash_library: 'Sift, from a Stash library',
 		/* Imported whole and attached to no file there, listed apart for one look over them. */
-		stash_unattached: 'Sift: from a Stash library, on no file there',
+		stash_unattached: 'Sift, from a Stash library without any files',
 		/* Entity walls count `none` too: both halves are worth looking at. */
 		none: 'Not enriched',
 		...BOX_ROWS
@@ -115,7 +115,7 @@ const LABELS: Record<string, Record<string, string>> = {
 		sift: 'Sift',
 		me: 'You',
 		/* Reviewing these is the reason to open this column after bringing Stash in. */
-		stash_unattached: 'From Stash, attached to nothing',
+		stash_unattached: 'From Stash, without any files',
 		...BOX_NAMES
 	},
 	/** How recently a box answered, apart from who wrote; "Kept local" is the one decision. */
@@ -266,7 +266,7 @@ const SIFT_MADE_BY: ReadonlySet<string> = new Set([
 	'music_lookup',
 	'facial_fingerprints'
 ]);
-const SIFT_FROM_A_STASH_BOX_ANSWER = 'Sift: from a stash-box answer';
+const SIFT_FROM_A_STASH_BOX_ANSWER = 'Sift, from a stash-box';
 
 // Who made a file, in the words and glyphs of the line that names makers (`madeLabel`).
 const FILE_MAKERS: Readonly<Record<string, { readonly via: string; readonly act?: string }>> = {
@@ -281,8 +281,8 @@ const FILE_MAKERS: Readonly<Record<string, { readonly via: string; readonly act?
 export const MADE_ACTS: Readonly<
 	Record<string, { readonly icon: IconName; readonly label: string }>
 > = {
-	compress: { icon: 'compress', label: 'Sift: while compressing files' },
-	edit: { icon: 'design_services', label: 'Sift: while editing files' }
+	compress: { icon: 'compress', label: 'Sift, while compressing files' },
+	edit: { icon: 'design_services', label: 'Sift, while editing files' }
 };
 
 /** The glyph for the pass that made a row, the act's own where the act is stored. */
@@ -622,7 +622,7 @@ export function readFiling(parameter: FilingParameter, value: string): Filing | 
 /** What each parameter says before the name, and what it calls a thing it cannot name. */
 const FILING_WORDS: Record<FilingParameter, { verb: string; unnamed: string }> = {
 	filed: { verb: 'filed under', unnamed: 'a Site' },
-	tagged: { verb: 'tagged', unnamed: 'a tag' },
+	tagged: { verb: 'tagged', unnamed: 'a Tag' },
 	named: { verb: 'named as', unnamed: 'somebody' }
 };
 

@@ -192,9 +192,9 @@ describe('what a failure says', () => {
 	});
 
 	it.each([
-		[401, 'Please sign in.'],
+		[401, 'Sign in first.'],
 		[403, "You don't have permission to do that."],
-		[500, 'Something went wrong in Sift. Try again in a moment.']
+		[500, 'Something went wrong. Try again in a moment.']
 	])('turns %i into a sentence', async (status, expected) => {
 		respondWith(status);
 
@@ -229,7 +229,7 @@ describe('a fault in Sift itself', () => {
 			const error = await failure(api.get(ANY_PATH));
 
 			expect(error.reference).toBeUndefined();
-			expect(error.message).toBe('Something went wrong in Sift. Try again in a moment.');
+			expect(error.message).toBe('Something went wrong. Try again in a moment.');
 		}
 	});
 
@@ -244,13 +244,13 @@ describe('a fault in Sift itself', () => {
 	it("leaves the server's own sentence for the person alone", async () => {
 		respondWith(
 			500,
-			{ detail: "That key couldn't be read." },
+			{ detail: "Sift couldn't open That key." },
 			{ 'x-correlation-id': REFERENCE, 'Sift-Said': 'words' }
 		);
 
 		const error = await failure(api.get(ANY_PATH));
 
-		expect(error.message).toBe("That key couldn't be read.");
+		expect(error.message).toBe("Sift couldn't open That key.");
 		expect(error.reference).toBeUndefined();
 	});
 });
@@ -331,7 +331,7 @@ describe("the server's own words", () => {
 		const error = await failure(api.get('/library/roots'));
 
 		expect(error.detail).toBe('Sift is already watching that folder as part of Videos.');
-		expect(error.message).toBe("That request wasn't valid.");
+		expect(error.message).toBe('Something was wrong with that request.');
 	});
 
 	it('are the message when the server marks them as said for a person', async () => {
@@ -380,7 +380,7 @@ describe("the server's own words", () => {
 		const error = await failure(api.get(ANY_PATH));
 
 		expect(error.detail).toBeUndefined();
-		expect(error.message).toBe('Something went wrong in Sift. Try again in a moment.');
+		expect(error.message).toBe('Something went wrong. Try again in a moment.');
 	});
 
 	it('are not a way around what a 404 refuses to say', async () => {

@@ -11,8 +11,8 @@ export const MESSAGES = {
 	remove: 'Remove message',
 	unread: 'Unread',
 	showEach: 'Show each',
-	none: 'You have no messages.',
-	failed: "Sift couldn't read your messages.",
+	none: 'No messages.',
+	failed: "Sift couldn't load your messages.",
 	again: 'Try again',
 	notAnswered: "Sift couldn't answer that message. Try again.",
 	noun: 'messages'

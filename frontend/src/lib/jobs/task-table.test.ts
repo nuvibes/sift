@@ -31,7 +31,7 @@ describe('which rows there are', () => {
 		]);
 		expect(others.rows.map((one) => one.title)).toEqual([
 			...['Find duplicate files', 'Automatic backup', 'Generate music fingerprints'],
-			...['Name songs with AcoustID', 'Downloads']
+			...['Name Songs with AcoustID', 'Downloads']
 		]);
 		expect(row('identify').parts.map((one) => one.title)).toEqual([
 			...['Identify faces', 'Describe files for Smart Search']
@@ -308,7 +308,7 @@ describe('the figures of a row', () => {
 		expect(read.count).toEqual({ said: '40 files read', share: null });
 		expect(read.left).toBe('Calculating');
 		expect(read.reasons).toEqual([
-			'40 files read, 20 still to read.',
+			'40 files processed, 20 remaining.',
 			'Calculating: counting the files in your library.'
 		]);
 	});
@@ -319,7 +319,7 @@ describe('the figures of a row', () => {
 		expect(working(noEnd('measuring')).left).toBe('Calculating');
 		expect(working(noEnd('first_files')).left).toBe('Calculating');
 		expect(working(noEnd('stalled'))).toMatchObject({
-			...{ left: '', reasons: ['Waiting for other work.'] }
+			...{ left: '', reasons: ['Waiting for other tasks.'] }
 		});
 		expect(chore(later('schedule', { at: NOW + 7200 })).left).toBe('In 2 hours');
 		const settling = later('settling', { at: NOW + 60, said: 'x' });
@@ -391,8 +391,8 @@ describe('the figures of a row', () => {
 
 	it('say what a pause waits for, a scan the file it is on', () => {
 		const pausing = { ...held('paused'), running: 1 };
-		expect(scan(pausing).reasons).toEqual(['Scan stops after the file it is on.']);
-		expect(chore(pausing).reasons).toEqual(['Finishing what it has in hand before the pause.']);
+		expect(scan(pausing).reasons).toEqual(['The scan pauses after the current file.']);
+		expect(chore(pausing).reasons).toEqual(['Finishing the current file before pausing.']);
 		expect(scan(held('paused')).reasons).toEqual([]);
 	});
 });

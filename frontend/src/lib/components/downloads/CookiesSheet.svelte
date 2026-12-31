@@ -179,10 +179,10 @@
 		wanting.length !== 1
 			? `${counted(wanting.length)} Sites need new cookies.`
 			: wanting[0].state === 'expired'
-				? `The ${wantingSite} cookies have expired.`
+				? `The ${wantingSite} cookies expired.`
 				: wanting[0].state === 'ending_soon'
 					? `The ${wantingSite} cookies expire soon.`
-					: `${wantingSite} needs your cookies before its downloads can start.`
+					: `${wantingSite} needs cookies before its downloads can start.`
 	);
 
 	/** The colour a state is said in. The words are `STATE_WORD`'s; only the tone is chosen here. */
@@ -301,7 +301,7 @@
 			await api.post(`/downloads/${id}/retry`);
 			return null;
 		} catch (error) {
-			const words = "Your cookies are saved, but the download couldn't start again.";
+			const words = "Sift saved your cookies, but couldn't start the download again.";
 			if (faultIn(error)) return { words, failure: error };
 			const why = error instanceof ApiError ? (error.detail ?? error.message) : UNREACHABLE;
 			return { words: `${words} ${why}`, failure: error };
@@ -323,14 +323,14 @@
 		if (!forgetting) return;
 		said = null;
 		const refusal = await cookies.remove(forgetting);
-		if (refusal) said = `The saved cookies couldn't be deleted. ${refusal}`;
+		if (refusal) said = `Sift couldn't delete the saved cookies. ${refusal}`;
 	}
 </script>
 
 <Modal
 	bind:open
 	title="Cookies"
-	description="Add cookies so Sift can download from Sites that show their files only when you're signed in. Sift locks the cookies with your password and never shows them again."
+	description="Add cookies so Sift can download from Sites that need them. Sift encrypts the cookies with your password."
 	sheetClass="cookies-sheet"
 	onback={adding === null ? undefined : back}
 >
@@ -346,7 +346,7 @@
 
 			{#if cookies.loaded && cookies.rows.length === 0}
 				<Empty scope="page" icon="lock" title="No Sites to show">
-					Sift has no list of Sites yet, so there's nothing to add cookies for.
+					Sift couldn't find its list of Sites
 				</Empty>
 			{:else}
 				<!-- The search Settings uses, imported rather than drawn again: the same box, the same
@@ -356,7 +356,7 @@
 				</div>
 
 				{#if shown.length === 0}
-					<Empty icon="search" scope="block">No Site matches that search.</Empty>
+					<Empty icon="search" scope="block">No matching Sites.</Empty>
 				{/if}
 
 				<!-- A table in all but element: five columns declared once on the list, and every row
@@ -448,7 +448,7 @@
 			</SectionHeading>
 
 			{#if adding === ''}
-				<Field label="Site" help="Choose the Site these cookies are for.">
+				<Field label="Site" help="Choose which Site these cookies are for.">
 					{#snippet control({ id, describedBy })}
 						<Select
 							{id}
@@ -470,9 +470,9 @@
 					ondrop={(event) => void dropped(event)}
 				>
 					<Icon name="upload" size={28} />
-					<p class="ask">Drop the cookies file here, or paste what's inside the file</p>
+					<p class="ask">Drop the cookies file here, or paste its contents</p>
 					<p class="small">
-						Export the cookies file with a browser extension while you're signed in to {name}.
+						Export the cookies file using a browser extension while you're signed in to {name}.
 					</p>
 					<ChooseFile
 						icon="upload"
@@ -488,7 +488,7 @@
 					label="Paste the cookies file"
 					hideLabel
 					error={cookies.saveError}
-					help="Paste the whole cookies file, unchanged, or the line of name=value pairs your browser's developer tools show."
+					help="Paste the whole cookies file without changing it, or the name=value pairs from your browser's developer tools."
 				>
 					{#snippet control({ id, describedBy, invalid })}
 						<!-- Write-only: never bound to anything stored, so saved cookies have no way back
@@ -516,7 +516,7 @@
 						<span aria-hidden="true">
 							<Badge
 								state={readIsGood(read) ? 'done' : 'failed'}
-								label={readIsGood(read) ? 'Read' : 'Not a cookies file'}
+								label={readIsGood(read) ? 'Read' : "This isn't a cookies file"}
 								wordless
 							/>
 						</span>
@@ -535,7 +535,7 @@
 							Open a cookie export extension, such as Get cookies.txt LOCALLY, and export the
 							cookies for {name}.
 						</li>
-						<li>Drop the file the extension saves here, or paste what's inside the file.</li>
+						<li>Drop the exported file here, or paste its contents.</li>
 					</ol>
 				</Popover>
 			{/if}
@@ -589,7 +589,7 @@
 	title={forgetting
 		? `Delete the ${nameOf(forgetting.site, cookies.sites)} cookies?`
 		: 'Delete these cookies?'}
-	consequence="Downloads that need these cookies wait until you add new ones. Files you've already downloaded stay in your library."
+	consequence="Downloads that need these cookies wait until you add new ones. This doesn't delete files you already downloaded."
 	confirmLabel="Delete"
 	destructive={true}
 	onconfirm={() => void forget()}

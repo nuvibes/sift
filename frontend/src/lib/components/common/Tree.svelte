@@ -313,6 +313,7 @@
 			{#if row.node.shared || row.node.restricted || row.node.hidden || row.node.refused}
 				<span class="mark-slot">
 					<SharingMark
+						what="folder"
 						shared={row.node.shared}
 						restricted={row.node.restricted}
 						shared_here={row.node.shared_here}

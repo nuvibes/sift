@@ -15,8 +15,8 @@ it('says at the press that it could not be done, and follows nothing', () => {
 	faceRemoval.couldNotStart();
 	expect(faceRemoval.running).toBe(false);
 	expect(faceRemoval.succeeded).toBe(false);
-	expect(faceRemoval.outcome).toBe("Couldn't delete face data");
-	expect(show.mock.calls).toEqual([["Couldn't delete face data", { tone: 'error' }]]);
+	expect(faceRemoval.outcome).toBe("Sift couldn't delete face data");
+	expect(show.mock.calls).toEqual([["Sift couldn't delete face data", { tone: 'error' }]]);
 });
 
 it('says the reason it is given in place of its own words', () => {

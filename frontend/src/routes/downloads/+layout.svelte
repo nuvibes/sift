@@ -17,7 +17,7 @@
 		{#snippet header()}
 			<PageHeader title="Downloads" icon="download" />
 		{/snippet}
-		<Empty scope="page" icon="lock" title="Only an admin can use Downloads">
+		<Empty scope="page" icon="lock" title="Only admins can use Downloads">
 			Ask your admin to download the file for you.
 		</Empty>
 	</PageFrame>

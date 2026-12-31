@@ -27,8 +27,8 @@
 		restricted_here?: boolean;
 		/** Every guest it is shared with has sign-in turned off. */
 		guests_off?: boolean;
-		/** Only on a file, which always says where. */
-		file?: boolean;
+		/** Only on a file, which always says where. */ file?: boolean;
+		/** What it is on, in the tooltip's words: "folder", "Tag". */ what?: string;
 		/** In the vault and listed anyway: its own glyph, as hiding is about nobody. */
 		hidden?: boolean;
 		/** Open the sharing panel on whatever this mark is about. Absent draws it as plain text. */
@@ -47,6 +47,7 @@
 		restricted_here = undefined,
 		guests_off = false,
 		file = false,
+		what,
 		hidden = false,
 		onopen,
 		onhidden,
@@ -54,7 +55,7 @@
 	}: Props = $props();
 
 	const mark = $derived(
-		markFor({ shared, restricted, shared_here, restricted_here, guests_off }, { file })
+		markFor({ shared, restricted, shared_here, restricted_here, guests_off }, { file, what })
 	);
 
 	/* The press stops here, so the wall under it does not move. */
@@ -125,10 +126,10 @@
 
 		{#if refused}
 			<Tooltip
-				lead={refused === 'local' ? 'Kept local:' : 'Kept out of swaps:'}
+				lead={refused === 'local' ? 'Kept local:' : 'Kept out of Swaps:'}
 				label={refused === 'local'
-					? 'nothing inside is sent to a stash-box or offered in a swap'
-					: 'nothing inside is offered in a swap'}
+					? "Sift doesn't look up anything inside on a stash-box, and you can't add it to a Swap"
+					: "You can't add anything inside to a Swap"}
 				placement="top"
 			>
 				<span class="mark refused">
@@ -136,7 +137,7 @@
 						name="do_not_disturb_on"
 						size={16}
 						filled
-						label={refused === 'local' ? 'Kept local' : 'Kept out of swaps'}
+						label={refused === 'local' ? 'Kept local' : 'Kept out of Swaps'}
 					/>
 				</span>
 			</Tooltip>

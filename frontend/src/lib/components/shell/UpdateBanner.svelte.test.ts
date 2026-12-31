@@ -63,7 +63,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-describe('a newer Sift', () => {
+describe('From a newer version of Sift', () => {
 	it('is offered as a Notice naming the version, which leads to Settings > Updates', async () => {
 		await render(AVAILABLE);
 		expect(notices.showing?.id).toBe('notice.new_version');
@@ -114,7 +114,7 @@ describe('an update', () => {
 		await render(UPDATED);
 		expect(notices.showing?.id).toBe('notice.updated');
 		expect(notices.showing?.sentence).toBe(
-			'Sift was updated to 1.4.0, and its notes say what changed.'
+			"Sift was updated to 1.4.0. Read the release notes to see what's new."
 		);
 		notices.press('notice.updated');
 		expect(openSettings).toHaveBeenCalledExactlyOnceWith('updates', 'notes-heading');
@@ -140,9 +140,7 @@ describe('an update', () => {
 	])('promises no notes where %s', async (_why, state) => {
 		seen.set('notice.updated', '1.3.0');
 		await render({ ...UPDATED, ...state });
-		expect(notices.showing?.sentence).toBe(
-			'Sift was updated to 1.4.0, the version Updates and Info now shows.'
-		);
+		expect(notices.showing?.sentence).toBe('Sift was updated to 1.4.0.');
 		notices.press('notice.updated');
 		expect(openSettings).toHaveBeenCalledExactlyOnceWith('updates', 'updates.version');
 	});
@@ -156,6 +154,6 @@ describe('an update', () => {
 		updates.state = UPDATED;
 		flushSync();
 		await new Promise((done) => setTimeout(done, 0));
-		expect(notices.showing?.sentence).toContain('its notes say what changed');
+		expect(notices.showing?.sentence).toContain("Read the release notes to see what's new.");
 	});
 });

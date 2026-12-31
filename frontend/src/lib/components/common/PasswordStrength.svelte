@@ -77,7 +77,7 @@
 		};
 	});
 
-	const LEAK_RULE = "A password that hasn't turned up in a leak";
+	const LEAK_RULE = "A password that isn't on a list of leaked passwords";
 
 	const WORDS: Record<string, string> = {
 		weak: 'Weak',
@@ -110,7 +110,7 @@
 					name={breached === false ? 'check' : breached === true ? 'close' : 'schedule'}
 					size={16}
 				/>
-				{breached === true ? 'This password has turned up in a leak' : LEAK_RULE}
+				{breached === true ? 'This password is on a list of leaked passwords' : LEAK_RULE}
 			</li>
 		</ul>
 	</div>

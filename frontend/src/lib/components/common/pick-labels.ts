@@ -21,9 +21,9 @@ import { counted } from '$lib/entity/entity-counts';
 
 /** "Add tags" / "Add this tag" / "Add these 4 tags" / "Remove tag" / "Add 2, remove 1". */
 export function tagConfirmLabel(on: number, off = 0): string {
-	if (on === 0 && off === 0) return 'Add tags';
-	if (off === 0) return on === 1 ? 'Add this tag' : `Add these ${counted(on)} tags`;
-	if (on === 0) return off === 1 ? 'Remove tag' : `Remove these ${counted(off)} tags`;
+	if (on === 0 && off === 0) return 'Add Tags';
+	if (off === 0) return on === 1 ? 'Add this Tag' : `Add these ${counted(on)} Tags`;
+	if (on === 0) return off === 1 ? 'Remove tag' : `Remove these ${counted(off)} Tags`;
 	return `Add ${on}, remove ${off}`;
 }
 
@@ -32,4 +32,4 @@ export function tagConfirmLabel(on: number, off = 0): string {
  * row only part of the selection is on. It says what pressing means for the thing being applied,
  * not merely what the mark depicts.
  */
-export const PARTLY_APPLIED = 'Already applied to some of the selected files';
+export const PARTLY_APPLIED = 'Some of the selected files already have this';

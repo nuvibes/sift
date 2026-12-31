@@ -29,7 +29,7 @@ async function endsAs(row: { state: string; error: string | null }): Promise<voi
 
 it('says what the models turned on once they are downloaded', async () => {
 	await endsAs({ state: 'done', error: null });
-	const said = 'The models are downloaded. Faces, Smart Search and Watermarks are on.';
+	const said = 'Sift downloaded the models and turned on Faces, Smart Search and Watermarks.';
 	expect(modelsWatch.outcome).toBe(said);
 	expect(toasts.show).toHaveBeenCalledExactlyOnceWith(said, { tone: 'success' });
 	expect(get).toHaveBeenCalledWith('/jobs', { query: { type: 'models_all', limit: 50 } });
@@ -40,7 +40,7 @@ it('never says they are on when the download failed or was canceled', async () =
 	expect(modelsWatch.outcome).toBe('The disk is full.');
 	await endsAs({ state: 'canceled', error: null });
 	expect(modelsWatch.outcome).toBe(
-		'Download canceled. What was downloaded is kept, so starting again downloads only the rest.'
+		'Download canceled. If you start it again, it continues from where it stopped.'
 	);
 	expect(toasts.show).toHaveBeenLastCalledWith(modelsWatch.outcome, { tone: 'error' });
 });

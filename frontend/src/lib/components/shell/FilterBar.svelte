@@ -846,7 +846,7 @@
 			{#if !phoneWidth.yes}{@render clearing()}{/if}
 		</span>
 	{:else}
-		<span class="unfiltered">No filters yet. The filters you choose show here.</span>
+		<span class="unfiltered">No filters selected yet.</span>
 	{/if}
 {/snippet}
 

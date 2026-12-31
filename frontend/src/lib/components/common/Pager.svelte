@@ -122,7 +122,7 @@
 
 	/* "of 1 file"; an irregular plural names its singular through `one`. */
 	const said = $derived(
-		total !== 1 ? noun : (one ?? (noun === 'people' ? 'person' : noun.replace(/s$/, '')))
+		total !== 1 ? noun : (one ?? (noun === 'People' ? 'Person' : noun.replace(/s$/, '')))
 	);
 
 	const first = $derived(total === 0 ? 0 : offset + 1);

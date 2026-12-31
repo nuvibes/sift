@@ -192,8 +192,9 @@
 	{#if keptHere.length === 0}
 		<!-- Names the control by its own tooltip, never by where it sits. -->
 		<Empty scope="block">
-			No saved filters yet. To use the same filters again later, select some, then press Add to
-			saved filters{phoneWidth.yes ? '' : ' on the filters bar'}.
+			No saved filters yet. Select some filters, then click Add to saved filters{phoneWidth.yes
+				? ''
+				: ' on the filters bar'}.
 		</Empty>
 	{:else}
 		<ul>
@@ -223,7 +224,7 @@
 			<SectionHeading band>Editing &ldquo;{editing.name}&rdquo;</SectionHeading>
 
 			<p class="quiet">
-				Change the filter in the {phoneWidth.yes ? 'rows' : 'columns'} above. Nothing on the screen changes
+				Change the filters in the {phoneWidth.yes ? 'rows' : 'columns'} above. This page doesn't change
 				until you save.
 			</p>
 
@@ -262,7 +263,7 @@
 <RenameDialog
 	bind:open={renameOpen}
 	named={renaming?.name ?? ''}
-	consequence="The saved filter is listed under the new name. Nothing else changes."
+	consequence="This only changes the saved filter's name."
 	bind:value={renameTo}
 	maxlength={120}
 	portalTo={stage.whatFillsTheWindow}

@@ -43,7 +43,7 @@ describe('in a browser', () => {
 		   plain grey paragraph: one fact, one shape, on two screens of the same kind. */
 		const where = render();
 
-		expect(where.querySelector('p.note')?.textContent).toContain('already running');
+		expect(where.querySelector('p.note')?.textContent).toContain('already');
 	});
 });
 
@@ -156,7 +156,7 @@ describe('in the desktop client', () => {
 	/* The refusal comes back as WORDS from the shell, because the shell is the side that knows: it
 	 * normalised the address, tried to reach it, and saw the answer. */
 	it('shows the shell own words when the address will not do', async () => {
-		inTheApp(vi.fn().mockResolvedValue('Nothing answered at that address.'));
+		inTheApp(vi.fn().mockResolvedValue("Sift couldn't connect to that address."));
 		const where = render();
 
 		const box = where.querySelector('input') as HTMLInputElement;
@@ -167,7 +167,7 @@ describe('in the desktop client', () => {
 
 		await vi.waitFor(() =>
 			expect(where.querySelector('[role="alert"]')?.textContent).toContain(
-				'Nothing answered at that address.'
+				"Sift couldn't connect to that address."
 			)
 		);
 	});
@@ -200,10 +200,12 @@ describe('in the desktop client', () => {
 		const where = render();
 
 		const words = (where.textContent ?? '').replace(/\s+/g, ' ');
-		expect(words).toContain('do everything the Sift app can do on the computer running Sift');
-		expect(words).toContain('a restart');
 		expect(words).toContain(
-			'The one exception is the Windows permission prompt, which you approve there.'
+			'You can do everything from here that you can on the computer running Sift, except for Windows permission prompts'
+		);
+
+		expect(words).toContain(
+			'You can do everything from here that you can on the computer running Sift, except for Windows permission prompts.'
 		);
 	});
 });

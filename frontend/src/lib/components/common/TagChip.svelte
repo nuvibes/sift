@@ -82,7 +82,7 @@
 			`aside`, not `trail`: the mark is a button, which cannot sit inside the chip's button.
 			-->
 
-			<SharingMark {shared} {restricted} {hidden} onopen={onsharing} />
+			<SharingMark what="Tag" {shared} {restricted} {hidden} onopen={onsharing} />
 		{/if}
 	{/snippet}
 </Chip>

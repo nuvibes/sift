@@ -28,7 +28,7 @@
 				: step === 'starting'
 					? suggested?.existing && pressed === 'keep'
 						? 'Opening your library. This can take a little while.'
-						: 'Starting Sift in that folder. The first start sets up the database, so this can take a little while.'
+						: 'Setting up Sift in that folder. This can take a little while the first time.'
 					: pressed === 'pick'
 						? 'Choose a folder in the window that opened.'
 						: 'Checking the folder.'
@@ -86,18 +86,17 @@
 
 		{#if suggested?.existing}
 			<p class="explain">
-				This folder already holds a Sift library. Keep it to continue where you left off, or choose
-				a different folder to start a new one.
+				This folder already contains a Sift library. Keep it to continue where you left off, or
+				choose a different folder to start a new one.
 			</p>
 		{:else}
 			<p class="explain">
-				Choose where Sift keeps its database, its settings and the files it generates, such as
-				thumbnails. If you already have a library, choose its folder instead, because any other
-				folder starts a new, empty library.
+				Choose where Sift stores its database, settings and generated files, such as thumbnails. If
+				you already have a library, choose its folder instead.
 			</p>
 		{/if}
 
-		<Note>Your choice doesn't move or change your photos or videos.</Note>
+		<Note>This doesn't move or change your photos and videos.</Note>
 
 		<!-- The pressed button keeps its words and turns (`busy`); the others only stop answering. -->
 		<Button
@@ -127,12 +126,12 @@
 	</DoorCard>
 {:else}
 	<DoorCard
-		heading="This screen belongs to the Sift app"
-		explain="The Sift app uses this screen to ask which folder holds Sift's database and cache."
+		heading="This page is for the Sift app"
+		explain="The Sift app uses this page to ask where to store Sift's data."
 	>
 		<Note>
-			You're looking at a Sift that's already running, so this question has been answered. To see
-			where its folders are, or to move them, search Settings for Sift data.
+			You're already using Sift, so you don't need to choose a folder. To see or move Sift's
+			folders, search Settings for Sift data.
 		</Note>
 	</DoorCard>
 {/if}

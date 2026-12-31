@@ -125,7 +125,7 @@ test('every column starts its rows on one line, with a box over them or without'
 					one.querySelector('input[type="search"], input[type="text"], input:not([type])') !== null
 			}))
 		);
-	const further = page.getByRole('button', { name: 'Show further filters' });
+	const further = page.getByRole('button', { name: 'Show more filters' });
 	const boxes: boolean[] = [];
 	for (;;) {
 		await stillFor(page.locator('.panel-slot'), 400);

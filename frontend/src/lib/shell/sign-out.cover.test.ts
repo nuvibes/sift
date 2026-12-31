@@ -31,7 +31,7 @@ it('clears this browser and says so when the server never heard the sign-out', a
 	post.mockRejectedValue(new Unreachable());
 	await signOut();
 	expect(said).toHaveBeenCalledExactlyOnceWith(
-		"You're signed out on this device, but Sift couldn't confirm the sign-out",
+		"You're signed out on this device, but Sift couldn't confirm it",
 		{ tone: 'error', partFailure: expect.any(Unreachable) }
 	);
 	expect(session.viewer).toBeNull();
@@ -47,7 +47,7 @@ it('says so with the reference when a fault in Sift stopped the sign-out', async
 	await signOut();
 	expect(toasts.items.map((one) => [one.message, one.reference])).toEqual([
 		[
-			`You're signed out on this device, but Sift couldn't confirm the sign-out. Reference: ${reference}.`,
+			`You're signed out on this device, but Sift couldn't confirm it. Reference: ${reference}.`,
 			reference
 		]
 	]);

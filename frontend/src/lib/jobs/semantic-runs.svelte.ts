@@ -1,5 +1,6 @@
 /* The two long-running things this feature does, followed from outside any one screen. */
 
+import { filesSaid } from '$lib/entity/entity-counts';
 import { ModelFetchWatch } from '$lib/jobs/model-fetch';
 import { passTime } from '$lib/jobs/family';
 import { CALCULATING_FIRST_FILES } from '$lib/jobs/calculating';
@@ -28,7 +29,7 @@ class ModelFetch extends ModelFetchWatch {
 		super(FETCHING_MODELS, async () => {
 			const state = await semanticStatus().catch(() => null);
 			void availability.refresh();
-			return state?.ready ? 'The models are downloaded. You can use Smart Search now.' : null;
+			return state?.ready ? 'Sift downloaded the models. You can use Smart Search now.' : null;
 		});
 	}
 }
@@ -126,7 +127,8 @@ class Describing {
 				// Switched off, or the models went. Every job stops on its own (each checks the
 				// switch first), so there is nothing to cancel, only a screen to stop lying.
 				if (under)
-					this.outcome = 'Describing stopped. The descriptions Sift already created are kept.';
+					this.outcome =
+						'Smart Search stopped processing files. Sift keeps the ones that are already done.';
 				return;
 			}
 			under ||= state.running_jobs > 0;
@@ -135,12 +137,12 @@ class Describing {
 				// Nothing running and work left. Stopped, not finished, and said so plainly,
 				// because the alternative is a bar that never moves again and no way to tell why.
 				this.outcome =
-					`Describing stopped with ${state.waiting_files} of your files still to describe. ` +
-					'To continue, press Run now on Identify under Import tasks.';
+					`Smart Search stopped processing files, with ${filesSaid(state.waiting_files)} remaining. ` +
+					'To continue, use Run now on Identify in Import tasks.';
 				return;
 			}
 			if (this.outcome === null && this.done > 0) {
-				this.outcome = 'Every file Sift can read has been described for Smart Search.';
+				this.outcome = 'Sift processed every file it can open for Smart Search.';
 			}
 			return;
 		}

@@ -68,9 +68,9 @@ describe('something let go over the window', () => {
 	it('is refused in words for somebody who may not add, and still not opened', () => {
 		now.isAdmin = false;
 		drag('dragenter', LINK);
-		expect(offered()).toBe('Only an admin can add files to this library');
+		expect(offered()).toBe('Only admins can add files to this library');
 		expect(drag('drop', LINK).defaultPrevented).toBe(true);
-		expect(toast).toHaveBeenCalledExactlyOnceWith('Only an admin can add files to this library');
+		expect(toast).toHaveBeenCalledExactlyOnceWith('Only admins can add files to this library');
 		expect(handleDrop).not.toHaveBeenCalled();
 	});
 

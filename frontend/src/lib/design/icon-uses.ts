@@ -42,7 +42,7 @@ const FIRST_ICON_USES = {
 	face: {
 		what: 'A face, or a group of faces',
 		where:
-			'The empty page of a face group that has been answered under Organize > Faces, and the facial fingerprints chooser when starting a swap.'
+			'The empty page of a face group that has been answered under Organize > Faces, and the facial fingerprints chooser when starting a Swap.'
 	},
 	help: {
 		what: 'Nobody has answered for this face yet.',
@@ -114,7 +114,7 @@ const FIRST_ICON_USES = {
 		where: "A download's badge on the queue, on a link that turned out to be a repeat."
 	},
 	photo_library: {
-		what: 'A Photo Set: pictures that belong together, like one ZIP file or one folder.',
+		what: 'A Photo Set: pictures that belong together, like one .zip file or one folder.',
 		where:
 			'The rail, the Photo Sets wall and the tab for them on every entity page. Also the Photo Sets column of the filter panel, and the Has a cover photo column on the walls of things.'
 	},
@@ -185,7 +185,7 @@ const FIRST_ICON_USES = {
 	add: {
 		what: 'Add something',
 		where:
-			'The Add button on the top bar, the tag adder and every control that creates something new. Also the menu row that holds everything you can add a file to.'
+			'The Add button on the top bar, the Tag adder and every control that creates something new. Also the menu row that holds everything you can add a file to.'
 	},
 	arrow_back: {
 		what: 'Back',
@@ -195,7 +195,7 @@ const FIRST_ICON_USES = {
 	arrow_downward: {
 		what: 'Sort descending, and move down',
 		where:
-			"On the rail while rearranging it, and on a Collection's ordering. Also on an entry of an ordered list in a record's form, such as a song's artists."
+			"On the rail while rearranging it, and on a Collection's ordering. Also on an entry of an ordered list in a record's form, such as a Song's artists."
 	},
 	arrow_forward: {
 		what: 'Go there',
@@ -204,7 +204,7 @@ const FIRST_ICON_USES = {
 	arrow_upward: {
 		what: 'Move up',
 		where:
-			"On the rail while rearranging, and on a download being pushed up the queue. Also on an entry of an ordered list in a record's form, such as a song's artists."
+			"On the rail while rearranging, and on a download being pushed up the queue. Also on an entry of an ordered list in a record's form, such as a Song's artists."
 	},
 	auto_awesome: {
 		what: 'Smart Search',
@@ -212,9 +212,9 @@ const FIRST_ICON_USES = {
 			"The spark on the search box and the Smart Search settings section. It isn't a magnifying glass, because a plain search reads the words and this one reads what they mean."
 	},
 	music_note_2: {
-		what: 'A song, the piece of music a file is set to',
+		what: 'A Song, the piece of music a file is set to',
 		where:
-			"The Music page in the sidebar, a Music tab and a song's own page. Also a song with no cover, on its card, its chip and its hover card. Also the Music settings section, a song row on the search dropdown, Song under a file's Add to, and AcoustID under Auto-enrich. It's a beamed pair rather than a speaker, because it names a piece of music, not sound playing."
+			"The Music page in the sidebar, a Music tab and a Song's own page. Also a Song with no cover, on its card, its chip and its hover card. Also the Music settings section, a Song row on the search dropdown, Song under a file's Add to, and AcoustID under Auto-enrich. It's a beamed pair rather than a speaker, because it names a piece of music, not sound playing."
 	},
 	auto_fix_high: {
 		what: 'Auto-enriching from a stash-box',
@@ -229,7 +229,7 @@ const FIRST_ICON_USES = {
 	inventory_2: {
 		what: 'Enriched by a stash-box',
 		where:
-			"The mark on the Enriched by facet's stash-box row. A stash-box's answer was applied to the file, or it put a person or a tag on it. Also the heading of the Created by column on every wall."
+			"The mark on the Enriched by facet's stash-box row. A stash-box's answer was applied to the file, or it put a person or a Tag on it. Also the heading of the Created by column on every wall."
 	},
 	familiar_face_and_zone: {
 		what: 'Enriched by Sift, from a face',
@@ -304,17 +304,17 @@ const FIRST_ICON_USES = {
 	},
 	check: {
 		what: 'Yes, done, chosen',
-		where: 'The tick in a chooser, a met password rule, and a confirmed action.'
+		where: 'The check mark in a chooser, a met password rule, and a confirmed action.'
 	},
 	done_all: {
 		what: 'Every outcome shown here has been seen.',
 		where:
-			'The right-click menu of the Downloads row on the rail, as Mark downloads as seen. Two ticks rather than one, because it acknowledges every finished or failed download the dot is lighting.'
+			'The right-click menu of the Downloads row on the rail, as Mark downloads as seen. Two check marks rather than one, because it acknowledges every finished or failed download the dot is lighting.'
 	},
 	check_box: {
 		what: "A setting in a menu that's switched ON.",
 		where:
-			"A menu row that's a preference rather than an act, such as Compact rows in the Activity screen's Options. It isn't the tick beside it. A tick that comes and goes shifts the words next to it, and a box that fills or empties doesn't."
+			"A menu row that's a preference rather than an act, such as Compact rows in the Activity screen's Options. It isn't the check mark beside it. A check mark that comes and goes shifts the words next to it, and a box that fills or empties doesn't."
 	},
 	check_box_outline_blank: {
 		what: 'The same setting, switched off.',
@@ -421,7 +421,7 @@ const FIRST_ICON_USES = {
 	design_services: {
 		what: 'Change what is in the file itself',
 		where:
-			"The Modify row on a file's own menu, and the editor it opens. The drafting tools rather than the pen beside it, which only ever changes a name. Also the Created by line of a tag Sift made for a copy it edited, on the tag's page and hover card."
+			"The Modify row on a file's own menu, and the editor it opens. The drafting tools rather than the pen beside it, which only ever changes a name. Also the Created by line of a Tag Sift made for a copy it edited, on the Tag's page and hover card."
 	},
 	error: {
 		what: 'Something failed',
@@ -443,7 +443,7 @@ const FIRST_ICON_USES = {
 	keep: {
 		what: 'Pinned to the top',
 		where:
-			'The pin on a person, a Site, a Collection, a tag or a Photo Set: the row is pinned to the top of its wall. At the end of the filters bar, whether its chips stay on screen. On the mini player in the Sift app, the Keep on top press. The heart beside a row is for what you think of it.'
+			'The pin on a person, a Site, a Collection, a Tag or a Photo Set: the row is pinned to the top of its wall. At the end of the filters bar, whether its chips stay on screen. On the mini player in the Sift app, the Keep on top press. The heart beside a row is for what you think of it.'
 	},
 	keep_off: {
 		what: 'Unpin',
@@ -453,7 +453,7 @@ const FIRST_ICON_USES = {
 	compress: {
 		what: 'Compress it',
 		where:
-			"The convert verb on a file, and the compress sheet. Also the Created by line of a tag Sift made for a copy it compressed, on the tag's page and hover card."
+			"The convert verb on a file, and the compress sheet. Also the Created by line of a Tag Sift made for a copy it compressed, on the Tag's page and hover card."
 	},
 	draft: {
 		what: 'What Sift wrote down about what it did',

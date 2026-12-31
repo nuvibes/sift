@@ -170,7 +170,7 @@
 		<!-- Letters too: a backup code is typed here as well, so `numeric` is a keyboard hint only. -->
 		<Field
 			label="Code"
-			help="From your authenticator app, or one of your backup codes."
+			help="Enter the code from your authenticator app, or a backup code."
 			error={under('code')}
 		>
 			{#snippet control({ id, describedBy, invalid })}
@@ -215,9 +215,8 @@
 			Under the password it is about, where it is read while the password is being chosen.
 		-->
 		<Note tone="caution">
-			Keep this username and password to yourself, because this account can see and change
-			everything in Sift. To let another person in, add them as a guest later, in Settings > User
-			Management.
+			The admin can see and change everything in Sift, so don't share this password. To let someone
+			else use Sift, add them as a guest later in Settings &gt; User Management.
 		</Note>
 	{/if}
 

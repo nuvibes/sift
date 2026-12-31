@@ -235,7 +235,7 @@ describe('a guest dragging a link in', () => {
 		try {
 			render();
 			dragIn(['text/uri-list']);
-			expect(host.textContent).toContain('Only an admin can add files to this library');
+			expect(host.textContent).toContain('Only admins can add files to this library');
 			expect(host.textContent).not.toContain('Drop to add');
 		} finally {
 			mocked.isAdmin = true;

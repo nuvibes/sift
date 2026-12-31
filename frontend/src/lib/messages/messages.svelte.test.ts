@@ -94,14 +94,14 @@ it('wears the unread count, and no badge at nought', () => {
 
 it('says when there are none, and when the list could not be read', () => {
 	const empty = draw(MessagesPanel, { inbox: standIn([]), now: NOW });
-	expect(texts(empty, '.empty .said')).toEqual(['You have no messages.']);
+	expect(texts(empty, '.empty .said')).toEqual(['No messages.']);
 	expect(empty.textContent).not.toContain('Mark all as read');
 	unmount(instance as Record<string, unknown>);
 	instance = undefined;
 
 	const failed = standIn([], 'failed');
 	const shown = draw(MessagesPanel, { inbox: failed, now: NOW });
-	expect(shown.textContent).toContain("Sift couldn't read your messages.");
+	expect(shown.textContent).toContain("Sift couldn't load your messages.");
 	const again = [...shown.querySelectorAll('button')].find((b) =>
 		b.textContent?.includes('Try again')
 	);

@@ -136,7 +136,7 @@ describe('somebody who is not an admin', () => {
 		who.isAdmin = false;
 		draw();
 		hover();
-		expect(panel()?.textContent?.trim()).toBe('Only an admin can add files.');
+		expect(panel()?.textContent?.trim()).toBe('Only admins can add files.');
 		expect(panel()?.querySelector('input, button')).toBeNull();
 		expect(document.querySelector('button[aria-label="Paste from clipboard"]')).toBeNull();
 		expect(get).not.toHaveBeenCalled();

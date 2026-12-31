@@ -131,7 +131,7 @@ describe('Enrich over a selection', () => {
 		await settle();
 
 		expect(api.post).toHaveBeenCalledWith('/stash-boxes/scan', { body: { assets: TWO } });
-		expect(said()[0]).toContain('Asking the stash-boxes about 2 files.');
+		expect(said()[0]).toContain('Looking up');
 		expect(selection.count).toBe(0);
 	});
 
@@ -151,7 +151,7 @@ describe('Enrich over a selection', () => {
 		expect(api.post).toHaveBeenCalledWith('/stash-boxes/scan', {
 			body: { assets: TWO, box: 'all', auto: true }
 		});
-		expect(said()[0]).toContain('Exact matches are filled in.');
+		expect(said()[0]).toContain('Sift applies exact matches automatically.');
 	});
 
 	it('keeps the selection when the stash-boxes could not be asked', async () => {
@@ -162,7 +162,7 @@ describe('Enrich over a selection', () => {
 		row('enrich', TWO).run?.(TWO);
 		await settle();
 
-		expect(said()).toContain("Sift couldn't ask the stash-boxes about those files");
+		expect(said()).toContain("Sift couldn't look up those files on your stash-boxes");
 		expect(selection.count).toBe(2);
 	});
 });
@@ -180,7 +180,7 @@ describe("Don't enrich", () => {
 		expect(api.put).toHaveBeenCalledWith(`/stash-boxes/enrichment/asset/${ONE}/keep-local`, {
 			body: { kept_local: true }
 		});
-		expect(said()[0]).toContain('Kept local');
+		expect(said()[0]).toContain("Sift won't look up this file");
 		expect(row('keep-local', [ONE]).label).toBe('Allow enrichment');
 	});
 
@@ -192,7 +192,7 @@ describe("Don't enrich", () => {
 		row('keep-local', TWO).run?.(TWO);
 		await settle();
 
-		expect(said()).toContain("The enrichment choice couldn't be changed");
+		expect(said()).toContain("Sift couldn't change the enrichment choice");
 		expect(selection.count).toBe(2);
 	});
 });
@@ -210,7 +210,7 @@ describe("Don't swap", () => {
 		expect(api.put).toHaveBeenCalledWith(`/swap/keep-out/asset/${ONE}`, {
 			body: { kept_out: true }
 		});
-		expect(said()).toContain('Kept out of swaps');
+		expect(said()).toContain('Kept out of Swaps');
 		expect(row('keep-from-swaps', [ONE]).label).toBe('Allow swapping');
 	});
 
@@ -221,6 +221,6 @@ describe("Don't swap", () => {
 		row('keep-from-swaps', [ONE]).run?.([ONE]);
 		await settle();
 
-		expect(said()).toContain("Sift couldn't change what is kept out of swaps. Try again.");
+		expect(said()).toContain("Sift couldn't change whether this stays out of Swaps. Try again.");
 	});
 });

@@ -510,7 +510,7 @@ describe('the search-by-meaning control', () => {
 	}
 
 	function wordsControl(): HTMLButtonElement | null {
-		return host.querySelector('[role="tab"][aria-label="Search for the words"]');
+		return host.querySelector('[role="tab"][aria-label="Search"]');
 	}
 
 	/* Mount, and wait for the one question the box asks about this on the way up.
@@ -561,13 +561,13 @@ describe('the search-by-meaning control', () => {
 		[
 			'off',
 			'Turn on Smart Search in Settings first.',
-			'Smart Search is turned off, and only an admin can turn on Smart Search.',
+			'Smart Search is off, and only admins can turn it on.',
 			'semantic.enabled'
 		],
 		[
 			'held_off',
-			'Smart Search is off until Sift restarts.',
-			'Smart Search is off until Sift restarts.',
+			'Smart Search is off until you restart Sift.',
+			'Smart Search is off until you restart Sift.',
 			'semantic.status'
 		],
 		[
@@ -584,14 +584,14 @@ describe('the search-by-meaning control', () => {
 		],
 		[
 			'gpu_stopped',
-			'The GPU stopped answering, so Sift tries Smart Search again in a minute.',
-			'The GPU stopped answering, so Sift tries Smart Search again in a minute.',
+			'The GPU stopped responding, so Sift tries Smart Search again in a minute.',
+			'The GPU stopped responding, so Sift tries Smart Search again in a minute.',
 			'semantic.status'
 		],
 		[
 			'runtime',
-			"Smart Search couldn't start and can't run until Sift restarts.",
-			"Smart Search couldn't start and can't run until Sift restarts.",
+			"Smart Search couldn't start, so restart Sift to try again.",
+			"Smart Search couldn't start, so restart Sift to try again.",
 			'semantic.status'
 		],
 		[
@@ -602,8 +602,8 @@ describe('the search-by-meaning control', () => {
 		],
 		[
 			'refused',
-			"Reload the page first, because Sift couldn't check Smart Search.",
-			"Reload the page first, because Sift couldn't check Smart Search.",
+			"Sift couldn't check Smart Search, so reload the page.",
+			"Sift couldn't check Smart Search, so reload the page.",
 			null
 		]
 	])('is greyed and says why: %s', async (why, admin, guest, row) => {

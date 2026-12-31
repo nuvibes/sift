@@ -11,6 +11,6 @@ export function sectionAddress(page: string, anchor: string, origin: string): st
 export async function copySectionLink(address: string): Promise<boolean> {
 	const landed = await copyText(address);
 	if (landed) toasts.show('Link copied');
-	else toasts.show("That link couldn't be copied", { tone: 'error' });
+	else toasts.show("Sift couldn't copy that link", { tone: 'error' });
 	return landed;
 }

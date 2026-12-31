@@ -188,9 +188,13 @@ describe("the board's tiles", () => {
 			answer('day', [block('overview'), block('most_viewed', { statements: [] })], '')
 		);
 		expect(of(tiles, 'people')?.title).toBe('People');
-		expect(of(tiles, 'people')?.card?.statement[0].text).toBe('No People in the files you viewed.');
+		expect(of(tiles, 'people')?.card?.statement[0].text).toBe(
+			"The files you viewed don't have any People."
+		);
 		expect(of(tiles, 'sites')?.title).toBe('Sites');
-		expect(of(tiles, 'sites')?.card?.statement[0].text).toBe('No Sites on the files you viewed.');
+		expect(of(tiles, 'sites')?.card?.statement[0].text).toBe(
+			"The files you viewed don't have any Sites."
+		);
 	});
 
 	it('leads with the server sentence below the floor, and draws a slot with no block empty', () => {

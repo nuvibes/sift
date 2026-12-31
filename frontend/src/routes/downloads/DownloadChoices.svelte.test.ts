@@ -101,7 +101,7 @@ it('says which way the pasted Site goes, in one line', async () => {
 	expect(words(host)).not.toContain('Tidewater');
 });
 
-it('says a pasted Site with no tunnel uses your own connection, and one whose tunnel is gone', async () => {
+it('says a pasted Site with no tunnel uses your own IP address, and one whose tunnel is gone', async () => {
 	await draw({
 		pastedSites: [
 			{ key: 'quillbrook', name: 'Quillbrook' },
@@ -109,7 +109,7 @@ it('says a pasted Site with no tunnel uses your own connection, and one whose tu
 		]
 	});
 	expect(lines()).toEqual([
-		'Quillbrook uses your own connection',
+		'Quillbrook uses your own IP address',
 		expect.stringMatching(/^Marchfield Tunnel deleted$/)
 	]);
 });
@@ -131,10 +131,10 @@ it('says every Site follows the default tunnel, rather than listing them', async
 	expect(lines()).toEqual([expect.stringMatching(/^Harborline .*Connected for Every Site$/)]);
 });
 
-it('says every Site uses your own connection when nothing is tunnelled', async () => {
+it('says every Site uses your own IP address when nothing is tunnelled', async () => {
 	routes = { ...routes, sites: {} };
 	await draw();
-	expect(lines()).toEqual(['Every Site uses your own connection.']);
+	expect(lines()).toEqual(['Every Site uses your own IP address.']);
 });
 
 it('says the tunnels are locked rather than drawing lines that cannot be true', async () => {
@@ -143,7 +143,7 @@ it('says the tunnels are locked rather than drawing lines that cannot be true', 
 	document.body.append(host);
 	drawn = mount(DownloadChoices, { target: host, props: {} });
 	flushSync();
-	await vi.waitFor(() => expect(words(host)).toContain('Tunnels are locked'));
+	await vi.waitFor(() => expect(words(host)).toContain('Your tunnels are locked'));
 	expect(host.querySelector('.lines')).toBeNull();
 });
 

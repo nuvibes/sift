@@ -15,9 +15,9 @@ export function momentary(inFlight: boolean): boolean {
 export const GREYED = {
 	/* Nothing to act on yet. */
 	nothingSelected: 'Select at least one first.',
-	nothingTicked: 'Tick at least one first.',
-	taskAtRest: 'Nothing of this task is running or waiting.',
-	noTaskToRun: 'No task has work waiting for a press.',
+	nothingTicked: 'Select at least one item first.',
+	taskAtRest: "This task isn't running or waiting.",
+	noTaskToRun: 'No tasks are waiting for you to start them.',
 	allPaused: 'All tasks are paused already.',
 	pausedFirst: 'All tasks are paused, so resume them first.',
 	nonePaused: 'No task is paused.',
@@ -44,24 +44,24 @@ export const GREYED = {
 
 	/* Nothing here for the press to do. */
 	noFaces: 'There are no faces here.',
-	noGroups: "There's no group on this page to confirm.",
-	noExtraCopies: 'No file on this page has an extra copy.',
-	onlyCopy: 'This is the only copy.',
+	noGroups: "There aren't any groups to confirm on this page.",
+	noExtraCopies: 'None of the files on this page have extra copies.',
+	onlyCopy: 'You only have one copy.',
 	noLines: 'There are no lines here to copy.',
-	noFilename: "There's no file name here to copy.",
-	noOneToExport: "There's no one to export yet.",
-	nothingToDelete: "There's nothing here to delete.",
+	noFilename: "There's no filename here to copy.",
+	noOneToExport: "There's nobody to export yet.",
+	nothingToDelete: "There's nothing to delete.",
 	nothingToGenerate: "There's nothing here to generate again.",
-	nothingToAsk: 'No file is waiting to be asked about again.',
-	noNamesOnCard: 'This card names no person or file to remove.',
-	cardNotSaved: "This card can't be saved as a picture.",
-	noCardsToSave: "You can't save any card here as a picture.",
-	noNewNames: 'No file would get a new name.',
+	nothingToAsk: "There aren't any files to look up again.",
+	noNamesOnCard: "This card doesn't have a Person or file to remove.",
+	cardNotSaved: "You can't save this card as a picture.",
+	noCardsToSave: "You can't save these cards as pictures.",
+	noNewNames: 'None of the files would get a new name.',
 
 	/* Already so, or at an end. */
 	chosenPicture: 'Choose another file to change the picture.',
 	isOpenLibrary: 'This library is already open.',
-	alwaysInTheApp: "This is always on in Sift's app.",
+	alwaysInTheApp: 'This is always on in the Sift app.',
 	isFirst: 'This is already first.',
 	isLast: 'This is already last.',
 	firstPage: 'This is the first page.',
@@ -74,19 +74,19 @@ export const GREYED = {
 	noPageBack: "There's no page to go back to.",
 	noPageForward: "There's no page to go forward to.",
 	counterAtZero: 'The O counter is already at 0.',
-	sidebarAsStarted: 'The sidebar is already in the order Sift started with.',
+	sidebarAsStarted: 'The sidebar is already in the default order.',
 	settingsStays: 'Settings always stays in the sidebar.',
-	largestWall: 'This wall already has as many cells as it can.',
+	largestWall: 'This wall already has the maximum number of cells.',
 	onlyCell: 'This is the only cell on the wall.',
 	noWall: 'Open a wall in Theater first.',
-	groupLeftOut: "Tick this file's group first.",
-	mixedAnswers: 'These tasks run at different times now.',
+	groupLeftOut: "Select this file's group first.",
+	mixedAnswers: 'These tasks have different schedules.',
 	noSavedLayouts: 'Save a wall in Theater to choose it here.',
 
 	/* A task is at work. */
 	backupRunning: 'A backup is already being saved.',
 	restoreRunning: 'A backup is already being restored.',
-	duplicateRunning: 'A duplicate is already being created.',
+	duplicateRunning: 'Sift is already duplicating the library.',
 	duplicateOpen: 'Name the duplicate below.',
 	importRunning: 'An import from Stash is already running.',
 	checkRunning: 'A check is already running.',
@@ -97,31 +97,31 @@ export const GREYED = {
 
 	/* Something else comes first. */
 	checkFirst: 'Check the new location first.',
-	agreeToMissing: 'Tick Go on without the missing files first.',
+	agreeToMissing: 'Select Continue without the missing files first.',
 	folderRefused: "This folder can't change to the new location.",
 	oneRefused: "One of these folders can't change to the new location.",
 	countFirst: 'Count thumbnails and previews on disk first.',
 	noRoom: "There isn't enough free space for these files.",
 	fileHidden: 'Unlock Hidden to see this file.',
 	secretsLocked: 'Unlock your saved keys, cookies and tunnels first.',
-	facesOff: 'Turn on face recognition first.',
-	acoustidOff: 'Turn on Name songs with AcoustID and save your AcoustID key first.',
-	startedByHand: "This copy of Sift was started by hand, so it can't open another library.",
-	pictureStands: 'A picture has no seconds to move through.',
+	facesOff: 'Turn on facial recognition first.',
+	acoustidOff: 'Turn on Name Songs with AcoustID and save your AcoustID key first.',
+	startedByHand: "You can't open another library because you started Sift manually.",
+	pictureStands: "You can't skip through a picture.",
 
 	/* Why Smart Search can't be used (`search/why-greyed.ts`); a guest's where a guest can't act. */
 	smartSearchOff: 'Turn on Smart Search in Settings first.',
-	smartSearchOffForGuests:
-		'Smart Search is turned off, and only an admin can turn on Smart Search.',
-	smartSearchHeld: 'Smart Search is off until Sift restarts.',
+	smartSearchOffForGuests: 'Smart Search is off, and only admins can turn it on.',
+	smartSearchHeld: 'Smart Search is off until you restart Sift.',
 	smartSearchNoModels: 'Download the Smart Search models in Settings first.',
 	smartSearchNoModelsForGuests: "An admin hasn't downloaded the Smart Search models yet.",
 	smartSearchDevice: 'Choose another device for Smart Search in Settings first.',
 	smartSearchDeviceForGuests: "Smart Search can't run until an admin chooses another device.",
-	smartSearchGpuStopped: 'The GPU stopped answering, so Sift tries Smart Search again in a minute.',
-	smartSearchRuntime: "Smart Search couldn't start and can't run until Sift restarts.",
+	smartSearchGpuStopped:
+		'The GPU stopped responding, so Sift tries Smart Search again in a minute.',
+	smartSearchRuntime: "Smart Search couldn't start, so restart Sift to try again.",
 	smartSearchUnsupported: "The computer running Sift can't run Smart Search.",
-	smartSearchNoAnswer: "Reload the page first, because Sift couldn't check Smart Search."
+	smartSearchNoAnswer: "Sift couldn't check Smart Search, so reload the page."
 } as const;
 
 /** A setting that means something only while another is on, by that setting's name. */

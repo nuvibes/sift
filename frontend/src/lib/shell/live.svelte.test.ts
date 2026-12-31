@@ -318,7 +318,7 @@ describe('what it holds while it is away', () => {
 
 	it('gives up quietly when it is told it may not', async () => {
 		await started();
-		answers.fail = new ApiError(401, 'Please sign in.');
+		answers.fail = new ApiError(401, 'Sign in first.');
 
 		FakeSocket.made[0].onopen?.();
 		FakeSocket.made[0].onclose?.({ code: 1008 });
@@ -405,15 +405,13 @@ describe('what the screen is told about the connection itself', () => {
 		/* The refusal is "this account already holds every connection it may", and what clears it is
 		   closing a window somewhere else, so the sentence is about windows, not about a server. */
 		expect(liveWords('full')).toBe(
-			'Live updates are paused because too many Sift windows are open'
+			'Live updates are paused because you have too many Sift windows open'
 		);
 	});
 
 	it('says it is coming back, and says when it is not', () => {
 		expect(liveWords('reconnecting')).toBe('Reconnecting\u2026');
-		expect(liveWords('stopped')).toBe(
-			'Live updates have stopped. Reload the page to see what changed'
-		);
+		expect(liveWords('stopped')).toBe('Live updates stopped. Reload the page to see changes');
 	});
 });
 
@@ -458,7 +456,7 @@ describe('where this browser stands', () => {
 
 		expect(feed.standing).toBe('full');
 		expect(liveWords(feed.standing)).toBe(
-			'Live updates are paused because too many Sift windows are open'
+			'Live updates are paused because you have too many Sift windows open'
 		);
 	});
 
@@ -474,14 +472,12 @@ describe('where this browser stands', () => {
 		/* 1008 is the one close that arrives intact, and nothing comes back from it. A screen that
 		   said nothing here would never move again and never say why. */
 		const feed = await started();
-		answers.fail = new ApiError(401, 'Please sign in.');
+		answers.fail = new ApiError(401, 'Sign in first.');
 
 		FakeSocket.made[0].onclose?.({ code: 1008 });
 
 		await vi.waitFor(() => expect(feed.standing).toBe('stopped'));
-		expect(liveWords(feed.standing)).toBe(
-			'Live updates have stopped. Reload the page to see what changed'
-		);
+		expect(liveWords(feed.standing)).toBe('Live updates stopped. Reload the page to see changes');
 	});
 });
 

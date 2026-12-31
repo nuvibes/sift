@@ -269,7 +269,7 @@ describe('taking a person off a selection', () => {
 
 		const said = await asked();
 		expect(said).toContain('Remove Ada Lovelace from 3 files?');
-		expect(said).toContain('Nothing is deleted and the files stay where they are.');
+		expect(said).toContain("This doesn't delete or move the files.");
 		expect(said).toContain(
 			'This also clears the name from 3 faces of Ada Lovelace in these 3 files.'
 		);
@@ -326,7 +326,7 @@ describe('taking a person off a selection', () => {
 		const { wrote, landed } = untick(PICKED, new Error('down'));
 		expect(await landed).toBe('refused');
 		expect(wrote).not.toHaveBeenCalled();
-		expect(toasts.show).toHaveBeenCalledWith('Nothing was removed. Try again.', {
+		expect(toasts.show).toHaveBeenCalledWith("Sift couldn't remove that. Try again.", {
 			tone: 'error',
 			failure: expect.anything()
 		});

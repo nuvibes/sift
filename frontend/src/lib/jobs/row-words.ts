@@ -90,12 +90,12 @@ export function doingPieces(job: Job, steps: string | null): readonly HistoryPie
 /* What a cancel calls off: a folded row's steps as the server counted them. */
 export function consequenceFor(job: Job): string {
 	if (job.type === BENCHMARK)
-		return "The tasks the benchmark paused start again, and the last benchmark's result stays. You can run the benchmark again afterwards.";
+		return "The tasks the benchmark paused continue, and Sift keeps the last benchmark's result. You can run the benchmark again later.";
 	const kids = stepsLeft(job.steps);
 	const work = kids === 1 ? '1 task' : `${kids.toLocaleString()} tasks`;
 	return kids > 0
-		? `This also cancels the ${work} this task started and hasn't finished. Work already done is kept, and you can run the task again afterwards.`
-		: 'Work already done is kept, and you can run the task again afterwards.';
+		? `This also cancels the ${work} that this task started. Work that's already done stays, and you can run the task again.`
+		: "Work that's already done stays, and you can run the task again.";
 }
 
 /** One task by what it does and what it was about, that a link to it: "The failed task "Reading

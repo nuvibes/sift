@@ -152,7 +152,7 @@ it('holds the three doors and the two choices as its five rows, in the screen wo
 	expect(rows.map((row) => words(row))).toEqual([
 		expect.stringContaining('Edit cookies'),
 		expect.stringContaining('Open settings'),
-		expect.stringContaining('Start or join a swap'),
+		expect.stringContaining('Start or join a Swap'),
 		expect.stringContaining('Skip links you already downloaded'),
 		expect.stringContaining('Download folder')
 	]);
@@ -192,7 +192,7 @@ it('opens the cookies, the settings and the swap', async () => {
 	flushSync();
 	expect(mocks.openSettings).toHaveBeenCalledWith('downloads');
 
-	rowNamed(await open(), 'Start or join a swap').click();
+	rowNamed(await open(), 'Start or join a Swap').click();
 	flushSync();
 	expect(mocks.goto).toHaveBeenCalledWith('/swap');
 });

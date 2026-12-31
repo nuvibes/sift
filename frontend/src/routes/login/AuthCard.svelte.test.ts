@@ -32,7 +32,9 @@ function render(mode: 'setup' | 'login'): HTMLElement {
 
 function caution(where: HTMLElement): Element | undefined {
 	return [...where.querySelectorAll('p')].find((one) =>
-		one.textContent?.includes('Keep this username and password to yourself')
+		one.textContent?.includes(
+			"The admin can see and change everything in Sift, so don't share this password"
+		)
 	);
 }
 
@@ -114,7 +116,7 @@ describe('the card follows the button and error rules every form does', () => {
 
 describe('a sign-in that asks for a code', () => {
 	const asked = (detail: string, status = 401) =>
-		new ApiError(status, 'Please sign in.', detail, undefined, true);
+		new ApiError(status, 'Sign in first.', detail, undefined, true);
 
 	function send(where: HTMLElement) {
 		where
@@ -142,7 +144,7 @@ describe('a sign-in that asks for a code', () => {
 		expect(box.getAttribute('inputmode')).toBe('numeric');
 		expect(box.type).toBe('text');
 		expect(where.textContent).toContain(
-			'From your authenticator app, or one of your backup codes.'
+			'Enter the code from your authenticator app, or a backup code.'
 		);
 		// The first ask is the field appearing, not a refusal.
 		expect(where.querySelector('.problem[role="alert"]')?.textContent ?? '').not.toContain(
@@ -176,7 +178,7 @@ describe('a sign-in the server refuses', () => {
 	/* A sign-in turned away because another for the same name is being checked is not a wrong
 	   password, and must not be told as one to somebody who typed the right one. */
 	it('says a sign-in is already being checked, never that the password is wrong', async () => {
-		const busy = 'A sign-in for that username is already being checked. Try again in a moment.';
+		const busy = 'Sift is already checking a sign-in for that username. Try again in a moment.';
 		vi.spyOn(api, 'post').mockRejectedValue(new ApiError(429, 'Too many requests.', busy));
 		const where = render('login');
 		where

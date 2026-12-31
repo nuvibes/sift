@@ -558,12 +558,12 @@
 	/** What the list says when the tab, the Sites and the search between them leave nothing. */
 	const nothingMatches = $derived(
 		queue.search
-			? 'Nothing matches that search.'
+			? 'No matches.'
 			: queue.siteNames.length === 1
 				? `Nothing from ${queue.siteNames[0]} is in this tab.`
 				: queue.siteNames.length > 1
 					? 'Nothing from the Sites you chose is in this tab.'
-					: 'No downloads are in this tab.'
+					: 'No downloads here.'
 	);
 </script>
 
@@ -598,8 +598,8 @@
 							<span class="act-slot">
 								<Tooltip
 									label={paused
-										? 'Start the downloads that are waiting'
-										: 'Hold downloads that are waiting, and let the ones in progress finish'}
+										? 'Start downloads that are waiting'
+										: 'Pause downloads that are waiting. Downloads in progress will finish'}
 								>
 									<Button
 										icon={paused ? 'play_arrow' : 'pause'}
@@ -680,7 +680,8 @@
 		{/if}
 	{:else if queue.total === 0}
 		<Empty scope="page" icon="download" title="Nothing downloading">
-			Paste a link, and Sift downloads the file and adds it to the Username that posted it.
+			Paste a link to download its files. Sift automatically files each download under the Username
+			that posted it.
 			{#snippet action()}
 				{#if sites.length > 0}
 					<Button onclick={() => openSettings('sites', 'sites.supported')}>
@@ -752,7 +753,7 @@
 		title={picked.length === 1
 			? 'Cancel this download?'
 			: `Cancel ${counted(picked.length)} downloads?`}
-		consequence="What has downloaded so far is deleted. The link stays in the list, so you can try again."
+		consequence="This deletes the part that already downloaded. The link stays in the list, so you can try again."
 		confirmLabel={picked.length === 1 ? 'Cancel download' : 'Cancel downloads'}
 		cancelLabel="Keep downloading"
 		onconfirm={() => void overPicked((id) => queue.cancel(id))}

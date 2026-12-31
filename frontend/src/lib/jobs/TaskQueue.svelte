@@ -116,7 +116,7 @@
 		try {
 			await queue.cancel(job.id);
 		} catch (error) {
-			toasts.show(["Couldn't cancel ", named(job)], { tone: 'error', failure: error });
+			toasts.show(["Sift couldn't cancel ", named(job)], { tone: 'error', failure: error });
 		}
 	}
 
@@ -124,7 +124,7 @@
 		try {
 			await queue.retry(job.id);
 		} catch (error) {
-			toasts.show(["Couldn't run ", named(job), ' again'], { tone: 'error', failure: error });
+			toasts.show(["Sift couldn't run ", named(job), ' again'], { tone: 'error', failure: error });
 		}
 	}
 
@@ -175,28 +175,28 @@
 			() => queue.retryFailed(),
 			{ was: '', did: ' is queued to run again' },
 			(n) => `${counted(n)} tasks are queued to run again`,
-			"Couldn't run the failed tasks again"
+			"Sift couldn't run the failed tasks again"
 		);
 	const resumeCanceled = () =>
 		press(
 			() => queue.retryCanceled(),
 			{ was: 'canceled ', did: ' resumed' },
 			(n) => `${counted(n)} canceled tasks resumed`,
-			"Couldn't resume the canceled tasks"
+			"Sift couldn't resume the canceled tasks"
 		);
 	const clearFailed = () =>
 		press(
 			() => queue.clearFailed(),
 			{ was: 'failed ', did: ' was cleared' },
 			(n) => `${counted(n)} failed tasks were cleared`,
-			"Couldn't clear the tasks"
+			"Sift couldn't clear the tasks"
 		);
 	const clearCanceled = () =>
 		press(
 			() => queue.clearCanceled(),
 			{ was: 'canceled ', did: ' was cleared' },
 			(n) => `${counted(n)} canceled tasks were cleared`,
-			"Couldn't clear the tasks"
+			"Sift couldn't clear the tasks"
 		);
 </script>
 
@@ -354,7 +354,7 @@
 <ConfirmDialog
 	bind:open={clearOpen}
 	title={canceled === 1 ? 'Clear the canceled task?' : `Clear ${counted(canceled)} canceled tasks?`}
-	consequence="The canceled tasks are permanently deleted from this list, so first resume any you still want to run. Work already done is kept, and your files aren't touched."
+	consequence="This permanently deletes canceled tasks from this list. If you still want to run any of them, resume them first. It doesn't delete work that's already done or change your files."
 	confirmLabel="Clear tasks"
 	destructive={true}
 	onconfirm={() => void clearCanceled()}
@@ -365,7 +365,7 @@
 	title={canceled === 1
 		? 'Resume the canceled task?'
 		: `Resume ${counted(canceled)} canceled tasks?`}
-	consequence="Resumed tasks continue from where they were canceled, so no file is scanned twice. On a large library the tasks can take hours, and you can cancel them again."
+	consequence="Resumed tasks continue from where they stopped. In a large library this can take hours, and you can cancel them again."
 	confirmLabel="Resume tasks"
 	destructive={false}
 	onconfirm={() => void resumeCanceled()}

@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	export const ASK_AGAIN = {
 		title: 'Enter your password',
-		why: "You're away from your home network, so enter your password again to make this change.",
+		why: "You're outside your network, so enter your password again to make this change.",
 		wrong: "That password isn't correct.",
 		failed: "Sift couldn't check your password. Try again."
 	};

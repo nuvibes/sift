@@ -590,7 +590,7 @@
 					: isASpan(facet)
 						? matching(total)
 						: (narrowing[facet] ?? '').trim()
-							? 'Nothing matches what you typed.'
+							? 'No matches.'
 							: emptyColumnSaid(subject, facet)}
 			</li>
 		{/if}
@@ -638,7 +638,7 @@
 			<Button
 				tone="ghost"
 				icon="chevron_left"
-				aria-label="Show earlier filters"
+				aria-label="Show previous filters"
 				disabled={from === 0}
 				onclick={() => pageBy(-COLUMNS)}
 			/>
@@ -698,7 +698,7 @@
 			<Button
 				tone="ghost"
 				icon="chevron_right"
-				aria-label="Show further filters"
+				aria-label="Show more filters"
 				disabled={from >= ORDER.length - COLUMNS}
 				onclick={() => pageBy(COLUMNS)}
 			/>

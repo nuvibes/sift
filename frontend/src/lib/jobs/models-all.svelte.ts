@@ -9,7 +9,7 @@ export const modelsWatch = new ModelFetchWatch(
 	MODELS_ALL,
 	async (row) =>
 		row?.state === 'done'
-			? 'The models are downloaded. Faces, Smart Search and Watermarks are on.'
+			? 'Sift downloaded the models and turned on Faces, Smart Search and Watermarks.'
 			: null,
 	'the models'
 );

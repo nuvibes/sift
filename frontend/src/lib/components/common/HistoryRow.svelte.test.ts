@@ -591,7 +591,7 @@ describe('what the mark means', () => {
 		const mark = host.querySelector('.mark') as HTMLElement;
 		expect(mark.closest('.target')).not.toBeNull();
 		expect(markWords({ via: 'folder', means: 'x', actor: 'sift' })).toBe(
-			'Sift: from a folder name'
+			'Sift, from a folder name'
 		);
 	});
 });

@@ -289,7 +289,7 @@
 		},
 		{
 			id: 'words',
-			label: 'Search for the words',
+			label: 'Search',
 			icon: 'search',
 			shortcut: canAskByMeaning ? 'search.forWords' : undefined
 		}

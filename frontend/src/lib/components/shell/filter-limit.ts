@@ -48,5 +48,5 @@ export function ownFilter(
 
 /** Why the rows that would add a filter are greyed, once a search holds all it can. */
 export function filtersFull(most: number): string {
-	return `You've reached the ${most} filters a search can hold, so remove a filter to add another.`;
+	return `You can use up to ${most} filters. Remove one to add another.`;
 }

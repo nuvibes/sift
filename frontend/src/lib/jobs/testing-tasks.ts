@@ -67,7 +67,7 @@ export const TASKS: TaskView[] = [
 		when: 'press',
 		rows: [{ key: 'fingerprint', parts: ['audio_fingerprint'] }]
 	}),
-	taskOf('music-lookup', 'Name songs with AcoustID', {
+	taskOf('music-lookup', 'Name Songs with AcoustID', {
 		...{ when: 'press', record: record({ state: 'off' }), types: ['walk', 'look_up'] },
 		off: { key: 'music.lookup', section: 'Music' }
 	}),

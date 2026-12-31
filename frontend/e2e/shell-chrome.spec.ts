@@ -273,9 +273,7 @@ test('the filters control says what it is, and says why when it cannot act', asy
 	const dimmed = page.getByRole('button', { name: 'Filter', exact: true });
 	await expect(dimmed).toBeDisabled();
 	await dimmed.hover();
-	await expect(page.getByRole('tooltip')).toContainText(
-		'This screen lists things to review, not files.'
-	);
+	await expect(page.getByRole('tooltip')).toContainText("You can't change this on Organize.");
 });
 
 test('every settings section title is the same size', async ({ page }) => {
@@ -321,7 +319,7 @@ test('the sharing legend in Settings shows every mark the app can draw', async (
 	await expect(legend).toContainText('guests you chose can see this item');
 	await expect(legend).toContainText('guests you chose can never see this item');
 	await expect(legend).toContainText('some guests and restricted from others');
-	await expect(legend).toContainText('Press to see why.');
+	await expect(legend).toContainText('Press for more details.');
 	await expect(legend).toContainText('unlock Hidden with your PIN');
 
 	// `.on-a-tile`: a badge with a scrim, not a chip.

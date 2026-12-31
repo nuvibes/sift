@@ -32,7 +32,7 @@ const SAVED = {
 };
 const GOOD = { cookies: 1, domains: [], expires_at: null, expired: false };
 const REFERENCE = '01MAVCFH6DKY83WD2J2A4WV2YS';
-const NOT_STARTED = "Your cookies are saved, but the download couldn't start again.";
+const NOT_STARTED = "Sift saved your cookies, but couldn't start the download again.";
 
 let drawn: Record<string, unknown> | undefined;
 let rows: object[];
@@ -219,5 +219,5 @@ it('says why when the cookies could not be deleted', async () => {
 	await settle(500);
 	[...document.querySelectorAll<HTMLButtonElement>('button.confirm')].at(-1)!.click();
 	await settle();
-	expect(text()).toContain("The saved cookies couldn't be deleted. The library is busy.");
+	expect(text()).toContain("Sift couldn't delete the saved cookies. The library is busy.");
 });

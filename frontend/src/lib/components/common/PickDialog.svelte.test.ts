@@ -176,10 +176,13 @@ describe('a row that cannot be chosen here', () => {
 		// A swap's chooser: a person kept local is listed, so nobody wonders where she went, and
 		// never ticked, the rule the walls hold for her card.
 		const props = open({
-			choices: [...CHOICES, { id: 'j', name: 'Julia', refused: 'Kept local, so not offered' }]
+			choices: [
+				...CHOICES,
+				{ id: 'j', name: 'Julia', refused: 'Not included because lookups are off' }
+			]
 		});
 		const julia = row('Julia');
-		expect(julia.textContent).toContain('Kept local, so not offered');
+		expect(julia.textContent).toContain('Not included because lookups are off');
 		expect(julia.getAttribute('aria-disabled')).toBe('true');
 		expect(julia.classList.contains('refused')).toBe(true);
 
@@ -195,7 +198,7 @@ describe('a row whose person Sift recognizes less surely', () => {
 	it('says so under the name with the band, and is still chosen by a press', () => {
 		// The export's and a swap's facial fingerprints sheets: under twenty confirmed faces the row
 		// wears the band the person's page draws, and the words, and ticks as any other.
-		const said = 'Only 3 confirmed faces, so Sift is less sure of this person';
+		const said = "Sift only has 3 confirmed faces, so it's less accurate for this Person";
 		const props = open({
 			choices: [...CHOICES, { id: 'j', name: 'Julia', strength: { band: 'weak', said } }]
 		});
@@ -846,9 +849,7 @@ describe('the ceiling on a long list', () => {
 		open({ choices: MANY });
 
 		expect(document.querySelectorAll('.rows button')).toHaveLength(60);
-		expect(document.querySelector('.rest')?.textContent?.trim()).toBe(
-			'5 more \u2014 keep typing to filter'
-		);
+		expect(document.querySelector('.rest')?.textContent?.trim()).toBe('5 more. Type to filter');
 	});
 
 	it('says nothing about a ceiling a list never reaches', () => {

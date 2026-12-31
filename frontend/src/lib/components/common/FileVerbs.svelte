@@ -360,7 +360,7 @@
 		},
 		song: {
 			wall: '/songs',
-			lead: (files, single) => `${files} ${single ? 'was' : 'were'} removed from the song`
+			lead: (files, single) => `${files} ${single ? 'was' : 'were'} removed from the Song`
 		}
 	};
 
@@ -417,7 +417,7 @@
 			say(done);
 			return landedOf(done, ids.length);
 		} catch (error) {
-			toasts.show('Nothing was removed. Try again.', { tone: 'error', failure: error });
+			toasts.show("Sift couldn't remove that. Try again.", { tone: 'error', failure: error });
 			return 'refused';
 		}
 	}
@@ -447,7 +447,7 @@
 		{
 			tag: {
 				kind: 'tag',
-				plural: 'tags',
+				plural: 'Tags',
 				ask: async (typed) => pageOf(await tagStore.choices(typed), tagRow),
 				already: async (ids) => onAlready((await membershipsOf(ids)).tags),
 				pick: (ids, choice) => wentOn(ids, (how) => actions.tag(ids, [choice], how)),
@@ -457,7 +457,7 @@
 			},
 			assign: {
 				kind: 'person',
-				plural: 'people',
+				plural: 'People',
 				ask: async (typed) => pageOf(await peopleStore.choices(typed), personRow),
 				already: async (ids) => onAlready((await membershipsOf(ids)).people),
 				pick: (ids, choice) => wentOn(ids, (how) => actions.assign(ids, [choice], how)),
@@ -517,7 +517,7 @@
 			/* A file carries one song: picking another moves it. */
 			song: {
 				kind: 'song',
-				plural: 'songs',
+				plural: 'Songs',
 				ask: async (typed) => pageOf(await songStore.choices(typed), songRow),
 				already: async (ids) => onAlready((await membershipsOf(ids)).songs),
 				pick: (ids, choice) => wentOn(ids, (how) => actions.song(ids, [choice], how)),
@@ -561,7 +561,7 @@
 	/** Said, since the reason is a setting somebody can change. */
 	function nowhereToMove(): void {
 		toasts.show(
-			"Sift can't move files because all your library folders are read-only. Give Sift write access to one of those folders first.",
+			"Sift can't move files because all of your library folders are read-only. Allow Sift to change files in at least one of them first.",
 			{ tone: 'error' }
 		);
 	}
@@ -598,7 +598,7 @@
 			editOpen = true;
 		} catch (error) {
 			if (!held)
-				toasts.show("Sift couldn't open that file to edit it", { tone: 'error', failure: error });
+				toasts.show("Sift couldn't open this file to edit", { tone: 'error', failure: error });
 		}
 	}
 
@@ -738,11 +738,11 @@
 				(answers) => {
 					for (const one of answers)
 						enrichment[one.id] = { ...enrichment[one.id], keptOut: one.kept_out_here };
-					toasts.show(kept ? 'Kept out of swaps' : 'Allowed in swaps again');
+					toasts.show(kept ? 'Kept out of Swaps' : 'Allowed in Swaps again');
 					return true;
 				},
 				(error: unknown) => {
-					toasts.show("Sift couldn't change what is kept out of swaps. Try again.", {
+					toasts.show("Sift couldn't change whether this stays out of Swaps. Try again.", {
 						tone: 'error',
 						failure: error
 					});
@@ -951,7 +951,7 @@
 	ids={deleting}
 	whole={deletingWhole}
 	canDeleteFromDisk={session.isAdmin}
-	unavailableReason="Only an admin can delete files from disk."
+	unavailableReason="Only admins can delete files from disk."
 	onconfirm={(mode: DeleteMode) =>
 		void (deletingWhole ? overAll?.remove(deletingWhole, mode) : actions.remove(deleting, mode))}
 />

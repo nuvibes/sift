@@ -384,7 +384,7 @@ describe('the Stats view', () => {
 			.querySelector<HTMLButtonElement>('button[aria-label="Copy this table"]')!
 			.click();
 		await vi.waitFor(() =>
-			expect(toasts.items.map((one) => one.message)).toContain("That table couldn't be copied")
+			expect(toasts.items.map((one) => one.message)).toContain("Sift couldn't copy that table")
 		);
 		expect(mocks.copyText).toHaveBeenLastCalledWith(
 			'What\tFigure\tHidden\tTrend\nViewed\t3 h\t\t1 h, 2 h\nDaily average\t30 min\t10 min\t'

@@ -82,7 +82,7 @@ it("says the folders couldn't be read, not that every folder is read-only", asyn
 	await vi.waitFor(() => expect(shown).toHaveBeenCalled());
 
 	const said = shown.mock.calls.map((call) => String(call[0]));
-	expect(said).toContain("Sift couldn't read your folders. Try again in a moment.");
+	expect(said).toContain("Sift couldn't load your folders. Try again in a moment.");
 	expect(said.join(' ')).not.toContain('read-only');
 });
 

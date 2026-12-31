@@ -323,7 +323,7 @@ describe('Move', () => {
 		move.run?.(TWO);
 		await settle();
 		expect(said()).toEqual([
-			"Sift can't move files because all your library folders are read-only. Give Sift write access to one of those folders first."
+			"Sift can't move files because all of your library folders are read-only. Allow Sift to change files in at least one of them first."
 		]);
 		expect(sheet()).toBeNull();
 	});
@@ -409,7 +409,7 @@ describe('the sheets that make or rename files', () => {
 	it('says so when the file to trim cannot be read', async () => {
 		reads[`/assets/${ONE}`] = new Error('gone');
 		await press('edit', [ONE]);
-		expect(said()).toEqual(["Sift couldn't open that file to edit it"]);
+		expect(said()).toEqual(["Sift couldn't open this file to edit"]);
 		expect(sheet()).toBeNull();
 	});
 });
@@ -458,7 +458,7 @@ describe('Enrich', () => {
 	});
 
 	for (const id of ['enrich', 'enrich-all']) {
-		it(`says a file is kept local rather than sending it, for ${id}`, async () => {
+		it(`says a file has lookups turned off rather than sending it, for ${id}`, async () => {
 			reads[`/stash-boxes/enrichment/asset/${ONE}`] = { kept_local: true, refused: true, runs: [] };
 			draw();
 			/* A menu over both files reads the rows' names, and asks nothing of either file. */
@@ -496,7 +496,7 @@ describe('the song lookup and the tasks', () => {
 	it('keeps the selection when the songs could not be asked about', async () => {
 		writes['/music/lookup/files'] = new Error('down');
 		await press('enrich-acoustid', TWO);
-		expect(said()).toEqual(["Sift couldn't ask AcoustID about those files"]);
+		expect(said()).toEqual(["Sift couldn't look up those files on AcoustID"]);
 		expect(selection.count).toBe(2);
 	});
 
@@ -549,7 +549,7 @@ describe('the rows that hand over to something else', () => {
 		await press('explorer', [ONE]);
 		expect(showFile).toHaveBeenCalledWith(ONE);
 		expect(said()).toEqual([
-			"The file isn't in its folder. The drive it's on may not be connected."
+			"Sift can't find the file in its folder. Its drive may not be connected."
 		]);
 	});
 

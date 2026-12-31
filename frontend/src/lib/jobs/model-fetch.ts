@@ -20,10 +20,10 @@ export function endedWithout(row: Ending | null, what = 'the models'): string {
 	if (row?.state === 'failed' && row.error) return row.error.replace(/^[A-Z]\w*:\s*/, '');
 	if (row?.state === 'canceled') {
 		return row.progress > 0
-			? 'Download canceled. What was downloaded is kept, so starting again downloads only the rest.'
-			: 'Download canceled before anything was downloaded.';
+			? 'Download canceled. If you start it again, it continues from where it stopped.'
+			: 'Download canceled.';
 	}
-	return `The download ended without ${what}. Open Activity to see why.`;
+	return `The download of ${what} didn't finish. See why in Activity.`;
 }
 
 export class ModelFetchWatch extends DownloadWatch {

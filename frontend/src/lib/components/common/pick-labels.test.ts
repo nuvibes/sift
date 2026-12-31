@@ -12,15 +12,15 @@ import { PARTLY_APPLIED, tagConfirmLabel } from './pick-labels';
 
 describe('the words on the finishing button', () => {
 	it('names no number when nothing is ticked', () => {
-		expect(tagConfirmLabel(0)).toBe('Add tags');
+		expect(tagConfirmLabel(0)).toBe('Add Tags');
 	});
 
 	it('is singular for one', () => {
-		expect(tagConfirmLabel(1)).toBe('Add this tag');
+		expect(tagConfirmLabel(1)).toBe('Add this Tag');
 	});
 
 	it('counts the rest', () => {
-		expect(tagConfirmLabel(4)).toBe('Add these 4 tags');
+		expect(tagConfirmLabel(4)).toBe('Add these 4 Tags');
 	});
 
 	it('never says zero of anything', () => {
@@ -35,7 +35,7 @@ describe('the words when a tick has been CLEARED', () => {
 	   one control on the sheet that lies about what it is about to do. */
 	it('says the taking-off on its own', () => {
 		expect(tagConfirmLabel(0, 1)).toBe('Remove tag');
-		expect(tagConfirmLabel(0, 3)).toBe('Remove these 3 tags');
+		expect(tagConfirmLabel(0, 3)).toBe('Remove these 3 Tags');
 	});
 
 	it('says both halves when there are both', () => {
@@ -92,6 +92,6 @@ describe('what a half tick says', () => {
 		 * The half tick's sentence says what pressing means for the tag about to be pressed, not
 		 * merely what the mark depicts.
 		 */
-		expect(PARTLY_APPLIED).toBe('Already applied to some of the selected files');
+		expect(PARTLY_APPLIED).toBe('Some of the selected files already have this');
 	});
 });

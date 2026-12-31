@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 it.each([
-	['a presence chip, Has for No', '?tags=any&media=video', 'tags: No tags'],
+	['a presence chip, Has for No', '?tags=any&media=video', 'tags: No Tags'],
 	["a tag's own chip, refused", '?tags=runway&media=video', 'tags: not runway']
 ])('keeps the keyboard on %s', async (_name, at, then) => {
 	address().href = `http://x/browse${at}`;
@@ -173,7 +173,7 @@ it('says in the panel what the wall behind it says when nothing matches', () => 
 	);
 	expect(
 		says('http://x/people?gender=female', { filterable: true, subject: 'person', count: 0 })
-	).toContain(`No people ${none}`);
+	).toContain(`No People ${none}`);
 	expect(says('http://x/browse?tags=beach', { filterable: true, count: 2 })).toBe('');
 	expect(says('http://x/browse', { filterable: true, count: 0 })).toBe('');
 });

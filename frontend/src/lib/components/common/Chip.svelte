@@ -263,7 +263,7 @@
 	<ConfirmDialog
 		bind:open={asking}
 		title="Remove {confirm.what} from {confirm.file ? shortName(confirm.file) : 'this file'}?"
-		consequence="Nothing is deleted and the file stays where it is."
+		consequence="This doesn't delete or move the file."
 		consequenceClass={confirm.also || confirm.where ? 'about-it' : undefined}
 		confirmLabel="Remove"
 		onconfirm={confirmed}

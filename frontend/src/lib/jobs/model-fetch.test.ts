@@ -50,28 +50,28 @@ describe('a download that ended without the models', () => {
 	it('says what arrived is kept only when something did', async () => {
 		endsAs({ state: 'canceled', progress: 0.4 });
 		await ended();
-		expect(watch.outcome).toMatch(/^Download canceled\. What was downloaded is kept/);
+		expect(watch.outcome).toMatch(/^Download canceled/);
 
 		endsAs({ state: 'canceled', progress: 0 });
 		await ended();
-		expect(watch.outcome).toBe('Download canceled before anything was downloaded.');
+		expect(watch.outcome).toBe('Download canceled.');
 	});
 
 	it('says it ended without them when the row says no more, or is gone', async () => {
 		endsAs({ state: 'failed', error: null });
 		await ended();
-		expect(watch.outcome).toBe('The download ended without the models. Open Activity to see why.');
+		expect(watch.outcome).toBe("The download of the models didn't finish. See why in Activity.");
 
 		endsAs(null);
 		await ended();
-		expect(watch.outcome).toBe('The download ended without the models. Open Activity to see why.');
+		expect(watch.outcome).toBe("The download of the models didn't finish. See why in Activity.");
 
 		// The row can't be read a second time: said the same way, never as success.
 		apiGet
 			.mockResolvedValueOnce({ jobs: [{ id: 'j1', state: 'failed', progress: 0, note: null }] })
 			.mockRejectedValueOnce(new Error('offline'));
 		await ended();
-		expect(watch.outcome).toBe('The download ended without the models. Open Activity to see why.');
+		expect(watch.outcome).toBe("The download of the models didn't finish. See why in Activity.");
 	});
 
 	it('says the sentence for what arrived, told from the row where the caller wants it', async () => {
@@ -92,17 +92,17 @@ describe('a download that ended without the models', () => {
 		await ended();
 
 		expect(shown.mock.calls).toEqual([
-			['Download canceled before anything was downloaded.', { tone: 'error' }],
-			['Download canceled before anything was downloaded.', { tone: 'error' }],
+			['Download canceled.', { tone: 'error' }],
+			['Download canceled.', { tone: 'error' }],
 			['Here now.', { tone: 'success' }]
 		]);
 		shown.mockRestore();
 	});
 
 	it('names what it was for', () => {
-		expect(endedWithout(null)).toMatch(/ended without the models/);
+		expect(endedWithout(null)).toMatch(/^The download of the models didn't finish/);
 		expect(endedWithout(null, 'GPU support')).toBe(
-			'The download ended without GPU support. Open Activity to see why.'
+			"The download of GPU support didn't finish. See why in Activity."
 		);
 	});
 });

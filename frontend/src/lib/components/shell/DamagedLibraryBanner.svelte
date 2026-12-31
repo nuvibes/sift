@@ -16,14 +16,14 @@
 
 	const SAID = {
 		damaged:
-			"Sift found damage in this library's database and has stopped saving anything to it, so nothing more is harmed and your files are untouched.",
-		askAdmin: 'An admin can repair the library from this page.',
+			"This library's database is damaged, so Sift stopped saving changes to prevent more damage. Your files aren't affected.",
+		askAdmin: 'An admin can repair the library on this page.',
 		press: 'Repair',
 		running: (step: string, left: string | null) =>
-			`Repairing the library: ${step}${left === null ? '' : `, ${left} left`}. Sift saves nothing until the repair is done.`,
-		done: 'The library is repaired. Sift is starting again, and this page comes back by itself. If you signed in after the damage was found, sign in again.',
+			`Repairing the library: ${step}${left === null ? '' : `, ${left} left`}. Sift can't save anything until it's done.`,
+		done: 'Sift repaired the library and is restarting. This page reloads automatically. Sign in again if Sift asks you to.',
 		failed:
-			"The repair didn't finish, so nothing was changed. Restore a saved backup from Settings > Backup and restore.",
+			"Sift couldn't repair the library, and nothing was changed. Restore a backup in Settings > Backup and restore.",
 		steps: {
 			copying: 'copying the library',
 			rebuilding: 'rebuilding the library',

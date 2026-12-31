@@ -243,7 +243,7 @@
 			const mp4 = await encodeFilm(recap.id, filmOf(frames));
 			await deliver(mp4, filmName(recap.period));
 		} catch (error) {
-			toasts.show("The video couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save the video", { tone: 'error', failure: error });
 		} finally {
 			staged = null;
 			filming = null;
@@ -295,7 +295,10 @@
 			leaving = null;
 			await read(id);
 		} catch (error) {
-			toasts.show("Your change to this recap couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your change to this recap", {
+				tone: 'error',
+				failure: error
+			});
 		}
 	}
 
@@ -323,7 +326,7 @@
 				lists.lists.filter((one) => one.ticked && !one.kept).map((one) => one.key)
 			);
 		} catch (error) {
-			toasts.show("Keep as Collections couldn't be opened", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't load this recap's Collections", { tone: 'error', failure: error });
 		}
 	}
 
@@ -349,7 +352,7 @@
 				tone: 'success'
 			});
 		} catch (error) {
-			toasts.show("The Collections couldn't be created", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't create the Collections", { tone: 'error', failure: error });
 		} finally {
 			keeping = false;
 		}
@@ -477,7 +480,7 @@
 		<Empty scope="page">Sift couldn't find this recap. Your recaps are listed on Insights.</Empty>
 		<BackButton to="/insights" label="Insights" />
 	{:else if failed}
-		<Problem {failure} message="This recap couldn't be opened." />
+		<Problem {failure} message="Sift couldn't open this recap." />
 	{:else if !recap}
 		<Skeleton shape="block" />
 	{:else}
@@ -538,7 +541,7 @@
 					<Hint
 						heading={namedOn(at).length === 0
 							? 'Remove from recap'
-							: 'Choose people and files on this card to remove from the whole recap'}
+							: 'Choose People and files to remove from the whole recap'}
 						sentence={namedOn(at).length === 0 ? GREYED.noNamesOnCard : ''}
 					>
 						<Button
@@ -552,7 +555,7 @@
 					</Hint>
 					<Hint
 						heading={savable(recap.cards[at])
-							? 'Save this card as a picture in your screenshots folder'
+							? 'Save this card as a picture to your screenshots folder'
 							: 'Save as picture'}
 						sentence={savable(recap.cards[at]) ? '' : GREYED.cardNotSaved}
 					>
@@ -693,7 +696,7 @@
 					if (!open) sheet = null;
 				}}
 				title="Keep as Collections"
-				description="Keep these files together so you can open them again any time. Sift creates a Collection from each list you tick."
+				description="Save these files as Collections, so you can open them again at any time. Select which lists to save."
 			>
 				{#snippet children()}
 					<ul class="keep">
@@ -730,7 +733,7 @@
 					if (!open) leaving = null;
 				}}
 				title="Remove from recap"
-				description="Tick the people and files you don't want in this recap. Sift then draws the recap and its pictures again without them."
+				description="Select the People and files you don't want in this recap. Sift then creates the recap and its pictures again."
 			>
 				{#snippet children()}
 					<ul class="keep">

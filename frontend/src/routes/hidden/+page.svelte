@@ -39,8 +39,7 @@
 	});
 
 	/* What an empty answer means, which depends on why it is empty. */
-	const empty =
-		'Nothing is hidden. Anything you hide, such as a person, a Collection or a folder, shows up here.';
+	const empty = 'No hidden files yet.';
 </script>
 
 <svelte:head><title>Hidden</title></svelte:head>
@@ -78,9 +77,9 @@
 		{#if vault.loaded}
 			<Empty scope="page" icon="lock">
 				{#if vault.pinSet}
-					Enter your PIN to view your hidden items.
+					Enter your PIN to see your hidden files.
 				{:else}
-					Hidden keeps files off your screens until you enter your PIN. Create a PIN to start hiding
+					Hidden keeps files off your screen until you enter your PIN. Create a PIN to start hiding
 					files.
 				{/if}
 				{#snippet action()}
@@ -89,7 +88,7 @@
 				{#snippet note()}{HIDDEN_REACH}{/snippet}
 			</Empty>
 		{:else if unread}
-			<Problem message="Hidden couldn't be loaded. Reload the page to try again." />
+			<Problem message="Sift couldn't load Hidden. Reload the page to try again." />
 		{:else}
 			<Empty scope="page" busy>Loading Hidden</Empty>
 		{/if}

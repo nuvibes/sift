@@ -53,8 +53,8 @@ const HELD: Record<Schemas['HeldBy'], (held: Held) => string> = {
 	benchmark: () => 'Paused while Sift runs the benchmark',
 	database_check: () => 'Paused while Sift checks the database',
 	no_room: ({ room }) =>
-		room ? `Blocked: less than ${room} free on the disk Sift works on` : LABELS.blocked,
-	password: () => 'Blocked: enter your password to continue',
+		room ? `Blocked. The disk Sift uses has less than ${room} of free space` : LABELS.blocked,
+	password: () => 'Blocked. Enter your password to continue',
 	other_tasks: ({ tasks }) => `Waiting for ${joined(tasks)}`
 };
 
@@ -75,7 +75,7 @@ const NO_END: Record<Schemas['NoEnd'], string> = {
 	counting: COUNTING_THE_LIBRARY,
 	first_files: CALCULATING_FIRST_FILES,
 	measuring: CALCULATING,
-	stalled: 'Waiting for other work',
+	stalled: 'Waiting for other tasks',
 	a_person: 'Waiting for the other person',
 	not_priced: ''
 };
@@ -83,7 +83,7 @@ const NO_END: Record<Schemas['NoEnd'], string> = {
 /** How a run ended, for a line that names no other: when, and how long a finished one took. */
 const ENDED: Record<Schemas['Outcome'], (when: string, took: string | null) => string> = {
 	done: (when, took) => (took ? `${when}, ${took}` : when),
-	partly: (when) => `${when}, with some work left`,
+	partly: (when) => `${when}, with some files left`,
 	nothing_to_do: (when) => `${when}, with nothing to do`,
 	no_longer_applies: (when) => `${when}, no longer needed`,
 	failed: (when) => `${when}, failed`,

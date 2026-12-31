@@ -335,7 +335,7 @@ test('a figure says what it counts on a hover, and Alongside under its floor say
 test("See this week's recap says when no recap exists yet", async ({ page: browser }) => {
 	await browser.goto('/insights?period=week');
 	await browser.getByRole('button', { name: "See this week's recap" }).click();
-	await expect(browser.getByText(/No recap of this week yet/)).toBeVisible();
+	await expect(browser.getByText(/No recap for this week yet/)).toBeVisible();
 });
 
 test('a set of cards is saved one file each, the unticked card left out', async ({

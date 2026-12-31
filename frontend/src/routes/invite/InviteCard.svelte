@@ -3,7 +3,7 @@
 		heading: "You're invited to Sift",
 		lede: (username: string) => `You'll sign in as ${username}.`,
 		looking: 'Checking the link\u2026',
-		incomplete: "This link isn't complete. Ask whoever invited you for a new link.",
+		incomplete: "This link isn't complete. Ask for a new one.",
 		mismatch: "The two passwords don't match.",
 		failed: "Sift couldn't accept the invite. Try again."
 	};
@@ -109,8 +109,8 @@
 	<DoorCard centred heading={INVITE.heading} explain={INVITE.lede(username)} onsubmit={submit}>
 		{#if session.viewer}
 			<Note>
-				This browser is signed in as {session.viewer.username}. Choosing a password here signs the
-				browser in as {username} instead.
+				This browser is signed in as {session.viewer.username}. If you choose a password here,
+				you'll sign in as {username} instead.
 			</Note>
 		{/if}
 

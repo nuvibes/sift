@@ -64,7 +64,7 @@ describe('in the desktop app', () => {
 		const where = render();
 
 		await vi.waitFor(() =>
-			expect(where.textContent).toContain("doesn't move or change your photos or videos")
+			expect(where.textContent).toContain("This doesn't move or change your photos and videos")
 		);
 	});
 
@@ -117,7 +117,9 @@ describe('in the desktop app', () => {
 		window.sift!.suggestedLibrary = vi.fn().mockResolvedValue({ path: SUGGESTED, existing: true });
 		const where = render();
 
-		await vi.waitFor(() => expect(where.textContent).toContain('already holds a Sift library'));
+		await vi.waitFor(() =>
+			expect(where.textContent).toContain('This folder already contains a Sift library')
+		);
 		expect(where.textContent).toContain('(Your existing library)');
 		expect(button(where, 'Keep this library')).toBeDefined();
 		expect(button(where, 'Choose this folder')).toBeUndefined();
@@ -211,7 +213,7 @@ describe('while a press is being answered', () => {
 		expect(status()).toContain('Checking the folder.');
 		shell.tell?.('starting');
 		flushSync();
-		expect(status()).toContain('Starting Sift in that folder');
+		expect(status()).toContain('Setting up Sift in that folder');
 	});
 
 	it('asks for a folder in the window that opened when a different one was asked for', async () => {

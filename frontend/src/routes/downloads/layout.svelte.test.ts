@@ -27,6 +27,6 @@ it('sets the screen up for an admin', () => {
 });
 
 it('tells a guest whose it is, and never sets up the screen whose reads are refused', () => {
-	expect(draw('guest')).toContain('Only an admin can use Downloads');
+	expect(draw('guest')).toContain('Only admins can use Downloads');
 	expect(setUp).not.toHaveBeenCalled();
 });

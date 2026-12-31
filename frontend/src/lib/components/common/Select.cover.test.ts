@@ -204,9 +204,7 @@ describe('typing into a long list', () => {
 
 		type('marram');
 		expect(document.querySelectorAll('.ui-select-item')).toHaveLength(0);
-		expect(document.querySelector('.ui-select-none')?.textContent).toBe(
-			'Nothing matches what you typed'
-		);
+		expect(document.querySelector('.ui-select-none')?.textContent).toBe('No matches');
 
 		type('');
 		expect(document.querySelector('.ui-select-none')).toBeNull();

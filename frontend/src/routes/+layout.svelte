@@ -554,8 +554,8 @@
 	<Toaster />
 {:else if unreachable}
 	<main class="broken">
-		<SectionHeading level={1}>Sift isn't answering</SectionHeading>
-		<p>The computer running Sift didn't respond. Sift may still be starting up.</p>
+		<SectionHeading level={1}>Sift isn't responding</SectionHeading>
+		<p>Sift can't connect to the computer running it. It may still be starting.</p>
 		<Button onclick={() => location.reload()}>Try again</Button>
 	</main>
 {:else if onPopout}

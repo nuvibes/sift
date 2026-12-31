@@ -61,7 +61,7 @@ describe('Hidden while it is locked', () => {
 
 		expect(page.querySelector('h1')?.textContent?.trim()).toContain('Hidden');
 		expect(page.querySelector('.empty .glyph')).not.toBeNull();
-		expect(page.textContent).toContain('Enter your PIN to view your hidden items.');
+		expect(page.textContent).toContain('Enter your PIN to see your hidden files.');
 		expect(page.textContent).toContain(HIDDEN_REACH);
 	});
 });
@@ -81,7 +81,7 @@ describe('Hidden before it is known whether there is a PIN', () => {
 		await Promise.resolve();
 		flushSync();
 		expect(page.textContent).toContain('Create a PIN to start hiding');
-		expect(page.textContent).not.toContain('Enter your PIN to view');
+		expect(page.textContent).not.toContain('Enter your PIN to see your hidden files');
 	});
 
 	it('says so when it could not be read, rather than loading for ever', async () => {
@@ -91,7 +91,7 @@ describe('Hidden before it is known whether there is a PIN', () => {
 		await vi.waitFor(() => {
 			flushSync();
 			expect(page.querySelector('[role="alert"]')?.textContent).toContain(
-				"Hidden couldn't be loaded."
+				"Sift couldn't load Hidden."
 			);
 		});
 		expect(page.querySelector('[aria-busy="true"]')).toBeNull();

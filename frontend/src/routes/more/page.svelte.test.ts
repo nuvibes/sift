@@ -154,13 +154,13 @@ describe("what a phone's top bar does not hold", () => {
 
 		vault.loaded = true;
 		flushSync();
-		expect(words(host!).join(' ')).toContain('Set a PIN to use Hidden');
+		expect(words(host!).join(' ')).toContain('Create a PIN to use Hidden');
 		vault.pinSet = true;
 		flushSync();
 		const ask = vi.spyOn(vaultPrompt, 'ask').mockImplementation(() => undefined);
 		const press = (say: string) =>
 			[...host!.querySelectorAll('button')].find((one) => one.textContent?.includes(say))!.click();
-		press('Unlock Hidden (PIN)');
+		press('Unlock Hidden with your PIN');
 		expect(ask).toHaveBeenCalledOnce();
 
 		vault.unlocked = true;

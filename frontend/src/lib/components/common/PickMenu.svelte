@@ -533,7 +533,7 @@
 
 					<!-- What did not fit, said as text, not a row: the answer is to keep typing. -->
 					{#if more > 0}
-						<p class="rest">{counted(more)} more &#8212; keep typing to filter</p>
+						<p class="rest">{counted(more)} more. Type to filter</p>
 					{/if}
 
 					{#if canMake}
@@ -551,7 +551,7 @@
 							<span class="name">Create {typed.trim()}</span>
 						</ContextMenu.Item>
 					{:else if shown.length === 0}
-						<Empty scope="block">Nothing matches what you typed.</Empty>
+						<Empty scope="block">No matches.</Empty>
 					{/if}
 				{/if}
 			</Scroller>

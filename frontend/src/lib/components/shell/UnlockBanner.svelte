@@ -16,7 +16,7 @@
 <!-- Wraps: the field takes its own line under the sentence on a phone. -->
 {#if unlock.shown(imports.passwordWanted)}
 	<ShellBanner testId="unlock-banner" wraps>
-		Sift restarted, so your saved keys, cookies and tunnels are locked. Enter your password to
+		Your saved keys, cookies and tunnels are locked because Sift restarted. Enter your password to
 		unlock them.
 		{#snippet action()}
 			<span class="act">

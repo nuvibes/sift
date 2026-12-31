@@ -306,7 +306,7 @@
 	}
 
 	const cancelConsequence = $derived(
-		`${size(item.progress?.done_bytes ?? 0)} of ${named} is downloaded. Canceling deletes what has downloaded, and Try again starts from the beginning.`
+		`${size(item.progress?.done_bytes ?? 0)} of ${named} downloaded. Canceling deletes this, and Try again starts from the beginning.`
 	);
 
 	/* EVERY act this row offers, declared once. The glyph buttons, the right-click menu and the

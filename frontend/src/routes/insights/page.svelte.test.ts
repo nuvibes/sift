@@ -141,9 +141,7 @@ describe('the Insights screen', () => {
 	it('draws the head line and the first screen, then the families, with no section headings', async () => {
 		mocks.insights.mockResolvedValue(page());
 		const screen = await open({ period: 'month', at: null });
-		expect(words(screen.querySelector('.lede'))).toBe(
-			'Your library, your viewing and your organizing, in numbers. Nothing here leaves the computer running Sift.'
-		);
+		expect(words(screen.querySelector('.lede'))).toBe('Insights into how you use Sift.');
 		expect(slots(screen)).toEqual([
 			'headline',
 			'viewed',

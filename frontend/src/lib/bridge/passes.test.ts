@@ -125,7 +125,7 @@ describe('moving where Sift keeps its files', () => {
 	it('says a copy that cannot, cannot', async () => {
 		await expect(bridge.moveStorage()).resolves.toEqual({
 			ok: false,
-			reason: "This copy of Sift can't move its folders."
+			reason: "You can't move Sift's data from this copy of Sift."
 		});
 	});
 

@@ -192,7 +192,7 @@ describe('a cross that asks first', () => {
 		press(cross(chip));
 
 		const said = document.querySelector('[role="alertdialog"]')?.textContent;
-		expect(said).toContain('Nothing is deleted and the file stays where it is.');
+		expect(said).toContain("This doesn't delete or move the file.");
 		expect(said).toContain('This also clears something.');
 	});
 

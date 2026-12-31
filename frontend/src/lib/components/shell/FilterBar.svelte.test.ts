@@ -527,7 +527,7 @@ describe('one chip per value', () => {
 
 	it('says a presence filter whole, and a press swaps Has for No', () => {
 		draw('?tags=any');
-		expect(barChips()).toEqual(['tags: Has tags']);
+		expect(barChips()).toEqual(['tags: Has Tags']);
 		host?.querySelector<HTMLElement>('.filters .chip .body')?.click();
 		flushSync();
 		expect(tagsIn(held.gone[0])).toEqual(['none']);
@@ -594,7 +594,7 @@ describe('the panel the row drops open', () => {
 		draw();
 		expect(said(), 'the folded row says something').toBeUndefined();
 		await openPanel();
-		expect(said()).toBe('No filters yet. The filters you choose show here.');
+		expect(said()).toBe('No filters selected yet.');
 		unmount(drawn!);
 		host?.remove();
 
@@ -1229,8 +1229,8 @@ describe('a kept filter saved on a username wall', () => {
 	});
 
 	it.each([
-		['a tag', 'tags=beach', 'people=ada&tags=beach&own=people'],
-		['another person', 'people=wren', 'people=ada&people=wren&own=people']
+		['a Tag', 'tags=beach', 'people=ada&tags=beach&own=people'],
+		['another Person', 'people=wren', 'people=ada&people=wren&own=people']
 	])("keeps a person's page with %s chosen as both", async (_what, chosen, both) => {
 		vi.mocked(api.post).mockClear();
 		held.url = new URL(`http://x/people/ada?${chosen}`);
@@ -1676,7 +1676,7 @@ describe('a chip on a wall of files naming a thing by its id', () => {
 			if (path === `/people/${GONE}`) throw Object.assign(new Error('gone'), { status: 404 });
 			return undefined;
 		});
-		expect(chips).toContain('a person who no longer exists');
+		expect(chips).toContain('people: a Person who no longer exists');
 		expect(chips).not.toContain(GONE);
 	});
 });

@@ -185,7 +185,7 @@ it('says what to do about something that is not a colour, and reports nothing', 
 	type('burnt umber');
 
 	expect(onchange).not.toHaveBeenCalled();
-	expect(error()).toContain('# and six digits');
+	expect(error()).toContain('Enter a color as # and six characters, using 0 to 9 and A to F');
 });
 
 it('says nothing while a colour is still being typed', () => {

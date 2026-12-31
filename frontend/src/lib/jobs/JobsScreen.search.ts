@@ -46,14 +46,14 @@ export const COPY = {
 		resume: 'Resume all',
 		cancel: 'Cancel all',
 		runs: (n: number) =>
-			`Starts ${n === 1 ? 'the 1 task that has' : `the ${counted(n)} tasks that have`} work to do.`,
+			`Start ${n === 1 ? 'the 1 task that has' : `the ${counted(n)} tasks that have`} work to do.`,
 		pauses: (n: number) =>
 			n === 0
-				? 'Keeps any task from starting until you resume.'
-				: `Holds ${someRuns(n)}, and any task that would start, until you resume.`,
+				? 'Stop tasks from starting until you resume them.'
+				: `Pause ${someRuns(n)}, and stop other tasks from starting until you resume.`,
 		resumes: (n: number) =>
-			n === 0 ? 'Lets paused tasks start again.' : `Lets ${someRuns(n)} you paused go on.`,
-		cancels: (n: number) => `Cancels ${someRuns(n)}, after asking you.`,
+			n === 0 ? 'Allow paused tasks to start again.' : `Resume ${someRuns(n)} you paused.`,
+		cancels: (n: number) => `Cancel ${someRuns(n)}, after you confirm.`,
 		/* After Run all: what started, and what could not with why, each a line under it. */
 		ran: (started: number, refused: number, idle: number) =>
 			[
@@ -63,18 +63,18 @@ export const COPY = {
 			]
 				.filter(Boolean)
 				.join(' ') || 'All tasks are up to date.',
-		benchmark: 'The benchmark runs first, once, and takes up to 10 minutes.',
+		benchmark: 'The benchmark runs first. It only runs once and takes up to 10 minutes.',
 		turnedOff: 'Turned off. Turn the feature on under',
 		close: 'Close',
-		cannotRun: "Couldn't start the tasks",
-		cannotPause: "Couldn't pause the tasks",
-		cannotResume: "Couldn't resume the tasks",
-		cannotCancel: "Couldn't cancel the tasks",
+		cannotRun: "Sift couldn't start the tasks",
+		cannotPause: "Sift couldn't pause the tasks",
+		cannotResume: "Sift couldn't resume the tasks",
+		cannotCancel: "Sift couldn't cancel the tasks",
 		group: 'All tasks',
 		/* The question Cancel all asks, over the runs it ends. */
 		title: (n: number) => (n === 1 ? 'Cancel the run?' : `Cancel all ${counted(n)} runs?`),
 		consequence:
-			"Running tasks are canceled too, so a running scan can't add the tasks back. Nothing is deleted, and a later scan picks up any file that was imported but not yet processed.",
+			"This also cancels running tasks. It doesn't delete anything, and the next scan processes any files that aren't done yet.",
 		confirm: 'Cancel all runs',
 		sum: (n: number) => `${counted(n)} ${n === 1 ? 'run' : 'runs'}`,
 		steps: (n: number, atLeast = false) =>
@@ -82,10 +82,10 @@ export const COPY = {
 		list: 'The runs this cancels'
 	},
 	nothingRuns: 'No tasks are running or waiting.',
-	pausedAll: 'All tasks are paused: none starts until you resume them.',
+	pausedAll: 'All tasks are paused until you resume them.',
 	cancelPass: (title: string) => `Cancel ${title}?`,
 	cancelPassSays:
-		"Every run that hasn't finished is canceled. Work already done is kept, and you can run the task again afterwards.",
+		"This cancels every run that hasn't finished. Work that's already done stays, and you can run the task again.",
 	/* The heads of the table's columns, over every group of it. */
 	columns: {
 		task: 'Task',
@@ -109,10 +109,10 @@ export const COPY = {
 	mixed: 'Mixed',
 	/* What a row does, where no task of the server's says it. */
 	does: {
-		fingerprint: 'Reads a fingerprint of each new file, so Sift can find copies of it.',
-		download: 'Downloads the files you ask for from Sites.',
-		transcode: "Converts videos your browser can't play into copies it can.",
-		swap_session: 'Sends files to other people who use Sift, and receives theirs.',
+		fingerprint: 'Creates a fingerprint of each new file so Sift can detect duplicates.',
+		download: 'Downloads files from Sites.',
+		transcode: "Transcodes videos your browser can't play.",
+		swap_session: "Sends files to and receives files from another person's Sift.",
 		update_users: 'Updates the files and totals each User sees after a large change.'
 	},
 	/* The opened row. */
@@ -123,8 +123,8 @@ export const COPY = {
 	never: 'Never',
 	runsQueued: (n: number) => `${counted(n)} runs queued`,
 	/* While a pause waits for what is in hand; a scan says what it finishes. */
-	scanStops: 'Scan stops after the file it is on.',
-	finishing: 'Finishing what it has in hand before the pause.',
+	scanStops: 'The scan pauses after the current file.',
+	finishing: 'Finishing the current file before pausing.',
 	filesFailed: (n: number) => `${filesSaid(n)} failed`,
 	someFailed: (n: number) => `${counted(n)} failed`,
 	stepsFailed: (n: number) => `${counted(n)} ${n === 1 ? 'step' : 'steps'} failed`,
@@ -136,15 +136,14 @@ export const COPY = {
 	unlock: 'Unlock',
 	showSteps: 'Show its steps',
 	presses: 'Actions',
-	cannotPause: (title: string) => `Couldn't pause ${title}`,
-	cannotResume: (title: string) => `Couldn't resume ${title}`,
-	cannotCancel: (title: string) => `Couldn't cancel ${title}`,
+	cannotPause: (title: string) => `Sift couldn't pause ${title}`,
+	cannotResume: (title: string) => `Sift couldn't resume ${title}`,
+	cannotCancel: (title: string) => `Sift couldn't cancel ${title}`,
 	/* The list under the two groups: its heading, and its narrowing by kind (History's Type). */
 	list: {
 		heading: 'Task Queue',
 		all: 'All',
-		blockedWaits:
-			"Blocked: these tasks can't run until something they need is ready, such as your password",
+		blockedWaits: 'Blocked. These tasks need something first, such as your password',
 		/* Said over the page: a failure is never left to be scrolled to. */
 		failed: (n: number) => (n === 1 ? 'One run failed.' : `${counted(n)} runs failed.`),
 		/* The one failed run by its task, with the file or folder it was on between the two. */
@@ -156,13 +155,13 @@ export const COPY = {
 		showMore: 'Show more',
 		showLess: 'Show less',
 		whyFailed: (press: string, subject: string) => `${press}: why ${subject} failed`,
-		type: { label: 'Type', help: 'Show only one type of run.' },
+		type: { label: 'Type', help: 'Filter by task.' },
 		everything: 'Everything',
 		/* Every kind this version no longer runs, as one choice. */
 		older: 'Runs from older versions',
 		noneOfType: 'No runs of this type.',
 		noneOfTypeInState: 'No runs of this type in this state.',
-		noneInState: 'No tasks in this state.'
+		noneInState: 'No tasks with this status.'
 	},
 	/* Beside the running count in eco mode or turbo mode: the sidebar leaf's words. */
 	steppingBack: (state: 'less' | 'full') => `${turboModeSays(state, currentShare())}.`,
@@ -181,7 +180,7 @@ export const COPY = {
 	/* A scan while a folder is still being counted. */
 	reading: (read: number, left: number) =>
 		left > 0
-			? `${filesSaid(read)} read, ${counted(left)} still to read`
+			? `${filesSaid(read)} processed, ${counted(left)} remaining`
 			: `${filesSaid(read)} read`,
 	/* The folders a task waits for, each the way to it. */
 	waitsFor: (folders: readonly ToastPiece[]): ToastPiece[] => [
@@ -194,15 +193,15 @@ export const COPY = {
 	failed: 'Failed',
 	/* The Hint on a task's state chip: what the state means. */
 	stateHint: {
-		working: 'This task is working through your files now.',
-		due: 'This task is queued and starts when the tasks ahead of it leave room.',
-		later: 'This task starts by itself when this status says.',
-		held: 'This task is held up for the reason this status gives.',
-		cannotRun: 'This task is held up. The reason is shown next to this status.',
+		working: 'Sift is working on this task now.',
+		due: 'This task starts after the tasks before it finish.',
+		later: 'This task starts automatically at the time shown.',
+		held: "This task can't run for the reason shown.",
+		cannotRun: "This task can't run. The reason is beside this status.",
 		done: 'This task is up to date.',
 		notRunYet: "This task hasn't run yet.",
-		idle: 'This task has files left and nothing is running. What starts them is shown next to the count.',
-		counting: 'Sift is still counting what this task has left.',
-		off: 'This task is turned off and does nothing until you turn it on.'
+		idle: "This task has files left but isn't running. To see what starts it, look beside the count.",
+		counting: 'Sift is still counting the files for this task.',
+		off: 'This task is off.'
 	}
 } as const;

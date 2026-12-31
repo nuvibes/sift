@@ -83,10 +83,10 @@ export function readIsGood(read: CookiesRead): boolean {
 export function readBack(read: CookiesRead, site: string): string {
 	if (read.cookies === 0) {
 		if (read.refused) return read.refused;
-		return `That isn't a cookies file. Export a cookies file with a browser extension while you're signed in to ${site}.`;
+		return `This isn't a cookies file. Export one using a browser extension while you're signed in to ${site}.`;
 	}
 	if (read.expired) {
-		return 'These cookies have already expired. Open the Site in your browser to get new cookies, then export a new cookies file.';
+		return 'These cookies already expired. Open the Site in your browser, then export its cookies again.';
 	}
 	const count = `${counted(read.cookies)} ${read.cookies === 1 ? 'cookie' : 'cookies'}`;
 	const where = read.domains.length > 0 ? ` for ${read.domains.join(', ')}` : '';

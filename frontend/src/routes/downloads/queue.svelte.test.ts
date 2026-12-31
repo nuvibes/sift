@@ -311,9 +311,7 @@ describe('a paste of several links', () => {
 		const queue = new DownloadQueue();
 		await queue.submitMany(['https://a/1', 'https://a/1', 'https://a/2', 'https://a/9']);
 		expect(queue.submitError).toContain('2 queued');
-		expect(queue.submitError).toContain(
-			"https://a/9 didn't fit in one paste and is still in the box"
-		);
+		expect(queue.submitError).toContain("https://a/9 didn't fit and is still in the box");
 		expect(queue.repeated).toEqual(again);
 		await queue.submit('https://a/3');
 		expect(queue.repeated, 'the next press is its own').toEqual([]);

@@ -46,7 +46,7 @@ function site(key: string, name: string, hosts: string[]): SupportedSite {
 		name_words: [],
 		walls: [],
 		cookies: 'not_needed',
-		cookies_why: 'Everything downloads without cookies.',
+		cookies_why: 'You can download everything without cookies.',
 		cookies_with_a_tool: null
 	};
 }
@@ -257,7 +257,7 @@ async function press(props: Record<string, unknown>) {
 	return onsubmit;
 }
 
-const ASKS = 'No download folder is set. Choose a folder in Options > Download folder.';
+const ASKS = "You haven't chosen a download folder. Choose one in Options > Download folder.";
 
 it('asks where a paste goes instead of sending it when no folder is set', async () => {
 	holds(null);
@@ -304,7 +304,7 @@ it('says the folders could not be read, not that there are none, and reads them 
 	holds(null, [], true);
 	const onsubmit = await press({ value: 'https://www.tiktok.com/@someone/video/1' });
 	expect(onsubmit).not.toHaveBeenCalled();
-	expect(words(host)).toContain("Sift couldn't read your folders. Try again in a moment.");
+	expect(words(host)).toContain("Sift couldn't load your folders. Try again in a moment.");
 	expect(words(host)).not.toContain('Sift has no folder');
 	await vi.waitFor(() =>
 		expect(

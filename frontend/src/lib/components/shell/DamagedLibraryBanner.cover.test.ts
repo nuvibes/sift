@@ -52,7 +52,9 @@ const repair = () =>
 describe('an admin with a damaged library', () => {
 	it('is offered the repair rather than sent to somebody else', async () => {
 		await draw();
-		expect(said()).toContain('has stopped saving anything to it');
+		expect(said()).toContain(
+			"This library's database is damaged, so Sift stopped saving changes to prevent more damage"
+		);
 		expect(said()).not.toContain('An admin can repair');
 		expect(words(repair())).toBe('Repair');
 	});
@@ -70,7 +72,7 @@ describe('an admin with a damaged library', () => {
 		taken(at({ state: 'running', step: 'proving', seconds_left: 1500 }));
 		await pass(0);
 		expect(said()).toBe(
-			'Repairing the library: checking the rebuilt copy, about 25 minutes left. Sift saves nothing until the repair is done.'
+			"Repairing the library: checking the rebuilt copy, about 25 minutes left. Sift can't save anything until it's done."
 		);
 		expect(repair()).toBeNull();
 	});
@@ -104,7 +106,7 @@ describe('following a repair', () => {
 		server.state.mockResolvedValue(at({ state: 'done' }));
 		await pass(1000);
 		expect(said()).toBe(
-			'The library is repaired. Sift is starting again, and this page comes back by itself. If you signed in after the damage was found, sign in again.'
+			'Sift repaired the library and is restarting. This page reloads automatically. Sign in again if Sift asks you to.'
 		);
 		server.state.mockClear();
 		await pass(59_000);

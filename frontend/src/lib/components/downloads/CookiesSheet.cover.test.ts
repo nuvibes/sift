@@ -83,7 +83,7 @@ it('says there is no Site to add cookies for where Sift knows none', async () =>
 	await draw();
 
 	expect(text()).toContain('No Sites to show');
-	expect(text()).toContain("so there's nothing to add cookies for");
+	expect(text()).toContain('Add cookies');
 	expect(document.querySelector('input')).toBeNull();
 	expect(document.querySelector('.sites')).toBeNull();
 });
@@ -143,5 +143,5 @@ it('shows how to get a cookies file from the Site the form is for', async () => 
 	const steps = [...document.querySelectorAll('.steps > li')].map(words);
 	expect(steps[0]).toContain("Tidewater in your browser and check that you're signed in.");
 	expect(steps[1]).toContain('export the cookies for Tidewater.');
-	expect(steps[2]).toContain('Drop the file the extension saves here');
+	expect(steps[2]).toContain('Drop the exported file here, or paste its contents');
 });

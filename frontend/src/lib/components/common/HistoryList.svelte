@@ -40,7 +40,7 @@
 		onundo,
 		undoing = null,
 		own,
-		emptyText = 'Nothing has been recorded yet.',
+		emptyText = 'No history yet.',
 		pressFiles
 	}: Props = $props();
 </script>

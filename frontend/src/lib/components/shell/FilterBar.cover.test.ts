@@ -199,7 +199,7 @@ describe('a typed filter on the bar', () => {
 		]);
 		await draw('?q=tags:any -people');
 		const said = chips().map(words);
-		expect(said[0]).toBe('tags: Has tags');
+		expect(said[0]).toBe('tags: Has Tags');
 		expect(said[1]).toBe('people: No people');
 		expect(chips()[1].className).toContain('refused');
 		expect(chips()[1].querySelector('.struck')).toBeNull();
@@ -538,7 +538,7 @@ describe('a search that holds all the filters it can', () => {
 		await settle();
 		await settle();
 		expect(greyed()).toBeGreaterThan(0);
-		expect(host.querySelector('.limit')?.textContent).toContain('the 3 filters a search can hold');
+		expect(host.querySelector('.limit')?.textContent).toContain('You can use up to 3 filters.');
 	});
 
 	it('leaves every row pressable one filter below', async () => {

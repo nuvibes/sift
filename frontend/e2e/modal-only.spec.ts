@@ -104,6 +104,6 @@ test('a section that does not exist still says so', async ({ page }) => {
 
 	// No panel onto nothing. The address is wrong and saying so is more use than opening the first
 	// section as though it had been asked for.
-	await expect(page.getByText("That address isn't a settings page.")).toBeVisible();
+	await expect(page.getByText("Sift couldn't find that settings page.")).toBeVisible();
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 });

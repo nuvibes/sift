@@ -157,7 +157,7 @@ describe('a row of the table', () => {
 		const titles = [...table().querySelectorAll('.task-row:not(.part) .words')].map(words);
 		expect(titles).toEqual([
 			...['Scan', 'Generate', 'Fingerprint', 'Identify', 'Find duplicate files'],
-			...['Automatic backup', 'Generate music fingerprints', 'Name songs with AcoustID'],
+			...['Automatic backup', 'Generate music fingerprints', 'Name Songs with AcoustID'],
 			'Downloads'
 		]);
 		expect([...table().querySelectorAll('[role="columnheader"]')].map(words)).toEqual([
@@ -191,12 +191,12 @@ describe('a row of the table', () => {
 
 	it("says where a feature that is off is turned on, and where another pane holds a task's When", async () => {
 		await open();
-		press('Show more: the details of Name songs with AcoustID').click();
+		press('Show more: the details of Name Songs with AcoustID').click();
 		press('Show more: the details of Automatic backup').click();
 		flushSync();
-		expect(opened('Name songs with AcoustID')).toContain('Turn the feature on under Music');
+		expect(opened('Name Songs with AcoustID')).toContain('Turn the feature on under Music');
 		expect(opened('Automatic backup')).toContain(
-			'You set when this task runs on Backup and restore'
+			'Choose when this task runs in Backup and restore'
 		);
 	});
 
@@ -223,7 +223,7 @@ describe('a row of the table', () => {
 		await open();
 		refuse = true;
 		press('Resume: Scan').click();
-		await vi.waitFor(() => expect(said()).toContain("Couldn't resume Scan"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't resume Scan"));
 		expect(posted).toEqual([{ path: '/jobs/resume', body: { family: 'scan' } }]);
 	});
 
@@ -330,7 +330,7 @@ describe('a row of the table', () => {
 			expect(said()).toEqual(['You started Find duplicate files. Its row shows the progress.'])
 		);
 		expect(posted).toEqual([{ path: '/tasks/duplicates/run', body: { at: 'now' } }]);
-		expect(line('Name songs with AcoustID')!.querySelector('.presses button')).toBeNull();
+		expect(line('Name Songs with AcoustID')!.querySelector('.presses button')).toBeNull();
 	});
 
 	it('opens the row that lacks the recognition models on why, with the way to their download', async () => {
@@ -496,12 +496,12 @@ describe("the lists behind a row's menu", () => {
 	it('run the ticked parts and folders alone, or work out what they would do', async () => {
 		answers = { '/tasks/generate/run': { job_ids: ['j'], starts_at: null, named: 'Thumbnails' } };
 		await open();
-		await into('Generate', 'Parts to run', "Run what's ticked now");
-		expect(item("Run what's ticked now")?.getAttribute('aria-disabled')).toBe('true');
+		await into('Generate', 'Parts to run', 'Run selected now');
+		expect(item('Run selected now')?.getAttribute('aria-disabled')).toBe('true');
 		item('Thumbnails')!.click();
 		item('Holidays')!.click();
 		await settle();
-		item("Run what's ticked now")!.click();
+		item('Run selected now')!.click();
 		await vi.waitFor(() => expect(posted).toHaveLength(1));
 		expect(posted[0].body).toEqual({ at: 'now', parts: ['thumbnails'], locations: ['root-a'] });
 	});
@@ -606,7 +606,7 @@ describe('the four presses over the page', () => {
 			flushSync();
 			expect(many().slice(1, 3)).toEqual(['Pause all 0', 'Resume all 5']);
 		});
-		expect(words(host)).toContain('All tasks are paused: none starts until you resume them.');
+		expect(words(host)).toContain('All tasks are paused until you resume them.');
 		await tasksRead(2);
 		press(/^Resume all/).click();
 		await vi.waitFor(() => expect(posted).toHaveLength(2));
@@ -641,10 +641,12 @@ describe('the four presses over the page', () => {
 		expect(posted[0].body).toEqual({ tasks: ['duplicates', 'backup', 'music', 'identify'] });
 		const box = words(host.querySelector('.ran'));
 		expect(box).toContain("Started 2 tasks. 1 had nothing to do. 2 couldn't start.");
-		expect(box).toContain('The benchmark runs first, once, and takes up to 10 minutes.');
+		expect(box).toContain(
+			'The benchmark runs first. It only runs once and takes up to 10 minutes.'
+		);
 		expect(box).toMatch(/Identify\s+Download the models first\./);
 		expect(box).toMatch(
-			/Name songs with AcoustID\s+Turned off\. Turn the feature on under\s+Music/
+			/Name Songs with AcoustID\s+Turned off\. Turn the feature on under\s+Music/
 		);
 		press('Close').click();
 		flushSync();
@@ -689,13 +691,13 @@ describe('the four presses over the page', () => {
 		await open();
 		refuse = true;
 		press(/^Run all/).click();
-		await vi.waitFor(() => expect(said()).toContain("Couldn't start the tasks"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't start the tasks"));
 		await settle();
 		press(/^Resume all/).click();
-		await vi.waitFor(() => expect(said()).toContain("Couldn't resume the tasks"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't resume the tasks"));
 		await settle();
 		press(/^Pause all/).click();
-		await vi.waitFor(() => expect(said()).toContain("Couldn't pause the tasks"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't pause the tasks"));
 	});
 });
 

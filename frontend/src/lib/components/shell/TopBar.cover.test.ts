@@ -161,7 +161,7 @@ describe('the preview control, pointed at', () => {
 		gridAutoplay.mode = 'visible';
 		draw({ playable: true });
 		expect(await hint(named('Preview on hover')!)).toContain(
-			'Preview on hover. No previews are playing now.'
+			'Preview on hover. No previews are playing.'
 		);
 	});
 

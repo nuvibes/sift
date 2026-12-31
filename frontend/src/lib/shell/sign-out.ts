@@ -36,7 +36,7 @@ export async function signOut(): Promise<void> {
 		// that says they are signed in, right after they pressed sign out, is the worse outcome.
 		// A refusal is the session already over; a fault may have left it open, so it is said.
 		if (!(error instanceof ApiError) || faultIn(error)) {
-			toasts.show("You're signed out on this device, but Sift couldn't confirm the sign-out", {
+			toasts.show("You're signed out on this device, but Sift couldn't confirm it", {
 				tone: 'error',
 				partFailure: error
 			});

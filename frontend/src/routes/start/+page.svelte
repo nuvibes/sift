@@ -36,16 +36,16 @@
 				role="button"
 				name="This device"
 				aside="(most common)"
-				note="Choose this if your photos and videos are on this device. To open your library from your other devices too, turn on Network sharing in Settings later."
-				footnote="(Choose this if you're setting up Sift for the first time.)"
+				note="Choose this if your photos and videos are on this device. You can turn on Network sharing in Settings later to use your library from other devices."
+				footnote="(Choose this if it's your first time using Sift.)"
 				chosen={busy === 'standalone'}
 				onchoose={() => void choose('standalone')}
 			/>
 			<ChoiceCard
 				role="button"
 				name="Another device"
-				note="Open the library on another device that's already running Sift."
-				footnote="(Only if Sift is already running on another device.)"
+				note="Open a library on another device that's already running Sift."
+				footnote="(Only choose this if you've already set up Sift on another device.)"
 				chosen={busy === 'client'}
 				onchoose={() => void choose('client')}
 			/>
@@ -53,16 +53,15 @@
 
 		<!-- `inline` because it is one short line under the choice it belongs to: the mark stacked
 		     above it would spend a whole row of the screen on a 16-pixel glyph. -->
-		<Note>You can change your choice later with Run setup again, in Settings &gt; General.</Note>
+		<Note>You can change this later with Run setup again in Settings &gt; General.</Note>
 	</DoorCard>
 {:else}
 	<DoorCard
-		heading="This screen belongs to the Sift app"
-		explain="The Sift app uses this screen to ask whether your library is on this device or another one."
+		heading="This page is for the Sift app"
+		explain="The Sift app uses this page to ask where your library is."
 	>
 		<Note>
-			You're looking at a Sift that's already set up, so there's nothing to choose here. To set up
-			another copy, open the Sift app on the device you want it on.
+			You already set up this Sift. To set up another one, open the Sift app on that device.
 		</Note>
 	</DoorCard>
 {/if}

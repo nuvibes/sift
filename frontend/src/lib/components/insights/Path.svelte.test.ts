@@ -125,7 +125,7 @@ describe('Get to know Sift', () => {
 	it('says one quiet line when the paths cannot be read', async () => {
 		mocks.get.mockRejectedValue(new Error('down'));
 		const page = await render();
-		expect(page.textContent).toContain("Get to know Sift couldn't be loaded.");
+		expect(page.textContent).toContain("Sift couldn't load Get to know Sift.");
 		expect(page.querySelector('section.path')).toBeNull();
 	});
 });

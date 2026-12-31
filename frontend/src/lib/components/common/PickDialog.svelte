@@ -342,7 +342,7 @@
 	/>
 
 	{#if matching.length === 0 && !isNew}
-		<p class="none">{none ?? 'Nothing matches what you typed.'}</p>
+		<p class="none">{none ?? 'No matches.'}</p>
 	{:else}
 		<!-- The box carries the ceiling the scroller cannot be styled with. -->
 		<div class="rows-box">
@@ -438,7 +438,7 @@
 				<!-- What did not fit, said as a line of text, as PickMenu does. -->
 				{#if matching.length > PICK_PAGE}
 					<p class="rest">
-						{counted(matching.length - PICK_PAGE)} more &#8212; keep typing to filter
+						{counted(matching.length - PICK_PAGE)} more. Type to filter
 					</p>
 				{/if}
 			</Scroller>

@@ -310,10 +310,10 @@ describe('the piles behind Options', () => {
 
 		await fromOptions('Resume the');
 		await confirm('Resume tasks');
-		await vi.waitFor(() => expect(said()).toContain("Couldn't resume the canceled tasks"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't resume the canceled tasks"));
 
 		await fromOptions('Clear the');
 		await confirm('Clear tasks');
-		await vi.waitFor(() => expect(said()).toContain("Couldn't clear the tasks"));
+		await vi.waitFor(() => expect(said()).toContain("Sift couldn't clear the tasks"));
 	});
 });

@@ -252,6 +252,6 @@ it("reads a kept filter's own words for a value the address cannot name", async 
 	await savedSearches.reload();
 	draw({ values: [gone] });
 
-	expect(words()).toBe('a tag that no longer exists');
+	expect(words()).toBe('a Tag that no longer exists');
 	get.mockRestore();
 });

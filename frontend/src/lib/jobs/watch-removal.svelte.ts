@@ -21,7 +21,7 @@ export class RemovalWatch extends DownloadWatch {
 				toasts.show(said, { tone: this.succeeded ? 'success' : 'error' });
 				return said;
 			},
-			"Couldn't show the deletion's progress here. Open Activity to follow the deletion."
+			"Sift couldn't show the deletion's progress here. Open Activity to follow the deletion."
 		);
 		this.#failed = failed;
 	}
@@ -44,12 +44,12 @@ export class RemovalWatch extends DownloadWatch {
 export const faceRemoval = new RemovalWatch(
 	'face_forget',
 	'Face data deleted',
-	"Couldn't delete face data"
+	"Sift couldn't delete face data"
 );
 
 /** Delete index, followed from Settings > Smart Search. */
 export const indexRemoval = new RemovalWatch(
 	'semantic_forget',
 	'Smart Search index deleted',
-	"Couldn't delete the Smart Search index"
+	"Sift couldn't delete the Smart Search index"
 );

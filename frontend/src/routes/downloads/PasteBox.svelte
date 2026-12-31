@@ -128,10 +128,10 @@
 		}
 		if (where.foldersRead === 'read' && where.folders.length === 0) {
 			// No folder to offer at all, so there is no chooser to send somebody to.
-			asking = 'Sift has no folder to save a download in yet. Add a folder to your library first.';
+			asking = 'You need a library folder before you can download. Add one first.';
 			return;
 		}
-		asking = 'No download folder is set. Choose a folder in Options > Download folder.';
+		asking = "You haven't chosen a download folder. Choose one in Options > Download folder.";
 		await tick();
 		onask?.();
 	}

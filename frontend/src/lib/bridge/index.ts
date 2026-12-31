@@ -498,7 +498,7 @@ export const bridge: NativeBridge = {
 		return (
 			(await injected()?.moveStorage?.()) ?? {
 				ok: false as const,
-				reason: "This copy of Sift can't move its folders."
+				reason: "You can't move Sift's data from this copy of Sift."
 			}
 		);
 	},

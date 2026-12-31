@@ -119,15 +119,15 @@ describe('the mark', () => {
 		expect(markOf('added', 'produced', 'compress')).toBe('compress');
 		expect(markOf('added', 'produced', 'edit')).toBe('design_services');
 		expect(markWords({ via: 'produced', how: 'compress', means: 'x', actor: 'sift' })).toBe(
-			'Sift: while compressing files'
+			'Sift, while compressing files'
 		);
 		expect(markWords({ via: 'produced', how: 'edit', means: 'x', actor: 'sift' })).toBe(
-			'Sift: while editing files'
+			'Sift, while editing files'
 		);
 		// No act kept: the pass's general mark and words.
 		expect(markOf('added', 'produced', null)).toBe('auto_fix_high');
 		expect(markWords({ via: 'produced', means: 'x', actor: 'sift' })).toBe(
-			'Sift: while creating a copy'
+			'Sift, while creating a copy'
 		);
 	});
 
@@ -176,7 +176,7 @@ describe('what a mark means, in words', () => {
 	   answers is a task's mark, whose words come from the same facet table as its glyph. */
 	it("reads a task's words out of the same table its glyph came from", () => {
 		expect(markWords({ via: 'folder', means: 'A person named in a file', actor: 'sift' })).toBe(
-			'Sift: from a folder name'
+			'Sift, from a folder name'
 		);
 		expect(markWords({ via: 'stash', means: 'x', actor: 'stash_box' })).toBe('A stash-box');
 	});
@@ -188,7 +188,7 @@ describe('what a mark means, in words', () => {
 
 	it('says something rather than nothing for a reply that sent no words', () => {
 		expect(markWords({ via: null, means: '', actor: 'sift' })).toBe(
-			"This version of Sift can't show what happened here"
+			"This version of Sift can't show this entry"
 		);
 		expect(markWords({ via: null, means: '', actor: 'you' })).toBe('You did this');
 	});

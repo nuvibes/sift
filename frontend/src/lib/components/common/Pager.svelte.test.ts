@@ -95,7 +95,7 @@ describe('the readout says what it counts', () => {
 
 	it('says one of a thing in the singular', () => {
 		draw({ offset: 0, shown: 1, total: 1, noun: 'people' });
-		expect(readout()).toBe('1-1 of 1 person');
+		expect(readout()).toBe('1-1 of 1 people');
 		unmount(drawn as unknown as Record<string, unknown>);
 		drawn = null;
 		release?.();

@@ -122,7 +122,7 @@
 			<!-- The way in to a swap with another Sift. Here because a swap is the other way files
 			     arrive from outside, and a swap has no rail item of its own. -->
 			<ContextMenuItem
-				label="Start or join a swap"
+				label="Start or join a Swap"
 				icon="swap_horiz"
 				onselect={() => void goto('/swap')}
 			/>

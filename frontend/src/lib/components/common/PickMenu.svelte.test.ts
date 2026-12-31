@@ -562,7 +562,7 @@ describe('the last row, which says what is not on the list', () => {
 	it('says how many more there are and what to do about it', async () => {
 		await openTheList(verbs({ ask: async (typed) => pageFor(typed, CHOICES, 4) }));
 
-		expect(restLine()).toBe('4 more \u2014 keep typing to filter');
+		expect(restLine()).toBe('4 more. Type to filter');
 	});
 
 	it('is not a row: there is nothing to press and nothing to arrow onto', async () => {
@@ -825,7 +825,7 @@ describe('the box at the top', () => {
 		// has to be there on both surfaces, or one of them is a silent cap.
 		await openTheBox({ ask: async (typed) => pageFor(typed, TAGS, 7) });
 
-		expect(restLine()).toBe('7 more \u2014 keep typing to filter');
+		expect(restLine()).toBe('7 more. Type to filter');
 	});
 
 	/*
@@ -1306,7 +1306,7 @@ describe('the box at the bottom', () => {
 		const tail = [...document.querySelectorAll(`${ANY_ROW}, .pick .rest`)]
 			.slice(-2)
 			.map((one) => (one.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim());
-		expect(tail[0]).toBe('51 more \u2014 keep typing to filter');
+		expect(tail[0]).toBe('51 more. Type to filter');
 		expect(tail[1]).toBe('Create person');
 	});
 

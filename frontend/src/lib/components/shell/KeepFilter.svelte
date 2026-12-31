@@ -42,7 +42,7 @@
 			open = false;
 			name = '';
 		} catch (error) {
-			toasts.show(saveProblem(error, "That filter couldn't be saved. Try again."), {
+			toasts.show(saveProblem(error, "Sift couldn't save that filter. Try again."), {
 				tone: 'error',
 				failure: error
 			});
@@ -56,7 +56,7 @@
 	bind:open
 	portalTo={stage.whatFillsTheWindow}
 	title="Add to saved filters"
-	description="Save these filters under a name, so you don't have to choose them again. You'll find the name in the Filter panel."
+	description="Save these filters with a name, so you can apply them again from the Filter panel."
 >
 	<form id="keep-filter" class="keeping" onsubmit={keep}>
 		<Field label="Name">

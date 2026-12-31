@@ -52,7 +52,7 @@ export const ROW_KINDS: Readonly<Record<string, RowKind>> = {
 	acodec: { name: 'Audio codec' },
 	/* A title is a given name; a file name is what is on disk. */
 	title: { name: 'Title', icon: 'titlecase' },
-	filename: { name: 'File name', icon: 'article' },
+	filename: { name: 'Filename', icon: 'article' },
 	viewed: { name: 'View status' },
 	orientation: { name: 'Orientation' },
 	enriched: { name: 'Enriched by' },

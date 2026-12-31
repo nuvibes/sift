@@ -202,8 +202,8 @@ it('keeps the words for what the address cannot say, and forgets them on the nex
 	});
 	await savedSearches.ensure();
 
-	expect(keptValueLabel('tags', GONE_ID)).toBe('a tag that no longer exists');
-	expect(keptValueLabel('tags', 'harbour')).toBe('a tag named harbour no longer exists');
+	expect(keptValueLabel('tags', GONE_ID)).toBe('a Tag that no longer exists');
+	expect(keptValueLabel('tags', 'harbour')).toBe('a Tag named harbour no longer exists');
 	expect(keptValueLabel('people', '01M1DWM88BX1MPCXPAXEQRVCWY')).toBe('Ada Twin');
 
 	mocks.get.mockResolvedValue({ items: [BEACH] });
@@ -213,7 +213,7 @@ it('keeps the words for what the address cannot say, and forgets them on the nex
 
 it("names a gone thing by its kind, in the screen's words", () => {
 	expect(goneLabel('platforms', GONE_ID)).toBe('a Site that no longer exists');
-	expect(goneLabel('people', GONE_ID)).toBe('a person who no longer exists');
+	expect(goneLabel('people', GONE_ID)).toBe('a Person who no longer exists');
 	expect(goneLabel('photo_sets', 'Pier')).toBe('a Photo Set named Pier no longer exists');
 });
 

@@ -25,7 +25,7 @@ it('counts one History line once, and a blank one never', () => {
 });
 
 it.each([
-	['a person', { people: 'ada' }, {}, 'people'],
+	['a Person', { people: 'ada' }, {}, 'people'],
 	['Favorites', { fav: 'yes' }, { tags: 'beach' }, 'fav'],
 	['a Photo Set', { photo_sets: 'one', photo_set: 'one' }, {}, 'photo_sets'],
 	['a person, with another chosen', { people: 'ada' }, { people: 'grace' }, 'people'],
@@ -39,7 +39,5 @@ it.each([
 });
 
 it('names the number the server gave', () => {
-	expect(filtersFull(7)).toBe(
-		"You've reached the 7 filters a search can hold, so remove a filter to add another."
-	);
+	expect(filtersFull(7)).toBe('You can use up to 7 filters. Remove one to add another.');
 });

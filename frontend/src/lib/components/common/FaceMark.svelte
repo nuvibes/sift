@@ -31,7 +31,7 @@
 	const WORDS = 'Needs your input';
 </script>
 
-<Hint heading={WORDS} sentence="Sift found this face and needs you to say whose face it is.">
+<Hint heading={WORDS} sentence="Sift found this face, but needs you to confirm who it is.">
 	<span class="face-mark" aria-hidden={decorative ? 'true' : undefined}>
 		<Icon name="help" size={size === 'small' ? 14 : 16} label={decorative ? undefined : WORDS} />
 	</span>

@@ -170,7 +170,7 @@ describe('reading a run while it goes', () => {
 		await vi.advanceTimersByTimeAsync(2100);
 
 		expect(describing.running).toBe(false);
-		expect(describing.outcome).toMatch(/descriptions Sift already created are kept/);
+		expect(describing.outcome).toMatch(/Sift keeps the ones that are already done/);
 	});
 
 	it('says nothing stopped on opening a pane whose models are missing', async () => {
@@ -189,7 +189,7 @@ describe('reading a run while it goes', () => {
 		await attach();
 		await vi.advanceTimersByTimeAsync(2100);
 
-		expect(describing.outcome).toMatch(/descriptions Sift already created are kept/);
+		expect(describing.outcome).toMatch(/Sift keeps the ones that are already done/);
 	});
 
 	it('says how many were left when a run stops with work outstanding', async () => {
@@ -198,7 +198,7 @@ describe('reading a run while it goes', () => {
 		await attach();
 
 		expect(describing.outcome).toContain('17');
-		expect(describing.outcome).toMatch(/press Run now on Identify/);
+		expect(describing.outcome).toMatch(/To continue, use Run now on Identify in Import tasks/);
 	});
 
 	it('says everything is described when there is nothing left and something was done', async () => {
@@ -206,7 +206,7 @@ describe('reading a run while it goes', () => {
 
 		await attach();
 
-		expect(describing.outcome).toMatch(/every file Sift can read has been described/i);
+		expect(describing.outcome).toMatch(/Sift processed every file it can open for Smart Search/i);
 	});
 
 	it('says nothing at all on an install where nothing has ever been described', async () => {
@@ -235,7 +235,7 @@ describe('reading a run while it goes', () => {
 		await vi.advanceTimersByTimeAsync(4100);
 
 		expect(describing.running).toBe(false);
-		expect(describing.outcome).toMatch(/every file Sift can read has been described/i);
+		expect(describing.outcome).toMatch(/Sift processed every file it can open for Smart Search/i);
 	});
 
 	it('stops reading once the pane goes', async () => {
@@ -288,7 +288,7 @@ describe('how long is left', () => {
 		);
 		await attach();
 
-		expect(describing.timeLeft).toBe('Waiting for other work');
+		expect(describing.timeLeft).toBe('Waiting for other tasks');
 	});
 });
 
