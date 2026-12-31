@@ -15,6 +15,7 @@ import {
 	heldSaid,
 	laterSaid,
 	TURNED_OFF,
+	UP_TO_DATE,
 	type Chip,
 	type TaskRecord
 } from './standing';
@@ -40,7 +41,7 @@ export interface TaskRow {
 	title: string;
 	/** What the task does, in one sentence. */
 	help: string;
-	/** The state in a word or two, or null for a part with nothing to say of its own. */
+	/** The state in a word or two; null only before the queue is read. */
 	chip: Chip | null;
 	count: Count | null;
 	/** When it ends or starts, as a cell says it; empty where nothing can. */
@@ -210,7 +211,8 @@ function taskRow(
 		which: whichOf(task),
 		run: task.off ? null : { task: task.id, parts: null },
 		task,
-		parts: lines.length === 1 ? partRows(lines[0], task, page) : []
+		parts:
+			lines.length === 1 ? partRows(lines[0], task, page, task.off ? OFF.chip : facts.chip) : []
 	};
 }
 
@@ -253,7 +255,12 @@ function choreRow(chore: Schemas['Chore'], now: number): TaskRow {
 
 /* The kinds of the task's own work in a pass, where they are more than one: each its own count, and
    its own pause. What another task makes there stands on that task's row. */
-function partRows({ key, record }: RowOfTask, task: TaskView, page: JobsPage | null): TaskRow[] {
+function partRows(
+	{ key, record }: RowOfTask,
+	task: TaskView,
+	page: JobsPage | null,
+	ofTask: Chip | null | undefined
+): TaskRow[] {
 	const pass = page?.families?.[key];
 	if (!pass || record.total === 0) return [];
 	const own = task.rows.find((one) => one.key === key)?.parts ?? [];
@@ -268,7 +275,7 @@ function partRows({ key, record }: RowOfTask, task: TaskView, page: JobsPage | n
 			id: part.type,
 			title: part.caption.charAt(0).toUpperCase() + part.caption.slice(1),
 			help: '',
-			chip: paused ? { state: 'paused', word: COPY.isPaused } : null,
+			chip: partChip(left, paused, going || task.off ? ofTask : null),
 			count: { said: ofFiles(done, part.total), share: (done / part.total) * 100 },
 			left: '',
 			last: null,
@@ -291,6 +298,16 @@ function partRows({ key, record }: RowOfTask, task: TaskView, page: JobsPage | n
 			parts: []
 		};
 	});
+}
+
+/* A part says where it stands as a task does: paused, at work with its task (or off with it), done,
+   or how many files it has left. */
+function partChip(left: number, paused: boolean, withTask: Chip | null | undefined): Chip {
+	if (paused) return { state: 'paused', word: COPY.isPaused };
+	if (withTask) return withTask;
+	return left === 0
+		? { state: 'done', word: UP_TO_DATE }
+		: { state: 'queued', word: COPY.left(left) };
 }
 
 const ofFiles = (done: number, total: number) => `${counted(done)} of ${filesSaid(total)}`;

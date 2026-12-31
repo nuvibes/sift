@@ -401,8 +401,8 @@ describe('a row of the table', () => {
 		expect(new URLSearchParams(read.split('?')[1]).get('q')).toBe(
 			'left_out:thumbnails OR left_out:previews'
 		);
-		expect(opened('Generate')).toMatch(/Files with a thumbnail\s*14 files failed/);
-		expect(opened('Generate')).toMatch(/Files with a hover preview\s*7 files failed/);
+		expect(opened('Generate')).toMatch(/Files with a thumbnail\s*5 files left\s*14 failed/);
+		expect(opened('Generate')).toMatch(/Files with a hover preview\s*5 files left\s*7 failed/);
 	});
 
 	it('keeps what failed in the opened row while the task works again', async () => {

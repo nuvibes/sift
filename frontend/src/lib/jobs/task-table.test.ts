@@ -258,6 +258,42 @@ describe('a stage whose tasks wait for the recognition models', () => {
 	});
 });
 
+describe('a part counted inside its task', () => {
+	const chips = (standing: TaskRecord) =>
+		row('generate', withPass('generate', standing)).parts.map((one) => one.chip);
+
+	it('says In progress with its task while it has files left', () => {
+		expect(row('generate').parts.map((one) => one.chip?.word)).toEqual([
+			...['In progress', 'In progress']
+		]);
+	});
+
+	it('says how many files it has left while its task rests', () => {
+		const resting = record({ left: { on_request: 10 }, done: 40, total: 50 });
+		expect(chips(resting)).toEqual([
+			{ state: 'queued', word: '5 files left' },
+			{ state: 'queued', word: '5 files left' }
+		]);
+	});
+
+	it('says Up to date once every file of it is made, as its task does', () => {
+		const made = queuePage({
+			families: {
+				...FAMILIES,
+				generate: {
+					...FAMILIES.generate,
+					record: record({ refused: { thumbnails: 12 }, done: 50, total: 50 }),
+					parts: FAMILIES.generate.parts.map((one) => ({ ...one, done: one.total }))
+				}
+			}
+		});
+		expect(row('generate', made).parts.map((one) => one.chip)).toEqual([
+			{ state: 'done', word: 'Up to date' },
+			{ state: 'done', word: 'Up to date' }
+		]);
+	});
+});
+
 describe('the figures of a row', () => {
 	it('are its own record: how much is done, and the bar of it', () => {
 		expect(row('scan').count).toEqual({ said: '40 of 50 files', share: 80 });
