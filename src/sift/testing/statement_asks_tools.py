@@ -12,6 +12,7 @@ from collections.abc import Mapping
 
 from sift.kernel.access import ENTITY_SORT_KEYS
 from sift.slices.download.service_listing import DOWNLOAD_SHOWS, DOWNLOAD_SORTS
+from sift.slices.swap.requests import KEPT
 from sift.testing.fixture_library import FixtureLibrary
 
 #: Who asks, what the ask is called, and its path.
@@ -58,7 +59,7 @@ INSERT INTO swap_requests (id, user_id, asked_at, expires_at, state, session_id)
 SELECT 'Q' || substr(a.id, 2), ?, ?, ?,
        CASE WHEN a.id = ? THEN 'waiting' ELSE 'approved' END,
        CASE WHEN a.id <> ? THEN 'W' || substr(a.id, 2) END
-  FROM assets a WHERE a.rowid % ? = 0 OR a.id = ?
+  FROM assets a WHERE a.rowid % ? = 0 OR a.id = ? ORDER BY a.id <> ?, a.rowid LIMIT ?
 """
 _ASKED_FOR = """
 INSERT INTO swap_request_files (request_id, asset_id)
@@ -90,7 +91,7 @@ def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
     connection.execute(_SWAPPED, chosen)
     connection.execute(_RECEIPTS)
     connection.execute(_PARTNERS)
-    connection.execute(_ASKED, (guest, _FAR, _FAR, lib.asset, lib.asset, *chosen))
+    connection.execute(_ASKED, (guest, _FAR, _FAR, lib.asset, lib.asset, *chosen, lib.asset, KEPT))
     connection.execute(_ASKED_FOR, (guest,))
     connection.execute(_SENT, (guest, _EVERY))
 
