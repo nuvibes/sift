@@ -19,7 +19,8 @@ from sift.kernel.jobs.families import BACKGROUND
 from sift.kernel.jobs.glance import Importing, QueueGlance
 from sift.kernel.jobs.queue_reads import BY_ITSELF
 from sift.kernel.jobs.switchboard import one_reading
-from sift.slices.media_jobs.reading import BRING, SCAN, STEPS_IN, files_importing
+from sift.slices.media_jobs.job_types import STEPS_IN
+from sift.slices.media_jobs.reading import BRING, SCAN, files_importing
 from sift.slices.media_jobs.shown import Shown
 
 #: What ends in something new on a wall: a file imported, read, or given a picture.
