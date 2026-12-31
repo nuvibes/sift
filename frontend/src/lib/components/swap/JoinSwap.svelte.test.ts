@@ -146,6 +146,21 @@ describe('Join a swap', () => {
 		);
 	});
 
+	it('draws no empty list of tunnels where there is none, and still answers a press', async () => {
+		api.swapTunnels.mockResolvedValue([]);
+		const where = await filledIn(false);
+		expect(where.querySelector('#swap-tunnel-guest')?.closest('.gone')).toBeTruthy();
+		expect(where.textContent).toContain('Open Sites and Tunnels settings');
+
+		where.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+		await settled();
+		const alerts = [...where.querySelectorAll('[role="alert"]')];
+		expect(alerts.map((one) => one.textContent?.trim())).toEqual([
+			'Choose a tunnel for the swap to go through.'
+		]);
+		expect(alerts[0].closest('.gone')).toBeNull();
+	});
+
 	/* The fix for a tunnel on the host's own server is the Tunnel chooser, so that is where it is
 	 * said, and the token box it has nothing to do with stays as it was. */
 	it('says a refusal about the tunnel under the Tunnel chooser, not under the token', async () => {
@@ -191,12 +206,15 @@ describe('Join a swap', () => {
 	});
 });
 
-/** The form drawn with a token pasted, a folder and a tunnel chosen: ready to join. */
-async function filledIn(): Promise<HTMLElement> {
+/** The form drawn with a token pasted, a folder and a tunnel (where there is one) chosen: ready to
+ * join. */
+async function filledIn(tunnel = true): Promise<HTMLElement> {
 	const where = draw();
-	await vi.waitFor(() =>
-		expect(where.querySelector('[aria-label="Tunnel"]')?.textContent).toContain('Harbor exit')
-	);
+	if (tunnel) {
+		await vi.waitFor(() =>
+			expect(where.querySelector('[aria-label="Tunnel"]')?.textContent).toContain('Harbor exit')
+		);
+	} else await settled();
 	const box = where.querySelector<HTMLTextAreaElement>('textarea')!;
 	box.value = 'ABCD-EFGH';
 	box.dispatchEvent(new Event('input', { bubbles: true }));

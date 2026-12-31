@@ -101,7 +101,8 @@ describe('a join pressed too early', () => {
 		await settle();
 		await join();
 		expect(said()).toEqual([`Choose a tunnel for the ${noun} to go through.`]);
-		expect(document.querySelector('#swap-tunnel-guest-error')).not.toBeNull();
+		// This library has no tunnel, so its chooser is not drawn: said over Join instead, once.
+		expect(document.querySelector('#swap-tunnel-guest-error')).toBeNull();
 
 		expect(mocks.join).not.toHaveBeenCalled();
 	});

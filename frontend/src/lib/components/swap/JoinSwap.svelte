@@ -41,6 +41,7 @@
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import { canReadClipboard, readClipboard } from '$lib/shell/clipboard';
 	import { Destinations } from '$lib/library/destinations.svelte';
+	import { openSettings } from '$lib/settings-ui/settings-view';
 	import SwapTunnelChooser from './SwapTunnelChooser.svelte';
 	import { deviceWords, goodForWords, joined, swappedBeforeWords } from './manifest';
 	import {
@@ -70,6 +71,7 @@
 	let folderId = $state('');
 	let tunnelId = $state('');
 	let tunnels = $state<SwapTunnel[] | null>(null);
+	const noTunnel = $derived(tunnels !== null && tunnels.length === 0);
 	/** The parts of the form a refusal is said under; null for one about no part. */
 	type Part = 'token' | 'folder' | 'tunnel';
 	/** The route's names for them: the join's own body fields. */
@@ -223,21 +225,28 @@
 		{#if folderName}
 			<p class="lands">{landingWords(folderName, undefined, noun)}</p>
 		{/if}
-		<SwapTunnelChooser
-			side="guest"
-			bind:value={tunnelId}
-			bind:tunnels
-			error={saidUnder('tunnel')}
-		/>
-		{#if tunnels !== null && tunnels.length === 0}
+		<div class:gone={noTunnel}>
+			<SwapTunnelChooser
+				side="guest"
+				bind:value={tunnelId}
+				bind:tunnels
+				error={noTunnel ? undefined : saidUnder('tunnel')}
+			/>
+		</div>
+		{#if noTunnel}
 			<p class="lands">
 				{exchange ? 'An exchange' : 'A swap'} goes through a tunnel, so the other person never sees your
 				home's address. You don't have a tunnel yet, so import one in Settings > Sites and Tunnels.
 			</p>
+			<div class="finish">
+				<Button onclick={() => openSettings('sites', 'sites.tunnels')}>
+					Open Sites and Tunnels settings
+				</Button>
+			</div>
 		{:else if tunnels !== null}
 			<p class="lands">{JOINS_THROUGH}</p>
 		{/if}
-		<Problem message={saidUnder(null)} />
+		<Problem message={saidUnder(null) ?? (noTunnel ? saidUnder('tunnel') : undefined)} />
 		<div class="finish">
 			<Button type="submit" tone="primary" {busy}>
 				{exchange ? 'Join the exchange' : 'Join the swap'}
@@ -295,5 +304,10 @@
 	.finish {
 		display: flex;
 		justify-content: flex-end;
+	}
+
+	/* No tunnels: the sentence says so, and an empty chooser would say it twice. */
+	.gone {
+		display: none;
 	}
 </style>
