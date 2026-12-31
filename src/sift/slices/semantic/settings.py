@@ -47,10 +47,12 @@ def register() -> None:
         ),
         # Names the download size, short: the breakdown and licence belong on the Smart Search pane.
         disclosure=(
-            "Smart Search uses an AI model that runs on the computer running Sift. Sift"
+            "Smart Search uses an AI model that runs on the computer running Sift, and Sift"
             " doesn't include the model. Click Download the models to download SigLIP 2"
             " (base, patch16-224) from the onnx-community repository on Hugging Face. The"
             " download is about 755 MB."
+            " If the task runs as files are imported,"
+            " turning this on also processes the files already in your library."
         ),
         # Off until somebody says yes on the Smart Search pane; there is no first-run question.
     )

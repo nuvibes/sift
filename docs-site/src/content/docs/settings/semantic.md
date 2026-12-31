@@ -30,7 +30,7 @@ At the top, you can turn on Smart Search, see how many files Sift has processed,
 
 Find files using natural language descriptions, such as a beach at sunset, and find similar files.
 
-Smart Search uses an AI model that runs on the computer running Sift. Sift doesn't include the model. Click Download the models to download SigLIP 2 (base, patch16-224) from the onnx-community repository on Hugging Face. The download is about 755 MB.
+Smart Search uses an AI model that runs on the computer running Sift, and Sift doesn't include the model. Click Download the models to download SigLIP 2 (base, patch16-224) from the onnx-community repository on Hugging Face. The download is about 755 MB. If the task runs as files are imported, turning this on also processes the files already in your library.
 
 - **Path**: [Settings > Smart Search > Use Smart Search](/settings/semantic#semantic.enabled)
 - **Default**: Off

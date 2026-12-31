@@ -41,7 +41,9 @@ def register() -> None:
             "A watermark shows where a file came from, not who is in it. Sift doesn't include"
             " the watermark models, so click Download the models to download PP-OCRv4 mobile,"
             " published by Baidu as part of PaddleOCR, from Hugging Face. The download is"
-            f" about {_DOWNLOAD}. The models only recognize the Latin alphabet."
+            f" about {_DOWNLOAD}, and the models only recognize the Latin alphabet."
+            " If the task runs as files are imported,"
+            " turning this on also checks the files already in your library."
         ),
     )
     register_setting(

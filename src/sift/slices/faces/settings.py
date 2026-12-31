@@ -149,6 +149,8 @@ def _register_the_switch() -> None:
             "Sift doesn't include any facial recognition models. Click Download the models to"
             " download the default ones, InsightFace buffalo, from the insightface project on"
             f" GitHub. The download is about {_DEFAULT_DOWNLOAD}."
+            " If the task runs as files are imported,"
+            " turning this on also scans the files already in your library."
         ),
         # The promise stays in the help, which is always drawn: it is what decides the switch.
         help=(

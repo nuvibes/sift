@@ -57,7 +57,10 @@ register_schedule(
     ScheduledTask(
         id="generate",
         title="Generate",
-        explain=("Generates thumbnails, hover previews and scrubber strips for new files."),
+        explain=(
+            "Generates thumbnails, hover previews and scrubber strips for new files "
+            "and files that don't have any yet."
+        ),
         job_type=GENERATE,
         needs_starter=True,
         # A value never written reads as this (`ScheduledTask.when_default`).

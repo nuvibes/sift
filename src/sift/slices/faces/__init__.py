@@ -135,7 +135,10 @@ register_schedule(
     ScheduledTask(
         id="faces",
         title="Identify faces",
-        explain="Uses facial recognition to find faces in new files and match them to your People.",
+        explain=(
+            "Finds faces in new files and files Sift hasn't scanned yet, and matches "
+            "the faces to your People."
+        ),
         job_type=FACE_SCAN,
         needs_starter=True,
         when_default=WHEN_WORK,

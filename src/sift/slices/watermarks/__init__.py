@@ -28,7 +28,10 @@ register_schedule(
     ScheduledTask(
         id="watermarks",
         title="Recognize watermarks",
-        explain="Uses watermark recognition to find out which Site new files came from.",
+        explain=(
+            "Checks new files, and files Sift hasn't checked yet, for watermarks that "
+            "show which Site they came from."
+        ),
         job_type=WATERMARK_READ,
         needs_starter=True,
         when_default=WHEN_WORK,

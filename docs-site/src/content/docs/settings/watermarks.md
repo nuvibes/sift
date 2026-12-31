@@ -30,7 +30,7 @@ At the top, you can turn on watermark recognition, see how many files Sift has p
 
 Find Site watermarks in your files, and add each file to its Site.
 
-A watermark shows where a file came from, not who is in it. Sift doesn't include the watermark models, so click Download the models to download PP-OCRv4 mobile, published by Baidu as part of PaddleOCR, from Hugging Face. The download is about 12 MB. The models only recognize the Latin alphabet.
+A watermark shows where a file came from, not who is in it. Sift doesn't include the watermark models, so click Download the models to download PP-OCRv4 mobile, published by Baidu as part of PaddleOCR, from Hugging Face. The download is about 12 MB, and the models only recognize the Latin alphabet. If the task runs as files are imported, turning this on also checks the files already in your library.
 
 - **Path**: [Settings > Watermarks > Use watermark recognition](/settings/watermarks#watermarks.enabled)
 - **Default**: Off

@@ -227,7 +227,7 @@ def register_older_files(older: OlderFiles) -> None:
     register_handler(
         OLDER_FILES,
         partial(look, older=older),
-        name="Checking for files to catch up on",
+        name="Finding files that still need processing",
         needs_ready=False,
         alone=True,
         # Upkeep nobody watches: the run it starts is what Activity shows.

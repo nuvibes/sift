@@ -43,7 +43,7 @@ At the top, you can turn on facial recognition, choose how thorough it should be
 
 Find the People in your files. Facial recognition runs on the computer running Sift, and your files never leave it.
 
-Sift doesn't include any facial recognition models. Click Download the models to download the default ones, InsightFace buffalo, from the insightface project on GitHub. The download is about 416 MB.
+Sift doesn't include any facial recognition models. Click Download the models to download the default ones, InsightFace buffalo, from the insightface project on GitHub. The download is about 416 MB. If the task runs as files are imported, turning this on also scans the files already in your library.
 
 - **Path**: [Settings > Faces > Use facial recognition](/settings/faces#faces.enabled)
 - **Default**: Off

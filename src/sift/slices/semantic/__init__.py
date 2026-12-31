@@ -37,7 +37,10 @@ from sift.slices.semantic.whole_picture import WHOLE_PICTURE, WholePicture
 # The switch the task names has to be registered before the task is.
 settings.register()
 
-_DESCRIBES = "Processes new files so you can find them with Smart Search."
+_DESCRIBES = (
+    "Processes new files, and files Sift hasn't processed yet, so you can find "
+    "them with Smart Search."
+)
 
 #: Describing files for Smart Search, as a task; the feature switch is the consent.
 register_schedule(

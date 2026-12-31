@@ -77,7 +77,7 @@ Backs up your library so you can restore it later.
 
 ### Generate
 
-Generates thumbnails, hover previews and scrubber strips for new files.
+Generates thumbnails, hover previews and scrubber strips for new files and files that don't have any yet.
 
 - **Path**: [Settings > Tasks and Activity > Generate](/settings/tasks#tasks.generate.when)
 - **When to run**: As files are imported
@@ -108,7 +108,7 @@ Finds new, changed and deleted files in your library folders.
 
 ### Process files for Smart Search
 
-Processes new files so you can find them with Smart Search. To stop the new models from processing your files, use Stop and delete in [Settings > Smart Search](/settings/semantic).
+Processes new files, and files Sift hasn't processed yet, so you can find them with Smart Search. To stop the new models from processing your files, use Stop and delete in [Settings > Smart Search](/settings/semantic).
 
 - **Path**: [Settings > Tasks and Activity > Process files for Smart Search](/settings/tasks#tasks.smart-search.when)
 - **When to run**: As files are imported
@@ -120,7 +120,7 @@ Processes new files so you can find them with Smart Search. To stop the new mode
 
 ### Identify faces
 
-Uses facial recognition to find faces in new files and match them to your People.
+Finds faces in new files and files Sift hasn't scanned yet, and matches the faces to your People.
 
 - **Path**: [Settings > Tasks and Activity > Identify faces](/settings/tasks#tasks.faces.when)
 - **When to run**: As files are imported
@@ -132,7 +132,7 @@ Uses facial recognition to find faces in new files and match them to your People
 
 ### Recognize watermarks
 
-Uses watermark recognition to find out which Site new files came from.
+Checks new files, and files Sift hasn't checked yet, for watermarks that show which Site they came from.
 
 - **Path**: [Settings > Tasks and Activity > Recognize watermarks](/settings/tasks#tasks.watermarks.when)
 - **When to run**: As files are imported
