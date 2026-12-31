@@ -151,23 +151,15 @@ held_back AS MATERIALIZED (
     BY_NO_ROW=_BY_NO_ROW,
 )
 
-# The same but for the files counted in by press (`history_held_presses`), the hidden things found
-# in the presses' own totals: `off` are the presses every act of which was done with or is about
-# one, told from two sums, and an act is sought only of a press partly theirs.
-HELD_BACK_UNCOUNTED = splice(
-    """
-hidden_assets AS MATERIALIZED (
-  {{IN_NO_PLACE}}
-),
-{{HIDDEN_THINGS}},
-{{UNPLACED}},
-named_in AS MATERIALIZED (
+# The presses with an act done with or about one of the things `{{THINGS}}` holds, and of those the ones
+# every act of which is (`off`), told from two sums.
+_NAMED_IN = """named_in AS MATERIALIZED (
   SELECT 0 AS about, h.kind AS kind, h.id AS id, o.press_id AS press_id, o.acts AS acts
-    FROM hidden_named h
+    FROM {{THINGS}} h
    CROSS JOIN workbench_press_objects o INDEXED BY ix_workbench_press_objects_thing
       ON o.object_kind = h.kind AND o.object_id = h.id AND o.object_kind <> 'asset'
   UNION ALL
-  SELECT 1, h.kind, h.id, s.press_id, s.acts FROM hidden_named h
+  SELECT 1, h.kind, h.id, s.press_id, s.acts FROM {{THINGS}} h
    CROSS JOIN workbench_press_subjects s INDEXED BY ix_workbench_press_subjects_thing
       ON s.kind = h.kind AND s.subject_id = h.id AND s.kind <> 'asset'
 ),
@@ -178,7 +170,18 @@ off AS MATERIALIZED (
             FROM named_in GROUP BY press_id) n
    CROSS JOIN workbench_press_totals w ON w.press_id = n.press_id
    WHERE n.done_with >= w.acts OR n.named >= w.acts
+)"""
+
+# The same but for the files counted in by press (`history_held_presses`), the hidden things found
+# in the presses' own totals: an act is sought only of a press partly theirs.
+HELD_BACK_UNCOUNTED = splice(
+    """
+hidden_assets AS MATERIALIZED (
+  {{IN_NO_PLACE}}
 ),
+{{HIDDEN_THINGS}},
+{{UNPLACED}},
+{{NAMED_IN}},
 partly AS MATERIALIZED (
   SELECT DISTINCT about, kind, id FROM named_in WHERE press_id NOT IN (SELECT press_id FROM off)
 ),
@@ -199,7 +202,35 @@ held_back AS MATERIALIZED (
     IN_NO_PLACE=_IN_NO_PLACE,
     HIDDEN_THINGS=_HIDDEN_THINGS,
     UNPLACED=_UNPLACED,
+    NAMED_IN=splice(_NAMED_IN, THINGS="hidden_named"),
     BY_NO_ROW=_BY_NO_ROW,
+)
+
+# The presses a guest may not be told of whole for something but a file: what their Hidden holds by
+# name or by path, and the collections of other guests.
+PRESSES_NAMED = splice(
+    """
+{{HIDDEN_THINGS}},
+{{UNPLACED}},
+kept_from_guest AS MATERIALIZED (
+  SELECT kind, id, held FROM hidden_named
+  UNION SELECT 'collection', c.id, 0 FROM users o CROSS JOIN collections c ON c.owner_id = o.id
+   WHERE :admin = 0 AND o.role <> 'admin' AND o.id <> :viewer
+),
+{{NAMED_IN}},
+presses_named AS MATERIALIZED (
+  SELECT press_id FROM named_in
+  UNION
+  SELECT d.press_id FROM unplaced u CROSS JOIN workbench_decisions d ON d.id = u.id
+  UNION
+  SELECT d.press_id FROM kept_from_guest h
+   CROSS JOIN merged_lines was ON was.kind = h.kind AND was.thing_id = h.id
+   CROSS JOIN workbench_decisions d ON d.id = was.decision_id
+   WHERE h.held = 2
+)""",
+    HIDDEN_THINGS=_HIDDEN_THINGS,
+    UNPLACED=_UNPLACED,
+    NAMED_IN=splice(_NAMED_IN, THINGS="kept_from_guest"),
 )
 
 # Whether the vault fails the act `d` for certain, from its row `h` of `held_back` alone: it names a

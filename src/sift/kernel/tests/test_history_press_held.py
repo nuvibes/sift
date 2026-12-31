@@ -11,7 +11,12 @@ from typing import cast
 import pytest
 
 import sift.slices.workbench.schema  # noqa: F401
-from sift.kernel.access import history_feed, history_feed_pages, history_held, visibility_refill
+from sift.kernel.access import (
+    history_feed,
+    history_feed_pages,
+    history_held,
+    visibility_refill,
+)
 from sift.kernel.access.history_events import _FILTERED, DEFAULT_LIMIT, NOTHING_HIDDEN
 from sift.kernel.access.history_feed import Press, presses_recent
 from sift.kernel.access.history_held_presses import held_differences
@@ -583,7 +588,9 @@ async def test_a_guest_reads_no_stored_total_and_is_told_nothing_by_one(record: 
     await record.execute("UPDATE viewer_assets SET concealed = 1 WHERE asset_id = 'a0010'")
     steps, statements = await _steps(record, guest)
     lines = [_line(one) for one in (await presses_recent(record, guest))[0]]
-    assert not any("workbench_press_" in sql for sql in statements)
+    # Only the page looks there, for which presses to ask the vault of; no line's count or name.
+    stored = [sql for sql in statements if "workbench_press_" in sql]
+    assert stored and all("workbench_seen_presses" in sql for sql in stored)
     # Its twin: the same record with every stored total wrong.
     await record.execute("UPDATE workbench_press_totals SET acts = acts + 7, kinds = '{}'")
     await record.execute("UPDATE workbench_press_objects SET acts = acts + 7, name = 'other'")

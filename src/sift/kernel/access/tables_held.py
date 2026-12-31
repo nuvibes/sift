@@ -13,6 +13,7 @@ from sift.kernel.db import Connection
 SETTLED_BY = (
     "workbench_totals_owed",
     "workbench_held_owed",
+    "workbench_seen_owed",
     "default_cover_owed",
     "visibility_owed",
     "visibility_owing",

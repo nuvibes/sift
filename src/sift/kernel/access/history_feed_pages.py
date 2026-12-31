@@ -226,9 +226,12 @@ WITH hits AS MATERIALIZED (
 {{NOTHING_HIDDEN}})
 )"""
 
-# `_FOLDED_PAGE` narrowed to one kind.
-_FOLDED_KIND_PAGE = splice(
-    """{{HITS}},
+
+def _kind_pages(hits: str, answers: str = "1") -> tuple[str, str]:
+    """A page of the presses `hits` finds, narrowed to one kind, and its count, NULL where not
+    `answers`."""
+    page = splice(
+        """{{HITS}},
 page AS (
   SELECT c.id AS id, c.decided_at AS decided_at, c.press_id AS press_id
     FROM hits h
@@ -236,24 +239,23 @@ page AS (
    ORDER BY c.decided_at DESC, c.id DESC
    LIMIT :limit OFFSET :offset
 ){{LINES}}""",
-    HITS=_KIND_HITS,
-    KEPT=splice(_NARROWED, C="t"),
-    ABOUT=splice(_ABOUT_KIND, C="t"),
-    FILES_ALLOW=FILES_ALLOW,
-    LINES=_lines("(SELECT COUNT(*) FROM hits)"),
-    NOTHING_HIDDEN=NOTHING_HIDDEN,
-    FILTERED=_FILTERED,
-)
+        HITS=hits,
+        LINES=_lines("(SELECT COUNT(*) FROM hits)"),
+    )
+    total = "{{HITS}}\nSELECT CASE WHEN {{ANSWERS}} THEN COUNT(*) END AS total FROM hits\n"
+    return page, splice(total, HITS=hits, ANSWERS=answers)
 
-# `_FOLDED_TOTAL` narrowed to one kind.
-_FOLDED_KIND_TOTAL = splice(
-    "{{HITS}}\nSELECT COUNT(*) AS total FROM hits\n",
-    HITS=_KIND_HITS,
-    KEPT=splice(_NARROWED, C="t"),
-    ABOUT=splice(_ABOUT_KIND, C="t"),
-    FILES_ALLOW=FILES_ALLOW,
-    NOTHING_HIDDEN=NOTHING_HIDDEN,
-    FILTERED=_FILTERED,
+
+# `_FOLDED_PAGE` and `_FOLDED_TOTAL` narrowed to one kind.
+_FOLDED_KIND_PAGE, _FOLDED_KIND_TOTAL = _kind_pages(
+    splice(
+        _KIND_HITS,
+        KEPT=splice(_NARROWED, C="t"),
+        ABOUT=splice(_ABOUT_KIND, C="t"),
+        FILES_ALLOW=FILES_ALLOW,
+        NOTHING_HIDDEN=NOTHING_HIDDEN,
+        FILTERED=_FILTERED,
+    )
 )
 
 # How many presses are about a thing of one kind, whoever may see them.

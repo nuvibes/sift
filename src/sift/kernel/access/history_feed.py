@@ -30,6 +30,7 @@ from sift.kernel.access.history_events import (
     verdict_of,
 )
 from sift.kernel.access.history_feed_pages import _IN_PRESS, page_of_presses
+from sift.kernel.access.history_guest_pages import page_for_guest
 from sift.kernel.access.history_held import Withheld, withheld
 from sift.kernel.access.history_presses import told_again
 from sift.kernel.access.viewer import Viewer
@@ -283,7 +284,8 @@ async def presses_recent(
     """
     values = _fold_values(viewer, kind, verb, decisions)
     asked = {**values, "limit": _kept(limit), "offset": max(0, offset)}
-    rows, total = await page_of_presses(database, viewer, kind, asked)
+    read = None if viewer.is_admin else await page_for_guest(database, viewer, kind, asked)
+    rows, total = read or await page_of_presses(database, viewer, kind, asked)
     if not rows:
         return [], total
     # A line whose oldest act is not its newest folded more than one.

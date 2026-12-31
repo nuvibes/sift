@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from sift.kernel.access import history_held_presses
+from sift.kernel.access import history_held_presses, history_seen_presses
 from sift.kernel.access.history_presses import DROP_CLOSINGS, PRESS_COLUMNS_MADE, keep_presses
 from sift.kernel.db import (
     Connection,
@@ -194,4 +194,21 @@ register_schema_invariant(
     "workbench_held",
     history_held_presses.keep_true,
     after=["workbench_presses", "visibility", "gone_from_hidden"],
+)
+
+
+async def initialize_seen(connection: Connection, on_disk: int) -> None:
+    """Which presses each guest is told of by its files: found behind the start, a page per write
+    (`history_seen_presses.fill_owed`)."""
+    if on_disk < 1:
+        await history_seen_presses.keep_true(connection)
+
+
+register_schema_initializer(
+    "workbench_seen", 1, initialize_seen, depends_on=[COMPONENT, "visibility"], baseline=1
+)
+register_schema_invariant(
+    "workbench_seen",
+    history_seen_presses.keep_true,
+    after=["workbench_presses", "visibility"],
 )

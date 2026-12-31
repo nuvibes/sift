@@ -16,7 +16,7 @@ import asyncio
 import json
 import time
 import weakref
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Final
 
 from sift.kernel import foreground
@@ -581,21 +581,28 @@ FIRST_FILL = 50
 
 
 async def fill_owed(database: Database) -> None:
-    """Every owed file counted, a page per write sized by what the last held the writer for. A
-    press also leaves pages to Hidden's own run (`visibility_refill`): the two take turns, so a
+    """Every owed file counted."""
+    await in_pages(database, ANY_OWED, settle_page)
+
+
+async def in_pages(
+    database: Database, any_owed: str, page: Callable[[Connection, int], Awaitable[object]]
+) -> None:
+    """What `any_owed` finds, a `page` of it per write sized by what the last held the writer for. A
+    press also leaves pages to Hidden's own run (`visibility_refill`): they take turns, so a
     request waits behind one page and never two."""
     pacer = PagePacer(FIRST_FILL, most=FILL_PAGE)
     try:
-        while await database.fetch_all(ANY_OWED):
+        while await database.fetch_all(any_owed):
             async with visibility_refill.no_page_runs(database), database.write() as connection:
                 began = time.monotonic()
-                await settle_page(connection, pacer.size)
+                await page(connection, pacer.size)
             pacer.held((time.monotonic() - began) * 1000)
             await asyncio.sleep(pacer.pause)
     except Exception as failure:
         # Taken up again by the next write that owes many, or the next start; a read meanwhile asks
         # the vault as before.
-        log.warning("history.held_presses_stopped", error=repr(failure))
+        log.warning("history.kept_presses_stopped", error=repr(failure))
 
 
 # --- every start ---

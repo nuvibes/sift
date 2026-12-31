@@ -11,6 +11,7 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_held_presses import HELD_DROPS
 from sift.kernel.access.history_press_totals import TOTALS_DROPS
 from sift.kernel.access.history_presses import PRESS_DIFFERENCES
+from sift.kernel.access.history_seen_presses import SEEN_DROPS
 from sift.kernel.db import Database
 
 pytestmark = pytest.mark.anyio
@@ -96,6 +97,7 @@ async def test_a_record_at_version_seventeen_is_labelled_once(record: Database) 
         for statement in (
             *TOTALS_DROPS,
             *HELD_DROPS,
+            *SEEN_DROPS,
             "DROP TRIGGER workbench_press_arrives",
             "DROP TRIGGER workbench_press_moves",
             "DROP TRIGGER workbench_press_goes",
