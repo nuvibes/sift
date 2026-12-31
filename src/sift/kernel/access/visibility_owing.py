@@ -6,6 +6,7 @@ the pages behind it fold the last of them, every read of the counts takes off wh
 
 from __future__ import annotations
 
+from sift.kernel.access import visibility_sums
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.db import Connection
 
@@ -19,10 +20,12 @@ CREATE TABLE IF NOT EXISTS visibility_owing (
 """
 COLUMNS = ("theirs",)
 CLEAR = "DELETE FROM visibility_owing"
-#: A reader whose last owed file was folded reads their counts as they are kept.
+#: A reader with no file owed and no sum of them left reads their counts as they are kept.
 PAID = (
-    "DELETE FROM visibility_owing WHERE NOT EXISTS (SELECT 1 FROM visibility_owed o"
-    " WHERE o.owed = 1 AND o.user_id = visibility_owing.user_id)"
+    "DELETE FROM visibility_owing WHERE NOT (EXISTS (SELECT 1 FROM visibility_owed o"  # noqa: S608
+    " WHERE o.owed = 1 AND o.user_id = visibility_owing.user_id) OR "
+    + visibility_sums.LEFT_FOR.format(user="visibility_owing.user_id")
+    + ")"
 )
 
 # A reader losing many files in a write: named here, each file owed with the answer the counts hold,

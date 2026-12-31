@@ -10,8 +10,9 @@ from __future__ import annotations
 from typing import Final
 
 from sift.kernel.access.sites import SITE_REACH
-from sift.kernel.access.visibility_due import OWED, THEIRS
+from sift.kernel.access.visibility_due import OWED, SUMMED, THEIRS
 from sift.kernel.access.visibility_kinds import _KERNEL_COUNTED, PAIRED
+from sift.kernel.access.visibility_sums import PAIRS
 from sift.kernel.sql_splice import splice
 
 _FILED: Final = {one.kind: (one.source, one.column) for one in _KERNEL_COUNTED}
@@ -62,6 +63,15 @@ def _kept_of(card: str, other: str) -> str:
     )
 
 
+def _summed_of(card: str, other: str) -> str:
+    """What is already added up of the cards' pairs."""
+    return (
+        f"SELECT s.id_{card}, s.kind_{other}, s.id_{other}, s.permitted, s.concealed"  # noqa: S608
+        f" FROM {SUMMED.format(table=PAIRS)} AND s.kind_{card} = {_SIDE}"
+        f" WHERE g.user_id = :viewer AND s.id_{card} IN (SELECT id FROM card)"
+    )
+
+
 # `moved` is how far each file moves a pair, as in `visibility_due`: a file whose members were read
 # before they changed (`r`) gives what it has now, and takes the members read (`b`, `bb`) off. Every
 # paired kind is marked with the others, so the card's side answers for both. For a reader read from
@@ -96,6 +106,7 @@ SELECT json_group_array(json_array(id, kind, partner, n, c)) FROM (
      WHERE g.user_id = :viewer AND o.concealed IS NOT NULL
        AND b.object_id IN (SELECT id FROM card)
     UNION ALL {{KEPT}}
+    UNION ALL {{SUMMED}}
   ) GROUP BY id, kind, partner)""",
     SITE_REACH=SITE_REACH,
     SIDE=_SIDE,
@@ -103,6 +114,7 @@ SELECT json_group_array(json_array(id, kind, partner, n, c)) FROM (
     HELD=_held(OWED),
     STILL=_held(THEIRS),
     KEPT=" UNION ALL ".join((_kept_of("a", "b"), _kept_of("b", "a"))),
+    SUMMED=" UNION ALL ".join((_summed_of("a", "b"), _summed_of("b", "a"))),
     BESIDE=" UNION ALL ".join(map(_beside, _KINDS)),
     PAIRED=" OR ".join(
         f"bb.kind = '{kind}' AND b.kind IN ({_paired_with(kind)})" for kind in _KINDS

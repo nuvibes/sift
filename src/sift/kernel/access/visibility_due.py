@@ -6,7 +6,7 @@ A large loss moves the rows in its own write and leaves the counts to the pages 
 still owe that reader, by thing and by pair: `kept_counts` adds them to every read, so
 no count is above its rows and none starts again from nothing. They read as the fold does: a file
 whose members were read before they changed, or that waits on a move, gives back what the counts
-hold for it.
+hold for it. The files already added up (`visibility_sums`) are one row a thing.
 
 A view may give a thing several rows, for the read to add up under its own reader and kind: the
 engine takes neither into a sum over another query, so a view summed here would be read whole for
@@ -19,7 +19,7 @@ import json
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from sift.kernel.access import visibility_moving
+from sift.kernel.access import visibility_moving, visibility_sums
 from sift.kernel.access import visibility_tables as vt
 
 if TYPE_CHECKING:
@@ -63,6 +63,8 @@ THEIRS = "visibility_owing g CROSS JOIN viewer_assets o ON o.user_id = g.user_id
 KEPT_OF_THEIRS = (
     "visibility_owing g CROSS JOIN viewer_entity_counts c ON c.user_id = g.user_id AND g.theirs = 1"
 )
+#: The files owed already added up by thing (`visibility_sums`), for a reader read from what is owed.
+SUMMED = "visibility_owing g CROSS JOIN {table} s ON s.user_id = g.user_id AND g.theirs = 0"
 # Beside each file owed: the answer the counts hold and the one now (`v`), and whether a touch read
 # its members before they changed (`r`).
 _FILES = OWED + (" LEFT JOIN viewer_assets v ON v.user_id = o.user_id AND v.asset_id = o.asset_id")
@@ -219,6 +221,15 @@ _COLUMNS = (
 )
 
 
+def _summed(kinds: Sequence[Counted]) -> str:
+    """What is already added up of these kinds."""
+    names = ", ".join("s." + name for name in _COLUMNS.split(", "))
+    return (
+        f" UNION ALL SELECT {names} FROM {SUMMED.format(table=visibility_sums.THINGS)}"  # noqa: S608
+        f" AND s.kind IN ({_quoted([one.kind for one in kinds])})"
+    )
+
+
 def _is_plain(one: Counted) -> bool:
     return one.source.isidentifier() and not one.distinct
 
@@ -281,7 +292,7 @@ def _side(template: str, n: str, c: str, one: Counted, **marks: str) -> str:
 
 def _due(one: Counted, own: frozenset[str]) -> str:
     """What is owed of one kind, by reader and thing."""
-    return _of_what_is_owed(one, own) + _still(one)
+    return _of_what_is_owed(one, own) + _still(one) + _summed([one])
 
 
 def _of_what_is_owed(one: Counted, own: frozenset[str]) -> str:
@@ -304,7 +315,7 @@ def _due_of(kinds: Sequence[Counted], own: frozenset[str]) -> str:
     plain = [one for one in kinds if _is_plain(one) and one.sized]
     others = [one for one in kinds if one not in plain]
     still = "".join(map(_still, plain))
-    return _plain_together(plain, own) + still + " UNION ALL " + _any_of(others)
+    return _plain_together(plain, own) + still + _summed(plain) + " UNION ALL " + _any_of(others)
 
 
 # --- several kinds in one SELECT ------------------------------------------------------------------
@@ -344,6 +355,8 @@ _PAIRS = (
     " WHERE <<OBJECT0>> IS NOT NULL AND <<OBJECT1>> IS NOT NULL"
     " UNION ALL SELECT g.user_id, c.kind_a, c.id_a, c.kind_b, c.id_b, -c.permitted, -c.concealed"
     " FROM <<ROWS>> CROSS JOIN <<KEPT>> AND c.kind_a = <<KIND0>> AND c.kind_b = <<KIND1>>"
+    " UNION ALL SELECT s.user_id, s.kind_a, s.id_a, s.kind_b, s.id_b, s.permitted, s.concealed"
+    " FROM <<SUMMED>><<OF_A_SIDE>>"
 )
 
 
@@ -394,7 +407,9 @@ def _plain_together(plain: Sequence[Counted], own: frozenset[str]) -> str:
     )
 
 
-def _pairs_due(pairs: Sequence[tuple[Counted, Counted]], own: frozenset[str]) -> str:
+def _pairs_due(
+    pairs: Sequence[tuple[Counted, Counted]], own: frozenset[str], side: str | None = None
+) -> str:
     """What is owed of these pairs: neither side reads a fact a move changes. A pair is read whole
     or not at all (`visibility_settled.kinds_over`), so its first side's mark answers for both."""
     each = [one for pair in pairs for one in pair]
@@ -407,6 +422,8 @@ def _pairs_due(pairs: Sequence[tuple[Counted, Counted]], own: frozenset[str]) ->
         THEIRS=THEIRS,
         KEPT=KEPT_OF_THEIRS.replace("viewer_entity_counts", "viewer_pair_counts"),
         PAIRED=_quoted([_row(pair) for pair in pairs]),
+        SUMMED=SUMMED.format(table=visibility_sums.PAIRS),
+        OF_A_SIDE="" if side is None else f" AND '{side}' IN (s.kind_a, s.kind_b)",
         FIRST=_quoted(sorted({pair[0].kind for pair in pairs})),
         SECOND=_quoted(sorted({pair[1].kind for pair in pairs})),
         N=vt._filled(_N, APART=_IS_READ),
@@ -430,7 +447,10 @@ _OF_LIBRARY = vt._filled(
     " SUM(<<SIZE>> * o.concealed) FROM <<THEIRS>> CROSS JOIN assets a ON a.id = o.asset_id"
     " GROUP BY g.user_id"
     " UNION ALL SELECT g.user_id, -c.permitted, -c.concealed, -c.permitted_bytes,"
-    " -c.concealed_bytes FROM <<KEPT>>",
+    " -c.concealed_bytes FROM <<KEPT>>"
+    " UNION ALL SELECT s.user_id, s.permitted, s.concealed, s.permitted_bytes, s.concealed_bytes"
+    " FROM <<SUMMED>>",
+    SUMMED=SUMMED.format(table=visibility_sums.LIBRARY),
     THEIRS=THEIRS,
     KEPT=KEPT_OF_THEIRS.replace("viewer_entity_counts", "viewer_stats"),
     WAS="COALESCE(b.bytes, a.size_bytes, 0)",
@@ -453,7 +473,7 @@ def views(
     ]
     for side in sorted({one.kind for pair in pairs for one in pair}):
         of = [pair for pair in pairs if side in (pair[0].kind, pair[1].kind)]
-        made.append((PAIRS_WITH + side, _pairs_due(of, own)))
+        made.append((PAIRS_WITH + side, _pairs_due(of, own, side)))
     return made
 
 

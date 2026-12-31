@@ -11,7 +11,8 @@ from __future__ import annotations
 from typing import Final
 
 from sift.kernel.access import visibility_moving
-from sift.kernel.access.visibility_due import OWED, THEIRS
+from sift.kernel.access.visibility_due import OWED, SUMMED, THEIRS
+from sift.kernel.access.visibility_sums import THINGS
 from sift.kernel.access.visibility_tables import _filled
 from sift.kernel.sql_splice import splice
 
@@ -69,10 +70,14 @@ SELECT object_id, SUM(n) AS permitted, SUM(c) AS concealed FROM (
   UNION ALL
   SELECT '', c.object_id, -c.permitted, -c.concealed FROM {{KEPT_OF_THEIRS}} AND c.kind = 'place'
    WHERE g.user_id = :viewer
+  UNION ALL
+  SELECT '', s.object_id, s.permitted, s.concealed FROM {{SUMMED}} AND s.kind = 'place'
+   WHERE g.user_id = :viewer
 ) GROUP BY object_id""",
     OWED=OWED,
     THEIRS=THEIRS,
     KEPT_OF_THEIRS=_KEPT,
+    SUMMED=SUMMED.format(table=THINGS),
     READ=_READ,
     FILLED=_FILLED,
     ABOVE_THEN=_filled(

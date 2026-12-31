@@ -24,6 +24,7 @@ from sift.kernel.access import (
     visibility_moving,
     visibility_newest,
     visibility_owing,
+    visibility_sums,
     visibility_verdict,
 )
 from sift.kernel.access import visibility_tables as vt
@@ -294,25 +295,9 @@ _LIST_READ = (
     " WHERE side = 0 AND asset_id IN (<<ASSETS>>)"
 )
 _READ_LISTED = "SELECT asset_id FROM visibility_read"
-_COUNTS_MOVED_ONLY = "SUM(d.dn) != 0 OR SUM(d.dc) != 0"
-_BYTES_MOVED = _COUNTS_MOVED_ONLY + " OR SUM(d.dn * d.size) != 0 OR SUM(d.dc * d.size) != 0"
-_SUMS_MOVED = _BYTES_MOVED + " OR SUM(d.dn * d.time) != 0 OR SUM(d.dc * d.time) != 0"
-# A kind that sums no size moves by its counts alone.
-_COUNTS_ONLY = {"B": "0", "CB": "0", "MS": "0", "CMS": "0"}
-_SIZES = {
-    "B": "SUM(d.dn * d.size)",
-    "CB": "SUM(d.dc * d.size)",
-    "MS": "SUM(d.dn * d.time)",
-    "CMS": "SUM(d.dc * d.time)",
-}
 _KIND_MOVED = (
     "INSERT INTO viewer_entity_counts (user_id, kind, object_id, permitted, concealed,"
-    " permitted_bytes, concealed_bytes, permitted_ms, concealed_ms)"
-    " SELECT d.user_id, '<<KIND>>', d.object_id, SUM(d.dn), SUM(d.dc), <<B>>, <<CB>>, <<MS>>,"
-    " <<CMS>> FROM (SELECT <<DISTINCT>>d.user_id, d.asset_id, d.dn, d.dc, d.size, d.time,"
-    " m.<<COLUMN>> AS object_id FROM <<ANSWER_MOVED>> d CROSS JOIN <<SOURCE>> m"
-    " ON m.asset_id = d.asset_id) d WHERE 1 = 1"
-    " GROUP BY d.user_id, d.object_id HAVING <<SUMS_MOVED>>"
+    " permitted_bytes, concealed_bytes, permitted_ms, concealed_ms)<<SUMMED>>"
     " ON CONFLICT (user_id, kind, object_id) DO UPDATE"
     " SET permitted = permitted + excluded.permitted, concealed = concealed + excluded.concealed,"
     " permitted_bytes = permitted_bytes + excluded.permitted_bytes,"
@@ -322,20 +307,13 @@ _KIND_MOVED = (
 )
 _PAIR_MOVED = (
     "INSERT INTO viewer_pair_counts (user_id, kind_a, id_a, kind_b, id_b, permitted, concealed)"
-    " SELECT d.user_id, '<<KIND_A>>', ma.<<COLUMN_A>>, '<<KIND_B>>', mb.<<COLUMN_B>>,"
-    " SUM(d.dn), SUM(d.dc)"
-    " FROM <<ANSWER_MOVED>> d CROSS JOIN <<TABLE_A>> ma ON ma.asset_id = d.asset_id"
-    " CROSS JOIN <<TABLE_B>> mb ON mb.asset_id = d.asset_id"
-    " WHERE 1 = 1 GROUP BY d.user_id, ma.<<COLUMN_A>>, mb.<<COLUMN_B>>"
-    " HAVING SUM(d.dn) != 0 OR SUM(d.dc) != 0"
+    "<<SUMMED>>"
     " ON CONFLICT (user_id, kind_a, id_a, kind_b, id_b) DO UPDATE"
     " SET permitted = permitted + excluded.permitted, concealed = concealed + excluded.concealed"
 )
 _FILE_MOVED = (
     "INSERT INTO viewer_stats (user_id, permitted, concealed, permitted_bytes, concealed_bytes)"
-    " SELECT d.user_id, SUM(d.dn), SUM(d.dc), SUM(d.dn * d.size), SUM(d.dc * d.size)"
-    " FROM <<ANSWER_MOVED>> d WHERE 1 = 1"
-    " GROUP BY d.user_id HAVING <<SUMS_MOVED>>"
+    "<<SUMMED>>"
     " ON CONFLICT (user_id) DO UPDATE"
     " SET permitted = permitted + excluded.permitted, concealed = concealed + excluded.concealed,"
     " permitted_bytes = permitted_bytes + excluded.permitted_bytes,"
@@ -369,9 +347,11 @@ _OWE = (
 RUN_FOLD = "INSERT INTO visibility_step_fold (user_id) VALUES (NULL)"
 RUN_FOLD_PAGE = "INSERT INTO visibility_step_fold_page (user_id) VALUES (NULL)"
 
-#: Whether any file is owed past its write, or a move waits.
+#: Whether any file is owed past its write, a sum of them is left, or a move waits.
 ANY_OWED = (
-    "SELECT 1 FROM visibility_owed WHERE owed = 1 UNION ALL SELECT 1 FROM visibility_move LIMIT 1"
+    "SELECT 1 FROM visibility_owed WHERE owed = 1 UNION ALL "  # noqa: S608
+    + visibility_sums.ANY
+    + " UNION ALL SELECT 1 FROM visibility_move LIMIT 1"
 )
 
 _PAID = "DELETE FROM visibility_owed WHERE asset_id IN (<<ASSETS>>)"
@@ -618,42 +598,21 @@ def fold(
     return [one.replace(ASSETS, assets) for one in made]
 
 
+_MOVED_BY = {
+    "viewer_entity_counts": _KIND_MOVED,
+    "viewer_pair_counts": _PAIR_MOVED,
+    "viewer_stats": _FILE_MOVED,
+}
+
+
 def _answers_moved(
     kinds: Sequence[Counted], pairs: Sequence[tuple[Counted, Counted]], *, file: bool = True
 ) -> list[str]:
-    """Per kind, pair and the totals (not with `file` False): the counts moved by each pair's
-    answer, for the files whose members no touch read."""
-
-    made = []
-    for one in kinds:
-        made.append(
-            vt._filled(
-                _KIND_MOVED,
-                ANSWER_MOVED=_ANSWER_MOVED,
-                SUMS_MOVED=_SUMS_MOVED if one.sized else _COUNTS_MOVED_ONLY,
-                DISTINCT="DISTINCT " if one.distinct else "",
-                KIND=one.kind,
-                COLUMN=one.column,
-                SOURCE=one.source,
-                **(_SIZES if one.sized else _COUNTS_ONLY),
-            )
-        )
-    for a, b in pairs:
-        made.append(
-            vt._filled(
-                _PAIR_MOVED,
-                ANSWER_MOVED=_ANSWER_MOVED,
-                KIND_A=a.kind,
-                COLUMN_A=a.column,
-                TABLE_A=a.source,
-                KIND_B=b.kind,
-                COLUMN_B=b.column,
-                TABLE_B=b.source,
-            )
-        )
-    if file:
-        made.append(vt._filled(_FILE_MOVED, ANSWER_MOVED=_ANSWER_MOVED, SUMS_MOVED=_BYTES_MOVED))
-    return made
+    """The counts moved by each pair's answer, for the files whose members no touch read."""
+    return [
+        _MOVED_BY[table].replace("<<SUMMED>>", summed)
+        for table, summed in visibility_sums.answers_summed(kinds, pairs, _ANSWER_MOVED, file=file)
+    ]
 
 
 def split_kinds(kinds: Sequence[Counted]) -> tuple[list[Counted], dict[str, list[Counted]]]:
@@ -910,6 +869,7 @@ async def _settled(connection: Connection) -> frozenset[str]:
         await connection.execute(_OWE_TOUCHED)
         if not await connection.execute_fetchall(ANY_TOUCHED):
             return moved
+    await visibility_sums.folding(connection)
     await connection.execute(RUN_FOLD)
     return moved
 
@@ -936,6 +896,7 @@ async def fold_owed(connection: Connection, limit: int) -> Audience:
     while not moved and await visibility_moving.page(connection, limit):
         moved = Audience.of(await connection.execute_fetchall(DUE_USERS))
     if moved:
+        await visibility_sums.folding(connection)
         await connection.execute(RUN_FOLD_PAGE)
     return moved
 
@@ -955,6 +916,7 @@ async def fold_what_is_owed(connection: Connection) -> None:
     """At boot: what a stop left to file, counts left owed and files waiting on a move are taken by
     the pages the start wakes (`visibility_refill`), each its own write: the start holds none."""
     await leave_what_is_deferred(connection)
+    # nosemgrep: sift-no-string-built-sql (module constants)
     if await connection.execute_fetchall(ANY_OWED):
         log.info("visibility.owed_paged")
 
@@ -970,6 +932,7 @@ async def start_empty(connection: Connection) -> None:
         CREATE_UNDECIDED,
         CREATE_READ,
         *visibility_moving.TABLES,
+        *visibility_sums.TABLES,
     ):
         await connection.execute(table)
     cleared = (
@@ -982,6 +945,7 @@ async def start_empty(connection: Connection) -> None:
         CLEAR_UNDECIDED,
         CLEAR_READ,
         *visibility_moving.CLEARED,
+        *visibility_sums.CLEARED,
     )
     for statement in cleared:
         await connection.execute(statement)

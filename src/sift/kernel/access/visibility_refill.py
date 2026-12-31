@@ -32,6 +32,7 @@ from sift.kernel.access import visibility_moving as vm
 from sift.kernel.access import visibility_newest as vn
 from sift.kernel.access import visibility_owing as vo
 from sift.kernel.access import visibility_settled as vs
+from sift.kernel.access import visibility_sums as vsum
 from sift.kernel.audience import Audience
 from sift.kernel.db import Connection, Row, after_commit, before_commit
 from sift.kernel.db_writer import PAGE_HOLD_TARGET_MS, PagePacer
@@ -60,6 +61,7 @@ STEP_BODY = (
     " ON CONFLICT (user_id) DO UPDATE SET after = ''",
     "DELETE FROM visibility_owed WHERE user_id = NEW.user_id",
     "DELETE FROM visibility_owing WHERE user_id = NEW.user_id",
+    *vsum.DROPPED_FOR,
     "DELETE FROM viewer_entity_counts WHERE user_id = NEW.user_id",
     "DELETE FROM viewer_wall_totals WHERE user_id = NEW.user_id",
     "DELETE FROM viewer_pair_counts WHERE user_id = NEW.user_id",
@@ -171,6 +173,10 @@ class Paced:
         self.refill = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE, apart=True)
         self.fold = PagePacer(FIRST_PAGE, most=vs.OWED_FOLD_PAGE, apart=True)
         self.newest = PagePacer(FIRST_FOLDERS, most=vn.FIND_PAGE, apart=True)
+        self.sums = PagePacer(vsum.FIRST_BATCH, most=vsum.BATCH, target_ms=vsum.HOLD_MS)
+        self.moved = PagePacer(FIRST_PAGE, most=vsum.MOVE_PAGE, apart=True)
+        #: Batches thrown away in a row, and the pages of files to fold before another is read.
+        self.thrown, self.folds_first = 0, 0
         self.newest_within_ms = PAGE_HOLD_TARGET_MS
         self.pause = 0.0
 
@@ -185,6 +191,8 @@ class Paced:
         paced.refill = PagePacer(owed, most=owed, least=owed)
         paced.fold = PagePacer(owed, most=owed, least=owed)
         paced.newest = PagePacer(vn.FIND_PAGE, most=vn.FIND_PAGE, least=vn.FIND_PAGE)
+        paced.sums = PagePacer(vsum.BATCH, most=vsum.BATCH, least=vsum.BATCH)
+        paced.moved = PagePacer(vsum.MOVE_PAGE, most=vsum.MOVE_PAGE, least=vsum.MOVE_PAGE)
         paced.newest_within_ms = math.inf
         return paced
 
@@ -273,11 +281,58 @@ def no_page_runs(database: Database) -> asyncio.Lock:
 async def next_page(database: Database, paced: Paced | None = None) -> bool:
     """One page of what a press left owed, in its own write: a filing first, so a refill reads
     rows already decided, then the counts of a User left with no file, then the keys and words of
-    files taken, then a refill, then a fold, then the folders whose newest file went.
+    files taken, then a refill, then many files owed added up, then a fold, then their sums moved,
+    then the folders whose newest file went.
     False when nothing is owed. Without `paced` each page is the largest of its kind. A press's
     own run and the background's take turns, so the files read ahead are one filing's."""
+    paced = paced or Paced.largest()
+    if await _adds_up(database, paced) and await _add_up(database, paced):
+        return True
     async with no_page_runs(database):
-        return await _next_page(database, paced or Paced.largest())
+        return await _next_page(database, paced)
+
+
+_BEFORE_THE_SUMS = (
+    "SELECT 1 WHERE EXISTS (" + vd.ANY_FILING + ") OR EXISTS (" + viewer_leftover.ANY + ")"  # noqa: S608
+    " OR EXISTS (SELECT 1 FROM visibility_refill)"
+)
+
+
+async def _adds_up(database: Database, paced: Paced) -> bool:
+    """Whether enough files are owed to add up, and nothing that goes before them is."""
+    if paced.folds_first:
+        paced.folds_first -= 1
+        return False
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    many = await database.fetch_one(vsum.MANY_OWED, {"from": vsum.SUMMED_FROM})
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    return many is not None and await database.fetch_one(_BEFORE_THE_SUMS) is None
+
+
+async def _add_up(database: Database, paced: Paced) -> bool:
+    """One batch of owed files read and added up, then its sums kept in one write. Read while no
+    page is kept waiting: a file taken meanwhile throws it away. False where the fold takes them."""
+    with vsum.reading() as folded:
+        batch = await vsum.read_batch(database, paced.sums.size)
+        if batch is None:
+            paced.folds_first = vsum.FOLDS_BETWEEN
+            return False
+        async with no_page_runs(database), database.write() as connection:
+            began = time.monotonic()
+            kept = await vsum.write_batch(connection, batch, folded)
+        held_ms = (time.monotonic() - began) * 1000
+    if kept:
+        paced.thrown = 0
+        # Nobody is told: what is read is the same.
+        paced.sums.held(max(held_ms, batch.ms * vsum.HOLD_MS / vsum.LOOK_MS))
+    else:
+        paced.thrown += 1
+        # Half as many: the shorter it is read, the less is written meanwhile.
+        paced.sums.held(2 * vsum.HOLD_MS)
+        if paced.thrown >= vsum.THROWN_AWAY:
+            paced.thrown, paced.folds_first = 0, vsum.FOLDS_BETWEEN
+    paced.pause = paced.sums.pause
+    return True
 
 
 async def _next_page(database: Database, paced: Paced) -> bool:
@@ -305,6 +360,9 @@ async def _next_page(database: Database, paced: Paced) -> bool:
             announce(Audience.of_user(user), About.LIBRARY)
         elif moved := await vs.fold_owed(connection, paced.fold.size):
             pacer = paced.fold
+            announce(moved, About.LIBRARY)
+        elif moved := await vsum.move_page(connection, paced.moved.size):
+            pacer = paced.moved
             announce(moved, About.LIBRARY)
         else:
             # Nobody is told: a reader walks a folder still to be found, so no answer moves.
@@ -334,7 +392,7 @@ PACED: Callable[[], Paced] = Paced
 ANY_PAGE = (
     "SELECT 1 WHERE EXISTS (SELECT 1 FROM visibility_refill)"  # noqa: S608
     " OR EXISTS (SELECT 1 FROM visibility_filing) OR EXISTS (SELECT 1 FROM visibility_owed"
-    " WHERE owed = 1) OR EXISTS (SELECT 1 FROM visibility_move)"
+    " WHERE owed = 1) OR EXISTS (" + vsum.ANY + ") OR EXISTS (SELECT 1 FROM visibility_move)"
     " OR EXISTS (" + viewer_leftover.ANY + ")"
     " OR EXISTS (" + vn.ANY_TO_FIND + ")"
 )

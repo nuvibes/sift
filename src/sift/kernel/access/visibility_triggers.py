@@ -18,6 +18,7 @@ from sift.kernel.access import (
     visibility_panel,
     visibility_refill,
     visibility_settled,
+    visibility_sums,
     visibility_walls,
 )
 from sift.kernel.access.visibility_by_link import WAYS
@@ -873,6 +874,7 @@ def user_step(halves: _Recompute) -> list[str]:
         # First: a count dropped at a refill's start moves no wall total (`visibility_walls`).
         "DELETE FROM visibility_refill WHERE user_id = NEW.user_id",
         "DELETE FROM visibility_owing WHERE user_id = NEW.user_id",
+        *visibility_sums.DROPPED_FOR,
         *halves.rebuilt("NEW.user_id"),
         visibility_settled.DROP_USER_OWED.replace("<<USER>>", "NEW.user_id"),
     ]

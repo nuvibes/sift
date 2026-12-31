@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
+from sift.kernel.access import visibility_sums
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.access.filter_parts import guest_shelf
 
@@ -147,7 +148,7 @@ def triggers(halves: _Recompute, own: vt.Watched | None) -> Panel:
     for table, key in _EMPTIED_KEYS.items():
         name = "vis_" + table + "_emptied"
         same = " AND ".join(column + " = NEW." + column for column in key)
-        body = [vt._filled(_EMPTIED, TABLE=table, SAME=same)]
+        body = [vt._filled(_EMPTIED, TABLE=table, SAME=same), visibility_sums.emptied(table, same)]
         ddl = v._trigger(name, "UPDATE OF permitted", table, body, when="NEW.permitted <= 0")
         emptied.append((name, table, ddl))
     sweeps = (vt._COUNTS_EMPTIED, vt._PAIRS_EMPTIED)

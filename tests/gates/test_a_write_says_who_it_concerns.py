@@ -152,6 +152,7 @@ SILENT: dict[str, str] = {
         "a page of a hide whose press has not answered; the last page's write tells its User"
         " (`_pick_covers`)"
     ),
+    "kernel.access.visibility_refill._add_up": "files already taken from a reader, added up by thing; every count reads the same before and after, and the page that moves the sums announces",
     "kernel.access.visibility_refill.remember": "an empty write at start-up that learns the writer, so the pages a press leaves start; each page announces to its User",
     "kernel.db_boot._recorded_versions": "the schema's own version table, made at start-up with nobody connected to tell",
     "library_roots.service.remember_taken_whole": "the size and age of an archive whose pictures are all taken in, read only by the next scan; no screen draws it",
@@ -1099,6 +1100,7 @@ READS_AN_AUDIENCE: dict[str, str] = {
     "kernel.access.stamps": "the users one thing decides for, whose picture addresses it moves",
     "kernel.cache_stamp": "the users whose picture addresses a write moved",
     "kernel.access.visibility_settled": "the users whose counts a fold of owed files moved",
+    "kernel.access.visibility_sums": "the users whose counts a page of sums moved",
     "kernel.access.visibility_withdrawing": "the users a move about to be recorded takes files from",
     "slices.collections.service": "a collection's own readers, its owner and whoever is shown it",
     "slices.loops.service": "the makers of Loops that are theirs and the admins' alone to see",

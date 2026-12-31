@@ -37,6 +37,7 @@ KEEPERS = {
     "kernel/access/visibility_panel.py": "the kinds the filter panel reads, filled",
     "kernel/access/visibility_refill.py": "a reader's counts emptied and filled again",
     "kernel/access/visibility_settled.py": "the fold after each write",
+    "kernel/access/visibility_sums.py": "what a large loss owes, added up and moved into the counts",
     "kernel/access/visibility_tables.py": "the tables, and the check against the files",
     "kernel/access/visibility_triggers.py": "the triggers",
     "kernel/access/visibility_arrivals.py": "what newly reached a guest, as a count crosses nought",
