@@ -22,6 +22,8 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn(), replaceState: vi.fn() }));
 const Screen = (await import('./LibraryScreen.svelte')).default;
 let drawn: ReturnType<typeof mount> | undefined;
 
+const text = () => (document.body.textContent ?? '').replace(/\s+/g, ' ');
+
 afterEach(() => {
 	if (drawn) void unmount(drawn);
 	drawn = undefined;
@@ -29,20 +31,20 @@ afterEach(() => {
 	session.viewer = undefined;
 });
 
-async function open(): Promise<string> {
+/** The pane once its list has answered: `until` is on it. The parts under it are never answered. */
+async function open(until: string): Promise<string> {
 	session.viewer = { id: 'u1', username: 'one', role: 'admin' } as typeof session.viewer;
 	drawn = mount(Screen, { target: document.body });
 	await vi.waitFor(() => {
 		flushSync();
-		expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+		expect(text()).toContain(until);
 	});
-	return document.body.textContent ?? '';
+	return text();
 }
 
 it('says a folder is left out, and does not ask for a first one', async () => {
 	answers.hidden = true;
-	const words = await open();
-	expect(words).toContain(
+	const words = await open(
 		"Some folders aren't shown because Hidden is locked. Unlock Hidden to see all of your folders."
 	);
 	expect(words).not.toContain('No folders yet');
@@ -50,5 +52,5 @@ it('says a folder is left out, and does not ask for a first one', async () => {
 
 it('says nothing of Hidden where none is left out', async () => {
 	answers.hidden = false;
-	expect(await open()).not.toContain('Unlock Hidden');
+	expect(await open('No folders yet')).not.toContain('Unlock Hidden');
 });

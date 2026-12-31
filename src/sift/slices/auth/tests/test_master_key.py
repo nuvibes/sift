@@ -17,7 +17,7 @@ import pytest
 from argon2.low_level import Type, hash_secret_raw
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobBlocked, JobQueue, JobState, WorkerPool, register_handler
+from sift.kernel.jobs import JobQueue, JobState, WaitingForPassword, WorkerPool, register_handler
 from sift.kernel.jobs.worker_pool import JobContext
 from sift.kernel.log import redact
 from sift.kernel.secrets import open_secret, seal_secret
@@ -244,7 +244,7 @@ async def test_a_job_needing_a_login_blocks_then_resumes_when_someone_logs_in(
     async def needs_login(ctx: JobContext) -> None:
         ran["count"] += 1
         if master_keys.get(user_id) is None:
-            raise JobBlocked("needs a saved login")
+            raise WaitingForPassword("this login")
         # The key is here now; the work can proceed.
 
     register_handler("needs-login", needs_login, name="Test job")

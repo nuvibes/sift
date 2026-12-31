@@ -87,9 +87,10 @@ async def test_a_short_word_beside_an_indexed_one_costs_with_the_matches(
     large, again, total = await asyncio.to_thread(_read, path, viewer, "harbour ab")
     alone_large, _, _ = await asyncio.to_thread(_read, path, viewer, "harbour")
     assert (again, total) == (shown, 15)
-    # The short word's own share: what it adds to the indexed word's read.
+    # The short word's own share: what it adds to the indexed word's read, nothing where it
+    # narrows that read by more than it costs.
     added, added_large = small - alone, large - alone_large
-    assert added_large < 1.5 * added + 500, f"it added {added} steps, then {added_large}"
+    assert added_large < 1.5 * max(added, 0) + 500, f"it added {added} steps, then {added_large}"
     if who == "admin":
         # A guest's word is read over the files the guest may see (`per viewer` in the ledger).
         assert large < 1.5 * small, f"{small} steps over 330 files, {large} over 1,230"

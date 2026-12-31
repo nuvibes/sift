@@ -264,9 +264,11 @@ async def test_a_share_is_the_grant_s_line_while_the_grant_stands(
     )
 
     revoked = await history_of_asset(temp_db, access, actors.admin, world.solo)
+    guest = await temp_db.fetch_one("SELECT username FROM users WHERE id = ?", (actors.guest.id,))
+    assert guest is not None
     assert said(revoked)[-2:] == [
-        "You shared solo.mp4 with guest guest",
-        "You stopped sharing solo.mp4 with guest guest",
+        f"You shared solo.mp4 with guest {guest['username']}",
+        f"You stopped sharing solo.mp4 with guest {guest['username']}",
     ]
 
 
@@ -518,7 +520,8 @@ async def test_a_site_says_a_file_was_downloaded_from_it(
 
     events = await history_of_site(temp_db, actors.admin, world.site)
 
-    assert f"Sift downloaded {A_FILE} from site" in said(events)
+    # As the file is named today, not as the download recorded it (`A_FILE`).
+    assert "Sift downloaded solo.mp4 from site" in said(events)
 
 
 async def downloaded_at(database: Database, world: World, asset_id: str, name: str, at: int) -> str:
@@ -569,7 +572,7 @@ async def test_a_day_of_downloads_is_one_line_that_opens_to_its_files(
         for one in events
         for group in one.detail
     ] == [
-        ("2 files", [("asset", world.twin, "twin.mp4"), ("asset", world.solo, A_FILE)]),
+        ("2 files", [("asset", world.twin, "twin.mp4"), ("asset", world.solo, "solo.mp4")]),
     ]
     # The one file is named and linked on the line itself, so there is nothing to open.
     assert [(one.kind, one.id) for one in events[1].links] == [

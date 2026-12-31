@@ -395,7 +395,8 @@ async def test_a_line_names_its_object_today_and_a_rename_keeps_the_names_of_its
 
     lines = {one.id: one for one in await events_recent(temp_db, actors.admin)}
 
-    assert lines[linked].object is not None and lines[linked].object.name == "Third Name"
+    person = lines[linked].object
+    assert person is not None and person.name == "Third Name"
     assert [one.name for one in lines[renamed].subjects] == ["Second Name"]
 
 
