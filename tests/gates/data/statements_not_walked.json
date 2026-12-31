@@ -215,7 +215,7 @@
   "kernel.access.history_entity with:json_each": 4,
   "kernel.access.history_events select:folders": 1,
   "kernel.access.history_events select:json_each": 1,
-  "kernel.access.history_events select:workbench_decision_subjects": 3,
+  "kernel.access.history_events select:workbench_decision_subjects": 4,
   "kernel.access.history_events select:workbench_decisions": 1,
   "kernel.access.history_faces select:face_tracks": 1,
   "kernel.access.history_faces select:json_each": 1,
@@ -743,6 +743,9 @@
  "the files a pass still wants, counted or listed over the whole library: a debt, not a decision": {
   "kernel.content.identity select:assets walks assets": 3,
   "kernel.content.identity_counts select:asset_locations walks asset_locations": 1
+ },
+ "the groups of faces weighed when a grouping ends, and once at the update: a row per face of the groups asked about, read outside a write": {
+  "slices.faces.schema_weak select:face_detections": 1
  },
  "the pages of a hide, each kind of thing with its own form of one statement: the walk runs those of a person and a Photo Set": {
   "kernel.access.visibility_hiding insert:default_cover_owed": 8,

@@ -12,7 +12,7 @@
     "dedup": 9,
     "jobs": 25,
     "download": 42,
-    "faces": 59,
+    "faces": 60,
     "file_moves": 5,
     "file_transfers": 1,
     "user_state": 9,
@@ -30,7 +30,7 @@
     "ml_tuned": 1,
     "move_rules": 2,
     "performance": 5,
-    "photo_set_undo": 6,
+    "photo_set_undo": 7,
     "placeless": 1,
     "produced_files": 1,
     "save_log": 2,
@@ -1001,7 +1001,8 @@
         "pile_id": "text not null",
         "status": "text not null",
         "open": "integer not null",
-        "shut": "integer not null"
+        "shut": "integer not null",
+        "weak": "integer not null default 0"
       },
       "constraints": [
         "primary key ( user_id , pile_id )"
@@ -1032,6 +1033,7 @@
     "face_piles": {
       "columns": {
         "id": "text primary key",
+        "mostly_weak": "integer not null default 0",
         "status": "text not null check ( status in ( 'open' , 'ignored' ) )",
         "centroid": "blob not null",
         "size": "integer not null",
@@ -2104,8 +2106,9 @@
     },
     "photo_set_kept_out": {
       "columns": {
+        "place": "text",
         "zip_name": "text not null",
-        "folder_id": "text not null references folders ( id ) on delete cascade",
+        "folder_id": "text not null",
         "kept_at": "integer not null"
       },
       "constraints": [
@@ -4207,9 +4210,9 @@
     "ix_face_pair_answers_user": "create index ix_face_pair_answers_user on face_pair_answers ( user_id )",
     "ix_face_pile_proposals_folder": "create index ix_face_pile_proposals_folder on face_pile_proposals ( folder_id , person_id )",
     "ix_face_pile_proposals_person": "create index ix_face_pile_proposals_person on face_pile_proposals ( person_id )",
-    "ix_face_pile_seen_open": "create index ix_face_pile_seen_open on face_pile_seen ( user_id , status , open desc , pile_id )",
+    "ix_face_pile_seen_open": "create index ix_face_pile_seen_open on face_pile_seen ( user_id , status , weak , open desc , pile_id )",
     "ix_face_pile_seen_pile": "create index ix_face_pile_seen_pile on face_pile_seen ( pile_id )",
-    "ix_face_pile_seen_shut": "create index ix_face_pile_seen_shut on face_pile_seen ( user_id , status , shut desc , pile_id )",
+    "ix_face_pile_seen_shut": "create index ix_face_pile_seen_shut on face_pile_seen ( user_id , status , weak , shut desc , pile_id )",
     "ix_face_pile_unnamed_size": "create index ix_face_pile_unnamed_size on face_pile_unnamed ( unnamed , pile_id )",
     "ix_face_piles_id_status": "create index ix_face_piles_id_status on face_piles ( id , status )",
     "ix_face_piles_status": "create index ix_face_piles_status on face_piles ( status )",
@@ -4304,7 +4307,6 @@
     "ix_person_links_box": "create index ix_person_links_box on person_stash_box_links ( box_id )",
     "ix_person_tags_tag": "create index ix_person_tags_tag on person_tags ( tag_id )",
     "ix_photo_set_filling_left": "create index ix_photo_set_filling_left on photo_set_filling ( photo_set_id ) where done < total",
-    "ix_photo_set_kept_out_folder": "create index ix_photo_set_kept_out_folder on photo_set_kept_out ( folder_id )",
     "ix_photo_sets_archive": "create unique index ix_photo_sets_archive on photo_sets ( archive_root_id , archive_rel_path ) where archive_rel_path is not null",
     "ix_photo_sets_folder": "create unique index ix_photo_sets_folder on photo_sets ( folder_id ) where folder_id is not null",
     "ix_play_names_ref": "create index ix_play_names_ref on play_names ( user_id , kind , ref , since )",
@@ -4588,6 +4590,7 @@
     "face_pile_seen_moved": "face_pile_seen",
     "face_pile_seen_removed": "face_pile_seen",
     "face_pile_seen_status": "face_piles",
+    "face_pile_seen_weak": "face_piles",
     "face_pile_unnamed_added": "face_tracks",
     "face_pile_unnamed_moved": "face_tracks",
     "face_pile_unnamed_removed": "face_tracks",
