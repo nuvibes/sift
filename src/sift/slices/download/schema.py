@@ -15,7 +15,7 @@ from sift.slices.download.sources.registry import site_key
 log = get_logger(__name__)
 
 DOWNLOAD_COMPONENT = "download"
-DOWNLOAD_VERSION = 41
+DOWNLOAD_VERSION = 42
 
 
 # `state` has no 'blocked': waiting for cookies is the job's state; `paused` survives a restart.
@@ -369,6 +369,21 @@ async def _add_left_out_files(connection: Connection) -> None:
         await connection.execute(_LEFT_OUT_FILES)
 
 
+#: Version 42. A file's delete asks which items name it, and Insights when downloads ended: each
+#: read every row there is.
+FILE_AND_END_INDEXES = (
+    "CREATE INDEX IF NOT EXISTS ix_download_items_asset ON download_items(asset_id)"
+    " WHERE asset_id IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS ix_downloads_finished ON downloads(finished_at)"
+    " WHERE finished_at IS NOT NULL",
+)
+
+
+async def _add_indexes(connection: Connection, statements: tuple[str, ...]) -> None:
+    for statement in statements:
+        await connection.execute(statement)
+
+
 async def initialize_download(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         for statement in (
@@ -403,10 +418,11 @@ async def _later_steps(connection: Connection, on_disk: int) -> None:
     if 0 < on_disk < 39:
         await _add_waiting(connection)
     if on_disk < 40:
-        for statement in POINTER_INDEXES:
-            await connection.execute(statement)
+        await _add_indexes(connection, POINTER_INDEXES)
     if 0 < on_disk < 41:
         await _add_left_out_files(connection)
+    if on_disk < 42:
+        await _add_indexes(connection, FILE_AND_END_INDEXES)
 
 
 # The tables these keys name are built first.

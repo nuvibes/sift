@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The downloads table as version 30 had it, written out: the oldest shape a library may hold."""
+"""The downloads tables as version 30 had them, written out: the oldest shape a library may hold."""
 
 from __future__ import annotations
 
@@ -32,5 +32,15 @@ CREATE TABLE downloads (
   username_from  TEXT CHECK(username_from IN ('address','resolver','page')),
   remember       INTEGER CHECK(remember IN (0,1)),
   seen_at        INTEGER
+)
+"""
+
+ITEMS_AT_30 = """
+CREATE TABLE download_items (
+  url_hash   TEXT NOT NULL,
+  media_key  TEXT NOT NULL,
+  asset_id   TEXT REFERENCES assets(id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (url_hash, media_key)
 )
 """

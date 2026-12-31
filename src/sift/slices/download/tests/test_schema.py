@@ -21,7 +21,7 @@ from sift.slices.download.schema import (
     initialize_download,
 )
 from sift.slices.download.service import UsernameFrom
-from sift.slices.download.tests.schema_support import DOWNLOADS_AT_30
+from sift.slices.download.tests.schema_support import DOWNLOADS_AT_30, ITEMS_AT_30
 
 pytestmark = pytest.mark.anyio
 
@@ -109,6 +109,7 @@ async def test_the_step_to_33_adds_who_asked_and_leaves_older_rows_unasked(
             ):
                 await connection.execute(owner)
             await connection.execute(DOWNLOADS_AT_30)
+            await connection.execute(ITEMS_AT_30)
             for statement in (*_NAMED_FROM, *_LEFT_OUT):
                 await connection.execute(statement)
             await connection.execute(
@@ -151,6 +152,7 @@ async def test_the_step_to_35_links_a_creators_picture_to_its_username(
             ):
                 await connection.execute(owner)
             await connection.execute(DOWNLOADS_AT_30)
+            await connection.execute(ITEMS_AT_30)
             await _named_by_id(connection)
             await connection.execute("INSERT INTO sites (id) VALUES ('s1')")
             await connection.execute(
@@ -184,6 +186,7 @@ async def test_the_step_to_38_adds_the_refused_reads_and_leaves_older_rows_witho
             ):
                 await connection.execute(owner)
             await connection.execute(DOWNLOADS_AT_30)
+            await connection.execute(ITEMS_AT_30)
             await _named_by_id(connection)
             await connection.execute(
                 "INSERT INTO downloads (id, url, url_hash, created_at) VALUES ('d1', 'u', 'h', 0)"
@@ -208,6 +211,7 @@ async def test_the_step_to_39_adds_why_a_download_waits_and_leaves_older_rows_wi
             ):
                 await connection.execute(owner)
             await connection.execute(DOWNLOADS_AT_30)
+            await connection.execute(ITEMS_AT_30)
             await _named_by_id(connection)
             await connection.execute("ALTER TABLE downloads ADD COLUMN reads_refused TEXT")
             await connection.execute(
@@ -233,6 +237,7 @@ async def test_the_step_to_41_adds_which_files_were_left_out_and_leaves_older_ro
             ):
                 await connection.execute(owner)
             await connection.execute(DOWNLOADS_AT_30)
+            await connection.execute(ITEMS_AT_30)
             await _named_by_id(connection)
             await connection.execute(
                 "INSERT INTO downloads (id, url, url_hash, created_at) VALUES ('d1', 'u', 'h', 0)"
@@ -241,5 +246,31 @@ async def test_the_step_to_41_adds_which_files_were_left_out_and_leaves_older_ro
             await initialize_download(connection, 40)
         row = await database.fetch_one("SELECT left_out_files FROM downloads WHERE id = 'd1'")
         assert row is not None and row["left_out_files"] is None
+    finally:
+        await database.close()
+
+
+async def test_the_step_to_42_finds_a_files_downloads_and_when_they_ended_by_an_index(
+    tmp_path: Path,
+) -> None:
+    """A delete reads the items by their file, as their reference to it is kept true."""
+    database = await _bare(tmp_path, "at41")
+    try:
+        async with database.write() as connection:
+            await connection.execute("CREATE TABLE folders (id TEXT PRIMARY KEY)")
+            await connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY)")
+            await connection.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY)")
+            await connection.execute(DOWNLOADS_AT_30)
+            await connection.execute(ITEMS_AT_30)
+            await initialize_download(connection, 41)
+            await initialize_download(connection, 41)
+        items = await database.fetch_all(
+            "EXPLAIN QUERY PLAN SELECT 1 FROM download_items WHERE asset_id = 'a'"
+        )
+        assert "ix_download_items_asset" in items[0]["detail"]
+        ended = await database.fetch_all(
+            "EXPLAIN QUERY PLAN SELECT 1 FROM downloads WHERE finished_at > 5"
+        )
+        assert "ix_downloads_finished" in ended[0]["detail"]
     finally:
         await database.close()
