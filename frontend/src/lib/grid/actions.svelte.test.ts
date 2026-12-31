@@ -815,6 +815,21 @@ describe('a delete handed to a task', () => {
 		expect(vi.mocked(toasts.settle)).toHaveBeenCalledWith(7, 'Deleting 60 of 60 files', 'info');
 	});
 
+	it('says it is paused, and how far it got, until it goes on', async () => {
+		mocked.post
+			.mockResolvedValueOnce({ ...done, job_id: 'one' } as never)
+			.mockResolvedValueOnce({ state: 'paused', progress: 0.5, gone: [] } as never)
+			.mockResolvedValueOnce({ state: 'running', progress: 0.5, gone: [] } as never);
+		await wall().remove(many(0), 'disk');
+		const words = () => vi.mocked(toasts.advance).mock.lastCall?.[2];
+		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
+		expect(words()).toBe('Paused after deleting 15 of 30 files');
+		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
+		expect(words()).toBe('Deleting 15 of 30 files');
+		mocked.post.mockResolvedValueOnce({ state: 'done', progress: 1, gone: many(0) } as never);
+		await vi.advanceTimersByTimeAsync(FOLLOW_EVERY_MS);
+	});
+
 	it('stops the task from the x, and says where it stopped', async () => {
 		mocked.post.mockResolvedValueOnce({ ...done, job_id: 'one' } as never);
 		await wall().remove(many(0), 'disk');

@@ -141,6 +141,13 @@ function deletingWords(done: number, of: number, mode: DeleteMode): string {
 		: `Removing ${counted(done)} of ${counted(of)} files from Sift`;
 }
 
+/** What it says while a pause holds the task. */
+function pausedWords(done: number, of: number, mode: DeleteMode): string {
+	return mode === 'disk'
+		? `Paused after deleting ${counted(done)} of ${counted(of)} files`
+		: `Paused after removing ${counted(done)} of ${counted(of)} files from Sift`;
+}
+
 interface Followed {
 	jobId: string;
 	ids: string[];
@@ -276,7 +283,9 @@ class DeleteFollower {
 				return;
 			}
 			const { done, total } = reached(run);
-			toasts.advance(run.toast, { value: done, max: total }, deletingWords(done, total, run.mode));
+			const going = run.followed.filter((one) => !ENDED.includes(one.state));
+			const words = going.every((one) => one.state === 'paused') ? pausedWords : deletingWords;
+			toasts.advance(run.toast, { value: done, max: total }, words(done, total, run.mode));
 		}
 	}
 

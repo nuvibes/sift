@@ -16,7 +16,7 @@ from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
 from sift.kernel.jobs import TERMINAL_STATES as ENDED
-from sift.kernel.jobs import JobQueue
+from sift.kernel.jobs import JobQueue, WorkerPool
 from sift.kernel.log import get_logger
 from sift.kernel.reach import (
     MOST_LEFT_NAMED,
@@ -29,7 +29,7 @@ from sift.kernel.reach import (
 from sift.kernel.seams import ForgetGoneSeam
 from sift.kernel.selections import SELECTIONS, FilesAsked, Selections
 from sift.kernel.wire import Wire
-from sift.kernel.wiring import part_of
+from sift.kernel.wiring import part_of, part_or_none
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.delete.folder_task import start as start_folder_task
 from sift.slices.delete.refusals import (
@@ -224,10 +224,14 @@ class DeleteFollowed(Wire):
     asset_ids: list[str] = Field(default_factory=list, max_length=MOST_IN_ONE_PRESS)
 
 
+def _pool(request: Request) -> WorkerPool | None:
+    return part_or_none(request, wiring.POOL)
+
+
 class DeleteProgress(Wire):
     """How far a delete handed to a task has got, and which of the files asked about are gone."""
 
-    #: The task's state; "done" for one the queue no longer lists.
+    #: The task's state, "paused" while a pause holds it; "done" for one the queue no longer lists.
     state: str
     progress: float
     #: What it did, once it has ended: what went, and why anything stayed.
@@ -245,6 +249,7 @@ async def delete_progress(
     queue: Annotated[JobQueue, Depends(wiring.queue)],
     access: Annotated[Repository, Depends(wiring.access)],
     database: Annotated[Database, Depends(wiring.database)],
+    pool: Annotated[WorkerPool | None, Depends(_pool)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> DeleteProgress:
     """Follow a delete this admin handed to a task. Writes nothing. Admin-only."""
@@ -262,7 +267,7 @@ async def delete_progress(
     lines = (await lines_for(database, access, viewer, {job.id: job.payload})).get(job.id)
     note = text_of(lines.note) if lines is not None and lines.note else job.note
     return DeleteProgress(
-        state=str(job.state),
+        state=str(job.state if pool is None else await pool.holding.state_of(job)),
         progress=job.progress,
         note=note or None if job.state in ENDED else None,
         gone=gone,

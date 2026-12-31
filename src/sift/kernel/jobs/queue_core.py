@@ -136,6 +136,9 @@ class QueueCore:
         #: The jobs held by a worker of this process, each with its worker, and when the last
         #: heartbeat of each landed.
         self.in_hand: dict[tuple[str, str], int] = {}
+        #: The running jobs the last pause still waits for, and who hears that it waits for none.
+        self._pausing: set[str] = set()
+        self._pause_listeners: list[Callable[[], None]] = []
 
     def _now(self) -> int:
         return int(self._clock())
@@ -243,6 +246,29 @@ class QueueCore:
     def listen_for_run_ends(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Hear that a whole run ended. Returns the call that stops it."""
         return _listen(self._run_end_listeners, listener)
+
+    def _pause_waits_for(self, held: set[str]) -> None:
+        """A pause was asked: it lands once none of these running jobs is in a worker's hand."""
+        self._pausing = held & {job_id for job_id, _worker in self.in_hand}
+        if not self._pausing:
+            self._say_a_pause_landed()
+
+    def put_down(self, job_id: str, worker_id: str) -> None:
+        """A worker is done with a job, which may be the last one a pause waited for."""
+        del self.in_hand[job_id, worker_id]
+        if job_id in self._pausing:
+            self._pausing.discard(job_id)
+            if not self._pausing:
+                self._say_a_pause_landed()
+
+    def listen_for_pauses(self, listener: Callable[[], None]) -> Callable[[], None]:
+        """Hear that the last job a pause waited for has stopped. Returns the call that stops it."""
+        return _listen(self._pause_listeners, listener)
+
+    def _say_a_pause_landed(self) -> None:
+        # Told as an end is: nothing moves after it, and what was counted while files did is wrong.
+        _tell(self._pause_listeners)
+        announce_now(EVERY_ADMIN, About.ENDED)
 
     def _say_a_run_ended(self) -> None:
         # Before the page, which reads as it is told.

@@ -198,3 +198,38 @@ async def test_a_pause_of_one_row_pressed_in_the_same_moment_is_kept(
     monkeypatch.setattr(job_queue._db, "fetch_all", pressed_after_the_read)
     await job_queue.follow_the_pause(Pause(everything=True))
     assert await _asked(job_queue, job_id) == "pause"
+
+
+async def test_a_pause_is_told_once_when_the_last_running_job_has_stopped(
+    job_queue: JobQueue,
+) -> None:
+    """The totals of a paused import stood 38 files too high until the page's next read."""
+    let_go = {"first": asyncio.Event(), "second": asyncio.Event()}
+
+    async def until_let_go(context: JobContext) -> None:
+        await let_go[context.job.type].wait()
+
+    told: list[int] = []
+    job_queue.listen_for_pauses(lambda: told.append(len(job_queue.in_hand)))
+    for kind in let_go:
+        register_handler(kind, until_let_go, name=kind)
+        await job_queue.enqueue(kind, {})
+    pool = WorkerPool(job_queue, concurrency=2, poll_interval=0.01, heartbeat_interval=60)
+    await pool.start()
+    try:
+        await wait_until(lambda: len(job_queue.in_hand) == 2)
+        pool.holding.hold()
+        await pool.holding.kept()
+        let_go["first"].set()
+        await wait_until(lambda: len(job_queue.in_hand) == 1)
+        assert told == [], "one still runs"
+        let_go["second"].set()
+        await wait_until(lambda: told == [0])
+        pool.holding.release()
+        await pool.holding.kept()
+        assert told == [0], "a resume is no pause"
+        pool.holding.hold()
+        await pool.holding.kept()
+        assert told == [0, 0], "with nothing running it has landed already"
+    finally:
+        await pool.stop()

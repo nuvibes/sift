@@ -36,6 +36,8 @@
 		ontoggle?: () => void;
 		/** The presses that stand on the row, and the menu behind its dots. */
 		presses?: Snippet;
+		/** The one of them a stopped row waits for, which stands on it on a phone too. */
+		needed?: Snippet;
 		dots?: Snippet;
 		/** What stands under an opened row: its sentences, then rows of its own. */
 		detail?: Snippet;
@@ -59,6 +61,7 @@
 		opened = false,
 		ontoggle,
 		presses,
+		needed,
 		dots,
 		detail,
 		rows
@@ -119,8 +122,12 @@
 	</div>
 	<div class="when wide" role="cell">{when}</div>
 	<div class="acts" role="cell">
-		<!-- On a phone every press is behind the dots, a finger's size, at the name's end. -->
-		{#if !phoneWidth.yes}<span class="presses">{@render presses?.()}</span>{/if}
+		<!-- On a phone the presses are behind the dots at the name's end, but the one it waits for. -->
+		{#if phoneWidth.yes}
+			{#if needed}<span class="needed">{@render needed()}</span>{/if}
+		{:else}
+			<span class="presses">{@render presses?.()}</span>
+		{/if}
 		{@render dots?.()}
 	</div>
 </div>
@@ -358,6 +365,10 @@
 			grid-area: name;
 			min-block-size: var(--touch-target);
 			padding-inline-end: var(--touch-target);
+		}
+
+		.task-row:has(.needed) .name {
+			padding-inline-end: calc(3.5 * var(--touch-target));
 		}
 
 		.state {

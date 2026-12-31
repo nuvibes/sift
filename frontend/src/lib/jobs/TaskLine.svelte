@@ -113,9 +113,13 @@
 	</Tooltip>
 {/snippet}
 
+{#snippet needed()}
+	{@render press(COPY.resume, 'play_arrow', () => acts.pause(row, false))}
+{/snippet}
+
 {#snippet presses()}
 	{#if row.paused}
-		{@render press(COPY.resume, 'play_arrow', () => acts.pause(row, false))}
+		{@render needed()}
 	{:else if row.going}
 		{@render press(COPY.pause, 'pause', () => acts.pause(row, true))}
 	{:else if row.unmade && !row.ready}
@@ -208,6 +212,7 @@
 	{opened}
 	ontoggle={part ? undefined : () => ontoggle?.(row.id, !opened)}
 	presses={part ? undefined : presses}
+	needed={!part && row.paused ? needed : undefined}
 	{dots}
 	{detail}
 	rows={parts}

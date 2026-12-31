@@ -229,6 +229,27 @@ def test_the_routes_take_a_selection_and_answer_with_its_task(
     assert task_said["title"] == "Remove clip.mp4 from Sift"
 
 
+def test_a_delete_a_pause_holds_is_followed_as_paused(
+    client: TestClient,  # noqa: F811 (the fixture)
+    library: Path,  # noqa: F811 (the fixture)
+) -> None:
+    """Its row only waits while everything is paused, so the wall went on saying it was deleting."""
+    sign_in(client, "admin")
+    selected = client.post("/api/selections").json()
+    asked = {"selection": {"id": selected["id"]}}
+    assert client.post("/api/jobs/pause", json={}).json()["paused"]
+    job_id = client.post("/api/assets/delete", json={**asked, "mode": "sift"}).json()["job_id"]
+
+    def states() -> tuple[str, str]:
+        one = client.post("/api/assets/delete/progress", json={"job_id": job_id}).json()
+        whole = client.get(f"/api/selections/{selected['id']}", params={"task": job_id}).json()
+        return one["state"], whole["task"]["state"]
+
+    assert states() == ("paused", "paused")
+    client.post("/api/jobs/resume-all")
+    until_here(lambda: states() == ("done", "done") or None, "the delete ends")
+
+
 def test_a_guest_deletes_no_selection(
     client: TestClient,  # noqa: F811 (the fixture)
 ) -> None:

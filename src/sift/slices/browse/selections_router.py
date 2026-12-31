@@ -15,12 +15,12 @@ from sift.kernel.access.job_lines import lines_for
 from sift.kernel.access.sentences_pieces import text_of
 from sift.kernel.db import Database
 from sift.kernel.http import IN_WORDS
-from sift.kernel.jobs import TERMINAL_STATES, Job
+from sift.kernel.jobs import TERMINAL_STATES, Job, WorkerPool
 from sift.kernel.seams import FilterEngine
 from sift.kernel.selections import SELECTIONS, UNDO, Kept, Selections
 from sift.kernel.selections.store import LIST_FILES, Lister
 from sift.kernel.wire import MayQuoteAPath, UndoPoint, Wire
-from sift.kernel.wiring import FILTER_ENGINE, part_of
+from sift.kernel.wiring import FILTER_ENGINE, part_of, part_or_none
 from sift.slices.auth import csrf_protect, current_viewer
 from sift.slices.browse.service import SERVICE, BrowseService
 from sift.slices.browse.wall_question import WallQuestion, searches_by_meaning
@@ -95,6 +95,10 @@ async def _undo_of(job: Job, database: Database, viewer: Viewer) -> UndoPoint | 
     return UndoPoint(kind=kept["kind"], id=kept["id"])
 
 
+def _pool(request: Request) -> WorkerPool | None:
+    return part_or_none(request, wiring.POOL)
+
+
 async def _view(
     kept: Kept,
     selections: Selections,
@@ -103,6 +107,7 @@ async def _view(
     viewer: Viewer,
     *,
     asked: str | None = None,
+    pool: WorkerPool | None = None,
 ) -> SelectionView:
     job = await selections.task_of(kept, asked)
     task = None
@@ -114,7 +119,7 @@ async def _view(
         task = SelectionTask(
             job_id=job.id,
             title=await selections.title_for(viewer, kept, job),
-            state=str(job.state),
+            state=str(job.state if pool is None else await pool.holding.state_of(job)),
             progress=job.progress,
             note=note or None,
             undo=await _undo_of(job, database, viewer),
@@ -184,12 +189,13 @@ async def read_selection(
     access: Annotated[Repository, Depends(wiring.access)],
     database: Annotated[Database, Depends(wiring.database)],
     viewer: Annotated[Viewer, Depends(current_viewer)],
+    pool: Annotated[WorkerPool | None, Depends(_pool)],
     #: One task that was given it, by id; left out, the last one that was.
     task: Annotated[str | None, Query(max_length=64)] = None,
 ) -> SelectionView:
     """A selection of this User's own, and how far the task acting on it is."""
     kept = await selections.of(viewer, selection_id)
-    return await _view(kept, selections, access, database, viewer, asked=task)
+    return await _view(kept, selections, access, database, viewer, asked=task, pool=pool)
 
 
 @router.delete(

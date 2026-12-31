@@ -249,3 +249,11 @@ def test_canceling_a_run_of_named_products_stops_the_run_they_are_of(client: Tes
     pictures = ledger.started("generate_file", products=["thumbnails"])
     assert client.post(f"/api/jobs/{one}/cancel").status_code == 204
     assert (prints.stopped, pictures.stopped) == (True, False)
+
+
+def test_what_is_left_is_counted_again_as_a_pause_lands(app: FastAPI, client: TestClient) -> None:
+    """Work a pause holds still waits, so its finished files never made the count wrong."""
+    ahead, queue = app.state.work_ahead, app.state.queue
+    ahead._asked_at = 1.0
+    queue._pause_waits_for(set())
+    assert ahead._asked_at is None

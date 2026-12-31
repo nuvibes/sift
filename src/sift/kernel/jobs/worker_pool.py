@@ -533,7 +533,7 @@ class WorkerPool:
         try:
             await self._run(job, worker_id)
         finally:
-            del self._queue.in_hand[job.id, worker_id]
+            self._queue.put_down(job.id, worker_id)
 
     async def _work(self, worker_id: str, own_stop: asyncio.Event) -> None:
         """Claim, run, settle, repeat: an error escaping here would lose the worker for good."""

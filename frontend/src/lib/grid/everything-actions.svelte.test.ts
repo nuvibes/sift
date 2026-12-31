@@ -150,6 +150,19 @@ describe('what each act sends', () => {
 	});
 });
 
+it('says a task a pause holds is paused, with how far it got', async () => {
+	await acts.remove(all(), 'disk');
+	const task = { job_id: 'job', title: 'Delete 4,999 files from disk', progress: 0.02 };
+	server.task = { ...task, state: 'paused', note: 'Deleted 96 files from disk.' };
+	await passes();
+	expect(said()?.message).toBe(
+		'Delete 4,999 files from disk \u2014 Paused. Deleted 96 files from disk.'
+	);
+	server.task = { ...task, state: 'paused', note: null };
+	await passes();
+	expect(said()?.message).toBe('Delete 4,999 files from disk \u2014 Paused');
+});
+
 describe('hiding everything', () => {
 	const done = (note: string | null) => ({
 		job_id: 'job',

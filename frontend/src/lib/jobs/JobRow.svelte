@@ -140,15 +140,16 @@
 	</Tooltip>
 {/snippet}
 
+{#snippet resume()}{@render press(COPY.resume, 'play_arrow', pause)}{/snippet}
+{#snippet again()}{@render press(COPY.tryAgain, 'sync', () => onretry(job))}{/snippet}
+
 {#snippet presses()}
-	{#if pausable}
-		{#if isPaused}{@render press(COPY.resume, 'play_arrow', pause)}{:else}{@render press(
-				COPY.pause,
-				'pause',
-				pause
-			)}{/if}
+	{#if pausable && isPaused}
+		{@render resume()}
+	{:else if pausable}
+		{@render press(COPY.pause, 'pause', pause)}
 	{:else if retries}
-		{@render press(COPY.tryAgain, 'sync', () => onretry(job))}
+		{@render again()}
 	{:else}<span></span>{/if}
 	{#if cancels}{@render press(COPY.cancel, 'close', () => oncancel(job))}{/if}
 {/snippet}
@@ -248,6 +249,7 @@
 	{opened}
 	ontoggle={more ? toggle : undefined}
 	{presses}
+	needed={pausable && isPaused ? resume : retries && shown === 'failed' ? again : undefined}
 	{dots}
 	{detail}
 	rows={steps}

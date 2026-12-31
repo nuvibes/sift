@@ -164,7 +164,7 @@ export class KeptSelection {
 			toasts.advance(
 				toast,
 				{ value: Math.round(task.progress * files), max: files },
-				joinCounts(task.title, task.note ?? '')
+				joinCounts(task.title, howFar(task))
 			)
 		);
 		this.#following -= 1;
@@ -227,6 +227,12 @@ const SENT = 'Working on the files you selected';
 async function cancel(jobId: string): Promise<void> {
 	// A task that ended meanwhile has nothing to stop, which is what was asked.
 	await api.post(`/jobs/${jobId}/cancel`).catch(() => undefined);
+}
+
+/** What a task that has not ended says after its name: how far it is, and that it is paused. */
+function howFar({ state, note }: TaskOverAll): string {
+	if (state !== 'paused') return note ?? '';
+	return note ? `Paused. ${note}` : 'Paused';
 }
 
 function outcome(task: TaskOverAll | null): { words: string; tone: ToastTone } {

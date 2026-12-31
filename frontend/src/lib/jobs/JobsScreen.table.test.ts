@@ -273,6 +273,32 @@ describe('a row of the table', () => {
 		);
 	});
 
+	it('keeps on the row of a phone the one press a stopped row waits for', async () => {
+		phoneWidth.yes = true;
+		const failed = { type: 'transcode', name: 'Convert dunes', state: 'failed' as const };
+		const steps = {
+			...{ count: 0, by_state: {}, state: 'paused' as const, subject: null, subject_id: null },
+			...{ failure: null, at_least: false, cap: 1000 }
+		};
+		page = queuePage({
+			...{ families: { ...FAMILIES, scan: { ...FAMILIES.scan, record: held('paused') } } },
+			jobs: [
+				run('d1', { type: 'delete_files', name: 'Delete 90 files from disk', steps }),
+				run('t1', failed),
+				run('t2', { ...failed, name: 'Convert reeds', state: 'canceled' })
+			],
+			...{ total: 3, paused: true }
+		});
+		await open();
+		const needed = [...host.querySelectorAll('.needed button')];
+		const names = needed.map((one) => one.getAttribute('aria-label'));
+		expect(names).toContain('Resume: Scan');
+		expect(names).toContain('Resume: Delete 90 files from disk');
+		expect(names).toContain('Try again: Convert dunes');
+		expect(names).not.toContain('Try again: Convert reeds');
+		expect(host.querySelector('.presses')).toBeNull();
+	});
+
 	it('runs a task at rest, and offers no press to one that is off', async () => {
 		answers = { '/tasks/duplicates/run': { job_ids: ['j1'], starts_at: null } };
 		await open();

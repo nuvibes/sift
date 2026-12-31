@@ -12,6 +12,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
+from sift.kernel.jobs.queue_rows import Job, JobState
 from sift.kernel.log import get_logger
 
 log = get_logger(__name__)
@@ -128,6 +129,17 @@ class Holding:
             await self._keep(self.pause)
         except Exception:
             log.exception("jobs.pause_not_kept", everything=self.held_all)
+
+    async def state_of(self, job: Job) -> JobState:
+        """The job's state as every screen says it: one that waits while a pause holds it is
+        paused, though its row only waits."""
+        from sift.kernel.jobs.registry import made_by
+
+        if job.state is not JobState.QUEUED:
+            return job.state
+        named = job.payload.get("products")
+        made = await made_by(job.type, [str(one) for one in named] if named else ())
+        return JobState.PAUSED if self.pause.holds(job.type, made) else job.state
 
     async def kept(self) -> None:
         """Wait until every change so far is written."""

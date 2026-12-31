@@ -699,9 +699,12 @@ class Settling(HandOffs):
         rows = await self._db.fetch_all(_RUNNING_NOW)
         to_ask: list[str] = []
         to_let_go: list[str] = []
+        stopping: set[str] = set()
         for row in rows:
             kind = str(row["type"])
             held = pause.holds(kind, await made_by(kind, _products_named(row["products"])))
+            if held:
+                stopping.add(str(row["id"]))
             if held and row["stop_wanted"] in (None, PAUSE_WITHDRAWN):
                 to_ask.append(str(row["id"]))
             elif not held and row["stop_wanted"] == PAUSED_WITH_ITS_KIND:
@@ -715,6 +718,8 @@ class Settling(HandOffs):
         if told:
             log.info("jobs.pause_followed", asked=len(to_ask), let_go=len(to_let_go))
             self._stop_asked(told)
+        if pause != Pause():
+            self._pause_waits_for(stopping)
 
     async def put_back(self, job_id: str, worker_id: str) -> bool:
         """Put a job claimed as its kind was being paused back in the line, not begun."""

@@ -165,6 +165,7 @@ def build_work_ahead(
     # Each counter belongs to whoever owns the record it reads.
     ahead = WorkAhead(to_read=partial(_walks_to_read, queue, store.library))
     queue.listen_for_run_ends(ahead.run_ended)
+    queue.listen_for_pauses(ahead.moved_by_hand)
     ahead.register(media_jobs.PROBE, store.content.unread_count)
 
     # One counter per pass; a run's page job weighs nothing, or its files would count twice.
