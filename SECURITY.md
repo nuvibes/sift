@@ -87,6 +87,8 @@ body past 1 MB unless the route takes an upload and the request carries a signed
 
 Sift treats a request as coming from outside when any one of these is true:
 
+- it arrives on the port Sift keeps for a tunnel or proxy, which is the port after its own (5172
+  by default). Nothing written on the request changes this.
 - it carries a proxy's header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`,
   `Via` and the like)
 - it names Sift's public address as its host, or a browser marks it as coming from a page there
@@ -99,12 +101,13 @@ proxy a stranger gets the limits, sign-in code and password checks of somebody a
 can claim to be anybody. Sift refuses a browser's own sign-in through it, because the browser names
 the public page, but that doesn't stop a script.
 
-Run the proxy on the same computer, and have it pass on the host and the caller's address. A
-minimal nginx example:
+Run the proxy on the same computer and point it at port 5172, so every request it carries counts
+as coming from outside whatever the proxy writes. Have it pass on the host and the caller's address
+as well. Point nothing else at that port. A minimal nginx example:
 
 ```nginx
 location / {
-    proxy_pass http://127.0.0.1:5171;
+    proxy_pass http://127.0.0.1:5172;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
