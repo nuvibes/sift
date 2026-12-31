@@ -8,6 +8,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
+from sift.kernel.access import visibility_sums
 from sift.kernel.access.folders_gone import keep_held
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import Family
@@ -68,6 +69,7 @@ async def a_weighed_run(app: Any, during: During) -> None:
 #: Two more things the queue does with no request, and a read only a hidden name runs.
 LEFT_TO_ANOTHER = "job a run leaves its work to the one waiting"
 LET_GO = "job walks let go with their folder"
+FOLDED = "job a write beside a page being read"
 NAMED = "faces a name whose person is hidden"
 GONE = "job a folder's row goes"
 _HELD_TYPE = "ledger_held"
@@ -76,7 +78,8 @@ _HELD_TYPE = "ledger_held"
 async def what_no_ask_reaches(
     app: Any, lib: FixtureLibrary, data_dir: Path, during: During
 ) -> None:
-    """A run giving way to its like, the walks of a folder that has gone, and who has a name."""
+    """A run giving way to its like, the walks of a folder that has gone, a write beside a page of
+    counts being read, and who has a name."""
     queue = part_of_app(app, QUEUE)
     database = part_of_app(app, DATABASE)
     walk = sorted(folder_job_types())[0]
@@ -93,5 +96,9 @@ async def what_no_ask_reaches(
         assert await let_walks_go(database) == 1, "one walk's folder has gone"
     with during(GONE):
         await keep_held(database, [lib.folder], root_id=lib.root)
+    # In a request it takes a write that lands while a page is read: the machine's timing.
+    with during(FOLDED), visibility_sums.reading():
+        async with database.write() as connection:
+            await visibility_sums.folding(connection)
     with during(NAMED):
         await PeopleStore(database, data_dir=data_dir).people_of_a_name("Fixture person")
