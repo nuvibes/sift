@@ -185,7 +185,7 @@ describe('when it cannot finish', () => {
 		expect((outcome as { reason: string }).reason).toContain(
 			'the copy is smaller than the original'
 		);
-		expect((outcome as { reason: string }).reason).toContain('Nothing was lost');
+		expect((outcome as { reason: string }).reason).toContain("You didn't lose anything.");
 		/* The database is still where it was, which is the whole promise. */
 		expect(await there(path.join(current.dataDir, 'sift.sqlite3'))).toBe(true);
 		expect(await sizeOf(current.dataDir)).toBe(550);
@@ -215,7 +215,7 @@ describe('refusals that need the disk to be in a bad mood', () => {
 		const target = await emptyFolder('other-drive');
 		fake.readdirCode = 'EACCES';
 
-		expect(await refuse(current, target)).toBe("Sift couldn't read that folder.");
+		expect(await refuse(current, target)).toBe("Sift couldn't open that folder.");
 	});
 
 	it('refuses a folder it cannot write to, BEFORE anything has been stopped', async () => {
@@ -223,7 +223,9 @@ describe('refusals that need the disk to be in a bad mood', () => {
 		const target = await emptyFolder('other-drive');
 		fake.refuseWrites = true;
 
-		expect(await refuse(current, target)).toBe("Sift can't write to that folder.");
+		expect(await refuse(current, target)).toBe(
+			"Sift doesn't have permission to save files in that folder."
+		);
 	});
 
 	it('counts a file that went between the listing and the stat as nothing rather than failing', async () => {
@@ -244,7 +246,7 @@ describe('a source folder that cannot be listed', () => {
 		const outcome = await move(current, target);
 
 		expect(outcome).toMatchObject({ ok: false });
-		expect((outcome as { reason: string }).reason).toContain('Nothing was lost');
+		expect((outcome as { reason: string }).reason).toContain("You didn't lose anything.");
 		expect(await there(path.join(current.dataDir, 'quarantine', 'bad.mp4'))).toBe(true);
 		expect(await there(path.join(current.dataDir, 'sift.sqlite3'))).toBe(true);
 	});

@@ -106,7 +106,7 @@ describe('asked by the backend, for an admin on another computer', () => {
 
 		expect((await scene.link.openLibrary('Z:\\Nowhere\\data')).answer).toEqual({
 			ok: false,
-			refusal: "Sift hasn't opened that library before."
+			refusal: "You haven't opened that library in Sift before."
 		});
 		expect((await scene.link.openLibrary(LIBRARY.dataDir)).answer.ok).toBe(false);
 		const taken = await scene.link.openLibrary(OTHER.dataDir);
@@ -129,7 +129,7 @@ describe('asked by the backend, for an admin on another computer', () => {
 		expect(scene.backends).toHaveLength(before);
 		expect(scene.said).toContainEqual([
 			'library.switch_refused',
-			{ refusal: "Sift isn't running a library on this device." }
+			{ refusal: "This device doesn't have a library open." }
 		]);
 	});
 

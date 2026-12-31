@@ -109,7 +109,7 @@ export function bundleLogs(ask: BundleAsk): Promise<Bundled> {
 			const line = said.trim().split('\n')[0]?.trim();
 			done({
 				ok: false,
-				reason: line || `Sift stopped with exit code ${String(code)} while creating the log file`
+				reason: line || `Sift closed with exit code ${String(code)} while creating the log file`
 			});
 		});
 	});
@@ -130,7 +130,7 @@ export function registerLogArchive(
 		if (frame === null) return refused("this page isn't part of Sift");
 		if (typeof name !== 'string') return refused('the log file has no name');
 		if (reachOf(frame.url) === 'remote' && !takeGesture(event.sender))
-			return refused('Sift saves a log only after you press Download log');
+			return refused('Click Download log to save the log');
 		const base = path.win32.basename(name);
 		if (base === '' || base === '.' || base === '..') return refused('the log file has no name');
 		try {

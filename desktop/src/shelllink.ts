@@ -279,7 +279,7 @@ export function openShellLink(
 					path,
 					reason: error instanceof Error ? error.message : String(error)
 				});
-				answer(response, 500, { detail: "Sift couldn't finish what you chose." });
+				answer(response, 500, { detail: "Sift couldn't finish that action." });
 			}
 		})();
 	});

@@ -35,15 +35,14 @@ export const DOOR_WORDS = {
 	username: 'Username',
 	password: 'Password',
 	code: 'Code',
-	codeHelp: 'From your authenticator app, or one of your backup codes.',
+	codeHelp: 'Enter the code from your authenticator app, or a backup code.',
 	action: 'Sign in',
 	starting: `Starting Sift${ELLIPSIS}`,
 	libraryCheck: `Checking your library after an update${ELLIPSIS}`,
-	libraryCheckWhy:
-		'The whole library file is read before an update changes it, so damage is found first.',
+	libraryCheckWhy: 'Sift checks your whole library for damage before it updates it.',
 	refused: 'Incorrect username or password.',
-	busy: 'A sign-in for that username is already being checked. Try again in a moment.',
-	unreached: "Sift didn't answer. Try again in a moment."
+	busy: 'Sift is already checking a sign-in for that username. Try again in a moment.',
+	unreached: "Sift didn't respond. Try again in a moment."
 } as const;
 
 /** What a press waits in: the server starting, or the server checking it. */

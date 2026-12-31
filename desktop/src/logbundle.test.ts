@@ -138,7 +138,7 @@ describe('downloading the log with no backend', () => {
 
 		expect(await made).toEqual({
 			ok: false,
-			reason: 'Sift stopped with exit code 0 while creating the log file'
+			reason: 'Sift closed with exit code 0 while creating the log file'
 		});
 	});
 
@@ -286,7 +286,7 @@ describe('the page asking for the archive', () => {
 		};
 
 		expect(await ipcRenderer.invoke(SAVE_LOG_ARCHIVE, 'Sift log.zip')).toEqual({
-			reason: 'Sift saves a log only after you press Download log'
+			reason: 'Click Download log to save the log'
 		});
 		notePress(sender.sender as object);
 		expect(await ipcRenderer.invoke(SAVE_LOG_ARCHIVE, 'Sift log.zip')).toEqual({

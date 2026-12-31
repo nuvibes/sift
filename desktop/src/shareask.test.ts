@@ -146,7 +146,7 @@ describe('a drag from a Sift on another computer', () => {
 		expect(shareAnswers.touched).toEqual([]);
 		expect(addon.calls.at(-1)?.verb).toBe('startStreamedDrag');
 		expect(dialogCalls).toHaveLength(1);
-		expect(dialogCalls[0]?.message).toBe(`Open files straight from ${SHARE}?`);
+		expect(dialogCalls[0]?.message).toBe(`Open files directly from ${SHARE}?`);
 		expect(dialogCalls[0]?.detail).toContain(AWAY);
 		/* The safe answer is the default and the one Escape gives. */
 		expect(dialogCalls[0]).toMatchObject({ defaultId: NO, cancelId: NO });

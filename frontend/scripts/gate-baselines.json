@@ -71,11 +71,6 @@
 	},
 	"vocabulary": {
 		"plainer_words": {
-			"desktop/installer/installer.nsh": 2,
-			"desktop/src/backend.ts": 4,
-			"desktop/src/door.ts": 1,
-			"desktop/src/library-reading.ts": 1,
-			"desktop/src/wayback.ts": 6,
 			"lib/capture/copy-out.ts": 2,
 			"lib/components/AssetModal.svelte": 1,
 			"lib/components/AssetNamed.svelte": 1,
@@ -162,7 +157,6 @@
 			"routes/tags/new/+page.svelte": 1
 		},
 		"capital_names": {
-			"desktop/installer/installer.nsh": 1,
 			"lib/components/common/FileVerbs.svelte": 6,
 			"lib/components/common/pick-labels.ts": 4,
 			"lib/components/common/SharingMark.svelte": 4,

@@ -198,7 +198,7 @@ describe('changing the listening address while running', () => {
 		await expect(backend.listenOnNetwork(true)).resolves.toBe(false);
 
 		expect(gaveUp).toHaveBeenCalledOnce();
-		expect(gaveUp.mock.calls[0]?.[0]).toContain('other devices can open this library');
+		expect(gaveUp.mock.calls[0]?.[0]).toContain('network sharing');
 	});
 
 	it('leaves a LATER death still counting as a crash', async () => {
@@ -247,7 +247,7 @@ describe('an exit the backend asked for', () => {
 		await vi.advanceTimersByTimeAsync(1);
 
 		expect(gaveUp).toHaveBeenCalledOnce();
-		expect(gaveUp.mock.calls[0]?.[0]).toContain('stopped 4 times');
+		expect(gaveUp.mock.calls[0]?.[0]).toContain('Sift crashed 4 times in a few minutes');
 		expect(gaveUp.mock.calls[0]?.[0]).toContain('exit code 3221225477 (0xC0000005)');
 		expect(gaveUp.mock.calls[0]?.[0]).toContain('The last lines Sift wrote in start 7:');
 		expect(gaveUp.mock.calls[0]?.[1]).toBe(true);
@@ -316,7 +316,7 @@ describe('an exit the backend asked for', () => {
 		spawned.exited?.(ASKED_TO_RESTART);
 
 		expect(gaveUp).toHaveBeenCalledOnce();
-		expect(gaveUp.mock.calls[0]?.[0]).toBe("Sift can't find Python, which Sift needs to run.");
+		expect(gaveUp.mock.calls[0]?.[0]).toBe("Sift can't find Python, which it needs to run.");
 		expect(vi.mocked(spawn)).toHaveBeenCalledTimes(1);
 	});
 

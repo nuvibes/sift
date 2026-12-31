@@ -27,7 +27,7 @@ const askWindows: DriveKindAsker = (letter) =>
 
 /** The sentence a refused folder gets. One place, because two screens say it. */
 export const KEEP_IT_HERE =
-	"Choose a folder on this device's own drive for your library. Your photos and videos can be in a network folder, but Sift's database only works on this device.";
+	"Choose a folder on one of this device's own drives for your library. Your photos and videos can be on a network share, but Sift's database can't.";
 
 /** Whether the folder is on a network drive: a UNC path, or a drive letter Windows calls
  * `Network`. */

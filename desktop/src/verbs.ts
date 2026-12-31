@@ -703,7 +703,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 		const frame = askingFrame(event, reachOf, SAVE_SERVER);
 		if (frame === null || servers === null) return 'This only works in the Sift app.';
 		if (typeof origin !== 'string')
-			return "That isn't an address. Type an address like http://192.168.1.20:5171.";
+			return "That isn't a valid address. Enter one like http://192.168.1.20:5171.";
 		return servers.remember(origin);
 	});
 
@@ -895,7 +895,7 @@ export function registerVerbs(reachOf: ReachCheck, hooks: ShellHooks = {}): void
 	ipcMain.handle(MOVE_STORAGE, async (event): Promise<MoveOutcome> => {
 		const frame = askingFrame(event, reachOf, MOVE_STORAGE);
 		if (frame === null || storage === null)
-			return { ok: false, reason: "Sift's files can't be moved from this page." };
+			return { ok: false, reason: "You can't move Sift's data from this page." };
 		const window = BrowserWindow.fromWebContents(event.sender);
 		const picked = await chooseFolder(window, FOR_SIFTS_FILES);
 		if (picked === null) return { ok: false, reason: null };

@@ -705,7 +705,7 @@ describe('where Sift keeps its own two folders', () => {
 		expect(await ipcRenderer.invoke(GET_STORAGE)).toBeNull();
 		expect(await ipcRenderer.invoke(MOVE_STORAGE)).toEqual({
 			ok: false,
-			reason: "Sift's files can't be moved from this page."
+			reason: "You can't move Sift's data from this page."
 		});
 		expect(folderAnswers.length).toBe(1);
 	});
@@ -754,7 +754,7 @@ describe('where Sift keeps its own two folders', () => {
 		expect(await ipcRenderer.invoke(FORGET_MODE)).toBe(false);
 		expect(await ipcRenderer.invoke(MOVE_STORAGE)).toEqual({
 			ok: false,
-			reason: "Sift's files can't be moved from this page."
+			reason: "You can't move Sift's data from this page."
 		});
 	});
 });
@@ -1033,7 +1033,7 @@ describe('the address client mode was told', () => {
 
 	it('says what is wrong in words a person can read, and tries nothing', async () => {
 		expect(await ipcRenderer.invoke(SAVE_SERVER, 5171)).toBe(
-			"That isn't an address. Type an address like http://192.168.1.20:5171."
+			"That isn't a valid address. Enter one like http://192.168.1.20:5171."
 		);
 		expect(book.remember).not.toHaveBeenCalled();
 	});

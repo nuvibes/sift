@@ -79,8 +79,8 @@ describe('what an exit code means', () => {
 	it('says a sentence for the codes Windows ends a program with when it could not start or faulted', () => {
 		for (const code of NEVER_STARTED) expect(whatItMeans(code)).toContain("couldn't start");
 		for (const code of FAULTED)
-			expect(whatItMeans(code)).toContain('a fault in a component it uses');
-		expect(whatItMeans(-1073741819)).toContain('a fault in a component it uses');
+			expect(whatItMeans(code)).toContain("One of Sift's components crashed.");
+		expect(whatItMeans(-1073741819)).toContain("One of Sift's components crashed.");
 		expect(whatItMeans(1)).toBe('');
 		expect(whatItMeans(null)).toBe('');
 	});
@@ -96,7 +96,7 @@ describe('what an exit code means', () => {
 		expect(listed.length).toBeGreaterThan(0);
 		for (const code of listed) expect(NEVER_STARTED.has(code)).toBe(true);
 		const words = /NEVER_STARTED = "it ([^"]*)"/.exec(source)?.[1] ?? 'missing';
-		expect(whatItMeans(0xc0000135)).toContain(`Sift ${words.replace('it needs', 'Sift needs')}.`);
+		expect(whatItMeans(0xc0000135)).toContain(`Sift ${words}.`);
 	});
 });
 
@@ -107,7 +107,9 @@ describe('whether the library is where this copy was told', () => {
 		/* Never opened: a new library, whose database comes with its first start. */
 		expect(await libraryMissing(settings)).toBeNull();
 		settings = { ...settings, libraries: opened() };
-		expect(await libraryMissing(settings)).toBe(`There's no Sift library in ${settings.dataDir}.`);
+		expect(await libraryMissing(settings)).toBe(
+			`${settings.dataDir} doesn't contain a Sift library.`
+		);
 		drive.remote = true;
 		expect(await libraryMissing({ ...settings, libraries: [] })).toContain('network');
 		expect(await libraryMissing({ ...settings, mode: 'client' })).toBeNull();
@@ -135,7 +137,7 @@ describe('the way back', () => {
 		expect(dialogCalls).toHaveLength(0);
 		dialogAnswers.push(0);
 
-		back.offer('Sift has stopped', 'it stopped four times', true);
+		back.offer('Sift closed unexpectedly', 'it stopped four times', true);
 		await settle();
 
 		expect(dialogCalls[0]?.buttons).toEqual([
@@ -147,10 +149,10 @@ describe('the way back', () => {
 		expect(startAgain).toHaveBeenCalledOnce();
 		back.started();
 		expect(dialogCalls[1]?.message).toBe(
-			'Sift started without face recognition, Smart Search and watermark reading'
+			'Sift started with facial recognition, Smart Search and watermark recognition turned off'
 		);
 		dialogAnswers.push(1);
-		back.offer('Sift has stopped', 'and again', true);
+		back.offer('Sift closed unexpectedly', 'and again', true);
 		await settle();
 		expect(dialogCalls[2]?.buttons).toEqual(['Download log', 'Quit']);
 	});
@@ -159,12 +161,12 @@ describe('the way back', () => {
 		settings = { ...settings, downloadDir: 'E:\\Saved' };
 		dialogAnswers.push(0, 1);
 
-		way().offer('Sift has stopped', 'it stopped');
+		way().offer('Sift closed unexpectedly', 'it stopped');
 		await settle();
 
 		expect(bundle.asked[0]).toMatchObject({ into: 'E:\\Saved', libraryLogs: settings.dataDir });
 		expect(revealed).toEqual(['C:\\Saved\\Sift log.zip']);
-		expect(dialogCalls[1]?.title).toBe('Sift has stopped');
+		expect(dialogCalls[1]?.title).toBe('Sift closed unexpectedly');
 		expect(appCalls.quit).toBe(1);
 	});
 
@@ -172,7 +174,7 @@ describe('the way back', () => {
 		bundle.answer = { ok: false, reason: 'no room' };
 		dialogAnswers.push(0, 0, 1);
 
-		way().offer('Sift has stopped', 'it stopped');
+		way().offer('Sift closed unexpectedly', 'it stopped');
 		await settle();
 
 		expect(dialogCalls[1]?.message).toBe("Sift couldn't create the log file");
@@ -189,7 +191,7 @@ describe('the library not where it was', () => {
 	it('says where it looked and what each press does', async () => {
 		dialogAnswers.push(3);
 
-		way().offer('Sift has stopped', 'it stopped', true);
+		way().offer('Sift closed unexpectedly', 'it stopped', true);
 		await settle();
 
 		expect(dialogCalls[0]?.message).toBe(`Sift can't open your library at ${settings.dataDir}`);
@@ -199,8 +201,8 @@ describe('the library not where it was', () => {
 			'Download log',
 			'Quit'
 		]);
-		expect(dialogCalls[0]?.detail).toContain('plug the drive in and press Start again');
-		expect(dialogCalls[0]?.detail).toContain('a new, empty library, and your old library stays');
+		expect(dialogCalls[0]?.detail).toContain('connect it and press Start again');
+		expect(dialogCalls[0]?.detail).toContain("Your old library doesn't change");
 		expect(appCalls.quit).toBe(1);
 	});
 
@@ -208,12 +210,12 @@ describe('the library not where it was', () => {
 		dialogAnswers.push(0, 1);
 		const back = way();
 
-		back.offer('Sift has stopped', 'it stopped', true);
+		back.offer('Sift closed unexpectedly', 'it stopped', true);
 		await settle();
 		expect(startAgain).toHaveBeenCalledOnce();
 		expect(saved).toEqual([]);
 
-		back.offer('Sift has stopped', 'it stopped', true);
+		back.offer('Sift closed unexpectedly', 'it stopped', true);
 		await settle();
 		expect(saved).toHaveLength(1);
 		expect(saved[0]).toMatchObject({ mode: 'standalone', dataDir: null, cacheDir: null });
@@ -229,12 +231,12 @@ describe('the library not where it was', () => {
 			return real(options);
 		});
 
-		way().offer('Sift has stopped', 'it stopped', true);
+		way().offer('Sift closed unexpectedly', 'it stopped', true);
 		await settle();
 
 		expect(revealed).toEqual(['C:\\Saved\\Sift log.zip']);
 		expect(dialogCalls[1]?.buttons?.[0]).toBe('Start again');
-		expect(dialogCalls[1]?.detail).toContain('The log is saved as C:\\Saved\\Sift log.zip.');
+		expect(dialogCalls[1]?.detail).toContain('Your log is saved as C:\\Saved\\Sift log.zip.');
 		expect(shownBefore).toEqual([0, 0]);
 	});
 });
@@ -254,20 +256,20 @@ describe('the order the dialog decides in', () => {
 
 	it('says a new library whose first start crashed as the crash, with the held start', async () => {
 		dialogAnswers.push(2);
-		way().offer('Sift stopped while it was starting up.', 'its lines', true, 0xc0000005);
+		way().offer('Sift crashed while it was starting.', 'its lines', true, 0xc0000005);
 		await settle();
 		expect(dialogCalls[0]?.buttons).toEqual([
 			'Start with those features off',
 			'Download log',
 			'Quit'
 		]);
-		expect(dialogCalls[0]?.detail).toContain('a fault in a component it uses');
+		expect(dialogCalls[0]?.detail).toContain("One of Sift's components crashed.");
 	});
 
 	it('says a library opened before whose database is gone is missing', async () => {
 		settings = { ...settings, libraries: opened() };
 		dialogAnswers.push(3);
-		way().offer('Sift stopped while it was starting up.', 'its lines', true, 1);
+		way().offer('Sift crashed while it was starting.', 'its lines', true, 1);
 		await settle();
 		expect(dialogCalls[0]?.message).toBe(`Sift can't open your library at ${settings.dataDir}`);
 	});
@@ -275,7 +277,7 @@ describe('the order the dialog decides in', () => {
 	it('says a refused folder is where the library cannot be opened', async () => {
 		drive.remote = true;
 		dialogAnswers.push(3);
-		way().offer('Sift stopped while it was starting up.', 'its lines', true, 1);
+		way().offer('Sift crashed while it was starting.', 'its lines', true, 1);
 		await settle();
 		expect(dialogCalls[0]?.detail).toContain('network');
 	});

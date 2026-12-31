@@ -127,7 +127,7 @@ describe('waiting for the backend to be ready', () => {
 		expect(over).toBe(false);
 
 		await vi.advanceTimersByTimeAsync(95_000);
-		expect((await waited).message).toContain('never became ready');
+		expect((await waited).message).toContain("didn't finish loading");
 	});
 
 	it('stops waiting after half an hour whatever the backend says', async () => {
@@ -139,7 +139,7 @@ describe('waiting for the backend to be ready', () => {
 			await vi.advanceTimersByTimeAsync(60_000);
 			(backend as unknown as { alive: number }).alive = Date.now();
 		}
-		expect((await waited).message).toContain('never became ready');
+		expect((await waited).message).toContain("didn't finish loading");
 	});
 
 	it('gives up after the deadline, and carries both the last failure and the log', async () => {
@@ -153,7 +153,7 @@ describe('waiting for the backend to be ready', () => {
 
 		const failure = await waited;
 		expect(failure).toBeInstanceOf(BackendStartError);
-		expect(failure.message).toContain('never became ready');
+		expect(failure.message).toContain("didn't finish loading");
 		// What went wrong last, so a wrong status is not reported as silence.
 		expect(failure.detail).toContain('500');
 		expect(failure.detail).toContain('something went wrong at the end');
@@ -183,7 +183,7 @@ describe('the end of the backend own log', () => {
 
 		expect(failure.crashed).toBe(true);
 		expect(failure.code).toBe(1);
-		expect(failure.detail.split('\n')[0]).toBe('Sift stopped with exit code 1.');
+		expect(failure.detail.split('\n')[0]).toBe('Sift closed with exit code 1.');
 		expect(failure.detail).toContain('the last line');
 	});
 

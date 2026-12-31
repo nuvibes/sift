@@ -56,7 +56,7 @@ export function assertWritable(locations: DataLocations): string | null {
 			fs.mkdirSync(dir, { recursive: true });
 			fs.accessSync(dir, fs.constants.W_OK);
 		} catch (err) {
-			return `Sift can't write to ${dir}.\n\n${err instanceof Error ? err.message : String(err)}`;
+			return `Sift can't save files in ${dir}.\n\n${err instanceof Error ? err.message : String(err)}`;
 		}
 	}
 	return null;

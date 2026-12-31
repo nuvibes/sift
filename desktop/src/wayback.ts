@@ -30,10 +30,10 @@ export const ISSUES = 'github.com/nuvibes/sift/issues';
 export function whatItMeans(code: number | null): string {
 	const status = code === null ? null : code >>> 0;
 	if (status !== null && NEVER_STARTED.has(status)) {
-		return "Sift couldn't start because a file Sift needs is in use or missing. Installing Sift again puts that file back. ";
+		return "Sift couldn't start because a file it needs is in use or missing. Install Sift again to fix this. ";
 	}
 	if (status !== null && FAULTED.has(status)) {
-		return 'Sift stopped because of a fault in a component it uses. Starting without face recognition, Smart Search and watermark reading often avoids the fault. ';
+		return "One of Sift's components crashed. Starting with facial recognition, Smart Search and watermark recognition turned off often fixes this. ";
 	}
 	return '';
 }
@@ -43,7 +43,8 @@ export async function libraryMissing(settings: DesktopSettings): Promise<string 
 	if (settings.mode !== 'standalone' || settings.dataDir === null) return null;
 	const where = locations(settings);
 	const opened = find(settings.libraries, where.dataDir) !== null;
-	if (opened && !holdsLibrary(where.dataDir)) return `There's no Sift library in ${where.dataDir}.`;
+	if (opened && !holdsLibrary(where.dataDir))
+		return `${where.dataDir} doesn't contain a Sift library.`;
 	return refuseLocation(where);
 }
 
@@ -104,7 +105,7 @@ export function wayBack(ways: Ways): WayBack {
 	async function downloadLog(again: () => Promise<void>): Promise<void> {
 		const made = await makeLogArchive();
 		if (made.ok) {
-			saved = `\n\nThe log is saved as ${made.file}.`;
+			saved = `\n\nYour log is saved as ${made.file}.`;
 			await again();
 			shell.showItemInFolder(made.file);
 			return;
@@ -126,7 +127,7 @@ export function wayBack(ways: Ways): WayBack {
 		return buttons[
 			dialog.showMessageBoxSync({
 				type: 'error',
-				title: 'Sift has stopped',
+				title: 'Sift closed unexpectedly',
 				message,
 				detail,
 				buttons,
@@ -142,10 +143,10 @@ export function wayBack(ways: Ways): WayBack {
 		const settings = ways.settings();
 		const chosen = ask(
 			`Sift can't open your library at ${locations(settings).dataDir}`,
-			`${missing}\n\nIf your library is on a drive that isn't plugged in, plug the drive in and ` +
-				`press ${AGAIN}. If your library has moved, press ${CHOOSE} and choose the folder it's in ` +
-				'now. Choosing a folder with no library in it starts a new, empty library, and your old ' +
-				'library stays untouched.',
+			`${missing}\n\nIf your library is on a drive that isn't connected, connect it and ` +
+				`press ${AGAIN}. If you moved your library, press ${CHOOSE} and select its new ` +
+				"folder. If the folder doesn't contain a library, Sift creates a new, empty one. Your old " +
+				"library doesn't change.",
 			[AGAIN, CHOOSE, LOG, QUIT]
 		);
 		if (chosen === CHOOSE) {
@@ -165,11 +166,11 @@ export function wayBack(ways: Ways): WayBack {
 	): void {
 		const holdOffered = crashed && !holding;
 		const offered = holdOffered
-			? "You can start Sift this once with face recognition, Smart Search and watermark reading turned off. Your settings don't change. "
+			? "You can start Sift with facial recognition, Smart Search and watermark recognition turned off. This only applies once and doesn't change your settings. "
 			: '';
 		const chosen = ask(
 			message,
-			`${detail}\n\n${whatItMeans(code)}${offered}If Sift keeps stopping, download the log and add the log to an issue at ${ISSUES}.`,
+			`${detail}\n\n${whatItMeans(code)}${offered}If this keeps happening, download the log and attach it to an issue at ${ISSUES}.`,
 			[...(holdOffered ? [HOLD] : []), LOG, QUIT]
 		);
 		if (chosen === HOLD) {
@@ -201,9 +202,9 @@ export function wayBack(ways: Ways): WayBack {
 		void dialog.showMessageBox({
 			type: 'info',
 			title: 'Sift',
-			message: 'Sift started without face recognition, Smart Search and watermark reading',
-			detail:
-				'All three are still on in Settings. The next time you open Sift, Sift uses them again.',
+			message:
+				'Sift started with facial recognition, Smart Search and watermark recognition turned off',
+			detail: 'This only applies until you restart Sift.',
 			buttons: ['OK'],
 			noLink: true
 		});

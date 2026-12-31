@@ -68,16 +68,16 @@ describe('looksLikeSift', () => {
 	/* The case that matters: some other program on the network answering 200. */
 	it('refuses a host that answers 200 without the mark', () => {
 		expect(looksLikeSift(200, new Headers(), '{"status":"ok"}')).toMatch(
-			/Sift isn't running there/
+			/Sift isn't running at that address/
 		);
 	});
 
 	it('refuses a 401 without the mark', () => {
-		expect(looksLikeSift(401, new Headers(), '')).toMatch(/Sift isn't running there/);
+		expect(looksLikeSift(401, new Headers(), '')).toMatch(/Sift isn't running at that address/);
 	});
 
 	it('refuses a marked answer whose body is not a health line', () => {
-		expect(looksLikeSift(200, marked, '<html>')).toMatch(/not the way Sift does/);
+		expect(looksLikeSift(200, marked, '<html>')).toMatch(/Sift isn't running at that address/);
 	});
 
 	it('names the status when a marked host answers something else', () => {
@@ -183,7 +183,7 @@ describe('plain http', () => {
 	});
 
 	it('refuses something that is not an address at all, in words', () => {
-		expect(plainHttpRefusal('not an address')).toBe("That doesn't look like an address.");
+		expect(plainHttpRefusal('not an address')).toBe("That isn't a valid address.");
 	});
 
 	/* An address saved before the rule existed stops being trusted rather than lingering. */

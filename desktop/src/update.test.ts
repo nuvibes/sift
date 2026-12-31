@@ -543,10 +543,10 @@ const CLIENT_COPY = nodePath.join(
 describe('an update that is not a newer, signed, whole release of Sift', () => {
 	const SAID: Record<string, string> = {
 		unverified:
-			"That release didn't match Sift's signature, so nothing was installed. Try again, and if it happens twice, don't install it by hand.",
-		incomplete: 'That release has no installer yet. Try again shortly.',
-		unreachable: "Sift couldn't reach the release page. Check your connection and try again.",
-		none: "That release isn't newer than this copy of Sift, so nothing was installed."
+			"Sift couldn't verify that release, so it didn't install it. Try again. If this happens twice, don't install it yourself.",
+		incomplete: "The installer for that release isn't available yet. Try again later.",
+		unreachable: "Sift couldn't connect to the release page. Check your connection and try again.",
+		none: 'You already have this version or a newer one.'
 	};
 	const GENUINE = Buffer.from('the installer the release built');
 	const OTHER = Buffer.from('an installer somebody else built');

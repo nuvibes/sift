@@ -33,10 +33,10 @@ export function plainHttpRefusal(origin: string): string | null {
 	try {
 		url = new URL(origin);
 	} catch {
-		return "That doesn't look like an address.";
+		return "That isn't a valid address.";
 	}
 	if (url.protocol === 'https:') return null;
-	if (url.protocol !== 'http:') return "That doesn't look like an address.";
+	if (url.protocol !== 'http:') return "That isn't a valid address.";
 	/* The URL parser has already put the host in one canonical form: lower case, and an IPv4
 	   address written as a number or in hex spelled out as four decimals. */
 	const host = url.hostname;
@@ -48,7 +48,7 @@ export function plainHttpRefusal(origin: string): string | null {
 		host.endsWith('.local');
 	return local
 		? null
-		: 'That address is outside your local network, so it has to start with https://. Plain http is only used between devices on the same network.';
+		: 'That address is outside your network, so it needs to start with https://. You can only use http:// on your own network.';
 }
 
 /** Which kind of trusted page this is: this machine's own Sift, a saved server, or neither. */
@@ -85,11 +85,11 @@ export function shareAddress(host: string | null, port: number): string | null {
 /** Whether what answered at an address is a Sift, judged from one response to `/health`. */
 export function looksLikeSift(status: number, headers: Headers, body: string): string | null {
 	if (headers.get(SIFT_MARK_HEADER) !== SIFT_MARK_VALUE) {
-		return "Something answered at that address, but Sift isn't running there. Check the address and the port.";
+		return "Sift isn't running at that address. Check the address and port.";
 	}
 	if (status === 401) return null;
 	if (!(status >= 200 && status < 300)) {
-		return `Something answered at that address with ${status}, which isn't Sift's answer. Check the address and the port.`;
+		return `Sift isn't running at that address (${status}). Check the address and port.`;
 	}
 	try {
 		const parsed: unknown = JSON.parse(body);
@@ -97,7 +97,7 @@ export function looksLikeSift(status: number, headers: Headers, body: string): s
 	} catch {
 		/* not JSON: not Sift's health answer */
 	}
-	return 'Something answered at that address, but not the way Sift does. Check the address and the port.';
+	return "Sift isn't running at that address. Check the address and port.";
 }
 
 /** The player's own window's page, on whichever Sift it plays from. */

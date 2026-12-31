@@ -186,18 +186,18 @@ export async function refuse(
 	target: string,
 	ask?: DriveKindAsker
 ): Promise<string | null> {
-	if (!path.isAbsolute(target)) return "That isn't the full path to a folder.";
+	if (!path.isAbsolute(target)) return "That isn't a full path to a folder.";
 	/* Before anything on the disk is looked at: the database cannot live on a network drive, and
 	 * that is true of an empty writable folder there as much as of any other. */
 	if (await isRemoteDrive(target, ask)) return KEEP_IT_HERE;
 
 	const holder = path.dirname(path.resolve(current.dataDir));
 	if (path.resolve(target).toLowerCase() === holder.toLowerCase()) {
-		return 'Sift already keeps its files in that folder.';
+		return 'Sift already uses that folder.';
 	}
 	/* Into itself, which a rename would either refuse or half-perform depending on the platform. */
 	if (isInside(current.dataDir, target) || isInside(current.cacheDir, target)) {
-		return 'That folder is inside the folder Sift is using now. Choose a folder outside it.';
+		return 'That folder is inside the one Sift is using now. Choose another folder.';
 	}
 
 	let entries: string[];
@@ -207,7 +207,7 @@ export async function refuse(
 		const code = (error as NodeJS.ErrnoException).code;
 		if (code === 'ENOENT') return "That folder doesn't exist.";
 		if (code === 'ENOTDIR') return "That's a file, not a folder.";
-		return "Sift couldn't read that folder.";
+		return "Sift couldn't open that folder.";
 	}
 	if (entries.length > 0) {
 		/* An empty folder, and nothing else. Anything already in there is somebody's, and a move
@@ -220,7 +220,7 @@ export async function refuse(
 		await fsp.writeFile(probe, '');
 		await fsp.rm(probe);
 	} catch {
-		return "Sift can't write to that folder.";
+		return "Sift doesn't have permission to save files in that folder.";
 	}
 	return null;
 }
@@ -309,8 +309,8 @@ export async function move(
 		return {
 			ok: false,
 			reason:
-				`Sift couldn't move its files: ${(error as Error).message}. ` +
-				'Nothing was lost, and Sift is still using the folder it used before.'
+				`Sift couldn't move its data: ${(error as Error).message}. ` +
+				"You didn't lose anything. Sift is still using the previous folder."
 		};
 	}
 }

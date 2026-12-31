@@ -86,10 +86,10 @@ export const DRAIN_MS = 2_000;
 
 /** The exit code as a person can look it up: Windows' own codes read in hex. */
 export function exitCodeWords(code: number | null): string {
-	if (code === null) return 'Sift ended without an exit code.';
+	if (code === null) return 'Sift closed without an exit code.';
 	const unsigned = code >>> 0;
 	const hex = unsigned >= 0x80000000 ? ` (0x${unsigned.toString(16).toUpperCase()})` : '';
-	return `Sift stopped with exit code ${unsigned}${hex}.`;
+	return `Sift closed with exit code ${unsigned}${hex}.`;
 }
 
 /* What the backend exits with when the stop was ASKED FOR: somebody pressed Restart in Settings,
@@ -128,16 +128,16 @@ export async function assertPortIsFree(port: number): Promise<void> {
 
 	if (!(await probe(HOST))) {
 		throw new BackendStartError(
-			`Another program is already using port ${port} on this device.`,
-			'Sift needs this port, and Sift may already be running. Look for Sift on the taskbar and in the notification area, or close the other program, then start Sift again.'
+			`Another app is already using port ${port} on this device.`,
+			'Sift may already be running. Look for it on the taskbar and in the notification area, or close the other app, then start Sift again.'
 		);
 	}
 
 	if (!(await probe('0.0.0.0'))) {
 		throw new BackendStartError(
-			`Another program is already using port ${port} on this device.`,
-			'The other program is usually another copy of Sift sharing its library on your network. ' +
-				"Close that copy, then start Sift again, so you don't end up looking at the wrong library."
+			`Another app is already using port ${port} on this device.`,
+			"This is usually another copy of Sift that's sharing its library on your network. " +
+				'Close the other copy, then start Sift again. Otherwise you may open the wrong library.'
 		);
 	}
 }
@@ -193,8 +193,8 @@ export class Backend {
 		 * no backend behind it. */
 		if (await this.relisten(previous)) return false;
 		this.onGaveUp(
-			"Sift changed whether other devices can open this library, and then couldn't start again. " +
-				`The reason is at the end of ${backendLogFile()}.`,
+			"Sift changed your network sharing setting, but couldn't restart. " +
+				`See the end of ${backendLogFile()} for the reason.`,
 			false
 		);
 		return false;
@@ -222,8 +222,8 @@ export class Backend {
 		const { python, vendorBin } = bundlePaths();
 		if (!fs.existsSync(python)) {
 			throw new BackendStartError(
-				"Sift can't find Python, which Sift needs to run.",
-				`Sift looked for Python at ${python}. Install Sift again to put Python back, or in a ` +
+				"Sift can't find Python, which it needs to run.",
+				`Sift looked for Python in ${python}. Install Sift again to fix this. In a ` +
 					'development checkout, create the environment first.'
 			);
 		}
@@ -335,7 +335,7 @@ export class Backend {
 			});
 			void this.drained.then(() =>
 				this.onGaveUp(
-					`Sift stopped ${MAX_RESTARTS + 1} times in a few minutes, so Sift won't start again by itself. ${this.lastWords()}`,
+					`Sift crashed ${MAX_RESTARTS + 1} times in a few minutes, so it won't restart automatically. ${this.lastWords()}`,
 					true,
 					this.lastExit
 				)
@@ -357,7 +357,7 @@ export class Backend {
 			if (this.child === null) {
 				await this.drained;
 				throw new BackendStartError(
-					'Sift stopped while it was starting up.',
+					'Sift crashed while it was starting.',
 					this.lastWords(),
 					true,
 					this.lastExit
@@ -374,7 +374,7 @@ export class Backend {
 			await this.untilHeardOr(HEALTH_INTERVAL_MS);
 		}
 		throw new BackendStartError(
-			'Sift started but never became ready.',
+			"Sift started but didn't finish loading.",
 			`${lastError}\n\n${this.tailOfLog()}`
 		);
 	}
