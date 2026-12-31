@@ -93,7 +93,7 @@ _INSERT_SAVE = "INSERT INTO save_log (id, user_id, asset_id, saved_at) VALUES (?
 
 # The page and its total in one statement, so no write can fall between them.
 _RECENT_SAVES = """
-SELECT *, COUNT(*) OVER () AS total_count
+SELECT *, (SELECT COUNT(*) FROM save_log) AS total_count
   FROM save_log
  ORDER BY saved_at DESC, id DESC
  LIMIT ? OFFSET ?

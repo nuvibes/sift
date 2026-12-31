@@ -1,22 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One table: a record of who saved a file onto their own machine, and when.
+"""One table: who saved a file onto their own machine, and when. An admin's to look back at.
 
-Watching is already counted per person elsewhere. Saving is different because it is the one action
-that puts a copy somewhere Sift will never see again, so it is the one an admin may want to look
-back at, and looking at it is admin-only.
-
-Be honest about what it is: a record, not a control. Anyone who can play a file can keep the bytes
-that made it play. This says what happened; it does not stop anything.
-
-Both references are deliberately weak, and in different directions. Deleting a user takes their
-saves with it: the record is about a person, and a person removed from the instance should not
-leave one behind. Deleting an asset keeps the row and clears the reference, so the log still says
-that something was saved, and when, but can no longer say what: the file it named is gone, and
-holding a dangling id would only claim more than the row can support.
-
-That is a real limit rather than a design goal: an admin reading the log months later gets "a save
-happened" for anything since removed, not "this file left". If naming the file after its deletion
-ever matters, the column has to stop being a foreign key and start being a copy of the name.
+A record, not a control: anyone who can play a file can keep its bytes. Deleting a user takes their
+saves with it; deleting a file keeps the save and forgets which file it was.
 """
 
 from __future__ import annotations
@@ -24,7 +10,7 @@ from __future__ import annotations
 from sift.kernel.db import Connection, register_schema_initializer
 
 SAVE_LOG_COMPONENT = "save_log"
-SAVE_LOG_VERSION = 1
+SAVE_LOG_VERSION = 2
 
 _CREATE_SAVE_LOG = """
 CREATE TABLE IF NOT EXISTS save_log (
@@ -40,11 +26,20 @@ _INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_save_user ON save_log(user_id, saved_at)",
 )
 
+#: Version 2: a page of everybody's saves in its own order, and a deleted file's saves as a seek.
+_ADDED = (
+    "CREATE INDEX IF NOT EXISTS ix_save_recent ON save_log(saved_at DESC, id DESC)",
+    "CREATE INDEX IF NOT EXISTS ix_save_asset ON save_log(asset_id) WHERE asset_id IS NOT NULL",
+)
+
 
 async def initialize_save_log(connection: Connection, on_disk: int) -> None:
     if on_disk < 1:
         await connection.execute(_CREATE_SAVE_LOG)
         for index in _INDEXES:
+            await connection.execute(index)
+    if on_disk < 2:
+        for index in _ADDED:
             await connection.execute(index)
 
 
