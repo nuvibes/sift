@@ -12,9 +12,10 @@
 // say what it still `owes`: printed on every run, so it stays in sight.
 
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { reached } from './lib/imports.js';
 import { everyFile, SOURCE, withoutComments } from './lib/tree.js';
 
 const MATRIX = join(SOURCE, 'lib', 'library', 'live-matrix.ts');
@@ -72,38 +73,6 @@ export function heardIn(text) {
 	return withoutComments(text).replace(/\b\w+\.changed\(\)/g, '');
 }
 
-/** @type {Map<string, string[]>} */
-const importCache = new Map();
-
-/**
- * The files a module imports from `$lib` or by a relative path.
- * @param {string} from path under src/
- * @param {string} text
- * @returns {string[]}
- */
-export function importsOf(from, text) {
-	const key = `${from}\n${text.length}`;
-	const known = importCache.get(key);
-	if (known) return known;
-	/** @type {string[]} */
-	const found = [];
-	for (const match of text.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) {
-		const spec = match[1];
-		let base;
-		if (spec.startsWith('$lib/')) base = 'lib/' + spec.slice(5);
-		else if (spec.startsWith('.')) base = join(dirname(from), spec).split('\\').join('/');
-		else continue;
-		for (const tail of ['', '.ts', '.svelte.ts', '.js', '/index.ts']) {
-			if (/\.(svelte|ts|js)$/.test(base + tail) && existsSync(join(SOURCE, base + tail))) {
-				found.push(base + tail);
-				break;
-			}
-		}
-	}
-	importCache.set(key, found);
-	return found;
-}
-
 /** @type {Map<string, string>} */
 const cache = new Map();
 
@@ -113,27 +82,8 @@ function readOnce(path) {
 	return /** @type {string} */ (cache.get(path));
 }
 
-/**
- * The files a screen reaches through its imports, to `DEPTH`.
- * @param {string} file path under src/
- * @param {(path: string) => string} read
- */
-export function reachedFrom(file, read = readOnce) {
-	const seen = new Set([file]);
-	let wave = [file];
-	for (let depth = 0; depth < DEPTH && wave.length > 0; depth += 1) {
-		const next = [];
-		for (const path of wave) {
-			for (const one of importsOf(path, read(path))) {
-				if (seen.has(one) || /\.(test|spec)\./.test(one)) continue;
-				seen.add(one);
-				next.push(one);
-			}
-		}
-		wave = next;
-	}
-	return seen;
-}
+/** The files a screen reaches through its imports, to `DEPTH`. @param {string} file path under src/ */
+const reachedFrom = (file, read = readOnce) => reached(file, read, DEPTH);
 
 /**
  * Every bell a screen hears: in its own file and in the `via` files that keep it (a wall's grid,

@@ -32,10 +32,11 @@
 // The first half is NOT a ratchet. It is one line per file, it can be satisfied in the same minute
 // the file is written, and there is no honest reason to owe it.
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { reached } from './lib/imports.js';
 import { ratchet, SOURCE } from './lib/tree.js';
 
 /**
@@ -152,42 +153,14 @@ async function listShared() {
 /*
  * Everything the gallery pulls in, however deep.
  *
- * Transitive on purpose. A primitive drawn INSIDE another component that the gallery shows is on
+ * Transitive on purpose, through the page's own files too. A primitive drawn INSIDE another component that the gallery shows is on
  * the gallery (the chip inside the tag editor is visible whether or not the page names it), and
  * a gate that only read the page's own import list would demand a duplicate entry for it. Following
  * the imports is also the only version that cannot be satisfied by importing something and never
  * rendering it, because an unrendered import is dead code and a different gate takes that.
  */
-async function reachableFromGallery() {
-	const seen = new Set();
-	const queue = [join(SOURCE, GALLERY)];
-
-	while (queue.length > 0) {
-		const path = queue.pop();
-		if (seen.has(path)) continue;
-		seen.add(path);
-
-		let source;
-		try {
-			source = await readFile(path, 'utf8');
-		} catch {
-			continue; // an import that does not resolve to a file on disk: a package, or a type-only path
-		}
-
-		for (const match of source.matchAll(/from\s+'(\$lib\/[^']+)'/g)) {
-			const target = join(SOURCE, 'lib', match[1].slice('$lib/'.length));
-			for (const candidate of [
-				target,
-				`${target}.svelte`,
-				`${target}.ts`,
-				join(target, 'index.ts')
-			]) {
-				queue.push(candidate);
-			}
-		}
-	}
-	return seen;
-}
+const reachableFromGallery = () =>
+	reached(GALLERY, (path) => readFileSync(join(SOURCE, path), 'utf8'));
 
 const primitives = await listShared();
 /*
@@ -197,7 +170,7 @@ const primitives = await listShared();
  * gallery is, and says so rather than passing in silence.
  */
 const galleryHere = existsSync(join(SOURCE, GALLERY));
-const reachable = galleryHere ? await reachableFromGallery() : null;
+const reachable = galleryHere ? reachableFromGallery() : null;
 
 /* A scan that found nothing would pass, silently, forever. There are dozens of primitives; if
    this finds a handful, the folder moved and the gate is reading an empty room. */
@@ -224,7 +197,7 @@ for (const where of primitives) {
 		if (!usesLibrary && !source.includes(EXEMPTION)) unexplained.push(where);
 	}
 
-	if (reachable && !reachable.has(path) && !source.includes(DRAWS_NOTHING))
+	if (reachable && !reachable.has(where) && !source.includes(DRAWS_NOTHING))
 		missingFromGallery.push(where);
 }
 
