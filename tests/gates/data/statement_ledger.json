@@ -441,17 +441,18 @@
   "delete:acl_grants#79a8b178": {
    "stage": "db.write",
    "steps": {
-    "20000": 896,
-    "80000": 912
-   }
+    "20000": 1392,
+    "80000": 1408
+   },
+   "why": "the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 496 steps more"
   },
   "delete:acl_grants#af26916e": {
    "stage": "db.write",
    "steps": {
-    "20000": 576,
-    "80000": 576
+    "20000": 1296,
+    "80000": 1312
    },
-   "why": "a grant removed; its triggers keep the word index of a viewer who holds one in step with the files they are no longer shown; flat with the library"
+   "why": "a grant removed; its triggers keep the word index of a viewer who holds one in step with the files they are no longer shown; flat with the library; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 736 steps more"
   },
   "delete:acl_grants#ce2b7ada": {
    "stage": "db.write",
@@ -464,9 +465,10 @@
   "delete:acl_grants#e617b26b": {
    "stage": "db.write",
    "steps": {
-    "20000": 784,
-    "80000": 784
-   }
+    "20000": 1440,
+    "80000": 1440
+   },
+   "why": "the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 656 steps more"
   },
   "delete:acl_grants_by_group#038b6d43": {
    "stage": "db.write",
@@ -525,18 +527,18 @@
   "delete:asset_tags#08a540b4": {
    "stage": "db.write",
    "steps": {
-    "20000": 8240,
+    "20000": 9280,
     "80000": 8704
    },
-   "why": "a tag taken off a file: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 1,584 steps more at 20,000 files and 1,600 at 80,000, so the added cost is by the files the write touches and not by the library"
+   "why": "a tag taken off a file: the fold a write of a file runs now also keeps the counts the filter panel reads under No people, No Sites and No tags, the Released, Audio codec, Duration and Photo Sets columns, and each folder's newest file; 1,584 steps more at 20,000 files and 1,600 at 80,000, so the added cost is by the files the write touches and not by the library; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 1,040 steps more"
   },
   "delete:assets#6f5e661f": {
    "stage": "db.write",
    "steps": {
-    "20000": 100672,
+    "20000": 111424,
     "80000": 149632
    },
-   "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: the file's own delete, with the triggers that keep the counts; and nothing indexes the file a song was carried over from, so each deleted file reads song_files whole: a debt, not a decision; several large moves can wait together, and each row written now asks which wait for its files: 14,384 steps more"
+   "why": "a file now ends while its last copies are still there, so who was shown the file as it went is kept: the file's own delete, with the triggers that keep the counts; and nothing indexes the file a song was carried over from, so each deleted file reads song_files whole: a debt, not a decision; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 10,752 steps more"
   },
   "delete:assets_fts#e8242a0c": {
    "stage": "db.write",
@@ -1545,9 +1547,9 @@
    "stage": "db.write",
    "steps": {
     "20000": 294336,
-    "80000": 592
+    "80000": 1088
    },
-   "why": "first asked by job a folder's row goes: before, the walk did not"
+   "why": "first asked by job a folder's row goes: before, the walk did not; the write that takes or gives files now moves each User's library total too, so a wall reads it as one row: 6,272 steps more"
   },
   "insert:acl_grants#d6de358c": {
    "stage": "db.write",
@@ -1562,10 +1564,10 @@
    "stage": "db.write",
    "steps": {
     "20000": 283024,
-    "80000": 2013952
+    "80000": 2296048
    },
    "per": "library",
-   "why": "sharing a folder writes the grant; its triggers make the folder's files shown to the guest, write each one's order key row beside its verdict row and, when the guest holds a word index, carry each newly shown file's words into it; it grows with the folder's files, which grow with the library here"
+   "why": "sharing a folder writes the grant; its triggers make the folder's files shown to the guest, write each one's order key row beside its verdict row and, when the guest holds a word index, carry each newly shown file's words into it; it grows with the folder's files, which grow with the library here; each order row is also filed by its place in the shuffle, 159,248 steps of the 2,295,408 at 80,000 files, so a Random page is read from its front"
   },
   "insert:acl_grants_by_group#5354e2aa": {
    "stage": "db.write",
@@ -1723,9 +1725,9 @@
    "stage": "db.write",
    "steps": {
     "20000": 4992,
-    "80000": 15184
+    "80000": 17152
    },
-   "why": "hiding a collection and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision",
+   "why": "hiding a collection and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
    "per": "library"
   },
   "insert:duplicate_groups_kept#b05638d8": {
@@ -1773,8 +1775,8 @@
   "insert:folders#b8e2b58c@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 960,
-    "80000": 1184
+    "20000": 1616,
+    "80000": 1840
    },
    "why": "scanning a folder: a page or a row at a time; each new folder also asks whether its path was in Hidden or restricted before it went"
   },
@@ -1952,17 +1954,17 @@
    "stage": "db.write",
    "steps": {
     "20000": 1223200,
-    "80000": 113632
+    "80000": 226800
    },
-   "why": "hiding a thing and showing it again, every file it reaches decided in this one write; each file whose answer turns is also noted as owed to App History, one row a file"
+   "why": "hiding a thing and showing it again, every file it reaches decided in this one write; each file whose answer turns is also noted as owed to App History, one row a file; the User's library total moves in the same write, so a wall reads it as one row"
   },
   "insert:photo_set_user_state#2da0e145": {
    "stage": "db.write",
    "steps": {
-    "20000": 73264,
-    "80000": 448704
+    "20000": 145872,
+    "80000": 896992
    },
-   "why": "hiding a photo set and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision",
+   "why": "hiding a photo set and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
    "per": "photo_set"
   },
   "insert:recaps#621d78b0": {
@@ -1976,10 +1978,10 @@
   "insert:root_user_state#69b662a4": {
    "stage": "db.write",
    "steps": {
-    "20000": 228080,
-    "80000": 2410304
+    "20000": 258672,
+    "80000": 2744928
    },
-   "why": "hiding a root and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision",
+   "why": "hiding a root and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
    "per": "library"
   },
   "insert:scan_rejections#10ec44d2": {
@@ -2017,10 +2019,10 @@
   "insert:site_user_state#8f5fa920": {
    "stage": "db.write",
    "steps": {
-    "20000": 275248,
-    "80000": 1081072
+    "20000": 307792,
+    "80000": 1207296
    },
-   "why": "hiding a site and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision",
+   "why": "hiding a site and showing it again: shown again, every file it reaches is decided in this one write: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
    "per": "library"
   },
   "insert:song_user_state#ec21fe33": {
@@ -2034,10 +2036,10 @@
   "insert:tag_user_state#3748f240": {
    "stage": "db.write",
    "steps": {
-    "20000": 53776,
+    "20000": 61648,
     "80000": 216096
    },
-   "why": "hiding a thing and showing it again, every file it reaches decided in this one write; each file whose answer turns is also noted as owed to App History, one row a file: a debt, not a decision",
+   "why": "hiding a thing and showing it again, every file it reaches decided in this one write; each file whose answer turns is also noted as owed to App History, one row a file: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
    "per": "library"
   },
   "insert:tidy_surveys#2c31f4aa@pass": {
@@ -2047,6 +2049,47 @@
     "80000": 16
    },
    "why": "surveying what can be tidied: a page or a row at a time"
+  },
+  "insert:viewer_stats#0731ca64": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 157072,
+    "80000": 321600
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved",
+   "per": "library"
+  },
+  "insert:viewer_stats#0731ca64@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved"
+  },
+  "insert:viewer_stats#0f2e3759": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 50080,
+    "80000": 50096
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
+  },
+  "insert:viewer_stats#0f2e3759@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by pass face_forget"
+  },
+  "insert:viewer_stats#da05262c": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin PUT /api/people/{id}/vault"
   },
   "insert:visibility_hiding#4b6d76a7": {
    "stage": "db.write",
@@ -2081,22 +2124,22 @@
    "why": "first asked by admin PUT /api/people/{id}/vault: before, the walk did not",
    "per": "library"
   },
-  "insert:visibility_owing#ae161f98": {
+  "insert:visibility_owing#161e46af": {
    "stage": "db.write",
    "steps": {
-    "80000": 127344,
-    "20000": 62224
+    "20000": 62256,
+    "80000": 127376
    },
-   "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again: a debt, not a decision",
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved",
    "per": "library"
   },
-  "insert:visibility_owing#ae161f98@pass": {
+  "insert:visibility_owing#161e46af@pass": {
    "stage": "db.write",
    "steps": {
-    "20000": 40064,
-    "80000": 32176
+    "20000": 40128,
+    "80000": 32288
    },
-   "why": "deleting face data: a page or a row at a time"
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved"
   },
   "insert:visibility_pending#c9690ce3": {
    "stage": "db.write",
@@ -2113,6 +2156,23 @@
     "80000": 88048
    },
    "why": "first asked by admin PUT /api/people/{id}/vault: before, the walk did not"
+  },
+  "insert:visibility_step_catch_up#f7591731": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 6688,
+    "80000": 13536
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved",
+   "per": "library"
+  },
+  "insert:visibility_step_catch_up#f7591731@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 96,
+    "80000": 96
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved"
   },
   "insert:visibility_step_decide#d087a373": {
    "stage": "db.write",
@@ -2141,10 +2201,10 @@
   "insert:visibility_step_fold_page#56236f66": {
    "stage": "db.write",
    "steps": {
-    "80000": 1680368,
+    "80000": 2130240,
     "20000": 1430336
    },
-   "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again: a debt, not a decision",
+   "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
    "per": "library"
   },
   "insert:visibility_step_fold_page#56236f66@pass": {
@@ -2186,6 +2246,15 @@
     "80000": 258096
    },
    "why": "hiding a thing and showing it again, every file it reaches decided in this one write; each file whose answer turns is also noted as owed to App History, one row a file"
+  },
+  "insert:visibility_step_total#be5b78a9": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 73712,
+    "80000": 230128
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved",
+   "per": "library"
   },
   "insert:visibility_summed_library#644293a8": {
    "stage": "db.write",
@@ -2307,16 +2376,6 @@
     "80000": 9008
    },
    "why": "App History keeps how much of each press a User's hidden files hold back: one page of the files whose answer moved, 1,000 at most, the acts on many files that name them"
-  },
-  "insert:workbench_held_owed#27cf73bc": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 1120,
-    "80000": 4432
-   },
-   "scans": [
-    "viewer_assets"
-   ]
   },
   "insert:workbench_held_presses#88dc4910": {
    "stage": "db.write",
@@ -2586,6 +2645,14 @@
     "80000": 128
    },
    "why": "reading files' kinds again: a page or a row at a time"
+  },
+  "select:asset_locations#0e98860d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1264,
+    "80000": 1264
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/downloads"
   },
   "select:asset_locations#18b701b0": {
    "stage": "db.read",
@@ -3320,6 +3387,14 @@
    "why": "looking for near duplicates: the pass reads the whole library once",
    "per": "library"
   },
+  "select:dedup_candidates#cf3b0d96": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 128,
+    "80000": 256
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/workbench"
+  },
   "select:dedup_candidates#d17f2beb": {
    "stage": "db.sweep",
    "steps": {
@@ -3449,6 +3524,14 @@
     "80000": 48
    }
   },
+  "select:download_items#0b7100d9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/downloads/{id}/files"
+  },
   "select:downloads#727e5698": {
    "stage": "db.read",
    "steps": {
@@ -3462,6 +3545,23 @@
     "20000": 16,
     "80000": 16
    }
+  },
+  "select:downloads#d18f6528": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 6448,
+    "80000": 12864
+   },
+   "why": "by the downloads kept, one for every 50 files of the made library: where one sits in the list; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:downloads#d6b0d9de": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/downloads/{id}/files"
   },
   "select:duplicate_groups_kept#a7cfa15c": {
    "stage": "db.read",
@@ -4656,6 +4756,14 @@
    "why": "a folder and its library folder go: each file they hold is first given what held it, a page a write; by the files they hold",
    "per": "library"
   },
+  "select:json_each#52a0d1a5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 8512,
+    "80000": 9136
+   },
+   "why": "new to the record, or written again since: asked by guest GET /api/assets shuffled"
+  },
   "select:json_each#5fa58e5f": {
    "stage": "db.write",
    "steps": {
@@ -4688,6 +4796,14 @@
    "why": "a guest's Photo Sets column read off the counts kept by set, in place of a walk of the guest's files",
    "per": "photo_set"
   },
+  "select:json_each#7b38abe7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/requests"
+  },
   "select:json_each#8552931a": {
    "stage": "db.read",
    "steps": {
@@ -4695,6 +4811,14 @@
     "80000": 224
    },
    "why": "new to the record, or written again since: asked by admin GET /api/jobs"
+  },
+  "select:json_each#8a267a54": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/requests"
   },
   "select:json_each#8a9a79f7": {
    "stage": "db.read",
@@ -4727,6 +4851,14 @@
     "80000": 944
    },
    "why": "The queue page names the file each failed family failed on and keeps a quiet family listed while a step of it failed: one seek per family on ix_jobs_family."
+  },
+  "select:json_each#9ffa4bf5": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 272,
+    "80000": 272
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/requests/{id}/sent"
   },
   "select:json_each#a2741efe": {
    "stage": "db.write",
@@ -5309,6 +5441,14 @@
    },
    "why": "the names of the things one page of History links to"
   },
+  "select:placeless_assets#0c805f7b": {
+   "stage": "db.sweep",
+   "steps": {
+    "20000": 160,
+    "80000": 144
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/workbench"
+  },
   "select:placeless_assets#288b338e": {
    "stage": "db.read",
    "steps": {
@@ -5652,6 +5792,14 @@
     "80000": 272
    }
   },
+  "select:site_links#22bb7365": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2160,
+    "80000": 2144
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames of a Site"
+  },
   "select:site_links#29d782d0": {
    "stage": "db.read",
    "steps": {
@@ -5667,6 +5815,22 @@
     "80000": 0
    },
    "why": "first asked by admin GET /api/related/site/{id}: before, the walk did not"
+  },
+  "select:site_options#27c8b28f": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/site-options"
+  },
+  "select:site_options#a6b6c413": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/downloads"
   },
   "select:site_user_state#8cef9b07": {
    "stage": "db.write",
@@ -6042,10 +6206,11 @@
   "select:sqlite_master#f5895d7b": {
    "stage": "db.write",
    "steps": {
-    "20000": 6608,
-    "80000": 6608
+    "20000": 7488,
+    "80000": 7488
    },
-   "boot_why": "which of the five held tables exist, read once per connection in one statement where five statements asked one table each"
+   "boot_why": "which of the five held tables exist, read once per connection in one statement where five statements asked one table each",
+   "why": "by the tables, indexes and triggers a library has, the same at both sizes"
   },
   "select:sqlite_master#f709c083": {
    "stage": "db.read",
@@ -6127,10 +6292,11 @@
   "select:swap_landings#14fd1071": {
    "stage": "db.read",
    "steps": {
-    "20000": 32,
-    "80000": 32
+    "20000": 2432,
+    "80000": 9632
    },
-   "why": "at start, the files a finished swap landed, read by session from the swap's own small tables: flat with the library"
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: what finished swaps left behind, asked once at start; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "select:swap_manifests#c6cf594d": {
    "stage": "db.read",
@@ -6138,6 +6304,172 @@
     "20000": 0,
     "80000": 0
    }
+  },
+  "select:swap_partners#67f59111": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/partners/{id}/again"
+  },
+  "select:swap_partners#d62e0752": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 320,
+    "80000": 320
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/partners"
+  },
+  "select:swap_partners#fe3a00a7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 256,
+    "80000": 256
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/past"
+  },
+  "select:swap_receipts#17e1a07d": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/receipts/{id}"
+  },
+  "select:swap_request_files#e22d8cf6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 464,
+    "80000": 464
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/requests"
+  },
+  "select:swap_request_things#1889dff2": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 160,
+    "80000": 160
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/requests"
+  },
+  "select:swap_requests#032f4f32": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 880,
+    "80000": 880
+   },
+   "why": "new to the record, or written again since: asked by guest GET /api/swap/requests/mine"
+  },
+  "select:swap_requests#0c34ecae": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 64,
+    "80000": 64
+   },
+   "why": "new to the record, or written again since: asked by guest GET /api/swap/requests/mine"
+  },
+  "select:swap_requests#53d229c6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/requests"
+  },
+  "select:swap_requests#8ace9a52": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 9408,
+    "80000": 36960
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: the guests who were sent files; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_requests#9be6aeb9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/requests/{id}/files"
+  },
+  "select:swap_requests#fa98250e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1056,
+    "80000": 1056
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/requests"
+  },
+  "select:swap_sent#4ee364a8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2816,
+    "80000": 11216
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: which files the guest who asked was ever sent; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_sent#51d55032": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 784,
+    "80000": 784
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/sent/{guest}"
+  },
+  "select:swap_sent#a2337506": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 6864,
+    "80000": 27248
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: the guests who were sent files; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_sent#f25f3252": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 6048,
+    "80000": 24048
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: what one guest was sent; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_sessions#08ca72c1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/receipts/{id}"
+  },
+  "select:swap_sessions#2d99ca2e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 2432,
+    "80000": 9632
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: the swaps still running; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_sessions#2e1a8d31": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/running"
+  },
+  "select:swap_sessions#47ef3b60": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 176,
+    "80000": 656
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: how many swaps came before with the same device; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "select:swap_sessions#777a62d0": {
    "stage": "db.read",
@@ -6149,10 +6481,46 @@
   "select:swap_sessions#7f089b18@pass": {
    "stage": "db.read",
    "steps": {
+    "20000": 1200,
+    "80000": 4800
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: the folders swaps wrote to; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_sessions#ad0d4735": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 288,
+    "80000": 848
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: the last swap with one device; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_sessions#d8d2dbd7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 8784,
+    "80000": 26256
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: the past swaps; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_sessions#e6fa1785": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1232,
+    "80000": 4832
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: how many past swaps there are; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "select:swap_undoing#68c1f813": {
+   "stage": "db.read",
+   "steps": {
     "20000": 0,
     "80000": 0
    },
-   "why": "looking for folder suggestions: a page or a row at a time"
+   "why": "new to the record, or written again since: asked by admin GET /api/swap/receipts/{id}"
   },
   "select:swap_undoing#e42228de": {
    "stage": "db.read",
@@ -6502,15 +6870,6 @@
    },
    "why": "a tag put on a whole selection, a page of files at a time: a page or a row at a time"
   },
-  "select:viewer_assets#62410093": {
-   "stage": "db.read",
-   "steps": {
-    "20000": 103168,
-    "80000": 186480
-   },
-   "why": "a guest's shuffled page of Browse reads the id of every file that guest is shown, by a seek on that guest: 7 steps a file (14,736 files at 20,000, about 26,640 at 80,000). Priced by the library because a guest can be shown all of it, and the smaller library cannot give a guest as many files as the larger shows them",
-   "per": "library"
-  },
   "select:viewer_assets#6a78a694": {
    "stage": "db.read",
    "steps": {
@@ -6726,6 +7085,14 @@
     "80000": 16
    },
    "why": "deleting face data: a page or a row at a time"
+  },
+  "select:viewer_leftover#e70b32f9": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 0,
+    "80000": 0
+   },
+   "why": "new to the record, or written again since: asked by guest GET /api/assets shuffled"
   },
   "select:viewer_stats#ba7cef47": {
    "stage": "db.read",
@@ -7222,6 +7589,14 @@
     "80000": 36096
    },
    "why": "deleting face data and scanning a folder: a page or a row at a time"
+  },
+  "select:visibility_owing#669c100e": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 16,
+    "80000": 16
+   },
+   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
   },
   "select:visibility_owing#e69f6bdc": {
    "stage": "db.read",
@@ -8640,26 +9015,47 @@
   "with:downloads#0460ad15": {
    "stage": "db.read",
    "steps": {
-    "20000": 16,
-    "80000": 16
+    "20000": 19120,
+    "80000": 76016
    },
-   "why": "the downloads list, its host matched without regard to case; flat with the library"
+   "why": "by the downloads kept, one for every 50 files of the made library: how many are in each state; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:downloads#176c3215": {
    "stage": "db.read",
    "steps": {
-    "20000": 32,
-    "80000": 32
+    "20000": 36000,
+    "80000": 143600
    },
-   "why": "the downloads list, its host matched without regard to case; flat with the library"
+   "why": "by the downloads kept, one for every 50 files of the made library: the summary above the list; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:downloads#3aa5119c": {
    "stage": "db.read",
    "steps": {
-    "20000": 32,
-    "80000": 32
+    "20000": 18704,
+    "80000": 74320
    },
-   "why": "the downloads list, its host matched without regard to case; flat with the library"
+   "why": "by the downloads kept, one for every 50 files of the made library: how many came from each Site; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "with:downloads#a4aab87b": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 17680,
+    "80000": 70480
+   },
+   "why": "by the downloads kept, one for every 50 files of the made library: a page of them in an order that is worked out for each; it grows with the library: a debt, not a decision",
+   "per": "library"
+  },
+  "with:downloads#d0aab0e6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 18096,
+    "80000": 72096
+   },
+   "why": "by the downloads kept, one for every 50 files of the made library: how many of them answer the filter; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:folder_ancestry#d63ae0b1": {
    "stage": "db.read",
@@ -8689,10 +9085,11 @@
   "with:jobs#8b4e6367": {
    "stage": "db.read",
    "steps": {
-    "20000": 192,
-    "80000": 192
+    "20000": 46480,
+    "80000": 180880
    },
-   "why": "The Downloads list now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
+   "why": "by the downloads kept, one for every 50 files of the made library: a page of them, each with its place in the queue; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:jobs#f90b8777": {
    "stage": "db.write",
@@ -8765,6 +9162,14 @@
    },
    "why": "a Filter panel's one column on the list of Collections: by the names of that list, the same at both sizes"
   },
+  "with:json_each#092e5cb7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 14688,
+    "80000": 16544
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by newest"
+  },
   "with:json_each#09d93d5b": {
    "stage": "db.read",
    "steps": {
@@ -8819,6 +9224,14 @@
    },
    "why": "The same read as with:json_each#3fbdd82e on the record (14,448 and 14,448 steps there, 14,528 and 14,528 now), renamed because the other names it reads are now kept from a User whose Hidden holds where they came from: the Sites wall by largest"
   },
+  "with:json_each#1742ba19": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 22480,
+    "80000": 24448
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by longest_total"
+  },
   "with:json_each#17fad0d4": {
    "stage": "db.read",
    "steps": {
@@ -8834,6 +9247,14 @@
     "80000": 5664
    },
    "why": "a Filter panel's one column on the list of Sites: by the names of that list, the same at both sizes"
+  },
+  "with:json_each#1b9815cb": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 23600,
+    "80000": 25648
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by name_za"
   },
   "with:json_each#1c3477d3": {
    "stage": "db.read",
@@ -8933,6 +9354,14 @@
     "80000": 144
    },
    "why": "a Filter panel's one column on the list of Photo Sets: by the names of that list, the same at both sizes"
+  },
+  "with:json_each#2d1dfa22": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 176,
+    "80000": 176
+   },
+   "why": "new to the record, or written again since: asked by guest GET /api/swap/requests/mine"
   },
   "with:json_each#2d9c2e26": {
    "stage": "db.read",
@@ -9049,6 +9478,14 @@
    },
    "why": "a Filter panel's one column on the list of Tags: by the names of that list, the same at both sizes"
   },
+  "with:json_each#3dcb4b4c": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 23584,
+    "80000": 25856
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by smallest_total"
+  },
   "with:json_each#3e1f2488": {
    "stage": "db.read",
    "steps": {
@@ -9056,6 +9493,15 @@
     "80000": 176
    },
    "why": "the O count column for anybody but an admin: only the files this viewer counted grouped, read from their own rows and their own files; flat with the library"
+  },
+  "with:json_each#3f1fbda6": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 3360,
+    "80000": 9360
+   },
+   "why": "by the Sift Swap history kept, one row for every 50 files of the made library: what one request was sent; it grows with the library: a debt, not a decision",
+   "per": "library"
   },
   "with:json_each#3f228116": {
    "stage": "db.read",
@@ -9068,10 +9514,10 @@
   "with:json_each#4087095a": {
    "stage": "db.read",
    "steps": {
-    "20000": 27360,
-    "80000": 24304
+    "20000": 61760,
+    "80000": 61776
    },
-   "why": "the near-duplicate pairs' files read by id for a page of groups: flat with the library"
+   "why": "dearer now that the made library has Loops, stash-box links and files stored twice (admin GET /api/dedup/groups)"
   },
   "with:json_each#41e5580b": {
    "stage": "db.read",
@@ -9126,6 +9572,22 @@
     "assets"
    ],
    "why": "queueing files for a face scan: a page or a row at a time"
+  },
+  "with:json_each#496e6d20": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 18800,
+    "80000": 18896
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames from"
+  },
+  "with:json_each#496f6273": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 14576,
+    "80000": 16480
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by oldest"
   },
   "with:json_each#4b099579": {
    "stage": "db.read",
@@ -9198,10 +9660,18 @@
   "with:json_each#590f3bb5": {
    "stage": "db.read",
    "steps": {
-    "20000": 17648,
-    "80000": 17648
+    "20000": 23040,
+    "80000": 25216
    },
-   "why": "The Usernames wall from its stored counts now leaves out a thing being deleted a page at a time: one probe of the marks table by its key for each row read, and that table is empty unless a delete or a merge is under way"
+   "why": "dearer now that the made library has Loops, stash-box links and files stored twice (admin GET /api/usernames of a Site)"
+  },
+  "with:json_each#59122c69": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21552,
+    "80000": 23488
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by largest_total"
   },
   "with:json_each#5aceb922": {
    "stage": "db.read",
@@ -9219,10 +9689,10 @@
   "with:json_each#5ca3d61d": {
    "stage": "db.read",
    "steps": {
-    "20000": 2864,
-    "80000": 2304
+    "20000": 6448,
+    "80000": 5856
    },
-   "why": "the count beside a wall's page, the same count as before with the join to the viewer's own state left out, since this count reads nothing from it; a wall of a given list of files: as many as the list"
+   "why": "dearer now that the made library has Loops, stash-box links and files stored twice (admin GET /api/dedup/groups)"
   },
   "with:json_each#5dee2e07": {
    "stage": "db.read",
@@ -9417,6 +9887,22 @@
    },
    "why": "a guest's page of one collection reads every file the guest is shown, never a list built over files hidden from them; the guest is shown more files on the larger library",
    "per": "library"
+  },
+  "with:json_each#778a63f7": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21008,
+    "80000": 22976
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by name_az"
+  },
+  "with:json_each#78d5bfea": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 23888,
+    "80000": 25856
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by smallest"
   },
   "with:json_each#7c492ac9": {
    "stage": "db.read",
@@ -9702,6 +10188,14 @@
    "why": "The Rating column offers Not rated. On one Username's files it groups all of them, as Favorites does, where it read the rated ones alone.",
    "per": "library"
   },
+  "with:json_each#ae5075c4": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21440,
+    "80000": 23056
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by largest"
+  },
   "with:json_each#b01e8606": {
    "stage": "db.read",
    "steps": {
@@ -9871,6 +10365,14 @@
    },
    "why": "a Filter panel's one column on the list of Sites: by the names of that list, the same at both sizes"
   },
+  "with:json_each#c4813cb8": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 22640,
+    "80000": 26064
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by shortest_total"
+  },
   "with:json_each#c5610ce1": {
    "stage": "db.read",
    "steps": {
@@ -9926,6 +10428,14 @@
     "80000": 12704
    },
    "why": "a guest's shuffled page of Browse, the ids of one page drawn through the shuffle's own order"
+  },
+  "with:json_each#cc5e8e15": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 1296,
+    "80000": 1296
+   },
+   "why": "new to the record, or written again since: asked by guest GET /api/swap/requests/mine"
   },
   "with:json_each#ccec64d4": {
    "stage": "db.read",
@@ -10110,6 +10620,14 @@
    },
    "why": "a Filter panel's one column on the list of Sites: by the names of that list, the same at both sizes"
   },
+  "with:json_each#f55a14c1": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 23904,
+    "80000": 26128
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by edited"
+  },
   "with:json_each#f6556ab0": {
    "stage": "db.read",
    "steps": {
@@ -10139,6 +10657,14 @@
     "assets"
    ],
    "why": "The wall choosing Not rated opens: every file this user is shown less the ones they rated."
+  },
+  "with:json_each#f9bbc78e": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 21072,
+    "80000": 22624
+   },
+   "why": "new to the record, or written again since: asked by admin GET /api/usernames by favorite"
   },
   "with:json_each#faf2078c": {
    "stage": "db.read",
