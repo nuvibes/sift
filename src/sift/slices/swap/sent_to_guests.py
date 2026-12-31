@@ -60,11 +60,12 @@ _WHEN = (
     " JOIN swap_sent s ON s.user_id = :guest AND s.identity = a.identity"
 )
 # What one reader may be told was sent: a file there now that they may see, with Hidden shut
-# unless theirs is open. A file deleted, or hidden from them, is neither named nor counted.
+# unless theirs is open. A file deleted, or hidden from them, is neither named nor counted. The
+# joins keep their order: led by what the reader may see, SQLite reads the whole library.
 _SEEN_SENT = (
     "FROM swap_sent s"
-    " JOIN assets a ON a.identity = s.identity"  # nosemgrep: sift-no-asset-sql-outside-kernel
-    " JOIN viewer_assets v ON v.user_id = :viewer AND v.asset_id = a.id"
+    " CROSS JOIN assets a ON a.identity = s.identity"  # nosemgrep: sift-no-asset-sql-outside-kernel
+    " CROSS JOIN viewer_assets v ON v.user_id = :viewer AND v.asset_id = a.id"
     " AND (:reveal = 1 OR v.concealed = 0)"
 )
 _PAGE = splice(
@@ -73,11 +74,13 @@ _PAGE = splice(
     SEEN=_SEEN_SENT,
 )
 _OF_GUEST = splice("SELECT COUNT(*) AS total {{SEEN}} WHERE s.user_id = :guest", SEEN=_SEEN_SENT)
+# The requests are counted for the page alone: beside the grouping, they are counted for every file.
 _GUESTS = splice(
-    "SELECT u.id, u.username, COUNT(*) AS files, MAX(s.sent_at) AS newest,"
+    "SELECT u.id, u.username, g.files, g.newest,"
     " (SELECT COUNT(*) FROM swap_requests r WHERE r.user_id = u.id) AS requests"
-    " {{SEEN}} JOIN users u ON u.id = s.user_id GROUP BY u.id"
-    " ORDER BY newest DESC, u.id LIMIT :limit OFFSET :offset",
+    " FROM (SELECT s.user_id, COUNT(*) AS files, MAX(s.sent_at) AS newest {{SEEN}}"
+    " GROUP BY s.user_id ORDER BY newest DESC, s.user_id LIMIT :limit OFFSET :offset) g"
+    " JOIN users u ON u.id = g.user_id ORDER BY g.newest DESC, u.id",
     SEEN=_SEEN_SENT,
 )
 _GUESTS_TOTAL = splice("SELECT COUNT(DISTINCT s.user_id) AS total {{SEEN}}", SEEN=_SEEN_SENT)
