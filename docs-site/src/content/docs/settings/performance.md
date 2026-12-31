@@ -123,7 +123,7 @@ Sift is then in eco mode. Sift checks every few seconds how busy the CPU and GPU
 
 Choose how much of the computer running Sift background tasks use in eco mode.
 
-Sift is in eco mode while you're working or using Sift, a video is playing or other programs are busy. The two settings above choose which. Every kind of task shares this amount. A task's own share, such as the one for recognizing faces, is a share of this amount.
+Sift is in eco mode while you're working or using Sift, a video is playing or other programs are busy. The two settings above choose which. Every kind of task shares this amount, and a task's own share, such as the one for recognizing faces, is a share of it. Eco mode limits how much of the CPU your background tasks use, not how much of the GPU.
 
 - **Path**: [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share)
 - **Default**: 25 %

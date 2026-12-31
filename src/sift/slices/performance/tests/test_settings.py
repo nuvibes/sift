@@ -170,6 +170,9 @@ def test_the_step_back_share_is_a_quarter_on_every_install_and_lives_on_performa
         "eco mode while you're working or using Sift, a video is playing or other programs are busy"
         in declared.disclosure
     )
+    assert declared.disclosure.endswith(
+        "Eco mode limits how much of the CPU your background tasks use, not how much of the GPU."
+    )
 
 
 @pytest.mark.parametrize(("raw", "share"), [(25, 25), (60, 60), (100, 100), (250, 100)])

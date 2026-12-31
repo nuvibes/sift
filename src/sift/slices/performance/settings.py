@@ -277,8 +277,9 @@ def _register_step_back() -> None:
         disclosure=(
             "Sift is in eco mode while you're working or using Sift, a video is playing or "
             "other programs are busy. The two settings above choose which. Every kind of task "
-            "shares this amount. A task's own share, such as the one for recognizing faces, is "
-            "a share of this amount."
+            "shares this amount, and a task's own share, such as the one for recognizing faces, "
+            "is a share of it. Eco mode limits how much of the CPU your background tasks use, "
+            "not how much of the GPU."
         ),
         help="Choose how much of the computer running Sift background tasks use in eco mode.",
     )
