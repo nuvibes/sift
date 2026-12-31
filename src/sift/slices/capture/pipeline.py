@@ -9,7 +9,6 @@ import contextlib
 import os
 import re
 import shutil
-import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import suppress
 from enum import StrEnum
@@ -35,7 +34,7 @@ from sift.kernel.jobs import DEFAULT_PRIORITY, JobContext
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import open_whole, plain_path, system_path
+from sift.kernel.long_paths import open_whole, scratch_folder, system_path
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.seams import ReindexSeam
 from sift.kernel.storage_waits import Abandoned, Waited, between, copy_bytes
@@ -197,12 +196,9 @@ async def _kept_for_the_passes(
     incoming = settings.cache_dir / "incoming"
     try:
         await asyncio.to_thread(os.makedirs, system_path(incoming), exist_ok=True)
-        made = await asyncio.to_thread(
-            tempfile.mkdtemp, prefix="landed-", dir=system_path(incoming)
-        )
+        scratch = await asyncio.to_thread(scratch_folder, incoming, "landed-")
     except OSError:
         return
-    scratch = Path(plain_path(made))
     try:
         copy = scratch / landed_at.name
         await asyncio.to_thread(shutil.copyfile, system_path(source), system_path(copy))

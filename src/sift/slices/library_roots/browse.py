@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from sift.kernel.long_paths import real_path, stat_whole, system_path
 from sift.kernel.paths import PathEscape, confine, is_writable, mount_is_readonly
 
 
@@ -80,7 +81,7 @@ def _read(here: Path, names: Sequence[str] = (), *, shown: Path | None = None) -
     patterns = [name.casefold() for name in names]
     under = shown or here
     try:
-        with os.scandir(here) as entries:
+        with os.scandir(system_path(here)) as entries:
             for entry in entries:
                 if entry.is_dir(follow_symlinks=False):
                     found.append(_entry(under / entry.name))
@@ -102,7 +103,7 @@ def _resolve_all(roots: Sequence[Path]) -> list[tuple[Path, Path]]:
     found: list[tuple[Path, Path]] = []
     for root in roots:
         try:
-            found.append((root, root.resolve(strict=True)))
+            found.append((root, real_path(root, strict=True)))
         except OSError:
             continue
     return found
@@ -131,9 +132,9 @@ def _opens(here: Path) -> None:
     """Refuse what cannot be listed, by its reason: a folder that is gone or kept from Sift would
     otherwise list as an empty one."""
     try:
-        if not stat.S_ISDIR(here.stat().st_mode):
+        if not stat.S_ISDIR(stat_whole(here).st_mode):
             raise BrowseRefused("That isn't a folder.")
-        os.scandir(here).close()
+        os.scandir(system_path(here)).close()
     except PermissionError as exc:
         raise BrowseRefused(_KEPT_FROM_SIFT) from exc
     except OSError as exc:
@@ -212,11 +213,8 @@ def _machine_roots() -> list[Path]:
     found: list[Path] = []
     for drive in lettered:
         where = Path(drive)
-        try:
-            if where.is_dir():
-                found.append(where)
-        except OSError:
-            continue
+        if os.path.isdir(system_path(where)):
+            found.append(where)
     return found
 
 

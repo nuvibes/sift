@@ -40,6 +40,7 @@ from sift.kernel.jobs import WAITED_ON_PRIORITY, JobQueue
 from sift.kernel.ledger import Actor
 from sift.kernel.library_write import LibraryWriteRefused, check_folder_may_change
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import stat_whole
 from sift.kernel.paths import PathEscape, Presence, confine, is_writable, presence
 from sift.kernel.seams import SettingsSeam
 from sift.kernel.told_outside import answering_outside, folder_by_name
@@ -876,7 +877,7 @@ def _folder_directory(base: Path, rel_path: str) -> Path:
 def _created_at(directory: Path) -> float | None:
     """When the directory was made, or None: `st_birthtime`, else `st_ctime` (Windows' creation)."""
     try:
-        stat = directory.stat()
+        stat = stat_whole(directory)
     except OSError:
         return None
     born = getattr(stat, "st_birthtime", None)

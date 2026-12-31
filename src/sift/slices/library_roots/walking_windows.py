@@ -15,6 +15,8 @@ from ctypes import wintypes
 from functools import cache
 from typing import Any, NamedTuple
 
+from sift.kernel.long_paths import system_path
+
 _INFO_BASIC = 1
 _SEARCH_NAME_MATCH = 0
 _LARGE_FETCH = 2
@@ -74,7 +76,7 @@ def entries(directory: str) -> Iterator[Entry]:
     kernel32 = _calls()
     data = wintypes.WIN32_FIND_DATAW()
     handle = kernel32.FindFirstFileExW(
-        os.path.join(directory, "*"),
+        system_path(os.path.join(directory, "*")),
         _INFO_BASIC,
         ctypes.byref(data),
         _SEARCH_NAME_MATCH,

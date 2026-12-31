@@ -12,8 +12,8 @@ share here takes a place in its lane: the gate's, the archive's index and its me
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
-import tempfile
 import time
 from collections import Counter
 from collections.abc import AsyncIterator, Mapping
@@ -60,6 +60,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import drop_scratch, scratch_folder, system_path, system_tree
 from sift.slices.library_roots.asking_for_probes import NEW_FILE as NEW_FILE
 from sift.slices.library_roots.asking_for_probes import PROBE as PROBE
 from sift.slices.library_roots.asking_for_probes import (
@@ -461,8 +462,8 @@ async def _read_once(
         return
     incoming = settings.cache_dir / "incoming"
     try:
-        await asyncio.to_thread(incoming.mkdir, parents=True, exist_ok=True)
-        scratch = Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="copy-", dir=incoming))
+        await asyncio.to_thread(os.makedirs, system_path(incoming), exist_ok=True)
+        scratch = await asyncio.to_thread(scratch_folder, incoming, "copy-")
     except OSError as error:
         _unless_the_cache_is_full(error)
         raise
@@ -486,7 +487,7 @@ async def _read_once(
         lanes.note_read(item.path, copied)
         yield copy
     finally:
-        await asyncio.to_thread(shutil.rmtree, scratch, True)
+        await asyncio.to_thread(shutil.rmtree, system_tree(scratch), True)
 
 
 def _unless_the_cache_is_full(error: Exception, what: str = "a file on a network share") -> None:
@@ -710,7 +711,7 @@ async def _take_in_archive(
                 inside.append(asset_id)
     finally:
         await asyncio.to_thread(opened.close)
-        await asyncio.to_thread(shutil.rmtree, scratch, True)
+        await asyncio.to_thread(shutil.rmtree, system_tree(scratch), True)
     await _offer_the_set(archive_settled, root_id=root_id, rel_path=rel_path, inside=inside)
     if _every_picture_settled(root_id, inside, refused, owed=len(members) - left_out):
         await _taken_whole(service, item, root_id=root_id, rel_path=rel_path, pictures=len(inside))
@@ -741,8 +742,8 @@ async def _scratch_of_its_own(settings: Settings) -> Path:
     through (each member's own file goes as it is taken in)."""
     incoming = settings.cache_dir / "incoming"
     try:
-        await asyncio.to_thread(incoming.mkdir, parents=True, exist_ok=True)
-        return Path(await asyncio.to_thread(tempfile.mkdtemp, prefix="archive-", dir=incoming))
+        await asyncio.to_thread(os.makedirs, system_path(incoming), exist_ok=True)
+        return await asyncio.to_thread(scratch_folder, incoming, "archive-")
     except OSError as error:
         _unless_the_cache_is_full(error, IN_AN_ARCHIVE)
         raise
@@ -940,7 +941,7 @@ async def _take_in_member(
     finally:
         # The whole point of indexing in place: the bytes do not stay. Removed whichever way this
         # went, including the cancelled path, or the cache fills with a second copy of the library.
-        await asyncio.to_thread(scratch.unlink, True)
+        await asyncio.to_thread(drop_scratch, scratch)
     return await _member_taken_in(context, ingested, taken_in, known)
 
 

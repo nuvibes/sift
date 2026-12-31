@@ -4,6 +4,7 @@ Removing drops the grants first: a grant left after the delete names an id that 
 
 from __future__ import annotations
 
+import os
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from functools import partial
@@ -40,6 +41,7 @@ from sift.kernel.library_write import (
     require_root,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import confine
 from sift.kernel.wiring import Part
 from sift.slices.library_roots import quarantine
@@ -61,9 +63,9 @@ def _folder_on_disk(base: Path, rel_path: str) -> Path | None:
     """The directory at `rel_path`, or None where nothing is there; a non-directory is refused.
     Blocking."""
     at = base / rel_path
-    if not at.exists() and not at.is_symlink():
+    if not os.path.lexists(system_path(at)):
         return None
-    if not at.is_dir():
+    if not os.path.isdir(system_path(at)):
         raise LibraryWriteRefused(
             f'A file named "{at.name}" is already in that folder, so a folder there needs a '
             "different name."

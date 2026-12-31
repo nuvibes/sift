@@ -7,7 +7,6 @@ import asyncio
 import json
 import os
 import shutil
-import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -20,7 +19,7 @@ from sift.kernel import lanes
 from sift.kernel.archives import PART_SUFFIX
 from sift.kernel.content.identity_store import StoreCore
 from sift.kernel.log import get_logger, timing_hook
-from sift.kernel.long_paths import listed, open_whole, plain_path, system_path
+from sift.kernel.long_paths import listed, open_whole, scratch_folder, system_path
 from sift.kernel.threads import in_turn
 
 log = get_logger(__name__)
@@ -152,8 +151,7 @@ class LocalCopies(StoreCore):
         leaves nothing behind."""
         incoming = self._settings.cache_dir / "incoming"
         await asyncio.to_thread(os.makedirs, system_path(incoming), exist_ok=True)
-        made = await asyncio.to_thread(tempfile.mkdtemp, prefix="spool-", dir=system_path(incoming))
-        folder = Path(plain_path(made))
+        folder = await asyncio.to_thread(scratch_folder, incoming, "spool-")
         scratch = folder / path.name
         try:
             written = await lanes.read_moving(path, lambda moved: _copy_bytes(path, scratch, moved))

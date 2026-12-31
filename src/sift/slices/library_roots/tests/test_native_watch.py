@@ -240,7 +240,7 @@ def test_a_folder_that_will_not_open_refuses_rather_than_watching_nothing(
     A directory that will not open is the one honest reason to walk it instead, and a watch that
     quietly attached to nothing would look exactly like a library where nobody adds files.
     """
-    monkeypatch.setattr(native_watch, "_CreateFileW", lambda *args: 0)
+    monkeypatch.setattr(native_watch._kernel32, "CreateFileW", lambda *args: 0)
 
     with pytest.raises(OSError):
         _an_emitter(tmp_path).on_thread_start()

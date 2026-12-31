@@ -31,6 +31,7 @@ from sift.kernel.jobs import (
     NoLongerApplies,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import stat_whole, system_path
 from sift.kernel.paths import PathEscape, confine
 
 log = get_logger(__name__)
@@ -96,7 +97,7 @@ class Walk:
     unlisted: tuple[str, ...] = ()
 
 
-def _worth_reading(entry: os.DirEntry[str], stack: list[Path]) -> os.stat_result | None:
+def _worth_reading(entry: os.DirEntry[str], path: str, stack: list[Path]) -> os.stat_result | None:
     """A media file's stat, or None; a directory to descend goes on `stack`. Blocking.
 
     `follow_symlinks=False` keeps out a link to an ancestor (a loop) and a link out of the root. A
@@ -106,7 +107,7 @@ def _worth_reading(entry: os.DirEntry[str], stack: list[Path]) -> os.stat_result
         if entry.is_junction():
             return None
         if entry.is_dir(follow_symlinks=False):
-            stack.append(Path(entry.path))
+            stack.append(Path(path))
             return None
         if not entry.is_file(follow_symlinks=False):
             return None
@@ -143,10 +144,11 @@ def _scanned(directory: Path) -> tuple[list[tuple[str, FileFacts]], list[Path]]:
     """A folder's media files and subfolders, by `os.scandir`. Blocking."""
     subdirectories: list[Path] = []
     files: list[tuple[str, FileFacts]] = []
-    for entry in list(os.scandir(directory)):
-        stat = _worth_reading(entry, subdirectories)
+    for entry in list(os.scandir(system_path(directory))):
+        path = os.path.join(str(directory), entry.name)
+        stat = _worth_reading(entry, path, subdirectories)
         if stat is not None:
-            files.append((entry.path, stat))
+            files.append((path, stat))
     return files, subdirectories
 
 
@@ -157,7 +159,7 @@ def _fetched(directory: Path) -> tuple[list[tuple[str, FileFacts]], list[Path]]:
     subdirectories: list[Path] = []
     files: list[tuple[str, FileFacts]] = []
     for entry in list(walking_windows.entries(str(directory))):
-        path = os.path.join(directory, entry.name)
+        path = os.path.join(str(directory), entry.name)
         if entry.is_directory:
             subdirectories.append(Path(path))
         elif Path(entry.name).suffix.lower() in WORTH_OPENING:
@@ -174,7 +176,7 @@ def _list(directory: Path) -> _Listing:
     # BEFORE the listing: a change made in between leaves the older timestamp recorded, so the
     # folder is looked at again next time, the safe direction.
     try:
-        seen_at: float | None = directory.stat().st_mtime
+        seen_at: float | None = stat_whole(directory).st_mtime
     except OSError:
         seen_at = None
     try:
@@ -296,11 +298,11 @@ def look_at(root_abs: Path, rel_paths: Sequence[str], moved: lanes.Moved | None 
             log.warning("library.scan.named_path_outside_root")
             continue
         try:
-            if path.is_junction() or not path.is_file():
+            if os.path.isjunction(system_path(path)) or not os.path.isfile(system_path(path)):
                 continue
             if path.suffix.lower() not in WORTH_OPENING:
                 continue
-            stat = path.stat()
+            stat = stat_whole(path)
         except OSError:
             # Gone since the notification, or unreadable: the sweep decides whether it is absent.
             continue
@@ -371,7 +373,7 @@ def _root_answer(root_abs: Path) -> OSError | None:
     One `stat`, before anything else; a root whose path has become a file is as unusable as one
     that is gone."""
     try:
-        found = root_abs.stat()
+        found = stat_whole(root_abs)
     except OSError as error:
         return error
     if not stat_module.S_ISDIR(found.st_mode):

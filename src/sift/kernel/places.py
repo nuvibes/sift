@@ -12,7 +12,6 @@ import io
 import os
 import shutil
 import struct
-import tempfile
 import zlib
 from collections.abc import Callable
 from contextlib import suppress
@@ -22,7 +21,12 @@ from typing import Any, BinaryIO
 
 from sift.kernel.ingress import MediaType, classify, read_ends
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import open_whole, plain_path, stat_whole, system_path
+from sift.kernel.long_paths import (
+    open_whole,
+    scratch_folder,
+    stat_whole,
+    system_path,
+)
 from sift.kernel.places_pictures import (
     PLACE_WORDS as PLACE_WORDS,
 )
@@ -748,7 +752,7 @@ def remove_places(source: Path, scratch: Path) -> Path | None:
     if not splices:
         return None
     os.makedirs(system_path(scratch), exist_ok=True)
-    folder = Path(plain_path(tempfile.mkdtemp(prefix=COPY_PREFIX, dir=system_path(scratch))))
+    folder = scratch_folder(scratch, COPY_PREFIX)
     copy = folder / source.name
     try:
         _write(source, copy, splices)

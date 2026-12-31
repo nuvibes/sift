@@ -27,6 +27,7 @@ from watchdog.observers.polling import PollingEmitter
 from sift.kernel.content import LibraryStore, Root, RootKind
 from sift.kernel.jobs import JobQueue
 from sift.kernel.log import configure_logging
+from sift.kernel.long_paths import plain_path
 from sift.slices.library_roots import jobs
 from sift.slices.library_roots import watcher as watcher_module
 from sift.slices.library_roots.tests.conftest import VIDEO_SECONDS, WINDOWS_ONLY, draw
@@ -383,7 +384,7 @@ async def test_a_folder_that_cannot_be_watched_does_not_stop_the_others(
     first = root.abs_path
 
     def refuse_the_first(self: BaseObserver, handler: Any, path: str, **kwargs: Any) -> Any:
-        if path == first:
+        if plain_path(path) == first:
             raise OSError(28, "No space left on device")
         return real_schedule(self, handler, path, **kwargs)
 

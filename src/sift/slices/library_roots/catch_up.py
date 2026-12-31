@@ -13,6 +13,7 @@ from sift.kernel.content import (
     FolderRow,
 )
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import stat_whole, system_path
 from sift.kernel.paths import PathEscape, confine
 from sift.slices.library_roots.walking import (
     WORTH_OPENING as WORTH_OPENING,
@@ -43,7 +44,7 @@ def _folders_that_moved(
         except PathEscape:
             continue
         try:
-            now = directory.stat().st_mtime
+            now = stat_whole(directory).st_mtime
         except OSError:
             if folder.parent_id is not None:
                 walk.add(folder.parent_id)
@@ -88,7 +89,7 @@ def _differences(
     compared so the folder can be RECOGNISED rather than replaced."""
     try:
         directory = confine(base, base / folder.rel_path) if folder.rel_path else base
-        entries = list(os.scandir(directory))
+        entries = list(os.scandir(system_path(directory)))
     except (OSError, PathEscape):
         return set(), False
 

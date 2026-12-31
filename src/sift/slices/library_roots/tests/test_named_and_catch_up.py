@@ -844,31 +844,19 @@ def test_a_junction_inside_a_folder_is_not_a_difference(tmp_path: Path) -> None:
     assert structural is False, "a junction is not a subfolder Sift has never seen"
 
 
-class _APathThatGoesMidLook:
-    """A path that is a file right up until it is asked how big it is.
-
-    The window is real and it is small: `look_at` checks the path is a plain file and then stats it,
-    and a file removed between those two calls raises rather than answering. It cannot be produced
-    on demand (the whole point is that it is a race), so the path itself stands in for it.
-    """
-
-    suffix = ".mp4"
-
-    def is_junction(self) -> bool:
-        return False
-
-    def is_file(self) -> bool:
-        return True
-
-    def stat(self) -> object:
-        raise OSError("it went between the check and the question")
-
-
 def test_a_named_path_that_goes_while_it_is_being_looked_at_is_left_out(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Not an error. The sweep below is what decides a file is really absent, by looking for it."""
-    monkeypatch.setattr(walking, "confine", lambda _root, _candidate: _APathThatGoesMidLook())
+    """Not an error. The sweep below is what decides a file is really absent, by looking for it.
+
+    `look_at` checks the path is a plain file and then asks how big it is, and a file removed
+    between the two raises. That cannot be produced on demand, so the second question refuses."""
+    (tmp_path / "clip.mp4").write_bytes(b"x")
+
+    def went(_path: Path) -> object:
+        raise OSError("it went between the check and the question")
+
+    monkeypatch.setattr(walking, "stat_whole", went)
 
     looked = walking.look_at(tmp_path, ["clip.mp4"])
 

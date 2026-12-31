@@ -3,10 +3,12 @@ r"""A path as Windows is handed it: the extended form (`\\?\`) past the limit, w
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import os
 import re
 import sys
+import tempfile
 from functools import cache
 from pathlib import Path
 from typing import BinaryIO, cast
@@ -91,6 +93,18 @@ def listed(folder: Path) -> list[tuple[Path, os.DirEntry[str]]]:
     """Each entry of a folder with its ordinary path: its own `path` can be the extended one."""
     with os.scandir(system_path(folder)) as entries:
         return [(folder / entry.name, entry) for entry in entries]
+
+
+def scratch_folder(within: Path, prefix: str) -> Path:
+    """A new folder of Sift's own in `within`, named by its ordinary path. Blocking."""
+    return Path(plain_path(tempfile.mkdtemp(prefix=prefix, dir=system_tree(within))))
+
+
+def drop_scratch(path: Path) -> None:
+    """A scratch file of Sift's own taken away, where it is still there. Blocking."""
+    with contextlib.suppress(FileNotFoundError):
+        # Sift's own scratch file, never a library file.
+        os.unlink(system_path(path))  # nosemgrep: sift-no-file-removal-outside-delete-trash
 
 
 def extended(text: str) -> str:

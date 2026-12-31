@@ -26,6 +26,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.ledger import Actor
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 from sift.kernel.paths import is_absence
 from sift.kernel.threads import in_turn
 from sift.kernel.vocabulary import VIA_FOLDER
@@ -217,7 +218,7 @@ def _there_now(paths: Iterable[str], root_abs: Path, moved: lanes.Moved | None =
             if _given_up(moved, directory):
                 return None
             try:
-                with os.scandir(directory) as entries:
+                with os.scandir(system_path(directory)) as entries:
                     listed[directory] = {one.name for one in entries if one.is_dir()}
             except OSError as error:
                 # None: it would not say, which is not a folder that went.

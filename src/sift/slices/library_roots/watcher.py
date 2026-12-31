@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import os
 import stat as stat_module
 import sys
 import threading
@@ -34,6 +33,7 @@ from sift.kernel.content import LibraryStore, Root, RootKind, check_rel_path
 from sift.kernel.jobs import JobQueue, JobSwitchedOff
 from sift.kernel.jobs.tuning import CATCH_UP_PRIORITY, JUST_CHANGED_PRIORITY
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import plain_path, stat_whole, system_tree
 from sift.kernel.paths import is_absence
 from sift.kernel.threads import waits_on_storage
 from sift.kernel.wiring import Part
@@ -194,6 +194,11 @@ def _may_be_a_folder(event: FileSystemEvent) -> bool:
     return event.is_directory or Path(str(event.src_path)).suffix.lower() not in WORTH_OPENING
 
 
+def _told(raw: object) -> Path:
+    """A path of an event in its ordinary form: the watch is on the extended one."""
+    return Path(plain_path(str(raw)))
+
+
 class _Events(FileSystemEventHandler):
     """Turns watchdog's callbacks, on its own thread, into calls on the event loop."""
 
@@ -227,7 +232,7 @@ class _Events(FileSystemEventHandler):
         if event.event_type not in WATCHED_EVENTS:
             return
         if event.event_type == EVENT_TYPE_DELETED and _may_be_a_folder(event):
-            self._loop.call_soon_threadsafe(self._went, self._root_id, Path(str(event.src_path)))
+            self._loop.call_soon_threadsafe(self._went, self._root_id, _told(event.src_path))
             return
         if event.is_directory:
             # Directory events carry no file; a renamed folder raises a moved event for each file in
@@ -237,7 +242,7 @@ class _Events(FileSystemEventHandler):
             # Both ends: a file renamed into the folder arrives only as a destination.
             if not raw:
                 continue
-            path = Path(str(raw))
+            path = _told(raw)
             # The walk's own list, archives included.
             if path.suffix.lower() not in WORTH_OPENING:
                 continue
@@ -259,13 +264,13 @@ def _measure(base: Path, rel_dir: str, rel_paths: list[str]) -> _Look:
     seen: dict[str, tuple[int, int]] = {}
     for rel_path in rel_paths:
         try:
-            stat = (base / rel_path).stat()
+            stat = stat_whole(base / rel_path)
         except OSError:
             continue
         seen[rel_path] = (stat.st_size, stat.st_mtime_ns)
     here = base / rel_dir if rel_dir else base
     try:
-        folder_is_there = stat_module.S_ISDIR(os.stat(here).st_mode)
+        folder_is_there = stat_module.S_ISDIR(stat_whole(here).st_mode)
     except NotADirectoryError:
         folder_is_there = False
     except OSError as error:
@@ -469,7 +474,8 @@ class LibraryWatcher:
     def _observe(
         self, root: Root, loop: asyncio.AbstractEventLoop
     ) -> tuple[BaseObserver, _Events] | None:
-        base = Path(root.abs_path)
+        # Whole, so watchdog reads every folder under it as Sift does; `_Events` names them plainly.
+        watched = system_tree(root.abs_path)
         # On Windows a share reports its own changes through SMB2 CHANGE_NOTIFY; polling is the
         # fallback.
         polling = root.kind is RootKind.NAS and not _NATIVE_WATCH_IS_SAFE
@@ -477,7 +483,7 @@ class LibraryWatcher:
         ended = partial(self._ended, root.id, handler, loop)
         observer = self._observer_for(root, loop, polling=polling, ended=ended)
         try:
-            observer.schedule(handler, str(base), recursive=True)
+            observer.schedule(handler, watched, recursive=True)
             observer.start()
         except OSError as exc:
             # A drive not plugged in or a watch limit: a native watch that will not attach falls
@@ -489,7 +495,7 @@ class LibraryWatcher:
                 polling = True
                 observer = self._observer_for(root, loop, polling=True, ended=ended)
                 try:
-                    observer.schedule(handler, str(base), recursive=True)
+                    observer.schedule(handler, watched, recursive=True)
                     observer.start()
                 except OSError as second:
                     log.warning("library.watch_failed", root_id=root.id, error=second.strerror)

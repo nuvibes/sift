@@ -29,6 +29,7 @@ from watchdog.observers.winapi import (
 )
 
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import system_path
 
 if TYPE_CHECKING:
     from watchdog.observers.api import EventQueue, ObservedWatch
@@ -68,9 +69,8 @@ _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 _LP_OVERLAPPED = ctypes.POINTER(_OVERLAPPED)
 
-_CreateFileW = _kernel32.CreateFileW
-_CreateFileW.restype = HANDLE
-_CreateFileW.argtypes = (LPCWSTR, DWORD, DWORD, LPVOID, DWORD, DWORD, HANDLE)
+_kernel32.CreateFileW.restype = HANDLE
+_kernel32.CreateFileW.argtypes = (LPCWSTR, DWORD, DWORD, LPVOID, DWORD, DWORD, HANDLE)
 
 _CreateEventW = _kernel32.CreateEventW
 _CreateEventW.restype = HANDLE
@@ -138,8 +138,8 @@ class SafeWindowsApiEmitter(WindowsApiEmitter):
 
     def on_thread_start(self) -> None:
         # FILE_FLAG_OVERLAPPED is the difference.
-        handle = _CreateFileW(
-            self.watch.path,
+        handle = _kernel32.CreateFileW(
+            system_path(self.watch.path),
             FILE_LIST_DIRECTORY,
             WATCHDOG_FILE_SHARE_FLAGS,
             None,
