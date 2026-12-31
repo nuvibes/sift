@@ -16,6 +16,7 @@
 		Hint
 	} from '$lib/components/common';
 	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
+	import DialUnread from '$lib/components/organize/DialUnread.svelte';
 	import NumberInput from '$lib/components/common/NumberInput.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import { onDestroy, untrack } from 'svelte';
@@ -451,37 +452,37 @@
 		<div class="dials">
 			<div class="dial">
 				<span class="dial-label">Keep</span>
-				<Select
-					value={view.summary.rule}
-					options={chooser}
-					label="Which copy to keep"
-					disabled={momentary(view.busy || keepUnread)}
-					onValueChange={(one) => moveDial(KEEP_SETTING, one)}
-				/>
+				{#if !view.loaded}<DialUnread />{:else}<Select
+						value={view.summary.rule}
+						options={chooser}
+						label="Which copy to keep"
+						disabled={momentary(view.busy || keepUnread)}
+						onValueChange={(one) => moveDial(KEEP_SETTING, one)}
+					/>{/if}
 			</div>
 			<div class="dial">
 				<span class="dial-label">Alike</span>
-				<Select
-					value={view.summary.level}
-					options={closeness}
-					label="How similar duplicates must be"
-					disabled={momentary(view.busy || alikeUnread)}
-					onValueChange={(one) => moveDial(LEVEL_SETTING, one)}
-				/>
+				{#if !view.loaded}<DialUnread />{:else}<Select
+						value={view.summary.level}
+						options={closeness}
+						label="How similar duplicates must be"
+						disabled={momentary(view.busy || alikeUnread)}
+						onValueChange={(one) => moveDial(LEVEL_SETTING, one)}
+					/>{/if}
 			</div>
 			<div class="dial">
 				<span class="dial-label">Length within</span>
 				<!-- Zero means lengths are not compared, said in the setting's own word. -->
-				<NumberInput
-					value={Math.round((view.summary.maxDurationGapMs ?? 0) / 1000)}
-					min={0}
-					max={view.summary.maxDurationGapLimit}
-					unit="sec"
-					automatic={view.summary.maxDurationGapWord ?? undefined}
-					label="Largest difference in length"
-					disabled={momentary(view.busy)}
-					onchange={(seconds) => moveDial(GAP_SETTING, seconds)}
-				/>
+				{#if !view.loaded}<DialUnread />{:else}<NumberInput
+						value={Math.round((view.summary.maxDurationGapMs ?? 0) / 1000)}
+						min={0}
+						max={view.summary.maxDurationGapLimit}
+						unit="sec"
+						automatic={view.summary.maxDurationGapWord ?? undefined}
+						label="Largest difference in length"
+						disabled={momentary(view.busy)}
+						onchange={(seconds) => moveDial(GAP_SETTING, seconds)}
+					/>{/if}
 			</div>
 		</div>
 		<p class="standing">

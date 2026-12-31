@@ -148,6 +148,22 @@ it('draws the first five folders, and more by a press, so the pane reads as its 
 	expect(host.textContent).toContain('10 of 12 library folders');
 });
 
+it('says nothing about how many folders there are until it has been answered', async () => {
+	let answer: (list: unknown) => void = () => {};
+	mocks.fetchFolderAnswers.mockReturnValue(new Promise((done) => (answer = done)));
+	drawn = mount(ImportingFolders, { target: host }) as Record<string, unknown>;
+	flushSync();
+
+	expect(host.textContent).not.toContain('No library folders yet');
+	expect(host.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+
+	answer({ folders: [], keys: [], labels: {} });
+	await vi.waitFor(() => expect(host.textContent).toContain('No library folders yet'), {
+		interval: 1
+	});
+	expect(host.querySelector('[aria-busy="true"]')).toBeNull();
+});
+
 it('draws its heading on a library with no folders yet, so its address still lands', async () => {
 	mocks.fetchFolderAnswers.mockResolvedValue({ folders: [], keys: [], labels: {} });
 	drawn = mount(ImportingFolders, { target: host }) as Record<string, unknown>;

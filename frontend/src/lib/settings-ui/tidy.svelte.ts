@@ -168,6 +168,8 @@ export class Tidy {
 	rebuildable = $state<number | null>(null);
 	/** How many jobs the last rebuild queued, so the screen can say it happened. */
 	rebuilding = $state<number | null>(null);
+	/** Whether that count has been answered, read or not: unknown is not yet "couldn't". */
+	rebuildCounted = $state(false);
 
 	async countRebuildable(): Promise<void> {
 		try {
@@ -177,6 +179,8 @@ export class Tidy {
 		} catch {
 			// A count that could not be read is left unknown.
 			this.rebuildable = null;
+		} finally {
+			this.rebuildCounted = true;
 		}
 	}
 
@@ -203,6 +207,8 @@ export class Tidy {
 	restyleable = $state<number | null>(null);
 	/** Whether the last press was accepted, so the screen can say it happened. */
 	restyling = $state(false);
+	/** Whether that count has been answered, as above. */
+	restyleCounted = $state(false);
 
 	async countRestyleable(): Promise<void> {
 		try {
@@ -213,6 +219,8 @@ export class Tidy {
 			// Left unknown, like the count above: a row that says so and offers no button beats one
 			// offering a button over a number nobody has.
 			this.restyleable = null;
+		} finally {
+			this.restyleCounted = true;
 		}
 	}
 

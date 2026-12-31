@@ -5,7 +5,9 @@
 	import {
 		FirstFew,
 		HistorySentence,
+		Loading,
 		Note,
+		RowSkeleton,
 		Select,
 		SettingLink,
 		ShowMore
@@ -43,6 +45,8 @@
 	let helps = $state<Record<string, string>>({});
 	let open = $state<string | null>(null);
 	let loaded = $state(false);
+	/* Answered, read or not: until then the group says nothing about how many folders there are. */
+	let asked = $state(false);
 	/* The first few folders, and the next few a press. */
 	const steps = new FirstFew(() => folders.length);
 
@@ -60,6 +64,8 @@
 			loaded = true;
 		} catch {
 			// Left empty.
+		} finally {
+			asked = true;
 		}
 	}
 
@@ -173,7 +179,9 @@
 	<!-- Always drawn, so its address lands on a library with no folders yet; a first few folders,
 	     so the folder list above still reads first. -->
 	<SettingGroup id="importing.folders" heading={COPY.heading} help={COPY.intro}>
-		{#if folders.length === 0}
+		{#if !asked}
+			<Loading scope="part"><RowSkeleton look="setting" rows={1} /></Loading>
+		{:else if folders.length === 0}
 			<Note>{COPY.none}</Note>
 		{:else}
 			{#each steps.of(folders) as folder (folder.root_id)}

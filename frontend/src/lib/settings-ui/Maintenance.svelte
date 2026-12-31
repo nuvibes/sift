@@ -155,14 +155,16 @@
 	/* Beside the button: how many files it is about, or what the last press did. */
 	const rebuildStanding = $derived.by(() => {
 		if (tidy.rebuilding !== null) return COPY.rebuild.queued(tidy.rebuilding);
-		if (tidy.rebuildable === null) return COPY.cannotCount;
+		if (tidy.rebuildable === null)
+			return tidy.rebuildCounted ? COPY.cannotCount : COPY.survey.counting;
 		return COPY.files(tidy.rebuildable);
 	});
 
 	/* Beside the preview button. */
 	const restyleStanding = $derived.by(() => {
 		if (tidy.restyling) return COPY.restyle.generating;
-		if (tidy.restyleable === null) return COPY.cannotCount;
+		if (tidy.restyleable === null)
+			return tidy.restyleCounted ? COPY.cannotCount : COPY.survey.counting;
 		if (tidy.restyleable === 0) return COPY.restyle.upToDate;
 		return COPY.files(tidy.restyleable);
 	});

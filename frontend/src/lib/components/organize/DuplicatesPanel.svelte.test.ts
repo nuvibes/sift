@@ -758,6 +758,23 @@ describe('saying these are different', () => {
 	});
 });
 
+it('draws the shape of each dial until its setting is read, never the value it started with', () => {
+	const waiting = draw((one) => {
+		one.loaded = false;
+		one.loading = true;
+		one.summary = { ...one.summary, rules: [], levels: [] };
+	});
+	expect(waiting.querySelectorAll('.dial-unread')).toHaveLength(3);
+	expect(waiting.querySelector('.dials')?.textContent).not.toMatch(/higher_res|medium|sec/);
+
+	undraw();
+	const read = draw((one) => {
+		one.groups = [group()];
+	});
+	expect(read.querySelectorAll('.dial-unread')).toHaveLength(0);
+	expect(read.querySelector('.dials')?.textContent).toContain('Higher resolution');
+});
+
 it('says when the files were last compared, from the task on record, under the bar', () => {
 	compared.last = { ended_at: Math.floor(Date.now() / 1000) - 7200, outcome: 'done', said: null };
 	try {

@@ -159,6 +159,24 @@ describe('generating again', () => {
 		expect(words(host)).toContain(COPY.restyle.generating);
 	});
 
+	it('says it is counting until each count is answered, not that it could not count', async () => {
+		let answerOne: (count: { total: number }) => void = () => {};
+		const answer = vi.mocked(api.get).getMockImplementation()!;
+		vi.mocked(api.get).mockImplementation(((path: string) =>
+			path === '/jobs/rebuild-thumbnails'
+				? new Promise((done) => (answerOne = done))
+				: answer(path as never)) as never);
+		await draw();
+		expect(words(host)).toContain(COPY.survey.counting);
+		expect(words(host)).not.toContain(COPY.cannotCount);
+		expect(buttons(COPY.rebuild.action)[0].disabled).toBe(true);
+
+		answerOne({ total: 1200 });
+		await settle();
+		expect(words(host)).not.toContain(COPY.survey.counting);
+		expect(buttons(COPY.rebuild.action)[0].disabled).toBe(false);
+	});
+
 	it('cannot be pressed for a count that could not be read, or for none', async () => {
 		counts = { thumbnails: null, previews: 0 };
 		await draw();
