@@ -32,6 +32,12 @@ ADMIN = Viewer(id="01HX000000000000000000ADMN", role=Role.ADMIN, show_hidden=Tru
 @pytest.fixture
 async def record(temp_db: Database) -> Database:
     await temp_db.initialize_schema()
+    # The admin reading: a file that went is said to a User the record knows.
+    await temp_db.execute(
+        "INSERT INTO users (id, username, password_hash, role, created_at)"
+        " VALUES (?, 'keeper', 'x', 'admin', 0)",
+        (ADMIN.id,),
+    )
     return temp_db
 
 
@@ -218,7 +224,8 @@ async def test_a_line_is_walked_only_where_its_totals_are_not_yet_its_own(
     assert len(walked) == 1
     await record.execute("UPDATE workbench_press_totals SET whole = 1")
 
-    # A file with no place yet, named by the press: no admin's row says it is theirs to see.
+    # A file with no place, named by the press: an admin is told of it as of one that went, so
+    # its act stays in the line.
     await record.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
         " VALUES ('f00001', 'digest-f00001', 1, 'video', 0)"
@@ -227,18 +234,13 @@ async def test_a_line_is_walked_only_where_its_totals_are_not_yet_its_own(
         lines = [_line(one) for one in (await presses_recent(record, viewer))[0]]
         assert len(walked) == 1
         assert lines == await _walk_of(record, viewer)
-        assert lines[1][1] == 2
+        assert lines[1][1] == 3
         del walked[1:]
     await record.execute("DELETE FROM assets WHERE id = 'f00001'")
     await presses_recent(record, ADMIN)
     assert len(walked) == 1
 
     # A filing of this admin's under way, with a file it has not reached.
-    await record.execute(
-        "INSERT INTO users (id, username, password_hash, role, created_at)"
-        " VALUES (?, 'keeper', 'x', 'admin', 0)",
-        (ADMIN.id,),
-    )
     await record.execute(
         "INSERT INTO assets (id, identity, identity_version, media_type, added_at)"
         " VALUES ('elsewhere', 'digest-elsewhere', 1, 'video', 0)"

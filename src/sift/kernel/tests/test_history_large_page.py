@@ -68,6 +68,8 @@ def test_the_largest_page_is_answered_with_more_files_than_a_statement_binds(
                 " printf('Pier %d', i), 0 FROM n",
                 (MANY,),
             ),
+            # Each is in a place: one in none is told of as a file that went.
+            ("DELETE FROM placeless_assets", ()),
             (
                 "INSERT OR REPLACE INTO viewer_assets (user_id, asset_id, concealed)"
                 " SELECT ?, id, 0 FROM assets",
