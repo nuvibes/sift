@@ -170,19 +170,24 @@ _HOLDERS = """(SELECT h.user_id FROM workbench_decision_subjects s
         UNION
         SELECT h.user_id FROM workbench_held_files h
          WHERE NEW.object_kind = 'asset' AND h.file_id = NEW.object_id)"""
-# Those who have the act `{{ACT}}` held by a file, however many it is on. The act first: asked for
-# each file of a large press, its files are read only where it is on a few.
+# Those who have the act `{{ACT}}` held by a file, however many it is on. Asked for each file of a
+# large press, so its files are not read for it: an act on many has its own row, and one that never
+# says how many it is on (a receipt) is told by how many acts of its press are held. Where that is
+# some of several and not all, its files are read.
 _HELD_BY = _put(
-    """(SELECT h.user_id FROM workbench_decisions q
-          CROSS JOIN workbench_decision_subjects s ON s.decision_id = q.id AND s.kind = 'asset'
-          CROSS JOIN workbench_held_files h ON h.file_id = s.subject_id
+    """(SELECT c.user_id FROM workbench_decisions q
+          CROSS JOIN workbench_held_presses c ON c.press_id = q.press_id AND c.acts > 0
          WHERE q.id = {{ACT}} AND q.touched IS NULL
-        UNION
-        SELECT h.user_id FROM workbench_decisions q
-          CROSS JOIN workbench_held_files h ON h.file_id = q.object_id
-         WHERE q.id = {{ACT}} AND q.object_kind = 'asset' AND q.touched IS NULL
+           AND CASE c.acts - (SELECT COUNT(*) FROM workbench_held_many m
+                               WHERE m.press_id = q.press_id AND m.user_id = c.user_id AND {{HELD}})
+               WHEN 0 THEN 0
+               WHEN (SELECT CASE WHEN COUNT(*) < 4 THEN COUNT(*) END
+                       FROM (SELECT 1 FROM workbench_decisions f
+                              WHERE f.press_id = q.press_id AND f.touched IS NULL LIMIT 4)) THEN 1
+               ELSE {{BY_ANOTHER}} END
         UNION
         SELECT m.user_id FROM workbench_held_many m WHERE m.act_id = {{ACT}} AND {{HELD}})""",
+    BY_ANOTHER=_put(HELD_BY_ANOTHER, D="q", U="c.user_id", BUT=""),
     HELD=_put(_MANY_HELD, R="m"),
 )
 _PRESS_OF = "(SELECT q.press_id FROM workbench_decisions q WHERE q.id = {{ACT}})"
