@@ -509,6 +509,24 @@ describe('a search that holds all the filters it can', () => {
 		expect(asked.at(-1)?.[1]?.query).toMatchObject({ sites: 'one', own: 'sites' });
 	});
 
+	it("counts every column within the page's own files, beside what was chosen there", async () => {
+		await answerColumns();
+		answer([]);
+		await draw('?people=wren', { filterable: true, query: { people: 'ada' } } as Tools);
+		screenBar.open = FILTERS_PANEL;
+		await settle();
+		await settle();
+		const { api } = await import('$lib/api/client');
+		const over = (facet: string) =>
+			vi
+				.mocked(api.get)
+				.mock.calls.filter(([to]) => to === '/assets/facets/columns')
+				.map(([, options]) => options?.query as Record<string, unknown>)
+				.findLast((asked) => [asked.facet].flat().includes(facet))?.people;
+		expect(over('tags'), 'the wall shows both, so the counts are of both').toEqual(['wren', 'ada']);
+		expect(over('people'), 'their column counted the whole library').toBe('ada');
+	});
+
 	it('greys what is left once a person has chosen the most', async () => {
 		await answerColumns();
 		answer([clause('people:wren')], { text: 'sunset', filters: 1 });

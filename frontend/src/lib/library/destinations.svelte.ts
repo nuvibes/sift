@@ -29,8 +29,13 @@ const stored = $state<{ folderId: string | null | undefined; sites: string[] }>(
 });
 
 /** Make a folder (null for none) the default download folder: the default row is read and written
- * whole with only the folder replaced, since a field left out is saved as empty. */
-export async function saveDownloadFolder(folderId: string | null, name?: string): Promise<boolean> {
+ * whole with only the folder replaced, since a field left out is saved as empty. `added`, choosing
+ * it made it a library folder, which is said with it. */
+export async function saveDownloadFolder(
+	folderId: string | null,
+	name?: string,
+	added = false
+): Promise<boolean> {
 	try {
 		const row = (await api.get<SiteOptions>('/site-options')).default;
 		await api.put(`/site-options/${encodeURIComponent(EVERYTHING)}`, {
@@ -47,7 +52,11 @@ export async function saveDownloadFolder(folderId: string | null, name?: string)
 	stored.folderId = folderId;
 	if (folderId) {
 		toasts.show(
-			['Downloads will go to ', thing('folder', folderId, name ?? 'the folder you chose')],
+			[
+				'Downloads will go to ',
+				thing('folder', folderId, name ?? 'the folder you chose'),
+				...(added ? [', which is now a library folder'] : [])
+			],
 			{
 				tone: 'success'
 			}

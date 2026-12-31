@@ -1228,9 +1228,12 @@ describe('a kept filter saved on a username wall', () => {
 		expect(new URLSearchParams(sent!.body.query).get('username')).toBe('ac1');
 	});
 
-	it("keeps a person's page as that page, which is no filter anybody chose", async () => {
+	it.each([
+		['a tag', 'tags=beach', 'people=ada&tags=beach&own=people'],
+		['another person', 'people=wren', 'people=ada&people=wren&own=people']
+	])("keeps a person's page with %s chosen as both", async (_what, chosen, both) => {
 		vi.mocked(api.post).mockClear();
-		held.url = new URL('http://x/people/ada?tags=beach');
+		held.url = new URL(`http://x/people/ada?${chosen}`);
 		held.gone.length = 0;
 		screenBar.publish(owner, { filterable: true, query: { people: 'ada' } });
 		host = document.createElement('div');
@@ -1250,11 +1253,8 @@ describe('a kept filter saved on a username wall', () => {
 
 		const sent = vi.mocked(api.post).mock.calls.find(([path]) => path === '/search/saved')?.[1] as
 			{ body: { query: string } } | undefined;
-		expect(Object.fromEntries(new URLSearchParams(sent!.body.query))).toEqual({
-			tags: 'beach',
-			people: 'ada',
-			own: 'people'
-		});
+		const pairs = (query: string) => [...new URLSearchParams(query)].map(String).sort();
+		expect(pairs(sent!.body.query)).toEqual(pairs(both));
 	});
 
 	it('lists what it keeps as the bar draws it, and nothing on the list acts', () => {

@@ -380,6 +380,11 @@ describe('the default download folder', () => {
 		expect(post).toHaveBeenCalledWith('/library/roots', {
 			body: { abs_path: 'D:\\Grabs', scan: true }
 		});
+		await vi.waitFor(() =>
+			expect(toasts.items.map((one) => one.message)).toContain(
+				'Downloads will go to Grabs, which is now a library folder'
+			)
+		);
 		delete (window as { sift?: unknown }).sift;
 	});
 });

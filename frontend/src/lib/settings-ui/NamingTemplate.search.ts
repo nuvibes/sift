@@ -4,6 +4,10 @@
 import type { Searchable } from './search';
 import { NO_DOWNLOAD_FOLDER } from '$lib/library/destinations.svelte';
 
+/** Said beside the row and again in the sheet, before the press that does it. */
+const OUTSIDE =
+	'If you choose a folder outside your library, Sift adds the folder to your library and imports the files already inside.';
+
 export const COPY = {
 	heading: 'Folders and file names',
 	name: 'Name template',
@@ -13,13 +17,12 @@ export const COPY = {
 	notUndone: "Your change couldn't be undone",
 	folder: 'Download folder',
 	folderHelp: "Choose where downloads are saved when you don't choose another folder.",
-	folderMore:
-		'If you choose a folder outside your library, Sift adds the folder to your library and imports the files already inside.',
+	folderMore: OUTSIDE,
 	choose: 'Choose a folder',
 	/** The one folder sheet, as every chooser of a folder opens it. */
 	picker: {
 		title: 'Choose the download folder',
-		help: "Press folders until you're in the one you want.",
+		help: OUTSIDE,
 		use: 'Use this folder'
 	},
 	siteFolder: 'Download folder',

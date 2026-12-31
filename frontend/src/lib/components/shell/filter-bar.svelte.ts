@@ -15,6 +15,7 @@ import { goneLabel, type SavedSearch } from '$lib/search/saved-searches.svelte';
 import type { ParsedClause } from '$lib/search/search.svelte';
 import {
 	asSent,
+	bothNarrowings,
 	FILING_PARAMETERS,
 	facetNameKnown,
 	facetNames,
@@ -28,7 +29,7 @@ import {
 	type Subject
 } from './facet-labels';
 import type { Narrowing } from './screen-bar.svelte';
-import { OWN } from './filter-limit';
+import { OWN, ownFilter } from './filter-limit';
 import { WORDS } from './wall-words';
 
 /** The filtering a change starts from: what was asked last, though the screen may not hold it yet. */
@@ -65,6 +66,17 @@ export function asQuery(params: URLSearchParams): Record<string, string | string
 		out[name] = held.length === 1 ? held[0] : held;
 	}
 	return out;
+}
+
+/** What was chosen and the page's own as one search to keep, a repeated filter kept as a repeat. */
+export function withItsOwn(
+	chosen: Record<string, string | string[]>,
+	its: Record<string, string>
+): string {
+	const both = { ...bothNarrowings(chosen, its), ...ownFilter(its, chosen) };
+	return new URLSearchParams(
+		Object.entries(both).flatMap(([name, held]) => [held].flat().map((one) => [name, one]))
+	).toString();
 }
 
 /**

@@ -47,6 +47,7 @@ it('writes the default row whole with only the folder replaced, and every choose
 	expect(downloads.defaultFolderId).toBe('f2');
 	expect(downloads.defaultOption.label).toBe('Clips (default)');
 	expect(said.mock.calls[0][1]).toEqual({ tone: 'success' });
+	expect(toasts.items.map((one) => one.message)).toContain('Downloads will go to Clips');
 });
 
 it('says a refusal in the server-s words and keeps the default it had', async () => {

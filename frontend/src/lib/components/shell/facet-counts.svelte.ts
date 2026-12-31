@@ -106,7 +106,7 @@ export function columnQuery(question: FacetQuestion, facet: string): Query {
 	const { [facet]: _mine, ...rest } = question.query;
 	const out: Query = { ...rest };
 	for (const [name, value] of Object.entries(question.within ?? {})) {
-		const held = [out[name] ?? [], value].flat();
+		const held = [...new Set([out[name] ?? [], value].flat())];
 		out[name] = held.length === 1 ? held[0] : held;
 	}
 	return out;

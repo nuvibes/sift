@@ -166,11 +166,11 @@
 	const saveDefault = () => void store(EVERYTHING, template, destination, tool);
 
 	/* The folder through the one writer every chooser shares; a refusal puts the row back. */
-	async function chooseDefault(id: string): Promise<void> {
+	async function chooseDefault(id: string, added = false): Promise<void> {
 		const previous = destination;
 		destination = id;
 		const named = placed.find((one) => one.value === id)?.label;
-		if (!(await saveDownloadFolder(id || null, named))) destination = previous;
+		if (!(await saveDownloadFolder(id || null, named, added))) destination = previous;
 	}
 
 	/* Choosing a folder that is not in the list yet. */
@@ -183,11 +183,18 @@
 		if (!wanted || choosing) return;
 		choosing = true;
 		try {
-			const id = await folderFor(wanted, LIBRARY_STEPS);
+			let added = false;
+			const id = await folderFor(wanted, {
+				...LIBRARY_STEPS,
+				addRoot: async (at) => {
+					await LIBRARY_STEPS.addRoot(at);
+					added = true;
+				}
+			});
 			// Read again, so the list offers the folder that was just made or added.
 			movable.forget();
 			await movable.ensure();
-			await chooseDefault(id);
+			await chooseDefault(id, added);
 		} catch (error) {
 			const said =
 				error instanceof ApiError ? error.detail : error instanceof Error ? error.message : null;

@@ -60,6 +60,7 @@
 		addressNarrowing,
 		asCounted,
 		asQuery,
+		withItsOwn,
 		flip,
 		latest,
 		keptOnNow,
@@ -162,13 +163,18 @@
 
 	/* What the panel counts against: while an edit is open, the draft alone. */
 	const onNarrowing = $derived(asQuery(narrowing.read()));
-	const itsOwn = $derived(
-		editingHere === null && onTheAddress ? { ...query, ...ownFilter(query, onNarrowing) } : {}
+	const itsOwn = $derived(editingHere === null && onTheAddress ? query : {});
+	const panelQuery = $derived(
+		subject === 'asset'
+			? { ...onNarrowing, ...ownFilter(itsOwn, onNarrowing) }
+			: asCounted(subject, { ...onNarrowing, ...itsOwn })
 	);
-	const panelQuery = $derived(asCounted(subject, { ...onNarrowing, ...itsOwn }));
 
-	/* What the target filters by on its own control; the panel counts within it. See `Narrowing`. */
-	const panelWithin = $derived(asQuery(narrowing.within?.() ?? new URLSearchParams()));
+	/* What the target filters by on its own control. See `Narrowing`. */
+	const targetWithin = $derived(asQuery(narrowing.within?.() ?? new URLSearchParams()));
+	/* What every column is counted within: that, and on a wall of files the page itself, which its own
+	   column is held to as well. A person's page counts the people in that person's files. */
+	const panelWithin = $derived(subject === 'asset' ? { ...itsOwn, ...targetWithin } : targetWithin);
 
 	/* The named parameters in the address. `?tags=beach` is what clicking a tag produces, and it is
 	 * a filter somebody can take back off. `q` is the query language and is drawn below. */
@@ -220,7 +226,7 @@
 	   already in it, or a second one behind it could pass the most. */
 	const carried = $derived.by(() => {
 		const typed = editingHere === null ? (parsed.filters ?? 0) : draftTyped;
-		return filtersIn(asQuery(latest(narrowing)), typed) + filtersIn(panelWithin, 0);
+		return filtersIn(asQuery(latest(narrowing)), typed) + filtersIn(targetWithin, 0);
 	});
 
 	/** Why a clause's value could not be read, when the server said so. Found by field and value,
@@ -547,11 +553,7 @@
 	/* The query a saved search is kept as, the screen's own constraint included: saved from a person's
 	   page with a tag on the bar, it means that person, tagged that, and the person is still no
 	   filter anybody chose (`ownFilter`). */
-	const query_now = $derived.by(() => {
-		const chosen = Object.fromEntries(describing.read().entries());
-		const its = onTheAddress ? { ...query, ...ownFilter(query, chosen) } : {};
-		return new URLSearchParams({ ...chosen, ...its }).toString();
-	});
+	const query_now = $derived(withItsOwn(asQuery(describing.read()), onTheAddress ? query : {}));
 
 	/* The fields the filter being edited names, from the stored filter so the columns do not
 	   reshuffle under the pointer as values go on and off. */
