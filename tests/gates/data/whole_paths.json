@@ -54,6 +54,7 @@
     "kernel/log.py": "Sift's own log",
     "kernel/log_settings.py": "Sift's own log",
     "kernel/long_paths.py": "the seam itself",
+    "kernel/media_buffers.py": "frames a tool wrote into a scratch folder",
     "kernel/media_card.py": "what the system says of the machine",
     "kernel/media_seek.py": "a scratch folder of its own",
     "kernel/ml/accel.py": "a model or its runtime, in Sift's data",
