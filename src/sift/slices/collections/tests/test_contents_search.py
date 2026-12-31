@@ -20,6 +20,7 @@ from sift.slices.collections.tests.conftest import (
     sign_in,
     write,
 )
+from sift.testing.fixtures import counts_caught_up
 
 pytestmark = [pytest.mark.integration]
 
@@ -31,12 +32,14 @@ VALUES (?, ?, 'video', 1920, 1080, 4000, 10, ?, ?)
 
 
 def _index(client: TestClient) -> None:
-    """Write the word index the way the app does, on a connection of this helper's own."""
+    """Write the word index and catch the counts up the way the app does, on a connection of this
+    helper's own."""
 
     async def run() -> None:
         database = Database(db_path(client), readers=1)
         await database.connect()
         try:
+            await counts_caught_up(database)
             await index_assets(database, rebuild=True)
         finally:
             await database.close()

@@ -21,7 +21,7 @@ from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_access_absent_columns_locked import _library
-from sift.testing.fixtures import Actors, hide, plain_files
+from sift.testing.fixtures import Actors, counts_caught_up, hide, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -126,6 +126,7 @@ async def test_a_listed_column_costs_the_files_with_a_value(
     small = await asyncio.to_thread(_panel_steps, *question)
     await plain_files(temp_db, ids["f1"], 400)
     await temp_db.execute("UPDATE assets SET duration_ms = NULL WHERE identity LIKE 'plain-%'")
+    await counts_caught_up(temp_db)
     large = await asyncio.to_thread(_panel_steps, *question)
     assert large == small, f"{small} steps with 112 files, {large} with 512"
 

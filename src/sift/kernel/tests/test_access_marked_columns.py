@@ -20,7 +20,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors, hide, plain_files
+from sift.testing.fixtures import Actors, counts_caught_up, hide, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -88,6 +88,7 @@ async def _library(temp_db: Database, actors: Actors, plain: int, tag: str = "")
                         200000 if at % 5 == 1 else None,
                     ),
                 )
+    await counts_caught_up(temp_db)
     return ids
 
 

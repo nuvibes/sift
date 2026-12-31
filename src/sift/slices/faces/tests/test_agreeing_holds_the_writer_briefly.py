@@ -115,20 +115,27 @@ async def _people_on_files(database: Database) -> int:
     return int(row["n"])
 
 
+async def _counted_in(connection: Any) -> int:
+    (row,) = await connection.execute_fetchall("SELECT COUNT(*) FROM asset_people")
+    return int(row[0])
+
+
 def _timed(database: Database, blocks: list[Block]) -> Any:
-    """`database.write` with each block's held time, statements and People kept, commit included."""
+    """`database.write` with each block's held time, statements and People kept, commit included.
+    The files are counted inside each write: counts left owed are folded by writes beside the
+    press, which a count from outside would credit with its files."""
     real = database.write
 
     @asynccontextmanager
     async def write() -> AsyncIterator[Any]:
-        before = await _people_on_files(database)
         began = time.monotonic()
         async with real() as connection:
+            before = await _counted_in(connection)
             yield connection
+            people = await _counted_in(connection) - before
         held_ms = (time.monotonic() - began) * 1000
         counted = cast(_JudgedWriter, connection)
-        people = await _people_on_files(database) - before
-        blocks.append(Block(held_ms, counted.statements, people))
+        blocks.append(Block(held_ms, counted.statements - 2, people))
 
     return write
 
@@ -160,8 +167,9 @@ async def test_agreeing_with_hundreds_of_proposals_holds_the_writer_in_short_tur
     record_property("most_statements", max(one.statements for one in blocks))
     assert max(one.people for one in blocks) <= service_base._SETTLED_PER_WRITE
     # A confirmation is three statements a face. The rest is the same whatever the page's size:
-    # the confirmations' own rows and the checks every commit runs (eleven when this was written).
-    assert max(one.statements for one in blocks) <= 3 * service_decisions._AGREED_PER_WRITE + 16
+    # the confirmations' own rows, the checks every commit runs, and the five that leave a large
+    # page's counts to the writes behind it (`visibility_settled._owe_touched`).
+    assert max(one.statements for one in blocks) <= 3 * service_decisions._AGREED_PER_WRITE + 18
 
 
 async def test_settling_many_files_puts_people_on_a_page_of_them_a_turn_in_a_statement_a_step(

@@ -23,7 +23,7 @@ import pytest
 
 from sift.kernel import attention, media_share, when
 from sift.kernel import subprocess as tools
-from sift.kernel.access import Grant, Repository, Role, Viewer
+from sift.kernel.access import Grant, Repository, Role, Viewer, visibility_refill
 from sift.kernel.access.repository.views import _grant_from_row
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, LibraryStore
@@ -688,6 +688,12 @@ def png_bytes(pixel: bytes = b"\x00\xff\x00\x00") -> bytes:
     return signature + ihdr + idat + iend
 
 
+async def counts_caught_up(database: Database) -> None:
+    """The counts a large write left owed added up, as the app does behind it, in pages."""
+    while await visibility_refill.next_page(database, visibility_refill.Paced.largest()):
+        pass
+
+
 async def plain_files(database: Database, folder_id: str, count: int) -> None:
     """`count` more videos and images in a folder that is there, with nothing on them: a library
     grown by its files alone."""
@@ -711,6 +717,7 @@ async def plain_files(database: Database, folder_id: str, count: int) -> None:
                 " SELECT ?, ?, root_id, id, ?, 'f', 0, 0 FROM folders WHERE id = ?",
                 (new_id(), asset_id, f"{asset_id}.mp4", folder_id),
             )
+    await counts_caught_up(database)
 
 
 async def alias_from_hidden(db: Database, person_id: str, alias: str, *, hider: str) -> None:

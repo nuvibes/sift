@@ -43,7 +43,8 @@ from sift.testing.fixtures import Actors, World, hide
 
 pytestmark = pytest.mark.unit
 
-_PERSON_NAME = "Ilva Brennan"
+#: The name the acts below recorded, and the one the person has now, which a line says.
+_PERSON_NAME, _NAMED_TODAY = "Ilva Brennan", "person"
 
 
 async def _event(database: Database, **named: object) -> str:
@@ -76,7 +77,7 @@ async def test_a_file_s_own_events_come_back_newest_first(
     found = await events_of_asset(temp_db, actors.admin, world.solo)
 
     assert [one.id for one in found] == [newer, older]
-    assert found[0].object is not None and found[0].object.name == _PERSON_NAME
+    assert found[0].object is not None and found[0].object.name == _NAMED_TODAY
     assert found[1].verb == "added"
 
 
@@ -202,7 +203,7 @@ async def test_a_merge_is_on_the_page_of_the_person_who_was_KEPT(
     kept = await events_of_entity(temp_db, actors.admin, "person", world.person)
 
     assert [(one.verb, None if one.object is None else one.object.name) for one in kept] == [
-        ("merged", _PERSON_NAME)
+        ("merged", _NAMED_TODAY)
     ]
 
 
@@ -254,7 +255,7 @@ async def test_the_whole_install_feed_filters_the_same_way_and_says_what_each_wa
     for_admin = await events_recent(temp_db, actors.admin)
 
     assert [one.verb for one in for_admin] == ["added"]
-    assert for_admin[0].subjects == (Thing(kind="asset", id=world.solo, name="beach-walk.mp4"),)
+    assert for_admin[0].subjects == (Thing(kind="asset", id=world.solo, name="solo.mp4"),)
     assert await events_recent(temp_db, actors.guest) == []
 
 

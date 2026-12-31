@@ -20,7 +20,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.viewer import Concealment
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors, hide, plain_files
+from sift.testing.fixtures import Actors, counts_caught_up, hide, plain_files
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -101,6 +101,7 @@ async def _library(temp_db: Database, plain: int, tag: str = "") -> dict[str, st
                     thing = ids[prefix + name]
                     params = (thing, asset_id) if kind == "coll" else (asset_id, thing)
                     await c.execute(statement, params)
+    await counts_caught_up(temp_db)
     return ids
 
 

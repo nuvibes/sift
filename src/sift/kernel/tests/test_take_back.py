@@ -431,8 +431,9 @@ async def test_a_table_that_is_not_there_holds_nothing_and_brings_nothing(
     )
     for table in (
         "tag_stash_box_links",
-        "workbench_decision_subjects",
+        # Before the rows it names, which its own delete takes with it.
         "workbench_decisions",
+        "workbench_decision_subjects",
         "watermark_reads",
     ):
         await _run(temp_db, f"DROP TABLE IF EXISTS {table}")

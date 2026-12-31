@@ -87,8 +87,8 @@ def _public_methods() -> dict[str, set[str]]:
 
 
 def test_every_public_entry_point_is_called_by_something_that_is_not_a_test() -> None:
-    """Every public entry point is called outside the tests. Counted loosely by attribute call (any
-    receiver), which can only err towards "called", the safe direction."""
+    """Every public entry point is used outside the tests. Counted loosely by attribute (any
+    receiver, called there or handed over), which can only err towards "used", the safe direction."""
     source_root = Path(repository.__file__).parents[3]
     public = list(_public_methods())
 
@@ -101,9 +101,7 @@ def test_every_public_entry_point_is_called_by_something_that_is_not_a_test() ->
         and "/repository/" not in path.as_posix()
     ]
     uncalled = {
-        name
-        for name in public
-        if not any(re.search(rf"\.{name}\s*\(", text) for text in production)
+        name for name in public if not any(re.search(rf"\.{name}\b", text) for text in production)
     }
 
     unlisted = uncalled - set(UNCALLED_ENTRY_POINTS)
@@ -144,6 +142,8 @@ VIEWERLESS_ENTRY_POINTS = {
         "the files through actionable_of first, and the one route is admin-only, so a viewer here "
         "could never narrow anything"
     ),
+    "give_the_rest": "finishes, a page a write, the shares a sharing already decided left owed to a"
+    " group's guests; it hands nothing back",
     "grant": "writes a sharing decision; admin-only at the route, and it IS the decision",
     "revoke": "the same write in the other direction",
     "forget_object": "drops every grant naming an object being deleted; no reader, no subject",

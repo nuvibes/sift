@@ -29,7 +29,7 @@ from sift.kernel.access.repository.read_files import FileReads
 from sift.kernel.access.search_index import index_assets
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
-from sift.testing.fixtures import Actors
+from sift.testing.fixtures import Actors, counts_caught_up
 from sift.testing.steps import Counted
 
 pytestmark = pytest.mark.integration
@@ -60,6 +60,7 @@ async def _more(db: Database, root_id: str, names: list[str], start: int) -> lis
                 " filename, first_seen_at, last_seen_at) VALUES (?, ?, ?, NULL, ?, ?, 0, 0)",
                 (new_id(), asset_id, root_id, name, name),
             )
+    await counts_caught_up(db)
     return made
 
 
