@@ -46,6 +46,7 @@ async def library(
     # number too, are built first and so keep their own.
     visibility.triggers()
     monkeypatch.setattr(visibility_settled, "OWED_FROM", 200)
+    monkeypatch.setattr(visibility_settled, "LEFT_FROM", 200)
     monkeypatch.setattr(visibility_sums, "SUMMED_FROM", 50)
     lib = await built_library(FILES, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)

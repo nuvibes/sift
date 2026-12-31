@@ -251,10 +251,14 @@ async def _answered(database: Database, user: str) -> set[str]:
     return set(covers.values())
 
 
+@pytest.mark.parametrize("left_from", [1_000, 250], ids=["counted", "left to the pages"])
 @pytest.mark.parametrize("lose", [_hide_each, _keep_each])
-async def test_no_folder_answers_with_a_file_just_lost(tmp_path: Path, lose: Any) -> None:
-    """Files hidden or kept from two users in one write of many: before any page no kept row names
-    one, and no read would answer one from a row that did."""
+async def test_no_folder_answers_with_a_file_just_lost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lose: Any, left_from: int
+) -> None:
+    """Files hidden or kept from two users in one write of many: before any page no read answers
+    one, though a kept row names it; counted in the write, none does."""
+    monkeypatch.setattr(visibility_settled, "LEFT_FROM", left_from)
     lib = await fixture_library(6_000, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)
     # Nothing is kept from an admin, so theirs are only ever hidden.
@@ -279,8 +283,9 @@ async def test_no_folder_answers_with_a_file_just_lost(tmp_path: Path, lose: Any
                     await lose(connection, file, user)
         shown = {user: await _shown(database, user) for user in users}
         after = [tuple(row) for row in await database.fetch_all(kept, users)]
-        assert all(one[3] in ("", None) or one[3] in shown[one[0]] for one in after)
-        assert any(one[3] == "" for one in after), "no folder's newest is to be found"
+        named = [one for one in after if one[3] and one[3] not in shown[one[0]]]
+        assert bool(named) == (left_from <= each)
+        assert named or any(one[3] == "" for one in after), "no folder's newest is to be found"
         for user in users:
             assert await _answered(database, user) <= shown[user]
         await _reads_true(database, users, "to be found")

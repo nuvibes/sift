@@ -135,9 +135,11 @@ async def test_the_guests_lists_stepped_through_count_what_listing_them_counts(
     await access.grant(ObjectType.TAG, world.tag, guests[2].id, Effect.SHARE)
     await hide(temp_db, "asset", world.solo, actors.admin.id)
     monkeypatch.setattr(shared_files, "_ABREAST", abreast)
+    shared = AssetFilter(where=_VALUES["shared"])
     said: dict[int, list[object]] = {}
     for one_in in (1_000, 0):
         monkeypatch.setattr(shared_files, "_ONE_IN", one_in)
+        access._kept_totals = None
         said[one_in] = []
         for viewer in (
             actors.admin,
@@ -147,6 +149,9 @@ async def test_the_guests_lists_stepped_through_count_what_listing_them_counts(
             kept = await shared_files.sharing_counts(temp_db, viewer.id, 0)
             assert (kept is None) == (one_in == 0)
             said[one_in].append(await access.facet_counts(viewer, "sharing"))
+            wall = await access.visible_assets(viewer, limit=1, asset_filter=shared)
+            assert wall.total > 1, "a wall of one page counts nothing"
+            said[one_in].append((wall.total, wall.total_bytes))
     assert said[0] == said[1_000]
     assert {one.value for one in await access.facet_counts(actors.admin, "sharing")} == set(_VALUES)
 

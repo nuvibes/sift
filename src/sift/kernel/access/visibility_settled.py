@@ -238,9 +238,11 @@ ANSWERS_A_STEP = 12
 #: The side 1 read of the kinds read apart, for the files this write touched.
 FOLD_BEFORE = "fold_before"
 
-#: From this many pairs a write's counts are left to the pages after it (`_settled`): about 1,240
-#: steps a pair at one million files, so at most about 100 ms counted while a press waits.
+#: From this many pairs a move's counts are left to the pages after it. In the trigger text.
 OWED_FROM = 1_000
+#: From this many pairs any other write's are (`_settled`): about 0.35 ms a pair on 120,000 files,
+#: so at most about 90 ms counted while a press waits.
+LEFT_FROM = 250
 
 ASSETS = "<<ASSETS>>"
 
@@ -366,7 +368,7 @@ CLEAR_MEMBERS = "DELETE FROM visibility_members"
 #: cost when it did not.
 ANY_TOUCHED = "SELECT 1 FROM visibility_owed WHERE owed = 0 LIMIT 1"
 
-#: Whether this write touched `OWED_FROM` pairs or more (a Site or a folder moved, a subtree's
+#: Whether this write touched `LEFT_FROM` pairs or more (a Site or a folder moved, a subtree's
 #: paths rewritten): its counts are then owed past it, folded in pages, its rows already decided.
 _MANY_TOUCHED = (
     "SELECT 1 WHERE (SELECT COUNT(*) FROM (SELECT 1 FROM visibility_owed WHERE owed = 0"
@@ -871,7 +873,7 @@ async def _settled(connection: Connection) -> frozenset[str]:
     if not await connection.execute_fetchall(ANY_TOUCHED):
         return frozenset()
     moved = (await shown_to.moved_so_far(connection)).users
-    many = await connection.execute_fetchall(_MANY_TOUCHED, {"most": OWED_FROM})
+    many = await connection.execute_fetchall(_MANY_TOUCHED, {"most": LEFT_FROM})
     # A library not yet at the step that adds the table folds the write whole.
     if many and await tables_held.holds(connection, "visibility_owing"):
         await _owe_touched(connection)
@@ -885,7 +887,7 @@ async def _settled(connection: Connection) -> frozenset[str]:
 async def _owe_touched(connection: Connection) -> None:
     """The files a large write touched owed past it, whoever lost many of them named."""
     # nosemgrep: sift-no-string-built-sql (module constants)
-    await connection.execute(_NAME_WHO_LOST_MANY, {"many": OWED_FROM})
+    await connection.execute(_NAME_WHO_LOST_MANY, {"many": LEFT_FROM})
     await connection.execute(visibility_owing.RUN_CATCH_UP)
     await connection.execute(visibility_owing.TAKES_IN_TOUCHED)
     # nosemgrep: sift-no-string-built-sql (module constants)

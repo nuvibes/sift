@@ -29,6 +29,7 @@ from sift.kernel.access.repository.assets import (
     library_of_width,
 )
 from sift.kernel.access.repository.core import RepositoryCore
+from sift.kernel.access.shared_files import unshared_total
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_by_media import COLUMN_WHOLE_NOW
 from sift.kernel.changes import mark_for, mark_of_every_view
@@ -278,6 +279,19 @@ def _shown(row: _Count | None, *, reveal: int, named: int, hidden_only: bool) ->
     )
 
 
+#: A wall narrowed by Sharing status, Shared, and nothing else.
+_ONLY_SHARED = AssetFilter(where=Where("shared"))
+
+
+def _asks_nothing_else(asked: _Asked) -> bool:
+    return (
+        asked.tag_id is None
+        and asked.collection_id is None
+        and asked.photo_set_id is None
+        and not asked.hidden_only
+    )
+
+
 def _conjuncts(asset_filter: AssetFilter) -> tuple[Node, ...]:
     """Every condition that must hold, however the ALLs nest: a read adding one of its own to a
     filter still finds the filter's."""
@@ -518,6 +532,9 @@ class FileCounts(RepositoryCore):
         theirs = theirs or (not viewer.is_admin and _asks_rows(asset_filter.where))
 
         async def count() -> tuple[int, int]:
+            shared = await self._shared_total(viewer, stats, asset_filter, asked, reveal)
+            if shared is not None:
+                return shared
             counted = await self._db.fetch_all(assets_count_query(where, theirs=theirs), params)
             return int(counted[0]["total_count"]), int(counted[0]["total_bytes"])
 
@@ -540,6 +557,27 @@ class FileCounts(RepositoryCore):
         )
         mark = mark_for(viewer.id, admin=viewer.is_admin)
         return await self._once(question, mark, continued, count)
+
+    async def _shared_total(
+        self,
+        viewer: Viewer,
+        stats: Row | None,
+        asset_filter: AssetFilter,
+        asked: _Asked,
+        reveal: int,
+    ) -> tuple[int, int] | None:
+        """`(files, bytes)` on a wall of the shared files and nothing else, by what it leaves out,
+        off the stored total while that is whole; None for any other, or where listing is cheaper."""
+        if asset_filter != _ONLY_SHARED or not viewer.is_admin or not _asks_nothing_else(asked):
+            return None
+        if stats is None or stats["refilling"]:
+            return None
+        named = self._reveal_named(viewer)
+        left = await unshared_total(self._db, viewer.id, reveal=reveal, named=named)
+        if left is None:
+            return None
+        files, size = _shown(stats, reveal=reveal, named=named, hidden_only=False)
+        return max(0, files - left[0]), max(0, size - left[1])
 
     async def _held_here(
         self, viewer: Viewer, asked: _Asked, asset_filter: AssetFilter, *, reveal: int

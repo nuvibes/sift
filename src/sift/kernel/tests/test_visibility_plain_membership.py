@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from sift.kernel.access import visibility, visibility_refill
+from sift.kernel.access import visibility, visibility_refill, visibility_settled
 from sift.kernel.db import Database, StatementRun, statement_budget
 from sift.kernel.ids import new_id
 from sift.testing.fixture_library import FixtureLibrary, fixture_library
@@ -142,6 +142,8 @@ async def test_a_plain_tag_costs_its_files_and_not_the_library(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    # Counted in the write itself, as a small one is.
+    monkeypatch.setattr(visibility_settled, "LEFT_FROM", 1_000)
     small = await _tagging_steps(tmp_path, 900, granted=False)
     large = await _tagging_steps(tmp_path, 1_800, granted=False)
     granted = await _tagging_steps(tmp_path, 900, granted=True)

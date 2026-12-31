@@ -281,6 +281,8 @@ async def test_every_write_of_a_long_run_ends_as_a_fresh_count_would(
     several in one write and writes stopped half way: after every one of them the stored answers,
     every count and the scratch tables are what a rebuild from the facts gives."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    # Counted in the write itself, as a small one is.
+    monkeypatch.setattr(visibility_settled, "LEFT_FROM", 1_000)
     lib = await fixture_library(140, seed, tmp_path / "library.sqlite3")
     database = Database(lib.path, readers=1)
     await database.connect()
@@ -719,6 +721,8 @@ async def test_a_filing_under_a_granted_or_hidden_tag_costs_near_a_plain_one(
     """The write reads the counts over the tags alone, whatever the tag: one somebody is kept
     from or hides costs deciding its files' answers once on top, not every count of each file."""
     monkeypatch.setattr(visibility_refill, "RUN_PAGES", False)
+    # Counted in the write itself, as a small one is.
+    monkeypatch.setattr(visibility_settled, "LEFT_FROM", 1_000)
     plain, every = await _steps(tmp_path, "plain"), await _steps(tmp_path, "username")
     for how in ("restrict", "hidden"):
         filed, unfiled = await _steps(tmp_path, how)

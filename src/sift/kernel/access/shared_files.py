@@ -98,13 +98,10 @@ _NOT_THEIRS = " ".join(
     for at in range(_ABREAST)
 )
 
-_SHARING_COUNTS = splice(
+#: The viewer's files no guest sees.
+_UNSHARED = splice(
     """
-WITH mine(files) AS MATERIALIZED (
-  SELECT COUNT(*) FROM viewer_assets v
-   WHERE v.user_id = :viewer AND (:reveal = 1 OR v.concealed = 0)
-), unshared(files) AS MATERIALIZED (
-  SELECT COUNT(*) FROM (
+  SELECT asset_id FROM (
     SELECT asset_id FROM viewer_assets
      WHERE user_id = :viewer AND (:reveal = 1 OR concealed = 0)
     {{NOT_THEIRS}}
@@ -112,6 +109,29 @@ WITH mine(files) AS MATERIALIZED (
    WHERE :others IS NULL OR NOT EXISTS (
      SELECT 1 FROM json_each(:others) o CROSS JOIN viewer_assets g
         ON g.user_id = o.value AND g.asset_id = l.asset_id)
+""",
+    NOT_THEIRS=_NOT_THEIRS,
+)
+
+# Few where guests see much, so a wall of the shared files is counted by what it leaves out.
+_UNSHARED_TOTAL = splice(
+    """
+SELECT COUNT(*) AS files,
+       COALESCE(SUM(CASE WHEN :named = 1 OR v.concealed = 0 THEN a.size_bytes END), 0) AS bytes
+  FROM ({{UNSHARED}}) l
+  CROSS JOIN viewer_assets v ON v.user_id = :viewer AND v.asset_id = l.asset_id
+  CROSS JOIN assets a ON a.id = l.asset_id
+""",
+    UNSHARED=_UNSHARED,
+)
+
+_SHARING_COUNTS = splice(
+    """
+WITH mine(files) AS MATERIALIZED (
+  SELECT COUNT(*) FROM viewer_assets v
+   WHERE v.user_id = :viewer AND (:reveal = 1 OR v.concealed = 0)
+), unshared(files) AS MATERIALIZED (
+  SELECT COUNT(*) FROM ({{UNSHARED}})
 ), restricted(files, shared) AS MATERIALIZED (
   SELECT COUNT(*), COALESCE(SUM({{SHARED}}), 0)
     FROM (SELECT DISTINCT asset_id AS id FROM ({{RESTRICTED}})) a
@@ -124,28 +144,48 @@ SELECT 'shared' AS facet_value,
 UNION ALL SELECT 'restricted', files - shared FROM restricted
 UNION ALL SELECT '{{BOTH}}', shared FROM restricted
 """,
-    NOT_THEIRS=_NOT_THEIRS,
+    UNSHARED=_UNSHARED,
     SHARED=SHARED_FILE,
     RESTRICTED=RESTRICTED_FILES,
     BOTH=BOTH_WAYS,
 )
 
 
-async def sharing_counts(database: Database, viewer_id: str, reveal: int) -> list[Row] | None:
-    """How many of an admin's files are shared, restricted and both, as the Sharing status column
-    counts them; None where guests see too few files for this to be the cheaper read."""
+async def _lists_asked(database: Database, viewer_id: str, reveal: int) -> dict[str, object] | None:
+    """What the lists stepped through bind; None where guests see too few files for that to be the
+    cheaper read."""
     guests = await database.fetch_all(_GUESTS, {"viewer": viewer_id})
     theirs = sum(int(row["files"]) for row in guests)
     if not guests or theirs * _ONE_IN < int(guests[0]["mine"]):
         return None
     ids = [str(row["id"]) for row in guests]
     others = ids[_ABREAST:]
-    asked = {
+    return {
         "viewer": viewer_id,
         "reveal": reveal,
         "guests": json.dumps(ids[:_ABREAST]),
         "others": json.dumps(others) if others else None,
     }
+
+
+async def unshared_total(
+    database: Database, viewer_id: str, *, reveal: int, named: int
+) -> tuple[int, int] | None:
+    """`(files, bytes)` an admin's wall of shared files leaves out; None as `sharing_counts`."""
+    asked = await _lists_asked(database, viewer_id, reveal)
+    if asked is None:
+        return None
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    [row] = await database.fetch_all(_UNSHARED_TOTAL, asked | {"named": named})
+    return int(row["files"]), int(row["bytes"])
+
+
+async def sharing_counts(database: Database, viewer_id: str, reveal: int) -> list[Row] | None:
+    """How many of an admin's files are shared, restricted and both, as the Sharing status column
+    counts them; None where guests see too few files for this to be the cheaper read."""
+    asked = await _lists_asked(database, viewer_id, reveal)
+    if asked is None:
+        return None
     # nosemgrep: sift-no-string-built-sql (module constants)
     rows = await database.fetch_all(_SHARING_COUNTS, asked)
     return [row for row in rows if row["files"]]

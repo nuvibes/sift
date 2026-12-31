@@ -262,8 +262,9 @@ async def _take_the_root(
             began = time.monotonic()
             if at == 0:
                 await connection.execute(_FILE_THE_ROOT, {"users": whom, "root": root_id})
-            bound = asked | {"files": json.dumps(page)}
-            await gone_from_hidden.keep_files(connection, bound["files"])
+            named = json.dumps(page)
+            bound = asked | {"files": named}
+            await gone_from_hidden.keep_files(connection, named)
             for statement in _TAKE:
                 # nosemgrep: sift-no-string-built-sql (module constants)
                 await connection.execute(statement, bound)
