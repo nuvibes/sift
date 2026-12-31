@@ -155,9 +155,7 @@ describe('Join a Swap', () => {
 		where.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
 		await settled();
 		const alerts = [...where.querySelectorAll('[role="alert"]')];
-		expect(alerts.map((one) => one.textContent?.trim())).toEqual([
-			'Choose a tunnel for the swap to go through.'
-		]);
+		expect(alerts.map((one) => one.textContent?.trim())).toEqual(['Select a tunnel for the Swap.']);
 		expect(alerts[0].closest('.gone')).toBeNull();
 	});
 

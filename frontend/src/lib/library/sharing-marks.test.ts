@@ -31,8 +31,8 @@ describe('the mark for one thing', () => {
 	it('is shared when somebody can reach it', () => {
 		const mark = markFor({ shared: true, shared_here: true });
 		expect(mark).toMatchObject({ kind: 'shared', icon: 'group', here: true });
-		expect(mark?.words).toBe('Shared with guests you chose, set here directly');
-		expect(mark?.rest).toContain('guests you chose can see this');
+		expect(mark?.words).toBe('Shared with guests you chose, set on the item itself');
+		expect(mark?.rest).toContain('guests you chose can see this item');
 	});
 
 	it('is solid where the switch is, and hollow where it is not', () => {
@@ -85,8 +85,8 @@ describe('the mark for one thing', () => {
 		 * saying never behave differently, and the words have to carry that. */
 		const mark = markFor({ restricted: true, restricted_here: true });
 		expect(mark).toMatchObject({ kind: 'restricted', icon: 'group_off', here: true });
-		expect(mark?.words).toBe('Restricted from guests you chose, set here directly');
-		expect(mark?.rest).toContain('can never see this');
+		expect(mark?.words).toBe('Restricted from guests you chose, set on the item itself');
+		expect(mark?.rest).toContain('can never see this item');
 	});
 
 	it('is neither when it is both, because that is two accounts and two answers', () => {
@@ -94,7 +94,7 @@ describe('the mark for one thing', () => {
 		const mark = markFor({ shared: true, restricted: true, shared_here: true });
 		expect(mark?.kind).toBe('both');
 		expect(mark?.words).toBe(
-			'Shared with some guests and restricted from others, set here directly'
+			'Shared with some guests and restricted from others, set on the item itself'
 		);
 	});
 
@@ -171,7 +171,7 @@ describe('the mark for one thing', () => {
 			const words = markFor(facts)?.words ?? '';
 			expect(words).toMatch(/^(Shared|Restricted) /);
 			expect(words).toMatch(
-				/, set (on the file itself|here directly|on something that contains (?:the file|it))$/
+				/, set on (the (file|item) itself|something that contains the (file|item))$/
 			);
 			expect(words).not.toMatch(/controll|click|\(/i);
 		}

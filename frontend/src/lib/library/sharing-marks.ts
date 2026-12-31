@@ -7,7 +7,7 @@ import type { components } from '$lib/api/schema';
 export const CLICK_THROUGH = 'Press for more details.';
 
 /* What each answer means, as the tooltip's sentence after the status word. */
-const thisOne = (what?: string) => (what ? `this ${what}` : 'this');
+const thisOne = (what?: string) => (what ? `this ${what}` : 'this item');
 const sharedWords = (what?: string) => `guests you chose can see ${thisOne(what)}`;
 const restrictedWords = (what?: string) => `guests you chose can never see ${thisOne(what)}`;
 const BOTH_WORDS = 'shared with some guests and restricted from others';
@@ -18,8 +18,9 @@ const RESTRICTED_NAME = 'Restricted from guests you chose';
 const BOTH_NAME = 'Shared with some guests and restricted from others';
 
 /* Where the switch is, in the words a person uses for it. */
-const setHere = (what?: string) => (what ? `set on the ${what} itself` : 'set here directly');
-const setAbove = (what?: string) => `set on something that contains ${what ? `the ${what}` : 'it'}`;
+const theOne = (what?: string) => (what ? `the ${what}` : 'the item');
+const setHere = (what?: string) => `set on ${theOne(what)} itself`;
+const setAbove = (what?: string) => `set on something that contains ${theOne(what)}`;
 
 /* Added while nobody it is shared with can sign in, so nobody sees it for now. */
 const guestsOff = (what?: string) =>
