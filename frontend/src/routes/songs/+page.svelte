@@ -131,7 +131,7 @@
 					? artistVerbs({ id: value, name: label }, session.isAdmin)
 					: [],
 			resizable: true,
-			playable: 'Open a song to play its files',
+			playable: 'Open a Song to play its files',
 			sorts: [...SONG_ORDERS],
 			sort: order,
 			onSort: (next) => {
@@ -204,7 +204,7 @@
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
 			loading = false;
 		} catch (error) {
-			[failed, failure] = ["The songs couldn't be loaded.", error];
+			[failed, failure] = ["Sift couldn't load the Songs.", error];
 			loading = false;
 		}
 	}
@@ -296,7 +296,7 @@
 			put(song.id, held);
 		} catch (error) {
 			put(song.id, { favorite: song.favorite ?? false, rating: song.rating ?? null });
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -310,7 +310,7 @@
 			put(song.id, held);
 		} catch (error) {
 			put(song.id, { favorite: song.favorite ?? false, rating: song.rating ?? null });
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -318,7 +318,7 @@
 	   file moves. */
 	async function addDropped(assetIds: string[], songId: string) {
 		const song = byId(songId);
-		const named = song ? thing('song', songId, song.name) : 'that song';
+		const named = song ? thing('song', songId, song.name) : 'that Song';
 		try {
 			const done = await songs.add(songId, assetIds);
 			announceDropped(done, assetIds.length, {
@@ -327,7 +327,7 @@
 			});
 			await load();
 		} catch (error) {
-			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add those files", { tone: 'error', failure: error });
 		}
 	}
 </script>
@@ -346,12 +346,12 @@
 	cardHolds="line"
 	page={paging.showing}
 	empty={emptyWallSays(
-		'songs',
+		'Songs',
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'No songs yet. A song is named when AcoustID recognizes a file, when a download page names one, or when you add one.'
-			: 'None of the files you can see carries a song yet.'
+			? "No Songs yet. Sift adds Songs using music recognition or a download's page, or you can add one yourself."
+			: 'None of your files have a Song yet.'
 	)}
 >
 	{#snippet pager()}
@@ -360,7 +360,7 @@
 			shown={items.length}
 			{total}
 			{loading}
-			noun="songs"
+			noun="Songs"
 			onfirst={() => paging.goTo(0, total)}
 			onprevious={() => paging.step(-1, total)}
 			onnext={() => paging.step(1, total)}
@@ -383,7 +383,7 @@
 		{/if}
 		<!-- The Add and the search, in the one shape every entity wall wears. -->
 		<WallControls
-			noun="song"
+			noun="Song"
 			plural="songs"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
@@ -462,7 +462,7 @@
 		<EntitySelectionBar
 			{selection}
 			order={() => items.map((one) => one.id)}
-			noun="song"
+			noun="Song"
 			showingHidden={verbs.allHidden(pickedIds)}
 			pinned={verbs.allPinned(pickedIds)}
 			favorite={verbs.allFavorite(pickedIds)}

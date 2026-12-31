@@ -151,9 +151,9 @@ describe('searching', () => {
 	});
 
 	it("says why it was refused in the server's words, until the next search works", async () => {
-		refused = new ApiError(409, 'Conflict', 'This person is kept local.');
+		refused = new ApiError(409, 'Conflict', 'This person has lookups turned off.');
 		await draw();
-		expect(problem()).toBe('This person is kept local.');
+		expect(problem()).toBe('This person has lookups turned off.');
 		expect(document.querySelector('.answers')).toBeNull();
 
 		refused = null;
@@ -209,7 +209,7 @@ describe('the usernames of an entry', () => {
 			'quillmoss Quillhouse'
 		]);
 
-		await press('Take what is ticked');
+		await press('Use selected details');
 
 		expect(taken).toEqual([{ keys: [], accounts: [{ site: 'Quillhouse', handle: 'quillmoss2' }] }]);
 	});
@@ -231,7 +231,7 @@ describe('a take that is refused', () => {
 		take = () => new Promise((_, reject) => (refuse = reject));
 		const props = await draw();
 		await pick();
-		await press('Take what is ticked');
+		await press('Use selected details');
 		expect(taken).toHaveLength(1);
 		return props;
 	}

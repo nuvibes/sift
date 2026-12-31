@@ -71,7 +71,7 @@ describe('a cover write that is refused', () => {
 
 		await press('Remove the cover');
 		expect(mocks.show.mock.calls).toEqual([
-			["The cover couldn't be removed", { tone: 'error', failure: expect.anything() }]
+			["Sift couldn't remove the cover", { tone: 'error', failure: expect.anything() }]
 		]);
 
 		await press('Remove the cover');
@@ -95,7 +95,7 @@ describe('a cover write that is refused', () => {
 
 		expect(write).toHaveBeenLastCalledWith('a1', 1500, { frame: null });
 		expect(mocks.show.mock.calls).toEqual([
-			["The cover couldn't be put back", { tone: 'error', failure: expect.anything() }]
+			["Sift couldn't restore the cover", { tone: 'error', failure: expect.anything() }]
 		]);
 	});
 
@@ -121,7 +121,7 @@ describe('a cover write that is refused', () => {
 		await reframe();
 		expect(write).toHaveBeenCalledTimes(1);
 		expect(mocks.show.mock.calls).toEqual([
-			["The cover couldn't be reframed", { tone: 'error', failure: expect.anything() }]
+			["Sift couldn't reframe the cover", { tone: 'error', failure: expect.anything() }]
 		]);
 		await vi.waitFor(() => expect(document.querySelector('img.measure')).toBeNull());
 

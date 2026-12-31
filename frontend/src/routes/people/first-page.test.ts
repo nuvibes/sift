@@ -150,7 +150,7 @@ describe('the People wall when a search finds nobody', () => {
 		session.viewer = { id: 'u1', role: 'admin' } as typeof session.viewer;
 		server.whole = SHORT;
 		const host = await wall(`/people?q=${words}`);
-		await vi.waitFor(() => expect(host.textContent).toContain('No name here contains'));
+		await vi.waitFor(() => expect(host.textContent).toContain('No matches for "'));
 		return host;
 	}
 

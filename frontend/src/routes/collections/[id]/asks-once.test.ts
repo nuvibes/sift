@@ -139,7 +139,7 @@ it.each(WINDOWS)('in a window %i high, a filter nothing matches', async (tall, a
 	room = tall - above;
 	expect(await readsOnOpening()).toEqual([1, 1]);
 	expect(pagers()).toBe(0);
-	expect(host.textContent).toContain('No file here matches everything you picked');
+	expect(host.textContent).toContain('No files match everything you selected');
 });
 
 it.each(WINDOWS)('in a window %i high, a search refused whole', async (tall, above) => {
@@ -158,5 +158,5 @@ it.each(WINDOWS)('in a window %i high, a read that failed', async (tall, above) 
 	room = tall - above;
 	wall.fails = true;
 	expect(await readsOnOpening()).toEqual([1, 1]);
-	expect(host.textContent).toContain("This Collection couldn't be loaded.");
+	expect(host.textContent).toContain("Sift couldn't load this Collection.");
 });

@@ -285,7 +285,7 @@ describe('picked files', () => {
 		await removeWhatIsPicked('a1');
 		expect(server.files).toEqual([]);
 		expect(barCount()).not.toContain('250');
-		expect(host.textContent).toContain('Nothing in here yet');
+		expect(host.textContent).toContain('This Collection is empty');
 	});
 });
 
@@ -334,7 +334,7 @@ it('says its row could not be read in place of the files, with who the page is a
 	server.rowFails = true;
 	await open();
 	expect(host.querySelectorAll('p.problem')).toHaveLength(1);
-	expect(host.textContent).toContain("This Collection couldn't be loaded.");
+	expect(host.textContent).toContain("Sift couldn't load this Collection.");
 	expect(host.querySelector('[data-tile-id]')).toBeNull();
 	server.rowFails = false;
 	libraryChanges.changed();

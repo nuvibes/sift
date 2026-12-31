@@ -16,6 +16,7 @@
 	import { swapMode, type SwapKind } from '$lib/swap/mode.svelte';
 	import { cardSweep, SWAP_ID, SWAP_KIND, SWAP_NAME, SWAP_REFUSED } from '$lib/swap/sweep.svelte';
 	import { sayRefused, type RefusedMark } from '$lib/swap/refused';
+	import { THING_WORDS } from '$lib/swap/requests';
 	import {
 		Avatar,
 		ContextMenu,
@@ -168,6 +169,12 @@
 	}: Props = $props();
 
 	/* In swap mode a card that says what it offers picks for the swap; otherwise as the wall said. */
+	/** Its kind, in the words the sharing mark says. */
+	const called = $derived(
+		swapAs && swapAs.kind in THING_WORDS
+			? THING_WORDS[swapAs.kind as keyof typeof THING_WORDS][0]
+			: undefined
+	);
 	const swapping = $derived(Boolean(swapAs && swapMode.on));
 	/* Will not go in the swap: never picked, and a press says why (a person, a Site, a tag only). */
 	const refused = $derived(swapping && swapAs?.refused ? swapAs.refused : null);
@@ -191,9 +198,9 @@
 
 	const pickSaid = $derived(
 		refused
-			? `Why ${name} isn't offered in the swap`
+			? `See why you can't add ${name} to the Swap`
 			: swapping
-				? `Offer ${name} in the swap`
+				? `Add ${name} to the Swap`
 				: `Filter the files to ${name}`
 	);
 
@@ -327,6 +334,7 @@
 		{/if}
 		{#if row}
 			<EntityLine
+				what={called}
 				{href}
 				{name}
 				src={picture}
@@ -390,6 +398,7 @@
 					{#if detail}<span class="detail">{detail}</span>{/if}
 					{#if within > 0}<span class="detail network"><NetworkMark count={within} /></span>{/if}
 					<SharingMark
+						what={called}
 						{shared}
 						{restricted}
 						{shared_here}
@@ -469,7 +478,7 @@
 				class="face"
 				feedback="none"
 				radius="md"
-				aria-label="Hidden. Unhide to show this card"
+				aria-label="Hidden. Unhide it to see this card"
 				onclick={() => vaultPrompt.ask()}
 			>
 				<!-- The locked file tile's own picture, drawn by the one component that draws it. -->

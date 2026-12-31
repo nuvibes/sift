@@ -95,7 +95,7 @@
 			// search's to decide; this only says what happened.
 			if (await typedSearch.run(typed)) aliasTarget = null;
 		} catch (error) {
-			toasts.show(saveProblem(error, "That search couldn't be run"), {
+			toasts.show(saveProblem(error, "Sift couldn't run that search"), {
 				tone: 'error',
 				failure: error
 			});
@@ -214,7 +214,7 @@
 			const at = await firstOfLetter('/people', narrowedBy, lettered, letter);
 			paging.goTo(at ?? people.total - 1, people.total);
 		} catch (error) {
-			toasts.show(saveProblem(error, "The people couldn't be loaded"), {
+			toasts.show(saveProblem(error, "Sift couldn't load the people"), {
 				tone: 'error',
 				failure: error
 			});
@@ -289,14 +289,14 @@
 			const message =
 				error instanceof ApiError && error.status === 409
 					? `${person.name} already has that name.`
-					: saveProblem(error, "That name couldn't be added.");
+					: saveProblem(error, "Sift couldn't add that name.");
 			toasts.show(message, { tone: 'error', failure: error });
 		}
 	}
 
 	async function assignDropped(assetIds: string[], personId: string) {
 		const person = people.byId(personId);
-		const named = person ? thing('person', personId, person.name) : 'this person';
+		const named = person ? thing('person', personId, person.name) : 'this Person';
 		try {
 			const done = await people.assign(assetIds, [personId]);
 			announceDropped(done, assetIds.length, {
@@ -304,7 +304,7 @@
 				already: ['Already on ', named]
 			});
 		} catch (error) {
-			toasts.show(saveProblem(error, "Those files couldn't be added"), {
+			toasts.show(saveProblem(error, "Sift couldn't add those files"), {
 				tone: 'error',
 				failure: error
 			});
@@ -316,7 +316,7 @@
 		try {
 			await people.setFavorite(person.id, favorite);
 		} catch (error) {
-			toasts.show(saveProblem(error, "Your favorite couldn't be saved"), {
+			toasts.show(saveProblem(error, "Sift couldn't save your favorite"), {
 				tone: 'error',
 				failure: error
 			});
@@ -327,7 +327,7 @@
 		try {
 			await people.setRating(person.id, rating);
 		} catch (error) {
-			toasts.show(saveProblem(error, "Your rating couldn't be saved"), {
+			toasts.show(saveProblem(error, "Sift couldn't save your rating"), {
 				tone: 'error',
 				failure: error
 			});
@@ -390,7 +390,7 @@
 <svelte:head><title>People</title></svelte:head>
 
 {#snippet addSomebody()}
-	<Button icon="add" onclick={addPerson}>Add person</Button>
+	<Button icon="add" onclick={addPerson}>Add Person</Button>
 {/snippet}
 
 <EntityGrid
@@ -400,17 +400,17 @@
 	drawn={shown.length}
 	total={matches !== null ? shown.length : people.total}
 	loading={people.loading}
-	failed={people.failed ? "The people couldn't be loaded." : null}
+	failed={people.failed ? "Sift couldn't load the people." : null}
 	failure={people.failure}
 	empty={matches !== null
-		? `No name here contains "${searched}".`
+		? `No matches for "${searched}".`
 		: session.isAdmin
-			? 'Add the people in your files to see every file each of them is on. Use Add person, then select files in Browse and add them to that person.'
-			: 'Nobody has shared a person with you yet.'}
+			? 'Add the people in your files to see every file each of them is on. Use Add Person, then select files in Browse and add them to that Person.'
+			: 'Nobody has shared a Person with you yet.'}
 	emptyAction={nobodyYet ? addSomebody : undefined}
 	measure={matches !== null && phoneWidth.yes ? undefined : paging.cards}
 	joined={paging}
-	noun="people"
+	noun="People"
 	indexed={lettered !== null}
 	page={paging.showing}
 >
@@ -424,7 +424,7 @@
 				{...paging.said(shown.length)}
 				total={people.total}
 				loading={!people.loaded}
-				noun="people"
+				noun="People"
 				onfirst={() => paging.goTo(0, people.total)}
 				onprevious={() => paging.step(-1, people.total)}
 				onnext={() => paging.step(1, people.total)}
@@ -445,8 +445,8 @@
 			a second door in this row would be one control too many beside the box and the Add.
 		-->
 		<WallControls
-			noun="person"
-			plural="people"
+			noun="Person"
+			plural="People"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
 			onadd={session.isAdmin && !nobodyYet ? addPerson : undefined}
@@ -545,8 +545,8 @@
 		<EntitySelectionBar
 			{selection}
 			order={() => shown.map((person) => person.id)}
-			noun="person"
-			plural="people"
+			noun="Person"
+			plural="People"
 			showingHidden={verbs.allHidden(pickedIds)}
 			pinned={verbs.allPinned(pickedIds)}
 			favorite={verbs.allFavorite(pickedIds)}
@@ -573,7 +573,7 @@
 						<Button onclick={() => (aliasTarget = null)}>No</Button>
 					</div>
 				{:else}
-					<p class="hint">Is "{searched}" another name for someone already here?</p>
+					<p class="hint">Is "{searched}" another name for someone in your library?</p>
 					<ul class="candidates">
 						{#each candidates as person (person.id)}
 							<!--

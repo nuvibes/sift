@@ -193,7 +193,7 @@ describe('one field alone', () => {
 
 	for (const [failure, said] of [
 		[new SaveRefused('That name is taken.'), 'That name is taken.'],
-		[new Error('down'), "Your changes couldn't be saved."]
+		[new Error('down'), "Sift couldn't save your changes."]
 	] as const) {
 		it(`stays open with what was typed, saying "${said}"`, async () => {
 			onsave.mockRejectedValue(failure);

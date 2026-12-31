@@ -60,13 +60,13 @@
 					' is ',
 					joined.person_id
 						? thing('person', joined.person_id, joined.person_name ?? '')
-						: 'this person'
+						: 'this Person'
 				],
 				{ tone: 'success' }
 			);
 			onjoined?.();
 		} catch (error) {
-			toasts.show("That username couldn't be assigned", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't assign that username", { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}
@@ -86,7 +86,11 @@
 			     A button and not a link for the files: Sift's buttons are never links. -->
 			<div class="answers">
 				<Button tone="ghost" onclick={() => void goto(filesOf(one))}>Open the files</Button>
-				<MenuButton label="Choose who {shownAs(one)} is" disabled={momentary(busy)} scrolls={false}>
+				<MenuButton
+					label="Choose who {shownAs(one)} belongs to"
+					disabled={momentary(busy)}
+					scrolls={false}
+				>
 					{#snippet trigger({ props })}
 						<Button {...props} tone="primary" {busy} type="button">Choose person</Button>
 					{/snippet}
@@ -94,7 +98,7 @@
 						label="Add as person"
 						icon="person_add"
 						kind="person"
-						plural="people"
+						plural="People"
 						inline
 						ask={askPeople}
 						onpick={(choice) => void join(choice)}

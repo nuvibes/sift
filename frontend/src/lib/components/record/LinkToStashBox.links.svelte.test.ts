@@ -150,7 +150,7 @@ describe('the answers', () => {
 		expect(row).toContain('Wren Halloway');
 		expect(row).toContain('dancer');
 		expect(row).toContain('1,200 files');
-		expect(text()).toContain("FansDB wasn't asked, because it's turned off");
+		expect(text()).toContain("FansDB wasn't searched because it's off");
 	});
 
 	it('say a box that failed apart from one that found nothing', async () => {
@@ -160,7 +160,7 @@ describe('the answers', () => {
 		];
 		await draw();
 		expect(text()).toContain('It wants a new key');
-		expect(text()).toContain('Nothing by that name.');
+		expect(text()).toContain('No matches.');
 	});
 });
 
@@ -170,7 +170,7 @@ describe('taking an entry', () => {
 		await candidate();
 		await press('Also use the picture from StashDB');
 		sent.length = 0;
-		await press('Take what is ticked');
+		await press('Use selected details');
 		expect(sent.slice(0, 3)).toEqual([
 			'put /stash-boxes/links/person/p1/b1',
 			'post /stash-boxes/links/person/p1/b1/take',
@@ -184,7 +184,7 @@ describe('taking an entry', () => {
 		const props = await draw();
 		await candidate();
 		sent.length = 0;
-		await press('Take what is ticked');
+		await press('Use selected details');
 		expect(sent).toContain('post /stash-boxes/links/person/p1/b1/take');
 		expect(sent.filter((one) => one.includes('picture'))).toEqual([]);
 		expect(props.open).toBe(false);
@@ -195,8 +195,8 @@ describe('taking an entry', () => {
 		await candidate();
 		await press('Also use the picture from StashDB');
 		failing = { picture: new Error('no') };
-		await press('Take what is ticked');
-		expect(text()).toContain("The details were saved, but the picture couldn't be downloaded.");
+		await press('Use selected details');
+		expect(text()).toContain("Sift saved the details, but couldn't download the picture.");
 		expect(sent.some((one) => one.endsWith('/take'))).toBe(true);
 		expect(props.open).toBe(true);
 	});
@@ -210,10 +210,10 @@ describe('taking an entry', () => {
 		failing = {
 			picture: new ApiError(500, 'no', 'no', undefined, false, false, undefined, reference)
 		};
-		await press('Take what is ticked');
+		await press('Use selected details');
 		expect(toasts.items.map((one) => [one.message, one.reference])).toEqual([
 			[
-				`The details were saved, but the picture couldn't be downloaded. Reference: ${reference}.`,
+				`Sift saved the details, but couldn't download the picture. Reference: ${reference}.`,
 				reference
 			]
 		]);
@@ -231,7 +231,7 @@ describe('taking an entry', () => {
 		];
 		await draw();
 		await candidate();
-		expect(text()).toContain('That entry has no details Sift can use.');
+		expect(text()).toContain("That entry doesn't have any details Sift can use.");
 		await press('Back');
 		expect(document.querySelector('.found')).not.toBeNull();
 	});
@@ -281,7 +281,7 @@ describe('a take that lands once the sheet is on another record', () => {
 		vi.mocked(api.put).mockReturnValue(
 			new Promise((yes: (answer: unknown) => void) => (land = yes)) as never
 		);
-		await press('Take what is ticked');
+		await press('Use selected details');
 		props.open = false;
 		await settle();
 		props.id = 'p2';

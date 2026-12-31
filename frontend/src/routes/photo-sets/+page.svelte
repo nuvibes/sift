@@ -135,7 +135,7 @@
 			subject: 'photo_set',
 			count: loading ? undefined : total,
 			resizable: true,
-			playable: "Photo Sets hold pictures, so there's nothing to play here",
+			playable: "Photo Sets only contain pictures, so there's nothing to play",
 			sorts: look.offered(COLLECTION_ORDERS),
 			sort: order,
 			onSort: (next) => {
@@ -198,7 +198,7 @@
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
 			loading = false;
 		} catch (error) {
-			[failed, failure] = ["The Photo Sets couldn't be loaded.", error];
+			[failed, failure] = ["Sift couldn't load the Photo Sets.", error];
 			loading = false;
 		}
 	}
@@ -295,7 +295,7 @@
 			put(set.id, held);
 		} catch (error) {
 			put(set.id, { favorite: set.favorite, rating: set.rating });
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -309,7 +309,7 @@
 			put(set.id, held);
 		} catch (error) {
 			put(set.id, { favorite: set.favorite, rating: set.rating });
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -328,7 +328,7 @@
 			announceDropped(done, assetIds.length, said, 'picture');
 			await load();
 		} catch (error) {
-			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add those files", { tone: 'error', failure: error });
 		}
 	}
 </script>
@@ -351,7 +351,7 @@
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'A Photo Set keeps the pictures of one folder or download together. Choose Create a Photo Set on a folder to add your first.'
+			? 'No Photo Sets yet. A Photo Set is a group of photos from one folder or download. To create one, choose Create a Photo Set on a folder.'
 			: 'Nobody has shared a Photo Set with you yet.'
 	)}
 >

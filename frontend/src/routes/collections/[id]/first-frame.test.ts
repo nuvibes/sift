@@ -78,7 +78,7 @@ it('offers nothing to act on until it knows what it is about', async () => {
 		return [
 			host!.querySelector('.opinions') !== null,
 			buttons.some((one) => /Options/.test(one)),
-			buttons.some((one) => /Add tag/.test(one))
+			buttons.some((one) => /Add Tag/.test(one))
 		];
 	};
 	await open();

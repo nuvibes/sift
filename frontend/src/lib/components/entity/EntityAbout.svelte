@@ -168,9 +168,9 @@
 					{#if ontag && !editing}
 						<!-- A dashed chip at the end of the row reads as the place the next tag goes.
 						     `scrolls={false}`: the picker scrolls itself. -->
-						<MenuButton label="Add a tag to {name}" scrolls={false}>
+						<MenuButton label="Add a Tag to {name}" scrolls={false}>
 							{#snippet trigger({ props })}
-								<Chip tone="outline" icon="add" trigger={props}>Add tag</Chip>
+								<Chip tone="outline" icon="add" trigger={props}>Add Tag</Chip>
 							{/snippet}
 							<PickMenu
 								label="Tag"

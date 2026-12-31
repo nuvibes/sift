@@ -41,7 +41,7 @@ it('waits for a picture it has to measure', () => {
 	>;
 	flushSync();
 	expect(document.querySelector('.stage')).toBeNull();
-	expect(document.body.textContent).toContain('Reading the picture.');
+	expect(document.body.textContent).toContain('Loading the picture.');
 
 	const image = document.querySelector('img')!;
 	Object.defineProperties(image, { naturalWidth: { value: 300 }, naturalHeight: { value: 200 } });
@@ -49,5 +49,5 @@ it('waits for a picture it has to measure', () => {
 	flushSync();
 
 	expect(document.querySelector('.stage img')?.getAttribute('src')).toBe('/reed.jpg');
-	expect(document.body.textContent).not.toContain('Reading the picture.');
+	expect(document.body.textContent).not.toContain('Loading the picture.');
 });

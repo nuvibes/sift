@@ -220,7 +220,7 @@
 				already: ['Already in ', named]
 			});
 		} catch (error) {
-			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add those files", { tone: 'error', failure: error });
 		}
 	}
 
@@ -229,7 +229,7 @@
 		try {
 			await collections.setFavorite(one.id, favorite);
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -237,7 +237,7 @@
 		try {
 			await collections.setRating(one.id, rating);
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -291,14 +291,14 @@
 	loading={collections.loading}
 	measure={measureWall}
 	page={paging.showing}
-	failed={collections.failed ? "The Collections couldn't be loaded." : null}
+	failed={collections.failed ? "Sift couldn't load the Collections." : null}
 	failure={collections.failure}
 	empty={emptyWallSays(
 		'Collections',
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'A Collection is a list of files you put in your own order. Use Add Collection to create one, then drag files onto it.'
+			? 'No Collections yet. A Collection is a list of files in any order you want.'
 			: 'Nobody has shared a Collection with you yet.'
 	)}
 >

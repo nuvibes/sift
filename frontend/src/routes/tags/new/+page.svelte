@@ -13,7 +13,7 @@
 	import { Empty } from '$lib/components/common';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 
-	const crumbs = [{ label: 'Tags', href: '/tags' }, { label: 'New tag' }];
+	const crumbs = [{ label: 'Tags', href: '/tags' }, { label: 'New Tag' }];
 
 	const here = stillHere();
 
@@ -45,7 +45,7 @@
 {#if session.isAdmin}
 	<NewEntity
 		subject="tag"
-		noun="tag"
+		noun="Tag"
 		{crumbs}
 		maxlength={KIND_FACTS.tag.nameLimit}
 		oncreate={create}
@@ -53,7 +53,7 @@
 	/>
 {:else}
 	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an admin can add tags">
+		<Empty scope="page" icon="lock" title="Only admins can add Tags">
 			Ask your admin to add one for you.
 		</Empty>
 	</PageFrame>

@@ -87,10 +87,10 @@
 			{#if unlisted > 0 && steps.shown === files.length}
 				<p>
 					{counted(unlisted)} more
-					{ids.length > 1 ? "are counted twice or can't be listed here" : "can't be listed here"}
+					{ids.length > 1 ? "are counted more than once or can't show here" : "can't show here"}
 				</p>
 			{/if}
-			<Problem {failure} message={failed ? "The files couldn't be loaded. Try again." : null} />
+			<Problem {failure} message={failed ? "Sift couldn't load the files. Try again." : null} />
 		{/if}
 	</div>
 </div>

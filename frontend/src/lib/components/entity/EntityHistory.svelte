@@ -154,7 +154,7 @@
 		} catch (error) {
 			// The server's own sentence where it wrote one, as for a name another thing holds now.
 			const said = error instanceof ApiError && error.said ? error.message : null;
-			toasts.show(said ?? "That change couldn't be undone", { tone: 'error', failure: error });
+			toasts.show(said ?? "Sift couldn't undo that change", { tone: 'error', failure: error });
 		} finally {
 			undoing = null;
 		}
@@ -174,9 +174,9 @@
 		<div class="entity-history">
 			<div class="thread">
 				{#if failed}
-					<Problem {failure} message="That history couldn't be read." />
+					<Problem {failure} message="Sift couldn't load that history." />
 				{:else if events === null}
-					<Loading label={`Reading what happened${name ? ` to ${name}` : ''}`}>
+					<Loading label={`Loading history${name ? ` for ${name}` : ''}`}>
 						<RowSkeleton lead="mark" />
 					</Loading>
 				{:else}
@@ -186,9 +186,9 @@
 						onundo={(event) => void undoEvent(event)}
 						own={{ kind: subject, id }}
 						emptyText={words
-							? `Nothing in this history says "${words}".`
+							? `No matches for "${words}".`
 							: name
-								? `Nothing has been recorded about ${name} yet.`
+								? `No history for ${name} yet.`
 								: undefined}
 						{pressFiles}
 					/>

@@ -137,7 +137,7 @@
 			// same signal a rename sends.
 			libraryChanges.changed();
 		} catch (error) {
-			toasts.show("Those tags couldn't be added", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add those Tags", { tone: 'error', failure: error });
 		}
 	}
 
@@ -148,12 +148,9 @@
 		const to = item.end_ms ?? 0;
 		if (!asset) return;
 		const cut = await clipTheStretch(asset, from, to - from, { asLoop: true });
-		toasts.show(
-			cut.made
-				? "Saving this loop as a clip. The clip replaces the loop once it's saved."
-				: cut.because,
-			{ tone: cut.made ? 'success' : 'error' }
-		);
+		toasts.show(cut.made ? 'Saving this Loop as a clip' : cut.because, {
+			tone: cut.made ? 'success' : 'error'
+		});
 	}
 
 	async function saveName(event: SubmitEvent) {
@@ -169,7 +166,7 @@
 			// the wall re-reads rather than being patched: the same signal a share or a hide sends.
 			libraryChanges.changed();
 		} catch (error) {
-			toasts.show("That loop couldn't be renamed", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't rename that loop", { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}
@@ -189,10 +186,10 @@
 	icon="all_inclusive"
 	title="Loops"
 	empty={settled
-		? `No loop matches "${settled}", by its own name or the name of the file it's cut from.`
+		? `No Loops match "${settled}".`
 		: narrowed
-			? 'No loops are cut from files that match these filters.'
-			: "A loop replays the part of a video you choose. Set the loop's start and end in the player, then save the loop."}
+			? 'No Loops match these filters.'
+			: 'No Loops yet. A Loop is a section of a video you can play on repeat. To save one, set its start and end in the player.'}
 	pinnable
 >
 	{#snippet tools()}
@@ -279,8 +276,8 @@
 		bind:open={() => tagging !== null, closeTagging}
 		title="Tag this loop"
 		subject={mark.on.length
-			? `These tags go on the loop, not on the whole of ${mark.label}. Already added: ${mark.on.map((one) => one.name).join(', ')}.`
-			: `These tags go on the loop, not on the whole of ${mark.label}. No tags are added yet.`}
+			? `These Tags apply to the Loop, not to ${mark.label}. Already added: ${mark.on.map((one) => one.name).join(', ')}.`
+			: `These Tags apply to the Loop, not to ${mark.label}.`}
 		choices={offerable}
 		placeholder="Tag name"
 		createLabel="Create"

@@ -273,11 +273,11 @@ const MOVES: [string, () => Promise<void>][] = [
 	['by way of the wall', leave]
 ];
 const NOUNS: Record<string, string> = {
-	people: 'person',
+	people: 'Person',
 	sites: 'Site',
-	tags: 'tag',
+	tags: 'Tag',
 	'photo-sets': 'Photo Set',
-	songs: 'song',
+	songs: 'Song',
 	collections: 'Collection'
 };
 
@@ -314,7 +314,9 @@ describe.each(KINDS)('%s: what was asked about the one just left', (which) => {
 			sent(/^del /).land(undefined);
 			await settle();
 			expect(mocks.left).toEqual([]);
-			expect(spoken()).toEqual([`Deleted the ${NOUNS[which]} ${NAMES.one}. No file was deleted.`]);
+			expect(spoken()).toEqual([
+				`Deleted the ${NOUNS[which]} ${NAMES.one}. This didn't delete any files.`
+			]);
 		}
 	);
 

@@ -162,7 +162,7 @@ describe("a collection's own verbs", () => {
 		await vi.waitFor(() =>
 			expect(
 				toasts.items.some(
-					(toast) => toast.message === "That file couldn't be removed from this Collection"
+					(toast) => toast.message === "Sift couldn't remove that file from this Collection"
 				)
 			).toBe(true)
 		);

@@ -200,9 +200,7 @@ describe('the Loops wall', () => {
 				await settle();
 			}
 			expect(server.asks.filter((one) => one.called === 'zzq')).toHaveLength(1);
-			expect(screen.textContent).toContain(
-				`No loop matches "zzq", by its own name or the name of the file it's cut from.`
-			);
+			expect(screen.textContent).toContain('No Loops match "zzq".');
 		} finally {
 			vi.unstubAllGlobals();
 		}

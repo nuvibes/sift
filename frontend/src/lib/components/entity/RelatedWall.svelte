@@ -226,7 +226,7 @@
 			if (wanted !== generation) return;
 			// A quiet re-read that fails leaves the wall alone; a loud one says so.
 			if (!quiet) {
-				[failed, failure] = ["This list couldn't be loaded.", error];
+				[failed, failure] = ["Sift couldn't load this list.", error];
 				rows = [];
 				total = 0;
 				answeredEmpty = null;
@@ -340,11 +340,11 @@
 			words,
 			false,
 			showing === 'people'
-				? 'Nobody else turns up on these files.'
+				? 'Nobody else is in these files.'
 				: showing === 'sites_within'
-					? 'No other Site is part of this one.'
+					? 'No other Sites belong to this one.'
 					: showing === 'tags_within'
-						? 'No tag is filed under this one yet.'
+						? 'No Tags belong to this one yet.'
 						: `No ${rowNoun.many} here yet.`
 		)
 	);

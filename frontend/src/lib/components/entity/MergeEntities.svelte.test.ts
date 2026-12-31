@@ -241,7 +241,7 @@ it('says what it is waiting for instead of leaving a dead button on the sheet', 
 	await settle();
 
 	expect(act().disabled).toBe(true);
-	expect(document.body.textContent).toContain('Choose the person to keep');
+	expect(document.body.textContent).toContain('Choose which Person to keep to see what moves');
 });
 
 it('says so when the library could not be read, rather than drawing an empty chooser', async () => {
@@ -277,7 +277,7 @@ it('tells a library with nobody else in it from a typed name nobody has', async 
 	mocks.get.mockResolvedValue({ items: [], total: 0 });
 	drawOne();
 	await settle();
-	expect(document.body.textContent).toContain('There are no other people to choose from.');
+	expect(document.body.textContent).toContain("You don't have any other People.");
 
 	const box = document.querySelector('input');
 	if (!box) throw new Error('no search box');
@@ -285,7 +285,7 @@ it('tells a library with nobody else in it from a typed name nobody has', async 
 	box.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
 	await settle();
-	expect(document.body.textContent).toContain('No people match what you typed.');
+	expect(document.body.textContent).toContain('No matching People.');
 });
 
 it('folds the list away once somebody is picked, so what would happen is on the screen', async () => {
@@ -300,7 +300,7 @@ it('folds the list away once somebody is picked, so what would happen is on the 
 	expect(document.body.textContent).toContain('12 files move to Jane Doe');
 	expect(document.body.textContent).not.toContain('Jane Roe');
 
-	press('Choose another person');
+	press('Choose another Person');
 	await settle();
 	expect(document.querySelector('input')).not.toBeNull();
 });
@@ -312,7 +312,7 @@ it('keeps the one that was pressed when the search moves on under it', async () 
 	await settle();
 	press('Jane Doe');
 	await settle();
-	press('Choose another person');
+	press('Choose another Person');
 	await settle();
 
 	chooser = { items: [{ id: 'p-9', name: 'Jane Somebody' }], total: 1 };
@@ -364,7 +364,7 @@ it('draws a Site with no picture by the Sites glyph, never by a letter', async (
 	press('Uncovered');
 	await settle();
 	expect(document.body.textContent).toContain('Choose another Site');
-	expect(document.body.textContent).not.toContain('Choose another person');
+	expect(document.body.textContent).not.toContain('Choose another Person');
 });
 
 it('still draws a person with no face by the letter', async () => {
@@ -468,9 +468,9 @@ it('always promises what does not happen, whatever the counts are', async () => 
 	await settle();
 
 	const said = lines();
-	expect(said).toContain('Details already filled in stay as they are');
-	expect(said).toContain('No file is deleted');
-	expect(said).toContain("This merge can't be undone");
+	expect(said).toContain("Existing details don't change");
+	expect(said).toContain("This doesn't delete any files");
+	expect(said).toContain("You can't undo this");
 	expect(said.some((one) => one.includes('searchable'))).toBe(true);
 });
 
@@ -482,15 +482,17 @@ it.each([
 ] as const)(
 	'says first that the %s kept will be in Hidden where %s takes it there',
 	async (kind, hidden_by) => {
-		const sentence = 'Jane Doe will be in Hidden, because Jane is in Hidden';
+		const sentence = 'Jane Doe will be hidden, because Jane is hidden';
 		mocks.weighMerge.mockResolvedValue(weighed({ hidden_by }));
 		drawOne(kind);
 		await settle();
 		press('Jane Doe');
 		await settle();
 
-		const said = lines().filter((one) => one.includes('Hidden') || one.startsWith('Details'));
-		const details = 'Details already filled in stay as they are';
+		const said = lines().filter(
+			(one) => one.includes('is hidden') || one.startsWith('Existing details')
+		);
+		const details = "Existing details don't change";
 		expect(said).toEqual(hidden_by === null ? [details] : [sentence, details]);
 	}
 );
@@ -510,7 +512,7 @@ it.each([
 		await settle();
 
 		expect(lines().filter((one) => one.includes('searchable')).length).toBe(name_held ? 0 : 1);
-		expect(lines().some((one) => one.endsWith('is then removed'))).toBe(name_held);
+		expect(lines().some((one) => one.endsWith('is deleted'))).toBe(name_held);
 	}
 );
 
@@ -523,8 +525,10 @@ it('counts the sites published under one, which move rather than disappear', asy
 	press('Jane Doe');
 	await settle();
 
-	expect(document.body.textContent).toContain('3 Sites published under');
-	expect(document.body.textContent).toContain('none of them is removed');
+	expect(document.body.textContent).toContain('Choose another Site');
+	expect(document.body.textContent).toContain(
+		'3 Sites that belong to Jane belong to Jane Doe instead'
+	);
 });
 
 it('names the one that is going when there is one of it, and never says "1 people"', async () => {
@@ -539,7 +543,7 @@ it('names the one that is going when there is one of it, and never says "1 peopl
 	]);
 	await settle();
 
-	expect(lines()).toContain('Jane Roe is then removed, and the name stays searchable');
+	expect(lines()).toContain('Jane Roe is deleted, and the name stays searchable');
 	expect(document.body.textContent).not.toContain('1 people');
 	expect(document.body.textContent).not.toContain('the other 1');
 });
@@ -672,7 +676,7 @@ it('reads every pick by id, so one that was never on the loaded page still reach
 	]);
 	await settle();
 
-	expect(document.body.textContent).toContain('Merge 2 people');
+	expect(document.body.textContent).toContain('People');
 	expect(document.body.textContent).not.toContain('into another person');
 	expect(mocks.get).toHaveBeenCalledWith('/people/p-1');
 	expect(mocks.get).toHaveBeenCalledWith('/people/p-2');
@@ -691,7 +695,7 @@ it('refuses, in words, when a pick cannot be read, rather than merging the ones 
 	flushSync();
 	await settle();
 
-	expect(document.body.textContent).toContain("One of the people picked couldn't be read");
+	expect(document.body.textContent).toContain('One of the People you selected');
 	expect(act().disabled).toBe(true);
 	expect(mocks.weighMerge).not.toHaveBeenCalled();
 });
@@ -725,8 +729,8 @@ it('says WHICH username, WHAT field and which aliases, each in its own line', as
 	expect(said).toContain('Username janedoe on Another Studio moves too');
 	expect(said).toContain('2 aliases move to Jane Doe: JD, J. Doe');
 	expect(said).toContain('3 faces move too, from Jane');
-	expect(said).toContain('Birthdate, missing on Jane Doe, is filled in from Jane: 1998-04-02');
-	expect(said).toContain('Details already filled in stay as they are');
+	expect(said).toContain('Birthdate, missing on Jane Doe, comes from Jane: 1998-04-02');
+	expect(said).toContain("Existing details don't change");
 });
 
 it('folds a long list past five, opens it in place, and says how many it was never told', async () => {

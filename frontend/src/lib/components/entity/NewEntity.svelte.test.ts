@@ -72,7 +72,7 @@ it('refuses a blank name and makes nothing', async () => {
 	await Promise.resolve();
 	flushSync();
 	expect(oncreate).not.toHaveBeenCalled();
-	expect(host.textContent).toContain('Give the Collection a name.');
+	expect(host.textContent).toContain('Enter a name for the Collection.');
 });
 
 it('hands over the trimmed name when there is one', async () => {
@@ -107,7 +107,7 @@ it('says the name is taken when the create answers 409, and keeps the form', asy
 	flushSync();
 
 	expect(oncreate).toHaveBeenCalledOnce();
-	expect(host.textContent).toContain('There\'s already a Collection called "Best of".');
+	expect(host.textContent).toContain('You already have a Collection called "Best of".');
 	expect(host.querySelector('form')).not.toBeNull();
 });
 
@@ -123,7 +123,7 @@ it("says the server's own sentence, and its own only where the server sent none"
 	box.value = 'Best of';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
-	for (const said of [pace, 'Full.', "The Collection couldn't be saved."]) {
+	for (const said of [pace, 'Full.', "Sift couldn't save the Collection."]) {
 		(host.querySelector('form') as HTMLFormElement).requestSubmit();
 		await vi.waitFor(() => {
 			flushSync();

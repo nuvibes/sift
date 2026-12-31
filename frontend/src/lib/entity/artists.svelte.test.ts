@@ -26,7 +26,7 @@ beforeEach(() => {
 	artistRename.artist = null;
 });
 
-describe('an artist on every song', () => {
+describe('an artist on every Song', () => {
 	it('offers Rename to an admin and nothing to anybody else', () => {
 		expect(artistVerbs(ARTIST, true).map((one) => one.label)).toEqual(['Rename']);
 		expect(artistVerbs(ARTIST, false)).toEqual([]);
@@ -60,7 +60,7 @@ describe('an artist on every song', () => {
 		artistRename.ask(ARTIST);
 		artistRename.typed = 'Ilsa Moor';
 		await artistRename.save();
-		expect(mocks.shown).toHaveBeenCalledWith('No song you can see credits that artist any more', {
+		expect(mocks.shown).toHaveBeenCalledWith('No Song you can see credits that artist anymore', {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -68,7 +68,7 @@ describe('an artist on every song', () => {
 	});
 
 	it('says what the rename reaches, and that a taken name joins the two', () => {
-		expect(RENAME_SAYS).toMatch(/every song/i);
-		expect(RENAME_SAYS).toMatch(/the two become one artist/);
+		expect(RENAME_SAYS).toMatch(/on every Song/i);
+		expect(RENAME_SAYS).toMatch(/Sift merges them/);
 	});
 });

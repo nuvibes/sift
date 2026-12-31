@@ -201,7 +201,7 @@
 		try {
 			await write(null, null);
 		} catch (error) {
-			toasts.show("The cover couldn't be removed", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't remove the cover", { tone: 'error', failure: error });
 			return;
 		} finally {
 			removing = false;
@@ -217,7 +217,7 @@
 							label: 'Undo',
 							run: () => {
 								write(assetId, was.atMs, { frame: was.frame }).catch((error: unknown) =>
-									toasts.show("The cover couldn't be put back", { tone: 'error', failure: error })
+									toasts.show("Sift couldn't restore the cover", { tone: 'error', failure: error })
 								);
 							}
 						}
@@ -270,7 +270,7 @@
 			else await oncover(coverAssetId, coverAtMs, { frame });
 			reframing = false;
 		} catch (error) {
-			toasts.show("The cover couldn't be reframed", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't reframe the cover", { tone: 'error', failure: error });
 		} finally {
 			savingFrame = false;
 		}
@@ -573,7 +573,7 @@
 	<ConfirmDialog
 		bind:open={confirmRemove}
 		title="Delete this cover?"
-		consequence="This picture was uploaded rather than chosen from your files, so it's deleted with the cover and can't be put back. The {deleteWord} goes back to the picture Sift picks for it."
+		consequence="You uploaded this picture, so deleting the cover also permanently deletes it. The {deleteWord} uses the default cover instead."
 		confirmLabel="Delete"
 		destructive
 		confirmDisabled={removing}
@@ -587,7 +587,7 @@
 	<ConfirmDialog
 		bind:open={reframing}
 		title="Reframe the cover"
-		consequence="Drag the frame to choose the part of the picture every card shows. Drag a corner of the frame to zoom."
+		consequence="Drag the frame to choose the part of the picture to show. Drag a corner to zoom."
 		confirmLabel="Save"
 		destructive={false}
 		confirmDisabled={savingFrame || !framing}
@@ -613,8 +613,8 @@
 	<ConfirmDialog
 		bind:open={confirmDelete}
 		title="Delete {name}?"
-		consequence="This deletes the {deleteWord} and everything recorded about it. Your files aren't touched."
-		more="Your files stay exactly where they are, and no longer count under this {deleteWord}."
+		consequence="This deletes the {deleteWord} and all of its details. It doesn't delete your files."
+		more="This removes the {deleteWord} from your files but doesn't delete them."
 		confirmLabel="Delete"
 		destructive
 		confirmDisabled={deleting}

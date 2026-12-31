@@ -116,7 +116,7 @@ function type(label: string, value: string) {
 
 /** Open the people picker and give back the row holding these words, once it is there. */
 async function personRow(holding: string, typed = '') {
-	button('Choose a person').dispatchEvent(
+	button('Choose a Person').dispatchEvent(
 		new PointerEvent('pointerdown', { bubbles: true, button: 0 })
 	);
 	await eventually(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
@@ -143,15 +143,15 @@ describe('the ID', () => {
 		button('Save ID').click();
 		flushSync();
 
-		expect(words(sheet())).toContain('An ID is digits only.');
+		expect(words(sheet())).toContain('An ID can only contain numbers.');
 		expect(writes.save).not.toHaveBeenCalled();
 	});
 });
 
 describe('the page link and display name', () => {
 	it.each([
-		[422, 'A page link starts with http:// or https://.'],
-		[500, "The username details couldn't be saved."]
+		[422, 'A link needs to start with http:// or https://.'],
+		[500, "Sift couldn't save the username details."]
 	])('says why when the server answers %i', async (status, sentence) => {
 		writes.save.mockRejectedValue(new ApiError(status, 'no'));
 		await open();
@@ -167,7 +167,7 @@ describe('who it belongs to', () => {
 	it('joins the person picked, says so with both names, and tells the page', async () => {
 		writes.attach.mockResolvedValue({ person_id: 'p-2', person_name: 'Orla Tennant' });
 		await open();
-		expect(words(sheet())).toContain('Belongs to nobody yet');
+		expect(words(sheet())).toContain("Doesn't belong to anyone yet");
 		(await personRow('Orla Tennant')).click();
 
 		await eventually(() => expect(words(sheet())).toContain('Belongs to Orla Tennant'));
@@ -181,7 +181,7 @@ describe('who it belongs to', () => {
 		await open();
 		(await personRow('Create Elina Sorrel', 'Elina Sorrel')).click();
 
-		await eventually(() => expect(said()).toEqual(['orlatennant is this person']));
+		await eventually(() => expect(said()).toEqual(['orlatennant is this Person']));
 		// ONE call: the join carries the name and the server makes the person with it, so the
 		// join's Undo takes back both.
 		expect(writes.attach).toHaveBeenCalledTimes(1);
@@ -193,8 +193,8 @@ describe('who it belongs to', () => {
 		await open();
 		(await personRow('Orla Tennant')).click();
 
-		await eventually(() => expect(said()).toEqual(["That username couldn't be assigned"]));
-		expect(words(sheet())).toContain('Belongs to nobody yet');
+		await eventually(() => expect(said()).toEqual(["Sift couldn't assign that username"]));
+		expect(words(sheet())).toContain("Doesn't belong to anyone yet");
 		expect(onchanged).not.toHaveBeenCalled();
 	});
 
@@ -214,7 +214,7 @@ describe('who it belongs to', () => {
 		button('Remove from Orla Tennant').click();
 
 		await eventually(() =>
-			expect(said()).toEqual(["That username couldn't be removed from the person"])
+			expect(said()).toEqual(["Sift couldn't remove that username from the person"])
 		);
 		expect(words(sheet())).toContain('Belongs to Orla Tennant');
 		expect(onchanged).not.toHaveBeenCalled();

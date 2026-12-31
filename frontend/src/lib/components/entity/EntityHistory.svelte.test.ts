@@ -226,7 +226,7 @@ describe('a search', () => {
 		await vi.waitFor(() => expect(asked.words).toHaveBeenLastCalledWith('reed 6'));
 		await settle();
 
-		expect(words(host.querySelector('.empty'))).toBe('Nothing in this history says "reed 6".');
+		expect(words(host.querySelector('.empty'))).toBe('No matches for "reed 6".');
 	});
 });
 
@@ -245,7 +245,7 @@ describe('asking', () => {
 
 		draw({ subject: 'person', id: 'p1', name: 'Marisol Vance' });
 
-		expect(reading()).toBe('Reading what happened to Marisol Vance');
+		expect(reading()).toBe('Loading history for Marisol Vance');
 	});
 
 	it('still says something true when the screen has no name for them yet', () => {
@@ -253,7 +253,7 @@ describe('asking', () => {
 
 		draw({ subject: 'person', id: 'p1' });
 
-		expect(reading()).toBe('Reading what happened');
+		expect(reading()).toBe('Loading history');
 	});
 });
 
@@ -348,9 +348,7 @@ describe('what it draws', () => {
 		draw({ subject: 'person', id: 'p1', name: 'Wren Halloway' });
 		await settle();
 
-		expect(words(host.querySelector('.empty'))).toBe(
-			'Nothing has been recorded about Wren Halloway yet.'
-		);
+		expect(words(host.querySelector('.empty'))).toBe('No history for Wren Halloway yet.');
 	});
 
 	it("draws the page's own thing as its name with no link, and every other thing as one", async () => {
@@ -394,7 +392,7 @@ describe('when the read fails', () => {
 		draw({ subject: 'person', id: 'p1' });
 		await settle();
 
-		expect(words(host.querySelector('.problem'))).toBe("That history couldn't be read.");
+		expect(words(host.querySelector('.problem'))).toBe("Sift couldn't load that history.");
 	});
 
 	it('asks again the next time it is shown, because a failure is not an answer', async () => {
@@ -478,7 +476,7 @@ describe('moving between two of them', () => {
 		await settle();
 
 		expect(host.querySelector('.problem')).toBeNull();
-		expect(reading()).toBe('Reading what happened');
+		expect(reading()).toBe('Loading history');
 	});
 });
 
@@ -527,7 +525,7 @@ describe('taking one back', () => {
 		asked.undo.mockRejectedValueOnce(
 			new ApiError(
 				409,
-				'There\'s already a tag called "poolside"',
+				'You already have a tag called "poolside"',
 				undefined,
 				undefined,
 				false,
@@ -536,7 +534,7 @@ describe('taking one back', () => {
 		);
 		undo.click();
 		await settle();
-		expect(shown).toHaveBeenLastCalledWith('There\'s already a tag called "poolside"', {
+		expect(shown).toHaveBeenLastCalledWith('You already have a tag called "poolside"', {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -544,7 +542,7 @@ describe('taking one back', () => {
 		asked.undo.mockRejectedValueOnce(new ApiError(500, 'Something went wrong'));
 		(host.querySelector('.history-row button') as HTMLButtonElement).click();
 		await settle();
-		expect(shown).toHaveBeenLastCalledWith("That change couldn't be undone", {
+		expect(shown).toHaveBeenLastCalledWith("Sift couldn't undo that change", {
 			tone: 'error',
 			failure: expect.anything()
 		});
@@ -584,9 +582,7 @@ describe('the subject', () => {
 		const where = draw({ subject: 'site', id: 'pf1', name: 'Studio' });
 		await settle();
 
-		expect(words(where.querySelector('.empty'))).toBe(
-			'Nothing has been recorded about Studio yet.'
-		);
+		expect(words(where.querySelector('.empty'))).toBe('No history for Studio yet.');
 	});
 });
 

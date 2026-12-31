@@ -12,7 +12,7 @@ export type Settled = components['schemas']['Settled'];
 function said(error: unknown): string {
 	return error instanceof ApiError && error.detail
 		? error.detail
-		: "Your answer couldn't be saved. Try again.";
+		: "Sift couldn't save your answer. Try again.";
 }
 
 /** Every field a linked stash-box disagrees with, in the whole library. */

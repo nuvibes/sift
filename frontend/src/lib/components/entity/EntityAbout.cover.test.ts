@@ -73,7 +73,7 @@ async function draw(over: Partial<Props> = {}): Promise<void> {
 
 const adder = () =>
 	[...host.querySelectorAll<HTMLElement>('button')].find((one) =>
-		one.textContent?.includes('Add tag')
+		one.textContent?.includes('Add Tag')
 	);
 const choices = () => [...document.querySelectorAll<HTMLElement>('[data-choice-id]')];
 
@@ -135,5 +135,5 @@ it('leaves its tags to the form while the form is up', async () => {
 it('counts no tag already on it among the ones still to be found', async () => {
 	await draw({ tags: [TAGS[1]], ontag: vi.fn() });
 	await openPicker(['t1', 't3']);
-	expect(document.body.textContent).not.toContain('keep typing to filter');
+	expect(document.body.textContent).not.toContain('Type to filter');
 });

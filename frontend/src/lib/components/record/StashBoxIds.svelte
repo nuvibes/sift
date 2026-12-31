@@ -73,7 +73,7 @@
 		<DataRows
 			items={links}
 			key={(one) => one.box_id}
-			label="Stash-boxes that know {name}"
+			label="Stash-boxes with an entry for {name}"
 			columns={FACT_COLUMNS}
 			actions={mayForget ? ACTIONS : undefined}
 			edges
@@ -129,7 +129,7 @@
 	<ConfirmDialog
 		bind:open
 		title="Remove the {asking?.box_name ?? 'stash-box'} link from {name}?"
-		consequence="The details this stash-box filled in stay. To link {name} again, use Enrich."
+		consequence="This keeps the details from the stash-box. To link {name} again, use Enrich."
 		confirmLabel="Remove"
 		onconfirm={() => {
 			if (asking) void forget(asking);

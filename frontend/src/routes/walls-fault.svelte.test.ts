@@ -45,49 +45,49 @@ interface Screen {
 }
 
 const collection = () => import('./collections/[id]/+page.svelte');
-const THIS_COLLECTION = "This Collection couldn't be loaded.";
+const THIS_COLLECTION = "Sift couldn't load this Collection.";
 
 const SCREENS: Screen[] = [
 	{
 		what: 'People',
 		path: '/people',
 		read: '/people',
-		own: "The people couldn't be loaded.",
+		own: "Sift couldn't load the people.",
 		load: () => import('./people/+page.svelte')
 	},
 	{
 		what: 'Sites',
 		path: '/sites',
 		read: '/sites',
-		own: "The Sites couldn't be loaded.",
+		own: "Sift couldn't load the Sites.",
 		load: () => import('./sites/+page.svelte')
 	},
 	{
 		what: 'Tags',
 		path: '/tags',
 		read: '/tags',
-		own: "The tags couldn't be loaded.",
+		own: "Sift couldn't load the Tags.",
 		load: () => import('./tags/+page.svelte')
 	},
 	{
 		what: 'Collections',
 		path: '/collections',
 		read: '/collections',
-		own: "The Collections couldn't be loaded.",
+		own: "Sift couldn't load the Collections.",
 		load: () => import('./collections/+page.svelte')
 	},
 	{
 		what: 'Photo Sets',
 		path: '/photo-sets',
 		read: '/photo-sets',
-		own: "The Photo Sets couldn't be loaded.",
+		own: "Sift couldn't load the Photo Sets.",
 		load: () => import('./photo-sets/+page.svelte')
 	},
 	{
 		what: 'Music',
 		path: '/songs',
 		read: '/songs',
-		own: "The songs couldn't be loaded.",
+		own: "Sift couldn't load the Songs.",
 		load: () => import('./songs/+page.svelte')
 	},
 	{

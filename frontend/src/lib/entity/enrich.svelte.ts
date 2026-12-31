@@ -16,7 +16,7 @@ export type StashBoxLink = components['schemas']['sift__slices__stash_boxes__mod
 function said(error: unknown): string {
 	return error instanceof ApiError && error.detail
 		? error.detail
-		: "The stash-box couldn't be asked. Try again.";
+		: "Sift couldn't connect to the stash-box. Try again.";
 }
 
 /** WHO INVENTED a subject (a box, one of Sift's own passes, or somebody) and how. */
@@ -30,7 +30,7 @@ export function madeBySaid(made: Maker): string {
 	if (made.kind === 'stash_box') return `Created by ${made.box_name ?? 'a stash-box'}`;
 	if (made.kind === 'you') return 'Created by you';
 	if (made.kind === 'another_user') return `Created by ${made.user_name ?? 'another user'}`;
-	if (made.kind !== 'sift') return 'Created before Sift recorded who';
+	if (made.kind !== 'sift') return 'Created before Sift recorded this';
 	if (!made.via) return 'Created by Sift';
 	/* The pass's own row out of the one table that names passes: `facet-labels.ts`, which the
 	 * Enriched by column and the glyph beside these words both read. */

@@ -39,38 +39,40 @@ function said(kind: EntityKind, ...rows: WallRow[]): string {
 
 it('says a deleted Site leaves its people and files, one or several', () => {
 	expect(said('site', row('s1', 'Quillhouse', 1))).toBe(
-		'Sift no longer knows where 1 file came from, and deletes any sharing set on the Site. The people and the files stay.'
+		"This removes the Site from 1 file, and deletes its sharing settings. It doesn't delete the files or People."
 	);
 	expect(said('site', row('s1', 'Quillhouse', 1), row('s2', 'marram'))).toBe(
-		'Sift removes these Sites from the files filed under them. Any sharing set on these Sites is deleted too, and the people and the files stay.'
+		"This removes these Sites from the files filed under them. This also deletes their sharing settings. It doesn't delete the files or People."
 	);
 });
 
 it('says a deleted Collection is only a list, one or several', () => {
 	expect(said('collection', row('c1', 'marram', 3))).toBe(
-		"Sift deletes the list of 3 files, and any sharing set on it. The files themselves aren't touched and stay exactly where they are."
+		"This deletes the Collection and its sharing settings. It doesn't delete or move 3 files."
 	);
 	expect(said('collection', row('c1', 'marram', 3), row('c2', 'dunes', 4))).toBe(
-		'Sift deletes "marram" (3 files) and "dunes" (4 files), and any sharing set on these Collections. The files themselves aren\'t touched and stay exactly where they are.'
+		'This deletes "marram" (3 files) and "dunes" (4 files) and their sharing settings. It doesn\'t delete or move the files.'
 	);
 });
 
 it.each([
-	['one picture', [row('x1', 'marram', 1)], 'The 1 picture stays exactly where it is on disk.'],
+	[
+		'one picture',
+		[row('x1', 'marram', 1)],
+		"The 1 photo stays in the same location on your disk. This only deletes the Photo Set, and you can't undo it."
+	],
 	[
 		'several pictures',
 		[row('x1', 'marram', 1200), row('x2', 'dunes', 34)],
-		'The pictures in "marram" (1,200 pictures) and "dunes" (34 pictures) stay exactly where they are on disk.'
+		'This only deletes "marram" (1,200 pictures) and "dunes" (34 pictures), not their photos. You can\'t undo this.'
 	],
 	[
 		'a count nobody has',
 		[row('x1', 'marram', 5), row('x2', 'dunes')],
-		'The pictures in these Photo Sets stay exactly where they are on disk.'
+		"This only deletes these Photo Sets, not their photos. You can't undo this."
 	]
 ])('says a deleted Photo Set of %s keeps them on disk', (_what, rows, words) => {
-	expect(said('photo_set', ...rows)).toBe(
-		`${words} Only the grouping is deleted, and you can't undo the deletion.`
-	);
+	expect(said('photo_set', ...rows)).toBe(words);
 });
 
 it('opens the rename on the row pressed, with its name to type over', () => {

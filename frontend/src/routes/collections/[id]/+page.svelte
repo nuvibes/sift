@@ -141,7 +141,7 @@
 	let confirmOpen = $state(false);
 	let confirmVault = $state(false);
 
-	const UNREAD = "This Collection couldn't be loaded.";
+	const UNREAD = "Sift couldn't load this Collection.";
 	const ALREADY_COVER = 'This file is already the cover';
 
 	/* What this page can do to this Collection, behind the one door every entity page wears. */
@@ -239,7 +239,7 @@
 			keep(await collections.setCover(id, assetId, atMs, { frame }));
 			toasts.show('Cover set', { tone: 'success' });
 		} catch (error) {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't use that picture as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -296,8 +296,8 @@
 		const one = id;
 		const notRemoved =
 			taken.length === 1
-				? "That file couldn't be removed from this Collection"
-				: "Some files couldn't be removed from this Collection";
+				? "Sift couldn't remove that file from this Collection"
+				: "Sift couldn't remove some files from this Collection";
 		try {
 			const done = await collections.removeItems(
 				one,
@@ -324,7 +324,7 @@
 			});
 			libraryChanges.changed();
 		} catch (error) {
-			toasts.show("Those files couldn't be added", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add those files", { tone: 'error', failure: error });
 		}
 	}
 
@@ -364,7 +364,7 @@
 			await collections.setFavorite(one, favorite);
 			if (collection?.id === one) collection = { ...collection, favorite };
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -374,7 +374,7 @@
 			await collections.setRating(one, rating);
 			if (collection?.id === one) collection = { ...collection, rating };
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -485,7 +485,7 @@
 
 {#if missing}
 	<!-- No header, no tabs and no verbs: a collection that is not there has nothing to act on. -->
-	<Empty scope="page" icon="box" title="That Collection isn't here">
+	<Empty scope="page" icon="box" title="Sift couldn't find that Collection">
 		It may have been deleted.
 	</Empty>
 {:else if showingHistory}
@@ -591,7 +591,7 @@
 		</Empty>
 	{:else if phoneWidth.yes && !narrowed}
 		<!-- A finger drags no file here. -->
-		<Empty scope="page" icon="box">Nothing in here yet</Empty>
+		<Empty scope="page" icon="box">This Collection is empty</Empty>
 	{:else}
 		<EmptyCollection {narrowed} />
 	{/if}
@@ -602,7 +602,7 @@
 <ConfirmDialog
 	bind:open={confirmVault}
 	title={collection ? `Hide "${collection.name}"?` : 'Hide this Collection?'}
-	consequence={'The Collection and everything in it disappear from every list, count and search on your screens. Nothing is deleted or moved, and unlocking Hidden with your PIN shows the Collection again.'}
+	consequence={"This hides the Collection and its files from every page, count and search in your library. To see them again, unlock Hidden with your PIN. This doesn't affect what other users can see."}
 	confirmLabel="Hide"
 	onconfirm={conceal}
 />

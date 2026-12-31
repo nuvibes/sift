@@ -51,7 +51,7 @@ export function cellSaid(cell: CountCell): string | null {
 		return withSize(picturesSaid(count), count, cell.size);
 	}
 	if (cell.id === 'people' && cell.label === 'Seen with') {
-		return `Seen with ${counted(count)} ${count === 1 ? 'person' : 'people'}`;
+		return `Seen with ${counted(count)} ${count === 1 ? 'Person' : 'People'}`;
 	}
 	const noun = nounFor(cell.id as RelatedKind);
 	return withSize(`${counted(count)} ${count === 1 ? noun.one : noun.many}`, count, cell.size);

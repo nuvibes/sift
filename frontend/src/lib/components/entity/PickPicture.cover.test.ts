@@ -151,7 +151,7 @@ describe('a clip whose strip has not been built', () => {
 		expect(one('img.strip')).toBeNull();
 		slideTo(30_000);
 		expect(words(one('.moment'))).toContain(
-			"Sift hasn't generated the pictures along this video yet. You can still choose a moment by its time."
+			"Sift hasn't created preview frames for this video yet. You can still choose a frame by its time."
 		);
 
 		press('Choose this frame');

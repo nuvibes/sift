@@ -85,7 +85,7 @@ const SPECS: Record<RelatedKind, RelatedSpec> = {
 		label: 'Tags',
 		icon: 'shoppingmode',
 		path: '/tags',
-		noun: { one: 'tag', many: 'tags' },
+		noun: { one: 'Tag', many: 'Tags' },
 		carries: true
 	},
 	// The tags filed directly under this one, read off `tags.parent_id`: the twin of `sites_within`
@@ -94,14 +94,14 @@ const SPECS: Record<RelatedKind, RelatedSpec> = {
 		label: 'Tags',
 		icon: 'shoppingmode',
 		path: '/tags',
-		noun: { one: 'tag', many: 'tags' },
+		noun: { one: 'Tag', many: 'Tags' },
 		carries: false
 	},
 	people: {
 		label: 'People',
 		icon: 'person',
 		path: '/people',
-		noun: { one: 'person', many: 'people' },
+		noun: { one: 'Person', many: 'People' },
 		carries: true
 	},
 	sites: {
@@ -135,7 +135,7 @@ const SPECS: Record<RelatedKind, RelatedSpec> = {
 		label: 'Music',
 		icon: 'music_note_2',
 		path: '/songs',
-		noun: { one: 'song', many: 'songs' },
+		noun: { one: 'Song', many: 'Songs' },
 		carries: true
 	}
 };

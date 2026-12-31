@@ -121,7 +121,7 @@
 			const at = await firstOfLetter('/tags', narrowedBy, lettered, letter);
 			paging.goTo(at ?? tags.total - 1, tags.total);
 		} catch (error) {
-			toasts.show("The tags couldn't be loaded", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't load the Tags", { tone: 'error', failure: error });
 		}
 	}
 
@@ -134,7 +134,7 @@
 			subject: 'tag',
 			count: tags.loaded ? tags.total : undefined,
 			resizable: true,
-			playable: 'Open a tag to play its files',
+			playable: 'Open a Tag to play its files',
 			sorts: look.offered(TAG_ORDERS),
 			sort: order,
 			onSort: (next) => {
@@ -233,7 +233,7 @@
 
 	async function assignDropped(assetIds: string[], tagId: string) {
 		const tag = tags.byId(tagId);
-		const named = tag ? thing('tag', tagId, tag.name) : 'with that tag';
+		const named = tag ? thing('tag', tagId, tag.name) : 'with that Tag';
 		try {
 			const done = await tags.assign(assetIds, [tagId]);
 			announceDropped(done, assetIds.length, {
@@ -241,7 +241,7 @@
 				already: ['Already tagged ', named]
 			});
 		} catch (error) {
-			toasts.show("Those files couldn't be tagged", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't tag those files", { tone: 'error', failure: error });
 		}
 	}
 
@@ -250,7 +250,7 @@
 		try {
 			await tags.setFavorite(one.id, favorite);
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -258,7 +258,7 @@
 		try {
 			await tags.setRating(one.id, rating);
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -318,20 +318,20 @@
 	drawn={shown.length}
 	total={tags.total}
 	loading={tags.loading}
-	failed={tags.failed ? "The tags couldn't be loaded." : null}
+	failed={tags.failed ? "Sift couldn't load the Tags." : null}
 	failure={tags.failure}
 	measure={measureWall}
 	joined={paging}
-	noun="tags"
+	noun="Tags"
 	indexed={lettered !== null}
 	page={paging.showing}
 	empty={emptyWallSays(
-		'tags',
+		'Tags',
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'A tag is a word that finds every file you put it on. Use Add tag to create one, then drag files onto it.'
-			: 'Nobody has shared a tag with you yet.'
+			? 'No Tags yet. Use Add Tag to create one, then drag files onto it.'
+			: 'Nobody has shared a Tag with you yet.'
 	)}
 >
 	{#snippet pager()}
@@ -339,7 +339,7 @@
 			{...paging.said(shown.length)}
 			total={tags.total}
 			loading={!tags.loaded}
-			noun="tags"
+			noun="Tags"
 			onfirst={() => paging.goTo(0, tags.total)}
 			onprevious={() => paging.step(-1, tags.total)}
 			onnext={() => paging.step(1, tags.total)}
@@ -351,7 +351,7 @@
 	{#snippet controls()}
 		<!-- The box and the Add, in the one shape every entity wall wears (see `WallControls`). -->
 		<WallControls
-			noun="tag"
+			noun="Tag"
 			plural="tags"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
@@ -456,7 +456,7 @@
 		<EntitySelectionBar
 			{selection}
 			order={() => shown.map((one) => one.id)}
-			noun="tag"
+			noun="Tag"
 			showingHidden={verbs.allHidden(pickedIds)}
 			pinned={verbs.allPinned(pickedIds)}
 			favorite={verbs.allFavorite(pickedIds)}

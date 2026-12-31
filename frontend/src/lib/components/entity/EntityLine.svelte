@@ -22,6 +22,8 @@
 		glyph?: IconName;
 		/** The quiet line under the name. */
 		said: string;
+		/** What it is, in the sharing mark's words. */
+		what?: string;
 		shared?: boolean;
 		restricted?: boolean;
 		shared_here?: boolean;
@@ -45,6 +47,7 @@
 		mark = false,
 		glyph,
 		said,
+		what,
 		shared = false,
 		restricted = false,
 		shared_here,
@@ -83,7 +86,15 @@
 	<span class="second">
 		<span class="said">{said}</span>
 		{#if favorite}<Icon name="favorite" size={14} filled label="Favorite" />{/if}
-		<SharingMark {shared} {restricted} {shared_here} {restricted_here} {guests_off} {hidden} />
+		<SharingMark
+			{what}
+			{shared}
+			{restricted}
+			{shared_here}
+			{restricted_here}
+			{guests_off}
+			{hidden}
+		/>
 		{#if pinned}<Icon name="keep" size={14} label="Pinned to the top" />{/if}
 		{#if pmvCreator}<Icon name="cinematic_blur" size={14} label="PMV creator" />{/if}
 	</span>

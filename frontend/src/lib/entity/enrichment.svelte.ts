@@ -14,15 +14,14 @@ type EnrichmentSubject = 'asset' | 'person' | 'site' | 'tag' | 'folder';
 
 const ABOUT: Record<EnrichmentSubject, string> = {
 	asset: 'this file',
-	person: 'this person',
+	person: 'this Person',
 	site: 'this Site',
-	tag: 'this tag',
+	tag: 'this Tag',
 	folder: 'the files in this folder'
 };
 
 /** WHAT SOMEBODY IS TOLD when they ask for something kept local to be enriched. */
-export const KEPT_LOCAL_SAID =
-	'Kept local \u2014 not sent outside the computer running Sift. Allow enrichment on it first.';
+export const KEPT_LOCAL_SAID = 'Lookups are turned off for this. Choose Allow enrichment first.';
 
 /** Say the refusal, in the one tone it is ever said in. */
 export function sayKeptLocal(): true {
@@ -55,8 +54,8 @@ export async function setKeptLocal(
 		);
 		toasts.show(
 			keptLocal
-				? `Kept local, so Sift sends nothing about ${ABOUT[subject]} outside the computer running Sift`
-				: `You can enrich ${ABOUT[subject]} from a stash-box again`,
+				? `Sift won't look up ${ABOUT[subject]} on stash-boxes or other online services`
+				: `Sift can look up ${ABOUT[subject]} on your stash-boxes again`,
 			{ tone: 'success' }
 		);
 		return state;
@@ -64,7 +63,7 @@ export async function setKeptLocal(
 		toasts.show(
 			error instanceof ApiError && error.detail
 				? error.detail
-				: "The enrichment choice couldn't be changed",
+				: "Sift couldn't change the enrichment choice",
 			{ tone: 'error', failure: error }
 		);
 		return null;

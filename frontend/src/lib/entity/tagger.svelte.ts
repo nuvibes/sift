@@ -34,7 +34,7 @@ export const PAGE = 24;
 function said(error: unknown): string {
 	return error instanceof ApiError && error.detail
 		? error.detail
-		: "The match couldn't be saved. Try again.";
+		: "Sift couldn't save the match. Try again.";
 }
 
 /** One page of the pile, surest first. */

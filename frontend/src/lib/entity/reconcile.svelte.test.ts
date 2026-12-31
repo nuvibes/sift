@@ -98,8 +98,8 @@ it('shows what the server said, and one flat sentence for everything else', () =
 	expect(
 		problemFrom(new ApiError(409, 'no', 'That link was forgotten while you were reading.'))
 	).toBe('That link was forgotten while you were reading.');
-	expect(problemFrom(new ApiError(500, 'no'))).toBe("Your answer couldn't be saved. Try again.");
-	expect(problemFrom(new Error('offline'))).toBe("Your answer couldn't be saved. Try again.");
+	expect(problemFrom(new ApiError(500, 'no'))).toBe("Sift couldn't save your answer. Try again.");
+	expect(problemFrom(new Error('offline'))).toBe("Sift couldn't save your answer. Try again.");
 });
 
 it('names the boxes that disagree, and says a stash-box only where no row names one', () => {

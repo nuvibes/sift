@@ -11,11 +11,9 @@
 </script>
 
 {#if narrowed}
-	<Empty scope="page" icon="box" title="No file here matches everything you picked">
-		Remove a pick to see more of this Collection.
+	<Empty scope="page" icon="box" title="No files match everything you selected">
+		Deselect something to see more files.
 	</Empty>
 {:else}
-	<Empty scope="page" icon="box" title="Nothing in here yet">
-		Drag files from the library onto this page to add them.
-	</Empty>
+	<Empty scope="page" icon="box" title="Nothing in here yet">This Collection is empty</Empty>
 {/if}

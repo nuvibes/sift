@@ -171,7 +171,7 @@ async function pick(): Promise<void> {
  * happened. Turned several times rather than a timer: there is nothing slow here, only a queue. */
 async function keep(): Promise<void> {
 	[...document.querySelectorAll('button')]
-		.find((one) => one.textContent?.includes('Take what is ticked'))
+		.find((one) => one.textContent?.includes('Use selected details'))
 		?.click();
 	for (let turn = 0; turn < 8; turn += 1) {
 		await Promise.resolve();
@@ -199,7 +199,7 @@ it('leaves a field Sift already holds UNTICKED, and ticks one it does not', asyn
 		/* The label says what the tick DOES, and it differs by whether Sift already has an answer:
 		   one replaces, the other fills a blank. "Keep Birthdate" against a column of dashes would
 		   make the sheet look like it was about to keep the dashes. */
-		{ label: 'Replace Birthdate with what StashDB says', ticked: false, conflict: true },
+		{ label: 'Replace Birthdate with StashDB', ticked: false, conflict: true },
 		{ label: 'Fill in Nationality from StashDB', ticked: true, conflict: false }
 	]);
 });
@@ -314,7 +314,7 @@ it('ticks every row from one box, clears them all again, and reads half-ticked i
 	await pick();
 
 	const all = document.querySelector<HTMLButtonElement>('.take-all button.box');
-	expect(all?.getAttribute('aria-label')).toBe('Take all from StashDB');
+	expect(all?.getAttribute('aria-label')).toBe('Use everything from StashDB');
 	expect(all?.className).toContain('partly');
 
 	all?.click();

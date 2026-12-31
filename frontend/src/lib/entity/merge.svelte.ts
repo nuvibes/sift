@@ -77,7 +77,7 @@ function asWeighed(kind: MergeableKind, answer: Weighed | SongsWeighed): Weighed
 /** Said before the press where the one kept takes the hide of one going, or null. */
 export function hidesWords(weighed: Weighed): string | null {
 	if (!weighed.hidden_by) return null;
-	return `${weighed.into_name} will be in Hidden, because ${weighed.hidden_by} is in Hidden`;
+	return `${weighed.into_name} will be hidden, because ${weighed.hidden_by} is hidden`;
 }
 
 function said(error: unknown): string {

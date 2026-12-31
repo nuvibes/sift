@@ -87,12 +87,12 @@ interface Press {
 const presses = () => at.presses as Presses;
 const heart: Press = {
 	what: 'a favorite',
-	own: "Your favorite couldn't be saved",
+	own: "Sift couldn't save your favorite",
 	press: () => presses().onfavorite(true)
 };
 const stars: Press = {
 	what: 'a rating',
-	own: "Your rating couldn't be saved",
+	own: "Sift couldn't save your rating",
 	press: () => presses().onrate(4)
 };
 /* The store answers a refused write as files left out, and throws where the press itself broke. */
@@ -108,7 +108,7 @@ const dropped = (own: string, breaks: (why: Error) => void): Press => ({
 		return (at.drop as (ids: string[], id: string) => unknown)(['a1'], 'one');
 	}
 });
-const ADDED = "Those files couldn't be added";
+const ADDED = "Sift couldn't add those files";
 
 interface Screen {
 	what: string;
@@ -135,7 +135,7 @@ const SCREENS: Screen[] = [
 		presses: [
 			heart,
 			stars,
-			dropped("Those files couldn't be filed under that Site", (why) =>
+			dropped("Sift couldn't file those files under that Site", (why) =>
 				vi.spyOn(people, 'filedUnder').mockRejectedValueOnce(why)
 			)
 		]
@@ -147,7 +147,7 @@ const SCREENS: Screen[] = [
 		presses: [
 			heart,
 			stars,
-			dropped("Those files couldn't be tagged", (why) =>
+			dropped("Sift couldn't tag those files", (why) =>
 				vi.spyOn(tags, 'assign').mockRejectedValueOnce(why)
 			)
 		]
@@ -192,22 +192,22 @@ const SCREENS: Screen[] = [
 			dropped(ADDED, (why) => vi.spyOn(collections, 'add').mockRejectedValueOnce(why)),
 			{
 				what: 'a tag put on',
-				own: "That tag couldn't be added",
+				own: "Sift couldn't add that Tag",
 				press: () => presses().ontag({ id: 't1' })
 			},
 			{
 				what: 'a tag taken off',
-				own: "That tag couldn't be removed",
+				own: "Sift couldn't remove that Tag",
 				press: () => presses().onuntag('t1')
 			},
 			{
 				what: 'its cover',
-				own: "That picture couldn't be used as the cover",
+				own: "Sift couldn't use that picture as the cover",
 				press: () => (at.pick as (id: string) => unknown)('a1')
 			},
 			{
 				what: 'a file taken out',
-				own: "That file couldn't be removed from this Collection",
+				own: "Sift couldn't remove that file from this Collection",
 				press: async () => {
 					await vi.waitFor(() => {
 						const verbs = at.verbs as Verb[];
@@ -354,7 +354,7 @@ describe('People: a typed search', () => {
 
 	it.each([
 		[500, SAID, REFERENCE],
-		[503, "That search couldn't be run", undefined]
+		[503, "Sift couldn't run that search", undefined]
 	])('that is answered %i says so', async (answered, said, reference) => {
 		fails = (_method, asked) => Boolean(asked.searchParams.get('prefix'));
 		const toast = await saidOf(search, answered);
@@ -364,7 +364,7 @@ describe('People: a typed search', () => {
 
 	it.each([
 		[500, SAID, REFERENCE],
-		[503, "That name couldn't be added", undefined],
+		[503, "Sift couldn't add that name", undefined],
 		[409, 'Harbor already has that name', undefined]
 	])('whose words could not be kept as a name, answered %i', async (answered, said, reference) => {
 		await search();

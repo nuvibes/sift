@@ -65,7 +65,7 @@ it('reads nothing until it is opened, then names the files of each thing going, 
 
 	await press('Show each');
 	expect(names()).toEqual(['dune.jpg', 'reed.mp4', 'tide.jpg']);
-	expect(said()).toContain("1 more are counted twice or can't be listed here");
+	expect(said()).toContain("1 more are counted more than once or can't show here");
 	expect(
 		mocks.get.mock.calls.map(([path, { query }]) => [path, query.people, query.offset])
 	).toEqual([
@@ -97,7 +97,7 @@ it('reads past a page of files it already lists to the ones it does not', async 
 		expect(names()).toHaveLength(drawn);
 	}
 	expect(names()).toContain('tide.jpg');
-	expect(said()).toContain('60 more are counted twice');
+	expect(said()).toContain("are counted more than once or can't show here");
 });
 
 it('says files it was counted and not given', async () => {
@@ -105,7 +105,7 @@ it('says files it was counted and not given', async () => {
 	served('sites');
 	draw('site', 3);
 	await press('Show each');
-	expect(said()).toContain("2 more can't be listed here");
+	expect(said()).toContain("2 more can't show here");
 });
 
 it('says the files could not be loaded, and reads them when opened again', async () => {
@@ -113,7 +113,7 @@ it('says the files could not be loaded, and reads them when opened again', async
 	mocks.get.mockRejectedValueOnce(new Error('offline'));
 	draw('person', 1);
 	await press('Show each');
-	expect(said()).toContain("The files couldn't be loaded. Try again.");
+	expect(said()).toContain("Sift couldn't load the files. Try again.");
 
 	served('people');
 	await press('Show each');

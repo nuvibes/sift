@@ -226,7 +226,7 @@ it('in swap mode picks the card for the swap, with the swap mark, instead of fil
 	try {
 		draw({ onpick, picked: false, swapAs: { kind: 'person', id: 'p-ava' } });
 		const face = host.querySelector('button.face') as HTMLButtonElement;
-		expect(face.getAttribute('aria-label')).toBe('Offer Quillhouse in the swap');
+		expect(face.getAttribute('aria-label')).toBe('Add Quillhouse to the Swap');
 		face.click();
 		flushSync();
 		expect(onpick).not.toHaveBeenCalled();

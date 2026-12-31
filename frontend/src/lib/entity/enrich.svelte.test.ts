@@ -128,8 +128,10 @@ it('shows what the server said, and one flat sentence for everything else', () =
 	expect(problemFrom(new ApiError(409, 'no', 'That box is switched off.'))).toBe(
 		'That box is switched off.'
 	);
-	expect(problemFrom(new ApiError(500, 'no'))).toBe("The stash-box couldn't be asked. Try again.");
-	expect(problemFrom(null)).toBe("The stash-box couldn't be asked. Try again.");
+	expect(problemFrom(new ApiError(500, 'no'))).toBe(
+		"Sift couldn't connect to the stash-box. Try again."
+	);
+	expect(problemFrom(null)).toBe("Sift couldn't connect to the stash-box. Try again.");
 });
 
 it('asks each kind of row who made it at the address that can answer', async () => {
@@ -179,7 +181,7 @@ it('says the maker in the words the header draws, for every kind of maker', () =
 	expect(madeBySaid(made('another_user'))).toBe('Created by another user');
 	// The Username reaches an admin alone.
 	expect(madeBySaid({ ...made('another_user'), user_name: 'wren' })).toBe('Created by wren');
-	expect(madeBySaid(made('somebody'))).toBe('Created before Sift recorded who');
+	expect(madeBySaid(made('somebody'))).toBe('Created before Sift recorded this');
 	expect(madeBySaid(made('sift'))).toBe('Created by Sift');
 	expect(madeBySaid(made('sift', 'folder'))).toBe('Created by Sift, from a folder name');
 	expect(madeBySaid(made('stash_box', null, 'FansDB'))).toBe('Created by FansDB');

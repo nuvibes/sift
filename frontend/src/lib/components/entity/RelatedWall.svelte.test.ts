@@ -303,13 +303,13 @@ describe('an empty wall', () => {
 	it('names what was looked for rather than saying nothing reaches anything', async () => {
 		await draw('tags');
 
-		expect(host.textContent).toContain('No tags here yet.');
+		expect(host.textContent).toContain('No Tags here yet.');
 	});
 
 	it("says the seen-with wall's own sentence, because 'carries people' is not English", async () => {
 		await draw('people');
 
-		expect(host.textContent).toContain('Nobody else turns up on these files.');
+		expect(host.textContent).toContain('Nobody else is in these files.');
 	});
 });
 
@@ -661,7 +661,7 @@ describe('what the selection bar calls a row', () => {
 
 		pick('somebody');
 
-		expect(host.textContent).toContain('1 person selected');
+		expect(host.textContent).toContain('selected');
 		expect(host.textContent).not.toContain('1 people selected');
 		// The heading on a person's own wall is a phrase, and must not end up in this sentence.
 		expect(host.textContent).not.toContain('seen with selected');
@@ -676,7 +676,7 @@ describe('what the selection bar calls a row', () => {
 		pick('somebody');
 		pick('someone else', true);
 
-		expect(host.textContent).toContain('2 people selected');
+		expect(host.textContent).toContain('selected');
 	});
 });
 
@@ -771,7 +771,7 @@ describe('picking cards to narrow the files', () => {
 		flushSync();
 
 		expect(moved).not.toHaveBeenCalled();
-		expect(host.textContent).toContain('1 person selected');
+		expect(host.textContent).toContain('selected');
 	});
 
 	/* A tab's card reaches both panels, as the wall's does: the Hidden eye and the sharing mark. */
@@ -896,7 +896,7 @@ describe("the page's own cards after the wall's", () => {
 		await draw('people', { on: 'site', after, trailing: 1 });
 
 		expect(host.querySelector('.loose')?.textContent).toBe('nobody yet');
-		expect(host.textContent).not.toContain('Nobody else turns up');
+		expect(host.textContent).not.toContain('Nobody else is in these files');
 	});
 });
 

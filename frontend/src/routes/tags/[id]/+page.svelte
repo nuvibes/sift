@@ -117,7 +117,7 @@
 			subject.value = await tags.setCover(tagId, assetId, atMs, { frame });
 			toasts.show('Cover set', { tone: 'success' });
 		} catch (error) {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't use that picture as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -373,11 +373,11 @@
 {:else if subject.unreadable}
 	<Problem
 		failure={subject.failure}
-		message="That tag couldn't be loaded, but nothing is deleted. Try again in a moment."
+		message="Sift couldn't load that Tag. Try again in a moment."
 	/>
 {:else if !tag}
-	<Empty scope="page" icon="shoppingmode" title="That tag isn't here">
-		It may have been deleted, or merged into another tag.
+	<Empty scope="page" icon="shoppingmode" title="Sift couldn't find that Tag">
+		It may have been deleted, or merged into another Tag.
 	</Empty>
 {:else}
 	{#snippet tabStrip()}
@@ -523,7 +523,7 @@
 						titleHidden
 						above={identity}
 						{crumbs}
-						empty={emptyWallSays('files', fileWords.asked, false, 'Nothing carries this tag yet.')}
+						empty={emptyWallSays('files', fileWords.asked, false, 'Nothing has this Tag yet.')}
 						pinnable
 					>
 						{#snippet tools()}
@@ -604,7 +604,7 @@
 <RenameDialog
 	bind:open={renameOpen}
 	named={tag?.name ?? ''}
-	consequence="Everyone who uses this library sees the new name, in search too. Nothing else changes."
+	consequence="This changes the name for everyone who uses your library."
 	bind:value={renameTo}
 	maxlength={KIND_FACTS.tag.nameLimit}
 	onconfirm={() => void renameTag()}

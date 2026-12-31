@@ -136,7 +136,7 @@ it("opens from the page's own button on that one, and merges into whoever is cho
 	unmount(drawn!);
 
 	await chooseFromPage();
-	expect(text()).toContain('Bryn Calloway into another person');
+	expect(text()).toContain('another Person');
 	expect(mocks.weigh).toHaveBeenCalledExactlyOnceWith('person', ['p1'], 'p2');
 	await vi.waitFor(() => {
 		flushSync();
@@ -190,7 +190,7 @@ it('says one alias and one link by name, and what is missing by its count alone'
 	expect(said.slice(0, 3)).toEqual([
 		'Alias quillmoss moves to Nadia Vance',
 		'Link example.com/bryn moves too',
-		'1 field Nadia Vance is missing is filled in from Bryn Calloway'
+		'1 field Nadia Vance is missing comes from Bryn Calloway'
 	]);
 });
 
@@ -208,9 +208,9 @@ it('says several faces with whose each was, and several fields from several peop
 	);
 	expect(said.slice(0, 2)).toEqual([
 		'5 faces move too: 3 from Bryn Calloway, 2 from Esme Wrenfield',
-		'2 fields Nadia Vance is missing are filled in from the other 2'
+		'2 fields Nadia Vance is missing come from the other 2'
 	]);
-	expect(said).toContain('The other 2 are then removed, and the names stay searchable');
+	expect(said).toContain('The other 2 are deleted, and the names stay searchable');
 });
 
 it('says a Site published under one that goes is moved, not removed', async () => {
@@ -224,7 +224,7 @@ it('says a Site published under one that goes is moved, not removed', async () =
 	await vi.waitFor(() => {
 		flushSync();
 		expect(lines()).toContain(
-			"marram, published under Bryn Calloway, is published under Nadia Vance instead, and isn't removed"
+			'marram, which belongs to Bryn Calloway, belongs to Nadia Vance instead'
 		);
 	});
 });
@@ -250,12 +250,12 @@ it('merges songs by their files alone, promising nothing about names', async () 
 		flushSync();
 		expect(lines()).toEqual([
 			'2 files move to Nadia Vance',
-			'Bryn Calloway is then removed',
-			'No file is deleted',
-			"This merge can't be undone"
+			'Bryn Calloway is deleted',
+			"This doesn't delete any files",
+			"You can't undo this"
 		]);
 	});
-	expect(text()).toContain('Merge 2 songs');
+	expect(text()).toContain('Merge 2 Songs');
 	expect(text()).toContain('9 files');
 	expect(mocks.get.mock.calls.map(([path]) => path)).toEqual(['/songs/p1', '/songs/p2']);
 	expect(mocks.weigh).toHaveBeenCalledExactlyOnceWith('song', ['p1'], 'p2');

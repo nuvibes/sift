@@ -30,7 +30,7 @@ export class CollectionTags {
 			this.#asked += 1;
 			this.held = held;
 		} catch (error) {
-			toasts.show(add ? "That tag couldn't be added" : "That tag couldn't be removed", {
+			toasts.show(add ? "Sift couldn't add that Tag" : "Sift couldn't remove that Tag", {
 				tone: 'error',
 				failure: error
 			});

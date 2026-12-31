@@ -125,7 +125,7 @@ it("says a name in use in the wall's words", async () => {
 	button('Save').click();
 	await settle();
 
-	expect(shown).toHaveBeenCalledWith('There\'s already a tag called "Lakeside"', {
+	expect(shown).toHaveBeenCalledWith('You already have a tag called "Lakeside"', {
 		tone: 'error',
 		failure: expect.anything()
 	});

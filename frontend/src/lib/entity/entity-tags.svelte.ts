@@ -76,7 +76,7 @@ export async function tagMany(
 export function tagPickerFor(kind: EntityKind, many: string, done: () => void): VerbPick {
 	return {
 		kind: 'tag',
-		plural: 'tags',
+		plural: 'Tags',
 		/* A page of tags from the server, alphabetical, filtered by what is typed. */
 		ask: async (typed: string) => {
 			const asked = await tagStore.choices(typed);
@@ -98,7 +98,7 @@ export function tagPickerFor(kind: EntityKind, many: string, done: () => void): 
 				done();
 				return 'landed';
 			} catch (error) {
-				toasts.show("That tag couldn't be added", { tone: 'error', failure: error });
+				toasts.show("Sift couldn't add that Tag", { tone: 'error', failure: error });
 				return went === 0 ? 'refused' : 'partly';
 			}
 		},

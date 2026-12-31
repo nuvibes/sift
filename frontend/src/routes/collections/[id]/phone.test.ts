@@ -186,13 +186,13 @@ describe('a Collection on a phone', () => {
 	it('says why it is empty', async () => {
 		server.files = [];
 		await open();
-		expect(host.textContent).toContain('Nothing in here yet');
+		expect(host.textContent).toContain('This Collection is empty');
 		expect(host.textContent, 'a finger drags no file here').not.toContain('Drag files');
 		unmount(drawn);
 		host.remove();
 		at.url = new URL('http://localhost/collections/c1?people=Ada');
 		await open();
-		expect(host.textContent).toContain('No file here matches everything you picked');
+		expect(host.textContent).toContain('No files match everything you selected');
 		unmount(drawn);
 		host.remove();
 		at.url = new URL('http://localhost/collections/c1?q=dusk');

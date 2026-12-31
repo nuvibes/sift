@@ -81,7 +81,7 @@ describe('the worded figures', () => {
 
 	it('says the two tabs whose label is not their noun by their label', () => {
 		expect(cellSaid(cell('files', 'Pictures', 1))).toBe('1 picture');
-		expect(cellSaid(cell('people', 'Seen with', 2))).toBe('Seen with 2 people');
+		expect(cellSaid(cell('people', 'Seen with', 2))).toBe('Seen with 2 People');
 		expect(cellSaid(cell('files', 'Files', 1957))).toBe((1957).toLocaleString() + ' files');
 		expect(cellSaid(cell('loops', 'Loops', undefined))).toBeNull();
 	});

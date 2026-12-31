@@ -56,7 +56,7 @@
 	/>
 {:else}
 	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an admin can add Sites">
+		<Empty scope="page" icon="lock" title="Only admins can add Sites">
 			Ask your admin to add one for you.
 		</Empty>
 	</PageFrame>

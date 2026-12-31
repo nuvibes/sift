@@ -19,8 +19,8 @@
 		? `Remove ${counted(files.length)} files from the Collection?`
 		: `Remove ${files[0]?.original_filename ?? 'this file'} from the Collection?`}
 	consequence={files.length > 1
-		? "The files leave this Collection only. They aren't deleted or moved."
-		: "The file leaves this Collection only. It isn't deleted or moved."}
+		? "This only removes the files from this Collection. It doesn't delete or move them."
+		: "This only removes the file from this Collection. It doesn't delete or move it."}
 	confirmLabel="Remove"
 	extra={files.length > 1 ? leaving : undefined}
 	{onconfirm}

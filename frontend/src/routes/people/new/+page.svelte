@@ -45,7 +45,7 @@
 					[
 						`Sift already had ${counted(claimed)} ${claimed === 1 ? 'photo' : 'photos'} of `,
 						thing('person', made.id, name),
-						' from a file or folder you added, so Sift can now recognize this person'
+						' from a file or folder you imported, so it can now recognize them'
 					],
 					{ tone: 'info' }
 				);
@@ -68,14 +68,14 @@
 {#if session.isAdmin}
 	<NewEntity
 		subject="person"
-		noun="person"
+		noun="Person"
 		{crumbs}
 		oncreate={create}
 		oncancel={() => void leaveFor('/people')}
 	/>
 {:else}
 	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an admin can add people">
+		<Empty scope="page" icon="lock" title="Only admins can add people">
 			Ask your admin to add the person for you.
 		</Empty>
 	</PageFrame>

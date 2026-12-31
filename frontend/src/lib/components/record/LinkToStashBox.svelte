@@ -271,7 +271,7 @@
 			}
 			onlinked?.();
 			if (left)
-				sayOf(mine, "The details were saved, but the picture couldn't be downloaded.", {
+				sayOf(mine, "Sift saved the details, but couldn't download the picture.", {
 					partFailure: left.failure
 				});
 			else if (mine === opening) open = false;
@@ -320,11 +320,10 @@
 
 <Modal
 	bind:open
-	title="Look up in a stash-box"
+	title="Look up on a stash-box"
 	description={chosen
-		? `Tick a field to take ${chosen.source_name}'s answer for it. Anything left unticked stays` +
-			' unchanged.'
-		: 'Fill in details from a stash-box instead of typing them. Search by name, then choose the entry that matches.'}
+		? `Select each detail you want from ${chosen.source_name}. Details you don't select don't change.`
+		: 'Fill in details from a stash-box. Search by name, then choose the matching entry.'}
 	sheetClass="stash-look"
 >
 	{#snippet children()}
@@ -379,7 +378,7 @@
 			</form>
 
 			{#if looking}
-				<Empty scope="block" busy>Asking each switched-on stash-box in turn.</Empty>
+				<Empty scope="block" busy>Searching each of your stash-boxes.</Empty>
 			{:else if asked}
 				<!--
 				The boxes NOT asked, named under the answers, or one box looks like all of them.
@@ -391,7 +390,7 @@
 							{#if answer.problem}
 								<Problem message={answer.problem} />
 							{:else if answer.records.length === 0}
-								<Empty scope="block">Nothing by that name.</Empty>
+								<Empty scope="block">No matches.</Empty>
 							{:else}
 								<!--
 								A first few from each box, those matching EVERY word first; the
@@ -446,8 +445,8 @@
 					<p class="quiet skipped">
 						{asleep.map((one) => one.name).join(', ')}
 						{asleep.length === 1
-							? "wasn't asked, because it's turned off"
-							: "weren't asked, because they're turned off"} in Settings &gt; Stash-boxes.
+							? "wasn't searched because it's off"
+							: "weren't searched because they're off"} in Settings &gt; Stash-boxes.
 					</p>
 				{/if}
 			{/if}
@@ -474,7 +473,7 @@
 			{/if}
 
 			{#if rows.length === 0 && addresses.length === 0}
-				<Empty scope="block">That entry has no details Sift can use.</Empty>
+				<Empty scope="block">That entry doesn't have any details Sift can use.</Empty>
 			{:else}
 				<!--
 				The tick sits in the column it TAKES from, headed by the verb; the take-all box
@@ -484,9 +483,9 @@
 					<Checkbox
 						state={takeAll}
 						onchange={takeEvery}
-						label="Take all from {chosen.source_name}"
+						label="Use everything from {chosen.source_name}"
 					/>
-					<span class="offer">Take all from {chosen.source_name}</span>
+					<span class="offer">Use everything from {chosen.source_name}</span>
 				</div>
 
 				<div class="heads" aria-hidden="true">
@@ -514,7 +513,7 @@
 									state={ticks[one.key] ? 'on' : 'off'}
 									onchange={(next) => (ticks[one.key] = next === 'on')}
 									label={held(one.key)
-										? `Replace ${one.label} with what ${chosen.source_name} says`
+										? `Replace ${one.label} with ${chosen.source_name}`
 										: `Fill in ${one.label} from ${chosen.source_name}`}
 								/>
 								<div class="value">
@@ -561,11 +560,11 @@
 				</Button>
 				<Hint
 					onlyWhy
-					heading="Take what is ticked"
+					heading="Use selected details"
 					sentence={anyTicked ? '' : GREYED.nothingTicked}
 				>
 					<Button type="button" tone="primary" busy={saving} disabled={!anyTicked} onclick={apply}>
-						Take what is ticked
+						Use selected details
 					</Button>
 				</Hint>
 			{:else}

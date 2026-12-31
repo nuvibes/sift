@@ -42,16 +42,16 @@
 
 	/** Every word that differs between the kinds, fixed here rather than by the caller. */
 	const WORDS: Record<MergeableKind, { one: string; many: string; find: string }> = {
-		person: { one: 'person', many: 'people', find: 'Search people' },
+		person: { one: 'Person', many: 'People', find: 'Search people' },
 		site: { one: 'Site', many: 'Sites', find: 'Search Sites' },
-		song: { one: 'song', many: 'songs', find: 'Search songs' }
+		song: { one: 'Song', many: 'Songs', find: 'Search Songs' }
 	};
 
 	/** The keeper when it is somebody else, in each kind's own word. */
 	const ANOTHER: Record<MergeableKind, { into: string; pick: string }> = {
-		person: { into: 'another person', pick: 'Choose another person' },
+		person: { into: 'another Person', pick: 'Choose another Person' },
 		site: { into: 'another Site', pick: 'Choose another Site' },
-		song: { into: 'another song', pick: 'Choose another song' }
+		song: { into: 'another Song', pick: 'Choose another Song' }
 	};
 
 	/** A song as a row of this sheet: its name, its picture where one was chosen, its files. */
@@ -204,10 +204,12 @@
 			if (mine !== readingFor) return;
 			subjects = [];
 			const which =
-				wanted.length > 1 ? `One of the ${words.many} picked` : `The ${words.one} picked`;
+				wanted.length > 1
+					? `One of the ${words.many} you selected`
+					: `The ${words.one} you selected`;
 			failed = faultOr(
 				error,
-				`${which} couldn't be read, so nothing was merged. It may have been deleted or hidden.`
+				`${which} couldn't be loaded, so Sift didn't merge anything. It may have been deleted or hidden.`
 			);
 		} finally {
 			if (mine === readingFor) reading = false;
@@ -317,14 +319,14 @@
 			lines.push({
 				id: `filled-${one.key}`,
 				text: one.value
-					? `${one.label}, missing on ${survivor}, is filled in from ${one.whose}: ${one.value}`
-					: `${one.label}, missing on ${survivor}, is taken from ${one.whose}`
+					? `${one.label}, missing on ${survivor}, comes from ${one.whose}: ${one.value}`
+					: `${one.label}, missing on ${survivor}, comes from ${one.whose}`
 			});
 		// A count with nothing named beside it is still said, as the count.
 		if (filled.length === 0 && w.facts > 0)
 			lines.push({
 				id: 'facts',
-				text: `${counted(w.facts)} ${w.facts === 1 ? 'field' : 'fields'} ${survivor} is missing ${w.facts === 1 ? 'is' : 'are'} filled in from ${others}`
+				text: `${counted(w.facts)} ${w.facts === 1 ? 'field' : 'fields'} ${survivor} is missing ${w.facts === 1 ? 'comes' : 'come'} from ${others}`
 			});
 		return lines;
 	}
@@ -395,10 +397,9 @@
 			'children',
 			w.children,
 			(w.children_named ?? []).map((one) => one.name),
-			(name) =>
-				`${name}, published under ${others}, is published under ${survivor} instead, and isn't removed`,
-			`1 Site published under ${others} is published under ${survivor} instead, and isn't removed`,
-			`Sites published under ${others} are published under ${survivor} instead, and none of them is removed`
+			(name) => `${name}, which belongs to ${others}, belongs to ${survivor} instead`,
+			`1 Site that belongs to ${others} belongs to ${survivor} instead`,
+			`Sites that belong to ${others} belong to ${survivor} instead`
 		);
 		lines.push(...filledLines(w, survivor, others));
 		return lines;
@@ -416,22 +417,22 @@
 		/* A song: only the files move and the others go. */
 		if (kind === 'song') {
 			return [
-				`${leader} ${going.length === 1 ? 'is' : 'are'} then removed`,
-				'No file is deleted',
-				"This merge can't be undone"
+				`${leader} ${going.length === 1 ? 'is' : 'are'} deleted`,
+				"This doesn't delete any files",
+				"You can't undo this"
 			];
 		}
 		const hides = hidesWords(weighed);
 		return [
 			...(hides === null ? [] : [hides]),
-			'Details already filled in stay as they are',
+			"Existing details don't change",
 			/* A name out of Hidden is not found while Hidden is locked, so nothing is promised. */
-			`${leader} ${going.length === 1 ? 'is' : 'are'} then removed` +
+			`${leader} ${going.length === 1 ? 'is' : 'are'} deleted` +
 				(!weighed.name_held
 					? `, and the ${going.length === 1 ? 'name stays' : 'names stay'} searchable`
 					: ''),
-			'No file is deleted',
-			"This merge can't be undone"
+			"This doesn't delete any files",
+			"You can't undo this"
 		];
 	});
 
@@ -445,8 +446,8 @@
 	/** The one line under the title: the question this sheet is asking, and nothing else. */
 	const subject = $derived(
 		several
-			? `Merge these ${words.many} when they're the same ${words.one}. Choose the one to keep, and everything the others hold moves there.`
-			: `Merge ${only.name} when another ${words.one} here is the same one. Everything ${only.name} holds moves to the ${words.one} you choose, and ${only.name} is then removed.`
+			? `Merge these ${words.many} if they're the same ${words.one}. Choose which one to keep, and everything from the others moves to it.`
+			: `Merge ${only.name} with another ${words.one} if they're the same. Everything from ${only.name} moves to the one you choose, and ${only.name} is deleted.`
 	);
 
 	/** How many files a candidate holds, for the line under its name. Absent is said as nothing. */
@@ -569,8 +570,8 @@ merge runs. -->
 						{!looked
 							? `Reading the ${words.many}`
 							: typed.trim()
-								? `No ${words.many} match what you typed.`
-								: `There are no other ${words.many} to choose from.`}
+								? `No matching ${words.many}.`
+								: `You don't have any other ${words.many}.`}
 					</p>
 				{:else}
 					<ChoiceGroup
@@ -596,10 +597,10 @@ merge runs. -->
 		<div class="comes-to">
 			{#if into === null}
 				<p class="quiet">
-					Choose the {words.one} to keep, and Sift lists exactly what would move.
+					Choose which {words.one} to keep to see what moves.
 				</p>
 			{:else if weighed === null && busy}
-				<p class="quiet">Counting what would move</p>
+				<p class="quiet">Checking what moves</p>
 			{:else if weighed !== null}
 				<ul class="lines">
 					{#each shownLines as line (line.id)}

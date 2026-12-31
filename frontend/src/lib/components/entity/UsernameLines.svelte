@@ -100,7 +100,7 @@
 	 * one, in its own box.
 	 */
 	function shownAs(one: Username): string {
-		return one.username.trim() || one.display_name?.trim() || 'No username recorded';
+		return one.username.trim() || one.display_name?.trim() || 'No username';
 	}
 
 	function filesText(count: number): string {
@@ -115,8 +115,8 @@
 	/** What the ID is, and why Sift wants it: said under the field it is typed into. */
 	function idHelp(one: Username): string {
 		return (
-			`The number ${siteOf(one)} gives this username. It stays the same if the username is ` +
-			'renamed, so Sift uses it to keep new downloads with the right person.'
+			`The permanent ID ${siteOf(one)} gives this username. It stays the same if the username ` +
+			'changes, so Sift uses it to match new downloads to the correct Person.'
 		);
 	}
 
@@ -130,8 +130,8 @@
 		const what = one.site_name ? `A username on ${one.site_name}.` : 'A username.';
 		const posted =
 			one.asset_count === 1
-				? '1 file was posted under this username'
-				: `${one.asset_count.toLocaleString()} files were posted under this username`;
+				? '1 file from this username'
+				: `${one.asset_count.toLocaleString()} files from this username`;
 		// How much room those files take, off the same row as their count; said only where known.
 		const bytes = one.asset_count > 0 ? size(sizeOf(one)) : null;
 		return `${what} ${posted}${bytes ? `, ${bytes} in all` : ''}.`;
@@ -181,7 +181,7 @@
 		const number = typedId.trim();
 		if (!one || !number) return;
 		if (!ID_SHAPE.test(number)) {
-			idProblem = 'An ID is digits only.';
+			idProblem = 'An ID can only contain numbers.';
 			return;
 		}
 		idProblem = null;
@@ -205,7 +205,7 @@
 			landed(saved);
 			toasts.show('ID saved', { tone: 'success' });
 		} catch (error) {
-			idProblem = refusal(error, "That ID couldn't be saved. Try again.");
+			idProblem = refusal(error, "Sift couldn't save that ID. Try again.");
 		} finally {
 			savingId = false;
 		}
@@ -226,8 +226,8 @@
 		} catch (error) {
 			detailsProblem =
 				error instanceof ApiError && error.status === 422
-					? 'A page link starts with http:// or https://.'
-					: faultOr(error, "The username details couldn't be saved.");
+					? 'A link needs to start with http:// or https://.'
+					: faultOr(error, "Sift couldn't save the username details.");
 		} finally {
 			savingDetails = false;
 		}
@@ -248,12 +248,12 @@
 					' is ',
 					joined.person_id
 						? thing('person', joined.person_id, joined.person_name ?? '')
-						: 'this person'
+						: 'this Person'
 				],
 				{ tone: 'success' }
 			);
 		} catch (error) {
-			toasts.show(saveProblem(error, "That username couldn't be assigned"), {
+			toasts.show(saveProblem(error, "Sift couldn't assign that username"), {
 				tone: 'error',
 				failure: error
 			});
@@ -273,13 +273,13 @@
 				[
 					thing('username', one.id, shownAs(one)),
 					' was removed from ',
-					one.person_id ? thing('person', one.person_id, one.person_name ?? '') : 'this person'
+					one.person_id ? thing('person', one.person_id, one.person_name ?? '') : 'this Person'
 				],
 				{ tone: 'success' }
 			);
 			onchanged?.();
 		} catch (error) {
-			toasts.show(saveProblem(error, "That username couldn't be removed from the person"), {
+			toasts.show(saveProblem(error, "Sift couldn't remove that username from the person"), {
 				tone: 'error',
 				failure: error
 			});
@@ -341,7 +341,7 @@
 		{#if open}
 			<section class="line" aria-label="Who this username belongs to">
 				<p class="about">
-					{open.person_name ? `Belongs to ${open.person_name}` : 'Belongs to nobody yet'}
+					{open.person_name ? `Belongs to ${open.person_name}` : "Doesn't belong to anyone yet"}
 				</p>
 				{#if session.isAdmin}
 					<div class="line-actions">
@@ -353,14 +353,14 @@
 						>
 							{#snippet trigger({ props })}
 								<Button {...props} tone="secondary" busy={choosing} type="button">
-									{open?.person_id ? 'Choose another person' : 'Choose a person'}
+									{open?.person_id ? 'Choose another Person' : 'Choose a Person'}
 								</Button>
 							{/snippet}
 							<PickMenu
 								label="Add as person"
 								icon="person_add"
 								kind="person"
-								plural="people"
+								plural="People"
 								inline
 								ask={askPeople}
 								onpick={(choice) => void belongsTo(choice)}
@@ -369,7 +369,7 @@
 						</MenuButton>
 						{#if open.person_id}
 							<Button tone="ghost" icon="close" busy={parting} onclick={() => void takeOff()}>
-								Remove from {open.person_name ?? 'this person'}
+								Remove from {open.person_name ?? 'this Person'}
 							</Button>
 						{/if}
 					</div>
@@ -436,7 +436,7 @@
 						void saveDetails();
 					}}
 				>
-					<Field label="Display name" help="The name {siteOf(open)} shows beside the username.">
+					<Field label="Display name" help="The display name on {siteOf(open)}.">
 						{#snippet control({ id, describedBy, invalid })}
 							<TextInput {id} {describedBy} {invalid} autocomplete="off" bind:value={typedName} />
 						{/snippet}
@@ -464,8 +464,8 @@
 			{/if}
 
 			<p class="said">
-				You can't edit the username itself. The files were filed under it, and Sift recognizes a
-				rename by the ID.
+				You can't edit the username itself, because Sift used it to file these downloads. If it
+				changes on the Site, Sift recognizes it by its ID.
 			</p>
 
 			<!-- Only where there is something to show. A username with nothing posted under it (one a
@@ -497,7 +497,7 @@
 <ConfirmDialog
 	bind:open={confirmingId}
 	title={open ? `Change the ${idLabel(open)}?` : 'Change the ID?'}
-	consequence="Sift matches new downloads by this ID, so a wrong ID sends them to the wrong person. Files you already have stay where they are."
+	consequence="Sift uses this ID to match new downloads, so a wrong ID adds them to the wrong Person. This doesn't affect files you already have."
 	confirmLabel="Save ID"
 	destructive={false}
 	onconfirm={() => void saveId(true)}

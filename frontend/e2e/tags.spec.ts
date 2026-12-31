@@ -36,7 +36,7 @@ test.beforeEach(async ({ page }) => {
 /** Make a tag the way the wall offers it: Add opens the blank record, Save makes it. */
 async function makeTag(page: Page, name: string): Promise<void> {
 	await page.goto('/tags');
-	await page.getByRole('button', { name: 'Add tag' }).click();
+	await page.getByRole('button', { name: 'Add Tag' }).click();
 	await expect(page).toHaveURL(/\/tags\/new$/);
 	await page.getByLabel('Name', { exact: true }).fill(name);
 	await page.getByRole('main').getByRole('button', { name: 'Save', exact: true }).first().click();

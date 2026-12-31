@@ -76,7 +76,7 @@ it('says it could not be assigned, and leaves the screen as it is', async () => 
 	await choose();
 
 	expect(mocks.show.mock.calls).toEqual([
-		["That username couldn't be assigned", { tone: 'error', failure: expect.anything() }]
+		["Sift couldn't assign that username", { tone: 'error', failure: expect.anything() }]
 	]);
 	expect(mocks.joined).not.toHaveBeenCalled();
 });

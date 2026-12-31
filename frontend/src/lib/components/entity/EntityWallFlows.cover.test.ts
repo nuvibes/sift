@@ -105,7 +105,7 @@ it('asks about one thing by its name, with no list of what goes', async () => {
 	await settle();
 	expect(dialog()?.textContent).toContain('Delete "Bryn Calloway"?');
 	expect(dialog()?.textContent).toContain(verbs.deleteConsequence);
-	expect(confirm()?.textContent).toContain('Delete person');
+	expect(confirm()?.textContent).toContain('Delete Person');
 	expect(dialog()?.querySelector('ul')).toBeNull();
 });
 
@@ -114,8 +114,8 @@ it('lists several before deleting them, one in Hidden without its name', async (
 	verbs.askToDelete(['p1', 'p2']);
 	await settle();
 
-	expect(dialog()?.textContent).toContain('Delete 2 people?');
-	const named = [...dialog()!.querySelectorAll('ul[aria-label="people"] li')];
+	expect(dialog()?.textContent).toContain('Delete 2 People?');
+	const named = [...dialog()!.querySelectorAll('ul[aria-label="People"] li')];
 	expect(named.map((one) => one.textContent)).toEqual(['Bryn Calloway', 'One in Hidden']);
 	expect(mocks.del).not.toHaveBeenCalled();
 

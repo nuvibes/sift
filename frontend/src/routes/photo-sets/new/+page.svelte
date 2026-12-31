@@ -54,7 +54,7 @@
 	/>
 {:else}
 	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an admin can add Photo Sets">
+		<Empty scope="page" icon="lock" title="Only admins can add Photo Sets">
 			Ask your admin to add one for you.
 		</Empty>
 	</PageFrame>

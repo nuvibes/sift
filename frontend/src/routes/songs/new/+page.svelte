@@ -12,7 +12,7 @@
 	import { Empty } from '$lib/components/common';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
 
-	const crumbs = [{ label: 'Music', href: '/songs' }, { label: 'New song' }];
+	const crumbs = [{ label: 'Music', href: '/songs' }, { label: 'New Song' }];
 
 	const here = stillHere();
 
@@ -47,7 +47,7 @@
 {#if session.isAdmin}
 	<NewEntity
 		subject="song"
-		noun="song"
+		noun="Song"
 		maxlength={200}
 		{crumbs}
 		oncreate={create}
@@ -55,7 +55,7 @@
 	/>
 {:else}
 	<PageFrame {crumbs}>
-		<Empty scope="page" icon="lock" title="Only an admin can add songs">
+		<Empty scope="page" icon="lock" title="Only admins can add Songs">
 			Ask your admin to add one for you.
 		</Empty>
 	</PageFrame>

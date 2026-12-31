@@ -149,7 +149,7 @@
 		try {
 			await sites.setFavorite(site.id, favorite);
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -157,7 +157,7 @@
 		try {
 			await sites.setRating(site.id, rating);
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -258,7 +258,7 @@
 				already: ['Already filed under ', named]
 			});
 		} catch (error) {
-			toasts.show("Those files couldn't be filed under that Site", {
+			toasts.show("Sift couldn't file those files under that Site", {
 				tone: 'error',
 				failure: error
 			});
@@ -282,14 +282,14 @@
 	joined={paging}
 	noun="Sites"
 	page={paging.showing}
-	failed={sites.failed ? "The Sites couldn't be loaded." : null}
+	failed={sites.failed ? "Sift couldn't load the Sites." : null}
 	failure={sites.failure}
 	empty={emptyWallSays(
 		'Sites',
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'No Sites yet. Sift adds a Site the first time you download a file from it.'
+			? 'No Sites yet. Sift adds a Site the first time you download from it.'
 			: 'No Sites yet.'
 	)}
 >

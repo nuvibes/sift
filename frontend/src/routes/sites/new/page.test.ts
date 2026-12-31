@@ -11,7 +11,5 @@ it('names what it makes a Site', () => {
 });
 
 it("says Site on a Site's own page where it names the thing", async () => {
-	expect(pageSource).toMatch(
-		/empty=\{emptyWallSays\([^)]*'Nothing has come from this Site yet\.'\s*\)\}/
-	);
+	expect(pageSource).toMatch(/empty=\{emptyWallSays\([^)]*'No files from this Site yet\.'\s*\)\}/);
 });

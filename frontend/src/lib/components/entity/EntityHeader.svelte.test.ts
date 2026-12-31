@@ -364,7 +364,7 @@ it('draws a tag Sift made for a copy in the glyph and words of the act that made
 		});
 		const line = host.querySelector('.made-by');
 		expect(line?.textContent).toContain(said);
-		expect(line?.querySelector('.mark')?.getAttribute('aria-label')).toBe(said.replace(', ', ': '));
+		expect(line?.querySelector('.mark')?.getAttribute('aria-label')).toBe(said);
 		// The glyph drawn is the act's own, not a wand shared by every copy's tag.
 		expect(line?.querySelector('.mark .icon')?.textContent).toBe(
 			String.fromCodePoint(
@@ -645,7 +645,7 @@ it('asks before an uploaded picture goes, because nothing can put it back', asyn
 	flushSync();
 	expect(oncover).not.toHaveBeenCalled();
 	const question = document.body.querySelector('[role="alertdialog"], [role="dialog"]');
-	expect(question?.textContent).toContain("can't be put back");
+	expect(question?.textContent).toContain('also permanently deletes it');
 	// An uploaded picture ceases to exist, so the question says Delete (the Delete/Remove rule).
 	expect(question?.textContent).toContain('Delete this cover?');
 

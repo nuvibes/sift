@@ -17,16 +17,16 @@ function why<T extends ToastWords>(error: unknown, fallback: T): string | T {
 	return error instanceof ApiError && error.detail ? error.detail : fallback;
 }
 
-const WATCH = [' Watch it in ', place('Activity', '/settings/tasks?show=now'), '.'];
+const WATCH = [' Follow it in ', place('Activity', '/settings/tasks?show=now'), '.'];
 
 /** What kind of thing is being enriched. The server names the same three. */
 export type EnrichSubject = 'person' | 'site' | 'tag';
 
 /** One of them and several, where no name is in hand. */
 const ABOUT: Record<EnrichSubject, [string, string]> = {
-	person: ['this person', 'these people'],
+	person: ['this Person', 'these People'],
 	site: ['this Site', 'these Sites'],
-	tag: ['this tag', 'these tags']
+	tag: ['this Tag', 'these Tags']
 };
 
 /** Ask about these, say what happened, and answer whether they were asked about. */
@@ -51,12 +51,12 @@ export async function enrichMany(
 				: ids.length === 1 && name
 					? thing(subject, ids[0], name)
 					: one;
-		toasts.show(['Asking the stash-boxes about ', about, '.', ...WATCH], { tone: 'success' });
+		toasts.show(['Looking up ', about, ' on your stash-boxes.', ...WATCH], { tone: 'success' });
 		return true;
 	} catch (error) {
 		const named = name ? thing(subject, ids[0], name) : one;
 		const about = ids.length === 1 ? named : several;
-		toasts.show(why(error, ["Sift couldn't ask the stash-boxes about ", about]), {
+		toasts.show(why(error, ["Sift couldn't look up ", about, ' on your stash-boxes']), {
 			tone: 'error',
 			failure: error
 		});
@@ -69,11 +69,11 @@ export async function enrichFolder(folderId: string, name: string): Promise<void
 	const folder = thing('folder', folderId, name);
 	try {
 		await api.post('/stash-boxes/scan', { body: { folder: folderId, auto: true } });
-		toasts.show(['Asking the stash-boxes about what is in ', folder, '.', ...WATCH], {
+		toasts.show(['Looking up the files in ', folder, ' on your stash-boxes.', ...WATCH], {
 			tone: 'success'
 		});
 	} catch (error) {
-		toasts.show(why(error, ["Sift couldn't ask about ", folder]), {
+		toasts.show(why(error, ["Sift couldn't look up ", folder]), {
 			tone: 'error',
 			failure: error
 		});
@@ -106,7 +106,7 @@ export async function lookUpSongs(ids: string[], again = false): Promise<boolean
 		}
 		return true;
 	} catch (error) {
-		toasts.show(why(error, "Sift couldn't ask AcoustID about those files"), {
+		toasts.show(why(error, "Sift couldn't look up those files on AcoustID"), {
 			tone: 'error',
 			failure: error
 		});
@@ -145,7 +145,7 @@ async function askInChunks(ids: string[], options: object): Promise<Asked> {
 		} catch (error) {
 			refused ??= error;
 			done.skipped += part.length;
-			done.reason ??= why(error, "Sift couldn't ask the stash-boxes about those files");
+			done.reason ??= why(error, "Sift couldn't look up those files on your stash-boxes");
 			done.vault_locked ||= error instanceof ApiError && error.status === 423;
 		}
 	}
@@ -185,7 +185,7 @@ export async function enrichFiles(
 				// about 996 of 1000" beside a bar saying "1,000 files selected" would be the same
 				// number written two ways on one screen.
 				toasts.show(
-					`Asking the stash-boxes about ${asked.toLocaleString()} of ${ids.length.toLocaleString()} files. ${why}`,
+					`Looking up ${asked.toLocaleString()} of ${ids.length.toLocaleString()} files on your stash-boxes. ${why}`,
 					{
 						tone: honoured ? 'info' : 'error',
 						icon: started.vault_locked ? 'lock' : started.kept_local ? 'shield' : undefined
@@ -197,19 +197,27 @@ export async function enrichFiles(
 		if (!quiet) {
 			// Auto-enrich says what lands on its own and what waits; Enrich says everything waits.
 			const lands = auto
-				? 'Exact matches are filled in. Anything less certain waits for you in '
-				: 'The answers wait for you in ';
+				? 'Sift applies exact matches automatically. You can review the rest in '
+				: 'You can review the results in ';
 			const about = asked === 1 ? theFile(ids, name) : filesSaid(asked);
 			toasts.show(
-				['Asking the stash-boxes about ', about, '. ', lands, place('Organize', '/organize'), '.'],
+				[
+					'Looking up ',
+					about,
+					' on your stash-boxes. ',
+					lands,
+					place('Organize', '/organize'),
+					'.'
+				],
 				{ tone: 'success' }
 			);
 		}
 		return null;
 	} catch (error) {
 		const said: ToastWords = why(error, [
-			"Sift couldn't ask the stash-boxes about ",
-			ids.length === 1 ? theFile(ids, name) : 'those files'
+			"Sift couldn't look up ",
+			ids.length === 1 ? theFile(ids, name) : 'those files',
+			' on your stash-boxes'
 		]);
 		if (!quiet) toasts.show(said, { tone: 'error', failure: error });
 		return wordsOf(said);

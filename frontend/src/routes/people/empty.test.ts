@@ -57,13 +57,13 @@ async function open(names: string[]): Promise<void> {
 
 const adds = () =>
 	[...host.querySelectorAll('button')].filter((one) =>
-		one.textContent?.trim().endsWith('Add person')
+		one.textContent?.trim().endsWith('Add Person')
 	);
 
 it('says how to add somebody, over the one Add person', async () => {
 	await open([]);
 	expect(host.querySelector('.empty')?.textContent).toContain(
-		'Add the people in your files to see every file each of them is on. Use Add person, then select files in Browse and add them to that person.'
+		'Add the people in your files to see every file each of them is on. Use Add Person, then select files in Browse and add them to that Person.'
 	);
 	expect(adds()).toHaveLength(1);
 	expect(adds()[0].closest('.empty')).not.toBeNull();

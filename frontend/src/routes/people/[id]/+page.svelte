@@ -258,7 +258,7 @@
 			await people.setFavorite(one, favorite);
 			subject.amend(one, { favorite });
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -268,7 +268,7 @@
 			await people.setRating(one, rating);
 			subject.amend(one, { rating });
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -278,7 +278,7 @@
 		try {
 			await entityTags.set('people', personId, tag.id, true);
 		} catch (error) {
-			toasts.show("That tag couldn't be added", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add that Tag", { tone: 'error', failure: error });
 		}
 	}
 
@@ -286,7 +286,7 @@
 		try {
 			await entityTags.set('people', personId, tagId, false);
 		} catch (error) {
-			toasts.show("That tag couldn't be removed", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't remove that Tag", { tone: 'error', failure: error });
 		}
 	}
 
@@ -411,7 +411,7 @@
 									run: () =>
 										void setKeptFromSwaps('person', person.id, !swapKept).then(
 											(state) => swaps.mark(state),
-											() => toasts.show("The swapping choice couldn't be saved", { tone: 'error' })
+											() => toasts.show("Sift couldn't save the swapping choice", { tone: 'error' })
 										)
 								},
 								{
@@ -545,8 +545,8 @@
 	/* What the two below are about, in one place: the noun the sentence uses, the plural it
 	   cannot guess, and the write itself. */
 	const hiddenAs = $derived({
-		noun: 'person',
-		plural: 'people',
+		noun: 'Person',
+		plural: 'People',
 		stays: vault.unlocked,
 		named: (id: string) => (person ? thing('person', id, person.name) : undefined),
 		set: (id: string, flag: boolean) => people.setVault(id, flag)
@@ -581,7 +581,7 @@
 			subject.value = await people.setCover(personId, assetId, atMs, { frame });
 			toasts.show('Cover set', { tone: 'success' });
 		} catch (error) {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't use that picture as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -604,8 +604,7 @@
 		{ label: person?.name ?? '' }
 	]);
 
-	const UNREADABLE =
-		"That person couldn't be loaded, but nothing is deleted. Try again in a moment.";
+	const UNREADABLE = "Sift couldn't load that Person. Try again in a moment.";
 
 	/* What the header says under the name: how many files they are on. */
 	const countsLine = $derived.by(() => {
@@ -634,7 +633,7 @@
 {:else if subject.unreadable}
 	<Problem failure={subject.failure} message={UNREADABLE} />
 {:else if !person}
-	<Empty scope="page" icon="person" title="That person isn't here">
+	<Empty scope="page" icon="person" title="Sift couldn't find that Person">
 		They may have been deleted, or merged into another person.
 	</Empty>
 {:else}
@@ -751,8 +750,8 @@
 		{#if failure}
 			<Problem {failure} message={UNREADABLE} />
 		{:else}
-			<Empty scope="page" icon="person" title="No files show this person yet">
-				Select files in Browse and add them to this person.
+			<Empty scope="page" icon="person" title="No files yet">
+				Select files in Browse and add them to this Person.
 				{#snippet action()}
 					<Button
 						onclick={() => {
@@ -848,7 +847,7 @@
 							'files',
 							fileWords.asked,
 							false,
-							'No files show this person yet. Drop a link onto this page to download its file for this person.'
+							'No files yet. Drop a link onto this page to download a file for this Person.'
 						)}
 						nothing={session.isAdmin && person.asset_count === 0 && !fileWords.asked
 							? noFiles
@@ -912,9 +911,8 @@
 
 <ConfirmDialog
 	bind:open={confirmVault}
-	title={person ? `Hide ${person.name}?` : 'Hide this person?'}
-	consequence={'This person disappears from every list, count and search on your screens. Their files ' +
-		"aren't deleted or moved, and unlocking Hidden with your PIN shows this person again."}
+	title={person ? `Hide ${person.name}?` : 'Hide this Person?'}
+	consequence={"This hides the Person and their files from every page, count and search in your library. To see them again, unlock Hidden with your PIN. This doesn't affect what other users can see."}
 	confirmLabel="Hide"
 	onconfirm={conceal}
 />

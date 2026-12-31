@@ -130,7 +130,7 @@
 			items = (answer.items ?? []).filter((one) => one?.id);
 		} catch (error) {
 			if (mine !== readings) return;
-			problem = faultOr(error, "The files to choose from couldn't be loaded.");
+			problem = faultOr(error, "Sift couldn't load the files to choose from.");
 			items = [];
 		} finally {
 			if (mine === readings) loading = false;
@@ -163,7 +163,7 @@
 			atMs = 0;
 			moved = false;
 		} catch (error) {
-			if (mine === closings) problem = faultOr(error, "That video couldn't be read.");
+			if (mine === closings) problem = faultOr(error, "Sift couldn't open that video.");
 		} finally {
 			saving = '';
 		}
@@ -180,7 +180,9 @@
 			framing = null;
 		} catch (error) {
 			problem =
-				error instanceof ApiError && error.detail ? error.detail : "That picture couldn't be used.";
+				error instanceof ApiError && error.detail
+					? error.detail
+					: "Sift couldn't use that picture.";
 		} finally {
 			saving = '';
 		}
@@ -218,12 +220,12 @@
 		} catch (error) {
 			/* A 404 is a file removed since: said apart from a refusal, and the row dropped. */
 			if (error instanceof ApiError && error.status === 404) {
-				problem = "That file isn't in your library any more.";
+				problem = "That file isn't in your library anymore.";
 				items = items.filter((one) => one.id !== assetId);
 				framing = null;
 				fitting = null;
 			} else {
-				problem = faultOr(error, "That file couldn't be used as the picture.");
+				problem = faultOr(error, "Sift couldn't use that file as the picture.");
 			}
 		} finally {
 			saving = '';
@@ -234,7 +236,7 @@
 <Modal
 	bind:open
 	title="The picture for {name}"
-	description="Choose the file whose picture Sift shows for {name}. The file in use now is marked."
+	description="Choose a file to use as the picture for {name}. The current one is marked."
 	onback={fitting ? () => (fitting = null) : framing ? () => (framing = null) : undefined}
 >
 	{#snippet children()}
@@ -296,8 +298,8 @@
 				{:else}
 					<!-- No strip yet: the moment is chosen against the clock. -->
 					<p class="quiet">
-						Sift hasn't generated the pictures along this video yet. You can still choose a moment
-						by its time.
+						Sift hasn't created preview frames for this video yet. You can still choose a frame by
+						its time.
 					</p>
 				{/if}
 
@@ -306,7 +308,7 @@
 					max={framing.durationMs}
 					step={100}
 					value={atMs}
-					label="Which moment of the video"
+					label="Which frame of the video"
 					valueText={clock(atMs)}
 					oninput={(next) => {
 						atMs = next;
@@ -316,9 +318,9 @@
 				<p class="at">{clock(atMs)} of {clock(framing.durationMs)}</p>
 			</div>
 		{:else if loading}
-			<Empty scope="block" busy>Loading the files to choose from.</Empty>
+			<Empty scope="block" busy>Loading your files.</Empty>
 		{:else if items.length === 0}
-			<Empty scope="block">There are no files here to take a picture from yet.</Empty>
+			<Empty scope="block">There aren't any files to choose from yet.</Empty>
 		{:else}
 			<ul class="grid">
 				{#each items as one (one.id)}

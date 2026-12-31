@@ -91,7 +91,7 @@
 			{/snippet}
 		</CropStage>
 	{:else}
-		<p class="quiet">Reading the picture.</p>
+		<p class="quiet">Loading the picture.</p>
 	{/if}
 </div>
 

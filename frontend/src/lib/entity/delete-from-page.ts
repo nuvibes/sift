@@ -8,11 +8,11 @@ import { toasts } from '$lib/shell/toasts.svelte';
 
 /* What a sentence calls each kind, and the wall its page goes back to. */
 const KINDS = {
-	person: { noun: 'person', wall: '/people' },
+	person: { noun: 'Person', wall: '/people' },
 	site: { noun: 'Site', wall: '/sites' },
-	tag: { noun: 'tag', wall: '/tags' },
+	tag: { noun: 'Tag', wall: '/tags' },
 	photo_set: { noun: 'Photo Set', wall: '/photo-sets' },
-	song: { noun: 'song', wall: '/songs' },
+	song: { noun: 'Song', wall: '/songs' },
 	collection: { noun: 'Collection', wall: '/collections' }
 };
 
@@ -33,6 +33,6 @@ export async function deleteFromPage(
 		return;
 	}
 	/* Words, not a link: the page it would open is gone. */
-	toasts.show(`Deleted the ${noun} ${name}. No file was deleted.`, { tone: 'success' });
+	toasts.show(`Deleted the ${noun} ${name}. This didn't delete any files.`, { tone: 'success' });
 	if (here(id)) await leaveFor(wall);
 }

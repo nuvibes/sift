@@ -206,10 +206,10 @@ describe('files whose picture is on its way', () => {
 		const said = (label: string) => host!.querySelectorAll(`[aria-label="${label}"]`).length;
 		const drawn = tiles().length;
 		expect(drawn).toBeGreaterThan(0);
-		expect([said('No picture yet'), said('Importing')]).toEqual([drawn, 0]);
+		expect([said('No thumbnail yet'), said('Importing')]).toEqual([drawn, 0]);
 
 		appearance.importingTiles = true;
 		flushSync();
-		expect([said('No picture yet'), said('Importing')]).toEqual([0, drawn]);
+		expect([said('No thumbnail yet'), said('Importing')]).toEqual([0, drawn]);
 	});
 });

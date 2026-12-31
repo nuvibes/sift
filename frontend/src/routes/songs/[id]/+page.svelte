@@ -175,7 +175,7 @@
 	/* Hiding the song and bringing it back, through the ONE mechanism every wall and page uses
 	   (`setHidden`: the Privacy wording, the refusal with no PIN set, the Undo). */
 	const hiddenAs = $derived({
-		noun: 'song',
+		noun: 'Song',
 		stays: vault.unlocked,
 		named: (one: string) => (song ? thing('song', one, song.name) : undefined),
 		set: (one: string, flag: boolean) =>
@@ -289,7 +289,7 @@
 			await api.put(`/songs/${one}/favorite`, { body: { favorite } });
 			subject.amend(one, { favorite });
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -300,7 +300,7 @@
 			await api.put(`/songs/${one}/rating`, { body: { rating } });
 			subject.amend(one, { rating });
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -325,7 +325,7 @@
 			});
 			toasts.show('Cover set', { tone: 'success' });
 		} catch (error) {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't use that picture as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -352,7 +352,7 @@
 				tone: 'success'
 			});
 		} catch (error) {
-			toasts.show("That file couldn't be removed from this song", {
+			toasts.show("Sift couldn't remove that file from this Song", {
 				tone: 'error',
 				failure: error
 			});
@@ -383,10 +383,12 @@
 {:else if subject.unreadable}
 	<Problem
 		failure={subject.failure}
-		message={"That song couldn't be loaded, but nothing is deleted. Try again in a moment."}
+		message={"Sift couldn't load that Song. Try again in a moment."}
 	/>
 {:else if !song}
-	<Empty scope="page" icon={MUSIC} title="That song isn't here">It may have been deleted.</Empty>
+	<Empty scope="page" icon={MUSIC} title="Sift couldn't find that Song">
+		It may have been deleted.
+	</Empty>
 {:else}
 	{@const held = song}
 	{#snippet tabStrip()}
@@ -485,7 +487,7 @@
 						titleHidden
 						above={identity}
 						{crumbs}
-						empty={emptyWallSays('files', fileWords.asked, false, 'No file carries this song yet.')}
+						empty={emptyWallSays('files', fileWords.asked, false, 'No files have this Song yet.')}
 						pinnable
 						menuExtraGrouped
 					>
@@ -502,14 +504,14 @@
 							{#if session.isAdmin}
 								<ContextMenuGroup>
 									<ContextMenuItem
-										label="Remove from this song"
+										label="Remove from this Song"
 										icon="close"
 										onselect={() => void takeOff(item.id, grid.forget)}
 									/>
 								</ContextMenuGroup>
 								<ContextMenuGroup>
 									<ContextMenuItem
-										label="Choose as this song's cover"
+										label="Choose as this Song's cover"
 										icon={MUSIC}
 										onselect={() => void useAsCover(item.id)}
 									/>
@@ -542,7 +544,7 @@
 	<ConfirmDialog
 		bind:open={confirmVault}
 		title={`Hide "${held.name}"?`}
-		consequence={'The song and every file carrying it disappear from every list, count and search on your screens. Nothing is deleted or moved, and unlocking Hidden with your PIN shows the song again.'}
+		consequence={"This hides the Song and its files from every page, count and search in your library. To see them again, unlock Hidden with your PIN. This doesn't affect what other users can see."}
 		confirmLabel="Hide"
 		onconfirm={conceal}
 	/>
@@ -550,7 +552,7 @@
 	<ConfirmDialog
 		bind:open={confirmDelete}
 		title={`Delete "${held.name}"?`}
-		consequence="Its files stay exactly where they are and keep their music fingerprints. Their Music field is left empty."
+		consequence="This removes the Song from its files. It doesn't delete the files or their music fingerprints."
 		confirmLabel="Delete"
 		onconfirm={remove}
 	/>

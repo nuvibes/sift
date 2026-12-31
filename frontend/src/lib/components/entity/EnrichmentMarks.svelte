@@ -49,8 +49,8 @@
 
 	/* The Hint's sentence: what the mark means, by which line it is on. */
 	const MEANS: Record<Said, string> = {
-		enriched: 'Details shown here were filled in from this source.',
-		created: "This source created what you're looking at."
+		enriched: 'Sift added these details from this source.',
+		created: 'Sift created this from this source.'
 	};
 
 	/* The mark's whole name: nothing announces the group to a pointer. */

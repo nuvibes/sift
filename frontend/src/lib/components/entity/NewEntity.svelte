@@ -81,12 +81,12 @@
 	   server said why in its own words (`said`). */
 	async function make(draft: Record<string, unknown>): Promise<void> {
 		const typed = String(draft.name ?? '').trim();
-		if (!typed) throw new SaveRefused(`Give the ${noun} a name.`);
+		if (!typed) throw new SaveRefused(`Enter a name for the ${noun}.`);
 		try {
 			await oncreate({ ...draft, name: typed }, cover);
 		} catch (failure) {
 			if (failure instanceof ApiError && failure.status === 409 && !failure.said) {
-				throw new SaveRefused(`There's already a ${noun} called "${typed}".`);
+				throw new SaveRefused(`You already have a ${noun} called "${typed}".`);
 			}
 			throw failure;
 		}
@@ -100,7 +100,7 @@
 		try {
 			await make({ name });
 		} catch (failure) {
-			problem = saveProblem(failure, `The ${noun} couldn't be saved.`);
+			problem = saveProblem(failure, `Sift couldn't save the ${noun}.`);
 		} finally {
 			busy = false;
 		}

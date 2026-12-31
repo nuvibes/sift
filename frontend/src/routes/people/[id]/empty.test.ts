@@ -62,7 +62,7 @@ it('says where files are added to somebody on none', async () => {
 	await open();
 	expect(host?.textContent).toContain('On no files');
 	const empty = host?.querySelector('.empty');
-	expect(empty?.textContent).toContain('No files show this person yet');
-	expect(empty?.textContent).toContain('Select files in Browse and add them to this person.');
+	expect(empty?.textContent).toContain('No files yet');
+	expect(empty?.textContent).toContain('Select files in Browse and add them to this Person.');
 	expect(empty?.querySelector('button')?.textContent).toContain('Open Browse');
 });

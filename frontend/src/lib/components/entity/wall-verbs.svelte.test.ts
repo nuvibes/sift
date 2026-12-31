@@ -93,12 +93,12 @@ describe('which verbs a kind has', () => {
 	});
 
 	it.each([
-		[['t1'], true, 0, "Sift won't offer Marram in a swap"],
-		[['t1'], false, 0, 'Marram can be offered in swaps again'],
-		[['t1', 't2'], true, 0, "Sift won't offer 2 tags in a swap"],
-		[['t1', 't2'], false, 0, '2 tags can be offered in swaps again'],
-		[['t1'], true, 1, "The swap setting couldn't be changed"],
-		[['t1', 't2'], true, 1, "The swap setting couldn't be changed for 1 of the 2 tags"]
+		[['t1'], true, 0, "You can't add Marram to a Swap"],
+		[['t1'], false, 0, 'You can add Marram to a Swap again'],
+		[['t1', 't2'], true, 0, "You can't add 2 Tags to a Swap"],
+		[['t1', 't2'], false, 0, 'You can add 2 Tags to a Swap again'],
+		[['t1'], true, 1, "Sift couldn't change the Swap setting"],
+		[['t1', 't2'], true, 1, "Sift couldn't change the Swap setting for 1 of the 2 Tags"]
 	])("says what Don't swap did to %j", async (ids, kept, refused, sentence) => {
 		const show = vi.spyOn(toasts, 'show');
 		for (let at = 0; at < refused; at += 1) mocked.put.mockRejectedValueOnce(new Error('no'));
@@ -305,7 +305,7 @@ describe('renaming', () => {
 		verbs.askToRename(['r1']);
 		verbs.renameTo = 'Hollowgrain';
 		await verbs.rename();
-		expect(toasts.items[0].message).toBe('There\'s already a Site called "Hollowgrain"');
+		expect(toasts.items[0].message).toBe('You already have a Site called "Hollowgrain"');
 	});
 
 	it('stops the box where the route does', () => {
@@ -330,7 +330,7 @@ describe('renaming', () => {
 		verbs.askToRename(['r1']);
 		verbs.renameTo = 'Rian Fennick';
 		await verbs.rename();
-		expect(toasts.items[0].message).toBe("That name couldn't be saved");
+		expect(toasts.items[0].message).toBe("Sift couldn't save that name");
 	});
 });
 
@@ -340,7 +340,7 @@ describe('what a delete says it will do', () => {
 		verbs.askToDelete(['r1']);
 		expect(verbs.deleteTitle).toBe('Delete "Marla Quist"?');
 		expect(verbs.deleteConsequence).toContain('3 files');
-		expect(verbs.deleteLabel).toBe('Delete person');
+		expect(verbs.deleteLabel).toBe('Delete Person');
 	});
 
 	it('says each one with its own count, never one total: a file on both would count twice', () => {
@@ -350,9 +350,9 @@ describe('what a delete says it will do', () => {
 		];
 		const { verbs } = wall('tag', rows);
 		verbs.askToDelete(['r1', 'r2']);
-		expect(verbs.deleteTitle).toBe('Delete 2 tags?');
+		expect(verbs.deleteTitle).toBe('Delete 2 Tags?');
 		expect(verbs.deleteConsequence).toBe(
-			'Sift removes "beach" from 4 files and "shore" from 6 files. Any sharing set on these tags is deleted too, and the files themselves aren\'t touched.'
+			'This removes "beach" from 4 files and "shore" from 6 files. This also deletes their sharing settings. It doesn\'t delete the files.'
 		);
 		expect(verbs.deleteLabel).toBe('Delete 2');
 	});
@@ -374,23 +374,23 @@ describe('what a delete says it will do', () => {
 	it.each([
 		[
 			'person',
-			'Sift removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
+			'This removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
 		],
 		[
 			'site',
-			'Sift removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
+			'This removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
 		],
 		[
 			'song',
-			'Sift removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
+			'This removes "Ada" from 1 file, "Wren" from 2 files, "Lark" from 3 files and 2 more from their files.'
 		],
 		[
 			'collection',
-			'Sift deletes "Ada" (1 file), "Wren" (2 files), "Lark" (3 files) and 2 more, and any'
+			'This deletes "Ada" (1 file), "Wren" (2 files), "Lark" (3 files) and 2 more and their sharing settings'
 		],
 		[
 			'photo_set',
-			'The pictures in "Ada" (1 picture), "Wren" (2 pictures), "Lark" (3 pictures) and 2 more stay'
+			'This only deletes "Ada" (1 picture), "Wren" (2 pictures), "Lark" (3 pictures) and 2 more, not their photos'
 		]
 	] as const)('names the first three of several %s rows and how many more', (kind, said) => {
 		const rows = ['Ada', 'Wren', 'Lark', 'Rook', 'Finch'].map((name, at) => ({
@@ -409,7 +409,7 @@ describe('what a delete says it will do', () => {
 			{ id: 'r2', name: 'shore' }
 		]);
 		verbs.askToDelete(['r1', 'r2']);
-		expect(verbs.deleteConsequence).toContain('every file carrying them');
+		expect(verbs.deleteConsequence).toContain('these Tags from every file with them');
 		expect(verbs.deleteConsequence).not.toMatch(/\d/);
 	});
 
@@ -435,7 +435,7 @@ describe('what a delete says it will do', () => {
 		verbs.askToDelete(['r1', 'r2', 'r3']);
 		await verbs.remove();
 		expect(mocked.del.mock.calls.map((call) => call[0])).toEqual(['/tags/r1', '/tags/r2']);
-		expect(toasts.items[0].message).toBe("shore couldn't be deleted, so Sift stopped there");
+		expect(toasts.items[0].message).toBe("shore couldn't be deleted, so Sift stopped");
 	});
 
 	it('gives the reference of a fault in Sift after the name it stopped at', async () => {
@@ -452,7 +452,7 @@ describe('what a delete says it will do', () => {
 		verbs.askToDelete(['r1', 'r2']);
 		await verbs.remove();
 		expect(toasts.items[0]).toMatchObject({
-			message: `shore couldn't be deleted, so Sift stopped there. Reference: ${reference}.`,
+			message: `shore couldn't be deleted, so Sift stopped. Reference: ${reference}.`,
 			reference
 		});
 	});
@@ -694,7 +694,7 @@ describe('what the merge sheet is handed', () => {
  * up for the next pick over the same rows, so the selection must not be cleared after the first. A
  * pick the server refused has to say so, or the picker's mark stays on a row nothing was put on.
  */
-describe('the tag picker in the menu', () => {
+describe('the Tag picker in the menu', () => {
 	it('leaves the selection alone, tells the wall, and answers landed', async () => {
 		mocked.post.mockResolvedValue(undefined);
 		const { verbs, changed, clear } = wall('person', [

@@ -242,7 +242,7 @@ describe('the sheet a username line opens', () => {
 		expect(mocks.save).not.toHaveBeenCalled();
 		expect(document.body.textContent).toContain('Change the SomeSite ID?');
 		expect(document.body.textContent).toContain(
-			'Sift matches new downloads by this ID, so a wrong ID sends them to the wrong person. Files you already have stay where they are.'
+			"Sift uses this ID to match new downloads, so a wrong ID adds them to the wrong Person. This doesn't affect files you already have."
 		);
 
 		const confirm = [...document.body.querySelectorAll<HTMLButtonElement>('button.confirm')].at(-1);
@@ -317,9 +317,9 @@ describe('the sheet a username line opens', () => {
 		await settle();
 
 		expect(document.body.textContent).toContain('Belongs to Neve');
-		expect(document.body.textContent).toContain('Choose another person');
+		expect(document.body.textContent).toContain('Choose another Person');
 		expect(document.body.textContent?.replace(/\s+/g, ' ')).toContain(
-			"You can't edit the username itself. The files were filed under it, and Sift recognizes a rename by the ID."
+			"You can't edit the username itself, because Sift used it to file these downloads. If it changes on the Site, Sift recognizes it by its ID."
 		);
 	});
 

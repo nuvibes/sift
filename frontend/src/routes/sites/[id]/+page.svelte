@@ -305,7 +305,7 @@
 						run: () =>
 							void setKeptFromSwaps('site', site.id, !swapKept).then(
 								(state) => swaps.mark(state),
-								() => toasts.show("The swapping choice couldn't be saved", { tone: 'error' })
+								() => toasts.show("Sift couldn't save the swapping choice", { tone: 'error' })
 							)
 					},
 					{
@@ -404,7 +404,7 @@
 			subject.value = await sites.setCover(siteId, assetId, atMs, { frame });
 			toasts.show('Cover set', { tone: 'success' });
 		} catch (error) {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't use that picture as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -429,7 +429,7 @@
 			await sites.setFavorite(one, favorite);
 			subject.amend(one, { favorite });
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -439,7 +439,7 @@
 			await sites.setRating(one, rating);
 			subject.amend(one, { rating });
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -449,7 +449,7 @@
 		try {
 			await entityTags.set('sites', siteId, tag.id, true);
 		} catch (error) {
-			toasts.show("That tag couldn't be added", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add that Tag", { tone: 'error', failure: error });
 		}
 	}
 
@@ -457,7 +457,7 @@
 		try {
 			await entityTags.set('sites', siteId, tagId, false);
 		} catch (error) {
-			toasts.show("That tag couldn't be removed", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't remove that Tag", { tone: 'error', failure: error });
 		}
 	}
 
@@ -494,10 +494,10 @@
 {:else if subject.unreadable}
 	<Problem
 		failure={subject.failure}
-		message="That Site couldn't be loaded, but nothing is deleted. Try again in a moment."
+		message="Sift couldn't load that Site. Try again in a moment."
 	/>
 {:else if !site}
-	<Empty scope="page" icon="public" title="That Site isn't here">
+	<Empty scope="page" icon="public" title="Sift couldn't find that Site">
 		It may have been deleted, or merged into another Site.
 	</Empty>
 {:else}
@@ -645,12 +645,7 @@
 						titleHidden
 						above={identity}
 						{crumbs}
-						empty={emptyWallSays(
-							'files',
-							fileWords.asked,
-							false,
-							'Nothing has come from this Site yet.'
-						)}
+						empty={emptyWallSays('files', fileWords.asked, false, 'No files from this Site yet.')}
 						pinnable
 					>
 						{#snippet tools()}

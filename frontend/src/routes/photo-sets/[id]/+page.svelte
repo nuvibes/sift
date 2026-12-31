@@ -221,7 +221,7 @@
 			await api.put(`/photo-sets/${one}/favorite`, { body: { favorite } });
 			subject.amend(one, { favorite });
 		} catch (error) {
-			toasts.show("Your favorite couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your favorite", { tone: 'error', failure: error });
 		}
 	}
 
@@ -232,7 +232,7 @@
 			await api.put(`/photo-sets/${one}/rating`, { body: { rating } });
 			subject.amend(one, { rating });
 		} catch (error) {
-			toasts.show("Your rating couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save your rating", { tone: 'error', failure: error });
 		}
 	}
 
@@ -246,7 +246,7 @@
 			});
 			toasts.show('Photo Set renamed', { tone: 'success' });
 		} catch (error) {
-			toasts.show("That Photo Set couldn't be renamed", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't rename that Photo Set", { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}
@@ -264,7 +264,7 @@
 			});
 			toasts.show('Notes saved', { tone: 'success' });
 		} catch (error) {
-			toasts.show("The notes couldn't be saved", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't save the notes", { tone: 'error', failure: error });
 		} finally {
 			busy = false;
 		}
@@ -292,7 +292,7 @@
 			});
 			toasts.show('Cover set', { tone: 'success' });
 		} catch (error) {
-			toasts.show("That picture couldn't be used as the cover", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't use that picture as the cover", { tone: 'error', failure: error });
 		}
 	}
 
@@ -325,7 +325,7 @@
 				tone: 'success'
 			});
 		} catch (error) {
-			toasts.show("That picture couldn't be removed from this Photo Set", {
+			toasts.show("Sift couldn't remove that picture from this Photo Set", {
 				tone: 'error',
 				failure: error
 			});
@@ -357,10 +357,10 @@
 {:else if subject.unreadable}
 	<Problem
 		failure={subject.failure}
-		message="That Photo Set couldn't be loaded, but nothing is deleted. Try again in a moment."
+		message="Sift couldn't load that Photo Set. Try again in a moment."
 	/>
 {:else if !set}
-	<Empty scope="page" icon="photo_library" title="That Photo Set isn't here">
+	<Empty scope="page" icon="photo_library" title="Sift couldn't find that Photo Set">
 		It may have been deleted.
 	</Empty>
 {:else}
@@ -463,12 +463,7 @@
 						titleHidden
 						above={identity}
 						{crumbs}
-						empty={emptyWallSays(
-							'pictures',
-							fileWords.asked,
-							false,
-							'This Photo Set has no pictures yet.'
-						)}
+						empty={emptyWallSays('pictures', fileWords.asked, false, 'This Photo Set is empty.')}
 						pinnable
 						menuExtraGrouped
 					>
@@ -533,7 +528,7 @@
 	<ConfirmDialog
 		bind:open={confirmDelete}
 		title={`Delete "${shot.name}"?`}
-		consequence="The pictures stay exactly where they are on disk. Only the grouping is deleted, and you can't undo the deletion."
+		consequence="This only deletes the Photo Set, not its photos. You can't undo this."
 		confirmLabel="Delete"
 		onconfirm={remove}
 	/>

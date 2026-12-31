@@ -246,7 +246,7 @@
 				onremove={() => onchange(chips.filter((one) => one.id !== chip.id))}
 			/>
 		{/each}
-		<MenuButton label="Add a tag to {field.label}" words="Tag">
+		<MenuButton label="Add a Tag to {field.label}" words="Tag">
 			<PickMenu
 				label="Tag"
 				icon="shoppingmode"

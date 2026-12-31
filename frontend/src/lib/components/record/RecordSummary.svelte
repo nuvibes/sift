@@ -58,7 +58,7 @@
 
 	async function copyName(place: string, text: string): Promise<void> {
 		if (!(await copyText(text))) {
-			toasts.show("That name couldn't be copied", { tone: 'error' });
+			toasts.show("Sift couldn't copy that name", { tone: 'error' });
 			return;
 		}
 		if (copiedFor) clearTimeout(copiedFor);

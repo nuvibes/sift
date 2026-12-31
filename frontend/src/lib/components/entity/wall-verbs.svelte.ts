@@ -118,15 +118,15 @@ function each(
 /** What a delete takes several of them off, or `whole` where a count is missing. */
 function offEach(rows: WallRow[], whole: string): string {
 	const from = (named: string, count: number) => `${named} from ${filesSaid(count)}`;
-	return `Sift removes ${each(rows, from, ' from their files') ?? whole}.`;
+	return `This removes ${each(rows, from, ' from their files') ?? whole}.`;
 }
 
 /** What differs between the kinds; the fuller sentence wins, since a confirmation is read once. */
 export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 	person: {
 		wall: 'people',
-		one: 'person',
-		many: 'people',
+		one: 'Person',
+		many: 'People',
 		tagWall: 'people',
 		opinions: true,
 		enrichAs: 'person',
@@ -135,8 +135,8 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		nameLimit: 120,
 		consequence: (rows) =>
 			rows.length === 1
-				? `Sift removes this person from ${amount(rows[0], 'every file they are on')}, and deletes their other names and any sharing set on them. The files themselves aren't touched.`
-				: `${offEach(rows, 'these people from every file they are on')} Their other names and any sharing set on these people are deleted too, and the files themselves aren't touched.`
+				? `This removes the Person from ${amount(rows[0], 'every file they are on')}, and deletes their aliases and sharing settings. It doesn't delete the files.`
+				: `${offEach(rows, 'these People from every file they are on')} This also deletes their aliases and sharing settings. It doesn't delete the files.`
 	},
 	site: {
 		wall: 'sites',
@@ -150,13 +150,13 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		nameLimit: 120,
 		consequence: (rows) =>
 			rows.length === 1
-				? `Sift no longer knows where ${amount(rows[0], 'the files filed under it')} came from, and deletes any sharing set on the Site. The people and the files stay.`
-				: `${offEach(rows, 'these Sites from the files filed under them')} Any sharing set on these Sites is deleted too, and the people and the files stay.`
+				? `This removes the Site from ${amount(rows[0], 'the files filed under it')}, and deletes its sharing settings. It doesn't delete the files or People.`
+				: `${offEach(rows, 'these Sites from the files filed under them')} This also deletes their sharing settings. It doesn't delete the files or People.`
 	},
 	tag: {
 		wall: 'tags',
-		one: 'tag',
-		many: 'tags',
+		one: 'Tag',
+		many: 'Tags',
 		tagWall: null,
 		opinions: true,
 		enrichAs: 'tag',
@@ -165,8 +165,8 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		nameLimit: 64,
 		consequence: (rows) =>
 			rows.length === 1
-				? `Sift removes this tag from ${amount(rows[0], 'every file carrying it')}, and deletes any sharing set on it. The files themselves aren't touched.`
-				: `${offEach(rows, 'these tags from every file carrying them')} Any sharing set on these tags is deleted too, and the files themselves aren't touched.`
+				? `This removes the Tag from ${amount(rows[0], 'every file with it')}, and deletes its sharing settings. It doesn't delete the files.`
+				: `${offEach(rows, 'these Tags from every file with them')} This also deletes their sharing settings. It doesn't delete the files.`
 	},
 	collection: {
 		wall: 'collections',
@@ -180,8 +180,8 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		nameLimit: 120,
 		consequence: (rows) =>
 			rows.length === 1
-				? `Sift deletes the list of ${amount(rows[0], 'everything in it')}, and any sharing set on it. The files themselves aren't touched and stay exactly where they are.`
-				: `Sift deletes ${each(rows, (named, count) => `${named} (${filesSaid(count)})`) ?? 'these Collections'}, and any sharing set on these Collections. The files themselves aren't touched and stay exactly where they are.`
+				? `This deletes the Collection and its sharing settings. It doesn't delete or move ${amount(rows[0], 'everything in it')}.`
+				: `This deletes ${each(rows, (named, count) => `${named} (${filesSaid(count)})`) ?? 'these Collections'} and their sharing settings. It doesn't delete or move the files.`
 	},
 	photo_set: {
 		wall: 'photo-sets',
@@ -196,22 +196,22 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		consequence: (rows) => {
 			const pictures = (named: string, held: number) => `${named} (${picturesSaid(held)})`;
 			if (rows.length > 1)
-				return `The pictures in ${each(rows, pictures) ?? 'these Photo Sets'} stay exactly where they are on disk. Only the grouping is deleted, and you can't undo the deletion.`;
+				return `This only deletes ${each(rows, pictures) ?? 'these Photo Sets'}, not their photos. You can't undo this.`;
 			const count = rows[0].count;
 			const stay =
 				count === undefined
-					? 'pictures in it stay exactly where they are'
+					? 'photos in it stay in the same location'
 					: count === 1
-						? '1 picture stays exactly where it is'
-						: `${counted(count)} pictures stay exactly where they are`;
-			return `The ${stay} on disk. Only the grouping is deleted, and you can't undo the deletion.`;
+						? '1 photo stays in the same location'
+						: `${counted(count)} photos stay in the same location`;
+			return `The ${stay} on your disk. This only deletes the Photo Set, and you can't undo it.`;
 		}
 	},
 	/* A song: shared, restricted and hidden like the rest; no tags or stash-box; it merges. */
 	song: {
 		wall: 'songs',
-		one: 'song',
-		many: 'songs',
+		one: 'Song',
+		many: 'Songs',
 		tagWall: null,
 		opinions: true,
 		enrichAs: null,
@@ -220,8 +220,8 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		nameLimit: 200,
 		consequence: (rows) =>
 			rows.length === 1
-				? `Sift removes this song from ${amount(rows[0], 'every file carrying it')}, and leaves those files' Music field empty. The files themselves aren't touched.`
-				: `${offEach(rows, 'these songs from every file carrying them')} The Music field of those files is left empty, and the files themselves aren't touched.`
+				? `This removes the Song from ${amount(rows[0], 'every file with it')}. It doesn't delete the files.`
+				: `${offEach(rows, 'these Songs from their files')} It doesn't delete the files.`
 	}
 };
 
@@ -229,8 +229,8 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
  * perhaps in another capitalisation. */
 export function renameRefusal(one: string, wanted: string, error: unknown): string {
 	return error instanceof ApiError && error.status === 409
-		? `There's already a ${one} called "${wanted}"`
-		: "That name couldn't be saved";
+		? `You already have a ${one} called "${wanted}"`
+		: "Sift couldn't save that name";
 }
 
 /** Renaming sends the name alone; a tag's goes through the tag store. */
@@ -490,7 +490,7 @@ export class WallVerbs {
 		if (refused > 0) {
 			const which =
 				ids.length > 1 ? ` for ${counted(refused)} of the ${counted(ids.length)} ${many}` : '';
-			toasts.show(`The swap setting couldn't be changed${which}`, {
+			toasts.show(`Sift couldn't change the Swap setting${which}`, {
 				tone: 'error',
 				...(ids.length === 1 ? { failure } : { partFailure: failure })
 			});
@@ -500,7 +500,7 @@ export class WallVerbs {
 		const several = ids.length === 1 ? `the ${one}` : `${counted(ids.length)} ${many}`;
 		const which = name ? thing(this.#around.kind(), ids[0], name) : several;
 		toasts.show(
-			kept ? ["Sift won't offer ", which, ' in a swap'] : [which, ' can be offered in swaps again'],
+			kept ? ["You can't add ", which, ' to a Swap'] : ['You can add ', which, ' to a Swap again'],
 			{ tone: 'success' }
 		);
 	}
@@ -619,11 +619,8 @@ export class WallVerbs {
 		} catch (error) {
 			toasts.show(
 				rows.length === 1
-					? `That ${facts.one} couldn't be deleted`
-					: [
-							thing(this.#around.kind(), at.id, at.name),
-							" couldn't be deleted, so Sift stopped there"
-						],
+					? `Sift couldn't delete that ${facts.one}`
+					: [thing(this.#around.kind(), at.id, at.name), " couldn't be deleted, so Sift stopped"],
 				// Several names the one it stopped at, which a fault's own sentence can't.
 				{
 					tone: 'error',
@@ -682,7 +679,7 @@ export class WallVerbs {
 			try {
 				await api.put(`/${facts.wall}/${id}/${what}` as ApiPath, { body });
 			} catch (error) {
-				toasts.show(`Your ${what} couldn't be saved`, { tone: 'error', failure: error });
+				toasts.show(`Sift couldn't save your ${what}`, { tone: 'error', failure: error });
 				return;
 			}
 		}

@@ -268,7 +268,7 @@ it('leaves the form up with what was typed still in it when the save is refused'
 	await tick();
 	flushSync();
 
-	expect(host.textContent).toContain("Your changes couldn't be saved.");
+	expect(host.textContent).toContain("Sift couldn't save your changes.");
 	expect(entries().map((one) => one.value)).toEqual(['Jane', 'Janet']);
 });
 
@@ -282,7 +282,7 @@ it("says a route's refusal in its own words, whichever page saved, and brings it
 			// Thrown as the client throws it: no page wraps it or opts in.
 			throw new ApiError(
 				422,
-				"Some of those details weren't valid.",
+				"Some of those details aren't valid.",
 				'Choose a Site from another branch.'
 			);
 		});
@@ -291,7 +291,7 @@ it("says a route's refusal in its own words, whichever page saved, and brings it
 		flushSync();
 
 		expect(host.textContent).toContain('Choose a Site from another branch.');
-		expect(host.textContent).not.toContain("Your changes couldn't be saved.");
+		expect(host.textContent).not.toContain("Sift couldn't save your changes.");
 		expect(shown).toHaveBeenCalled();
 	} finally {
 		Element.prototype.scrollIntoView = was;
@@ -308,7 +308,7 @@ it('says a refusal under the field the route names, and at the foot when it name
 	const said = 'A Site cannot be part of itself.';
 	const refuse = async (named?: string) => {
 		draw({ details: '', parent: '' }, async () => {
-			throw new ApiError(422, "Some of those details weren't valid.", said, named);
+			throw new ApiError(422, "Some of those details aren't valid.", said, named);
 		});
 		(host.querySelector('form') as HTMLFormElement).requestSubmit();
 		for (let turn = 0; turn < 4; turn++) await tick();
@@ -335,27 +335,27 @@ it('says a refusal under the field the route names, and at the foot when it name
 });
 
 it('keeps the flat sentence for a failure that is not a refusal in words', () => {
-	const flat = "Your changes couldn't be saved.";
+	const flat = "Sift couldn't save your changes.";
 	// A fault in Sift, whatever it says about itself.
 	expect(
-		saveProblem(
-			new ApiError(500, 'Something went wrong in Sift. Try again in a moment.', 'Traceback')
-		)
+		saveProblem(new ApiError(500, 'Something went wrong. Try again in a moment.', 'Traceback'))
 	).toBe(flat);
 	// A refusal with no words in it: a validation report arrives as a list, which is no detail.
-	expect(saveProblem(new ApiError(422, "Some of those details weren't valid."))).toBe(flat);
+	expect(saveProblem(new ApiError(422, "Some of those details aren't valid."))).toBe(flat);
 	expect(saveProblem(new Error('no'))).toBe(flat);
 });
 
 it("puts a page's own sentence and a route's refusal in words in front of the reader", () => {
-	expect(saveProblem(new SaveRefused('Give the tag a name.'))).toBe('Give the tag a name.');
+	expect(saveProblem(new SaveRefused('Enter a name for the tag.'))).toBe(
+		'Enter a name for the tag.'
+	);
 	expect(saveProblem(new ApiError(422, 'x', 'Choose a tag from another branch.'))).toBe(
 		'Choose a tag from another branch.'
 	);
 	const pace = 'Too many requests. Try again in a moment.';
 	expect(saveProblem(new ApiError(429, pace, pace, undefined, false, true))).toBe(pace);
-	expect(saveProblem(new Error('no'), "The tag couldn't be saved.")).toBe(
-		"The tag couldn't be saved."
+	expect(saveProblem(new Error('no'), "Sift couldn't save the tag.")).toBe(
+		"Sift couldn't save the tag."
 	);
 });
 

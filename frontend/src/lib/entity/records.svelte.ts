@@ -161,7 +161,7 @@ export function refusedField(failure: unknown): string | undefined {
 }
 
 /** What a form says when its record would not save: the refusal's own sentence, else `ours`. */
-export function saveProblem(failure: unknown, ours = "Your changes couldn't be saved."): string {
+export function saveProblem(failure: unknown, ours = "Sift couldn't save your changes."): string {
 	if (failure instanceof SaveRefused) return failure.message;
 	if (failure instanceof ApiError && failure.said) return failure.message;
 	if (failure instanceof ApiError && failure.status === 422 && failure.detail)

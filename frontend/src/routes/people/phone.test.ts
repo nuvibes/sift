@@ -140,7 +140,7 @@ describe('the People wall on a phone', () => {
 		await open();
 		server.refusing = true;
 		await press(3);
-		expect(toasts.items.at(-1)?.message).toContain("couldn't be loaded");
+		expect(toasts.items.at(-1)?.message).toContain("couldn't load the people");
 	});
 
 	it('has no letters in another order, under a search, or on a desk', async () => {

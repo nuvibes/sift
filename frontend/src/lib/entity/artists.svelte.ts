@@ -19,7 +19,7 @@ interface ArtistRef {
 
 /** What renaming an artist does, said under the sheet's title. */
 export const RENAME_SAYS =
-	'Every song crediting this artist shows the new name. If another artist already has that name, the two become one artist.';
+	"This changes the artist's name on every Song. If another artist already has that name, Sift merges them.";
 
 class ArtistRename {
 	/** The artist the sheet is open on, and what is typed over their name. */
@@ -43,8 +43,8 @@ class ArtistRename {
 		} catch (error) {
 			toasts.show(
 				error instanceof ApiError && error.status === 404
-					? 'No song you can see credits that artist any more'
-					: "That name couldn't be saved",
+					? 'No Song you can see credits that artist anymore'
+					: "Sift couldn't save that name",
 				{ tone: 'error', failure: error }
 			);
 			return;
@@ -55,7 +55,7 @@ class ArtistRename {
 		libraryChanges.changed();
 		const href = `/songs?${new URLSearchParams({ [ARTIST_FIELD]: artist.id })}`;
 		const named = { text: wanted, kind: 'artist', id: artist.id, href };
-		toasts.show(['Renamed to ', named, ' on every song'], { tone: 'success' });
+		toasts.show(['Renamed to ', named, ' on every Song'], { tone: 'success' });
 	}
 }
 

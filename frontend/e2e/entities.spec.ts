@@ -145,7 +145,7 @@ test('a collection is laid out like Browse and keeps its own order', async ({ pa
 
 	await page.goto(`/collections/${id}`);
 
-	await expect(page.getByText(/Nothing in here yet/)).toBeVisible();
+	await expect(page.getByText(/This Collection is empty/)).toBeVisible();
 	await expect(page.locator('.wall .row')).toHaveCount(0);
 });
 
