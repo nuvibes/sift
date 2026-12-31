@@ -633,6 +633,8 @@ _TRIGGERS_THERE = (
     " AND name IN (SELECT value FROM json_each(?))"
 )
 _NO_TRIGGER = "DROP TRIGGER IF EXISTS {{NAME}}"
+#: The same triggers dropped, for a test that takes the record back to an older shape.
+HELD_DROPS: Final = tuple(splice(_NO_TRIGGER, NAME=name) for name in TRIGGERS)
 
 
 async def keep_true(connection: Connection) -> None:

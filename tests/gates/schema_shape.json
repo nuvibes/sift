@@ -49,7 +49,8 @@
     "viewer_orders": 2,
     "viewer_words": 3,
     "watermarks": 9,
-    "selections": 1
+    "selections": 1,
+    "workbench_held": 1
   },
   "tables": {
     "acl_grants": {
@@ -3887,6 +3888,62 @@
       "constraints": [],
       "options": ""
     },
+    "workbench_held_again": {
+      "columns": {
+        "press_id": "text primary key"
+      },
+      "constraints": [],
+      "options": "without rowid"
+    },
+    "workbench_held_files": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "file_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( user_id , file_id )"
+      ],
+      "options": "without rowid"
+    },
+    "workbench_held_many": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "act_id": "text not null references workbench_decisions ( id ) on delete cascade",
+        "press_id": "text not null",
+        "files": "integer not null",
+        "named": "integer not null",
+        "by_object": "integer not null default 0"
+      },
+      "constraints": [
+        "primary key ( act_id , user_id )"
+      ],
+      "options": "without rowid"
+    },
+    "workbench_held_owed": {
+      "columns": {
+        "user_id": "text not null",
+        "file_id": "text not null"
+      },
+      "constraints": [
+        "primary key ( user_id , file_id )"
+      ],
+      "options": "without rowid"
+    },
+    "workbench_held_presses": {
+      "columns": {
+        "user_id": "text not null references users ( id ) on delete cascade",
+        "press_id": "text not null",
+        "acts": "integer not null",
+        "whole": "integer not null default 0",
+        "verb": "text",
+        "queue": "text",
+        "under": "text"
+      },
+      "constraints": [
+        "primary key ( press_id , user_id )"
+      ],
+      "options": "without rowid"
+    },
     "workbench_press_objects": {
       "columns": {
         "press_id": "text not null",
@@ -4284,12 +4341,17 @@
     "ix_workbench_closings": "create index ix_workbench_closings on workbench_decisions ( decided_at desc , id desc , press_id , verb , queue , under ) where closes = 1",
     "ix_workbench_decided": "create index ix_workbench_decided on workbench_decisions ( decided_at desc , id desc )",
     "ix_workbench_fold": "create index ix_workbench_fold on workbench_decisions ( fold_key , decided_at , id )",
+    "ix_workbench_held_files": "create index ix_workbench_held_files on workbench_held_files ( file_id )",
+    "ix_workbench_held_many_press": "create index ix_workbench_held_many_press on workbench_held_many ( press_id , user_id )",
+    "ix_workbench_held_presses_user": "create index ix_workbench_held_presses_user on workbench_held_presses ( user_id , whole , under , verb , queue )",
     "ix_workbench_object": "create index ix_workbench_object on workbench_decisions ( object_kind , object_id , decided_at desc )",
     "ix_workbench_openings": "create index ix_workbench_openings on workbench_decisions ( fold_key , decided_at , id ) where opens = 1",
     "ix_workbench_press": "create index ix_workbench_press on workbench_decisions ( press_id , decided_at , id )",
     "ix_workbench_press_objects": "create index ix_workbench_press_objects on workbench_press_objects ( press_id , object_kind , object_id )",
     "ix_workbench_press_objects_most": "create index ix_workbench_press_objects_most on workbench_press_objects ( press_id , acts desc , object_kind , object_id )",
+    "ix_workbench_press_objects_thing": "create index ix_workbench_press_objects_thing on workbench_press_objects ( object_kind , object_id ) where object_kind <> 'asset'",
     "ix_workbench_press_subjects_newest": "create index ix_workbench_press_subjects_newest on workbench_press_subjects ( press_id , kind , at , latest , subject_id )",
+    "ix_workbench_press_subjects_thing": "create index ix_workbench_press_subjects_thing on workbench_press_subjects ( kind , subject_id ) where kind <> 'asset'",
     "ix_workbench_press_totals_owed": "create index ix_workbench_press_totals_owed on workbench_press_totals ( press_id ) where whole = 0",
     "ix_workbench_subject": "create index ix_workbench_subject on workbench_decision_subjects ( kind , subject_id )",
     "ix_workbench_under": "create index ix_workbench_under on workbench_decisions ( under , decided_at , id ) where under is not null",
@@ -4822,6 +4884,26 @@
     "vis_wall_totals_delete": "viewer_entity_counts",
     "vis_wall_totals_insert": "viewer_entity_counts",
     "vis_wall_totals_update": "viewer_entity_counts",
+    "workbench_held_act_changes": "workbench_decisions",
+    "workbench_held_act_goes": "workbench_decisions",
+    "workbench_held_file_changes": "workbench_decision_subjects",
+    "workbench_held_file_comes": "assets",
+    "workbench_held_file_goes": "assets",
+    "workbench_held_file_named": "workbench_decision_subjects",
+    "workbench_held_file_unnamed": "workbench_decision_subjects",
+    "workbench_held_gone_in": "gone_from_hidden",
+    "workbench_held_gone_out": "gone_from_hidden",
+    "workbench_held_gone_turns": "gone_from_hidden",
+    "workbench_held_labelled": "workbench_decisions",
+    "workbench_held_many_changes": "workbench_held_many",
+    "workbench_held_many_in": "workbench_held_many",
+    "workbench_held_many_out": "workbench_held_many",
+    "workbench_held_press_changes": "workbench_held_presses",
+    "workbench_held_press_grows": "workbench_press_totals",
+    "workbench_held_press_in": "workbench_held_presses",
+    "workbench_held_row_in": "viewer_assets",
+    "workbench_held_row_out": "viewer_assets",
+    "workbench_held_row_turns": "viewer_assets",
     "workbench_press_arrives": "workbench_decisions",
     "workbench_press_goes": "workbench_decisions",
     "workbench_press_moves": "workbench_decisions",

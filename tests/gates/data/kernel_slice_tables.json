@@ -96,6 +96,10 @@
 			"workbench_decision_subjects",
 			"workbench_decisions"
 		],
+		"src/sift/kernel/access/history_feed_pages.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
 		"src/sift/kernel/access/history_filings.py": [
 			"stash_boxes"
 		],
@@ -108,6 +112,10 @@
 			"workbench_decisions"
 		],
 		"src/sift/kernel/access/history_held.py": [
+			"workbench_decision_subjects",
+			"workbench_decisions"
+		],
+		"src/sift/kernel/access/history_held_presses.py": [
 			"workbench_decision_subjects",
 			"workbench_decisions"
 		],
