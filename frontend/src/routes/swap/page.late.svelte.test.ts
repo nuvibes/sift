@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* An answer about one swap that comes once another is on screen: the open one keeps its own code,
  * its own buttons and its own words, and a refusal of the last one is still said. */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
@@ -214,4 +216,9 @@ it('says a token pasted while cut off reached nothing, until the next dial', asy
 	await go('S2');
 	expect(said()).toContain('Sift keeps trying to reach the other person');
 	expect(said()).not.toContain('The token you pasted');
+});
+
+it('wraps the presses under a swap, so three of them never widen the panel past a phone', () => {
+	const css = readFileSync(resolve('src/routes/swap/+page.svelte'), 'utf8');
+	expect(/\n\t\.finish \{([^}]*)\}/.exec(css)?.[1]).toContain('flex-wrap: wrap;');
 });

@@ -22,6 +22,7 @@
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import JoinSwap from '$lib/components/swap/JoinSwap.svelte';
+	import KeptFiles from '$lib/components/swap/KeptFiles.svelte';
 	import OfferScreen from '$lib/components/swap/OfferScreen.svelte';
 	import StartSwap from '$lib/components/swap/StartSwap.svelte';
 	import SwapCode from '$lib/components/swap/SwapCode.svelte';
@@ -48,7 +49,6 @@
 		hostJoined,
 		isExchange,
 		isLive,
-		keptWords,
 		landingWords,
 		readSession,
 		retrySwap,
@@ -408,9 +408,7 @@
 						{#if !gaveUp(session) && rejoinWords(session.rejoin_until, now, session.role)}
 							<p class="lands">{rejoinWords(session.rejoin_until, now, session.role)}</p>
 						{/if}
-						{#if keptWords(session)}
-							<p class="lands">{keptWords(session)}</p>
-						{/if}
+						<KeptFiles {session} />
 						{#if session.manifest?.length}
 							<SwapManifest
 								groups={session.manifest}
@@ -511,7 +509,7 @@
 							You and the other person each send files. One of you starts the exchange and sends a
 							token, and the other joins with that token.
 						</p>
-						<div class="finish both">
+						<div class="finish">
 							<Button onclick={() => open({ door: 'both-join' })}>Join an exchange</Button>
 							<Button onclick={() => open({ door: 'both' })}>Start an exchange</Button>
 						</div>
@@ -638,16 +636,12 @@
 		color: var(--sift-ink-3);
 	}
 
+	/* Wraps on a phone, where three presses in one row would widen the panel past the screen. */
 	.finish {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: flex-end;
-		gap: var(--space-2);
-	}
-
-	/* Exchange's two presses, side by side at the right, wrapping on a narrow door. */
-	.finish.both {
-		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
 

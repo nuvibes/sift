@@ -31,7 +31,7 @@ import {
 	endingWords,
 	roomWords,
 	joinSwap,
-	keptWords,
+	keptFiles,
 	inFours,
 	leftOutWords,
 	addingWords,
@@ -248,22 +248,29 @@ describe('a swap cut off by a tunnel', () => {
 });
 
 describe('what a cut-off swap leaves in place', () => {
+	const NONE = { count: 0, here: '', there: '' };
+
 	it("says a receiver's files stay in the receiver's own library", () => {
-		expect(keptWords(session({ kept_files: 1 }))).toBe(
-			'The file already added to your library stays there.'
-		);
-		expect(keptWords(session({ kept_files: 92 }))).toBe(
-			'The 92 files already added to your library stay there.'
-		);
-		expect(keptWords(session())).toBeNull();
+		expect(keptFiles(session({ kept_files: 1 }))).toEqual({
+			count: 1,
+			here: 'The file already added to your library stays there.',
+			there: ''
+		});
+		expect(keptFiles(session({ kept_files: 92 }))).toEqual({
+			count: 92,
+			here: 'The 92 files already added to your library stay there.',
+			there: ''
+		});
+		expect(keptFiles(session())).toEqual(NONE);
 	});
 
 	it('never tells a host that only sent that files were added to its own library', () => {
 		const sent = { role: 'host', kept_files: 92, sent_files: 92 } as const;
-		expect(keptWords(session({ ...sent, added_files: 90 }))).toBe(
-			"The 90 files already added to the other person's library stay there."
-		);
-		expect(keptWords(session(sent))).toBeNull();
+		expect(keptFiles(session({ ...sent, added_files: 90 }))).toEqual({
+			...NONE,
+			there: "The 90 files already added to the other person's library stay there."
+		});
+		expect(keptFiles(session(sent))).toEqual(NONE);
 	});
 
 	it('says each library of an exchange on the host', () => {
@@ -274,9 +281,11 @@ describe('what a cut-off swap leaves in place', () => {
 			sending: { ...DIRECTION, added_files: 4 },
 			receiving: { ...DIRECTION, added_files: 1 }
 		});
-		expect(keptWords(both)).toBe(
-			"The file already added to your library stays there. The 4 files already added to the other person's library stay there."
-		);
+		expect(keptFiles(both)).toEqual({
+			count: 1,
+			here: 'The file already added to your library stays there.',
+			there: "The 4 files already added to the other person's library stay there."
+		});
 	});
 });
 

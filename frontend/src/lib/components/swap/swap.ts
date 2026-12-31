@@ -447,13 +447,14 @@ export function cutOffWords(
 }
 
 /** What a cut-off swap leaves in place, each side's files in that side's own library. The host's
- *  `kept_files` counts files it sent, so its words read what each side says it has added. */
-export function keptWords(
+ *  `kept_files` counts files it sent, so its words read what each side says it has added. `count` is
+ *  how many are here, which `addedFiles` lists. */
+export function keptFiles(
 	session: Pick<
 		SwapSession,
 		'role' | 'two_way' | 'kept_files' | 'added_files' | 'sending' | 'receiving'
 	>
-): string | null {
+): { count: number; here: string; there: string } {
 	const host = session.role === 'host';
 	const mine = host ? session.receiving?.added_files : session.kept_files;
 	const theirs = host
@@ -467,8 +468,11 @@ export function keptWords(
 				? `The file already added to ${library} stays there.`
 				: `The ${files.toLocaleString()} files already added to ${library} stay there.`
 			: '';
-	const said = [stays(mine, 'your library'), stays(theirs, "the other person's library")];
-	return said.filter(Boolean).join(' ') || null;
+	return {
+		count: mine ?? 0,
+		here: stays(mine, 'your library'),
+		there: stays(theirs, "the other person's library")
+	};
 }
 
 /** In the reason's own words; an unknown reason is said as it came. */
