@@ -42,6 +42,7 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import made_by
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history_entity import press_files_page
+from sift.kernel.access.history_line import PageOf
 from sift.kernel.access.history_members import history_of_collection
 from sift.kernel.access.repository.asset_orders import ordering_for
 from sift.kernel.content import (
@@ -409,8 +410,10 @@ async def history_of_a_collection(
     await _require_collection(access, viewer, collection_id)
     # No Undo is offered on what the reversers say can never be taken back.
     final = [one.name for one in workbench.reversers if not one.reversible]
+    # A search is of the words, so it needs every line worded.
+    page = None if q.strip() else PageOf(offset, limit)
     events = await history_of_collection(
-        database, viewer, collection_id, final_queues=final, bench=workbench
+        database, viewer, collection_id, final_queues=final, bench=workbench, page=page
     )
     return await history_page(access, viewer, events, offset=offset, limit=limit, words=q)
 

@@ -12,13 +12,14 @@ from sift.kernel.access.history import EVERY_LINE, Actor, Detail, Event, Link, b
 from sift.kernel.access.history_actors import _names_of, _Who
 from sift.kernel.access.history_entity import (
     _bounded,
-    _decided_events,
+    _decided_by,
     _grant_events,
     _here,
     _ledger_events,
     _made_event,
     _ordered,
 )
+from sift.kernel.access.history_line import PageOf
 from sift.kernel.access.history_receipts import files_called
 from sift.kernel.access.history_sources import _folders_seen
 from sift.kernel.access.repository import Repository
@@ -207,6 +208,7 @@ async def history_of_collection(
     limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
+    page: PageOf | None = None,
 ) -> list[Event]:
     """Everything that happened to one shelf, oldest first."""
     kept = _bounded(limit)
@@ -234,9 +236,10 @@ async def history_of_collection(
         )
     if viewer.is_admin:
         events.extend(await _grant_events(database, viewer, own))
-    events.extend(await _decided_events(database, viewer, own, here, final_queues, bench))
+    receipts = await _decided_by(database, viewer, own, here, final_queues, bench)
+    events.extend(await receipts.placed(page))
     events.extend(await _ledger_events(database, viewer, own, kept))
-    return await _ordered(database, viewer, events, kept, None, own)
+    return await _ordered(receipts, events, kept, None, page)
 
 
 async def _user_of(
@@ -255,6 +258,7 @@ async def history_of_photo_set(
     limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
+    page: PageOf | None = None,
     access: Repository | None = None,
 ) -> list[Event]:
     """Everything that happened to one Photo Set, oldest first."""
@@ -294,9 +298,10 @@ async def history_of_photo_set(
         )
     if viewer.is_admin:
         events.extend(await _grant_events(database, viewer, own))
-    events.extend(await _decided_events(database, viewer, own, here, final_queues, bench))
+    receipts = await _decided_by(database, viewer, own, here, final_queues, bench)
+    events.extend(await receipts.placed(page))
     events.extend(await _ledger_events(database, viewer, own, kept))
-    return await _ordered(database, viewer, events, kept, access, own)
+    return await _ordered(receipts, events, kept, access, page)
 
 
 async def _song_events(database: Database, own: Piece, rows: Sequence[Row]) -> list[Event]:
@@ -356,6 +361,7 @@ async def history_of_song(
     limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
+    page: PageOf | None = None,
 ) -> list[Event]:
     """Everything that happened to one song, oldest first. Unscoped: the route resolves the song
     first."""
@@ -385,6 +391,7 @@ async def history_of_song(
                 await database.fetch_all(_SONG_ADDITIONS, {**seen_by(viewer), "subject": song_id}),
             )
         )
-    events.extend(await _decided_events(database, viewer, own, here, final_queues, bench))
+    receipts = await _decided_by(database, viewer, own, here, final_queues, bench)
+    events.extend(await receipts.placed(page))
     events.extend(await _ledger_events(database, viewer, own, kept))
-    return await _ordered(database, viewer, events, kept, None, own)
+    return await _ordered(receipts, events, kept, None, page)

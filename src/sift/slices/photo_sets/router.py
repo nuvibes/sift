@@ -32,6 +32,7 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import made_by
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history_entity import press_files_page
+from sift.kernel.access.history_line import PageOf
 from sift.kernel.access.history_members import history_of_photo_set
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
 from sift.kernel.covers import (
@@ -410,12 +411,15 @@ async def history_of_a_photo_set(
     await _require_set(access, viewer, photo_set_id)
     # Decisions that can never be taken back are offered no Undo, asked of the reversers.
     final = [one.name for one in workbench.reversers if not one.reversible]
+    # A search is of the words, so it needs every line worded.
+    page = None if q.strip() else PageOf(offset, limit)
     events = await history_of_photo_set(
         database,
         viewer,
         photo_set_id,
         final_queues=final,
         bench=workbench,
+        page=page,
         access=access,
     )
     return await history_page(access, viewer, events, offset=offset, limit=limit, words=q)

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from sift.kernel.access import sentences as say
@@ -344,9 +344,10 @@ def _decision_events(
     under: Mapping[str, Line] | None = None,
     own: Piece | None = None,
     beside: Mapping[str, tuple[FaceAnswer, ...]] | None = None,
+    unsaid: Collection[str] = (),
 ) -> list[Event]:
     """A bulk judgement that named this page's thing, plus the moment it was taken back; `own` is
-    the file, on a file's page, and `beside` is `faces_beside`."""
+    the file, on a file's page, `beside` is `faces_beside`, and `unsaid` the ones worded later."""
     if own is not None:
         # The file's own thread says each of these by the act written under the receipt.
         rows = [row for row in rows if row["queue"] not in ON_FILES_QUEUES]
@@ -386,6 +387,7 @@ def _decision_events(
                 faces=(beside or {}).get(str(row["id"])) or faces_answered_of(row["payload"]),
                 stored_words=lines is None or str(row["id"]) not in lines,
                 more_pieces=(under or {}).get(str(row["id"]), ()),
+                unsaid=str(row["id"]) if str(row["id"]) in unsaid else None,
             )
         )
         if reversed_at is None:
@@ -397,6 +399,7 @@ def _decision_events(
                 actor_name=None,
                 kind="undone",
                 pieces=say.undone(line),
+                unsaid=str(row["id"]) if str(row["id"]) in unsaid else None,
             )
         )
     return events

@@ -25,7 +25,7 @@ from starlette.responses import Response
 from sift.kernel import media, svg_raster
 from sift.kernel.access import Repository, ShownCover, Viewer
 from sift.kernel.access.default_covers import standing
-from sift.kernel.access.history_line import found_in
+from sift.kernel.access.history_line import PageOf, found_in
 from sift.kernel.config import Settings
 from sift.kernel.content.identity import ContentStore, Derivative, DerivativeKind, params_key
 from sift.kernel.cover_frame import CoverFrame, frame_of, picture_named, stored_frame
@@ -806,9 +806,9 @@ async def history_page(
     """The page of a whole thread that ends `offset` lines before its newest; with `words`, of
     the lines they are found in (`history_line.found_in`), counted the same way."""
     events = found_in(events, words, also)
-    end = max(0, len(events) - offset)
+    shown = events[PageOf(offset, limit).among(len(events))]
     return HistoryPage(
-        items=await history_covered(access, viewer, events[max(0, end - limit) : end]),
+        items=await history_covered(access, viewer, shown),
         total=len(events),
         offset=offset,
     )

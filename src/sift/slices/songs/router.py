@@ -47,6 +47,7 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import made_by
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history_entity import press_files_page
+from sift.kernel.access.history_line import PageOf
 from sift.kernel.access.history_members import history_of_song
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
 from sift.kernel.covers import (
@@ -355,7 +356,11 @@ async def history_of_a_song(
     beside it for why the registry is asked which decisions can never be taken back."""
     await _require_song(access, viewer, song_id)
     final = [one.name for one in workbench.reversers if not one.reversible]
-    events = await history_of_song(database, viewer, song_id, final_queues=final, bench=workbench)
+    # A search is of the words, so it needs every line worded.
+    page = None if q.strip() else PageOf(offset, limit)
+    events = await history_of_song(
+        database, viewer, song_id, final_queues=final, bench=workbench, page=page
+    )
     return await history_page(access, viewer, events, offset=offset, limit=limit, words=q)
 
 

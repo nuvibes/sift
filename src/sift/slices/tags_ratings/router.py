@@ -38,6 +38,7 @@ from sift.kernel.access import (
 from sift.kernel.access.catalog import by_user as made_by_user
 from sift.kernel.access.entity_facets import ENTITY_MATCH_LENGTH, entity_askable
 from sift.kernel.access.history_entity import history_of_tag
+from sift.kernel.access.history_line import PageOf
 from sift.kernel.access.made_person import let_go_of_made_tag, press_putting_on
 from sift.kernel.changes import AssetOpinion
 from sift.kernel.content import EntityStateStore, PinnableKind, PinView, PinWrite
@@ -381,7 +382,11 @@ async def history_of_a_tag(
         raise _missing()
     # No Undo is offered on what the reversers say can never be taken back.
     final = [one.name for one in workbench.reversers if not one.reversible]
-    events = await history_of_tag(database, viewer, tag_id, final_queues=final, bench=workbench)
+    # A search is of the words, so it needs every line worded.
+    page = None if q.strip() else PageOf(offset, limit)
+    events = await history_of_tag(
+        database, viewer, tag_id, final_queues=final, bench=workbench, page=page
+    )
     return await history_page(access, viewer, events, offset=offset, limit=limit, words=q)
 
 

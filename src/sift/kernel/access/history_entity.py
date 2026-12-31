@@ -4,7 +4,8 @@ with them."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import sentences as say
@@ -50,7 +51,8 @@ from sift.kernel.access.history_folds import (
 )
 from sift.kernel.access.history_hands import linked_by_hand
 from sift.kernel.access.history_ledger import granted_to
-from sift.kernel.access.history_receipts import files_counted, the_one_files
+from sift.kernel.access.history_line import PageOf
+from sift.kernel.access.history_receipts import files_counted, kept_answers_of, the_one_files
 from sift.kernel.access.history_thing_acts import DOWNLOADED_FROM, download_day_files
 from sift.kernel.access.history_unshown import unshown_said
 from sift.kernel.access.history_usernames import site_username_lines
@@ -66,7 +68,7 @@ from sift.kernel.access.sentences import (
 from sift.kernel.access.viewer import Viewer
 from sift.kernel.access.visibility_verdict import FILE_SEEN_BY_VIEWER, seen_by
 from sift.kernel.access.worded import decided_said, lines_under
-from sift.kernel.db import Database
+from sift.kernel.db import Database, Row
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import LEDGER_QUEUE
 from sift.kernel.wire import HistoryFilesPage, HistoryLink
@@ -394,24 +396,70 @@ async def _ledger_events(
     return [*runs_not_drawn(linked, ledger), *ledger]
 
 
-async def _decided_events(
+@dataclass(frozen=True, slots=True)
+class _Decided:
+    """The receipts a queue wrote about one of these things, with their Undo and reversal, in
+    their places; `unsaid` are worded once it is known which of them the page shows."""
+
+    database: Database
+    viewer: Viewer
+    own: Piece
+    rows: Sequence[Row]
+    who: _Who
+    final: frozenset[str]
+    bench: Workbench | None
+
+    async def lines(
+        self, rows: Sequence[Row], among: Sequence[Row], unsaid: Collection[str] = ()
+    ) -> list[Event]:
+        """The lines of `among`, the ones of `rows` worded and the `unsaid` marked."""
+        said = await decided_said(self.database, self.bench, self.viewer, rows, own=self.own)
+        return _decision_events(
+            among,
+            self.who,
+            final=self.final,
+            bench=self.bench,
+            files=await files_of_decisions(self.database, rows),
+            lines={key: line.pieces for key, line in said.items()},
+            under=lines_under(said),
+            unsaid=unsaid,
+        )
+
+    async def placed(self, page: PageOf | None) -> list[Event]:
+        """Every line, worded where no `page` is asked for. A stash-box answer kept is worded at
+        once: another line may be folded into it, by its words."""
+        if page is None:
+            return await self.lines(self.rows, self.rows)
+        early = [row for row in self.rows if kept_answers_of(row["payload"])]
+        told = {str(row["id"]) for row in early}
+        return await self.lines(early, self.rows, {str(row["id"]) for row in self.rows} - told)
+
+    async def said(self, events: Sequence[Event]) -> list[Event]:
+        """The events with the words of those that still had none."""
+        wanted = {one.unsaid for one in events if one.unsaid is not None}
+        if not wanted:
+            return list(events)
+        rows = [row for row in self.rows if str(row["id"]) in wanted]
+        worded = {
+            (one.unsaid, one.kind == "undone"): replace(one, unsaid=None)
+            for one in await self.lines(rows, rows, {str(row["id"]) for row in rows})
+        }
+        return [worded.get((one.unsaid, one.kind == "undone"), one) for one in events]
+
+
+async def _decided_by(
     database: Database,
     viewer: Viewer,
     own: Piece,
     here: set[str],
     final_queues: Sequence[str],
     bench: Workbench | None = None,
-) -> list[Event]:
-    """The receipts a queue wrote about one of these things, with their Undo and reversal: the
-    person thread's body."""
-    if not {"workbench_decisions", "workbench_decision_subjects"} <= here:
-        return []
-    decided = list(
-        await database.fetch_all(
-            _DECIDED,
-            {**verdict_of(viewer), "kind": own.kind, "subject": own.id, "ledger": LEDGER_QUEUE},
-        )
-    )
+) -> _Decided:
+    """The receipts of one of these things this viewer may be told of, not worded yet."""
+    decided: list[Row] = []
+    if {"workbench_decisions", "workbench_decision_subjects"} <= here:
+        asked = {"kind": own.kind, "subject": own.id, "ledger": LEDGER_QUEUE}
+        decided = list(await database.fetch_all(_DECIDED, {**verdict_of(viewer), **asked}))
     # Read before the actors resolve, so one lookup names everybody.
     who = _Who(
         viewer=viewer,
@@ -419,29 +467,32 @@ async def _decided_events(
             database, [str(row["user_id"]) for row in decided if row["user_id"] is not None]
         ),
     )
-    said = await decided_said(database, bench, viewer, decided, own=own)
-    return _decision_events(
-        decided,
-        who,
-        final=frozenset(final_queues),
-        bench=bench,
-        files=await files_of_decisions(database, decided),
-        lines={key: line.pieces for key, line in said.items()},
-        under=lines_under(said),
-    )
+    return _Decided(database, viewer, own, decided, who, frozenset(final_queues), bench)
 
 
 async def _ordered(
-    database: Database,
-    viewer: Viewer,
+    decided: _Decided,
     events: list[Event],
     kept: int,
     access: Repository | None,
-    own: Piece,
+    page: PageOf | None,
 ) -> list[Event]:
-    """The newest `kept` in the one order (`history.ordered`)."""
+    """The newest `kept` in the one order (`history.ordered`). With a `page`, only its lines are
+    worded, and the rest hold their places with no words at all."""
     events = ordered(one_line_per_kept(events))[-kept:]
-    return await unshown_said(database, access, viewer, events, own=own)
+    at = slice(None) if page is None else page.among(len(events))
+    shown = await unshown_said(
+        decided.database,
+        access,
+        decided.viewer,
+        await decided.said(events[at]),
+        own=decided.own,
+    )
+    if page is None:
+        return shown
+    blank = [replace(one, pieces=(), more_pieces=(), detail=()) for one in events]
+    blank[at] = shown
+    return blank
 
 
 def _bounded(limit: int) -> int:
@@ -461,6 +512,7 @@ async def history_of_tag(
     limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
+    page: PageOf | None = None,
 ) -> list[Event]:
     """Everything that happened to one tag, oldest first. Unscoped: the route resolves the tag
     first; the viewer only gates the sharing."""
@@ -487,7 +539,8 @@ async def history_of_tag(
         )
     ]
     # The receipts first, so a tagging a card says leaves the count.
-    decided = await _decided_events(database, viewer, own, here, final_queues, bench)
+    receipts = await _decided_by(database, viewer, own, here, final_queues, bench)
+    decided = await receipts.placed(page)
     events.extend(
         await _counted_events(
             database,
@@ -522,7 +575,7 @@ async def history_of_tag(
         events.extend(await _grant_events(database, viewer, own))
     events.extend(decided)
     events.extend(await _ledger_events(database, viewer, own, kept, linked))
-    return await _ordered(database, viewer, events, kept, None, own)
+    return await _ordered(receipts, events, kept, None, page)
 
 
 def _receipts_in(here: set[str]) -> bool:
@@ -552,6 +605,7 @@ async def history_of_site(
     limit: int = EVERY_LINE,
     final_queues: Sequence[str] = (),
     bench: Workbench | None = None,
+    page: PageOf | None = None,
 ) -> list[Event]:
     """Everything that happened to one site, oldest first."""
     kept = _bounded(limit)
@@ -574,7 +628,8 @@ async def history_of_site(
             )
         )
     events.extend(await site_username_lines(database, viewer, own, here))
-    decided = await _decided_events(database, viewer, own, here, final_queues, bench)
+    receipts = await _decided_by(database, viewer, own, here, final_queues, bench)
+    decided = await receipts.placed(page)
     events.extend(
         await _counted_events(
             database,
@@ -611,7 +666,7 @@ async def history_of_site(
     events.extend(
         await _ledger_events(database, viewer, own, kept, linked, name_now=str(site["name"]))
     )
-    return await _ordered(database, viewer, events, kept, None, own)
+    return await _ordered(receipts, events, kept, None, page)
 
 
 async def press_files_page(

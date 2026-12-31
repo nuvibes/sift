@@ -121,6 +121,8 @@ class Event:
     #: A line counting many files, a press on them or a day of downloads: the act that pages them and
     #: how many this viewer may see, the first page in `detail` and the rest from the page's route.
     press: tuple[str, int] | None = None
+    #: The decision this line still has to be worded from, while only its place is known.
+    unsaid: str | None = None
 
     @property
     def what(self) -> str:
@@ -317,6 +319,18 @@ DEFAULT_LIMIT = 50
 MAX_LIMIT = 500
 #: A thing's own History is read whole and counted, then shown a page at a time.
 EVERY_LINE = 1 << 31
+
+
+@dataclass(frozen=True, slots=True)
+class PageOf:
+    """The page of a thread that ends `offset` lines before its newest."""
+
+    offset: int
+    limit: int
+
+    def among(self, lines: int) -> slice:
+        end = max(0, lines - self.offset)
+        return slice(max(0, end - self.limit), end)
 
 
 def found_in(
