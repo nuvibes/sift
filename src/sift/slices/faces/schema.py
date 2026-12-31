@@ -36,7 +36,6 @@ from sift.slices.faces.schema_pairs import PAIRS_56
 from sift.slices.faces.schema_set_aside import SET_ASIDE_58
 from sift.slices.faces.schema_subscriptions import SUBSCRIPTIONS_53
 from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
-from sift.slices.faces.schema_weak import to_version_60
 
 log = get_logger(__name__)
 
@@ -786,6 +785,8 @@ _SEEN_WEAK = {"weak": "ALTER TABLE face_pile_seen ADD COLUMN weak INTEGER NOT NU
 
 
 async def _to_version_60(connection: Connection) -> None:
+    from sift.slices.faces.schema_weak import to_version_60
+
     await _add_columns(connection, "face_piles", _MOSTLY_WEAK)
     await _add_columns(connection, "face_pile_seen", _SEEN_WEAK)
     await to_version_60(connection)

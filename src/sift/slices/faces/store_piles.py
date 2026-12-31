@@ -21,7 +21,6 @@ from sift.slices.faces.models import (
     PileStatus,
     Vector,
 )
-from sift.slices.faces.schema_weak import MARK, WEIGHED
 from sift.slices.faces.store_pictures import (
     PicturesStore,
 )
@@ -137,6 +136,8 @@ class PilesStore(PicturesStore):
     async def weigh_piles(self, touched: Sequence[str] | None = None) -> int:
         """Mark the groups that are mostly not faces, of the `touched` ones or of every group, and
         clear the mark of the ones that no longer are; how many marks moved."""
+        from sift.slices.faces.schema_weak import MARK, WEIGHED
+
         asked = {"every": int(touched is None), "piles": json.dumps(list(touched or ()))}
         rows = await self._db.sweep_all(WEIGHED, asked, what="groups mostly not faces")
         if rows:

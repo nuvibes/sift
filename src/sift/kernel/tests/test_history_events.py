@@ -383,21 +383,21 @@ async def test_a_line_names_its_object_today_and_a_rename_keeps_the_names_of_its
         actor=Actor.user(actors.admin.id),
         verb="linked",
         subject=Subject(kind="asset", id=world.solo, name="a.mp4"),
-        object=Object(kind="person", id=world.person, name="First Name"),
+        object=Object(kind="person", id=world.person, name="Ilva Brennan"),
     )
     renamed = await _event(
         temp_db,
         actor=Actor.user(actors.admin.id),
         verb="renamed",
-        subject=Subject(kind="person", id=world.person, name="Second Name"),
+        subject=Subject(kind="person", id=world.person, name="Bryn Calloway"),
     )
-    await temp_db.execute("UPDATE people SET name = 'Third Name' WHERE id = ?", (world.person,))
+    await temp_db.execute("UPDATE people SET name = 'Ada Lovelace' WHERE id = ?", (world.person,))
 
     lines = {one.id: one for one in await events_recent(temp_db, actors.admin)}
 
     person = lines[linked].object
-    assert person is not None and person.name == "Third Name"
-    assert [one.name for one in lines[renamed].subjects] == ["Second Name"]
+    assert person is not None and person.name == "Ada Lovelace"
+    assert [one.name for one in lines[renamed].subjects] == ["Bryn Calloway"]
 
 
 @pytest.mark.parametrize(
