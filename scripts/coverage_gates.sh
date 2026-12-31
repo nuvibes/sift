@@ -456,6 +456,7 @@ access_part() {  # access_part <k>
     src/sift/slices/swap/tests/test_history_words.py \
     src/sift/slices/faces/tests/test_export_waiting.py \
     src/sift/slices/people/tests/test_off_files_history.py \
+    src/sift/slices/people/tests/test_on_files.py \
     src/sift/slices/people/tests/test_facets_added_and_asked.py \
     src/sift/slices/people/tests/test_merge_last_write.py \
     src/sift/slices/people/tests/test_counted_lines.py \

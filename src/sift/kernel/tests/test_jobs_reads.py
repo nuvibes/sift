@@ -1758,6 +1758,33 @@ def test_rows_that_name_the_same_products_are_parked_where_they_are_blocked() ->
 
 
 @pytest.mark.integration
+async def test_a_stopped_task_is_told_with_its_payload_and_not_before_its_cancel_moment(
+    job_queue: JobQueue,
+) -> None:
+    """A file's failed or canceled task is found by it: a cancel only from its own moment on, so an
+    older cancel already told of does not answer again."""
+    failed = await job_queue.enqueue("make_a_thing", {"asset_id": "a-1"}, require_handler=False)
+    canceled = await job_queue.enqueue("make_a_thing", {"asset_id": "a-2"}, require_handler=False)
+    await job_queue._db.execute(
+        "UPDATE jobs SET state = 'failed', updated_at = 100 WHERE id = ?", (failed,)
+    )
+    await job_queue._db.execute(
+        "UPDATE jobs SET state = 'canceled', updated_at = 200 WHERE id = ?", (canceled,)
+    )
+
+    found = await job_queue.stopped_for(["make_a_thing"], ["a-1", "a-2"], canceled_after=0)
+    assert {(row["type"], row["payload"]["asset_id"]) for row in found} == {
+        ("make_a_thing", "a-1"),
+        ("make_a_thing", "a-2"),
+    }
+
+    # The cancel's own moment is already past: only the failure is told again.
+    later = await job_queue.stopped_for(["make_a_thing"], ["a-1", "a-2"], canceled_after=200)
+    assert {row["payload"]["asset_id"] for row in later} == {"a-1"}
+    assert await job_queue.stopped_for([], ["a-1"], canceled_after=0) == []
+
+
+@pytest.mark.integration
 async def test_a_file_being_read_brings_every_product_nearer(job_queue: JobQueue) -> None:
     from sift.kernel.content.identity_owed import BEING_READ
 

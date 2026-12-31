@@ -618,3 +618,18 @@ async def test_a_cover_is_picked_beside_a_filing_before_the_step_that_adds_the_m
     assert row is not None and row["cover_asset_id"] is not None
     assert await temp_db.fetch_one(visibility_deferred.NEXT_FILING) is not None
     await _paged(temp_db)
+
+
+async def test_what_a_stop_left_part_taken_is_taken_to_its_end_before_anything_is_served(
+    temp_db: Database, actors: Actors, world: World
+) -> None:
+    """A narrowing with a stop left halfway through: taken the rest of the way at the next start,
+    so nobody is shown files its press already took from them."""
+    async with temp_db.write() as connection:
+        await connection.execute(
+            "INSERT INTO visibility_filing (user_id, object_type, object_id, takes)"
+            " VALUES (?, 'tag', ?, 1)",
+            (actors.guest.id, world.tag),
+        )
+        await visibility_deferred.take_the_rest(connection)
+    assert await temp_db.fetch_one(visibility_deferred.NEXT_TAKING) is None

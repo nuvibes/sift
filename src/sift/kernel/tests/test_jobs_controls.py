@@ -1366,6 +1366,37 @@ async def test_a_cancel_of_a_pass_stops_its_types_and_nothing_else(job_queue: Jo
     assert (await job_queue.get(kept)).state is JobState.QUEUED  # type: ignore[union-attr]
 
 
+async def test_a_products_cancel_tells_its_listener_only_the_products_it_was_asked_of(
+    job_queue: JobQueue,
+) -> None:
+    """A step making two products, canceled by a press naming only one: a listener that raises
+    keeps none from hearing the one it was asked of, never the other the step also made."""
+    told: list[tuple[set[str], set[str]]] = []
+
+    async def raising(kinds: set[str], products: set[str]) -> None:
+        raise RuntimeError("it broke")
+
+    async def listener(kinds: set[str], products: set[str]) -> None:
+        told.append((kinds, products))
+
+    job_queue.listen_for_called_off(raising)
+    job_queue.listen_for_called_off(listener)
+    await job_queue.enqueue(
+        "media_step", {"products": ["thumbs", "previews"]}, require_handler=False
+    )
+
+    assert await job_queue.cancel_types(["media_step"], ["thumbs"]) == 1
+
+    assert told == [({"media_step"}, {"thumbs"})]
+
+    # Cancel all names no product, so everything its steps made is told.
+    await job_queue.enqueue(
+        "media_step", {"products": ["thumbs", "previews"]}, require_handler=False
+    )
+    await job_queue.cancel_everything()
+    assert told[1:] == [({"media_step"}, {"thumbs", "previews"})]
+
+
 async def test_a_cancel_of_a_product_stops_only_the_steps_making_nothing_else(
     job_queue: JobQueue,
 ) -> None:

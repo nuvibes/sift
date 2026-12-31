@@ -6,6 +6,7 @@ set up directly, and each answer is a refusal somebody can act on rather than an
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
 from collections.abc import Callable
@@ -207,6 +208,24 @@ def test_a_move_that_fails_after_the_name_is_claimed_clears_the_claim(tmp_path: 
 
     assert not destination.exists()
     assert not source.exists()
+
+
+def test_a_move_the_disk_refuses_leaves_the_file_and_names_its_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failure that is neither a file held open nor one that went."""
+    source, destination = tmp_path / "clip.mp4", tmp_path / "new.mp4"
+    source.write_bytes(b"bytes")
+
+    def refused(_source: object, _destination: object) -> None:
+        raise OSError(errno.EIO, os.strerror(errno.EIO))
+
+    monkeypatch.setattr(os, "replace", refused)
+    with pytest.raises(OrganizeRefused, match=r"couldn't move that file .*folder's permissions"):
+        claim_and_move(source, destination)
+
+    assert source.read_bytes() == b"bytes"
+    assert not destination.exists()
 
 
 # --- the table ----------------------------------------------------------------------------------

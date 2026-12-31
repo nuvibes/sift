@@ -430,6 +430,12 @@ async def test_a_press_of_many_pages_is_one_receipt_and_one_taken_back_between_i
     assert begun.receipts == {ada: receipt}
     stored = await ledger.decision(receipt)
     assert stored is not None and begun.at == json.loads(stored.payload)["at"]
+
+    # A receipt this user cannot see, or that no longer stands: skipped, not an error.
+    none_left = await press_putting_on(
+        temp_db, PEOPLE_ON_FILES_QUEUE, admin.id, begun=["never-a-receipt"]
+    )
+    assert none_left.receipts == {}
     assert await ledger.mark_reversed(receipt)
     await people.assign(files[5:], [ada], actor=Actor.user(admin.id), names={ada: ADA}, press=begun)
 

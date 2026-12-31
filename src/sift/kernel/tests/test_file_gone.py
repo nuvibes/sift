@@ -13,8 +13,15 @@ from sift.kernel.changes import About, ChangeBus
 from sift.kernel.content import ContentStore
 from sift.kernel.db import Database
 from sift.kernel.ingress import ALLOWED_MEDIA
-from sift.kernel.jobs import JobContext, JobQueue, file_gone, register_handler
-from sift.kernel.jobs.file_gone import ForgetWaitingTasks
+from sift.kernel.jobs import Job, JobContext, JobQueue, JobState, file_gone, register_handler
+from sift.kernel.jobs.file_gone import (
+    MOVED_MEANWHILE,
+    ForgetWaitingTasks,
+    being_moved,
+    found_at,
+    held_if_moved,
+)
+from sift.kernel.jobs.queue_rows import JobHeld
 from sift.kernel.tests.jobs_helpers import _state, noop_handler
 from sift.testing.fixtures import LibraryRoot
 
@@ -176,3 +183,84 @@ async def test_a_delete_stops_only_the_tasks_running_on_its_files(job_queue: Job
 
     assert await job_queue.call_off_readers(["none"]) == {}
     assert await job_queue.call_off_readers(["one"]) == {"one": [ids["reads"]]}
+
+
+def _a_job(asset_id: str) -> Job:
+    return Job(
+        id="j-1",
+        parent_id=None,
+        type="probe",
+        state=JobState.RUNNING,
+        priority=1,
+        payload={"asset_id": asset_id},
+        progress=0.0,
+        attempts=0,
+        max_attempts=1,
+        claimed_by=None,
+        heartbeat_at=None,
+        error=None,
+        note=None,
+        run_after=None,
+        created_at=0,
+        updated_at=0,
+    )
+
+
+def _where(asset_id: str, root_id: str, rel_path: str):  # type: ignore[no-untyped-def]
+    from sift.kernel.content.identity_models import Location, LocationStatus
+
+    return Location(
+        id="loc-1",
+        asset_id=asset_id,
+        root_id=root_id,
+        folder_id=None,
+        rel_path=rel_path,
+        filename=rel_path.rsplit("/", 1)[-1],
+        size_bytes=1,
+        mtime=0,
+        status=LocationStatus.PRESENT,
+        first_seen_at=0,
+        last_seen_at=0,
+    )
+
+
+def test_a_folder_named_twice_as_being_moved_waits_for_both_to_let_go() -> None:
+    """Nested moves of the same folder, such as a rename inside a larger move: letting go of the
+    inner one leaves the outer still holding it."""
+    with being_moved("root-1", "a/b"):
+        with being_moved("root-1", "a/b"):
+            assert file_gone.on_its_way("root-1", "a/b/c.mp4")
+        assert file_gone.on_its_way("root-1", "a/b/c.mp4"), "the outer move is still under way"
+    assert not file_gone.on_its_way("root-1", "a/b/c.mp4")
+
+
+async def test_a_task_told_its_own_file_is_on_its_way_is_held_not_read_there(
+    content_store: ContentStore,
+) -> None:
+    """What `found_at` guards: a task about to read the very file a move is taking elsewhere is
+    held, in the words every hold says."""
+    here = _where("a-1", "root-1", "a/file.mp4")
+    with being_moved("root-1", "a/file.mp4"):
+        found_at(here)  # A request's read is no task's, so nothing holds it.
+    async with held_if_moved(content_store, _a_job("a-1")):
+        with being_moved("root-1", "a/file.mp4"), pytest.raises(JobHeld) as held:
+            found_at(here)
+    assert held.value.args[0] == MOVED_MEANWHILE
+
+
+async def test_a_task_the_library_cannot_be_asked_about_fails_as_it_was(
+    content_store: ContentStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The failure stands where the library itself cannot answer whether the file moved: nothing is
+    hidden behind a guess that it did."""
+
+    async def raises(*_args: object, **_kwargs: object) -> object:
+        raise RuntimeError("the library cannot be asked")
+
+    monkeypatch.setattr(content_store, "location", raises)
+    here = _where("a-2", "root-1", "a/file.mp4")
+
+    with pytest.raises(RuntimeError, match="broke it"):
+        async with held_if_moved(content_store, _a_job("a-2")):
+            found_at(here)
+            raise RuntimeError("broke it")

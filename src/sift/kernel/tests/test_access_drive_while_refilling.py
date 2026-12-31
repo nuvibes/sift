@@ -4,13 +4,21 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 
-from sift.kernel.access import visibility_refill
+from sift.kernel.access import Repository, visibility_refill
 from sift.kernel.access.repository.assets import DRIVE_CONCEALED, DRIVE_LIBRARY, DRIVE_VERDICT
-from sift.kernel.access.repository.read_file_counts import _VIEWER_STATS, _sorted_drive_of
+from sift.kernel.access.repository.read_file_counts import (
+    _ONLY_SHARED,
+    _VIEWER_STATS,
+    _Asked,
+    _sorted_drive_of,
+)
 from sift.kernel.access.repository.read_files import _drive_of
-from sift.kernel.db import Database
+from sift.kernel.db import Database, Row
+from sift.testing.fixtures import Actors
 
 pytestmark = pytest.mark.unit
 
@@ -70,3 +78,24 @@ async def test_a_total_that_reads_low_while_it_refills_walks_the_library(db: Dat
 async def test_a_viewer_with_no_counts_and_no_refill_has_no_row(db: Database) -> None:
     await db.execute("DELETE FROM viewer_stats WHERE user_id = 'u'")
     assert await db.fetch_one(_VIEWER_STATS, ("u",)) is None
+
+
+async def test_a_wall_of_shared_files_is_counted_the_long_way_while_the_kept_total_refills(
+    access: Repository, actors: Actors
+) -> None:
+    """The kept total only stands while it is whole: read off while a refill is under way, it would
+    be short, so the count falls back to asking the files themselves."""
+    refilling = cast("Row", {"refilling": True})
+    asked = _Asked(
+        sort="added",
+        tag_id=None,
+        collection_id=None,
+        photo_set_id=None,
+        hidden_only=False,
+        pinned_first=False,
+        seed=None,
+    )
+
+    assert (
+        await access._shared_total(actors.admin, refilling, _ONLY_SHARED, asked, reveal=0) is None
+    )
