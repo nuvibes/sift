@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* Performance: this device, and how Sift is doing on it. */
 	import { faultOr } from '$lib/api/fault';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import { fetchSettings, saveSettings } from '$lib/settings-ui/settings';
 	import {
 		jobChanges,
@@ -159,7 +159,7 @@
 		   server, not in this tab), so the first thing to do is ask, not offer. */
 		try {
 			selfTest = await fetchSelfTest();
-			if (selfTest.running) void watch();
+			if (selfTest.running && !left) void watch();
 		} catch {
 			selfTest = null; // not an admin, or the server did not answer. The panel simply stays away.
 		}
@@ -220,12 +220,17 @@
 		}
 	}
 
-	/* Poll until the server says it has finished; the run is the server's, so a page left finds it. */
+	let left = false;
+	onDestroy(() => (left = true));
+
+	/* Poll until the server says it has finished, or this page is left: the run is the server's, so
+	   the page finds it again. */
 	async function watch() {
 		testing = true;
 		try {
 			for (;;) {
 				await new Promise((wake) => setTimeout(wake, POLL_MS));
+				if (left) return;
 				selfTest = await fetchSelfTest();
 				if (!selfTest.running) return;
 			}

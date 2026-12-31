@@ -19,6 +19,13 @@ class Family(StrEnum):
     OTHER = "other"
 
 
+class ModelsOf(StrEnum):
+    """Whose models a pass waits for, by the settings section they are downloaded in."""
+
+    FACES = "faces"
+    SEMANTIC = "semantic"
+
+
 #: What each family is called on screen.
 FAMILY_LABELS: dict[Family, str] = {
     Family.SCAN: "Scan",

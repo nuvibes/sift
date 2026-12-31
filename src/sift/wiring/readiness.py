@@ -6,11 +6,17 @@ from __future__ import annotations
 from dataclasses import replace
 
 from sift.kernel.jobs import Readiness
+from sift.kernel.jobs.families import ModelsOf
 from sift.kernel.ml.child import STILL_CHECKING
 from sift.slices import faces, semantic, watermarks
 from sift.slices.faces.service_base import FACES_SWITCHED_OFF
 
 SMART_SEARCH_OFF = "Smart Search is turned off. Turn it on in Settings > Smart Search."
+#: The row says the way to the download beside it.
+SMART_SEARCH_MODELS = (
+    "The Smart Search models haven't been downloaded yet. "
+    "This will run as soon as they are downloaded."
+)
 
 
 async def meaning_cannot_run(meaning: semantic.SemanticService) -> str | None:
@@ -40,7 +46,7 @@ async def recognition_can_run(service: faces.FaceService) -> Readiness:
     if problem is not None:
         return Readiness(ready=False, problem=problem)
     if not await service.ready():
-        return Readiness(ready=False, problem=faces.MODELS_NOT_INSTALLED)
+        return Readiness(ready=False, problem=faces.MODELS_NOT_INSTALLED, lacks=ModelsOf.FACES)
     if checking:
         # Held rather than handed out: on a runtime that cannot start, each file would fail.
         return Readiness(ready=False, problem=STILL_CHECKING)
@@ -64,4 +70,6 @@ async def meaning_can_run(service: semantic.SemanticService) -> Readiness:
         return Readiness(ready=False, problem=STILL_CHECKING)
     if state.ready:
         return Readiness(ready=True)
+    if state.why is semantic.SmartSearchWhy.NO_MODELS:
+        return Readiness(ready=False, problem=SMART_SEARCH_MODELS, lacks=ModelsOf.SEMANTIC)
     return Readiness(ready=False, problem=state.problem or SMART_SEARCH_OFF)

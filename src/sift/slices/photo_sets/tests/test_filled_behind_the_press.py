@@ -158,7 +158,7 @@ def test_undo_part_way_leaves_no_set_no_filling_and_no_line_but_its_own(
 def test_a_stop_part_way_is_taken_up_at_the_next_start(
     client: TestClient, shoot: Shoot, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    sign_in(client, "admin")
+    user = sign_in(client, "admin")
     path = db_path(client)
     with monkeypatch.context() as held:
         _held_back(held)
@@ -183,6 +183,8 @@ def test_a_stop_part_way_is_taken_up_at_the_next_start(
         await part_of_app(app, filling.FILLING).resume(part_of_app(app, QUEUE))
 
     client.portal.call(start)  # type: ignore[union-attr]
+    asked = read(path, "SELECT requested_by FROM jobs WHERE type = ? ORDER BY id", (filling.FILL,))
+    assert asked[-1]["requested_by"] == user, "whose set it is"
 
     _filled(path, made["id"])
     assert _items(path, made["id"]) == shoot.pictures

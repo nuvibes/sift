@@ -316,7 +316,7 @@
 						onretry={(one) => void retry(one)}
 						oncancel={(one) => ([confirming, confirmOpen] = [one, true])}
 						held={heldNow(queue.page)}
-						which={pauses(job, shownState(job) === 'paused')}
+						which={pauses(job, shownState(job) === 'paused' || job.pausing)}
 						onpause={(one, which, paused) => void pause(one, which, paused)}
 					/>
 				{/each}

@@ -83,7 +83,13 @@ from sift.slices.media_jobs.activity_wire import Stopped as Stopped
 from sift.slices.media_jobs.folds import fold_tops
 from sift.slices.media_jobs.glance import glance_at, importing_said, stepping_back_now
 from sift.slices.media_jobs.jobs import REBUILD_PREVIEWS, REBUILD_THUMBNAILS, preview_recipe
-from sift.slices.media_jobs.reading import _timed, read_the_tasks
+from sift.slices.media_jobs.reading import (
+    UNFINISHED,
+    _timed,
+    left_off,
+    read_the_tasks,
+    runs_to_finish,
+)
 from sift.slices.media_jobs.router_controls import controls, held_views
 from sift.slices.media_jobs.shown import Shown
 
@@ -355,10 +361,6 @@ async def _one_failed(
     return next(iter(elsewhere.jobs), None)
 
 
-#: The states a run is not over in.
-_UNFINISHED = (JobState.RUNNING, JobState.PAUSED, JobState.BLOCKED, JobState.QUEUED)
-
-
 async def _runs_left(
     queue: JobQueue,
     page: JobPage,
@@ -372,26 +374,24 @@ async def _runs_left(
     folded list counts them; none on a read that neither folds nor names a kind."""
     if not fold and not kind:
         return None
-    upkeep = unlisted_job_types()
-    quiet = sorted((by_itself_job_types() | BACKGROUND) - upkeep)
+    upkeep, quiet = left_off()
     families = page.by_state
     if not fold:
         # The list is narrowed to one kind; the presses over the page still reach every run.
-        listed = await queue.list(tops_only=True, leaving_out=sorted(upkeep), quiet=quiet, limit=1)
+        listed = await queue.list(tops_only=True, leaving_out=upkeep, quiet=quiet, limit=1)
         families = listed.by_state
-    placed = await queue.placed_for_later({*upkeep, *quiet})
-    unfinished = max(0, sum(families.get(state.value, 0) for state in _UNFINISHED) - placed)
+    unfinished = await runs_to_finish(queue, families)
     if pool is None or unfinished == 0:
         return RunsLeft(unfinished=unfinished, paused=0, to_pause=unfinished)
     pause = pool.holding.pause
     watched = {
-        kind: sum(states.get(kind, {}).get(state.value, 0) for state in _UNFINISHED)
+        kind: sum(states.get(kind, {}).get(state.value, 0) for state in UNFINISHED)
         for kind in watched_job_types()
     }
     if pause.everything:
         spared = sum(many for kind, many in watched.items() if not pause.holds(kind))
         return RunsLeft(unfinished=unfinished, paused=max(0, unfinished - spared), to_pause=0)
-    held = min(await queue.held_runs(pause, sorted(upkeep)), unfinished)
+    held = min(await queue.held_runs(pause, upkeep), unfinished)
     # One somebody started to watch is held by its own name alone, never by Pause all.
     by_name = sum(
         states.get(kind, {}).get(JobState.QUEUED.value, 0) for kind in watched if pause.holds(kind)
@@ -474,6 +474,7 @@ async def _page(
         importing=await importing_said(database, shown, *tasks.importing),
         **stepping_back_now(),
         paused=pool is not None and pool.holding.held_all,
+        checking_database=queue.database_being_checked,
     )
 
 

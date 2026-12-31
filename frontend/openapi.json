@@ -13228,6 +13228,11 @@
             ],
             "title": "Parent Id"
           },
+          "pausing": {
+            "default": false,
+            "title": "Pausing",
+            "type": "boolean"
+          },
           "position": {
             "anyOf": [
               {
@@ -13336,7 +13341,8 @@
           "reason",
           "ending",
           "later",
-          "names"
+          "names",
+          "pausing"
         ],
         "title": "JobView",
         "type": "object"
@@ -13352,6 +13358,12 @@
             },
             "title": "By Type",
             "type": "object"
+          },
+          "checking_database": {
+            "default": false,
+            "description": "Whether Sift is still checking its database after a start: no task starts until it has, one a person just pressed too.",
+            "title": "Checking Database",
+            "type": "boolean"
           },
           "counts": {
             "additionalProperties": {
@@ -13520,7 +13532,8 @@
           "step_back_share",
           "step_back_for",
           "step_back_over",
-          "paused"
+          "paused",
+          "checking_database"
         ],
         "title": "JobsPage",
         "type": "object"
@@ -18098,6 +18111,15 @@
         ],
         "title": "ModelsFetching",
         "type": "object"
+      },
+      "ModelsOf": {
+        "description": "Whose models a pass waits for, by the settings section they are downloaded in.",
+        "enum": [
+          "faces",
+          "semantic"
+        ],
+        "title": "ModelsOf",
+        "type": "string"
       },
       "ModelsOfferView": {
         "description": "The press that downloads every model, as Browse suggests it and Settings keeps it.",
@@ -23028,6 +23050,12 @@
             "title": "Arriving",
             "type": "integer"
           },
+          "checking_database": {
+            "default": false,
+            "description": "As on the jobs page.",
+            "title": "Checking Database",
+            "type": "boolean"
+          },
           "followed": {
             "additionalProperties": {
               "additionalProperties": {
@@ -23126,6 +23154,7 @@
           "running",
           "working",
           "password_wanted",
+          "checking_database",
           "stepping_back",
           "turbo_mode",
           "step_back_share",
@@ -32441,6 +32470,18 @@
       "Stopped": {
         "description": "How many jobs were stopped, and which where it was one.",
         "properties": {
+          "runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "After `cancel-all`, how many runs those were, as the page counts runs, and `task` names the one where it was one; null after a cancel of one row's work.",
+            "title": "Runs"
+          },
           "stopped": {
             "title": "Stopped",
             "type": "integer"
@@ -32458,6 +32499,7 @@
         },
         "required": [
           "stopped",
+          "runs",
           "task"
         ],
         "title": "Stopped",
@@ -35530,6 +35572,17 @@
               }
             ]
           },
+          "lacks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelsOf"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose models have to be downloaded first, by their settings section, where that is the `problem`."
+          },
           "last": {
             "anyOf": [
               {
@@ -35560,6 +35613,12 @@
             },
             "title": "On",
             "type": "array"
+          },
+          "parked": {
+            "default": 0,
+            "description": "How many of its tasks were tried and wait for what this device lacks, in no part of `waiting`.",
+            "title": "Parked",
+            "type": "integer"
           },
           "problem": {
             "anyOf": [
@@ -35620,9 +35679,11 @@
           "held",
           "later",
           "problem",
+          "lacks",
           "on",
           "running",
           "waiting",
+          "parked",
           "left",
           "done",
           "total",

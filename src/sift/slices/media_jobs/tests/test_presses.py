@@ -46,7 +46,7 @@ FILES = [f"01HX000000000000000000{n}A01" for n in range(1, 4)]
 #: A pass over the library's page: a top about no file, which nobody pressed file by file.
 _PAGE = (
     "INSERT INTO jobs (id, parent_id, type, state, payload, created_at, updated_at, root_id,"
-    " requested_by) VALUES (?, NULL, 'generate', 'blocked', ?, 1, 1, ?, NULL)"
+    " requested_by) VALUES (?, NULL, 'generate', 'queued', ?, 1, 1, ?, NULL)"
 )
 _ONE_DONE = "UPDATE jobs SET state = 'done' WHERE id = (SELECT MIN(id) FROM jobs WHERE type = ?)"
 
@@ -329,7 +329,7 @@ def test_a_press_beside_the_librarys_own_work_and_a_chore_reads_each_where_it_be
             row(
                 "01HX0000000000000000000J01",
                 "identify_file",
-                "blocked",
+                "queued",
                 {**pressed, "products": ["faces"]},
                 "presser",
             ),
@@ -340,7 +340,7 @@ def test_a_press_beside_the_librarys_own_work_and_a_chore_reads_each_where_it_be
                 {**pressed, "products": ["meaning"]},
                 "presser",
             ),
-            row("01HX0000000000000000000J03", "face_regroup", "blocked", {}, None),
+            row("01HX0000000000000000000J03", "face_regroup", "queued", {}, None),
         ],
     )
     chore_only = client.get("/api/jobs", params={"fold": True}).json()["families"]
@@ -350,7 +350,7 @@ def test_a_press_beside_the_librarys_own_work_and_a_chore_reads_each_where_it_be
 
     write_rows(
         db_path,
-        [row("01HX0000000000000000000J04", "face_scan", "blocked", {"asset_id": FILES[1]}, None)],
+        [row("01HX0000000000000000000J04", "face_scan", "queued", {"asset_id": FILES[1]}, None)],
     )
     beside = client.get("/api/jobs", params={"fold": True}).json()["families"]["identify"]
     library = {p["type"]: (p["done"], p["total"]) for p in before["identify"]["parts"]}

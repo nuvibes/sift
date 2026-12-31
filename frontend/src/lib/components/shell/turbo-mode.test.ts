@@ -114,8 +114,9 @@ describe('what the tooltip says', () => {
 		expect(turboModeTip('less', 25, 'input', [])).toBe(
 			"Sift's tasks are using a quarter of this device while you're working. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
+		held.queue = { running: 6 };
 		expect(turboModeTip('full', 25, 'input', [])).toBe(
-			"Sift's tasks are using all of this device, even though you're working. Press to go back to eco mode, which leaves room for other programs."
+			"Sift is running 6 tasks and may use all of this device, even though you're working. Press to go back to eco mode, which leaves room for other programs."
 		);
 	});
 
@@ -142,8 +143,9 @@ describe('what the tooltip says', () => {
 		expect(ecoWhy('others', [])).toBe('other programs are busy');
 		expect(ecoWhy('others', null)).toBe('other programs are busy');
 		expect(ecoWhy('input', ['graphics'])).toBe("you're working");
+		held.queue = { running: 1 };
 		expect(turboModeSays('full', 25, 'others', ['processor'])).toBe(
-			"Sift's tasks are using all of this device, even though other programs are using the CPU"
+			'Sift is running 1 task and may use all of this device, even though other programs are using the CPU'
 		);
 	});
 
@@ -179,7 +181,7 @@ describe('a video playing', () => {
 			"Sift's tasks are using a quarter of this device while a video is playing. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		expect(turboModeSays('full', 25)).toBe(
-			"Sift's tasks are using all of this device, even though a video is playing"
+			'Sift is running 2 tasks and may use all of this device, even though a video is playing'
 		);
 		expect(leafDimmed('less')).toBe(false);
 	});
@@ -193,7 +195,7 @@ describe("in the app's client mode", () => {
 			"Sift's tasks are using a quarter of the device running Sift while someone's working there. Press to switch to turbo mode, which lets Sift use the whole device."
 		);
 		expect(turboModeTip('full', 50, 'playing', [])).toBe(
-			"Sift's tasks are using all of the device running Sift, even though a video is playing. Press to go back to eco mode, which leaves room for other programs."
+			'Sift is running 2 tasks and may use all of the device running Sift, even though a video is playing. Press to go back to eco mode, which leaves room for other programs.'
 		);
 		expect(usingShare(25, 'others', ['processor'], true)).toBe(
 			"Sift's tasks are using a quarter of the device running Sift while other programs are using the CPU"

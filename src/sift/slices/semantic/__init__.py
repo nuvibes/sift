@@ -27,7 +27,7 @@ from sift.slices.semantic.jobs import (
 from sift.slices.semantic.records import Records
 from sift.slices.semantic.router import router
 from sift.slices.semantic.search import SemanticSearch
-from sift.slices.semantic.service import SERVICE, Readiness, SemanticService
+from sift.slices.semantic.service import SERVICE, Readiness, SemanticService, SmartSearchWhy
 from sift.slices.semantic.settings import describes_together
 from sift.slices.semantic.similar import SimilarFinder, Tier
 from sift.slices.semantic.store import DIMENSION, EXTENSION, STORE, Neighbour, VectorStore
@@ -77,6 +77,7 @@ __all__ = [
     "SemanticSearch",
     "SemanticService",
     "SimilarFinder",
+    "SmartSearchWhy",
     "Tier",
     "VectorStore",
     "WholePicture",

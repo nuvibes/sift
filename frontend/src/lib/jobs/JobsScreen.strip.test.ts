@@ -31,6 +31,7 @@ function job(id: string, state: Job['state'], name: string): Job {
 		ending: null,
 		later: null,
 		waits_for_password: false,
+		pausing: false,
 		reason: null
 	};
 }
@@ -49,6 +50,7 @@ function page(jobs: Job[], total = 9): JobsPage {
 		work: {},
 		families: {},
 		housekeeping: [],
+		checking_database: false,
 		stepping_back: false,
 		step_back_share: 25,
 		step_back_for: null,
@@ -289,7 +291,7 @@ describe('eco mode, under the strip', () => {
 		imports.queue = glanceOf({ running: 1, turbo_mode: true, step_back_for: 'input' });
 		flushSync();
 		expect(host.textContent).toContain(
-			"Sift's tasks are using all of this device, even though you're working."
+			"Sift is running 1 task and may use all of this device, even though you're working."
 		);
 	});
 

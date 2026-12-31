@@ -56,6 +56,7 @@ _LEFT = (
     "SELECT COUNT(*) AS sets, COALESCE(SUM(total), 0) AS total, COALESCE(SUM(done), 0) AS done"
     " FROM photo_set_filling WHERE done < total"
 )
+_ASKED = "SELECT DISTINCT user_id FROM photo_set_filling WHERE done < total LIMIT 2"
 _OF = (
     "SELECT photo_set_id, done, total FROM photo_set_filling WHERE done < total"
     " AND photo_set_id IN (SELECT value FROM json_each(?))"
@@ -124,10 +125,13 @@ class Filling:
         await queue.enqueue(FILL, {}, requested_by=by, dedupe=True)
 
     async def resume(self, queue: JobQueue) -> bool:
-        """At start: a set a stop left part way is handed back. Writes nothing where none is."""
-        if not (await self.left()).sets or await queue.is_live(FILL, {}):
+        """At start: a set a stop left part way is handed back, as the one user's who created all
+        that is left. Writes nothing where none is."""
+        asked = await self._db.fetch_all(_ASKED, ())
+        if not asked or await queue.is_live(FILL, {}):
             return False
-        await self.start(queue, by=None)
+        by = asked[0]["user_id"] if len(asked) == 1 else None
+        await self.start(queue, by=None if by is None else str(by))
         log.info("photo_sets.filling_resumed")
         return True
 

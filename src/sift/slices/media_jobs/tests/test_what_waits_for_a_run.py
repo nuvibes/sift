@@ -70,11 +70,11 @@ def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: Tes
     path = client.app.state.database.path  # type: ignore[attr-defined]
     _library(client)
     said = [_row(client, "generate")["left"]["on_request"]]
-    # Blocked, which no worker of the app takes.
+    # Paused, which no worker of the app takes.
     seed_job(
         path,
         "01HY00000000000000000000A1",
-        state="blocked",
+        state="paused",
         job_type="semantic_describe_beside",
         payload={"asset_id": FILES[0]},
     )
@@ -82,7 +82,7 @@ def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: Tes
     seed_job(
         path,
         "01HY00000000000000000000A2",
-        state="blocked",
+        state="paused",
         job_type="thumbnail",
         payload={"asset_id": FILES[1]},
     )
@@ -91,7 +91,7 @@ def test_a_pass_at_rest_holds_still_while_another_works_on_its_files(client: Tes
     seed_job(
         path,
         "01HY00000000000000000000A3",
-        state="blocked",
+        state="paused",
         job_type="probe",
         payload={"asset_id": FILES[2]},
     )
@@ -175,7 +175,7 @@ def test_a_picture_made_again_is_left_until_its_task_ends(client: TestClient) ->
         seed_job(
             path,
             f"01HY00000000000000000000C{n}",
-            state="blocked",
+            state="paused",
             job_type="thumbnail",
             payload={"asset_id": one},
         )
@@ -186,8 +186,35 @@ def test_a_picture_made_again_is_left_until_its_task_ends(client: TestClient) ->
     seed_job(
         path,
         "01HY00000000000000000000C9",
-        state="blocked",
+        state="paused",
         job_type="probe",
         payload={"asset_id": FILES[2]},
     )
     assert _row(client, "generate")["done"] == 1
+
+
+def test_a_parked_task_leaves_what_it_made_done_and_the_rest_to_no_turn(
+    client: TestClient,
+) -> None:
+    """One task makes a file's description and waits for its faces: the file is described, though
+    the task is there still. Sixty such files read as sixty left to describe."""
+    sign_in(client, "admin")
+    path = client.app.state.database.path  # type: ignore[attr-defined]
+    _library(client)
+    for kind in ("thumb", "preview"):
+        _write(
+            client,
+            "INSERT INTO derivatives (id, asset_id, kind, rel_cache_path, created_at,"
+            " recipe_version) VALUES (?, ?, ?, 'x', 1, 99)",
+            (f"D{kind}", FILES[0], kind),
+        )
+    for n, one in enumerate(FILES[:2]):
+        seed_job(
+            path,
+            f"01HY00000000000000000000D{n}",
+            state="blocked",
+            job_type="thumbnail",
+            payload={"asset_id": one},
+        )
+    row = _row(client, "generate")
+    assert (row["done"], row["left"]) == (1, {"queued": 0, "coming": 0, "on_request": 2})

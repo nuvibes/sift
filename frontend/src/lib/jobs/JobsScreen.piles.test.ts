@@ -32,6 +32,7 @@ function job(id: string, state: Job['state'], name: string, over: Partial<Job> =
 		ending: null,
 		later: null,
 		waits_for_password: false,
+		pausing: false,
 		reason: null,
 		...over
 	};
@@ -119,6 +120,7 @@ function page(paused: boolean): JobsPage {
 				'duplicates'
 			)
 		],
+		checking_database: false,
 		stepping_back: false,
 		step_back_share: 25,
 		step_back_for: null,

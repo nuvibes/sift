@@ -66,6 +66,7 @@ def test_a_pass_a_sub_task_or_the_whole_queue_pauses_and_resumes(client: TestCli
 
     assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {
         "stopped": 1,
+        "runs": None,
         "task": _named("Scanning for faces"),
     }
     assert client.post("/api/jobs/cancel-work", json={}).status_code == 400
@@ -160,6 +161,7 @@ def test_a_pass_paused_holds_its_products_run_as_another_passs_steps(client: Tes
 
     assert client.post("/api/jobs/cancel-work", json={"family": "fingerprint"}).json() == {
         "stopped": 1,
+        "runs": None,
         "task": _named("Generating missing thumbnails and fingerprints"),
     }
 
@@ -212,6 +214,7 @@ def test_a_cancel_of_one_pass_stops_its_own_run_and_no_pass_beside_it(
 
     assert client.post("/api/jobs/cancel-work", json={"type": "face_scan"}).json() == {
         "stopped": 1,
+        "runs": None,
         "task": _named("Scanning for faces"),
     }
     client.post("/api/jobs/cancel-work", json={"family": "fingerprint"})

@@ -8,6 +8,7 @@ import { shownState, stepsLeft, subjectPiece, type Job, type JobsPage } from './
 import { COPY } from './JobsScreen.search';
 import { startsIn } from './labels';
 import { LABELS } from '$lib/components/common/Badge.svelte';
+import type { Took } from './queue.svelte';
 import { heldSaid, LATER_CHIP, type Chip } from './standing';
 import type { Count } from './task-table';
 
@@ -136,8 +137,11 @@ function stillFor(job: Job): boolean {
 	return job.type !== BENCHMARK && job.state !== 'running' && !by.running && !over;
 }
 
-/** What the page says holds every run now, or null: the benchmark, which runs alone. */
+/** What the page says holds every run now, or null: the check of the database after a start, or the
+ * benchmark, which runs alone. */
 export function heldNow(page: JobsPage | null): string | null {
+	if (page?.checking_database)
+		return heldSaid({ by: 'database_check', opens: null, tasks: [], room: null });
 	const held = Object.values(page?.families ?? {}).map((one) => one.record.held);
 	const benchmark = held.find((one) => one?.by === 'benchmark');
 	return benchmark ? heldSaid(benchmark) : null;
@@ -163,20 +167,27 @@ export function countOf(job: Job, state: Job['state']): Count | null {
 	return share > 0 ? { said: `${share}%`, share } : { said: '', share: null };
 }
 
-/** What a cancel took. None is a real answer: the runs can finish while the question is open. */
-export function sayCanceled(count: number, task: Parameters<typeof oneTask>[0]): void {
+/** What a cancel took, in the runs the page counts, or by the name of the row it was pressed on.
+ * None is a real answer: the runs can finish while the question is open. */
+export function sayCanceled({ count, task }: Took, row?: string): void {
 	if (count === 0) {
 		toasts.show('There were no tasks left to cancel');
 		return;
 	}
+	const named = oneTask(
+		row ? { name: row, subject: null, subject_kind: null, subject_id: null } : task
+	);
 	toasts.show(
-		count === 1 ? [...oneTask(task), ' was canceled'] : `${counted(count)} tasks were canceled`,
-		{ tone: 'success' }
+		row || count === 1 ? [...named, ' was canceled'] : `${counted(count)} runs were canceled`,
+		{
+			tone: 'success'
+		}
 	);
 }
 
 /** The chip a row wears: its state, how a finished run ended, or what a queued one waits for. */
 export function chipOf(job: Job, state: Job['state'], held: string | null = null): Chip {
+	if (job.pausing) return { state: 'paused', word: COPY.chip.pausing };
 	if (held && stillFor(job)) return { state: 'paused', word: LABELS.paused };
 	if (state === 'done' && job.ending) {
 		const { state: mark, label } = ENDED[job.ending];

@@ -215,6 +215,10 @@ class LiveProducts:
     def running(self) -> int:
         return self.count if self.state is JobState.RUNNING else 0
 
+    @property
+    def parked(self) -> int:
+        return self.count if self.state is JobState.BLOCKED else 0
+
 
 @dataclass(frozen=True, slots=True)
 class LiveWork:
@@ -236,6 +240,8 @@ class LiveWork:
     named: bool = True
     #: The kind of file of a press's or a folder run's rows; empty for the library's own.
     kind: str = ""
+    #: How many of them wait for what this device lacks, not for a turn.
+    parked: int = 0
 
 
 @dataclass(frozen=True, slots=True)

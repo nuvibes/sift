@@ -54,10 +54,13 @@ def _paused(pool: WorkerPool | None, chore: HousekeepingChore, summary: WorkSumm
     return (Pause() if pool is None else pool.holding.pause).covers(types, live)
 
 
-def _held_by(*, paused: bool, no_room: bool, quiet: bool, locked: bool) -> HeldBy | None:
+def _held_by(
+    *, paused: bool, checking: bool, no_room: bool, quiet: bool, locked: bool
+) -> HeldBy | None:
     """The first of what holds a chore, or None."""
     held = {
         HeldBy.PAUSED: paused,
+        HeldBy.DATABASE_CHECK: checking,
         HeldBy.NO_ROOM: no_room,
         HeldBy.QUIET_HOURS: quiet,
         HeldBy.PASSWORD: locked,
@@ -114,10 +117,12 @@ async def _housekeeping(
     sealed: Mapping[str, int] | None = None,
     room: bool = True,
     away: Mapping[str, Sequence[Away]] | None = None,
+    checking: bool = False,
 ) -> list[Chore]:
     """The work that is not a pass over the library, priced as a pass is, with its last run in place
     of a bar. Without `room` on the disk, what waits says so; with nothing due, what is put off to
-    a later moment (`away`) says when it starts and what it waits for."""
+    a later moment (`away`) says when it starts and what it waits for. `checking`: the database is
+    still checked after a start, and nothing begins before that."""
     # The last run shown is the one Tasks shows: the task's own type where the chore is a task.
     ran_as = {chore.job_type: _run_type(chore) for chore in HOUSEKEEPING}
     # One statement for every chore, through the function the Tasks row reads, so the two agree.
@@ -152,7 +157,13 @@ async def _housekeeping(
         later = later_of(put_off) if put_off else None
         waits = one.outstanding > 0 and not states.get(JobState.RUNNING.value, 0)
         locked = waits and (sealed or {}).get(chore.job_type, 0) > 0
-        by = _held_by(paused=paused, no_room=waits and not room, quiet=quiet, locked=locked)
+        by = _held_by(
+            paused=paused,
+            checking=waits and checking,
+            no_room=waits and not room,
+            quiet=quiet,
+            locked=locked,
+        )
         running = states.get(JobState.RUNNING.value, 0)
         ends = _ends(chore, quick, slow, a_person=own is not None and own.waiting)
         on = not await queue.switchboard.shown_off(chore.job_type)

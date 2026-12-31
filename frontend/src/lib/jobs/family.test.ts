@@ -42,6 +42,7 @@ function job(over: Partial<Job> = {}): Job {
 		ending: null,
 		later: null,
 		waits_for_password: false,
+		pausing: false,
 		reason: null,
 		...over
 	};

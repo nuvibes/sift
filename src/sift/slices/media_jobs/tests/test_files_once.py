@@ -43,6 +43,28 @@ def test_a_switch_over_counts_its_own_pass_alone() -> None:
     assert files_once(Family.SEMANTIC, parts, 249_677, 471_405) == (20_414, 229_263)
 
 
+def test_what_a_switch_over_has_left_is_its_own_files_alone() -> None:
+    """12,879 new files wait for a first description beside it: added to what is left, the row
+    said 20,414 of 242,142 files while Settings said 20,414 of 229,263."""
+    parts = [
+        _part("semantic_describe", 229_263, 242_142),
+        _part("semantic_describe_beside", 20_414, 229_263),
+    ]
+    priced = ["semantic_describe", "semantic_describe_beside"]
+    standing = {"semantic_describe": 12_879, "semantic_describe_beside": 40}
+    assert files_waiting(Family.SEMANTIC, parts, 221_728.0, priced, standing) == (208_849, 40)
+
+
+def test_a_switch_over_with_every_file_described_leaves_the_row_to_the_new_ones() -> None:
+    first = _part("semantic_describe", 90, 100)
+    again = _part("semantic_describe_beside", 90, 90)
+    priced = ["semantic_describe", "semantic_describe_beside"]
+    assert files_once(Family.SEMANTIC, [first, again], 180, 190) == (90, 100)
+    assert files_waiting(Family.SEMANTIC, [first, again], 10.0, priced, {}) == (10, 0)
+    all_done = [_part("semantic_describe", 100, 100), again]
+    assert files_once(Family.SEMANTIC, all_done, 190, 190) == (90, 90)
+
+
 def test_smart_search_with_no_switch_over_is_its_own_count() -> None:
     parts = [_part("semantic_describe", 229_263, 242_142)]
     assert files_once(Family.SEMANTIC, parts, 229_263, 242_142) == (229_263, 242_142)

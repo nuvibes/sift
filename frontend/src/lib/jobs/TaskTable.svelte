@@ -107,8 +107,7 @@
 		const row = canceling;
 		if (!row) return;
 		try {
-			const { count, task } = await queue.cancelWork(row.which);
-			sayCanceled(count, task);
+			sayCanceled(await queue.cancelWork(row.which), row.title);
 		} catch (error) {
 			toasts.show(COPY.cannotCancel(row.title), { tone: 'error', failure: error });
 		}

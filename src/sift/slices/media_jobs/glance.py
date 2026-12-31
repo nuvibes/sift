@@ -89,6 +89,7 @@ async def glance_at(
         running=sum(one.get("running", 0) - one.get(BY_ITSELF, 0) for one in listed),
         working=waiting_or_running(now.keys() - upkeep - {_DOWNLOAD}),
         password_wanted=sum(sealed.values()),
+        checking_database=queue.database_being_checked,
         **stepping_back_now(),
     )
 

@@ -591,6 +591,7 @@ it('says a merge done at the press by name, and one handed to a task as begun', 
 	await tick();
 	flushSync();
 
+	await vi.waitFor(() => expect(said).toHaveBeenCalled());
 	expect(said).toHaveBeenCalledExactlyOnceWith([
 		'Merging into Jane Doe. Open ',
 		place('Activity', '/settings/tasks?show=now'),

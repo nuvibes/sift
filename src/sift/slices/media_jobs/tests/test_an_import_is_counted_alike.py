@@ -40,8 +40,9 @@ def _said(client: TestClient) -> dict[str, Any]:
 
 
 def _counts(record: dict[str, Any]) -> tuple[int, int]:
-    """Its tasks waiting and running."""
-    return record["waiting"], record["running"]
+    """Its tasks parked and running."""
+    assert record["waiting"] == 0
+    return record["parked"], record["running"]
 
 
 def _switch(client: TestClient, values: dict[str, bool]) -> None:
@@ -58,7 +59,7 @@ def _write(client: TestClient, statement: str, params: tuple[object, ...]) -> No
 def test_an_imports_tasks_are_counted_in_every_pass_they_are_for(client: TestClient) -> None:
     sign_in(client, "admin")
     path = client.app.state.database.path  # type: ignore[attr-defined]
-    # Blocked, which waits as a queued row does and no worker of the app takes.
+    # Blocked, which no worker of the app takes.
     for one in FILES:
         payload: dict[str, object] = {"asset_id": one, "arrived": True}
         seed_job(path, one, state="blocked", job_type="identify_file", payload=payload)

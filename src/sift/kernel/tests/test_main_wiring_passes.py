@@ -20,6 +20,7 @@ from sift.kernel import attention, media, wiring
 from sift.kernel.access import Role, Viewer
 from sift.kernel.content import Lack, Owed
 from sift.kernel.jobs import BACKGROUND_PRIORITY, JobQueue, register_handler
+from sift.kernel.jobs.families import ModelsOf
 from sift.kernel.jobs.switchboard import Readiness
 from sift.kernel.ledger import Actor
 from sift.kernel.ml.child import STILL_CHECKING
@@ -46,6 +47,7 @@ from sift.slices import (
     media_jobs,
     performance,
     photo_sets,
+    semantic,
     suggestions,
 )
 from sift.slices.faces.service_base import FACES_SWITCHED_OFF
@@ -327,7 +329,8 @@ async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> N
 
     class _Meaning:
         def __init__(self, ready: bool, problem: str | None, checking: bool = False) -> None:
-            self.state = SimpleNamespace(ready=ready, problem=problem, checking=checking)
+            why = semantic.SmartSearchWhy.NO_MODELS if problem == "No model." else None
+            self.state = SimpleNamespace(ready=ready, problem=problem, checking=checking, why=why)
 
         async def readiness(self) -> SimpleNamespace:
             return self.state
@@ -343,6 +346,9 @@ async def test_a_run_task_press_is_refused_with_the_features_own_sentence() -> N
     assert await readiness.meaning_can_run(cast(Any, _Meaning(True, None))) == Readiness(ready=True)
     assert await readiness.meaning_can_run(cast(Any, _Meaning(False, None))) == Readiness(
         ready=False, problem=readiness.SMART_SEARCH_OFF
+    )
+    assert await readiness.meaning_can_run(cast(Any, _Meaning(False, "No model."))) == Readiness(
+        ready=False, problem=readiness.SMART_SEARCH_MODELS, lacks=ModelsOf.SEMANTIC
     )
     # The runtime has still to answer: a press is taken, and its files are held until it has.
     asked_early = cast(Any, _Meaning(True, None, checking=True))
@@ -395,7 +401,7 @@ async def test_recognition_names_the_first_thing_standing_in_its_way() -> None:
         ready=False, problem="No card."
     )
     assert await asked(on=True, device=None, ready=False) == Readiness(
-        ready=False, problem=faces.MODELS_NOT_INSTALLED
+        ready=False, problem=faces.MODELS_NOT_INSTALLED, lacks=ModelsOf.FACES
     )
     assert await asked(on=True, device=None, ready=True, checking=True) == Readiness(
         ready=False, problem=STILL_CHECKING

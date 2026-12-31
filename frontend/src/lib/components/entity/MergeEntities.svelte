@@ -20,6 +20,7 @@
 		Hint
 	} from '$lib/components/common';
 	import { allNamed, thing } from '$lib/components/common/toast-pieces';
+	import { imports } from '$lib/library/imports.svelte';
 	import { toasts } from '$lib/shell/toasts.svelte';
 	import {
 		begunWords,
@@ -473,8 +474,10 @@
 				survivor.id
 			);
 			opened = false;
-			/* A large merge goes on behind the press: said once, where its progress is. */
-			const begun = begunWords(merged);
+			/* A large merge goes on behind the press: said once, where its progress is, and as the
+			   queue stands now, not at its last word. */
+			if (merged.job_id) await imports.look();
+			const begun = begunWords(merged, imports.queue?.checking_database);
 			if (begun !== null) toasts.show(begun);
 			else
 				toasts.show(['Merged ', ...gone, ' into ', thing(kind, survivor.id, merged.into_name)], {

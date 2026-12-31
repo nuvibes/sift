@@ -28,7 +28,7 @@ from sift.slices.semantic.embed import Embedder
 from sift.slices.semantic.jobs import SEMANTIC_FETCH_MODELS
 from sift.slices.semantic.service import Readiness, SemanticService, SmartSearchWhy
 from sift.testing.auth import establish_session
-from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
+from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS, until_here
 from sift.testing.jobs import pressed_by
 from sift.testing.library import seed_asset, seed_root
 from sift.testing.settings import set_app_setting
@@ -762,6 +762,42 @@ def test_files_the_switch_does_not_wait_for_are_counted_by_why(
     assert (figures["untried"], figures["held_back"], figures["held_back_unseen"]) == (0, 0, False)
 
 
+def test_a_switch_over_says_the_same_two_numbers_here_and_on_its_row(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """A file in the reader's Hidden is described like any other, and one whose copies are gone is
+    not waited for: each stood in one screen's figures and not in the other's."""
+    from sift.slices.media_jobs.tests.support import counted_page
+    from sift.slices.semantic import weights
+    from sift.testing.auth import hide_for_caller
+    from sift.testing.library import write_rows
+
+    sign_in(client, "admin")
+    switch_on(client)
+    ids = _held_back(client, tmp_path, "a.mp4", "b.mp4", "c.mp4", "d.mp4", transient=None)
+    (tmp_path / "library" / "a.mp4").unlink()
+    described = (
+        "INSERT INTO semantic_indexed (asset_id, revision, frames, indexed_at)"
+        " VALUES (?, ?, 1, unixepoch() + 60)"
+    )
+    standard = weights.revision_of(weights.STANDARD)
+    write_rows(
+        db_path(client),
+        [
+            ("UPDATE asset_locations SET status = 'missing' WHERE asset_id = ?", (ids[0],)),
+            (described, (ids[0], standard)),
+            (described, (ids[1], standard)),
+        ],
+    )
+    hide_for_caller(client, "asset", ids[2])
+
+    client.app.state.work_ahead._asked_at = None  # type: ignore[attr-defined]
+    record = counted_page(client)["families"]["semantic"]["record"]
+    figures = switch_figures(client)
+    assert (figures["described"], figures["waiting"]) == (1, 2)
+    assert (record["done"], record["total"]) == (1, 3)
+
+
 def test_one_file_that_holds_the_switch_back_is_named(client: TestClient, tmp_path: Path) -> None:
     sign_in(client, "admin")
     switch_on(client)
@@ -828,8 +864,13 @@ def test_a_cancel_holds_the_switch_over_until_describe_again(client: TestClient)
     assert held["on_hold"] is True and held["under_way"] is True
 
     assert client.post("/api/semantic/switch").json()["job_id"] != first
-    going = switch_figures(client)
-    assert going["on_hold"] is False and going["running_jobs"] == 1
+    assert switch_figures(client)["on_hold"] is False
+
+    def the_walk_alone() -> bool:
+        return switch_figures(client)["running_jobs"] == 1
+
+    # The check the cancel asked for may still be running beside the new walk.
+    assert until_here(the_walk_alone, "the check after the cancel ended")
 
 
 def test_run_now_carries_on_a_switch_over_no_task_is_queued_for(client: TestClient) -> None:

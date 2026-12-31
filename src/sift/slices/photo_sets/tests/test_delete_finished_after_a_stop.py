@@ -84,6 +84,10 @@ def test_a_delete_cut_short_is_finished_at_the_next_start_with_its_one_line(
         return await deleting.resume(part_of_app(app, SERVICE), part_of_app(app, QUEUE))
 
     assert client.portal.call(start) is True  # type: ignore[union-attr]
+    (task,) = read(
+        path, "SELECT requested_by FROM jobs WHERE type = ?", (deleting.FINISH_DELETING,)
+    )
+    assert task["requested_by"] == user, "whose delete it is, on its row and in History"
 
     until = time.monotonic() + 30
     while read(path, "SELECT id FROM photo_sets") and time.monotonic() < until:

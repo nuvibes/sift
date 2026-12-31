@@ -29,7 +29,14 @@ const run = (id: string, over: Partial<Job> = {}): Job => ({
 	...{ id, state: 'queued', name: 'Find duplicate files', type: 'dedup_scan', attempts: 0 },
 	...{ max_attempts: 3, created_at: 1, updated_at: 1, error: null, note: null, parent_id: null },
 	...{ position: null, progress: 0, run_after: null, subject: null, subject_id: null },
-	...{ steps: null, names: null, ending: null, later: null, waits_for_password: false },
+	...{
+		steps: null,
+		names: null,
+		ending: null,
+		later: null,
+		waits_for_password: false,
+		pausing: false
+	},
 	...{ reason: null },
 	...over
 });
@@ -194,7 +201,7 @@ describe('a row of the table', () => {
 	});
 
 	it('pauses, resumes and cancels all of what it is', async () => {
-		answers = { '/jobs/cancel-work': { stopped: 2, task: null } };
+		answers = { '/jobs/cancel-work': { stopped: 868, runs: 0, task: null } };
 		await open();
 		press('Pause: Generate').click();
 		await vi.waitFor(() => expect(posted).toHaveLength(2));
@@ -205,7 +212,7 @@ describe('a row of the table', () => {
 		posted = [];
 		press('Cancel: Scan').click();
 		await confirm('Cancel task');
-		await vi.waitFor(() => expect(said()).toContain('2 tasks were canceled'));
+		await vi.waitFor(() => expect(said()).toContain('The task \u201cScan\u201d was canceled'));
 		expect(posted).toEqual([{ path: '/jobs/cancel-work', body: { family: 'scan' } }]);
 	});
 
@@ -328,7 +335,10 @@ describe('a row of the table', () => {
 
 	it('opens the row that lacks the recognition models on why, with the way to their download', async () => {
 		const problem = "The recognition models haven't been downloaded yet.";
-		const identify = { ...FAMILIES.identify, record: record({ state: 'cannot_run', problem }) };
+		const identify = {
+			...FAMILIES.identify,
+			record: record({ state: 'cannot_run', problem, lacks: 'faces' })
+		};
 		page = queuePage({ families: { ...FAMILIES, identify } });
 		await open();
 		expect(words(host)).toContain(problem);
@@ -654,7 +664,7 @@ describe('the four presses over the page', () => {
 				...page,
 				jobs: [big, ...['b', 'c', 'd', 'e', 'f', 'g'].map((id) => run(id))]
 			},
-			'/jobs/cancel-all': { stopped: 2005, task: null }
+			'/jobs/cancel-all': { stopped: 2005, runs: 7, task: null }
 		};
 		await open();
 		press(/^Cancel all/).click();
@@ -671,7 +681,7 @@ describe('the four presses over the page', () => {
 		press(/Show 2 more/, dialog);
 		expect(posted).toEqual([]);
 		await confirm('Cancel all runs');
-		await vi.waitFor(() => expect(said()).toContain('2,005 tasks were canceled'));
+		await vi.waitFor(() => expect(said()).toContain('7 runs were canceled'));
 	});
 
 	it('say so when they could not', async () => {

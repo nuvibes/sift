@@ -96,11 +96,13 @@ export async function weighSeveral(
 	return asWeighed(kind, await api.post<Weighed>(weigh, { body: { [field]: ids, into } }));
 }
 
-/** What to say of a merge the server handed to a task, or null for one already done. */
-export function begunWords(merged: Weighed): ToastWords | null {
+/** What to say of a merge the server handed to a task, or null for one already done. No task
+ * starts while Sift checks its database after a start (`checking`), which can take minutes. */
+export function begunWords(merged: Weighed, checking = false): ToastWords | null {
 	if (!merged.job_id) return null;
+	const begins = checking ? ' starts once Sift has checked the database' : '';
 	return [
-		`Merging into ${merged.into_name}. Open `,
+		`Merging into ${merged.into_name}${begins}. Open `,
 		place('Activity', '/settings/tasks?show=now'),
 		' to follow it.'
 	];

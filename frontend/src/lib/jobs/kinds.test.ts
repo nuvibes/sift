@@ -18,6 +18,7 @@ function page(over: Partial<JobsPage>): JobsPage {
 		work: {},
 		families: {},
 		housekeeping: [],
+		checking_database: false,
 		stepping_back: false,
 		step_back_share: 25,
 		step_back_for: null,

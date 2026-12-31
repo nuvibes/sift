@@ -13,7 +13,7 @@ import { words } from '$lib/design/testing.svelte';
 import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 import type { Job, StepsPage } from './family';
 import JobRow from './JobRow.svelte';
-import type { Queue } from './queue.svelte';
+import type { Queue, Which } from './queue.svelte';
 
 let host: HTMLElement;
 let drawn: Record<string, unknown> | undefined;
@@ -41,6 +41,7 @@ function job(id: string, more: Partial<Job> = {}): Job {
 		ending: null,
 		later: null,
 		waits_for_password: false,
+		pausing: false,
 		reason: null,
 		...more
 	};
@@ -66,7 +67,11 @@ const moreSteps = vi.fn();
 const onretry = vi.fn();
 const oncancel = vi.fn();
 
-function draw(row: Job, opened: StepsPage | null | 'shut' = 'shut'): void {
+function draw(
+	row: Job,
+	opened: StepsPage | null | 'shut' = 'shut',
+	which: readonly Which[] = []
+): void {
 	const queue = {
 		folded: true,
 		isOpen: () => opened !== 'shut',
@@ -85,7 +90,8 @@ function draw(row: Job, opened: StepsPage | null | 'shut' = 'shut'): void {
 			unlocking: null,
 			onunlock: () => {},
 			onretry,
-			oncancel
+			oncancel,
+			which
 		}
 	}) as Record<string, unknown>;
 	flushSync();
@@ -126,6 +132,31 @@ describe('a run part way', () => {
 	it('is Failed once the rest have ended, with nothing said twice', () => {
 		draw(FAMILY);
 		expect(chip()).toBe('Failed');
+	});
+
+	it('is Pausing while it finishes what it has in hand, never In progress', () => {
+		const steps = {
+			...FAMILY.steps!,
+			by_state: { running: 1, queued: 9 },
+			state: 'running' as const
+		};
+		draw({ ...FAMILY, steps });
+		expect(chip()).toMatch(/^In progress/);
+		void unmount(drawn!);
+		draw({ ...FAMILY, steps, pausing: true });
+		expect(chip()).toBe('Pausing');
+	});
+
+	it("says on a paused import's row that the press resumes every paused import", () => {
+		const steps = { ...FAMILY.steps!, by_state: { queued: 9 }, state: 'paused' as const };
+		const paused = { ...FAMILY, type: 'scan', steps };
+		draw(paused, 'shut', [{ importing: true }]);
+		open();
+		expect(detail()).toContain('Resume starts every paused import again.');
+		void unmount(drawn!);
+		draw(paused, 'shut', [{ run: 'top' }]);
+		open();
+		expect(detail().join(' ')).not.toContain('every paused import');
 	});
 
 	it('keeps how far it got while it is paused', () => {

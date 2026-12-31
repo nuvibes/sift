@@ -27,6 +27,7 @@ function scan(state: Job['state'], note: string | null = null): Job {
 			ending: null,
 			later: null,
 			waits_for_password: false,
+			pausing: false,
 			reason: null
 		}
 	};

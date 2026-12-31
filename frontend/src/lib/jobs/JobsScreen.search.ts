@@ -33,6 +33,9 @@ export const COPY = {
 	runNow: 'Run now',
 	pause: 'Pause',
 	resume: 'Resume',
+	/* On an import's own row: the press reaches every import that is paused. */
+	resumeImports: 'Resume every paused import',
+	resumesImports: 'Resume starts every paused import again.',
 	cancel: 'Cancel',
 	more: (title: string) => `More for ${title}`,
 	/* The four presses over the page, each with the number it reaches: Run all counts tasks, the
@@ -126,7 +129,7 @@ export const COPY = {
 	stepsFailed: (n: number) => `${counted(n)} ${n === 1 ? 'step' : 'steps'} failed`,
 	seeEach: 'See each one and why',
 	tryAgain: 'Try again',
-	/* Before the link to where the recognition models are downloaded, as Recognition says it. */
+	/* Before the link to where a pass's models are downloaded, as Recognition says it. */
 	models: 'Download the models in',
 	tries: (n: number, most: number) => `Try ${n} of ${most}.`,
 	unlock: 'Unlock',

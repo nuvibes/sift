@@ -137,6 +137,8 @@ def _facts(
         ready=row.ready,
         part=row.part_ready,
         problem=row.problem,
+        lacks=row.lacks,
+        parked=row.parked,
         held=row.held,
         later=row.later,
         running=row.running,

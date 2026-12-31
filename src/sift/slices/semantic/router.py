@@ -48,7 +48,7 @@ from sift.slices.semantic.models import (
     SimilarPage,
     SwitchStarted,
 )
-from sift.slices.semantic.service import SERVICE, HeldBack, SemanticService
+from sift.slices.semantic.service import SERVICE, HeldBack, SemanticService, SwitchState
 from sift.slices.semantic.similar import Tier
 
 log = get_logger(__name__)
@@ -132,6 +132,7 @@ async def _switch(
     state = await service.switch_state(viewer)
     if state is None:
         return None
+    described, waiting = await _switch_files(state, request)
     low = high = None
     lack = await service.switch_lack()
     left = await service.content.count_lacking_by_kind([lack], kept_only=True)
@@ -144,7 +145,7 @@ async def _switch(
         {(SEMANTIC_DESCRIBE_BESIDE, kind): one.files for kind, one in left.items()},
         prices if found is None else found.prices,
     )
-    if work is not None and state.waiting:
+    if work is not None and waiting:
         pool = wiring.part_or_none(request, wiring.POOL)
         workers = 1 if pool is None else pool.limits.get(SEMANTIC_DESCRIBE, 1)
         rate = ledger.realized(Family.SEMANTIC, prices, time_left.PACE_AT_LEAST)
@@ -163,8 +164,8 @@ async def _switch(
         under_way=state.under_way,
         found_first_now=weights.FOUND_FIRST[weights.COMPACT],
         found_first_after=weights.FOUND_FIRST[weights.STANDARD],
-        described=state.described,
-        waiting=state.waiting,
+        described=described,
+        waiting=waiting,
         download_bytes=state.download_bytes,
         disk_bytes=state.disk_bytes,
         seconds_low=low,
@@ -179,6 +180,19 @@ async def _switch(
         held_back_unseen=held.unseen,
         on_hold=held_off,
     )
+
+
+async def _switch_files(state: SwitchState, request: Request) -> tuple[int, int | None]:
+    """The files a switch-over has described and has left: its row's own count on Tasks and
+    Activity, of the whole library, so the two screens say the same two numbers."""
+    ahead = wiring.part_or_none(request, wiring.WORK_AHEAD) if state.under_way else None
+    if ahead is not None:
+        counted = await ahead.counted(wait=False)
+        left = counted.waiting.get(SEMANTIC_DESCRIBE_BESIDE)
+        done = counted.done.get(SEMANTIC_DESCRIBE_BESIDE)
+        if counted.known and left is not None and done is not None:
+            return done, left
+    return state.described, state.waiting
 
 
 async def _held_back(

@@ -127,8 +127,7 @@
 
 	const cancelAll = () =>
 		doing(async () => {
-			const { count, task } = await queue.cancelAll();
-			sayCanceled(count, task);
+			sayCanceled(await queue.cancelAll());
 		}, COPY.all.cannotCancel);
 </script>
 

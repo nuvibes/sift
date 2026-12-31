@@ -97,8 +97,10 @@ export const TURBO_MODE_COPY = {
 	/* The leaf's Hint heading; the bolt's is `name`. */
 	ecoName: 'Eco mode',
 	lessPress: 'Press to switch to turbo mode, which lets Sift use the whole device',
-	full: (why: string, of = device(false)) =>
-		`Sift's tasks are using all of ${of}, even though ${why}`,
+	/* What runs, by its number: turbo mode lets every task run, and what waits on a drive or for its
+	   turn uses nothing. */
+	full: (running: number, why: string, of = device(false)) =>
+		`Sift is running ${running.toLocaleString()} ${running === 1 ? 'task' : 'tasks'} and may use all of ${of}, even though ${why}`,
 	fullPress: 'Press to go back to eco mode, which leaves room for other programs',
 	/* The press on a phone's row, where there is room for a verb. */
 	useTurbo: 'Use turbo mode',
@@ -159,9 +161,10 @@ export function turboModeSays(
 	over: readonly BusyWith[] = currentOver(),
 	elsewhere: boolean = siftElsewhere.yes
 ): string {
+	const running = imports.queue?.running ?? 0;
 	return state === 'less'
 		? usingShare(share, cause, over, elsewhere)
-		: TURBO_MODE_COPY.full(ecoWhy(cause, over, elsewhere), device(elsewhere));
+		: TURBO_MODE_COPY.full(running, ecoWhy(cause, over, elsewhere), device(elsewhere));
 }
 
 /** The Hint's sentence for a state: what is happening, then what a press does. */

@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from sift.kernel.db import Database
-from sift.kernel.jobs import JobQueue, LaterFor, PutOff, WorkKind, WorkSummary
+from sift.kernel.jobs import JobQueue, LaterFor, PutOff, Switchboard, WorkKind, WorkSummary
 from sift.slices.media_jobs.activity_chores import _housekeeping
 from sift.slices.media_jobs.activity_families import Away, over_folders
 from sift.slices.media_jobs.tests.test_api import app, client, sign_in
@@ -50,12 +50,15 @@ async def test_the_summary_counts_what_is_due_apart_from_what_is_put_off(
 
 
 def test_the_page_says_when_scheduled_and_put_off_work_starts_and_why(
-    client: TestClient,
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The backup due in the morning, a duplicates scan asked for by a change, and an enrichment
     put off with words of its own."""
     later = int(time.time()) + 14 * 3600
     database = client.app.state.database  # type: ignore[attr-defined]
+    # With no stash-box set up, enrichment reads as off.
+    shown = client.app.state.queue.switchboard._shown  # type: ignore[attr-defined]
+    monkeypatch.delitem(shown, "stash_box_scan", raising=False)
     assert client.portal is not None
     for job_id, kind, words in (
         ("01HX00000000000000000000C1", "backup_run", None),
@@ -123,6 +126,8 @@ def test_a_run_put_off_to_quiet_hours_says_when_they_begin_and_a_canceled_one_do
 
 
 class _Queue:
+    switchboard = Switchboard()
+
     async def last_finished_runs(self, types: list[str]) -> dict[str, object]:
         return {}
 

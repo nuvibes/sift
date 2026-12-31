@@ -81,8 +81,20 @@
 	/* While the rest of a run goes on, how many of its steps failed. */
 	const failures = $derived(shown === 'failed' ? 0 : (job.steps?.by_state.failed ?? 0));
 	const waits = $derived(waitsFor(job, held));
+	const isPaused = $derived(shown === 'paused' || job.pausing);
+	/* Told by kind and not by import, so a press on one import's row resumes them all. */
+	const allImports = $derived(isPaused && which.some((one) => one.importing));
 	const more = $derived(
-		[doing, waits, failed, job.names?.which.length, folds, locked, job.attempts > 1].some(Boolean)
+		[
+			doing,
+			waits,
+			allImports,
+			failed,
+			job.names?.which.length,
+			folds,
+			locked,
+			job.attempts > 1
+		].some(Boolean)
 	);
 
 	/* A run somebody has to act on opens by itself, until a person folds it. */
@@ -94,11 +106,11 @@
 		if (folds && said !== queue.isOpen(job.id)) void queue.toggle(job.id);
 	}
 
-	const isPaused = $derived(shown === 'paused');
 	const pausable = $derived(which.length > 0 && !isFinished(shown));
 	const retries = $derived(canRetry(job.state, job.max_attempts));
 	const cancels = $derived(canCancel(shown) || isPaused);
 	const pause = () => onpause?.(job, which, !isPaused);
+	const resumeSays = $derived(allImports ? COPY.resumeImports : COPY.resume);
 </script>
 
 {#snippet name()}
@@ -134,13 +146,13 @@
 	</Tooltip>
 {/snippet}
 
-{#snippet press(label: string, icon: IconName, onclick: () => void)}
-	<Tooltip {label}>
+{#snippet press(label: string, icon: IconName, onclick: () => void, tip = label)}
+	<Tooltip label={tip}>
 		<Button tone="ghost" {icon} aria-label="{label}: {subjectOf(job)}" {onclick}>{label}</Button>
 	</Tooltip>
 {/snippet}
 
-{#snippet resume()}{@render press(COPY.resume, 'play_arrow', pause)}{/snippet}
+{#snippet resume()}{@render press(COPY.resume, 'play_arrow', pause, resumeSays)}{/snippet}
 {#snippet again()}{@render press(COPY.tryAgain, 'sync', () => onretry(job))}{/snippet}
 
 {#snippet presses()}
@@ -163,7 +175,7 @@
 				{/if}
 				{#if pausable}
 					<ContextMenuItem
-						label={isPaused ? COPY.resume : COPY.pause}
+						label={isPaused ? resumeSays : COPY.pause}
 						icon={isPaused ? 'play_arrow' : 'pause'}
 						onselect={pause}
 					/>
@@ -181,6 +193,7 @@
 		<p><HistorySentence pieces={doingPieces(job, line)} what={doing} /></p>
 	{/if}
 	{#if waits}<p>{waits}</p>{/if}
+	{#if allImports}<p>{COPY.resumesImports}</p>{/if}
 	{#if failed}
 		<!-- In plain words; the tool's own are whole on the hover, redacted on their way in. -->
 		<FailedWhy of={subjectOf(job)} hover={linked.length > 0 ? null : job.error}>

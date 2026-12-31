@@ -86,8 +86,8 @@ function partOf(
 }
 
 const NOTHING: Partial<TaskRecord> = {
-	...{ state: 'idle', done: 0, total: 0, running: 0, waiting: 0, held: null, later: null },
-	...{ ends: null, would_take: null, failed: null },
+	...{ state: 'idle', done: 0, total: 0, running: 0, waiting: 0, parked: 0 },
+	...{ held: null, later: null, ends: null, would_take: null, failed: null },
 	left: { queued: 0, coming: 0, on_request: 0 }
 };
 

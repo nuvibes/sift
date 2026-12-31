@@ -65,10 +65,13 @@ async def start(queue: JobQueue, *, by: str | None) -> None:
 
 
 async def resume(service: PhotoSetService, queue: JobQueue) -> bool:
-    """At start: hand a delete a stop left part way to the task. Writes nothing where none is."""
-    if not await service.deleting_left() or await queue.is_live(FINISH_DELETING, {}):
+    """At start: hand a delete a stop left part way to the task, as the one user's who asked for
+    all that is left. Writes nothing where none is."""
+    left = await service.deleting_left()
+    if not left or await queue.is_live(FINISH_DELETING, {}):
         return False
-    await start(queue, by=None)
+    asked = {None if row["actor_id"] is None else str(row["actor_id"]) for row in left}
+    await start(queue, by=asked.pop() if len(asked) == 1 else None)
     log.info("photo_sets.deleting_resumed")
     return True
 

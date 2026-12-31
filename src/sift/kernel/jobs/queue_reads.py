@@ -181,12 +181,13 @@ SELECT DISTINCT json_extract(payload, '$.asset_id') AS asset_id FROM jobs
    AND json_type(payload, '$.asset_id') = 'text'
 """
 
-# The files the live rows are about, by the type of the row and the products it names.
+# The files the live rows are about, by the type of the row and the products it names; of a blocked
+# one none, as above: it has made what it could, and waits to make the rest.
 _FILES_UNDER_WAY = """
 SELECT type, json_extract(payload, '$.products') AS products,
        json_group_array(json_extract(payload, '$.asset_id')) AS files
   FROM jobs
- WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused'))
+ WHERE unlikely(state IN ('queued', 'running', 'blocked', 'paused')) AND state <> 'blocked'
    AND json_type(payload, '$.asset_id') = 'text'
  GROUP BY 1, 2
 """
@@ -490,6 +491,7 @@ class Reads(SwitchboardReads):
                 folders=bool(row["folders"]),
                 running=int(row["running"]),
                 kind=str(row["kind"]),
+                parked=int(row["parked"]),
             )
             for row in rows
         ]

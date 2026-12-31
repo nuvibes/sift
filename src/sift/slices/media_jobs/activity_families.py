@@ -59,6 +59,7 @@ from sift.slices.media_jobs.activity_waits import held_words as held_words
 from sift.slices.media_jobs.activity_waits import later_of as later_of
 from sift.slices.media_jobs.activity_waits import over_folders as over_folders
 from sift.slices.media_jobs.activity_wire import KindOfWork, Later, NamedFolder, PartOfWork
+from sift.slices.media_jobs.parked_work import less_the_parked, with_a_turn, with_the_parked
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.pooled import FIRST_FILES, RAN_WITHIN, Priced, priced_together, say
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
@@ -231,8 +232,8 @@ async def _families(
     describe a family whose live work is theirs; `unread` is what the walks have still to read;
     `put_off` each type's rows put off to later; `ended` the types a task of which has ended since
     the count, all where not said. Until `known`, no count has landed: every row is calculating."""
-    lines = await _carrier_lines(queue, live)
-    work, kinds, arriving = _with_the_unread(work, kinds or {}, arriving or {}, unread)
+    lines = with_a_turn(every := await _carrier_lines(queue, live))
+    work, kinds, arriving = _with_the_unread(less_the_parked(work, states), kinds, arriving, unread)
     reads = _Reads(
         work=work,
         ledger=ledger,
@@ -257,13 +258,14 @@ async def _families(
         settling=ended or () if recount is not None else (),
     )
     answer, alone, standing_by_type = await _rows(_job_types_by_family(), reads)
+    answer = with_the_parked(answer, every, states, reads.readiness)
     own = {key: one.outstanding for key, one in answer.items()}
     since = _ended_since(answer, recount, ended)
     answer = ending(pictured_in_the_read(answer, alone), since, ledger, alone)
     figures: dict[str, Priced] = {}
     answer = not_running(answer if known else _uncounted(answer), pool, put_off or {}, ledger)
     if known and ledger is not None and pool is not None:
-        work, kinds = less_standing(work, kinds or {}, standing_by_type, reads.arriving)
+        work, kinds = less_standing(work, kinds, standing_by_type, reads.arriving)
         answer = await priced_together(
             answer,
             work,
@@ -297,13 +299,14 @@ def _ended_since(
 
 def _with_the_unread(
     work: Mapping[str, KindOfWork],
-    kinds: Mapping[str, Mapping[str, float]],
-    arriving: Mapping[str, Mapping[str, float]],
+    kinds: Mapping[str, Mapping[str, float]] | None,
+    arriving: Mapping[str, Mapping[str, float]] | None,
     unread: FilesToRead | None,
 ) -> tuple[
     Mapping[str, KindOfWork], Mapping[str, Mapping[str, float]], Mapping[str, Mapping[str, float]]
 ]:
     """The work, its mix and what is on its way, with the walks' files not taken in yet."""
+    kinds, arriving = kinds or {}, arriving or {}
     if unread is None:
         return work, kinds, arriving
     return *with_unread(work, kinds, unread), with_unread(work, arriving, unread)[1]
@@ -549,6 +552,20 @@ def _why_no_time(row: FamilyOfWork, press: Presses, left: float) -> FamilyOfWork
 _PRODUCT_PARTS = frozenset(PRODUCT_TYPES.values())
 
 
+def _left_in(parts: Sequence[PartOfWork]) -> int:
+    return sum(part.total - min(part.done, part.total) for part in parts)
+
+
+def _switch_over(family: Family, counted: Sequence[PartOfWork]) -> list[PartOfWork]:
+    """The parts of a Smart Search switch-over, where the row is it: until its last file is
+    described, or with no new file waiting for a first description."""
+    if family is not Family.SEMANTIC:
+        return []
+    again = [part for part in counted if part.type not in _PRODUCT_PARTS]
+    first = [part for part in counted if part.type in _PRODUCT_PARTS]
+    return again if _left_in(again) or not _left_in(first) else []
+
+
 def files_once(
     family: Family, parts: Sequence[PartOfWork], done: int, total: int
 ) -> tuple[int, int]:
@@ -558,11 +575,12 @@ def files_once(
     pass over every file already described, so while one is under way the row counts that pass
     alone; its new files still waiting for a first description are their own part's line."""
     counted = [part for part in parts if part.on and part.total > 0]
-    if family is Family.SEMANTIC:
-        again = [part for part in counted if part.type not in _PRODUCT_PARTS]
-        if again:
-            return sum(part.done for part in again), sum(part.total for part in again)
+    if again := _switch_over(family, counted):
+        return sum(part.done for part in again), sum(part.total for part in again)
     made = [part for part in counted if part.type in _PRODUCT_PARTS]
+    if family is Family.SEMANTIC and made and len(made) != len(counted):
+        # The switch-over's own files are all described: what is left is the first descriptions.
+        return sum(part.done for part in made), sum(part.total for part in made)
     if len(made) < 2 or len(made) != len(counted):
         return done, total
     files = max(part.total for part in made)
@@ -594,10 +612,14 @@ def files_waiting(
 ) -> tuple[int, int]:
     """What is left, and how much of it waits for its task's own run, in FILES as `files_once`
     counts them: where the parts are made for the same files and are all that is left, the most
-    any one part has left and has standing, never the parts added together."""
+    any one part has left and has standing, never the parts added together. Of a switch-over, its
+    own files alone, as its total is."""
+    counted = [part for part in parts if part.on and part.total > 0]
+    if again := _switch_over(family, counted):
+        whole = _left_in(again)
+        return whole, min(whole, sum(standing.get(part.type, 0) for part in again))
     whole = round(left)
     for_task = round(min(left, sum(standing.get(one, 0) for one in priced)))
-    counted = [part for part in parts if part.on and part.total > 0]
     made = [part for part in counted if part.type in _PRODUCT_PARTS]
     lefts = [part.total - min(part.done, part.total) for part in made]
     # Only where the parts are the whole of what is left: a press or a carried task counts its own.

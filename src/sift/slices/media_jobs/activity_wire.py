@@ -39,6 +39,11 @@ class Stopped(Wire):
     """How many jobs were stopped, and which where it was one."""
 
     stopped: int
+    runs: int | None = Field(
+        default=None,
+        description="After `cancel-all`, how many runs those were, as the page counts runs, and "
+        "`task` names the one where it was one; null after a cancel of one row's work.",
+    )
     task: NamedTask | None = None
 
 
@@ -161,6 +166,8 @@ class JobView(Wire):
     later: Later | None = None
     #: The files and folders its lines name, for the row to link; null on most.
     names: RowNames | None = None
+    #: Whether it runs on only to finish what it has in hand, with a pause waiting for it.
+    pausing: bool = False
 
 
 class StepsOfJob(Wire):
@@ -392,4 +399,9 @@ class JobsPage(Wire):
     paused: bool = Field(
         default=False,
         description="Whether somebody paused the whole queue: no new task starts until Resume.",
+    )
+    checking_database: bool = Field(
+        default=False,
+        description="Whether Sift is still checking its database after a start: no task starts "
+        "until it has, one a person just pressed too.",
     )

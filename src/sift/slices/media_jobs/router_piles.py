@@ -17,6 +17,7 @@ from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.wire import Wire
 from sift.slices.auth import csrf_protect, require_admin
 from sift.slices.media_jobs.activity_wire import NamedTask, Stopped
+from sift.slices.media_jobs.reading import unfinished_now
 from sift.slices.media_jobs.router import _access, _database, _task_named
 from sift.slices.media_jobs.router_controls import WhichWork, types_of
 from sift.slices.media_jobs.shown import Shown
@@ -120,8 +121,9 @@ async def cancel_everything(
     """
     # Told first, so the runs this press ends are recorded as stopped by hand.
     ledger.stopped_by_hand()
+    runs, one = await unfinished_now(queue)
     took = await queue.cancel_everything()
-    return Stopped(stopped=took.rows, task=await name_it(took.one))
+    return Stopped(stopped=took.rows, runs=runs, task=await name_it(one or took.one))
 
 
 @piles.post("/cancel-work", dependencies=[Depends(csrf_protect)])

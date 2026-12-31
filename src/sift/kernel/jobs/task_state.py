@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from pydantic import Field
 
 from sift.kernel.jobs.failure_words import in_plain_words
+from sift.kernel.jobs.families import ModelsOf
 from sift.kernel.jobs.queue_rows import Ending, JobState, TaskRun
 from sift.kernel.jobs.run_records import RunRecord, own_part
 from sift.kernel.jobs.schedules import LaterFor
@@ -210,11 +211,21 @@ class TaskRecord(Wire):
     problem: str | None = Field(
         default=None, description="Why it can't run here, in its feature's own words, or null."
     )
+    lacks: ModelsOf | None = Field(
+        default=None,
+        description="Whose models have to be downloaded first, by their settings section, where "
+        "that is the `problem`.",
+    )
     on: list[str] = Field(
         default_factory=list, description="What its running tasks are making, by product key."
     )
     running: int = Field(default=0, description="How many of its tasks are running now.")
     waiting: int = Field(default=0, description="How many of its tasks are queued and due.")
+    parked: int = Field(
+        default=0,
+        description="How many of its tasks were tried and wait for what this device lacks, "
+        "in no part of `waiting`.",
+    )
     left: Left = Field(default_factory=Left)
     done: int = Field(default=0, description="Files that have this work, counted.")
     total: int = Field(default=0, description="`done` and all of `left`: every file that wants it.")
@@ -247,10 +258,14 @@ class Facts:
     #: Whether some of its work runs though it is not ready (`Readiness.part`).
     part: bool = False
     problem: str | None = None
+    lacks: ModelsOf | None = None
     held: HeldWork | None = None
     later: Later | None = None
     running: int = 0
     waiting: int = 0
+    #: Its tasks that wait for what this device lacks: `problem` says what, on a pass that is
+    #: ready itself, too, where one task makes its work and another's.
+    parked: int = 0
     #: Whether its run goes on between two of its tasks: more of its files are on their way.
     going_on: bool = False
     making: Sequence[str] = ()
@@ -259,6 +274,17 @@ class Facts:
     ends: Ends | None = None
     last: LastRun | None = None
     failed: Failed | None = None
+
+
+def _all_parked(facts: Facts) -> bool:
+    """Whether what it has left waits for what another pass lacks, and nothing else is coming."""
+    return (
+        facts.parked > 0
+        and facts.problem is not None
+        and facts.waiting == 0
+        and facts.left.queued > 0
+        and facts.left.coming == 0
+    )
 
 
 def _doing(facts: Facts) -> Doing:
@@ -279,6 +305,8 @@ def _doing(facts: Facts) -> Doing:
         return Doing.HELD
     if facts.later is not None:
         return Doing.LATER
+    if _all_parked(facts):
+        return Doing.CANNOT_RUN
     if facts.going_on:
         return Doing.WORKING
     return Doing.DUE if facts.waiting else Doing.IDLE
@@ -303,9 +331,11 @@ def record_of(facts: Facts) -> TaskRecord:
         held=facts.held if state is Doing.HELD else None,
         later=facts.later if state is Doing.LATER else None,
         problem=facts.problem if state is Doing.CANNOT_RUN else None,
+        lacks=facts.lacks if state is Doing.CANNOT_RUN else None,
         on=sorted(set(facts.making)) if facts.running else [],
         running=facts.running,
         waiting=facts.waiting,
+        parked=facts.parked,
         left=facts.left,
         done=facts.done,
         total=facts.done + facts.left.total,

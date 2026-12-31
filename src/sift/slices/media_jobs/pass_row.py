@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
+from sift.kernel.jobs.families import ModelsOf
 from sift.kernel.jobs.task_state import (
     Doing,
     HeldWork,
@@ -42,6 +43,9 @@ class FamilyOfWork(Wire):
     ready: bool = True
     part_ready: bool = False
     problem: str | None = None
+    lacks: ModelsOf | None = None
+    #: Its tasks that wait for what this device lacks, in no part of `outstanding`.
+    parked: int = 0
     held: HeldWork | None = None
     later: Later | None = None
     waiting_for: list[NamedFolder] = Field(default_factory=list)

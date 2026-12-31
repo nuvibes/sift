@@ -649,7 +649,7 @@ def test_stopping_the_queue_when_it_is_empty_is_a_zero_not_a_refusal(client: Tes
     answer = client.post("/api/jobs/cancel-all")
 
     assert answer.status_code == 200
-    assert answer.json() == {"stopped": 0, "task": None}
+    assert answer.json() == {"stopped": 0, "runs": 0, "task": None}
 
 
 def test_a_guest_cannot_stop_the_queue(client: TestClient) -> None:

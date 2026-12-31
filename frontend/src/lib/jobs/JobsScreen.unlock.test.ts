@@ -39,6 +39,7 @@ function job(id: string, error: string, waits: boolean): Job {
 		steps: null,
 		names: null,
 		waits_for_password: waits,
+		pausing: false,
 		ending: null,
 		later: null,
 		reason: null
@@ -56,6 +57,7 @@ const PAGE: JobsPage = {
 	work: {},
 	families: {},
 	housekeeping: [],
+	checking_database: false,
 	stepping_back: false,
 	step_back_share: 25,
 	step_back_for: null,

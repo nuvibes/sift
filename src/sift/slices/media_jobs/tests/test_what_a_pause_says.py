@@ -4,10 +4,17 @@ left to run and not drawn Paused, and a pass paused with nothing waiting still s
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 
+from sift.kernel.jobs import JobState
+from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.ledger import Estimate, Ledger
+from sift.slices.media_jobs.activity_wire import JobView, StepSummary
+from sift.slices.media_jobs.router_controls import held_views
 from sift.slices.media_jobs.tests.test_api import app, client, row_for, seed, sign_in
 
 pytestmark = [pytest.mark.integration]
@@ -28,6 +35,57 @@ def test_a_swap_waiting_for_a_worker_is_not_drawn_paused_by_a_pause_of_every_tas
 
     client.post("/api/jobs/pause", json={"type": "swap_session"})
     assert row_for(client, "01HX00000000000000000000S1")["state"] == "paused"
+
+
+async def _under(pause: Pause, steps: StepSummary | None, state: JobState) -> JobView:
+    """A scan's row as the list says it under this pause."""
+    row: Any = JobView.model_construct(id="a", type="scan", state=state, steps=steps)
+    job: Any = SimpleNamespace(id="a", payload={})
+    holding = SimpleNamespace(
+        held_all=pause.everything, held=pause.types, products=pause.products, pause=pause
+    )
+    pool: Any = SimpleNamespace(holding=holding)
+    (said,) = await held_views([row], [job], pool)
+    return said
+
+
+@pytest.mark.parametrize(
+    ("pause", "steps", "pausing"),
+    [
+        (Pause(), {"running": 1}, False),
+        (Pause(everything=True), {"running": 1}, True),
+        (Pause(types=frozenset({"scan"})), {"queued": 4}, True),
+        # Its other steps go on for as long as they take: it is in progress.
+        (Pause(types=frozenset({"scan"})), {"running": 1}, False),
+        (Pause(everything=True), None, True),
+    ],
+)
+async def test_a_run_that_only_finishes_what_it_has_in_hand_says_it_is_pausing(
+    pause: Pause, steps: dict[str, int] | None, pausing: bool
+) -> None:
+    folded = None
+    if steps is not None:
+        folded = StepSummary(
+            count=1, by_state=steps, at_least=False, cap=1000, state=JobState.RUNNING
+        )
+    said = await _under(pause, folded, JobState.RUNNING)
+    assert said.pausing is pausing
+
+
+@pytest.mark.parametrize(
+    ("pause", "steps", "state"),
+    [
+        (Pause(everything=True), {"blocked": 3, "queued": 57}, "paused"),
+        (Pause(everything=True), {"blocked": 3}, "blocked"),
+        (Pause(types=frozenset({"scan"})), {"blocked": 3, "queued": 57}, "blocked"),
+    ],
+)
+async def test_a_paused_run_with_some_steps_blocked_offers_its_resume(
+    pause: Pause, steps: dict[str, int], state: str
+) -> None:
+    folded = StepSummary(count=60, by_state=steps, at_least=False, cap=99, state=JobState.BLOCKED)
+    said = await _under(pause, folded, JobState.DONE)
+    assert said.steps is not None and said.steps.state == state
 
 
 def test_a_pass_paused_with_nothing_waiting_still_says_paused(client: TestClient) -> None:

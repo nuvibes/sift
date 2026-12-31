@@ -60,6 +60,7 @@ class QueueGlance(Wire):
         "password: a saved key sealed since Sift started. What the unlock bar at the top of every "
         "screen follows, so a window told Not now asks again when work stops for the key.",
     )
+    checking_database: bool = Field(default=False, description="As on the jobs page.")
     stepping_back: bool = Field(default=False, description="As on the jobs page.")
     turbo_mode: bool = Field(default=False, description="As on the jobs page.")
     step_back_share: int = Field(default=STEP_BACK_SHARE, description="As on the jobs page.")

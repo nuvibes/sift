@@ -6,8 +6,8 @@ All presses still going in a family are one run, read from the queue so a restar
 
 from __future__ import annotations
 
-from collections.abc import Collection
-from dataclasses import dataclass, field
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from sift.kernel.jobs import (
@@ -47,7 +47,7 @@ class Presses:
     def folders_left(self) -> int:
         """What the runs over some folders still have to make, every line together."""
         return sum(
-            max(0, total - self.folders_done.get(job_type, 0))
+            max(0, total - self.folders_done.get(job_type, 0) - self.parked.get(job_type, 0))
             for job_type, total in self.folders_total.items()
         )
 
@@ -57,6 +57,8 @@ class Presses:
 
     folders_failed: dict[str, int] = field(default_factory=dict)
     """By the line it is drawn on: files those runs could not make it for."""
+    parked: dict[str, int] = field(default_factory=dict)
+    """By the line it is drawn on: files whose task waits for what this device lacks."""
     tasks: dict[Task, int] = field(default_factory=dict)
     """The presses' live rows by task, those of other families among them where one type of task
     makes this family's products and theirs: they wait in one line."""
@@ -70,7 +72,10 @@ class Presses:
         """The files left, each once however many products it lacks: a task makes them all."""
         folders = max(
             (
-                total - self.folders_done.get(one, 0) - self.folders_failed.get(one, 0)
+                total
+                - self.folders_done.get(one, 0)
+                - self.folders_failed.get(one, 0)
+                - self.parked.get(one, 0)
                 for one, total in self.folders_total.items()
             ),
             default=0,
@@ -108,6 +113,15 @@ def families_of(line: LiveWork | PressedWork, carriers: Collection[str]) -> dict
     return {registered_families()[line.type]: [line.type]}
 
 
+def still_going(lines: Sequence[LiveWork]) -> list[LiveWork]:
+    """The live rows less the parked ones: those wait for what this device lacks, not for a turn."""
+    return [
+        replace(line, count=line.count - line.parked, parked=0)
+        for line in lines
+        if line.count > line.parked
+    ]
+
+
 def pass_types() -> list[str]:
     """Every job type of the long passes, in order: what the reads here are about."""
     return sorted(
@@ -118,10 +132,12 @@ def pass_types() -> list[str]:
 async def read_presses(
     queue: JobQueue, counted: Collection[str]
 ) -> tuple[dict[Family, Presses], list[LiveWork]]:
-    """The live presses and the library's live work per long pass, read together for Activity."""
+    """The live presses per long pass, and every live row of the passes, read together for Activity:
+    a parked row is no part of a press."""
     carriers = registered_product_carriers()
     types = pass_types()
-    lines = await queue.live_by_press(types)
+    every = await queue.live_by_press(types)
+    lines = still_going(every)
     answer, began = _tally_live(lines, carriers, counted)
     if any(press.folders for press in answer.values()):
         tops = await queue.live_tops(types)
@@ -129,12 +145,13 @@ async def read_presses(
             _weigh_folders(tops, answer)
         else:
             # The last of the run ended between the two reads: its rows are nobody's work now.
-            lines = [line for line in lines if not line.folders]
+            every = [line for line in every if not line.folders]
+            lines = still_going(every)
             answer, began = _tally_live(lines, carriers, counted)
     await _tally_pressed(queue, types, carriers, answer, began)
     for press in answer.values():
         press.coming = _coming(press, lines, answer)
-    return answer, lines
+    return answer, every
 
 
 def _tally_live(
@@ -182,6 +199,7 @@ def _coming(press: Presses, lines: list[LiveWork], answer: dict[Family, Presses]
         if one.tasks.keys() & press.tasks.keys():
             for part, total in one.folders_total.items():
                 gone = one.folders_done.get(part, 0) + one.folders_failed.get(part, 0)
+                gone += one.parked.get(part, 0)
                 owed[part] = total - gone
     tasks = making = 0
     for line in lines:
@@ -235,6 +253,10 @@ async def _tally_pressed(
                         ended = row.state is JobState.DONE
                         tally_of = press.folders_done if ended else press.folders_failed
                         tally_of[part] = tally_of.get(part, 0) + row.count
+                    elif press.folders and row.state is JobState.BLOCKED:
+                        press.parked[part] = press.parked.get(part, 0) + row.count
+                    continue
+                if row.state is JobState.BLOCKED:
                     continue
                 tally = press.parts.setdefault(part, [0, 0])
                 tally[1] += row.count

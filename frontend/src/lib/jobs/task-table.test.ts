@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* The table of tasks: each once, its state in a word, its figures from its own record. */
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, it } from 'vitest';
 
 import type { JobsPage } from './family';
@@ -206,9 +204,11 @@ describe('a stage whose tasks wait for the recognition models', () => {
 	const MISSING =
 		"The recognition models haven't been downloaded yet. This will run as soon as they are downloaded.";
 	const left = { queued: 6, coming: 0, on_request: 0 };
-	const lacking = record({ state: 'cannot_run', problem: MISSING, waiting: 6, left, total: 6 });
-	const due = record({ state: 'due', waiting: 6, left, total: 6, ends: noEnd('first_files') });
-	const stage = (states: Record<string, number>, semantic = due) =>
+	const lacking = record({
+		...{ state: 'cannot_run', problem: MISSING, lacks: 'faces', parked: 6, left, total: 6 }
+	});
+	const described = record({ parked: 6, done: 90, total: 90 });
+	const stage = (semantic: TaskRecord) =>
 		row(
 			'identify',
 			queuePage({
@@ -216,34 +216,45 @@ describe('a stage whose tasks wait for the recognition models', () => {
 					...FAMILIES,
 					identify: passOf('Identify', lacking, { types: ['identify_file', 'face_scan'] }),
 					semantic: passOf('Describe', semantic, { types: ['semantic_describe'] })
-				},
-				by_type: { identify_file: states }
+				}
 			})
 		);
 
 	it('is Blocked with why, counts down to nothing, and can still be paused or canceled', () => {
-		expect(stage({ blocked: 6, done: 90 })).toMatchObject({
+		const blocked = stage(described);
+		expect(blocked).toMatchObject({
 			...{ chip: { state: 'blocked', word: 'Blocked' }, left: '', reasons: [MISSING] },
-			...{ opens: true, lacksModels: true, going: true, cancels: true }
+			...{ opens: true, lacks: ['faces'], going: true, cancels: true }
+		});
+		const part = blocked.parts.find((one) => one.id === 'smart-search')!;
+		expect(part).toMatchObject({
+			...{ chip: { word: 'Up to date' }, going: false, cancels: false, lacks: [] }
 		});
 	});
 
 	it('is Queued while a task of it has its turn to come, and In progress while one runs', () => {
-		const queued = stage({ blocked: 5, queued: 1 });
+		const queued = stage(
+			record({ state: 'due', waiting: 1, parked: 5, left, ends: noEnd('first_files') })
+		);
 		expect(queued).toMatchObject({ chip: { word: 'Queued' }, left: 'Calculating', opens: false });
-		const working = record({ state: 'working', running: 1, waiting: 5, left, total: 6 });
-		expect(stage({ blocked: 5, running: 1 }, working).chip?.word).toBe('In progress');
+		const working = record({ state: 'working', running: 1, parked: 5, left, total: 6 });
+		expect(stage(working).chip?.word).toBe('In progress');
+	});
+
+	it('says nothing of a Run now it does not offer, whatever a part of it has left', () => {
+		const some = record({ left: { on_request: 60 }, done: 30, total: 90 });
+		expect(stage(some).reasons).toEqual([MISSING]);
+	});
+
+	it('names each kind of models it lacks, once', () => {
+		const semantic = record({ state: 'cannot_run', problem: 'No.', lacks: 'semantic' });
+		expect(stage(semantic).lacks).toEqual(['faces', 'semantic']);
 	});
 
 	it('names no models where something else is in the way, or nothing is', () => {
 		const broken = record({ state: 'cannot_run', problem: "The graphics card isn't there." });
-		expect(row('identify', withPass('identify', broken)).lacksModels).toBe(false);
-		expect(row('scan').lacksModels).toBe(false);
-	});
-
-	it("knows the server's own sentence for it", () => {
-		const said = readFileSync('../src/sift/slices/faces/service_weights.py', 'utf8');
-		expect(said).toContain(`MODELS_NOT_INSTALLED = "${MISSING}"`);
+		expect(row('identify', withPass('identify', broken)).lacks).toEqual([]);
+		expect(row('scan').lacks).toEqual([]);
 	});
 });
 

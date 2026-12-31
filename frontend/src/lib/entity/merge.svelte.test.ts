@@ -134,6 +134,9 @@ it('says a merge handed to a task once, with where to follow it, and nothing of 
 		place('Activity', '/settings/tasks?show=now'),
 		' to follow it.'
 	]);
-	expect(begunWords(weighed({ job_id: null }))).toBeNull();
+	expect(begunWords(weighed({ job_id: 'j-1' }), true)?.[0]).toBe(
+		'Merging into Jane Doe starts once Sift has checked the database. Open '
+	);
+	expect(begunWords(weighed({ job_id: null }), true)).toBeNull();
 	expect(begunWords(weighed())).toBeNull();
 });

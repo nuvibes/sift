@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import type { SettingSection } from '$lib/settings-ui/settings';
 import type { ServerHealth } from '$lib/shell/health';
 import type { Recommendation, SelfTest } from '$lib/shell/selftest';
@@ -18,6 +18,7 @@ import { applyStyles, removeStyles } from '$lib/design/testing-styles';
 
 const fetchSettings = vi.fn<() => Promise<SettingSection[]>>();
 const saveSettings = vi.fn<(values: Record<string, unknown>) => Promise<void>>();
+let drawn: Record<string, unknown> | undefined;
 const fetchHealth = vi.fn<() => Promise<ServerHealth | null>>();
 const fetchSelfTest = vi.fn<() => Promise<SelfTest>>();
 const startSelfTest = vi.fn<() => Promise<SelfTest>>();
@@ -135,7 +136,7 @@ async function render(sections: SettingSection[] = [PERFORMANCE]) {
 	saveSettings.mockResolvedValue(undefined);
 	host = document.createElement('div');
 	document.body.append(host);
-	mount(Performance, { target: host });
+	drawn = mount(Performance, { target: host });
 	/* The sub-page is mounted beside the pane, exactly as the settings shell mounts it: what
 	   Sift builds ahead is a `PresetGroup`, and its rows are drawn by the SHELL rather than by
 	   the pane. */
@@ -738,6 +739,15 @@ describe('testing this machine', () => {
 		fetchSelfTest.mockResolvedValue(MEASURED);
 		await vi.waitFor(() => expect(left()).toBeUndefined());
 		expect(panel()?.querySelector('[data-testid="self-test-running"]')).toBeNull();
+	});
+
+	it('asks nothing more of a run going on once the page is left', async () => {
+		await withTest({ ...MEASURED, running: true, job_id: 'job-7' });
+		await vi.waitFor(() => expect(fetchSelfTest.mock.calls.length).toBeGreaterThan(2));
+		await unmount(drawn!);
+		const asked = fetchSelfTest.mock.calls.length;
+		await new Promise((done) => setTimeout(done, 40));
+		expect(fetchSelfTest.mock.calls.length).toBe(asked);
 	});
 
 	it('stays away at a bell where the server would not answer the first time', async () => {

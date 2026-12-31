@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.families import Family, ModelsOf
 from sift.kernel.jobs.quiet_hours import AT_QUIET
 from sift.kernel.jobs.schedules import is_a_when
 from sift.kernel.log import get_logger
@@ -55,6 +55,8 @@ class Readiness:
     part: bool = False
     """Whether some of its work runs all the same: a pass that is two features' work is not ready
     with one of them missing, and the other's tasks still do theirs."""
+    lacks: ModelsOf | None = None
+    """Whose models are not downloaded yet, where that is the problem."""
 
 
 Ask = Callable[[], Awaitable[Readiness]]

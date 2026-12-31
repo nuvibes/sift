@@ -16,6 +16,7 @@ SELECT j.type AS type,
        COALESCE(json_type(top.payload, '$.roots') = 'array', 0) AS folders,
        COUNT(*) AS n,
        COUNT(*) FILTER (WHERE j.state = 'running') AS running,
+       COUNT(*) FILTER (WHERE j.state = 'blocked') AS parked,
        MIN(COALESCE(top.created_at, j.created_at)) AS since,
        COALESCE(file.media_type, '') AS kind
   FROM jobs AS j

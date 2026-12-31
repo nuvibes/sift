@@ -58,6 +58,7 @@ def test_a_press_that_took_one_task_names_it(
 
     assert client.post(f"/api/jobs/{press}").json() == {
         counted: 1,
+        **({"runs": 1} if counted == "stopped" else {}),
         "task": {
             "name": job_name("probe"),
             "subject": "holiday.mp4",
@@ -65,6 +66,29 @@ def test_a_press_that_took_one_task_names_it(
             "subject_id": asset_id,
         },
     }
+
+
+def test_a_cancel_of_every_run_counts_them_as_the_page_does_and_names_the_one(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """One import with three tasks left, beside work Sift started by itself, which no list shows."""
+    path = client.app.state.database.path  # type: ignore[attr-defined]
+    seed_root(path, ROOT_ID, folder_id=FOLDER_ID, path=tmp_path / "Films", name="Films")
+    sign_in(client, "admin")
+    client.post("/api/jobs/cancel-all")
+    top = "01HX0000000000000000000071"
+    seed_job(path, top, state="done", job_type="scan", payload={"root_id": ROOT_ID})
+    for n in range(3):
+        step = f"01HX000000000000000000008{n}"
+        seed_job(path, step, state="paused", job_type="thumbnail", parent_id=top)
+    seed_job(path, "01HX0000000000000000000091", state="running", job_type="scan_count")
+    by = "UPDATE jobs SET requested_by = (SELECT id FROM users LIMIT 1) WHERE id = ?"
+    write_rows(path, [(by, (top,))])
+
+    page = client.get("/api/jobs", params={"fold": True}).json()
+    took = client.post("/api/jobs/cancel-all").json()
+    assert (took["stopped"], took["runs"], page["runs"]["unfinished"]) == (4, 1, 1)
+    assert (took["task"]["name"], took["task"]["subject"]) == (job_name("scan"), "Films")
 
 
 def test_a_press_on_one_task_never_names_a_file_in_hidden(

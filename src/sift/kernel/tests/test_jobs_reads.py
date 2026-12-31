@@ -1207,6 +1207,10 @@ async def test_the_live_rows_say_which_are_a_press_over_some_files_and_a_press_r
         (False, False): (1, 0),
         (False, True): (1, 0),
     }
+    async with job_queue._writing() as connection:
+        await connection.execute("UPDATE jobs SET state = 'blocked' WHERE id = ?", (pressed[0],))
+    parked = await job_queue.live_by_press(["identify_file"])
+    assert [(line.count, line.parked) for line in parked if line.pressed] == [(2, 1)]
     assert await job_queue.live_by_press([]) == []
     assert await job_queue.pressed_since([], since) == []
     async with job_queue._writing() as connection:

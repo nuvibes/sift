@@ -4,7 +4,9 @@ print."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Collection, Mapping, Sequence
+from functools import partial
 from typing import NamedTuple, TypeVar
 
 from sift.kernel.content.library import LibraryStore
@@ -25,7 +27,14 @@ from sift.kernel.jobs import (
     unlisted_job_types,
 )
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of, retry_helps
-from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_TYPES, Family, pass_of, products_of
+from sift.kernel.jobs.families import (
+    BACKGROUND,
+    LONG_PASSES,
+    PRODUCT_TYPES,
+    Family,
+    pass_of,
+    products_of,
+)
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead, LiveWork
 from sift.kernel.jobs.schedules import get_schedule
@@ -43,7 +52,7 @@ from sift.slices.media_jobs.activity_waits import Away, over_folders
 from sift.slices.media_jobs.activity_wire import Chore, KindOfWork, NamedFolder
 from sift.slices.media_jobs.job_types import PROBE, STEPS_IN
 from sift.slices.media_jobs.pass_row import FamilyOfWork
-from sift.slices.media_jobs.presses import read_presses
+from sift.slices.media_jobs.presses import read_presses, still_going
 from sift.slices.media_jobs.share_pace import _paced_by, _pool_bound
 
 #: The payload key naming the library folder a job is about.
@@ -123,7 +132,7 @@ async def _families_and_holds(
         checking=queue.database_being_checked,
         put_off=away,
         coming=counted.coming,
-        lasts={} if ledger is None else await _last_runs(ledger, live),
+        lasts={} if ledger is None else await _last_runs(ledger, still_going(live)),
         failed=failed,
     )
     return families, _Holds(held, sealed, await queue.switchboard.room(), away)
@@ -270,6 +279,38 @@ async def files_importing(queue: JobQueue, pool: WorkerPool | None) -> tuple[int
     return await queue.being_imported(STEPS_IN, bring=BRING, walks=walks, starting=not held)
 
 
+#: The states a run is not over in.
+UNFINISHED = (JobState.RUNNING, JobState.PAUSED, JobState.BLOCKED, JobState.QUEUED)
+
+
+def left_off() -> tuple[list[str], list[str]]:
+    """The kinds the list of runs leaves off, and those it lists only where one failed or was
+    pressed."""
+    upkeep = unlisted_job_types()
+    return sorted(upkeep), sorted((by_itself_job_types() | BACKGROUND) - upkeep)
+
+
+async def runs_to_finish(queue: JobQueue, families: Mapping[str, int]) -> int:
+    """The runs still to finish, of the list's runs by state: a timed task's next is none."""
+    placed = await queue.placed_for_later({one for kinds in left_off() for one in kinds})
+    return max(0, sum(families.get(state.value, 0) for state in UNFINISHED) - placed)
+
+
+async def unfinished_now(queue: JobQueue) -> tuple[int, Job | None]:
+    """The runs still to finish as the page counts them, and the one there is."""
+    upkeep, quiet = left_off()
+    listed = partial(queue.list, tops_only=True, leaving_out=upkeep, quiet=quiet)
+    by_state = (await listed(limit=1)).by_state
+    runs = await runs_to_finish(queue, by_state)
+    if runs != 1:
+        return runs, None
+    going = [state for state in UNFINISHED if by_state.get(state.value)]
+    tops = [job for state in going for job in (await listed(folded=state)).jobs]
+    # A timed task's next run waits beside it, and is no run to finish.
+    due = [job for job in tops if (job.run_after or 0) <= time.time()]
+    return runs, due[0] if len(due) == 1 else None
+
+
 def _with_the_hour(record: TaskRecord, hour: str | None) -> TaskRecord:
     """The record of work held for quiet hours, with when they begin."""
     if record.held is None or record.held.by is not HeldBy.QUIET_HOURS:
@@ -306,7 +347,10 @@ async def read_the_tasks(
     families, holds = await _timed(
         "families", _families_and_holds(queue, work, ledger, pool, listed, counted, library, unread)
     )
-    chores = await _timed("housekeeping", _housekeeping(queue, summary, ledger, pool, *holds))
+    checking = queue.database_being_checked
+    chores = await _timed(
+        "housekeeping", _housekeeping(queue, summary, ledger, pool, *holds, checking=checking)
+    )
     hour = (await queue.switchboard.quiet_hold()).hour
     for one in families.values():
         one.record = _with_the_hour(one.record, hour)

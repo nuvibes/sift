@@ -18334,6 +18334,11 @@ export interface components {
             note: string | null;
             /** Parent Id */
             parent_id: string | null;
+            /**
+             * Pausing
+             * @default false
+             */
+            pausing: boolean;
             /** Position */
             position: number | null;
             /** Progress */
@@ -18366,6 +18371,12 @@ export interface components {
                     [key: string]: number;
                 };
             };
+            /**
+             * Checking Database
+             * @description Whether Sift is still checking its database after a start: no task starts until it has, one a person just pressed too.
+             * @default false
+             */
+            checking_database: boolean;
             /** Counts */
             counts: {
                 [key: string]: number;
@@ -20480,6 +20491,12 @@ export interface components {
             /** Job Id */
             job_id: string;
         };
+        /**
+         * ModelsOf
+         * @description Whose models a pass waits for, by the settings section they are downloaded in.
+         * @enum {string}
+         */
+        ModelsOf: "faces" | "semantic";
         /**
          * ModelsOfferView
          * @description The press that downloads every model, as Browse suggests it and Settings keeps it.
@@ -22701,6 +22718,12 @@ export interface components {
              * @default 0
              */
             arriving: number;
+            /**
+             * Checking Database
+             * @description As on the jobs page.
+             * @default false
+             */
+            checking_database: boolean;
             /**
              * Followed
              * @description How many tasks of a kind the shell follows apart (a download, the benchmark) are in each state: only when a kind's moves is anything asked about it.
@@ -26671,6 +26694,11 @@ export interface components {
          * @description How many jobs were stopped, and which where it was one.
          */
         Stopped: {
+            /**
+             * Runs
+             * @description After `cancel-all`, how many runs those were, as the page counts runs, and `task` names the one where it was one; null after a cancel of one row's work.
+             */
+            runs: number | null;
             /** Stopped */
             stopped: number;
             task: components["schemas"]["NamedTask"] | null;
@@ -27882,6 +27910,8 @@ export interface components {
             ends: components["schemas"]["Ends"] | null;
             failed: components["schemas"]["Failed"] | null;
             held: components["schemas"]["HeldWork"] | null;
+            /** @description Whose models have to be downloaded first, by their settings section, where that is the `problem`. */
+            lacks: components["schemas"]["ModelsOf"] | null;
             last: components["schemas"]["LastRun"] | null;
             later: components["schemas"]["Later"] | null;
             left: components["schemas"]["Left"];
@@ -27890,6 +27920,12 @@ export interface components {
              * @description What its running tasks are making, by product key.
              */
             on: string[];
+            /**
+             * Parked
+             * @description How many of its tasks were tried and wait for what this device lacks, in no part of `waiting`.
+             * @default 0
+             */
+            parked: number;
             /**
              * Problem
              * @description Why it can't run here, in its feature's own words, or null.

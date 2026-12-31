@@ -117,3 +117,21 @@ def test_work_held_for_quiet_hours_says_when_they_begin(client: TestClient) -> N
     _write(client, "UPDATE jobs SET state = 'queued', timing = 'quiet' WHERE id = ?", (job,))
     held = _records(client)["backup"]["held"]
     assert (held["by"], held["opens"]) == ("quiet_hours", begins)
+
+
+def test_nothing_starts_while_the_database_is_checked_and_every_row_says_so(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A merge pressed just after a start waits for the check of the file, as every task does."""
+    from sift.kernel.jobs.queue_reads import Reads
+
+    sign_in(client, "admin")
+    job = _seed(client, 1, "dedup_scan")
+    assert client.get("/api/jobs").json()["checking_database"] is False
+    assert client.get("/api/jobs/glance").json()["checking_database"] is False
+
+    monkeypatch.setattr(Reads, "database_being_checked", True)
+    _write(client, "UPDATE jobs SET state = 'queued' WHERE id = ?", (job,))
+    assert client.get("/api/jobs").json()["checking_database"] is True
+    assert client.get("/api/jobs/glance").json()["checking_database"] is True
+    assert _records(client)["duplicates"]["held"]["by"] == "database_check"

@@ -36,7 +36,13 @@ from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.wire import Wire
 from sift.kernel.wiring import part_or_none
 from sift.slices.auth import csrf_protect, require_admin
-from sift.slices.media_jobs.activity_wire import JobView, KindOfWork, PartOfWork, RunPress
+from sift.slices.media_jobs.activity_wire import (
+    JobView,
+    KindOfWork,
+    PartOfWork,
+    RunPress,
+    StepSummary,
+)
 from sift.slices.media_jobs.job_types import STEPS_IN
 
 controls = APIRouter()
@@ -112,6 +118,14 @@ def paused_parts(pause: Pause, parts: list[PartOfWork]) -> list[PartOfWork]:
     ]
 
 
+def _waits_paused(steps: StepSummary, pause: Pause) -> bool:
+    """Whether a run's steps wait for a Resume: all that are left, or beside ones parked on what
+    this device lacks, where every task is paused."""
+    if steps.state is JobState.BLOCKED:
+        return pause.everything and steps.by_state.get(JobState.QUEUED.value, 0) > 0
+    return steps.state is JobState.QUEUED
+
+
 async def held_views(
     views: list[JobView], jobs: Sequence[Job], pool: WorkerPool | None
 ) -> list[JobView]:
@@ -133,13 +147,17 @@ async def held_views(
         else:
             made = unnamed[one.type] = await made_by(one.type, ())
         held = pause.holds(one.type, made)
-        if held and one.steps is not None and one.steps.state is JobState.QUEUED:
+        if held and one.steps is not None and _waits_paused(one.steps, pause):
             steps = one.steps.model_copy(update={"state": JobState.PAUSED})
             one = one.model_copy(update={"steps": steps, "later": None})
         elif held and one.steps is None and one.state is JobState.QUEUED:
             one = one.model_copy(update={"state": JobState.PAUSED, "position": None, "later": None})
         elif held and one.steps is None and one.state is JobState.RUNNING:
-            one = one.model_copy(update={"note": FINISHING})
+            one = one.model_copy(update={"note": FINISHING, "pausing": True})
+        elif held and one.steps is not None and one.steps.state is JobState.RUNNING:
+            # A pause of one kind says nothing of the steps of others: they may go on.
+            steps_go_on = one.steps.by_state.get(JobState.RUNNING.value, 0) > 0
+            one = one.model_copy(update={"pausing": pause.everything or not steps_go_on})
         shown.append(one)
     return shown
 

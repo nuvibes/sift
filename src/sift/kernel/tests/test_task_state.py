@@ -57,6 +57,19 @@ FAILED = Failed(runs=2, why="It broke.", retry_helps=False)
         # A task that starts to find the models missing does nothing: the state holds still.
         (Facts(ready=False, running=2), Doing.CANNOT_RUN),
         (Facts(ready=False, part=True, running=2), Doing.WORKING),
+        # Of files another pass's models hold up, none is next; of files already done, none is left.
+        (Facts(parked=6, problem="No models.", left=Left(queued=2)), Doing.CANNOT_RUN),
+        (
+            Facts(parked=6, problem="No models.", going_on=True, left=Left(queued=2)),
+            Doing.CANNOT_RUN,
+        ),
+        (Facts(parked=6, problem="No models."), Doing.IDLE),
+        (Facts(parked=5, waiting=1, problem="No models.", left=Left(queued=2)), Doing.DUE),
+        (
+            Facts(parked=5, going_on=True, problem="No models.", left=Left(queued=2, coming=3)),
+            Doing.WORKING,
+        ),
+        (Facts(parked=6, left=Left(queued=2)), Doing.IDLE),
     ],
 )
 def test_the_state_of_some_facts(facts: Facts, state: Doing) -> None:

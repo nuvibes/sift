@@ -259,9 +259,9 @@ export class Queue {
 
 	/* Everything that has not finished, called off. */
 	async cancelAll(): Promise<Took> {
-		const { stopped, task } = await api.post<components['schemas']['Stopped']>('/jobs/cancel-all');
+		const { runs, task } = await api.post<components['schemas']['Stopped']>('/jobs/cancel-all');
 		await this.refresh();
-		return { count: stopped, task };
+		return { count: runs ?? 0, task };
 	}
 
 	/* What a row's pause or resume names, or with `{}` the whole queue. */
