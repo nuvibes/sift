@@ -54,7 +54,7 @@ export const COPY = {
 			seen: (name: string) => `When Sift downloads through ${name}, a Site sees this IP address:`,
 			seenPhrase: (name: string) => `the IP address a Site sees through ${name}`,
 			noAnswer:
-				"Sift couldn't check the tunnel because api.ipify.org didn't respond. The tunnel may still be working, so try again in a few minutes.",
+				"Sift couldn't tell which IP address a Site sees through this tunnel. The tunnel may still be working, so try again in a few minutes.",
 			off: "The tunnel isn't connected. Connect the tunnel to check it."
 		},
 		imported: 'Tunnel imported. Turn the tunnel on to use it.',

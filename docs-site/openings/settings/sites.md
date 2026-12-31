@@ -5,7 +5,7 @@ Store cookies for Sites that need them for downloads, or set up a tunnel. To ope
 ## On this page
 
 - <a id="sites.cookies"></a>**Cookies**: add your browser's cookies so Sift can download from Sites that need them. Click **Edit cookies** to add, replace or delete them.
-- <a id="sites.tunnels"></a>**Tunnels**: click **Import a tunnel** to add a WireGuard configuration file (`.conf`) from your VPN provider. Drop the file or click **Choose a file**, enter a **Name** and click **Import tunnel**.
+- <a id="sites.tunnels"></a>**Tunnels**: click **Import a tunnel** to add a WireGuard configuration file (`.conf`) from your VPN provider. Drop the file or click **Choose a file**, enter a **Name** and click **Import tunnel**. Click **Check** to see the IP address a Site sees when Sift downloads through that tunnel. The check contacts api.ipify.org, an outside service, only through the tunnel and never using your own IP address. Sift doesn't save the answer.
 - <a id="sites.routing"></a>**Site tunnels**: choose which tunnel each Site uses. **Default for every Site** applies to every Site you haven't set yourself.
 - <a id="sites.supported"></a>**Supported Sites**: see every Site Sift supports and how well it works. Click **Show 5 more** to see more of them.
 
