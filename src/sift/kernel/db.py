@@ -696,6 +696,11 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
         self._held_until_close.add(task)
         task.add_done_callback(self._held_until_close.discard)
 
+    async def left_behind(self) -> None:
+        """Return once no work held by `stop_on_close` is left, what it started in turn included."""
+        while self._held_until_close:
+            await asyncio.wait(set(self._held_until_close))
+
     async def close(self) -> None:
         self._closing = True
         stopping = [*self._after_boot, *self._held_until_close]

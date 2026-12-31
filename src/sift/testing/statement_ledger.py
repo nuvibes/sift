@@ -571,6 +571,15 @@ def _hearing() -> Iterator[_Heard]:
         budget.heard = None
 
 
+async def _nothing_left_behind(database: Database) -> None:
+    """Return once the work behind the start has ended. A close cuts the first count of the kept
+    presses short: the walked start then went on with it, before or after it said `boot.ready` as
+    the machine was slow or quick, and its pages were priced as a request's."""
+    async with asyncio.timeout(BEHIND_SECONDS):
+        await database.after_boot_settled()
+        await database.left_behind()
+
+
 async def _settled(db_path: Path) -> None:
     """What the areas' own rows owe the kept counts, folded before anything is measured."""
     database = Database(db_path, readers=1)
@@ -579,6 +588,7 @@ async def _settled(db_path: Path) -> None:
         await database.initialize_schema()
         while await visibility_refill.next_page(database, visibility_refill.Paced.largest()):
             pass
+        await _nothing_left_behind(database)
     finally:
         await database.close()
 
@@ -692,6 +702,7 @@ async def _counted_behind_start(app: Any) -> None:
     behind = [task for task in asyncio.all_tasks() if task.get_name() in _BEHIND_START]
     await asyncio.gather(*behind, return_exceptions=True)
     database = part_of_app(app, DATABASE)
+    await _nothing_left_behind(database)
     async with AsyncExitStack() as borrowed:
         for _ in range(database.readers):
             reader = await borrowed.enter_async_context(database.read())
