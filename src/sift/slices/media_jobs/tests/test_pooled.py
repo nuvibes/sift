@@ -826,6 +826,7 @@ def test_a_task_left_costs_what_its_kind_does_against_the_kinds_done() -> None:
         return pooled._task_against_done(ledger, Family.IDENTIFY, mine, framed, prices)
 
     assert against(video=5.0) == pytest.approx(5.5)
+    assert against(video=5.0, image=0.0) == pytest.approx(5.5), "a kind with none left"
     assert against(image=5.0) == pytest.approx(0.5)
     assert against(image=9.0, video=1.0) == pytest.approx(1.0)
     assert against(audio=5.0) == 1.0

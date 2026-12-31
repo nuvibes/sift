@@ -9,8 +9,7 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.config import Settings
 from sift.kernel.content import ContentStore, Ingested, LibraryStore, Location
 from sift.kernel.ids import new_id
-from sift.kernel.jobs import JobQueue, JobState, SystemCapabilities, WorkerPool
-from sift.kernel.jobs.file_gone import NOT_IN_THE_LIBRARY
+from sift.kernel.jobs import JobQueue, SystemCapabilities, WorkerPool
 from sift.kernel.ledger import Actor
 from sift.kernel.media import MissingAsset, resolve
 from sift.kernel.tests.jobs_helpers import drain
@@ -20,7 +19,7 @@ from sift.testing.fixtures import LibraryRoot
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("handlers")]
 
 
-async def test_a_file_read_after_its_folder_was_removed_ends_with_it_and_does_not_fail(
+async def test_a_waiting_read_goes_with_its_folder_and_does_not_fail(
     job_queue: JobQueue,
     capabilities: SystemCapabilities,
     library_store: LibraryStore,
@@ -38,10 +37,7 @@ async def test_a_file_read_after_its_folder_was_removed_ends_with_it_and_does_no
     finally:
         await pool.stop()
 
-    ended = await job_queue.get(step)
-    assert ended is not None
-    assert (ended.state, ended.attempts, ended.error) == (JobState.DONE, 1, None)
-    assert (ended.ending, ended.note) == ("no_longer_applies", NOT_IN_THE_LIBRARY)
+    assert await job_queue.get(step) is None
     assert (await job_queue.counts()).get("failed", 0) == 0
 
 
