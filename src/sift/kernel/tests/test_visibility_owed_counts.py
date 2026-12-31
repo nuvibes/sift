@@ -595,7 +595,7 @@ def _hiding_at_version_42(
 ) -> vt._Named:
     """`visibility_triggers._hiding_large` as version 42 wrote it: a large hide's files listed
     first."""
-    kind = vt._KIND_OF[table]
+    kind = visibility_hide_steps._KIND_OF[table]
 
     def reach(row: str) -> str:
         return members.format(user=row + ".user_id", object=row + "." + column)
@@ -704,7 +704,7 @@ async def _rows_each_hide_leaves(database: Database, user: str, root: str) -> di
     left = {}
     async with database.write() as connection:
         left["nothing hidden"] = await _kept_rows(connection)
-        for kind in vt._KIND_OF.values():
+        for kind in visibility_hide_steps._KIND_OF.values():
             found = await connection.execute_fetchall(_LARGEST, (user, kind))
             thing = root if kind == "root" else str(next(iter(found))[0])
             await connection.execute("SAVEPOINT pressed")
@@ -734,7 +734,7 @@ async def test_a_library_from_before_hides_the_same_rows_and_recounts_nothing(
 
     built = {name: visibility._body_of(ddl) for name, _table, ddl in visibility.triggers()}
     differ = {name for name, body in built.items() if older[name] != body}
-    assert older.keys() == built.keys() and len(differ) == 3 * len(vt._KIND_OF)
+    assert older.keys() == built.keys() and len(differ) == 3 * len(visibility_hide_steps._KIND_OF)
     opened: tuple[tuple[int, list[str]], ...] = (
         (42, [_STEP_43, _STEP_44, _STEP_45, _STEP_53]),
         (43, [_STEP_44, _STEP_45, _STEP_53]),

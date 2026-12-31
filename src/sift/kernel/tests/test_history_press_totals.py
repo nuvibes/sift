@@ -226,7 +226,7 @@ async def test_a_record_summed_whole_moves_no_press_a_row_at_a_time(record: Data
         try:
             await keep_presses(connection)
         finally:
-            await connection.set_trace_callback(None)
+            await connection.set_trace_callback(None)  # type: ignore[arg-type]
     for table in ("workbench_press_objects", "workbench_press_subjects"):
         for did in ("DELETE FROM", "INSERT INTO"):
             assert [" ".join(one.split()[:3]) for one in ran].count(f"{did} {table}") == 1, table

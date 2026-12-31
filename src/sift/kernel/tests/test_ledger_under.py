@@ -10,6 +10,7 @@ import pytest
 import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel.access.history_events import _FOLD_KEY, FEED_FOLD_GAP, FEED_UNDER_GAP
 from sift.kernel.access.history_feed import acts_under, presses_recent
+from sift.kernel.access.history_held_presses import HELD_DROPS
 from sift.kernel.access.history_press_totals import (
     ROLLUP_TRIGGERS,
     TOTALS_DIFFERENCES,
@@ -17,6 +18,7 @@ from sift.kernel.access.history_press_totals import (
     TOTALS_TRIGGERS,
 )
 from sift.kernel.access.history_presses import _FOLD_GAP, PRESS_DIFFERENCES, PRESS_TRIGGERS
+from sift.kernel.access.history_seen_presses import SEEN_DROPS
 from sift.kernel.access.viewer import Role, Viewer
 from sift.kernel.db import Database
 from sift.kernel.ledger import (
@@ -30,7 +32,7 @@ from sift.kernel.ledger import (
 )
 from sift.kernel.sql_splice import splice
 from sift.kernel.vocabulary import VIA_FOLDER, Subject
-from sift.slices.workbench.schema import VERSION, initialize_workbench
+from sift.slices.workbench.schema import initialize_workbench
 
 pytestmark = pytest.mark.anyio
 
@@ -147,6 +149,9 @@ async def test_a_record_from_before_gains_the_column_and_keeps_its_presses(
     labels = await _presses(record)
     async with record.write() as connection:
         for statement in (
+            # What a locked Hidden and a guest are told came after this version, and read the column.
+            *HELD_DROPS,
+            *SEEN_DROPS,
             *TOTALS_DROPS,
             "DROP INDEX ix_workbench_under",
             "DROP TRIGGER workbench_press_arrives",
@@ -175,7 +180,7 @@ async def test_a_record_from_before_gains_the_column_and_keeps_its_presses(
 
     for _ in range(2):
         async with record.write() as connection:
-            await initialize_workbench(connection, VERSION - 1)
+            await initialize_workbench(connection, 23)
 
     table = await record.fetch_one(
         "SELECT sql FROM sqlite_master WHERE name = 'workbench_decisions'"
@@ -242,7 +247,18 @@ async def test_the_feed_lists_the_acts_under_a_receipt_on_its_line_for_any_reade
     record: Database,
 ) -> None:
     receipt, _file = await _pressed(record)
-    guest = Viewer(id=_ADMIN.id, role=Role.GUEST, show_hidden=False)
+    guest = Viewer(id="01HX000000000000000000GVST", role=Role.GUEST, show_hidden=False)
+    async with record.write() as connection:
+        await connection.execute(
+            "INSERT INTO users (id, username, password_hash, role, created_at)"
+            " VALUES (?, 'bo', '', 'guest', 0)",
+            (guest.id,),
+        )
+        for one in _FILES:
+            await connection.execute(
+                "INSERT INTO viewer_assets (user_id, asset_id, concealed) VALUES (?, ?, 0)",
+                (guest.id, one),
+            )
 
     for viewer in (_ADMIN, guest):
         presses, total = await presses_recent(record, viewer)

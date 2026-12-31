@@ -11,7 +11,7 @@ import re
 import pytest
 
 from sift.kernel.access import visibility
-from sift.kernel.access.visibility_triggers import _FILE_STAYS
+from sift.kernel.access.visibility_copies import _FILE_STAYS
 from sift.kernel.tests.test_visibility_plain_membership import Library, _exact, _files, library
 from sift.testing.writes import count_of
 
