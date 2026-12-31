@@ -12,33 +12,31 @@ is published.
 **Speed**
 
 - `dcf128493` **What you do in Sift no longer waits behind running tasks.** With twelve tasks
-  waiting to save, a change you made took 541 ms to save. It now takes 33 ms.
+  waiting to save, a change you make now takes 33 ms to save.
 - `13c55f4f5` **App History opens much faster when Hidden is locked.** With 1.1 million entries, the
-  first page took 10 seconds. It now takes 0.7 seconds.
-- `5ca2b7960` **App History opens much faster for guests.** With 60,000 files, the first page took
-  up to 358 ms. It now takes up to 13 ms.
-- `b4c9d23ab` `f10e7255c` **The History page of a Site, Tag, Song or Collection opens at least twice
-  as fast.** With 80,000 files, a Site's History took 314 ms and now takes 103 ms. A Tag's took 164
-  ms and now takes 77 ms.
+  first page now takes 0.7 seconds.
+- `5ca2b7960` **App History opens much faster for guests.** With 60,000 files, the first page now
+  takes up to 13 ms.
+- `b4c9d23ab` `f10e7255c` **The History page of a Site, Tag, Song or Collection opens faster.** With
+  80,000 files, a Site's History now takes 103 ms and a Tag's takes 77 ms.
 - `a194ad887` **Browse opens faster when you filter by many folders.** With 32 folders, the newest
-  files took 1.6 seconds to appear and now take 0.2 seconds. Filtering by more than about 64 folders
-  no longer shows an error.
+  files now take 0.2 seconds to appear. Filtering by more than about 64 folders no longer shows an
+  error.
 - `ea7a234c6` **Selecting several filters quickly no longer slows Browse down.** Sift stops the
   previous search when you select another filter. Before, it finished every search first.
-- `d9b914f36` **Random opens faster for guests.** With 240,000 files, the first page took 74 ms and
-  now takes 5 ms. A guest's saved Random filters and old links show a new order once after this
-  update.
-- `0d21bcda1` **The first Smart Search after Sift starts is faster.** In the best case, a search
-  shortly after a start went from 890 ms to 145 ms.
+- `d9b914f36` **Random opens faster for guests.** With 240,000 files, the first page now takes 5 ms,
+  and saved Random filters show a new order once. Sharing takes longer: 4.7 seconds instead of 3.2
+  for a folder of 34,425 files.
+- `0d21bcda1` **The first Smart Search after Sift starts is faster.** A search now takes 145 ms once
+  95% of the search index is loaded. It takes 501 ms at 80%, and 843 ms at 65%.
 - `9a36d598b` **Sift processes files for Smart Search faster while other tasks are running.** On a
-  busy computer it went from 107 to 198 files a second.
-- `84af7f8e0` **Recaps opens faster.** With 471 recaps and Hidden locked, the list took 6.6 seconds.
-  It now takes 1.8 seconds.
+  busy computer, Sift now processes 198 files a second.
+- `84af7f8e0` **Recaps opens faster.** With 471 recaps and Hidden locked, the list now takes 1.8
+  seconds.
 - `d45c2b4d1` **Updating the search index no longer holds up everything else.** Adding 600 files to
-  the index took 12.8 seconds and now takes 0.5 seconds. Other changes waited up to 1.3 seconds and
-  now wait up to 29 ms.
+  the index now takes 0.5 seconds, and other changes wait up to 29 ms.
 - `9a7a2764b` **Open pages send far fewer requests while Sift imports files.** In two minutes of an
-  import, Browse sent 176 requests. It now sends 39.
+  import, Browse now sends 39 requests.
 - `e3543e177` **`Settings > Folders` opens without waiting for your network folders.** Each network
   folder could delay the list by up to 1.5 seconds.
 - `32c5da5a5` **The Faces and Smart Search settings no longer wait for the models to start.** On a
@@ -48,24 +46,23 @@ is published.
 
 - `8c8dc9c3c` **A guest sees a large share almost immediately, even while tasks are running.** 7,355
   shared files reach the guest in under a second while eight tasks are saving.
-- `7513426b6` **Taking back a large share no longer keeps you waiting.** In a library of 200,000
-  files it takes 0.03 seconds. The guest can still see some of the files until the task in Activity
-  finishes.
+- `7513426b6` **After you take back a large share, the guest can still see some of the files until a
+  task finishes.** Sift answers immediately, and a task then takes the files from the guest. You can
+  follow the task in Activity.
 - `94c2a6061` **Sharing several things together is faster.** Sharing 500 files with a group of five
-  guests took 37 seconds. It now takes 3 seconds.
+  guests now takes 3 seconds.
 - `b96fbfcd5` **You can keep using Sift while it removes a library folder.** While Sift removed a
   folder of 35,000 files, other changes usually took 3 ms. The longest took 8.6 seconds.
-- `50dab8fe8` **Hiding a large folder no longer holds up everything else.** While Sift hid 56,000
-  files, other changes waited up to 1.1 seconds. They now wait up to 40 ms.
+- `50dab8fe8` **Hiding a large folder no longer holds up everything else.** While Sift hides 56,000
+  files, other changes now wait up to 40 ms.
 - `252e88c12` **Unhiding a large folder no longer holds up everything else.** With 34,000 files,
   other changes now wait up to 39 ms.
 - `b35e73588` **A second large move starts without waiting for the first.** Moving a folder of
-  15,800 files during another large move took 38 seconds to start. It now takes 0.7 seconds.
+  15,800 files during another large move now takes 0.7 seconds to start.
 - `7895ac9be` `a8dbdf09b` **Deleting a folder or Site during a large move no longer holds up
-  everything else.** Other changes waited up to 27 seconds for a folder and 29 seconds for a Site.
-  They now wait up to 0.3 seconds.
+  everything else.** Other changes now wait up to 0.3 seconds.
 - `45f010d90` **Merging People with a long History is much faster.** A merge with 2,000 History
-  entries took 65 seconds. It now takes 1.4 seconds.
+  entries now takes 1.4 seconds.
 
 **Tasks and Activity**
 
@@ -84,8 +81,8 @@ is published.
   simultaneous reads that doesn't slow the drive down.
 - `54a4a2746` **Every number in Concurrency is now Automatic or Manual.** Automatic uses the
   benchmark's results. Numbers you set yourself stay Manual.
-- `650a59137` **Eco mode keeps to its limit.** Six background tools used more than 5 CPU cores
-  together in eco mode. They now use 1.2 cores.
+- `650a59137` **Eco mode keeps to its limit.** Six background tools together now use 1.2 CPU cores
+  in eco mode.
 
 **Browsing**
 
@@ -131,8 +128,10 @@ is published.
 **Tasks and Activity**
 
 - `42afe7743` **Tasks that run as files are imported now also process older files they missed.**
-  This starts by itself, including the first time you start Sift after this update. A run you cancel
-  stays canceled until you click Run now or change the task's settings.
+  This starts by itself, including the first time you start Sift after this update. Turning a
+  feature on later processes every older file in the folders it's on for.
+- `42afe7743` **A run of older files that you cancel stays canceled.** To start it again, click Run
+  now or change the task's settings.
 - `275f83e58` **You can run, pause, resume or cancel all of your tasks together.** Run all tells you
   which tasks started, and why any others didn't.
 - `add67d557` **Activity shows when Sift is still updating what Users see.** This appears after you
@@ -257,14 +256,13 @@ is published.
 - `991c389e7` **Tasks start as soon as quiet hours begin.** They could start up to two minutes late.
 - `2032d177a` **A scheduled task keeps its schedule if its last run was interrupted.**
 - `aad0910a7` **The time left no longer runs short while the Smart Search models change.** Sift now
-  measures the time for each frame it processes, not for each file. In a recorded run the time was
-  too short in 143 of 240 readings, and is now too short in 5.
-- `bf897353b` **A short task shows its time left sooner.** In a recorded run it appeared after 270
-  seconds. It now appears after 190 seconds.
-- `aad0910a7` **Fingerprints no longer shows a time left of several days.** It showed about 17 to 28
-  days for 30,000 pictures, because Sift counted 50 files as one.
-- `06774f462` **Tasks no longer fail because their file left your library.** Moving a folder of
-  10,000 files out of your library left about 19,000 failed tasks.
+  measures the time for each frame it processes, not for each file.
+- `bf897353b` **A short task shows its time left sooner.** In a recorded run it now appears after
+  190 seconds.
+- `aad0910a7` **Fingerprints no longer shows a time left that is far too long.** Sift counted 50
+  files as one.
+- `06774f462` **Tasks no longer fail because their file left your library.** Moving files out of
+  your library left failed tasks behind.
 - `42a427606` **Sift tries again when it can't open a file in time.** The file had no thumbnail
   until a later scan.
 - `b60ae69a2` **One slow result no longer limits a fast drive in the benchmark.** Sift could end up
@@ -281,7 +279,8 @@ is published.
 - `9f4dea122` **Sift uses models you download or copy in on files that were already waiting.**
 - `d52f2eb85` **Changing the Smart Search models shows the same time left everywhere.** Smart Search
   settings and Tasks could show two different times.
-- `7639a8054` **You can undo removing a Person from a file that no longer has a recognized face.**
+- `7639a8054` **You can now also undo removing a Person from a file that no longer has a recognized
+  face.**
 
 **Browse, filters and search**
 
@@ -341,9 +340,9 @@ is published.
 
 ### Known limits
 
-- `9d3ddee56` **The first start after this update takes two to three minutes with about 300,000
-  files.** Sift checks the whole database before it updates it, as it did in 0.2.8. Later starts are
-  quick.
+- `9d3ddee56` **The first start after this update takes up to three minutes with a library of
+  318,000 files.** Sift checks the whole database before it updates it, as it did in 0.2.8. Later
+  starts are quick.
 - `b135b5121` **Sift can't move or rename a file to a path longer than 260 characters.** This works
   if long paths are turned on in Windows.
 - `e2e1b0e8d` **Edit and Compress can't save a copy to a longer path on a network share or removable
