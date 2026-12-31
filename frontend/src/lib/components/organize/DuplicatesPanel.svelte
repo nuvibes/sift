@@ -13,9 +13,9 @@
 		Pressable,
 		Problem,
 		Select,
-		Skeleton,
 		Hint
 	} from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import NumberInput from '$lib/components/common/NumberInput.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import { onDestroy, untrack } from 'svelte';
@@ -586,7 +586,7 @@
 	</div>
 
 	{#if view.loading && view.groups.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="rows" />
 	{:else if !view.loaded}
 		<!-- Not "nothing to review": a failed read says nothing about the library. -->
 		<Problem

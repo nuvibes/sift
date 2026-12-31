@@ -101,7 +101,7 @@ const goes = (address: string) => {
 	mocks.at.url = new URL(`http://sift.test/organize/${address}`);
 	flushSync();
 };
-const groups = () => [...host.querySelectorAll('.wall > li')].length;
+const groups = () => [...host.querySelectorAll('.wall > li:not([aria-busy] li)')].length;
 const loading = () => host.querySelector('[aria-busy="true"]') !== null;
 
 it('says it is loading before the first answer, and says no count', async () => {

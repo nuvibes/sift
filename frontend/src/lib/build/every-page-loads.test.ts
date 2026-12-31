@@ -80,7 +80,7 @@ const NEEDS_NONE: Record<string, string> = {
 };
 
 /** Drawn the older way so far; a file leaves this list with the change that gives it its own. */
-const NOT_YET: readonly string[] = [...DRAWN_BY.organize, PANEL];
+const NOT_YET: readonly string[] = [];
 
 const files = Object.keys(import.meta.glob('../../**/*.{svelte,ts}')).map((path) =>
 	relative(SOURCE, resolve(SOURCE, 'lib', 'build', path)).replaceAll('\\', '/')

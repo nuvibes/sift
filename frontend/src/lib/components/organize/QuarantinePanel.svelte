@@ -14,15 +14,8 @@
 	 * Deleting one is final and says so, in a confirm that names the file.
 	 */
 	import { onRecord } from '$lib/shell/when';
-	import {
-		Button,
-		ConfirmDialog,
-		DataRow,
-		DataRows,
-		Empty,
-		Problem,
-		Skeleton
-	} from '$lib/components/common';
+	import { Button, ConfirmDialog, DataRow, DataRows, Empty, Problem } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import { answered } from '$lib/organize/organize.svelte';
@@ -76,7 +69,7 @@
 	</p>
 
 	{#if refused.loading && !refused.loaded}
-		<Skeleton lines={3} />
+		<PanelLoading of="rows" />
 	{:else if !refused.loaded}
 		<Problem
 			failure={refused.failure}

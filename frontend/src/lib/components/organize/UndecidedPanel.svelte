@@ -11,7 +11,8 @@
 	import { faultOr } from '$lib/api/fault';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { DataRow, DataRows, Empty, Pressable, Problem, Skeleton } from '$lib/components/common';
+	import { DataRow, DataRows, Empty, Pressable, Problem } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import LinkToStashBox from '$lib/components/record/LinkToStashBox.svelte';
 	import type { LinkSubject } from '$lib/entity/enrich.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
@@ -153,7 +154,7 @@
 			message="Names to choose for couldn't be loaded. Reload the page to try again."
 		/>
 	{:else if loading && items.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="rows" />
 	{:else if total === 0}
 		<Empty scope="page" icon="inventory_2" title="Nothing to choose">
 			When a stash-box has more than one entry for a name, the name appears here until you choose

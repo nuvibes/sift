@@ -34,7 +34,8 @@
 
 	import { openAssetInstead } from '$lib/player/asset-view';
 	import { reveal } from '$lib/shell/motion.svelte';
-	import { Button, DataRow, DataRows, Empty, Problem, Skeleton } from '$lib/components/common';
+	import { Button, DataRow, DataRows, Empty, Problem } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import Thumb from '$lib/components/organize/Thumb.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
@@ -208,7 +209,7 @@
 
 <section>
 	{#if loading && groups.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="rows" />
 	{:else if failed}
 		<Problem
 			{failure}

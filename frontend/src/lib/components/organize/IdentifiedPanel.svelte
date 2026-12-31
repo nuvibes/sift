@@ -24,12 +24,12 @@
 		ContextMenuItem,
 		Empty,
 		Selection,
-		Skeleton,
 		Spinner,
 		SplitButton,
 		TileGesture,
 		Tooltip
 	} from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
 	import { FACES_WORDS, WallWords, emptyWallSays, wordsIn } from '$lib/components/shell/wall-words';
@@ -347,7 +347,7 @@
 <section class="panel">
 	<!-- Only while nothing is on screen yet, so a reload does not blink. -->
 	{#if loading && people.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="cards" />
 	{:else if people.length === 0 && addressWords}
 		<!-- A search that found nobody says so: a wall narrowed to nothing is not an empty one. -->
 		<Empty scope="page" icon="search">{emptyWallSays('people', addressWords, false, '')}</Empty>

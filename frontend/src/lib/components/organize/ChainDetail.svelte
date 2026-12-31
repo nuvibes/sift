@@ -33,9 +33,9 @@
 		Problem,
 		Selection,
 		SettingLink,
-		Skeleton,
 		Hint
 	} from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import DeleteDialog, { type DeleteMode } from '$lib/components/DeleteDialog.svelte';
 	import { AssetActions, type Actionable } from '$lib/grid/actions.svelte';
 	import { session } from '$lib/shell/session.svelte';
@@ -144,7 +144,7 @@
 	{/snippet}
 
 	{#if loading && group === null}
-		<Skeleton lines={3} />
+		<PanelLoading of="faces" />
 	{:else if missing}
 		<Empty scope="page" icon="content_copy" title="That chain is no longer here">
 			You decided about this chain in another window, or the Alike setting changed. Any files left

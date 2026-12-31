@@ -27,9 +27,9 @@
 		DataRows,
 		Empty,
 		Problem,
-		SectionHeading,
-		Skeleton
+		SectionHeading
 	} from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import { onRecord } from '$lib/shell/when';
 	import { libraryChanges } from '$lib/library/changes.svelte';
 	import { answered } from '$lib/organize/organize.svelte';
@@ -139,7 +139,7 @@
 	<!-- No sentence here: the screen above draws the card's own, which says exactly this (see
 	     `SkippedQueue.survey`), and one fact gets one wording. -->
 	{#if refused.loading && !refused.loaded}
-		<Skeleton lines={3} />
+		<PanelLoading of="rows" />
 	{:else if !refused.loaded}
 		<Problem
 			failure={refused.failure}

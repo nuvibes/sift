@@ -6,7 +6,8 @@
 	import { onDestroy, untrack } from 'svelte';
 
 	import FaceGroups from '$lib/components/faces/FaceGroups.svelte';
-	import { Empty, Problem, Skeleton } from '$lib/components/common';
+	import { Empty, Problem } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import Chip from '$lib/components/common/Chip.svelte';
 	import type { OnTools } from '$lib/components/organize/OrganizeHeader.svelte';
@@ -189,7 +190,7 @@
 	{#if failed && drawn.length === 0}
 		<Problem message="The groups couldn't be loaded. Reload the page to try again." />
 	{:else if turning || (loading && groups.length === 0)}
-		<div role="status" aria-busy="true" aria-label="Loading"><Skeleton lines={3} /></div>
+		<PanelLoading of="cards" />
 	{/if}
 	{#if groups.length === 0 && !loading && !failed && !turning}
 		<Empty

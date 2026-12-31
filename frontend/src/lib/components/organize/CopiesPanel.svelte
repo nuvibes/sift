@@ -9,9 +9,9 @@
 		Panel,
 		Pressable,
 		Problem,
-		Skeleton,
 		Hint
 	} from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import PanelBar from '$lib/components/organize/PanelBar.svelte';
 	import ExtraCopiesBar from '$lib/components/organize/ExtraCopiesBar.svelte';
 	import { page as address } from '$app/state';
@@ -201,7 +201,7 @@
 	<ExtraCopiesBar />
 
 	{#if view.loading && !view.loaded}
-		<Skeleton lines={3} />
+		<PanelLoading of="rows" />
 	{:else if !view.loaded}
 		<Problem
 			failure={view.failure}

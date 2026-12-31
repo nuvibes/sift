@@ -4,7 +4,8 @@
 	import { untrack, type Snippet } from 'svelte';
 
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
-	import { Empty, Problem, Skeleton } from '$lib/components/common';
+	import { Empty, Problem } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import Pager, { type PagerProps } from '$lib/components/common/Pager.svelte';
 	import OrganizeHeader from '$lib/components/organize/OrganizeHeader.svelte';
 	import { ADMINS_ONLY, needsWiderWindow, panelFor, WIDER_WINDOW } from '$lib/organize/panels';
@@ -116,7 +117,7 @@
 		<p class="quiet">{ADMINS_ONLY}</p>
 	{:else if Panel === undefined}
 		{#if !ready}
-			<Skeleton lines={3} />
+			<PanelLoading of="cards" />
 		{:else if failed}
 			<Problem {failure} message="Sift couldn't load this page. Try again in a moment." />
 		{:else if here === undefined}

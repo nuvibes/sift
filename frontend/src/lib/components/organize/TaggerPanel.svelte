@@ -21,7 +21,8 @@
 	 * enrichment switch and its "Ask about new files" sub-switch). A whole-library ask is pressed
 	 * from Settings > Stash-boxes or the Activity screen.
 	 */
-	import { Button, Empty, Problem, SettingLink, Skeleton, Hint } from '$lib/components/common';
+	import { Button, Empty, Problem, SettingLink, Hint } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import CreatesList from '$lib/components/organize/CreatesList.svelte';
 	import MatchRow from '$lib/components/organize/MatchRow.svelte';
 	import { answered } from '$lib/organize/organize.svelte';
@@ -237,7 +238,7 @@
 	     page blink out and back for every single answer, which is the one thing somebody working
 	     through a queue does over and over. `EntityGrid` does it this way too. -->
 	{#if loading && items.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="rows" />
 	{:else if items.length === 0 && !failed}
 		<Empty
 			scope="page"

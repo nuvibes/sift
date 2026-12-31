@@ -15,7 +15,8 @@
 	import MayBeCard from '$lib/components/organize/MayBeCard.svelte';
 	import MergeEntities from '$lib/components/entity/MergeEntities.svelte';
 	import SamePersonCard from '$lib/components/organize/SamePersonCard.svelte';
-	import { Empty, Skeleton } from '$lib/components/common';
+	import { Empty } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import type { OnTools } from '$lib/components/organize/OrganizeHeader.svelte';
 	import WallControls from '$lib/components/entity/WallControls.svelte';
@@ -293,7 +294,7 @@
 <section class="panel">
 	<!-- Only while nothing is on screen yet, so a reload does not blink. -->
 	{#if loading && people.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="cards" />
 	{:else if people.length === 0 && addressWords}
 		<!-- A search that found nobody says so. -->
 		<Empty scope="page" icon="search">{emptyWallSays('people', addressWords, false, '')}</Empty>

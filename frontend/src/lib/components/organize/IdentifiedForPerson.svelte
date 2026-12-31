@@ -32,7 +32,6 @@
 		Pressable,
 		Problem,
 		Selection,
-		Skeleton,
 		SplitButton,
 		TileGesture,
 		TILE_ID,
@@ -40,6 +39,7 @@
 		VerbMenuItems,
 		VerbMore
 	} from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import type { TabLink } from '$lib/components/common/Tabs.svelte';
 	import { faceVerbs } from '$lib/components/faces/verbs';
 	import { deleteFacesAsks } from '$lib/components/faces/group-questions';
@@ -636,7 +636,7 @@
 
 	<!-- Only while nothing is on screen: a reload after a decision keeps what is drawn. -->
 	{#if loading && faces.length === 0 && total === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="faces" />
 	{:else if missing}
 		<Empty scope="page" icon="person" title="These faces have moved">
 			These faces may have been renamed or undone since this page was opened.

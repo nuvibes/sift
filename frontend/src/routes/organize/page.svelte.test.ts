@@ -175,9 +175,8 @@ describe('before the answer arrives', () => {
 		board = mount(Board, { target: host });
 		flushSync();
 
-		// The in-flight state is `Skeleton`: its bones, rather than a word the screen writes for
-		// itself.
-		expect(host.querySelector('.bone')).not.toBeNull();
+		/* Whole cards on the board's own wall, rather than a word the screen writes for itself. */
+		expect(host.querySelectorAll('[aria-busy="true"] .wall.board > li .stills')).toHaveLength(7);
 		expect(host.textContent).not.toContain('Nothing to review');
 	});
 });
@@ -224,6 +223,7 @@ describe('when nothing is waiting', () => {
 		/* Every feature that makes a pile turned off: nothing to draw, so the board's own empty
 		   state is the screen. */
 		mocks.board.mockResolvedValue(answer({ queues: [] }));
+		session.viewer = { role: 'admin' } as Viewer;
 
 		await render();
 
@@ -231,6 +231,8 @@ describe('when nothing is waiting', () => {
 		const empty = host.querySelector('.empty') as HTMLElement;
 		expect(empty.classList.contains('block')).toBe(false);
 		expect(words(empty.querySelector('.title') as HTMLElement)).toBe('Nothing to review');
+		expect(words(empty.querySelector('button') as HTMLElement)).toBe('See your decisions');
+		session.viewer = undefined;
 	});
 
 	it('and says it as a sentence over the cards that remain', async () => {

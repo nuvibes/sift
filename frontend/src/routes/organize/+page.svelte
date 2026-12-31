@@ -2,7 +2,14 @@
 	/* Organize: what needs you. It shows only what is pending, and is finished when it is empty. */
 
 	import { ApiError } from '$lib/api/client';
-	import { Empty, Problem, SettingLink, Skeleton } from '$lib/components/common';
+	import {
+		Button,
+		CardSkeleton,
+		Empty,
+		Loading,
+		Problem,
+		SettingLink
+	} from '$lib/components/common';
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
@@ -12,6 +19,7 @@
 	import { ADMINS_ONLY } from '$lib/organize/panels';
 	import { heldBoard, type Board, answered } from '$lib/organize/organize.svelte';
 	import { reloadOnLibraryChange, settingChanges, whenChanged } from '$lib/library/changes.svelte';
+	import { openSettings } from '$lib/settings-ui/settings-view';
 	import { session } from '$lib/shell/session.svelte';
 
 	/* Held in a store, so coming back to this screen draws the last board immediately. */
@@ -27,6 +35,8 @@
 	/* The cards: every pile, in the order their bands give, with the records left out
 	   (`bandsOf`). */
 	const cards = $derived(bandsOf(queues).flatMap((band) => band.cards));
+	/* How many piles a board has, for the cards drawn before it is read. */
+	const PILES = 7;
 	/* What the empty board says after its first words: what would put something here. */
 	const EMPTY_NEXT =
 		'New questions appear here as files are imported, like a folder named after a person or a ' +
@@ -96,7 +106,13 @@
 		<PageHeader title="Organize" icon="inbox" controls={session.isAdmin ? controls : undefined} />
 	{/snippet}
 	{#if !ready}
-		<Skeleton lines={3} />
+		<Loading>
+			<CardWall board>
+				{#each Array.from({ length: PILES }, (_, at) => at) as at (at)}<li>
+						<CardSkeleton shape="board" />
+					</li>{/each}
+			</CardWall>
+		</Loading>
 	{:else if refused}
 		<p class="quiet">{ADMINS_ONLY}</p>
 	{:else if failed}
@@ -108,7 +124,14 @@
 				success.
 			-->
 			{#if cards.length === 0}
-				<Empty scope="page" icon="inbox" title="Nothing to review">{EMPTY_SENTENCE}</Empty>
+				<Empty
+					scope="page"
+					icon="inbox"
+					title="Nothing to review"
+					action={session.isAdmin ? decided : undefined}
+				>
+					{EMPTY_SENTENCE}
+				</Empty>
 			{:else}
 				<div class="finished">
 					<Empty scope="block">Nothing needs you right now. {EMPTY_NEXT}</Empty>
@@ -126,6 +149,10 @@
 		{/if}
 	{/if}
 </PageFrame>
+
+{#snippet decided()}
+	<Button onclick={() => openSettings('tasks', 'activity.decisions')}>See your decisions</Button>
+{/snippet}
 
 <style>
 	/* The wall's own gap, so the sentence stands clear of the cards. */

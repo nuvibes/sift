@@ -10,7 +10,8 @@
 	 */
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { DataRow, DataRows, Empty, Problem, Select, Skeleton } from '$lib/components/common';
+	import { DataRow, DataRows, Empty, Problem, Select } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import HistorySentence from '$lib/components/common/HistorySentence.svelte';
 	import type { OnPaging } from '$lib/components/common/Pager.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -194,7 +195,7 @@
 			<Select label="Which kind" value={subject} options={kindOptions} onValueChange={showKind} />
 		</PanelBar>
 		{#if loading && items.length === 0}
-			<Skeleton lines={3} />
+			<PanelLoading of="rows" />
 		{:else}
 			<DataRows {items} key={(one: Linked) => key(one)} label="Links, newest first">
 				{#snippet row(one: Linked)}

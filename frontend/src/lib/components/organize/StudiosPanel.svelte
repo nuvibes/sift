@@ -12,7 +12,8 @@
 	 */
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { Empty, Problem, Skeleton } from '$lib/components/common';
+	import { Empty, Problem } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
@@ -99,7 +100,7 @@
 	{#if failed}
 		<Problem {failure} message="These Sites couldn't be loaded. Reload the page to try again." />
 	{:else if loading && items.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="cards" />
 	{:else if total === 0}
 		<Empty scope="page" icon="public" title="No Sites to check">
 			When a stash-box creates a Site that may be one person's own store, it appears here.

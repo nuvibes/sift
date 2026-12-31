@@ -24,9 +24,9 @@
 		Empty,
 		FirstFewEach,
 		Problem,
-		ShowMore,
-		Skeleton
+		ShowMore
 	} from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
 	import { libraryChanges } from '$lib/library/changes.svelte';
@@ -147,7 +147,7 @@
 
 <section>
 	{#if loading && filed.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="cards" />
 	{:else if failed}
 		<Problem
 			{failure}

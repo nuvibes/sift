@@ -26,7 +26,8 @@
 
 	import { isMissing } from '$lib/api/client';
 	import { openAsset } from '$lib/player/asset-view';
-	import { Button, Empty, Pressable, Problem, Skeleton, Tooltip } from '$lib/components/common';
+	import { Button, Empty, Pressable, Problem, Tooltip } from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import OrganizeHeader from '$lib/components/organize/OrganizeHeader.svelte';
@@ -233,7 +234,7 @@
 	{/snippet}
 
 	{#if loading && faces.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="faces" />
 	{:else if missing}
 		<Empty scope="page" icon="face" title="This group has been answered">
 			This group was named, discarded or regrouped after you opened Organize.

@@ -18,9 +18,9 @@
 		Problem,
 		SectionHeading,
 		ShowMore,
-		Skeleton,
 		Tooltip
 	} from '$lib/components/common';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
@@ -117,7 +117,7 @@
 
 <section>
 	{#if loading && people.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="cards" />
 	{:else if failed}
 		<Problem
 			{failure}
