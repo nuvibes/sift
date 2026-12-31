@@ -39,6 +39,7 @@ DRAWS_FROM_REGISTRY = re.compile(r"<(" + "|".join(FROM_REGISTRY) + r")\b")
 NOT_SEARCHABLE: dict[str, str] = {
     # A `.test.svelte` is a harness a test mounts, never a pane.
     "SettingRow.svelte": "the row primitive itself, not a pane",
+    "SwapTunnels.svelte": "drawn inside Swaps, whose 'Default tunnel' entry IS this",
     "Tunnels.svelte": "drawn inside Sites, whose declaration covers the whole block",
     "Routing.svelte": "drawn inside Sites, whose 'Site tunnels' entry IS this",
     "DatabaseSwitcher.svelte": "drawn inside Backup, whose 'Libraries' entry IS this",

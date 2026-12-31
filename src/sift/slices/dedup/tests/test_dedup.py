@@ -34,6 +34,7 @@ from sift.slices.dedup.service import (
     level_from,
 )
 from sift.slices.dedup.tests.conftest import Library, NoneHeld, Recorder
+from sift.slices.dedup.tests.one_group import settle_group
 from sift.slices.delete import service as delete_service
 from sift.wiring import file_actions
 
@@ -227,7 +228,7 @@ async def test_a_confirmed_group_names_every_file_but_the_keeper(
     group = await _one_group(temp_db, service, managed, add_file)
     keep, drop = group.ids[0], group.ids[1]
 
-    done = await service.settle_group(group, keep=keep, actor=await _an_admin(temp_db))
+    done = await settle_group(service, group, keep=keep, actor=await _an_admin(temp_db))
 
     assert done.kept == keep
     assert done.removed == (drop,)
@@ -281,7 +282,7 @@ async def test_a_chain_too_long_to_be_one_question_cannot_be_settled_at_all(
     )
 
     with pytest.raises(NotAllowed):
-        await service.settle_group(chain, keep=chain.ids[0], actor=await _an_admin(temp_db))
+        await settle_group(service, chain, keep=chain.ids[0], actor=await _an_admin(temp_db))
 
     assert recorder.asked == []
 
@@ -301,7 +302,7 @@ async def test_keeping_one_and_removing_the_other_goes_through_the_removal_seam(
     group = await _one_group(temp_db, service, managed, add_file)
     admin_viewer = await _an_admin(temp_db)
 
-    await service.settle_group(group, keep=group.ids[0], actor=admin_viewer)
+    await settle_group(service, group, keep=group.ids[0], actor=admin_viewer)
 
     assert len(recorder.asked) == 1
     assert recorder.asked[0].asset_id == group.ids[1]
@@ -326,7 +327,7 @@ async def test_a_file_outside_the_group_cannot_be_the_one_kept(
     other = await add_file(managed, "unrelated.gif", "accepted.gif")
 
     with pytest.raises(NotFound):
-        await service.settle_group(group, keep=other.asset.id, actor=await _an_admin(temp_db))
+        await settle_group(service, group, keep=other.asset.id, actor=await _an_admin(temp_db))
 
     assert recorder.asked == []
 
@@ -454,7 +455,7 @@ async def test_a_refused_removal_leaves_the_group_in_the_queue(
     (group,) = await service.groups(dials())
     (candidate_id,) = group.pairs
 
-    done = await service.settle_group(group, keep=group.ids[0], actor=await _an_admin(temp_db))
+    done = await settle_group(service, group, keep=group.ids[0], actor=await _an_admin(temp_db))
 
     assert refuser.asked == 1
     assert done.removed == (), "nothing went"
@@ -525,8 +526,8 @@ async def test_an_open_file_stays_where_the_file_to_keep_left_while_it_waited(
     looks = iter([True, False])
     remover.there = lambda _one: next(looks)
 
-    done = await service.settle_group(
-        _group(keep, extra), keep=keep, actor=await _an_admin(temp_db)
+    done = await settle_group(
+        service, _group(keep, extra), keep=keep, actor=await _an_admin(temp_db)
     )
 
     assert (done.removed, done.refused) == ((), (extra,))
@@ -570,7 +571,7 @@ async def test_the_receipt_names_the_file_the_disk_kept(
     (group,) = await service.groups(dials())
 
     admin = await _an_admin(temp_db)
-    await service.settle_group(group, keep=keep, actor=admin)
+    await settle_group(service, group, keep=keep, actor=admin)
 
     ((written, *_), _total) = await receipts.recent(limit=1, offset=0)
     assert written.detail.endswith(
@@ -630,8 +631,8 @@ async def test_confirming_a_group_really_takes_the_other_file_off_the_disk(
     await real_service.scan()
     (group,) = await real_service.groups(dials())
 
-    done = await real_service.settle_group(
-        group, keep=keeper.asset.id, actor=await _an_admin(temp_db)
+    done = await settle_group(
+        real_service, group, keep=keeper.asset.id, actor=await _an_admin(temp_db)
     )
 
     assert done.removed == (extra.asset.id,)
@@ -660,16 +661,16 @@ async def test_nothing_is_deleted_while_the_file_to_keep_is_not_on_the_disk(
 
     kept.write_bytes(whole[:10])
     with pytest.raises(KeptNotThere):
-        await real_service.settle_group(group, keep=keeper.asset.id, actor=admin)
+        await settle_group(real_service, group, keep=keeper.asset.id, actor=admin)
     kept.unlink()
     with pytest.raises(KeptNotThere):
-        await real_service.settle_group(group, keep=keeper.asset.id, actor=admin)
+        await settle_group(real_service, group, keep=keeper.asset.id, actor=admin)
     assert files_under(managed.path) == {Path("drop.png")}
     assert await real_service.groups(dials()) == [group]
 
     # Back where it was, the same press goes through.
     kept.write_bytes(whole)
-    done = await real_service.settle_group(group, keep=keeper.asset.id, actor=admin)
+    done = await settle_group(real_service, group, keep=keeper.asset.id, actor=admin)
     assert done.removed == (extra.asset.id,)
     assert files_under(managed.path) == {Path("keep.jpg")}
 
@@ -702,7 +703,7 @@ async def test_a_file_another_program_holds_open_stays_and_the_others_go(
         unlink(path)
 
     monkeypatch.setattr(delete_service, "_unlink", held)
-    done = await service.settle_group(group, keep=ids["one.jpg"], actor=await _an_admin(temp_db))
+    done = await settle_group(service, group, keep=ids["one.jpg"], actor=await _an_admin(temp_db))
 
     assert (done.removed, done.refused) == ((ids["three.webp"],), (ids["two.png"],))
     assert files_under(managed.path) == {Path("one.jpg"), Path("two.png")}
@@ -730,7 +731,7 @@ async def test_the_rest_stay_once_the_file_to_keep_leaves_the_disk_part_way(
     (group,) = await service.groups(dials())
     keep, first, second = group.ids
 
-    done = await service.settle_group(group, keep=keep, actor=await _an_admin(temp_db))
+    done = await settle_group(service, group, keep=keep, actor=await _an_admin(temp_db))
 
     assert [one.asset_id for one in remover.asked] == [first]
     assert (done.removed, done.refused) == ((first,), (second,))

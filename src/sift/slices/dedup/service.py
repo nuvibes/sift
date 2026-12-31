@@ -562,13 +562,6 @@ class DedupService(CarryingMixin):
             await self._say(_INSERT_SETTLED, (new_id(), asset_a, asset_b, method, self._now()))
         log.info("dedup.marked_unrelated", asset_a=asset_a, asset_b=asset_b)
 
-    async def settle_group(self, group: Group, *, keep: str, actor: Viewer) -> Settled:
-        """`settle_groups` for one group; `KeptNotThere` where its file to keep is not there."""
-        (settled,) = await self.settle_groups([(group, keep)], actor=actor)
-        if settled is None:
-            raise KeptNotThere("The file to keep isn't on your disk now, so nothing was deleted.")
-        return settled
-
     async def settle_groups(
         self, asked: Sequence[tuple[Group, str]], *, actor: Viewer
     ) -> list[Settled | None]:
@@ -678,7 +671,7 @@ class DedupService(CarryingMixin):
         return settled
 
     async def missing_of(self, group: Group) -> list[str]:
-        """The files of a group that are not on the disk now, by the look `settle_group` takes at
+        """The files of a group that are not on the disk now, by the look `settle_groups` takes at
         the file to keep. Writes nothing."""
         there = await asyncio.gather(*(self._remover.is_there(one) for one in group.ids))
         return [one for one, found in zip(group.ids, there, strict=True) if not found]

@@ -29,6 +29,7 @@ KEEPERS = {
     "kernel/access/visibility.py": "the steps between versions",
     "kernel/access/visibility_by_media.py": "the fill of the kinds counted after start-up",
     "kernel/access/visibility_due.py": "what is owed, read through `kept_counts`",
+    "kernel/access/visibility_hide_steps.py": "whether a hide is a large one, in its own trigger",
     "kernel/access/visibility_kinds.py": "a kind no longer counted, dropped",
     "kernel/access/visibility_newest.py": "each folder's newest file",
     "kernel/access/visibility_owed_cards.py": "what a page's cards are owed, read the same way",

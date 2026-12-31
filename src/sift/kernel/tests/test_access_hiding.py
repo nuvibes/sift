@@ -794,7 +794,7 @@ async def test_a_things_position_is_its_place_on_the_page_as_this_reader_counts_
     both, and ties at one, on the names, for one who does not."""
     few, many = new_id(), new_id()
     held = [(world.solo, few), (world.solo, many), (world.twin, many)]
-    for thing, name in ((few, "Aspen Vale"), (many, "Zinnia Holt")):
+    for thing, name in ((few, "Ada Byron"), (many, "Nadia Vance")):
         await temp_db.execute(
             "INSERT INTO tags (id, name, created_at) VALUES (?, ?, 0)", (thing, name)
         )

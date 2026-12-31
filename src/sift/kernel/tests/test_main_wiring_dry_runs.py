@@ -230,8 +230,8 @@ async def test_a_scan_counts_every_library_asked_for_and_names_only_what_the_vie
     assert planned.names == ("one.mp4", "new.mp4")
     assert planned.nameable == 5
     assert planned.doing == (
-        "would move 1 folder, import 3 new files, read 1 changed file again, find 2 files back "
-        "where they were, look inside 1 archive and mark 1 file missing"
+        "would move 1 folder, import 3 new files, read 1 changed file again, find 2 files put back in "
+        "the same location, look inside 1 archive and mark 1 file missing"
     )
 
 

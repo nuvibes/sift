@@ -34,6 +34,7 @@ from sift.slices.dedup.queue import (
 )
 from sift.slices.dedup.service import RECLAIM_QUEUE, WORKBENCH_QUEUE, DedupService
 from sift.slices.dedup.tests.conftest import Library, NoneHeld, Recorder
+from sift.slices.dedup.tests.one_group import settle_group
 from sift.slices.dedup.tests.test_dedup import dials, set_fingerprint
 from sift.slices.workbench.store import Store
 from sift.testing.fixtures import FakeClock
@@ -389,7 +390,7 @@ async def test_undo_refuses_a_decision_that_deleted_a_file(
     await reviewed.scan()
     (group,) = await reviewed.groups(dials())
 
-    await reviewed.settle_group(group, keep=group.ids[0], actor=admin)
+    await settle_group(reviewed, group, keep=group.ids[0], actor=admin)
 
     (written, _total) = await recorded.recent(limit=1, offset=0)
     # Which file stayed and which went, by name, read before the delete took the row.
@@ -444,7 +445,7 @@ async def test_the_receipt_names_the_deleted_file_although_its_row_is_gone(
     await service.scan()
     (group,) = await service.groups(dials())
 
-    await service.settle_group(group, keep=group.ids[0], actor=admin)
+    await settle_group(service, group, keep=group.ids[0], actor=admin)
 
     kept, gone = group.ids[0], group.ids[1]
     assert deleting.removed == [gone]
@@ -822,7 +823,7 @@ async def test_settling_a_group_says_it_was_about_every_file_in_it(
     await reviewed.scan()
     (group,) = await reviewed.groups(dials())
 
-    await reviewed.settle_group(group, keep=group.ids[0], actor=admin)
+    await settle_group(reviewed, group, keep=group.ids[0], actor=admin)
 
     (written, _total) = await recorded.recent(limit=1, offset=0)
     assert await _subjects_of(temp_db, written[0].id) == {

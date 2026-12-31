@@ -40,6 +40,7 @@ _REBUILT = "the stored answers rebuilt whole by a schema step at start, before a
 #: Each such write by where it is and what it writes, with why it may walk.
 KNOWN: Mapping[str, str] = {
     "kernel.access.gone_from_hidden._FILES_WITH_NO_PLACE insert:gone_from_hidden": _AT_START,
+    "kernel.access.history_held_presses._OWE_DIFFERENCES insert:workbench_held_owed": _AT_START,
     "kernel.access.schema._SEED_SEARCH_UNINDEXED insert:search_unindexed": _AT_START,
     "kernel.access.visibility._CLEAR_ROWS delete:viewer_assets": _REBUILT,
     "kernel.access.visibility._FILL_ROWS insert:viewer_assets": _REBUILT,

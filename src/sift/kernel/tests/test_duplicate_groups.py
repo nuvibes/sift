@@ -30,6 +30,7 @@ from sift.slices.dedup.changes import PairChanges
 from sift.slices.dedup.grouping import Group
 from sift.slices.dedup.matcher import DEFAULT_ACCURACY, DEFAULT_MAX_DURATION_GAP_MS, Pair
 from sift.slices.dedup.service import DEFAULT_RULE, DedupService, Dials
+from sift.slices.dedup.tests.one_group import settle_group
 from sift.testing.fixtures import create_user
 
 pytestmark = pytest.mark.anyio
@@ -212,7 +213,7 @@ async def test_kept_equals_fresh_after_every_kind_of_write(
     await dedup.restore_group(dismissed.pairs)
     assert await _equal(kept, dedup)
     # Keeping one file of a group deletes the rest, their pairs with them.
-    await dedup.settle_group(await _group_of(dedup, "f5"), keep="f7", actor=_ADMIN)
+    await settle_group(dedup, await _group_of(dedup, "f5"), keep="f7", actor=_ADMIN)
     assert await _equal(kept, dedup)
     # A pair filed by a scan.
     await dedup._file([Pair("f8", "f9", "phash", 1)])

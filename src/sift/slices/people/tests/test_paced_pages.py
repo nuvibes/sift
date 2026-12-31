@@ -87,14 +87,6 @@ async def test_files_under_a_site_are_a_write_per_page_and_resume(
     assert writes.opened == pages(FILES, PAGE)
     assert await count_of(temp_db, _FILED, ("Elmfield",)) == FILES
 
-    row = await temp_db.fetch_one("SELECT id FROM sites WHERE name = ?", ("Elmfield",))
-    assert row is not None
-    writes.opened = 0
-    assert await service.unfile_from_sites(files, [str(row["id"])], actor=actor) == files
-    assert writes.opened == pages(FILES, PAGE)
-    assert await count_of(temp_db, _FILED, ("Elmfield",)) == 0
-    # A press is one act naming the files it changed, the filing and the unfiling alike.
+    # A press is one act naming the files it changed.
     assert await count_of(temp_db, _NAMED, ("filed",)) == FILES
     assert await count_of(temp_db, _ACTS, ("filed",)) == 2
-    assert await count_of(temp_db, _NAMED, ("unlinked",)) == FILES
-    assert await count_of(temp_db, _ACTS, ("unlinked",)) == 1

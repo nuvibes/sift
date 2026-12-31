@@ -47,7 +47,6 @@ from sift.slices.people.service_statements import (
     _FILINGS_OF_ASSET,
     _PEOPLE_OF_ASSET,
     _REFUSED_ON,
-    _UNFILE_ASSET_FROM_SITE,
     _UNFILE_ASSET_FROM_USERNAME,
     _USERNAME_NAME,
 )
@@ -260,53 +259,6 @@ class FilesMixin(PeopleBase):
         await _in_paced_pages(asset_ids, write_page)
         return list(filed)
 
-    async def unfile_from_sites(
-        self,
-        asset_ids: Sequence[str],
-        site_ids: Sequence[str],
-        *,
-        actor: Actor,
-        acts: dict[str, str] | None = None,
-    ) -> list[str]:
-        """Take these files off these sites, touching no file on disk. The files that were on one
-        of them. `acts` as `assign` takes it."""
-        if not asset_ids or not site_ids:
-            return []
-        off: dict[str, None] = {}
-        named = await self._site_names(site_ids)
-        one_act = {} if acts is None else acts
-
-        async def write_page(page: list[str]) -> float:
-            gone: dict[str, list[str]] = {}
-            async with telling(self._db, EVERY_ADMIN, About.LIBRARY) as connection:
-                began = time.monotonic()
-                for asset_id in page:
-                    for site_id in site_ids:
-                        cursor = await connection.execute(
-                            _UNFILE_ASSET_FROM_SITE, (asset_id, site_id)
-                        )
-                        # Only where a row actually went. Unfiling forty files from a site two of
-                        # them were never on is two files' worth of nothing, and a record that said
-                        # otherwise would describe an act that did not happen.
-                        if cursor.rowcount:
-                            gone.setdefault(site_id, []).append(asset_id)
-                            off[asset_id] = None
-                if gone:
-                    announce_taken(EVERY_ADMIN)
-                for site_id, files in gone.items():
-                    one_act[site_id] = await record_press(
-                        connection,
-                        actor=actor,
-                        verb="unlinked",
-                        files=files,
-                        object=Object(kind="site", id=site_id, name=named.get(site_id)),
-                        into=one_act.get(site_id),
-                    )
-            return (time.monotonic() - began) * 1000
-
-        await _in_paced_pages(asset_ids, write_page)
-        return list(off)
-
     async def filings_of(self, asset_id: str) -> list[Filing]:
         """Every site one file is filed under, and the username each filing names."""
         rows = await self._db.fetch_all(_FILINGS_OF_ASSET, (asset_id,))
@@ -330,9 +282,7 @@ class FilesMixin(PeopleBase):
             if not cursor.rowcount:
                 return False
             announce_taken(EVERY_ADMIN)
-            # Only where a row actually went, which is the same rule `unfile_from_sites` states:
-            # this route is deliberately quiet about a filing that was already gone, and a record
-            # saying otherwise would describe an act that did not happen.
+            # Only where a row went: a record of a filing already gone would tell of no act.
             await record_event(
                 connection,
                 actor=actor,

@@ -746,32 +746,3 @@ async def test_filing_nothing_under_nothing_opens_no_write(
         )
         == []
     )
-
-    # The other half of the pair, and the same guard for the same reason: the picker's tick can be
-    # cleared as well as set, so unfiling is reachable with an empty list from exactly the callers
-    # filing is.
-    assert (
-        await service.unfile_from_sites(
-            [], ["01HX0000000000000000000002"], actor=Actor.sift("folder")
-        )
-        == []
-    )
-    assert (
-        await service.unfile_from_sites(
-            ["01HX0000000000000000000001"], [], actor=Actor.sift("folder")
-        )
-        == []
-    )
-
-
-async def test_taking_a_file_off_a_site_that_is_gone_writes_nothing(
-    temp_db: Database, access: Repository
-) -> None:
-    """The Site was deleted between the picker's read and its save."""
-    service = PeopleService(temp_db, access)
-    gone = "01HX0000000000000000000002"
-    taken = await service.unfile_from_sites(
-        ["01HX0000000000000000000001"], [gone], actor=Actor.sift("folder")
-    )
-    events = await temp_db.fetch_all("SELECT 1 FROM workbench_decisions")
-    assert (taken, len(events)) == ([], 0)

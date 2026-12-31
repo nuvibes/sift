@@ -23,6 +23,7 @@ SOURCE = Path(__file__).resolve().parents[2] / "src" / "sift"
 BY_HAND: Mapping[str, tuple[int, str]] = {
     "kernel/db_hooks.py": (1, "the one place"),
     "kernel/access/catalog/take_back.py": (1, "one mark a column of a row"),
+    "kernel/access/visibility_sums.py": (2, "one mark a column of a row, and of its key"),
 }
 
 

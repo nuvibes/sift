@@ -66,7 +66,7 @@ class Workspaces:
         try:
             named = await asyncio.to_thread(self.job_ids)
             if named:
-                self.sweep_all_but(await unfinished(named))
+                await asyncio.to_thread(self.sweep_all_but, await unfinished(named))
         except FileNotFoundError:
             return  # nothing has ever asked for a workspace on this machine
         except Exception:
@@ -77,6 +77,7 @@ class Workspaces:
         """The jobs that have a directory here."""
         return [entry.name for entry in self._root.iterdir() if entry.is_dir()]
 
+    @waits_on_storage
     def sweep_all_but(self, keep: Iterable[str]) -> int:
         """Remove every workspace whose job is not in `keep`, at boot; returns how many went."""
         if not self._root.exists():

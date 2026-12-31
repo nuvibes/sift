@@ -138,7 +138,7 @@ class _DryRuns:
                 (changed, f"read {_counted(changed, 'changed file', 'changed files')} again"),
                 (
                     returned,
-                    f"find {_counted(returned, 'file', 'files')} put back in the same place",
+                    f"find {_counted(returned, 'file', 'files')} put back in the same location",
                 ),
                 (archives, f"look inside {_counted(archives, 'archive', 'archives')}"),
                 (missing, f"mark {_counted(missing, 'file', 'files')} missing"),

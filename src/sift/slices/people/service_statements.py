@@ -478,13 +478,6 @@ SELECT au.username_id AS username_id,
 _UNFILE_ASSET_FROM_USERNAME = "DELETE FROM asset_usernames WHERE asset_id = ? AND username_id = ?"
 
 
-#: Take a file off a SITE, however many of its usernames it was filed under.
-_UNFILE_ASSET_FROM_SITE = (
-    "DELETE FROM asset_usernames WHERE asset_id = ?"
-    " AND username_id IN (SELECT id FROM usernames WHERE site_id = ?)"
-)
-
-
 #: Which files a name change on this slice's entities actually reaches.
 _ASSETS_OF_PERSON = "SELECT asset_id FROM asset_people WHERE person_id = ?"
 

@@ -88,7 +88,15 @@ GIVEN: dict[str, Sequence[object]] = {
 #: The functions that write a filter in and are not asked, each with why.
 NOT_ASKED = {
     **dict.fromkeys(
-        ("_shown_at", "_kept", "_filter_spliced", "_read_as", "_filtered", "_picked"),
+        (
+            "_shown_at",
+            "_kept",
+            "_filter_spliced",
+            "_read_as",
+            "_filtered",
+            "_picked",
+            "_position_in",
+        ),
         "writes one part of a statement another here builds",
     ),
     **dict.fromkeys(("_word_side", "_theirs_first", "_narrowed"), "builds no statement"),
