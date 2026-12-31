@@ -14,7 +14,7 @@ import sys
 import threading
 import time
 import weakref
-from collections.abc import AsyncGenerator, Callable, Iterator
+from collections.abc import AsyncGenerator, Awaitable, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -1532,6 +1532,42 @@ async def test_a_capture_cancelled_while_its_tool_starts_ends_the_tool(
 
     (child,) = made
     assert child.poll() is not None, "the child of a cancelled capture was left running"  # type: ignore[attr-defined]
+
+
+@pytest.mark.parametrize(
+    "launch",
+    [
+        lambda argv: sp.run(argv, time_limit=60),
+        lambda argv: sp.capture(argv, time_limit=60),
+        sp.start_long_lived,
+    ],
+    ids=["run", "capture", "long lived"],
+)
+async def test_a_second_cancel_while_a_tool_starts_does_not_leave_it_running(
+    monkeypatch: pytest.MonkeyPatch, launch: Callable[[list[str]], Awaitable[object]]
+) -> None:
+    made: list[Any] = []
+    starting, held = threading.Event(), threading.Event()
+    real_contain = sp._contain
+
+    def slow_contain(process: Any, *args: Any, **kwargs: Any) -> None:
+        made.append(process)
+        starting.set()
+        held.wait(HELD_SECONDS)
+        real_contain(process, *args, **kwargs)
+
+    monkeypatch.setattr(sp, "_contain", slow_contain)
+    task = asyncio.ensure_future(launch([REAL_PYTHON, "-c", "import time; time.sleep(60)"]))
+    await asyncio.to_thread(starting.wait, 10)
+    task.cancel()
+    await asyncio.sleep(0.05)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    held.set()
+
+    (child,) = made
+    await until(lambda: child.poll() is not None)
 
 
 async def test_a_capture_whose_tool_cannot_be_held_ends_it_and_says_why(

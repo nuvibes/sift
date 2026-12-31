@@ -25,6 +25,7 @@ from typing import IO, Any, overload
 from sift.kernel import subprocess_confine as confine
 from sift.kernel.long_lived import LongLivedChild as LongLivedChild
 from sift.kernel.long_lived import start_long_lived as start_long_lived
+from sift.kernel.long_lived import started_or_ended as started_or_ended
 from sift.kernel.media_frames import Pixels
 from sift.kernel.sizes import size_said
 from sift.kernel.subprocess_capture import capture_once as _capture_once
@@ -313,14 +314,8 @@ async def _spawn(
             raise
         return process
 
-    starting = asyncio.ensure_future(asyncio.to_thread(start))
     try:
-        return await asyncio.shield(starting)
-    except asyncio.CancelledError:
-        # Cancelled while it starts: the tool is ended here, not whenever its object is collected.
-        with contextlib.suppress(Exception):
-            await asyncio.to_thread(_abandon, await starting)
-        raise
+        return await started_or_ended(start)
     except OSError as exc:
         raise SubprocessError(f"couldn't run {argv[0]!r}") from exc
 

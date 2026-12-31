@@ -95,16 +95,7 @@ async def capture_once(
             process.kill()
             raise tools.TookTooLong(f"{argv[0]!r} took too long and was stopped") from exc
 
-    launching = asyncio.ensure_future(asyncio.to_thread(launch))
-    try:
-        process = await asyncio.shield(launching)
-    except asyncio.CancelledError:
-        with contextlib.suppress(Exception):
-            abandoned = await launching
-            abandoned.kill()
-            await asyncio.to_thread(abandoned.communicate)
-            await tools._given_back(abandoned)
-        raise
+    process = await tools.started_or_ended(launch)
     talking = asyncio.ensure_future(asyncio.to_thread(talk, process))
     filed = False
     try:

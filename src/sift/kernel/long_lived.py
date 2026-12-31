@@ -86,6 +86,34 @@ class LongLivedChild:
         return code
 
 
+#: The ends of tools whose start was cancelled: a task nobody holds can be collected unfinished.
+_ENDING: set[asyncio.Task[None]] = set()
+
+
+async def started_or_ended(
+    launch: Callable[[], subprocess.Popen[bytes]],
+) -> subprocess.Popen[bytes]:
+    """`launch()` on a thread. A cancel meanwhile ends what it started, in a task of its own, so a
+    second cancel can't leave a tool nobody holds."""
+    starting = asyncio.ensure_future(asyncio.to_thread(launch))
+    try:
+        return await asyncio.shield(starting)
+    except asyncio.CancelledError:
+        ending = asyncio.create_task(_end_unwanted(starting))
+        _ENDING.add(ending)
+        ending.add_done_callback(_ENDING.discard)
+        await asyncio.shield(ending)
+        raise
+
+
+async def _end_unwanted(starting: asyncio.Future[subprocess.Popen[bytes]]) -> None:
+    from sift.kernel import subprocess as tools
+
+    # One that could not start, or is already gone, is nobody's failure any more.
+    with contextlib.suppress(Exception):
+        await asyncio.to_thread(tools._abandon, await starting)
+
+
 async def start_long_lived(
     argv: list[str],
     *,
@@ -114,16 +142,8 @@ async def start_long_lived(
     def launch() -> subprocess.Popen[bytes]:
         return started_contained(start)
 
-    launching = asyncio.ensure_future(asyncio.to_thread(launch))
     try:
-        started = await asyncio.shield(launching)
-    except asyncio.CancelledError:
-        with contextlib.suppress(Exception):
-            abandoned = await launching
-            abandoned.kill()
-            await asyncio.to_thread(abandoned.wait)
-            _release(abandoned)
-        raise
+        started = await started_or_ended(launch)
     except OSError as exc:
         raise SubprocessError(f"couldn't run {argv[0]!r}") from exc
     return LongLivedChild(started)
