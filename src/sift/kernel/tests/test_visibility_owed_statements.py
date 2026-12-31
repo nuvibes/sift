@@ -203,3 +203,60 @@ async def test_a_view_of_another_build_is_written_again_as_the_library_opens(
     assert "visibility_due_gone" not in {
         str(row["name"]) for row in await temp_db.fetch_all(_THERE)
     }
+
+
+_STEPS = re.compile(r";\s*(?=(?:INSERT|UPDATE|DELETE|SELECT|REPLACE|WITH)\b|$)")
+_OF_THE_ROW = re.compile(r"\b(?:OLD|NEW)\.\w+", re.IGNORECASE)
+_INDEXED = re.compile(r"SEARCH (\w+) USING AUTOMATIC")
+#: What a trigger may index as it runs: a list the statement itself works out, which has no key. Each
+#: is as long as said, on a library of 318,067 files.
+_WORKED_OUT = {
+    "reach_up": "each Site with the Sites above it, 1.1 ms of a removed copy's 3.3",
+    "then_up": "the same, as the Sites stood before a move",
+    "above": "the Sites above the one that moved",
+    "l": "the places of the files the write touches",
+}
+
+
+async def test_no_trigger_indexes_a_table_for_a_row(tmp_path: Path) -> None:
+    """A trigger runs for each row a write touches. A plan that indexes a table there says its key is
+    missing or unused, and indexes it again for every row: over what was owed, the removal of a
+    folder of 7,579 files held the library for 31 minutes."""
+    _statements()  # Every module read, so the library has every trigger they declare.
+    path = tmp_path / "library.sqlite3"
+    database = Database(path, readers=1)
+    await database.connect()
+    try:
+        await database.initialize_schema()
+    finally:
+        await database.close()
+    tables, worked_out, read, unread = [], set(), 0, []
+    connection = sqlite3.connect(path)
+    try:
+        for name, body in connection.execute(
+            "SELECT name, substr(sql, instr(sql, 'BEGIN') + 5) FROM sqlite_master"
+            " WHERE type = 'trigger'"
+        ).fetchall():
+            for step in filter(None, map(str.strip, _STEPS.split(body[: body.rindex("END")]))):
+                try:
+                    # nosemgrep: sift-no-string-built-sql (the library's own triggers)
+                    plan = connection.execute(
+                        # nosemgrep: sift-no-string-built-sql (the library's own triggers)
+                        "EXPLAIN QUERY PLAN " + _OF_THE_ROW.sub("NULL", step)
+                    ).fetchall()
+                except sqlite3.Error as refused:
+                    unread.append(f"{name}: {refused}")
+                    continue
+                read += 1
+                for asked in filter(None, (_INDEXED.match(row[3]) for row in plan)):
+                    said = asked.group(1)
+                    if re.search(rf"\)\s+(?:AS\s+)?{said}\b|\b{said}\s*\([^)]*\)\s+AS\s*\(", step):
+                        worked_out.add(said)
+                    else:
+                        tables.append(f"{name}: {asked.string}")
+    finally:
+        connection.close()
+    assert read > 1_500, "the steps of the triggers were not found"
+    assert unread == [], "a step this cannot read is a step it does not check"
+    assert tables == []
+    assert worked_out <= _WORKED_OUT.keys()

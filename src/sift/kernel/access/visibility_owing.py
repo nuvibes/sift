@@ -98,29 +98,35 @@ _NOW = (
     " AND b.object_id = '' LEFT JOIN assets a ON a.id = o.asset_id"
     " WHERE (v.concealed IS NOT o.concealed OR b.asset_id IS NOT NULL)"
 )
-_THEIR_PAIRS = "visibility_owing g CROSS JOIN visibility_owed o ON o.user_id = g.user_id"
+# The files first and each pair by its key: asked the other way round, SQLite indexes everything owed
+# again for each row a write touches.
+_THEIR_PAIRS = (
+    "visibility_owing g CROSS JOIN (SELECT NULL AS asset_id WHERE 0 UNION <<FILES>>) f"
+    " CROSS JOIN visibility_owed o ON o.asset_id = f.asset_id AND o.user_id = g.user_id"
+    " AND o.owed = <<OWED>>"
+)
 _TOUCHED = "SELECT t.asset_id FROM visibility_owed t WHERE t.owed = 0"
+
+
+def _theirs(files: str, *, owed: int) -> str:
+    return vt._filled(_THEIR_PAIRS, FILES=files, OWED=str(owed)) + _NOW
 
 
 def gives_back(files: str) -> str:
     """Before the owed pairs of `files` are folded: the named readers' totals as the counts hold
     those pairs, for the fold to move with the counts."""
-    return _total_moved(
-        f"{_THEIR_PAIRS} AND o.asset_id IN ({files}) AND o.owed = 1" + _NOW, back=True
-    )
+    return _total_moved(_theirs(files, owed=1), back=True)
 
 
 def takes_in(files: str) -> str:
     """Before the touched pairs of `files` are owed: the named readers' totals as those are now."""
-    return _total_moved(f"{_THEIR_PAIRS} AND o.asset_id IN ({files}) AND o.owed = 0" + _NOW)
+    return _total_moved(_theirs(files, owed=0))
 
 
 #: Every pair this write touched.
 TAKES_IN_TOUCHED = takes_in(_TOUCHED)
 #: The pairs this write folds after all, given back.
-GIVES_BACK_TOUCHED = _total_moved(
-    f"{_THEIR_PAIRS} AND o.asset_id IN ({_TOUCHED}) AND o.owed = 0" + _NOW, back=True
-)
+GIVES_BACK_TOUCHED = _total_moved(_theirs(_TOUCHED, owed=0), back=True)
 
 # The readers this write named: every pair owed them until now, and what was added up of others,
 # in one pass over what is owed however many they are.
