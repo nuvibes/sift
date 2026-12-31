@@ -433,6 +433,18 @@ def _present(rows: Sequence[Any]) -> dict[str, str]:
     return {str(row["name"]): visibility._body_of(str(row["sql"])) for row in rows}
 
 
+_SINCE_56 = ("vis_recompute_withdraw", "vis_recompute_hide_")
+_DROP_SINCE_56 = (
+    "DROP VIEW visibility_step_withdraw",
+    "DROP VIEW visibility_step_hide_root",
+    "DROP VIEW visibility_step_hide_folder",
+    "DROP VIEW visibility_step_hide_collection",
+    "DROP VIEW visibility_step_hide_person",
+    "DROP VIEW visibility_step_hide_photo_set",
+    "DROP VIEW visibility_step_hide_site",
+    "DROP VIEW visibility_step_hide_song",
+    "DROP VIEW visibility_step_hide_tag",
+)
 _VIS_TRIGGERS = "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'vis_%'"
 
 
@@ -467,6 +479,30 @@ async def test_the_version_14_step_rewrites_the_triggers_and_keeps_every_answer(
     await _nothing_differs(temp_db)
     await hide(temp_db, "tag", world.tag, actors.guest.id, hidden=False)
     await _nothing_differs(temp_db)
+
+
+async def test_the_version_56_step_calls_what_a_hide_and_a_grant_did_in_place(
+    temp_db: Database, world: World, actors: Actors
+) -> None:
+    """A library from before has no such step. It is given each with its triggers, no answer moves,
+    and a hide and a grant taken back after it are decided as from nothing."""
+    called = [name for name, _t, _d in visibility.triggers() if name.startswith(_SINCE_56)]
+    assert len(called) == len(_DROP_SINCE_56)
+    async with temp_db.write() as connection:
+        await visibility._drop_triggers(connection)
+        for drop in _DROP_SINCE_56:
+            await connection.execute(drop)
+    rows = "SELECT * FROM viewer_assets ORDER BY user_id, asset_id"
+    stored = [tuple(row) for row in await temp_db.fetch_all(rows)]
+    for _ in range(2):
+        async with temp_db.write() as connection:
+            await visibility.initialize(connection, 55)
+    wanted = {name: visibility._body_of(ddl) for name, _t, ddl in visibility.triggers()}
+    assert _present(await temp_db.fetch_all(_VIS_TRIGGERS)) == wanted
+    assert [tuple(row) for row in await temp_db.fetch_all(rows)] == stored
+    await hide(temp_db, "tag", world.tag, actors.guest.id)
+    async with temp_db.write() as connection:
+        assert await visibility.differences(connection) == []
 
 
 async def test_the_version_14_step_rebuilds_where_a_trigger_was_not_as_written(

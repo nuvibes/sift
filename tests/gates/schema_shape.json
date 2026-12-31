@@ -18,7 +18,7 @@
     "user_state": 9,
     "music": 6,
     "stash_boxes": 21,
-    "visibility": 55,
+    "visibility": 56,
     "gone_from_hidden": 4,
     "importing": 1,
     "player": 7,
@@ -4980,7 +4980,16 @@
     "workbench_totals_subject_goes": "workbench_decision_subjects",
     "vis_recompute_catch_up": "visibility_step_catch_up",
     "vis_recompute_total": "visibility_step_total",
-    "vis_asset_locations_root_gone": "asset_locations"
+    "vis_asset_locations_root_gone": "asset_locations",
+    "vis_recompute_hide_collection": "visibility_step_hide_collection",
+    "vis_recompute_hide_folder": "visibility_step_hide_folder",
+    "vis_recompute_hide_person": "visibility_step_hide_person",
+    "vis_recompute_hide_photo_set": "visibility_step_hide_photo_set",
+    "vis_recompute_hide_root": "visibility_step_hide_root",
+    "vis_recompute_hide_site": "visibility_step_hide_site",
+    "vis_recompute_hide_song": "visibility_step_hide_song",
+    "vis_recompute_hide_tag": "visibility_step_hide_tag",
+    "vis_recompute_withdraw": "visibility_step_withdraw"
   },
   "views": {
     "viewer_words_step_shown": "create view viewer_words_step_shown ( slot , asset_id ) as select null , null where 0",
@@ -5135,7 +5144,16 @@
     "visibility_step_was_links": "create view visibility_step_was_links ( user_id ) as select null where 0",
     "visibility_step_was_things": "create view visibility_step_was_things ( user_id ) as select null where 0",
     "visibility_step_catch_up": "create view visibility_step_catch_up ( user_id ) as select null where 0",
-    "visibility_step_total": "create view visibility_step_total ( user_id , permitted , concealed , permitted_bytes , concealed_bytes ) as select null , null , null , null , null where 0"
+    "visibility_step_total": "create view visibility_step_total ( user_id , permitted , concealed , permitted_bytes , concealed_bytes ) as select null , null , null , null , null where 0",
+    "visibility_step_hide_collection": "create view visibility_step_hide_collection ( user_id , collection_id ) as select null , null where 0",
+    "visibility_step_hide_folder": "create view visibility_step_hide_folder ( user_id , folder_id ) as select null , null where 0",
+    "visibility_step_hide_person": "create view visibility_step_hide_person ( user_id , person_id ) as select null , null where 0",
+    "visibility_step_hide_photo_set": "create view visibility_step_hide_photo_set ( user_id , photo_set_id ) as select null , null where 0",
+    "visibility_step_hide_root": "create view visibility_step_hide_root ( user_id , root_id ) as select null , null where 0",
+    "visibility_step_hide_site": "create view visibility_step_hide_site ( user_id , site_id ) as select null , null where 0",
+    "visibility_step_hide_song": "create view visibility_step_hide_song ( user_id , song_id ) as select null , null where 0",
+    "visibility_step_hide_tag": "create view visibility_step_hide_tag ( user_id , tag_id ) as select null , null where 0",
+    "visibility_step_withdraw": "create view visibility_step_withdraw ( user_id ) as select null where 0"
   },
   "rows": {
     "backlog_clock": [
@@ -5279,7 +5297,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "6a2a796c0948752aa80bc4d6abd986d7c80a4a6753ba7ba0da8b87444d14709f"
+        "digest": "82444a1f19c3226c1b387bf6a34889fd7ab1d333a1ef09692d3479c815a100a8"
       }
     ]
   }

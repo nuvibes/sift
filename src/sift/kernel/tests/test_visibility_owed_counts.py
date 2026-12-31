@@ -19,6 +19,7 @@ from sift.kernel.access import (
     visibility,
     visibility_by_media,
     visibility_deferred,
+    visibility_hide_steps,
     visibility_made,
     visibility_owing,
     visibility_refill,
@@ -601,8 +602,8 @@ def _hiding_at_version_42(
 
     def many(row: str) -> str:
         if kind == "root":
-            return vt._MANY.replace("<<PAIRS>>", reach(row))
-        return _filled(vt._MANY_COUNTED, ROW=row, KIND=kind, COLUMN=column)
+            return visibility_hide_steps._MANY.replace("<<PAIRS>>", reach(row))
+        return _filled(visibility_hide_steps._MANY_COUNTED, ROW=row, KIND=kind, COLUMN=column)
 
     def hide(row: str, when: str) -> list[str]:
         large = "EXISTS (SELECT 1 FROM visibility_pending)"

@@ -93,10 +93,15 @@ _WITHDRAWN_STAGE = (
     .replace("<<FILED_NOW>>", _FILED_NOW)
     .replace("<<PAGED>>", _PAGED)
 )
-_WITHDRAWN_OWED = visibility_owing.lost(
-    "= <<ROW>>.subject_user_id",
-    "SELECT asset_id FROM visibility_pending",
-    "<<NARROWING>> AND " + _FILED_NOW,
+#: The step that takes the staged rows from the one User they are of, their files owed first.
+WITHDRAW = "withdraw"
+WITHDRAW_BODY = (
+    *visibility_owing.lost("= NEW.user_id", "SELECT asset_id FROM visibility_pending", "1"),
+    vt._DELETE_STAGED,
+)
+_WITHDRAWN = (
+    "INSERT INTO visibility_step_withdraw (user_id) SELECT <<ROW>>.subject_user_id"
+    " WHERE <<NARROWING>> AND " + _FILED_NOW
 )
 # The filing kept, started again where one was under way; a grant on the whole library under ''.
 GLOBAL = "global"

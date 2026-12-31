@@ -25,6 +25,13 @@ from sift.kernel.access.visibility_by_link import WAYS
 from sift.kernel.access.visibility_copies import _FILE_STAYS, ROOT_GONE_WHEN, going
 from sift.kernel.access.visibility_deferred import narrowing as _narrowing
 from sift.kernel.access.visibility_deferred import widening as _widening
+from sift.kernel.access.visibility_hide_steps import (
+    _KIND_OF,
+    _hidden_things,
+    _many_of,
+    _reach,
+    hide_steps,
+)
 from sift.kernel.access.visibility_kinds import Counted
 from sift.kernel.access.visibility_settled import RECOMPUTE
 from sift.kernel.access.visibility_tables import (
@@ -33,7 +40,6 @@ from sift.kernel.access.visibility_tables import (
     _EVERY_USER_ONE_FILE,
     _EVERY_USER_UNDER_FOLDER,
     _EVERY_USER_UNDER_SITE,
-    _HIDING_TABLES,
     _MEMBERS_OF,
     _MEMBERSHIP_TABLES,
     _ONE_USER_IN_ROOT,
@@ -614,11 +620,7 @@ def _hiding(halves: _Recompute, viewed: Watched) -> _Named:
         made += _viewing(halves, viewed)
     hiding: list[tuple[str, str, str]] = [
         ("asset_user_state", "asset_id", _ONE_USER_ONE_FILE.replace("{asset}", "{object}")),
-        ("root_user_state", "root_id", _ONE_USER_IN_ROOT.replace("{root}", "{object}")),
-        ("folder_user_state", "folder_id", _ONE_USER_UNDER_FOLDER.replace("{folder}", "{object}")),
-    ]
-    hiding += [
-        (table, column, _MEMBERS_OF[kind]) for kind, (table, column) in _HIDING_TABLES.items()
+        *_hidden_things(),
     ]
     for table, column, members in hiding:
         if not halves.version_13 and table == viewed.table:
@@ -643,27 +645,6 @@ def _hiding_in_place(halves: _Recompute, table: str, column: str, members: str) 
     return made
 
 
-# Many files: `DEFER_FROM` or more pairs, read no further than that.
-_MANY = "((SELECT COUNT(*) FROM (SELECT 1 FROM (<<PAIRS>>) LIMIT <<N>>)) >= <<N>>)".replace(
-    "<<N>>", str(visibility_deferred.DEFER_FROM)
-)
-# Of a thing with a kept count of its own, read off the count: either way of deciding is exact,
-# so a count off by what is owed only decides a large change in its press.
-_MANY_COUNTED = (
-    "(COALESCE((SELECT permitted FROM viewer_entity_counts WHERE user_id = <<ROW>>.user_id"
-    " AND kind = '<<KIND>>' AND object_id = <<ROW>>.<<COLUMN>>), 0) >= <<N>>)"
-).replace("<<N>>", str(visibility_deferred.DEFER_FROM))
-
-# A hide of many files: each of the user's rows of them held back immediately, as the verdict would
-# hold back anything hidden by itself, a place or a membership, and the files owed to the counts.
-# Said of every hide: of few it finds none left, as the verdict before it holds back every file
-# a hidden place or membership reaches. A verdict that left one shown would have it held back
-# here with nothing owed for it. Not said of one its press pages (`visibility_hiding`).
-_CONCEALED = (
-    "UPDATE viewer_assets SET concealed = 1 WHERE user_id = <<ROW>>.user_id AND concealed = 0"
-    " AND <<ROW>>.hidden = 1 AND asset_id IN (<<FILES>>)"
-)
-
 # A show of many files, filed after its press as a widening grant is: held back until decided.
 _FILED_SHOWN = (
     "INSERT INTO visibility_filing (user_id, object_type, object_id)"
@@ -674,10 +655,6 @@ _FILED_SHOWN = (
 # All or none, as a limit of -1 or 0: a filter walks every file of a large hide to keep none.
 _UNLESS = "<<PAIRS>> LIMIT (<<WHEN>>) - 1"
 
-_KIND_OF = {"root_user_state": "root", "folder_user_state": "folder"} | {
-    table: kind for kind, (table, _column) in _HIDING_TABLES.items()
-}
-
 
 def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> _Named:
     """A hide or show of few files decided in its press; of many, a hide held back immediately with
@@ -686,29 +663,10 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
     kind = _KIND_OF[table]
 
     def reach(row: str) -> str:
-        return members.format(user=row + ".user_id", object=row + "." + column)
+        return _reach(members, row, column)
 
     def many(row: str) -> str:
-        if kind == "root":
-            return _MANY.replace("<<PAIRS>>", reach(row))
-        return _filled(_MANY_COUNTED, ROW=row, KIND=kind, COLUMN=column)
-
-    def hide(row: str, when: str) -> list[str]:
-        # Read twice and never staged: a staged row costs as much as the one it hides. A list holds
-        # a file once however often it is named, so it is not made distinct first.
-        files = reach(row).replace(f"SELECT DISTINCT {row}.user_id AS user_id,", "SELECT", 1)
-        paged = visibility_hiding.paged(row, kind, column)
-
-        # None of a hide its press pages, and none of a show, as a limit: a filter reads every
-        # file to keep none.
-        def only(holds: str) -> str:
-            return f"{files} LIMIT CASE WHEN {paged} THEN 0 ELSE -({holds}) END"
-
-        here = f"CASE WHEN {paged} THEN 0 ELSE {when} END"
-        return [
-            *visibility_owing.lost(f"= {row}.user_id", only(when), here, still_theirs=True),
-            _filled(_CONCEALED, ROW=row, FILES=only(f"{row}.hidden = 1")),
-        ]
+        return _many_of(kind, column, members, row)
 
     def over(row: str, when: str) -> str:
         return visibility_hiding.over(row, kind, column, when)
@@ -728,7 +686,7 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
         *few(reach("OLD") + " UNION ALL " + reach("NEW"), f"{same} AND {many('NEW')}"),
         show("NEW", f"{same} AND OLD.hidden = 1 AND {many('NEW')}"),
         over("OLD", f"NOT ({same} AND {hiding})"),
-        *hide("NEW", hiding),
+        visibility_hiding.run("NEW", kind, column),
     ]
     named = [
         (
@@ -737,7 +695,7 @@ def _hiding_large(halves: _Recompute, table: str, column: str, members: str) -> 
             [
                 *few(reach("NEW"), hiding),
                 over("NEW", f"NOT ({hiding})"),
-                *hide("NEW", hiding),
+                visibility_hiding.run("NEW", kind, column),
             ],
             "",
         ),
@@ -995,6 +953,8 @@ def build(halves: _Recompute, watched: Sequence[Counted]) -> list[tuple[str, str
             *user_part_steps(halves),
             (visibility_refill.STEP, list(visibility_refill.STEP_BODY)),
             (visibility_owing.STEP, list(visibility_owing.STEP_BODY)),
+            (visibility_deferred.WITHDRAW, list(visibility_deferred.WITHDRAW_BODY)),
+            *hide_steps(),
             *visibility_settled.steps(),
             *halves.moving,
         ):

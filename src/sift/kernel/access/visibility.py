@@ -136,7 +136,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 55
+VERSION = 56
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -684,7 +684,16 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (1, 53, _alone(keep_the_total_whole)),
         (53, 54, _alone(pass_over_copies_nobody_has)),
         (54, 55, _alone(list_no_file_for_a_show)),
+        (55, 56, _alone(call_what_every_hide_does)),
     )
+
+
+async def call_what_every_hide_does(connection: Connection) -> None:
+    """The version 56 step, safe to run again: the triggers of a grant and of a hide rewritten to
+    call what they did in place. Nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.hides_called")
 
 
 async def list_no_file_for_a_show(connection: Connection) -> None:

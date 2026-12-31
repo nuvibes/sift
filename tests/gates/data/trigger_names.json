@@ -271,6 +271,15 @@
     "vis_granting_update_was",
     "vis_recompute_catch_up",
     "vis_recompute_total",
-    "vis_asset_locations_root_gone"
+    "vis_asset_locations_root_gone",
+    "vis_recompute_withdraw",
+    "vis_recompute_hide_root",
+    "vis_recompute_hide_folder",
+    "vis_recompute_hide_collection",
+    "vis_recompute_hide_person",
+    "vis_recompute_hide_photo_set",
+    "vis_recompute_hide_site",
+    "vis_recompute_hide_song",
+    "vis_recompute_hide_tag"
   ]
 }

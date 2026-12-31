@@ -33,7 +33,7 @@ from sift.kernel.access.visibility_deferred import (
     _FILED_LATER,
     _NOT_FILED_LATER,
     _PAGE_CALLS,
-    _WITHDRAWN_OWED,
+    _WITHDRAWN,
     _WITHDRAWN_STAGE,
     CLEAR_FILING,
     CREATE_FILING,
@@ -981,8 +981,11 @@ async def create_step_views(
         if table.startswith(RECOMPUTE):
             step = table.removeprefix(RECOMPUTE)
             create = visibility_moving.CREATE_STEP if step in moved else _CREATE_STEP
+            if step.startswith(visibility_hiding.STEP):
+                create = visibility_hiding.CREATE_STEP
             create = visibility_owing.CREATE_STEPS.get(step, create)
-            await connection.execute(vt._filled(create, STEP=step))
+            kind = step.removeprefix(visibility_hiding.STEP)
+            await connection.execute(vt._filled(create, STEP=step, KIND=kind))
 
 
 @functools.cache
@@ -1032,8 +1035,7 @@ def owing(
     taken = (
         vt._CLEAR_PENDING,
         _WITHDRAWN_STAGE.replace("<<PAIRS>>", withdrawn or pairs),
-        *_WITHDRAWN_OWED,
-        vt._DELETE_STAGED,
+        _WITHDRAWN,
     )
     return [
         later,

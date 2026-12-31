@@ -47,6 +47,27 @@ _OF_ROW = (
 )
 
 
+#: The steps that hold a thing's files back in the press that hides it, one a kind of thing.
+STEP = "hide_"
+CREATE_STEP = (
+    "CREATE VIEW IF NOT EXISTS visibility_step_<<STEP>> (user_id, <<KIND>>_id)"
+    " AS SELECT NULL, NULL WHERE 0"
+)
+
+
+def run(row: str, kind: str, column: str) -> str:
+    """The step run for the state row `row`, unless it shows the thing or its press pages it."""
+    return vt._filled(
+        "INSERT INTO visibility_step_<<STEP>><<KIND>> (user_id, <<COLUMN>>)"
+        " SELECT <<ROW>>.user_id, <<ROW>>.<<COLUMN>> WHERE <<ROW>>.hidden = 1 AND NOT <<PAGED>>",
+        PAGED=paged(row, kind, column),
+        STEP=STEP,
+        KIND=kind,
+        COLUMN=column,
+        ROW=row,
+    )
+
+
 def paged(row: str, kind: str, column: str) -> str:
     """Whether the hide of the state row `row` is one its press pages."""
     return vt._filled("EXISTS (SELECT 1" + _OF_ROW + ")", ROW=row, KIND=kind, COLUMN=column)
