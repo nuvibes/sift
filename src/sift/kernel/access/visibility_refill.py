@@ -22,7 +22,7 @@ import time
 import weakref
 from bisect import bisect_right
 from collections.abc import Awaitable, Callable
-from contextlib import nullcontext
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -535,11 +535,15 @@ def _measured(database: Database) -> None:
 PAGES_TASK = "visibility.pages"
 
 
+def as_the_press(database: Database) -> AbstractContextManager[None]:
+    """A request's work while pages a press left owed run or wait: around each page, and around any
+    write that keeps them waiting (`no_page_runs`)."""
+    return foreground.for_a_person() if database in _PRESSED else nullcontext()
+
+
 async def _a_page(database: Database, paced: Paced) -> bool:
     """The next page, as a request's work where a press left it owed."""
-    if database not in _PRESSED:
-        return await next_page(database, paced)
-    with foreground.for_a_person():
+    with as_the_press(database):
         return await next_page(database, paced)
 
 

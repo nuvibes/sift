@@ -838,9 +838,11 @@ async def in_pages(
     pacer = PagePacer(FIRST_FILL, most=FILL_PAGE)
     try:
         while await database.fetch_all(any_owed):
-            async with visibility_refill.no_page_runs(database), database.write() as connection:
-                began = time.monotonic()
-                await page(connection, pacer.size)
+            async with visibility_refill.no_page_runs(database):
+                with visibility_refill.as_the_press(database):
+                    async with database.write() as connection:
+                        began = time.monotonic()
+                        await page(connection, pacer.size)
             pacer.held((time.monotonic() - began) * 1000)
             await asyncio.sleep(pacer.pause)
     except Exception as failure:
