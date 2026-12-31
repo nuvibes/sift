@@ -180,7 +180,7 @@
 					one.files === null || one.bytes === null
 						? COPY.measuring
 						: `${filesSaid(one.files)}, ${sayBytes(one.bytes)}`;
-				return `${one.label.toLowerCase()} (${size})`;
+				return `${one.label.charAt(0).toLowerCase()}${one.label.slice(1)} (${size})`;
 			})
 			.join(', ');
 	});

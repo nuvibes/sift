@@ -245,7 +245,7 @@ describe('a tile whose file Sift cannot reach', () => {
 			'the gone mark was not drawn'
 		).not.toBeNull();
 		expect(host.textContent, 'it promised an import that cannot happen').not.toContain('Importing');
-		expect(host.querySelector('[aria-label="Sift can\'t reach this file"]')).not.toBeNull();
+		expect(host.querySelector('[aria-label="Sift can\'t open this file"]')).not.toBeNull();
 	});
 
 	it('and when nothing is arriving, rather than promising a picture', async () => {
@@ -259,7 +259,7 @@ describe('a tile whose file Sift cannot reach', () => {
 			'the gone mark was not drawn'
 		).not.toBeNull();
 		expect(host.querySelector('[aria-label="No thumbnail yet"]')).toBeNull();
-		expect(host.textContent).toContain("Sift can't reach this file");
+		expect(host.textContent).toContain("Sift can't open this file");
 	});
 
 	it('keeps the marks it carries', async () => {

@@ -88,7 +88,7 @@ describe('the Favorites strip', () => {
 		await settle();
 
 		expect(host.querySelector('.strip .centre-mark .gone')).not.toBeNull();
-		expect(host.querySelector('.strip')?.textContent).toContain("Sift can't reach this file");
+		expect(host.querySelector('.strip')?.textContent).toContain("Sift can't open this file");
 		expect(host.textContent).not.toContain('Importing');
 	});
 });

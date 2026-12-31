@@ -42,7 +42,7 @@ it('says a deleted Site leaves its people and files, one or several', () => {
 		"This removes the Site from 1 file, and deletes its sharing settings. It doesn't delete the files or People."
 	);
 	expect(said('site', row('s1', 'Quillhouse', 1), row('s2', 'marram'))).toBe(
-		"This removes these Sites from the files filed under them. This also deletes their sharing settings. It doesn't delete the files or People."
+		"This removes these Sites from all of their files. This also deletes their sharing settings. It doesn't delete the files or People."
 	);
 });
 

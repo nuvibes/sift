@@ -44,7 +44,7 @@ it('joins counts on one line with an em dash, the mark the server writes for the
 	);
 	expect(joinCounts('4 files', '')).toBe('4 files');
 	expect(peopleSaid(1)).toBe('1 Person');
-	expect(peopleSaid(1397)).toBe(`${(1397).toLocaleString()} people`);
+	expect(peopleSaid(1397)).toBe(`${(1397).toLocaleString()} People`);
 });
 
 /* No line on screen joins two values with a spaced hyphen. */
