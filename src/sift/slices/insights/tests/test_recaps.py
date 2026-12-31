@@ -233,7 +233,7 @@ async def test_the_cards_carry_the_portrait_the_top_five_the_hours_and_the_way_b
         ("Elina Sorrel", 6 * HOUR),
         ("Cassia Lynn", 4 * HOUR),
     ]
-    assert card(opened, "top_tag") == "Your most-viewed tag in September was runway: 2 hours."
+    assert card(opened, "top_tag") == "Your most-viewed Tag in September was runway: 2 hours."
     assert card(opened, "theater") == "You spent 1 hour in Theater."
     (when,) = [one for one in opened.cards if one.kind == "when"]
     assert when.chart is not None and len(when.chart.bars) == 24
@@ -310,7 +310,7 @@ async def test_the_song_viewed_longest_has_a_card_and_a_hidden_one_has_none(
     recap_id = await made(world)
     opened = await open_as(world, recap_id, reader(world, unlocked=True))
     assert card(opened, "top_song") == (
-        "Your most-viewed song in September was Harbour Lights: 3 hours."
+        "Your most-viewed Song in September was Harbour Lights: 3 hours."
     )
     (top,) = [one for one in opened.cards if one.kind == "top_song"]
     assert top.cover == "/api/songs/s1/cover"

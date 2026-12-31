@@ -230,7 +230,7 @@ def reached(kind: str, cases: Iterable[tuple[PeriodKind, Scenario]]) -> set[str]
             spoken = said_by(kind, period, *scenario(period))
             if spoken is not None:
                 assert 2 <= said_words(spoken.headline) <= 5, spoken
-                assert all(n <= 10 for n in said_sentences(spoken.context)), spoken
+                assert all(n <= 12 for n in said_sentences(spoken.context)), spoken
                 out.add(spoken.phrasing)
     return out
 
@@ -803,9 +803,9 @@ async def test_a_day_is_told_against_its_own_usual_wednesday(world: World) -> No
     cards = await drawn_day(world, await made_day(world), unlocked=True)
     assert cards["sift_did"] == (
         "5 files imported",
-        "A quiet day for your library. Your usual Wednesday brings 40.",
+        "A quiet day for your library. You usually import 40 on a Wednesday.",
     )
-    assert cards["when"] == ("10 PM was your hour", "Your evenings usually peak closer to 9.")
+    assert cards["when"] == ("10 PM was your hour", "Your evenings are usually busiest around 9.")
     assert cards["headline"][0] == "A Theater Wednesday"
     # No two cards of the deck share a phrasing.
     assert len({head for head, _ in cards.values()}) == len(cards)
@@ -817,8 +817,8 @@ async def test_a_locked_reader_s_usual_leaves_out_what_is_hidden(world: World) -
     recap = await made_day(world)
     unlocked = await drawn_day(world, recap, unlocked=True)
     locked = await drawn_day(world, recap, unlocked=False)
-    assert unlocked["sift_did"][1].endswith("Your usual Wednesday brings 40.")
-    assert locked["sift_did"][1].endswith("Your usual Wednesday brings 10.")
+    assert unlocked["sift_did"][1].endswith("You usually import 40 on a Wednesday.")
+    assert locked["sift_did"][1].endswith("You usually import 10 on a Wednesday.")
 
 
 def test_a_headline_never_gives_a_length_to_what_was_not_viewed() -> None:

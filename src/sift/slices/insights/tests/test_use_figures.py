@@ -178,7 +178,7 @@ async def test_what_is_hidden_is_left_out_while_locked(world: World) -> None:
     unlocked = _said(use_blocks(_period("day", DAY, DAY), Book.of(rows, locked=False)))
     assert locked["opened_from"][0] == "From Browse"
     assert locked["screens"][0] == "All on Loops"
-    assert unlocked["screens"][0] == "People is home"
+    assert unlocked["screens"][0] == "Mostly People"
 
     def listed(locked: bool) -> list[str]:
         (_, opened, *_) = use_blocks(_period("day", DAY, DAY), Book.of(rows, locked=locked))
@@ -225,25 +225,25 @@ async def test_on_a_season_each_card_says_its_pattern(world: World) -> None:
             "You keep coming back",
             "Usual session",
             "10 min",
-            "132 sessions over 70 days, about 10 minutes each.",
+            "You had 132 sessions in 70 days, about 10 minutes each.",
         ),
         "opened_from": (
             "Mostly from Browse",
             "Opened from Browse",
             "62 views",
-            "62 of your 132 views started on this screen.",
+            "62 of your 132 views started from this screen.",
         ),
         "devices": (
             "Split between devices",
             "Phone",
             "19 h 47 min",
-            "20 hours on your phone, 7 hours on a computer.",
+            "You spent 20 hours on your phone and 7 hours on a computer.",
         ),
         "screens": (
             "Settings and Organize, neck and neck",
             "Settings",
             "4 h 57 min",
-            "About 5 hours on each.",
+            "You spent about 5 hours on each.",
         ),
     }
 
@@ -258,25 +258,25 @@ async def test_one_day_and_an_empty_period(world: World) -> None:
             "One session",
             "Your session",
             "5 min",
-            "5 minutes in Sift.",
+            "You spent 5 minutes in Sift.",
         ),
         "opened_from": (
             "From Browse",
             "Opened from Browse",
             "1 view",
-            "You opened one file, and this screen is where you started.",
+            "You opened one file from this screen.",
         ),
         "devices": (
             "All on the Sift app",
             "Sift app",
             "5 min",
-            "5 minutes in Sift, all on one kind of device.",
+            "You spent 5 minutes in Sift on one kind of device.",
         ),
         "screens": (
             "All on Favorites",
             "Favorites",
             "5 min",
-            "5 minutes with Favorites on screen.",
+            "You spent 5 minutes on Favorites.",
         ),
     }
     empty = _said(
@@ -329,9 +329,11 @@ def test_one_visit_is_never_a_usual_and_a_busy_day_says_its_weekday_or_date() ->
     one = use_voice.visits([12 * _MIN], _days(1), 1)
     assert one is not None and "usual" not in (one.headline + one.context).lower()
     busy = use_voice.visits([10 * _MIN] * 8, _days(1, 1, 6), 7)
-    assert busy is not None and busy.headline == f"{(DAY + timedelta(days=2)):%A} was the busy one"
+    assert (
+        busy is not None and busy.headline == f"{(DAY + timedelta(days=2)):%A} was your busiest day"
+    )
     dated = use_voice.visits([10 * _MIN] * 8, _days(1, 1, 6), 30)
-    assert dated is not None and dated.headline == "March 13 was the busy one"
+    assert dated is not None and dated.headline == "March 13 was your busiest day"
     assert use_voice.visits([], {}, 7) is None
 
 
@@ -371,11 +373,11 @@ def test_each_devices_rule(time_on: dict[str, int], rule: str, headline: str) ->
     ("time_on", "rule", "headline"),
     [
         ({"People": 9 * _MIN}, "only", "All on People"),
-        ({"Browse": 30 * _MIN, "People": 10 * _MIN}, "home", "Browse is home"),
+        ({"Browse": 30 * _MIN, "People": 10 * _MIN}, "home", "Mostly Browse"),
         (
             {"Browse": 30 * _MIN, "People": 20 * _MIN, "Tags": 20 * _MIN},
             "most",
-            "Most of it on Browse",
+            "Most of your time on Browse",
         ),
         (
             {"Browse": 30 * _MIN, "People": 28 * _MIN, "Tags": 20 * _MIN},

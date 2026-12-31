@@ -51,7 +51,7 @@ _DAY = 24 * _HOUR
 _KINDS = (*statements.KINDS, THEATER)
 
 #: What each kind of time is called where a line names what most of it went on.
-_LEADS = {"video": "videos", "image": "pictures", "gif": "GIFs", THEATER: "the wall"}
+_LEADS = {"video": "videos", "image": "pictures", "gif": "GIFs", THEATER: "Theater"}
 
 #: What each kind is called where a line sets two of them side by side.
 _KIND_NAMES = {"video": "videos", "image": "pictures", "gif": "GIFs", THEATER: "Theater"}
