@@ -34,6 +34,18 @@ CHECK_LOOK_EVERY_SECONDS = 5 * 60
 #: The log a daily check may hold back from being copied in: past it the check gives way to the
 #: writes, and runs again at a later look. Its read pins the log, which grows while it runs.
 CHECK_LOG_CAP_BYTES = 64 * 1024 * 1024
+#: An overdue check holds back four times that, and gives way past it this many times before it
+#: runs whatever the log does: the log it pinned is copied in one turn of the writer afterwards,
+#: about a second at this size.
+CHECK_OVERDUE_LOG_CAP_BYTES = 4 * CHECK_LOG_CAP_BYTES
+CHECK_OVERDUE_PUT_OFF = 3
+
+
+def check_cap(reason: str, put_off: int) -> int | None:
+    """The log a check for this reason may hold back, or None where it runs through whatever."""
+    if reason != "overdue":
+        return CHECK_LOG_CAP_BYTES
+    return CHECK_OVERDUE_LOG_CAP_BYTES if put_off < CHECK_OVERDUE_PUT_OFF else None
 
 
 def check_due(*, since_last: float, idle_for: float, quiet: bool | None) -> str | None:

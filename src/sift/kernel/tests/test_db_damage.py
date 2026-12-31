@@ -288,8 +288,49 @@ async def test_the_daily_check_asks_quiet_hours_and_holds_the_log_unless_overdue
     finally:
         await database.close()
     cap = db_damage.CHECK_LOG_CAP_BYTES
-    assert runs == [("open", None), ("quiet", cap), ("quiet", cap), ("overdue", None)]
+    late = db_damage.CHECK_OVERDUE_LOG_CAP_BYTES
+    assert runs == [("open", None), ("quiet", cap), ("quiet", cap), ("overdue", late)]
     assert asked[:4] == [True, True, True, True]
+
+
+def test_an_overdue_check_is_put_off_a_few_times_and_then_runs_whatever_the_log_does() -> None:
+    cap, late = db_damage.CHECK_LOG_CAP_BYTES, db_damage.CHECK_OVERDUE_LOG_CAP_BYTES
+    assert late > cap
+    assert db_damage.check_cap("quiet", 0) == db_damage.check_cap("idle", 9) == cap
+    most = db_damage.CHECK_OVERDUE_PUT_OFF
+    assert [db_damage.check_cap("overdue", n) for n in range(most + 1)] == [*[late] * most, None]
+
+
+@pytest.mark.integration
+async def test_an_overdue_check_that_gave_way_runs_uncapped_in_the_end(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs: list[int | None] = []
+    done = asyncio.Event()
+
+    async def check_now(self: Database, reason: str, *, cap: int | None) -> bool:
+        if reason == "open":
+            return True
+        runs.append(cap)
+        if cap is None:
+            done.set()
+        # It gives way to the writes while it is capped.
+        return cap is None
+
+    monkeypatch.setattr("sift.kernel.db.CHECK_LOOK_EVERY_SECONDS", 0.01)
+    monkeypatch.setattr("sift.kernel.db.check_due", lambda **_asked: "overdue")
+    monkeypatch.setattr(Database, "_check_now", check_now)
+    database = Database(tmp_path / "f.sqlite3")
+    await database.connect()
+    try:
+        await asyncio.wait_for(done.wait(), timeout=EVENTUALLY_SECONDS)
+    finally:
+        await database.close()
+    late = db_damage.CHECK_OVERDUE_LOG_CAP_BYTES
+    assert runs[: db_damage.CHECK_OVERDUE_PUT_OFF + 1] == [
+        *[late] * db_damage.CHECK_OVERDUE_PUT_OFF,
+        None,
+    ]
 
 
 @pytest.mark.integration

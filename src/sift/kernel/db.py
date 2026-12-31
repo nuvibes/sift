@@ -46,10 +46,10 @@ from sift.kernel.db_capabilities import (
     probe_sqlite as probe_sqlite,
 )
 from sift.kernel.db_damage import (
-    CHECK_LOG_CAP_BYTES,
     CHECK_LOOK_EVERY_SECONDS,
     DamageWatch,
     QuickCheck,
+    check_cap,
     check_due,
     check_once,
     is_damage,
@@ -636,7 +636,7 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             await self._check_now("open", cap=None)
         finally:
             self._first_check.set()
-        last = time.monotonic()
+        last, put_off = time.monotonic(), 0
         while True:
             await asyncio.sleep(CHECK_LOOK_EVERY_SECONDS)
             now = time.monotonic()
@@ -647,10 +647,12 @@ class Database(ReadPool, InlinePointReads, SchemaAtStart):
             )
             if reason is None:
                 continue
-            # Overdue runs through whatever the log does: a check is never put off twice.
-            cap = None if reason == "overdue" else CHECK_LOG_CAP_BYTES
-            if await self._check_now(reason, cap=cap):
-                last = time.monotonic()
+            # Overdue holds back more of the log, and after a few times runs through whatever it
+            # does: a check is put off, never skipped.
+            if await self._check_now(reason, cap=check_cap(reason, put_off)):
+                last, put_off = time.monotonic(), 0
+            elif reason == "overdue":
+                put_off += 1
 
     async def _check_now(self, reason: str, *, cap: int | None) -> bool:
         """One check; whether it finished. Past `cap` bytes of log it gives way to the writes."""
