@@ -12,7 +12,8 @@
 //   - a raw `<svg>` outside the brand marks and the two named in `DRAWN_LINES`: a ratchet;
 //   - a `@keyframes` of a screen's own, a literal duration on a transition, a literal length where
 //     a token exists, a box drawn by hand (radius, ground and an edge or an inset in one rule), an
-//     inline `style=` attribute: RATCHETS, each recorded at the number found and only ever lower;
+//     inline `style=` attribute: RATCHETS, each recorded at the number found and only ever lower.
+//     A length that is drawn to size is named, with its reason, in `lib/drawn-to-size.js`;
 //   - a route that never reaches `PageFrame`: a ratchet, with `WHY NOT FRAMED:` for the screen
 //     that genuinely is not a page (the file view, the theater's wall).
 //
@@ -29,6 +30,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join, normalize, relative } from 'node:path';
 
+import { lengthsIn, metNothing, notNamed, sizesIn } from './lib/drawn-to-size.js';
 import { everySvelteFile, fromSource, ratchet, SOURCE, withoutComments } from './lib/tree.js';
 
 /** The primitives, and the one folder that draws things on purpose. */
@@ -44,6 +46,11 @@ const DRAWN_LINES = [
 ];
 /** The written judgement for a route that is not a page. */
 const NOT_A_PAGE = 'WHY NOT FRAMED:';
+
+/** The names in `DRAWN_TO_SIZE` that a declaration answered to, over the whole run. */
+const drawnToSize = new Set();
+const NAME_IT =
+	'\n    A thing drawn to size (a picture, a handle, where a list starts to scroll) is named in scripts/lib/drawn-to-size.js, with its reason.';
 
 /** The stylesheet of a component, comments blanked. Empty when it has none. */
 function styleOf(code) {
@@ -109,7 +116,7 @@ const BANS = [
 ];
 
 /**
- * The ratchets. `find` returns how many instances a file holds.
+ * The ratchets. `find` returns how many instances a file holds, handed its code and its name.
  */
 const RATCHETS = [
 	{
@@ -123,11 +130,10 @@ const RATCHETS = [
 	{
 		id: 'literal-length',
 		what: 'a literal length where a token exists (radius, shadow, gap, padding, margin, font-size)',
-		instead: 'the space scale, the radius scale, the elevation scale and the type scale are tokens',
-		find: (code) =>
-			styleOf(code).match(
-				/(?:border-radius|box-shadow|gap|padding|margin|font-size)\s*:[^;]*?\b\d*\.?\d+(?:px|rem|em)\b/g
-			)?.length ?? 0,
+		instead:
+			'the space scale, the radius scale, the elevation scale and the type scale are tokens' +
+			NAME_IT,
+		find: (code, where) => notNamed(where, lengthsIn(styleOf(code)), drawnToSize).length,
 		only: () => true
 	},
 	{
@@ -135,17 +141,9 @@ const RATCHETS = [
 		what: 'a literal height or width on a component (block-size, inline-size, height, width and their min/max)',
 		instead:
 			'chrome is measured in tokens: `--control-height`, `--control-height-sm`, `--chip-height*`, `--rail-width`, `--page-footer-height`;\n' +
-			'    content flexes, and a reading measure is a token too. A control drawn at 34px beside one drawn at 36 is what this counts.',
-		// A media or container query's condition (`@media (max-width: 767px)`) is a breakpoint,
-		// not a size on a component: it is taken out before the properties are counted. So is the
-		// whole pixel a `round()` steps by, which is how a size is rounded and not a size.
-		find: (code) =>
-			styleOf(code)
-				.replace(/@(?:media|container)[^{]*\{/g, '')
-				.replace(/\bround\(([^;{}]*?),\s*1px\s*\)/g, 'round($1)')
-				.match(
-					/(?:block-size|inline-size|height|width|min-block-size|min-inline-size|max-block-size|max-inline-size|min-height|max-height|min-width|max-width)\s*:[^;]*?\b\d*\.?\d+(?:px|rem|em)\b/g
-				)?.length ?? 0,
+			'    content flexes, and a reading measure is a token too. A control drawn at 34px beside one drawn at 36 is what this counts.' +
+			NAME_IT,
+		find: (code, where) => notNamed(where, sizesIn(styleOf(code)), drawnToSize).length,
 		only: () => true
 	},
 	{
@@ -249,7 +247,7 @@ for (const path of await everySvelteFile(SOURCE)) {
 
 	for (const rule of RATCHETS) {
 		if (!rule.only(where)) continue;
-		const found = rule.find(code);
+		const found = rule.find(code, where);
 		if (found === 0) continue;
 		counts[rule.id] += found;
 		offenders[rule.id].push(`${found}x  ${where}`);
@@ -269,6 +267,14 @@ if (scanned < 200) {
 		`\ndesign-fence: read only ${scanned} components under src/. That is too few to be right.\n`
 	);
 	process.exit(1);
+}
+
+const unmet = metNothing(drawnToSize);
+if (unmet.length > 0) {
+	complaints.push(
+		`DRAWN_TO_SIZE names what is no longer there:\n      ${unmet.join('\n      ')}\n` +
+			'    Take it out of scripts/lib/drawn-to-size.js, or name the declaration as it reads now.'
+	);
 }
 
 for (const rule of RATCHETS) {
