@@ -768,8 +768,8 @@
 		overflow: hidden;
 		border: 1px solid var(--sift-line);
 		border-block-end: none;
-		border-start-start-radius: 999px;
-		border-start-end-radius: 999px;
+		border-start-start-radius: var(--radius-full);
+		border-start-end-radius: var(--radius-full);
 		background: var(--sift-scrim);
 		backdrop-filter: blur(var(--blur-glass));
 		color: var(--sift-ink-3);
