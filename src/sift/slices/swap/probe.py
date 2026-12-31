@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from sift.kernel.log import get_logger
+from sift.kernel.tunnels import TunnelError
 from sift.slices.swap import lock
 
 if TYPE_CHECKING:
@@ -32,6 +33,7 @@ STREAMS_CAP = 16
 _CHUNK = bytes(1 << 20)
 _OPEN_SECONDS = 10.0
 _GRACE_SECONDS = 5.0
+NEEDS_A_TUNNEL = "A speed test goes through a tunnel. Choose a tunnel, then try again."
 
 
 @dataclass
@@ -167,10 +169,13 @@ class Probes:
         seconds: int,
         streams: int,
     ) -> Sent:
-        """Push bytes to a sink at `address:port` through `tunnel_id` on `streams` connections."""
+        """Push bytes to a sink at `address:port` through `tunnel_id` on `streams` connections.
+        Refused where that names no tunnel: the other device would see this one's own address."""
         seconds = max(1, min(seconds, SECONDS_CAP))
         streams = max(1, min(streams, STREAMS_CAP))
         async with self.egress.through(tunnel_id) as proxy:
+            if proxy is None:
+                raise TunnelError(NEEDS_A_TUNNEL)
             started = self.clock()
             results = await asyncio.gather(
                 *(self._push(proxy, address, port, secret, seconds) for _ in range(streams)),
@@ -186,9 +191,7 @@ class Probes:
         log.info("swap.probe_sent", tunnel=tunnel_id, sent=sent, streams=streams, failed=failed)
         return Sent(sent, elapsed, streams, failed)
 
-    async def _push(
-        self, proxy: str | None, address: str, port: int, secret: bytes, seconds: int
-    ) -> int:
+    async def _push(self, proxy: str, address: str, port: int, secret: bytes, seconds: int) -> int:
         _reader, writer = await lock.open_through(proxy, address, port, _OPEN_SECONDS)
         sent = 0
         try:

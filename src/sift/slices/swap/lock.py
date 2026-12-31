@@ -146,10 +146,10 @@ def by_key(writer: asyncio.StreamWriter) -> bool:
     return obj is not None and obj.version() == "TLSv1.3" and bool(obj.session_reused)
 
 
-async def _through_proxy(
+async def open_through(
     proxy: str, address: str, port: int, seconds: float
 ) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-    """A plain connection to `address:port` through an HTTP CONNECT proxy on this device."""
+    """A plain connection through this device's HTTP CONNECT proxy; raises `LockFailed`."""
     parts = urlsplit(proxy)
     if parts.scheme != "http" or not parts.hostname or parts.port is None:
         raise ProxyFailed("the tunnel's proxy isn't an address Sift can use")
@@ -174,19 +174,6 @@ async def _through_proxy(
     return reader, writer
 
 
-async def open_through(
-    proxy: str | None, address: str, port: int, seconds: float
-) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-    """A plain connection to `address:port`, through the proxy when there is one. Raises
-    `LockFailed`."""
-    if proxy is not None:
-        return await _through_proxy(proxy, address, port, seconds)
-    try:
-        return await asyncio.wait_for(asyncio.open_connection(address, port), seconds)
-    except (TimeoutError, OSError) as error:
-        raise LockFailed("the host couldn't be reached") from error
-
-
 async def dial(
     address: str,
     port: int,
@@ -201,7 +188,7 @@ async def dial(
         if proxy is None:
             reader, writer = await asyncio.wait_for(asyncio.open_connection(address, port), seconds)
         else:
-            reader, writer = await _through_proxy(proxy, address, port, seconds)
+            reader, writer = await open_through(proxy, address, port, seconds)
     except LockFailed:
         raise
     except (TimeoutError, OSError) as error:

@@ -13,6 +13,7 @@ import pytest
 
 from sift.kernel.tunnels import TunnelError
 from sift.slices.auth import master_key
+from sift.slices.swap.tests.test_probe import Tunnel
 from sift.slices.swap.tests.test_router import world  # noqa: F401 (the routes' world)
 from sift.testing.eventually import until
 
@@ -34,16 +35,10 @@ class _Loopback:
         self.stopped.append(tunnel_id)
 
 
-class _Direct:
-    @contextlib.asynccontextmanager
-    async def through(self, route: str | None) -> AsyncIterator[str | None]:
-        yield None
-
-
 async def test_a_probe_is_hosted_sent_to_read_and_stopped(world: tuple[Any, ...]) -> None:  # noqa: F811
     client, sessions, _hoster, _route = world
     hoster = _Loopback()
-    sessions.probes.hoster, sessions.probes.egress = hoster, _Direct()
+    sessions.probes.hoster, sessions.probes.egress = hoster, Tunnel()
     hosted = await client.post("/api/swap/tunnels/t1/probe", json={"seconds": 5})
     assert hosted.status_code == 200, hosted.text
     where = hosted.json()
@@ -77,7 +72,9 @@ async def test_a_probe_is_hosted_sent_to_read_and_stopped(world: tuple[Any, ...]
 
 async def test_the_probes_refusals(world: tuple[Any, ...]) -> None:  # noqa: F811
     client, sessions, _hoster, _route = world
-    # The world's hosting names an address nobody reaches: every stream fails, and the send says so.
+    # The world's hosting names an address its tunnel doesn't reach: every stream fails, and the
+    # send says so.
+    sessions.probes.egress = tunnel = Tunnel()
     hosted = (await client.post("/api/swap/tunnels/t1/probe", json={"seconds": 5})).json()
     unreached = await client.post(
         "/api/swap/tunnels/t1/probe/send",
@@ -90,6 +87,7 @@ async def test_the_probes_refusals(world: tuple[Any, ...]) -> None:  # noqa: F81
         },
     )
     assert unreached.status_code == 409 and "reached" in unreached.json()["detail"]
+    assert tunnel.asked == [f"{hosted['address']}:{hosted['port']}"]
     await client.delete("/api/swap/tunnels/t1/probe")
     bad_hex = await client.post(
         "/api/swap/tunnels/t1/probe/send",
@@ -123,7 +121,7 @@ async def test_a_reading_before_any_byte_and_a_tunnel_that_is_down(
     world: tuple[Any, ...],  # noqa: F811
 ) -> None:
     client, sessions, _hoster, _route = world
-    sessions.probes.hoster, sessions.probes.egress = _Loopback(), _Direct()
+    sessions.probes.hoster, sessions.probes.egress = _Loopback(), Tunnel()
     assert (await client.post("/api/swap/tunnels/t2/probe", json={"seconds": 5})).status_code == 200
     quiet = (await client.get("/api/swap/tunnels/t2/probe")).json()
     assert quiet["received"] == 0 and quiet["seconds"] is None
