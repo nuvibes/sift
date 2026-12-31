@@ -7,6 +7,7 @@ Not asked: a swap under way, which needs another computer, and a creator's pictu
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Mapping
 
@@ -77,7 +78,7 @@ SELECT ?, a.identity, 'W' || substr(a.id, 2), a.rowid
 _LEFT = """
 DELETE FROM asset_locations WHERE asset_id IN (
   SELECT p.asset_a FROM dedup_candidates p JOIN dedup_candidates q ON q.asset_a = p.asset_b
-   WHERE p.asset_a NOT IN (?, ?, ?) ORDER BY p.id LIMIT 3)
+   WHERE p.asset_a NOT IN (SELECT value FROM json_each(?)) ORDER BY p.id LIMIT 3)
 """
 
 #: This module's part of `statement_asks.OWED`.
@@ -102,7 +103,8 @@ def seed(connection: sqlite3.Connection, lib: FixtureLibrary) -> None:
     connection.execute(_ASKED, (guest, _FAR, _FAR, lib.asset, lib.asset, *chosen, lib.asset, KEPT))
     connection.execute(_ASKED_FOR, (guest,))
     connection.execute(_SENT, (guest, _EVERY))
-    connection.execute(_LEFT, (lib.asset, lib.video, lib.guest_asset))
+    asked = [lib.asset, lib.video, lib.guest_asset, *lib.press_files]
+    connection.execute(_LEFT, (json.dumps(asked),))
 
 
 def usernames(lib: FixtureLibrary, _names: Mapping[str, str]) -> list[Read]:
