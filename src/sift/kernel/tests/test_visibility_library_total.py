@@ -306,7 +306,7 @@ async def test_files_owed_and_waiting_on_a_move_are_read_without_moving_the_tota
 async def test_a_page_that_takes_from_a_reader_catches_up_what_they_were_shown(
     library: Library, summed: bool
 ) -> None:
-    """Shown files again, their total waits with the counts; the first page of a loss brings in
+    """Shown files again, their total waits with the counts; the first page of a loss takes in
     all of them, those added up by thing among them, and then what it takes."""
     lib, database, root = library
     await _hide(library, lib.admin)
