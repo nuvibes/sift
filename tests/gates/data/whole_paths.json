@@ -49,7 +49,6 @@
     "kernel/jobs/recovery.py": "the tasks a stop cut off, in a small file of Sift's own",
     "kernel/jobs/room.py": "a task's own workspace",
     "kernel/jobs/time_left.py": "a reading of a process, no file",
-    "kernel/jobs/worker_pool.py": "a task's own workspace",
     "kernel/jobs/workspaces.py": "a task's own workspace",
     "kernel/log.py": "Sift's own log",
     "kernel/log_settings.py": "Sift's own log",
