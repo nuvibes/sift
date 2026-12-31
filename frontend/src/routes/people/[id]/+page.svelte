@@ -754,7 +754,13 @@
 			<Empty scope="page" icon="person" title="No files show this person yet">
 				Select files in Browse and add them to this person.
 				{#snippet action()}
-					<Button onclick={() => void goto('/browse')}>Open Browse</Button>
+					<Button
+						onclick={() => {
+							if (here(personId)) void goto('/browse');
+						}}
+					>
+						Open Browse
+					</Button>
 				{/snippet}
 			</Empty>
 		{/if}

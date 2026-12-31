@@ -538,7 +538,7 @@ describe('a tab somebody moves to', () => {
 		props.title = 'Tags';
 		flushSync();
 		await settle();
-		expect(host.querySelectorAll('.wall:not(.waiting) .card')).toHaveLength(0);
+		expect(host.querySelectorAll(':not(.loading) > .wall .card')).toHaveLength(0);
 		expect(host.textContent).not.toContain('a loop');
 
 		release!(answered([row({ id: 't7', name: 'beach' })]));
@@ -559,8 +559,8 @@ describe('a tab somebody moves to', () => {
 		// What the wall held after every change, so a frame drawn empty and refilled is still seen.
 		const states: string[] = [];
 		const look = () => {
-			const cards = host.querySelectorAll('.wall:not(.waiting) .card').length;
-			const waiting = host.querySelector('.wall.waiting') !== null;
+			const cards = host.querySelectorAll(':not(.loading) > .wall .card').length;
+			const waiting = host.querySelector('.loading > .wall') !== null;
 			const empty = host.querySelector('.empty') !== null;
 			states.push(waiting ? 'waiting' : empty ? 'empty' : cards === 0 ? 'nothing' : 'cards');
 		};
@@ -599,7 +599,7 @@ describe('a tab left while it said it was empty', () => {
 
 		const waited: boolean[] = [];
 		const watcher = new MutationObserver(() =>
-			waited.push(host.querySelector('.wall.waiting') !== null)
+			waited.push(host.querySelector('.loading > .wall') !== null)
 		);
 		watcher.observe(host, { childList: true, subtree: true, attributes: true });
 

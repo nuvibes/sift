@@ -205,7 +205,6 @@ export const WORD_RETURNS = new Set([
 	'formatBytes',
 	'held',
 	'heldFaces',
-	'hourMark',
 	'includesSitesWithin',
 	'lastRun',
 	'libraryName',

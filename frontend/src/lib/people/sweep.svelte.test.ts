@@ -1,6 +1,6 @@
 /* The sweep watcher, which has to survive the screen that started it. */
 
-import { passOf, range, record } from '$lib/jobs/testing-records';
+import { pageOf, passOf, range, record } from '$lib/jobs/testing-records';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '$lib/api/client';
@@ -326,7 +326,7 @@ describe('how long the scan has left', () => {
 		};
 		mocked.get.mockImplementation((path: string, init?: { query?: Record<string, unknown> }) => {
 			const query = init?.query ?? {};
-			if (query.fold) return Promise.resolve({ jobs: [], total: 0, counts: {}, families });
+			if (query.fold) return Promise.resolve({ ...pageOf(families), total: 0, counts: {} });
 			if (query.type === 'face_sweep') return Promise.resolve({ jobs: [running] });
 			if (query.type === 'face_scan') return Promise.resolve({ jobs: [], total: 5 });
 			return Promise.resolve({ jobs: [], total: 0 });
