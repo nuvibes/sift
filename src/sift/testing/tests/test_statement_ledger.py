@@ -176,6 +176,10 @@ def test_a_list_the_statement_built_is_not_the_table_sharing_its_alias(tmp_path:
     indexed = "SELECT 1 FROM notes n CROSS JOIN assets a ON a.size = n.size"
     assert any("AUTOMATIC" in step for step in statement_plans.plan_of(path, indexed, ()))
     assert _scanned(path, indexed, ()) == ["assets"]
+    # A small table too, where a walk planned it: it may hold a row for every file by then.
+    other = "SELECT 1 FROM assets a CROSS JOIN notes n ON n.size = a.size"
+    assert _scanned(path, other, ()) == ["assets"]
+    assert statement_plans.walked_by(path, [(other, ())]) == [["assets", "notes"]]
 
 
 def test_a_walks_statements_are_planned_on_one_connection(
@@ -196,11 +200,30 @@ def test_a_walks_statements_are_planned_on_one_connection(
     monkeypatch.setattr(sqlite3, "connect", counted)
     asked = [
         ("SELECT id FROM assets WHERE size > ?", (1,)),
-        ("SELECT nothing FROM nowhere", ()),
         ("SELECT size FROM assets WHERE id = ?", ("x",)),
     ]
-    assert statement_plans.walked_by(path, asked) == [["assets"], [], []]
+    assert statement_plans.walked_by(path, asked) == [["assets"], []]
     assert len(opened) == 1
+
+
+def test_a_statement_with_no_plan_is_refused_and_not_read_as_walking_nothing(
+    tmp_path: Path,
+) -> None:
+    """Heard with no values (run over many rows), with Sift's own functions, or over the
+    connection's own table, a statement is planned like any other."""
+    path = tmp_path / "plan.sqlite3"
+    connection = sqlite3.connect(path)
+    connection.execute("CREATE TABLE assets (id TEXT PRIMARY KEY, size INTEGER)")
+    connection.close()
+    asked = [
+        ("CREATE TEMP TABLE IF NOT EXISTS batch (id TEXT)", ()),
+        ("UPDATE assets SET size = ? WHERE size > ?", ()),
+        ("SELECT casefold(id) FROM assets", ()),
+        ("DELETE FROM assets WHERE id IN (SELECT id FROM temp.batch)", ()),
+    ]
+    assert statement_plans.walked_by(path, asked) == [[], ["assets"], ["assets"], []]
+    with pytest.raises(AssertionError, match="nowhere"):
+        statement_plans.walked_by(path, [("SELECT nothing FROM nowhere", ())])
 
 
 def test_a_delete_is_planned_with_the_tables_that_point_at_its_rows(tmp_path: Path) -> None:

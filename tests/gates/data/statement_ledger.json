@@ -2321,45 +2321,45 @@
    "why": "what a large hide or share still owes the counts, added up by thing: the sums of one batch of files gained, added to the counts of each two things those files are under",
    "per": "library"
   },
-  "insert:viewer_stats#0731ca64": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 157072,
-    "80000": 321600
-   },
-   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved",
-   "per": "library"
-  },
-  "insert:viewer_stats#0731ca64@pass": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 48,
-    "80000": 48
-   },
-   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved"
-  },
-  "insert:viewer_stats#0f2e3759": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 50080,
-    "80000": 50096
-   },
-   "why": "new to the record, or written again since: asked by admin PATCH /api/library/roots/{id}"
-  },
-  "insert:viewer_stats#0f2e3759@pass": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 32,
-    "80000": 32
-   },
-   "why": "new to the record, or written again since: asked by pass face_forget"
-  },
   "insert:viewer_stats#12b189de": {
    "stage": "db.write",
    "steps": {
     "80000": 48
    },
    "why": "what a large hide or share still owes the counts, added up by thing: the sums of one batch of files gained, added to the User's own totals: one row"
+  },
+  "insert:viewer_stats#24efd5d9": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 55600,
+    "80000": 55600
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved, each owed pair by its key"
+  },
+  "insert:viewer_stats#24efd5d9@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 32,
+    "80000": 32
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved, each owed pair by its key"
+  },
+  "insert:viewer_stats#866ccdee": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 175056,
+    "80000": 358448
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved, each owed pair by its key",
+   "per": "library"
+  },
+  "insert:viewer_stats#866ccdee@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 48,
+    "80000": 48
+   },
+   "why": "the write that takes or gives files moves each User's library total itself, so a wall reads one row while a large hide settles: by the files moved, each owed pair by its key"
   },
   "insert:viewer_stats#da05262c": {
    "stage": "db.write",
@@ -2479,7 +2479,7 @@
   "insert:visibility_step_fold_page#56236f66": {
    "stage": "db.write",
    "steps": {
-    "80000": 2130240,
+    "80000": 1690912,
     "20000": 1430336
    },
    "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again: a debt, not a decision; the User's library total moves in the same write, so a wall reads it as one row",
@@ -4762,7 +4762,7 @@
   "select:job_tallies#89017114@pass": {
    "stage": "db.read",
    "steps": {
-    "20000": 672,
+    "20000": 288,
     "80000": 672
    },
    "why": "how many tasks of these kinds wait or run: by the kinds that have a tally, a few dozen rows, so it moves with what ran before and not with the files",
@@ -8039,7 +8039,10 @@
     "20000": 64,
     "80000": 64
    },
-   "why": "first asked by admin PUT /api/people/{id}/vault: before, the walk did not"
+   "why": "whether what a move waited behind is still being filed: a row a User and thing in it, none a file, indexed by kind as it runs",
+   "scans": [
+    "visibility_filing"
+   ]
   },
   "select:visibility_owed#101211fe": {
    "stage": "db.write",
@@ -8077,9 +8080,9 @@
    "stage": "db.read",
    "steps": {
     "20000": 8240,
-    "80000": 114832
+    "80000": 131584
    },
-   "why": "how many files a large share, hide or move still has to update, for its row on Activity: counted anew as its pages go, by the files left: a debt, not a decision",
+   "why": "how many files a large share, hide or move still has to update, for its row on Activity: counted anew as its pages go, by the files left: a debt, not a decision; seven or eight counts a walk, by when its pages land",
    "per": "library"
   },
   "select:visibility_owed#6dddd0d4@pass": {
@@ -9803,7 +9806,10 @@
     "20000": 3440,
     "80000": 3536
    },
-   "why": "the Collections wall ordered by size, its total off the stored totals put right by a guest's own collections, sought by whose they are; the collections a tag carries itself one more arm, empty off a tag's wall: flat with the library"
+   "why": "the Collections wall ordered by size, its total off the stored totals put right by a guest's own collections, sought by whose they are; the collections a tag carries itself one more arm, empty off a tag's wall: flat with the library; the few Collections, a row each and none a file, are indexed by owner as it runs",
+   "scans": [
+    "collections"
+   ]
   },
   "with:json_each#021f10e4": {
    "stage": "db.read",
@@ -10332,7 +10338,10 @@
     "20000": 3440,
     "80000": 3536
    },
-   "why": "the Collections wall a file wall narrowed to one collection reads, a guest's own told to that guest alone, sought by whose it is; the collections a tag carries itself one more arm, empty off a tag's wall: flat with the library"
+   "why": "the Collections wall a file wall narrowed to one collection reads, a guest's own told to that guest alone, sought by whose it is; the collections a tag carries itself one more arm, empty off a tag's wall: flat with the library; the few Collections, a row each and none a file, are indexed by owner as it runs",
+   "scans": [
+    "collections"
+   ]
   },
   "with:json_each#3b6b5c1d": {
    "stage": "db.read",
@@ -10357,7 +10366,10 @@
     "20000": 3456,
     "80000": 3552
    },
-   "why": "the Collections in the order 'favorite': by the names of that list, the same at both sizes"
+   "why": "the Collections in the order 'favorite': by the names of that list, the same at both sizes; the few Collections, a row each and none a file, are indexed by owner as it runs",
+   "scans": [
+    "collections"
+   ]
   },
   "with:json_each#3dcb4b4c": {
    "stage": "db.read",
@@ -11197,7 +11209,10 @@
     "20000": 3520,
     "80000": 3616
    },
-   "why": "the Collections in the order 'edited': by the names of that list, the same at both sizes"
+   "why": "the Collections in the order 'edited': by the names of that list, the same at both sizes; the few Collections, a row each and none a file, are indexed by owner as it runs",
+   "scans": [
+    "collections"
+   ]
   },
   "with:json_each#96f7ad78": {
    "stage": "db.read",
