@@ -144,7 +144,7 @@ export function wayBack(ways: Ways): WayBack {
 		const chosen = ask(
 			`Sift can't open your library at ${locations(settings).dataDir}`,
 			`${missing}\n\nIf your library is on a drive that isn't connected, connect it and ` +
-				`press ${AGAIN}. If you moved your library, press ${CHOOSE} and select its new ` +
+				`click ${AGAIN}. If you moved your library, click ${CHOOSE} and select its new ` +
 				"folder. If the folder doesn't contain a library, Sift creates a new, empty one. Your old " +
 				"library doesn't change.",
 			[AGAIN, CHOOSE, LOG, QUIT]
