@@ -13,6 +13,8 @@
 	import { COPY } from './DownloadTools.search';
 
 	type Tool = components['schemas']['DownloadTool'];
+	type Unread = { key: string; name: string; unread: true };
+	type Row = Tool | Unread;
 	type Release = components['schemas']['DownloadToolRelease'];
 
 	/* What each one is for, in a line. Keyed by the server's key so a tool the server adds later
@@ -41,13 +43,13 @@
 	whenChanged(jobChanges, () => void readTools());
 
 	/* The programs before they are read: each one's key, which is its name, and nothing else. */
-	const UNREAD = Object.keys(PURPOSE).map((key) => ({ key, name: key, unread: true }) as Tool);
+	const UNREAD: Unread[] = Object.keys(PURPOSE).map((key) => ({ key, name: key, unread: true }));
 
-	function label(tool: Tool): string {
+	function label(tool: Row): string {
 		return tool.key === 'js-runtime' ? COPY.engine : tool.name;
 	}
 
-	function help(tool: Tool): string {
+	function help(tool: Row): string {
 		if ('unread' in tool) return PURPOSE[tool.key];
 		const origin = tool.shipped
 			? COPY.shipped
@@ -115,7 +117,9 @@
 		<div class="rows" aria-busy={tools === null ? 'true' : undefined}>
 			{#each tools ?? UNREAD as tool (tool.key)}
 				<FactRow label={label(tool)} help={help(tool)}>
-					{#if tools === null}<Unread of="fact" />{:else}<span class="fact">{fact(tool)}</span>{/if}
+					{#if 'unread' in tool}<Unread of="fact" />{:else}<span class="fact">
+							{fact(tool)}
+						</span>{/if}
 				</FactRow>
 				{#if tool.key === 'yt-dlp'}{@render checkRow()}{/if}
 			{/each}
