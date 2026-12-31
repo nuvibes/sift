@@ -57,6 +57,9 @@ SEMANTIC_POOLED_PER_FILE = 3_913 / 102_579
 FINGERPRINTED_PER_FILE = 409 / 102_579
 KEYS_PER_FINGERPRINT = 980
 DERIVATIVES_PER_FILE = 1.10
+#: One file in this many is still to be read, as a library is between two imports: with none read,
+#: the two indexes that hold only such files held them all, and what counts them read every file.
+UNREAD_ONE_IN = 50
 PLAYS_PER_FILE = 4_109 / 102_579
 DECISIONS_PER_FILE = 44_907 / 102_579
 SUBJECTS_PER_DECISION = 60_753 / 44_907
@@ -415,13 +418,19 @@ def _files(build: _Build, seed: int, tree: _Tree, catalogs: _Catalogs) -> _Files
     return made
 
 
+def _read(at: int) -> tuple[int, int | None]:
+    """A file's identity version and when it was read: neither yet for one in `UNREAD_ONE_IN`."""
+    return (0, None) if at % UNREAD_ONE_IN == 0 else (1, EPOCH)
+
+
 def _file_rows(
     rows: _Rows, assets: list[tuple[Any, ...]], made: _Files, derivatives: list[tuple[Any, ...]]
 ) -> None:
     rows.add(
         "INSERT INTO assets (id, identity, media_type, width, height, duration_ms, size_bytes,"
-        " original_filename, added_at, filename_sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        assets,
+        " original_filename, added_at, filename_sort, identity_version, probed_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [(*one, *_read(at)) for at, one in enumerate(assets)],
     )
     rows.add(
         "INSERT INTO asset_locations (id, asset_id, root_id, folder_id, rel_path, filename,"
