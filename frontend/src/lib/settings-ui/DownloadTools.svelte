@@ -5,7 +5,7 @@
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { MoreAbout } from '$lib/components/common';
+	import { Loading, MoreAbout, RowSkeleton } from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -89,7 +89,8 @@
 	{#if unreadable}
 		<FactRow label={COPY.name} fact={COPY.cannotAsk} />
 	{:else if tools === null}
-		<FactRow label={COPY.name} fact={COPY.checking} />
+		<!-- A row for each program Sift comes with and one for the press, so what is below stays put. -->
+		<Loading scope="part"><RowSkeleton look="setting" rows={5} /></Loading>
 	{:else}
 		{#each tools as tool (tool.key)}
 			<FactRow label={label(tool)} help={help(tool)} fact={fact(tool)} />

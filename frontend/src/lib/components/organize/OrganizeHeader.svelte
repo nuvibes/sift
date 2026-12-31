@@ -11,6 +11,7 @@
 	/* The top of every Organize screen: the trail carries all navigation (nothing on the right),
 	 * every screen has a title, and the tabs sit under it with the lit tab's sentence after. */
 	import PageHeader from '$lib/components/shell/PageHeader.svelte';
+	import { HeaderSkeleton, Skeleton } from '$lib/components/common';
 	import Tabs, { type TabLink } from '$lib/components/common/Tabs.svelte';
 	import { titleOf } from '$lib/organize/bands';
 	import { tabsFor } from '$lib/organize/bands';
@@ -56,9 +57,16 @@
 	}: Props = $props();
 
 	/* A detail screen fetches the board too, or its middle crumb would read "Organize". */
+	let asked = $state(false);
 	$effect(() => {
-		void heldBoard.ensure();
+		void heldBoard.ensure().finally(() => (asked = true));
 	});
+
+	/* Opened by its address, before the board is read: the tab line and the sentence keep their
+	   room, so the screen under them does not drop when they come. */
+	const unread = $derived(
+		given === undefined && queue !== undefined && heldBoard.found === null && !asked
+	);
 
 	/* The board as last held, which every Organize screen already reads. */
 	const queues = $derived(heldBoard.found?.queues ?? []);
@@ -116,6 +124,9 @@
 	{#if lede}
 		<p class="lede">{@render lede()}</p>
 	{/if}
+{:else if unread}
+	<div class="tab-line"><HeaderSkeleton look="tabs" tabs={3} /></div>
+	<p class="lede" aria-hidden="true"><Skeleton /></p>
 {/if}
 
 <style>

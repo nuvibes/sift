@@ -131,3 +131,27 @@ it('draws no line of tabs on a phone where one is all that is left', () => {
 	phoneWidth.yes = true;
 	expect(tabs('duplicates')).toEqual([]);
 });
+
+it('keeps the room of its tabs and sentence while the board is not read, and gives it up after', async () => {
+	const { heldBoard } = await import('$lib/organize/organize.svelte');
+	const board = heldBoard.found;
+	let answer: () => void = () => {};
+	const asking = new Promise<void>((done) => (answer = done));
+	const held = heldBoard as unknown as { found: unknown; ensure: () => Promise<void> };
+	const ensure = held.ensure;
+	[held.found, held.ensure] = [null, () => asking];
+	try {
+		drawn = mount(OrganizeHeader, { target: document.body, props: { queue: 'faces' } });
+		flushSync();
+		expect(document.body.querySelector('.tab-line .strip')).not.toBeNull();
+		expect(document.body.querySelector('[role="tablist"], nav')).toBeNull();
+
+		answer();
+		await asking;
+		await Promise.resolve();
+		flushSync();
+		expect(document.body.querySelector('.tab-line .strip')).toBeNull();
+	} finally {
+		[held.found, held.ensure] = [board, ensure];
+	}
+});

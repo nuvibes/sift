@@ -164,3 +164,19 @@ describe('the check for a newer yt-dlp', () => {
 		expect(host.querySelector('[role="status"]')?.textContent).toContain(said);
 	});
 });
+
+it('draws its rows on their way until the tools are read, in one busy region', async () => {
+	let read: (tools: Tools) => void = () => {};
+	vi.spyOn(api, 'get').mockReturnValue(new Promise((done) => (read = done)) as never);
+	host = document.createElement('div');
+	document.body.append(host);
+	drawn = mount(DownloadTools, { target: host });
+	flushSync();
+
+	expect(host.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+	expect(text()).not.toContain('Checking');
+
+	read(SHIPPED);
+	await vi.waitFor(() => expect(text()).toContain('gallery-dl'), { interval: 1 });
+	expect(host.querySelector('[aria-busy="true"]')).toBeNull();
+});

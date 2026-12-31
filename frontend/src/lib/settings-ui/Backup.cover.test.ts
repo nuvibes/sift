@@ -301,6 +301,8 @@ describe('automatic backups', () => {
 		});
 		await draw();
 		expect(host.querySelectorAll('.bone').length).toBeGreaterThan(0);
+		// As many rows as come: When, How often, Time of day, the four counts and the folder.
+		expect(host.querySelectorAll('.list .setting')).toHaveLength(8);
 		expect(document.getElementById('backup.folder')).toBeNull();
 
 		answer();

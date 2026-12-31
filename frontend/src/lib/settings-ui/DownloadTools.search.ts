@@ -27,7 +27,6 @@ export const COPY = {
 		'See whether a newer yt-dlp is out, which is often what fixes downloads that stopped working.',
 	checkMore: 'Sift only looks when you choose Check.',
 	cannotAsk: "Couldn't check the tools.",
-	checking: 'Checking\u2026',
 	cannotCheck: "Couldn't check. Try again in a moment.",
 	unreachable: "Couldn't reach yt-dlp's release list. Try again later.",
 	/** When the proxy is what kept the list out, by the server's reason. */

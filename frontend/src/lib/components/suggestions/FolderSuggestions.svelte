@@ -8,7 +8,6 @@
 		Pressable,
 		Problem,
 		ShowMore,
-		Skeleton,
 		SuggestInput,
 		Hint
 	} from '$lib/components/common';
@@ -23,6 +22,7 @@
 	import { onDestroy } from 'svelte';
 	import Scroller from '$lib/components/common/Scroller.svelte';
 	import CardWall from '$lib/components/organize/CardWall.svelte';
+	import PanelLoading from '$lib/components/organize/PanelLoading.svelte';
 	import DecisionCard from '$lib/components/organize/DecisionCard.svelte';
 	import PathText from '$lib/components/PathText.svelte';
 	import Answers from '$lib/components/organize/Answers.svelte';
@@ -357,7 +357,7 @@
 <section class="screen">
 	<!-- No bar: the count is the lit tab's. Only while nothing is on screen. -->
 	{#if loading && rows.length === 0}
-		<Skeleton lines={3} />
+		<PanelLoading of="cards" />
 	{:else if failed}
 		<Problem {failure} message="Folders couldn't be loaded. Try again in a moment." />
 	{:else if rows.length === 0}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/* A detail page before its thing is here: the head, the tabs, then the wall of its files. */
 	import { page } from '$app/state';
-	import { Loading, TileSkeleton, type Crumb } from '$lib/components/common';
+	import { Loading, RowSkeleton, TileSkeleton, type Crumb } from '$lib/components/common';
 	import Pager from '$lib/components/common/Pager.svelte';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
 	import PageFrame from '$lib/components/shell/PageFrame.svelte';
@@ -22,30 +22,34 @@
 	const TABS = 8;
 	const nowhere = () => {};
 
+	/* History is a list with no wall behind it, so its address draws lines and not tiles. */
+	const history = $derived(page.url.searchParams.get('show') === 'history');
+
 	/* A phone's bar stands over a wall and not over a History, and is kept for the wall to come. */
 	const bar = Symbol('detail-loading');
 	$effect(() => {
-		if (phoneWidth.yes && page.url.searchParams.get('show') !== 'history')
-			screenBar.publish(bar, { filterable: true });
+		if (phoneWidth.yes && !history) screenBar.publish(bar, { filterable: true });
 		return () => screenBar.release(bar);
 	});
 </script>
 
 <PageFrame {crumbs}>
 	{#snippet header()}<HeaderLoading {kind} {icon} tabs={TABS} box {under} />{/snippet}
-	<Loading><TileSkeleton /></Loading>
+	<Loading>
+		{#if history}<RowSkeleton lead="mark" />{:else}<TileSkeleton />{/if}
+	</Loading>
 	{#snippet footer()}
-		<Pager
-			offset={0}
-			shown={0}
-			total={0}
-			loading
-			joined={phoneWidth.yes}
-			onfirst={nowhere}
-			onprevious={nowhere}
-			onnext={nowhere}
-			onlast={nowhere}
-			onjump={nowhere}
-		/>
+		{#if !history}<Pager
+				offset={0}
+				shown={0}
+				total={0}
+				loading
+				joined={phoneWidth.yes}
+				onfirst={nowhere}
+				onprevious={nowhere}
+				onnext={nowhere}
+				onlast={nowhere}
+				onjump={nowhere}
+			/>{/if}
 	{/snippet}
 </PageFrame>

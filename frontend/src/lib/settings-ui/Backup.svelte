@@ -266,7 +266,8 @@
 	<!-- -------------------------------------------------------------------- scheduled -->
 	<SectionHeading id="backup.automatic">{COPY.automatic}</SectionHeading>
 	{#if view.loading}
-		<Loading scope="part"><RowSkeleton look="setting" rows={3} /></Loading>
+		<!-- When, How often, Time of day, each count it keeps, and where: what stands here once read. -->
+		<Loading scope="part"><RowSkeleton look="setting" rows={FIGURES.length + 4} /></Loading>
 	{:else if !view.loaded}
 		<!-- Deliberately not "automatic backups are off". -->
 		<Problem failure={view.failure} message={COPY.notLoaded} />

@@ -686,3 +686,16 @@ describe('a card at its own height', () => {
 		removeStyles();
 	});
 });
+
+it('draws cards on their way in one busy region until the folders are read', async () => {
+	let read: (page: { proposals: Proposal[]; total: number }) => void = () => {};
+	suggestions.mockReturnValue(new Promise((done) => (read = done)));
+	const shown = await render();
+	expect(shown.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+	expect(shown.querySelectorAll('[aria-busy="true"] li').length).toBeGreaterThan(1);
+
+	read({ proposals: [proposal()], total: 1 });
+	for (let turn = 0; turn < 4; turn += 1) await tick();
+	flushSync();
+	expect(shown.querySelector('[aria-busy="true"]')).toBeNull();
+});
