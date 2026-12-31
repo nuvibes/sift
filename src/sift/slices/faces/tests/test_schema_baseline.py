@@ -121,6 +121,7 @@ async def test_a_library_before_36_lets_a_stash_box_ask_and_nothing_else_new(
         await connection.execute("DROP TABLE face_detections")
         await connection.execute("DROP TABLE face_tracks")
         await connection.execute(_TRACKS_AT_35)
+        await connection.execute(faces_schema._CREATE_DETECTIONS)
         with pytest.raises(Exception, match="CHECK"):
             await connection.execute(_A_TRACK, ("t0", "box"))
 

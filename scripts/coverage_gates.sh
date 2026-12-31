@@ -474,6 +474,10 @@ access_part() {  # access_part <k>
     src/sift/slices/workbench/tests/test_ledger_route.py \
     src/sift/slices/people/tests/test_usernames.py \
     src/sift/slices/faces/tests/test_named_new_person.py \
+    src/sift/slices/library_roots/tests/test_a_removed_library_folder_keeps_its_files_held.py \
+    src/sift/slices/people/tests/test_whole_selection.py \
+    src/sift/slices/people/tests/test_merge_counts.py \
+    src/sift/slices/tags_ratings/tests/test_whole_selection.py \
     --cov=sift.kernel.access
 }
 _cov_access_1() { access_part 1; }

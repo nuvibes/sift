@@ -47,6 +47,8 @@ async def library(
     visibility.triggers()
     monkeypatch.setattr(visibility_settled, "OWED_FROM", 200)
     monkeypatch.setattr(visibility_settled, "LEFT_FROM", 200)
+    # What these add up is the whole of a write, the first of it too.
+    monkeypatch.setattr(visibility_settled, "FIRST_COUNTED", 0)
     monkeypatch.setattr(visibility_sums, "SUMMED_FROM", 50)
     lib = await built_library(FILES, 7, tmp_path / "library.sqlite3")
     database = await _opened(lib.path)

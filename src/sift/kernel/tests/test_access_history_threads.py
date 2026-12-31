@@ -265,13 +265,19 @@ async def test_a_tags_thread_says_what_it_was_called_when_another_was_merged_int
             object=Object(kind="tag", id=world.tag, name="tag"),
         )
         for name in ("seaside", "tag"):
-            await record_event(
+            written = await record_event(
                 connection,
                 actor=Doer.user(actors.admin.id),
                 verb="edited",
                 subject=Subject(kind="asset", id=world.twin, name="twin.mp4"),
                 object=Object(kind="tag", id=world.tag, name=name),
             )
+            if name == "seaside":
+                # As a merge marks an act it brings over.
+                await connection.execute(
+                    "INSERT INTO merged_lines (kind, thing_id, decision_id) VALUES ('tag', ?, ?)",
+                    (MERGED_TAG, written),
+                )
         await record_event(
             connection,
             actor=Doer.box(BOX),
