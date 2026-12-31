@@ -210,7 +210,7 @@ HELD: dict[tuple[str, str], str] = {
     ): "a line of the log zip's own list: a file and its state",
     (
         "src/sift/wiring/folder_names.py",
-        "remove  face-on-file  face-in-archive  right-copy  answer  folder -> person",
+        "remove  face-on-file  face-in-zip  right-copy  answer  folder -> person",
     ): "the column names over a table in a terminal",
     ("src/sift/slices/people/site_merge.py", "other names"): "a stored count's key",
     (

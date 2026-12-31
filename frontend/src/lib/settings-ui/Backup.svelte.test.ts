@@ -349,13 +349,13 @@ it('says nothing of a backup when none runs', async () => {
 
 it('groups the count of what a backup holds, as every other count is', async () => {
 	parts.now = [
-		{ label: 'Confirmed faces', files: 500, bytes: 511 * 1024, included: true },
+		{ label: 'Faces Sift learned from', files: 500, bytes: 511 * 1024, included: true },
 		{ label: 'Detected face pictures', files: 24000, bytes: 21 * 1024 * 1024, included: true }
 	];
 	await draw();
 
 	expect(host.textContent).toContain(
-		'confirmed faces (500 files, 523 kB), detected face pictures (24,000 files, 22 MB)'
+		'faces Sift learned from (500 files, 523 kB), detected face pictures (24,000 files, 22 MB)'
 	);
 	expect(host.textContent).not.toContain('measuring');
 });
@@ -365,14 +365,14 @@ it('groups the count of what a backup holds, as every other count is', async () 
 it('says a folder not measured yet is measuring, and reads again until it is', async () => {
 	vi.useFakeTimers();
 	parts.now = [
-		{ label: 'Confirmed faces', files: 3, bytes: 2048, included: true },
+		{ label: 'Faces Sift learned from', files: 3, bytes: 2048, included: true },
 		{ label: 'Detected face pictures', files: null, bytes: null, included: true }
 	];
 	parts.measuring = true;
 	await draw();
 
 	expect(host.textContent).toContain(
-		'confirmed faces (3 files, 2.0 kB), detected face pictures (measuring)'
+		'faces Sift learned from (3 files, 2.0 kB), detected face pictures (measuring)'
 	);
 	expect(host.textContent).not.toContain('pictures (0');
 	loadContents.mockClear();
@@ -382,7 +382,7 @@ it('says a folder not measured yet is measuring, and reads again until it is', a
 
 it('reads no more once every figure is in', async () => {
 	vi.useFakeTimers();
-	parts.now = [{ label: 'Confirmed faces', files: 3, bytes: 2048, included: true }];
+	parts.now = [{ label: 'Faces Sift learned from', files: 3, bytes: 2048, included: true }];
 	await draw();
 	loadContents.mockClear();
 	await vi.advanceTimersByTimeAsync(3_000);

@@ -15,7 +15,7 @@ describe('a thin person on a chooser', () => {
 	it('is marked with the band the server gave, under twenty confirmed faces', () => {
 		expect(thinChoice(row, { faces: 3, verdict: 'weak' }).strength).toEqual({
 			band: 'weak',
-			said: "Sift only has 3 confirmed faces, so it's less accurate for this Person"
+			said: "Sift has only learned from 3 faces, so it's less accurate for this Person"
 		});
 		expect(thinChoice(row, { faces: 7, verdict: 'fair' }).strength?.band).toBe('fair');
 		expect(thinChoice(row, { faces: 19, verdict: 'good' }).strength?.band).toBe('good');
@@ -28,7 +28,7 @@ describe('a thin person on a chooser', () => {
 
 	it('says one face in the singular', () => {
 		expect(thinSaid(1)).toBe(
-			"Sift only has 1 confirmed face, so it's less accurate for this Person"
+			"Sift has only learned from 1 face, so it's less accurate for this Person"
 		);
 	});
 });
@@ -40,12 +40,12 @@ describe('what a held entry brought', () => {
 	});
 
 	it('says they were all confirmed where the file gave every one', () => {
-		expect(heldFaces(3, 3)).toBe('3 confirmed faces');
-		expect(heldFaces(1, 1)).toBe('1 confirmed face');
+		expect(heldFaces(3, 3)).toBe('learned from 3 faces');
+		expect(heldFaces(1, 1)).toBe('learned from 1 face');
 	});
 
 	it('says how many of how many where the file gave the best of more', () => {
-		expect(heldFaces(64, 210)).toBe('64 faces of 210 confirmed');
+		expect(heldFaces(64, 210)).toBe('64 faces, learned from 210');
 	});
 });
 
@@ -54,7 +54,7 @@ describe("a group's question", () => {
 		expect(
 			fingerprintQuestion({ name: 'Liora Fenwick', source: 'Gallery', faces: 3, confirmed: 3 })
 		).toBe(
-			'This group looks like Liora Fenwick, from Gallery (3 confirmed faces). Create a Person for them?'
+			'This group looks like Liora Fenwick, from Gallery (learned from 3 faces). Create a Person for them?'
 		);
 		expect(fingerprintQuestion({ name: 'Liora Fenwick', source: 'Gallery', faces: 4 })).toBe(
 			'This group looks like Liora Fenwick, from Gallery (4 faces). Create a Person for them?'

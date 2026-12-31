@@ -240,10 +240,10 @@ describe('the offer', () => {
 			ontake: () => undefined
 		});
 		expect(where.textContent).toContain(
-			'Bea Sample: 3 facial fingerprints from 3 confirmed faces, no files'
+			'Bea Sample: 3 facial fingerprints, learned from 3 faces, no files'
 		);
 		expect(where.textContent).toContain(
-			'Ava Example: 64 facial fingerprints from 210 confirmed faces, no files'
+			'Ava Example: 64 facial fingerprints, learned from 210 faces, no files'
 		);
 	});
 

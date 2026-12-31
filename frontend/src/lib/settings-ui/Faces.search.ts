@@ -25,7 +25,7 @@ export const DELETE_FACE_DATA = {
 /** Who Sift can recognize, and the two ways to teach it many people in one go. */
 const PEOPLE_KNOWN = {
 	name: 'People Sift can recognize',
-	help: 'See everyone Sift can recognize from confirmed faces or starter pictures.'
+	help: 'See everyone Sift can recognize, and how many faces Sift learned from.'
 };
 
 /* What the table's Faces learned from column counts, folded under the table: every reference but a
@@ -201,8 +201,8 @@ export const COPY = {
 		busy: 'Importing\u2026'
 	},
 	waiting: {
-		/** How many faces, and how many confirmed faces the file said they had: "4 faces",
-		 *  "3 confirmed faces", "64 faces of 210 confirmed". See `heldFaces`. */
+		/** How many faces, and how many the file said Sift learned from: "4 faces",
+		 *  "learned from 3 faces", "64 faces, learned from 210". See `heldFaces`. */
 		faces: heldFaces,
 		/** Where an entry came from and when: "From Studio Faces, today". */
 		from: (source: string, when: string) => `From ${source}, ${when}`,
@@ -319,10 +319,10 @@ export const COPY = {
 	starters: {
 		label: (people: number) =>
 			`Add starter pictures for ${people.toLocaleString()} ${people === 1 ? 'Person' : 'People'}`,
-		help: 'Use up to five stash-box pictures of each Person to help Sift recognize People without any confirmed faces.',
+		help: "Use up to five stash-box pictures of each Person to help Sift recognize People it hasn't learned any faces for.",
 		/* Folded under More about this: how the starters behave once they are there. */
 		more: 'Sift only uses pictures with one clear face, for People linked to a stash-box. Matches appear in Needs your input, because Sift never names a face from a starter picture without asking you. Sift stops using the starter pictures after you answer.',
-		none: 'Everyone linked to a stash-box already has starter pictures or confirmed faces.',
+		none: 'Everyone linked to a stash-box already has starter pictures or faces Sift learned from.',
 		action: 'Add',
 		started: (people: number) =>
 			`Adding starter pictures for ${people.toLocaleString()} ${people === 1 ? 'Person' : 'People'}. You can follow it in Activity.`,

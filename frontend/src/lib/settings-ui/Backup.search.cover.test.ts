@@ -13,7 +13,7 @@ it('names the file a restore replaces everything from, and says it cannot be und
 	const said = COPY.confirm.consequence('sift-1.zip');
 
 	expect(said).toContain(
-		'This replaces your Tags, ratings, People, Collections, settings, confirmed faces and uploaded covers with the ones in sift-1.zip.'
+		'This replaces your Tags, ratings, People, Collections, settings, faces Sift learned from and uploaded covers with the ones in sift-1.zip.'
 	);
 	expect(said).toMatch(/It doesn't change your media files\.$/);
 });

@@ -1,6 +1,6 @@
 {
 	"_note": "The standard for a sentence on a screen, in examples: `was` is a sentence that read badly, `now` is how it is written instead. Every `now` passes every copy check, and tests/gates/test_copy_pairs.py counts how many of `was` a check refuses, a number that may only rise. Read these before writing a sentence.",
-	"refused_at_least": 25,
+	"refused_at_least": 26,
 	"pairs": [
 		{
 			"kind": "message",
@@ -371,6 +371,11 @@
 			"kind": "message",
 			"was": "Group of 1 guest",
 			"now": "1 guest"
+		},
+		{
+			"kind": "message",
+			"was": "An archive moves as one file, after Sift finishes every picture in it.",
+			"now": "A .zip file moves as one file after Sift finishes every picture inside it."
 		}
 	]
 }

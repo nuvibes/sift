@@ -79,7 +79,7 @@ def said(planned: Sequence[FolderToPutRight]) -> list[str]:
     every such name is kept."""
     acting = [one for one in planned if one.acts]
     quiet = [one for one in planned if not one.acts]
-    lines = ["remove  face-on-file  face-in-archive  right-copy  answer  folder -> person"]
+    lines = ["remove  face-on-file  face-in-zip  right-copy  answer  folder -> person"]
     for one in acting:
         flags = ("standing" if one.standing else "-") + (" gone" if one.folder_id is None else "")
         flags += " resuming" if one.resuming else ""
@@ -90,7 +90,7 @@ def said(planned: Sequence[FolderToPutRight]) -> list[str]:
     lines.append(
         f"Folders: {len(acting)}. Names to remove: {sum(len(one.remove) for one in acting)}."
         f" Sift keeps {sum(one.face_on_file for one in acting)} for a face on the file,"
-        f" {sum(one.face_in_archive for one in acting)} for a face in the archive and"
+        f" {sum(one.face_in_archive for one in acting)} for a face in a .zip file and"
         f" {sum(one.kept_elsewhere for one in acting)} for a right copy."
         f" Standing answers to drop: {sum(one.standing for one in acting)}."
     )
@@ -98,7 +98,7 @@ def said(planned: Sequence[FolderToPutRight]) -> list[str]:
         lines.append(
             f"{len(quiet)} more folders hold such names and keep every one."
             f" Sift keeps {sum(one.face_on_file for one in quiet)} for a face on the file,"
-            f" {sum(one.face_in_archive for one in quiet)} for a face in the archive and"
+            f" {sum(one.face_in_archive for one in quiet)} for a face in a .zip file and"
             f" {sum(one.kept_elsewhere for one in quiet)} for a right copy."
         )
     return lines

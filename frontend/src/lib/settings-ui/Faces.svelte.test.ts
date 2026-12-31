@@ -940,7 +940,7 @@ it("marks who has under twenty confirmed faces on the export's sheet, with their
 	const sheet = document.body.querySelector('[role="dialog"]')!;
 	const thin = [...sheet.querySelectorAll('.thin')];
 	expect(thin.map((one) => [one.getAttribute('data-band'), one.textContent?.trim()])).toEqual([
-		['weak', "Sift only has 3 confirmed faces, so it's less accurate for this Person"]
+		['weak', "Sift has only learned from 3 faces, so it's less accurate for this Person"]
 	]);
 });
 
@@ -1030,7 +1030,7 @@ it('says how many confirmed faces a waiting entry had where its file was made', 
 	const group = host.querySelector('[id="faces.waiting"]')!.closest('section')!;
 	await vi.waitFor(() => expect(group.textContent).toContain('Orla Tennant'), { interval: 1 });
 	const text = group.textContent?.replace(/\s+/g, ' ') ?? '';
-	expect(text).toContain('64 faces of 210 confirmed');
+	expect(text).toContain('64 faces, learned from 210');
 	expect(text).toContain('4 faces');
 });
 

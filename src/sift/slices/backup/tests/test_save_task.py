@@ -91,7 +91,7 @@ def _a_library(root: Path) -> tuple[Path, list[Carried]]:
     covers.mkdir()
     (covers / "c.png").write_bytes(b"cover")
     carried = [
-        Carried("faces/references", "Confirmed faces", faces, True),
+        Carried("faces/references", "Faces Sift learned from", faces, True),
         Carried("covers", "Uploaded covers", covers, True),
     ]
     return snapshot, carried

@@ -8,7 +8,7 @@ it('says a person with starter pictures is on the list, as the list shows', () =
 	const pane = readFileSync('src/lib/settings-ui/FacesLists.svelte', 'utf8');
 	expect(pane).toMatch(/\{ id: 'starters', label: 'Starters'/);
 	expect(COPY.lists.people.help).toContain(
-		'See everyone Sift can recognize from confirmed faces or starter pictures'
+		'See everyone Sift can recognize, and how many faces Sift learned from'
 	);
 	expect(COPY.lists.people.help).not.toContain('A person with none');
 });

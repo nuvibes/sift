@@ -54,14 +54,14 @@ describe('the facial fingerprints sheet', () => {
 				'Wren Hale',
 				{
 					band: 'weak',
-					said: "Sift only has 3 confirmed faces, so it's less accurate for this Person"
+					said: "Sift has only learned from 3 faces, so it's less accurate for this Person"
 				}
 			],
 			[
 				'Odo Venne',
 				{
 					band: 'good',
-					said: "Sift only has 12 confirmed faces, so it's less accurate for this Person"
+					said: "Sift has only learned from 12 faces, so it's less accurate for this Person"
 				}
 			],
 			['Ilsa Moor', null]

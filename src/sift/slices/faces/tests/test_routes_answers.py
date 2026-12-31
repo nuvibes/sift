@@ -1395,7 +1395,7 @@ def test_the_starter_press_says_its_count_first_and_refuses_to_do_nothing(
     refused = client.post("/api/faces/starters")
     assert refused.status_code == 409
     assert (
-        "Everyone linked to a stash-box already has starter pictures or confirmed faces."
+        "Everyone linked to a stash-box already has starter pictures or faces Sift learned from."
         in refused.json()["detail"]
     )
 

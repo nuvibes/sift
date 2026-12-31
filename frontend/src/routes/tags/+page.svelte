@@ -330,7 +330,7 @@
 		prefix,
 		Object.keys(narrowedBy).length > 0,
 		session.isAdmin
-			? 'No Tags yet. Use Add Tag to create one, then drag files onto it.'
+			? 'No Tags yet. Select files in Browse, then add a Tag.'
 			: 'Nobody has shared a Tag with you yet.'
 	)}
 >

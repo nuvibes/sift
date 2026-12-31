@@ -241,7 +241,9 @@ def _resolved(chosen: str) -> Path:
 def carried_in(data_dir: Path, cache_dir: Path) -> tuple[Carried, ...]:
     """The folders a backup carries, laid out in one library's two directories."""
     return (
-        Carried("faces/references", "Confirmed faces", data_dir / "faces" / "references", True),
+        Carried(
+            "faces/references", "Faces Sift learned from", data_dir / "faces" / "references", True
+        ),
         Carried("covers", "Uploaded covers", cache_dir / "covers", True),
         Carried("faces/detected", "Detected face pictures", data_dir / "faces" / "detected", False),
     )

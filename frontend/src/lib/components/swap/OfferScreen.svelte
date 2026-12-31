@@ -129,7 +129,7 @@
 
 	function detail(row: PersonRow): string {
 		// Offered for their facial fingerprints alone: what comes is those, and no files, with how
-		// many confirmed faces the other side has of them where it said, since the best 64 of 300
+		// many faces the other side learned them from where it said, since the best 64 of 300
 		// and all 3 of 3 are not the same promise.
 		if (row.files === 0 && row.held === 0 && row.faces > 0) {
 			const prints =
@@ -139,7 +139,7 @@
 			const from =
 				row.confirmed === null || row.confirmed === undefined
 					? ''
-					: ` from ${row.confirmed === 1 ? '1 confirmed face' : `${row.confirmed.toLocaleString()} confirmed faces`}`;
+					: `, learned from ${row.confirmed === 1 ? '1 face' : `${row.confirmed.toLocaleString()} faces`}`;
 			return `${prints}${from}, no files`;
 		}
 		const bringing = filesAndSize(row.files, row.bytes);

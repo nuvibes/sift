@@ -40,7 +40,7 @@ it('keeps the backup paragraph to what is in it, what is not, how it comes back 
 	const said = [COPY.lede.join(''), COPY.holds, COPY.comesBack].join(' ');
 	for (const fact of [
 		'People',
-		'confirmed faces',
+		'faces Sift learned from',
 		'not your media files',
 		'Back those up separately',
 		'To restore everything, restore the backup and scan your folders again',

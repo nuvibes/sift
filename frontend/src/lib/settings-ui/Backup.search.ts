@@ -13,7 +13,7 @@ export const COPY = {
 		'. Back those up separately.'
 	],
 	holds:
-		'Backups include your Tags, ratings, People, Collections, settings, confirmed faces, uploaded covers, and the fingerprints that match them to your files.',
+		'Backups include your Tags, ratings, People, Collections, settings, faces Sift learned from, uploaded covers, and the fingerprints that match them to your files.',
 	comesBack:
 		'To restore everything, restore the backup and scan your folders again. Sift generates new thumbnails and previews. You need the admin password from when you saved the backup to restore cookies and tunnels.',
 	now: {
@@ -101,7 +101,7 @@ export const COPY = {
 	confirm: {
 		title: 'Restore from this backup?',
 		consequence: (file: string) =>
-			`This replaces your Tags, ratings, People, Collections, settings, confirmed faces and uploaded covers with the ones in ${file}. You can't undo this. It doesn't change your media files.`,
+			`This replaces your Tags, ratings, People, Collections, settings, faces Sift learned from and uploaded covers with the ones in ${file}. You can't undo this. It doesn't change your media files.`,
 		confirm: 'Restore'
 	},
 	/** The libraries on this device (`DatabaseSwitcher.svelte`): listed and made on General, imported
@@ -142,7 +142,7 @@ export const COPY = {
 			ask: (name: string) => `Delete ${name}?`,
 			says: (name: string) =>
 				`${name} and all of its Sift data go to the Recycle Bin. This doesn't delete your media files.`,
-			more: "This deletes the library's database, confirmed faces, uploaded covers and generated pictures.",
+			more: "This deletes the library's database, faces Sift learned from, uploaded covers and generated pictures.",
 			typeLabel: (name: string) => `Type ${name} to delete it`,
 			confirm: 'Delete library',
 			done: (name: string) =>
@@ -186,7 +186,7 @@ export const COPY = {
 		duplicate: {
 			name: 'Duplicate this library',
 			help: 'Create a copy of this library, so you can try changes without affecting the original.',
-			lede: 'The copy includes every Tag, rating, Person, Collection, confirmed face and setting, with the same Users and passwords. You stay on this library, and can open the copy from the list at any time.',
+			lede: 'The copy includes every Tag, rating, Person, Collection, face Sift learned from and setting, with the same Users and passwords. You stay on this library, and can open the copy from the list at any time.',
 			ledeMore: 'Sift creates the copy in the same location as your other libraries.',
 			begin: 'Duplicate\u2026',
 			nameLabel: 'Name for the copy',

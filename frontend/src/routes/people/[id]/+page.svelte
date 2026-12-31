@@ -847,7 +847,7 @@
 							'files',
 							fileWords.asked,
 							false,
-							'No files yet. Drop a link onto this page to download a file for this Person.'
+							'No files yet. Select files in Browse and add them to this Person.'
 						)}
 						nothing={session.isAdmin && person.asset_count === 0 && !fileWords.asked
 							? noFiles
