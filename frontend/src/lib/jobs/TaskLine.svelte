@@ -159,6 +159,12 @@
 		</p>
 	{/if}
 	{#each row.reasons as reason (reason)}<p>{reason}</p>{/each}
+	{#if row.lacksModels}
+		<p>
+			{COPY.models}
+			<SettingLink section="faces" setting="faces.download">{labelFor('faces')}</SettingLink>.
+		</p>
+	{/if}
 	{#if row.waitingFor.length > 0}
 		<p><HistorySentence pieces={COPY.waitsFor(waitedFor).map(pieceOf)} /></p>
 	{/if}

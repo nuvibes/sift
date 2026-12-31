@@ -52,6 +52,8 @@ export interface TaskRow {
 	when: string;
 	/** Why it stands as it does, each a sentence, in the opened row. */
 	reasons: string[];
+	/** The recognition models aren't here: the opened row leads to their download. */
+	lacksModels: boolean;
 	/** The library folders it waits for, where all of its work does. */
 	waitingFor: Schemas['NamedFolder'][];
 	/** Files its products could not be made for, by product. */
@@ -191,7 +193,7 @@ function taskRow(
 	page: JobsPage | null,
 	now: number
 ): TaskRow {
-	const facts = factsOf(lines, task.when, now);
+	const facts = factsOf(lines, task.when, now, parkedOn(lines, page));
 	const when = task.whens.find((one) => one.value === task.when)?.label;
 	// Upkeep with no row on Activity: its last run is on the task alone.
 	const last = facts.last ?? (task.record ? task.last : null);
@@ -273,6 +275,7 @@ function partRows({ key, record }: RowOfTask, task: TaskView, page: JobsPage | n
 			runs: false,
 			when: '',
 			reasons: [],
+			lacksModels: false,
 			waitingFor: [],
 			refused,
 			unmade: record.state === 'idle' && Object.keys(refused).length > 0,
@@ -303,6 +306,7 @@ const NOT_READ: Facts = {
 	left: '',
 	last: null,
 	reasons: [],
+	lacksModels: false,
 	waitingFor: [],
 	refused: {},
 	unmade: false,
@@ -320,6 +324,7 @@ const OFF: Partial<Facts> & { run: null } = {
 	chip: { state: 'queued', word: TURNED_OFF },
 	left: '',
 	reasons: [],
+	lacksModels: false,
 	...{ going: false, paused: false, cancels: false, ready: false, opens: false, unmade: false },
 	run: null
 };
@@ -327,15 +332,37 @@ const OFF: Partial<Facts> & { run: null } = {
 /** Whether a feature's own switch turns a row off, and not only its When. */
 const isOff = (row: TaskRow): boolean => Boolean(row.task?.off);
 
+/* How the server's sentence for the recognition models missing begins (`MODELS_NOT_INSTALLED`). */
+const NO_MODELS = "The recognition models haven't been downloaded yet.";
+
+/* The pass every task of the row waits on, where it can't run here: one task makes a file's work for
+   several passes, and parked on what one lacks it reads as queued for the rest. */
+function parkedOn(lines: readonly RowOfTask[], page: JobsPage | null): RowOfTask | undefined {
+	const types = new Set(lines.flatMap(({ key }) => page?.families?.[key]?.types ?? []));
+	const states = [...types].map((type) => page?.by_type?.[type] ?? {});
+	const parked = states.some((one) => one.blocked > 0) && !states.some((one) => one.queued > 0);
+	return parked ? lines.find(({ record }) => record.state === 'cannot_run') : undefined;
+}
+
 /** What one row says of the records it is: the state that comes first, the count of the one with
- * the most left, the end that is last. */
-function factsOf(lines: readonly RowOfTask[], when: string | undefined, now: number): Facts {
+ * the most left, the end that is last. `parked`: the pass its queued tasks wait on instead. */
+function factsOf(
+	lines: readonly RowOfTask[],
+	when: string | undefined,
+	now: number,
+	parked?: RowOfTask
+): Facts {
 	if (lines.length === 0) return NOT_READ;
 	const [lead] = [...lines].sort(
 		(a, b) => FIRST.indexOf(a.record.state) - FIRST.indexOf(b.record.state)
 	);
 	const behind = lines.reduce((most, one) => (leftIn(one) > leftIn(most) ? one : most));
-	const { chip, starts } = chipOfTask(lead.record, now, lead.pass);
+	const waits = lead.record.state === 'due' ? parked : undefined;
+	const { chip, starts } = chipOfTask((waits ?? lead).record, now, lead.pass);
+	// Nothing counts down to the end of what is parked.
+	const told = waits
+		? lines.map((one) => ({ ...one, record: { ...one.record, ends: null } }))
+		: lines;
 	const on = lines.filter(({ record }) => record.state !== 'off');
 	const paused = on.length > 0 && on.every(({ record }) => record.held?.by === 'paused');
 	const refused = Object.assign({}, ...lines.map(({ record }) => record.refused ?? {}));
@@ -348,9 +375,12 @@ function factsOf(lines: readonly RowOfTask[], when: string | undefined, now: num
 	return {
 		chip: shown,
 		count: countOf(behind),
-		left: leftSaid(lines, now),
+		left: leftSaid(told, now),
 		last: newest(lines),
-		reasons: [...new Set(lines.flatMap((one) => reasonsOf(one, when, now, one === behind)))],
+		reasons: [
+			...new Set(told.flatMap((one, at) => reasonsOf(one, when, now, lines[at] === behind)))
+		],
+		lacksModels: lines.some(({ record }) => record.problem?.startsWith(NO_MODELS)),
 		waitingFor: lines.flatMap(({ record }) => record.later?.folders ?? []),
 		refused,
 		unmade,

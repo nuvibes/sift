@@ -326,6 +326,17 @@ describe('a row of the table', () => {
 		expect(line('Name songs with AcoustID')!.querySelector('.presses button')).toBeNull();
 	});
 
+	it('opens the row that lacks the recognition models on why, with the way to their download', async () => {
+		const problem = "The recognition models haven't been downloaded yet.";
+		const identify = { ...FAMILIES.identify, record: record({ state: 'cannot_run', problem }) };
+		page = queuePage({ families: { ...FAMILIES, identify } });
+		await open();
+		expect(words(host)).toContain(problem);
+		expect(words(host)).toContain('Download the models in Faces.');
+		const link = [...host.querySelectorAll('.opened a')].find((one) => words(one) === 'Faces');
+		expect(link?.getAttribute('href')).toBe('/settings/faces#faces.download');
+	});
+
 	it('offers files that failed again, and opens the list of them', async () => {
 		const failed = record({ refused: { thumbnails: 12 }, done: 50, total: 50 });
 		page = queuePage({
