@@ -18,7 +18,7 @@ from sift.kernel.migrations import table_exists
 log = get_logger(__name__)
 
 COMPONENT = "viewer_orders"
-VERSION = 2
+VERSION = 3
 
 TABLE = "viewer_order_keys"
 
@@ -46,6 +46,19 @@ INDEXES: dict[str, str] = {
     "edited_at": "ix_viewer_order_edited",
 }
 
+#: How many of an id's last characters spread it over the shuffle, and the letters an id is made of.
+SPREAD_LETTERS = 5
+LETTERS = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+#: A file's place among `32 ** SPREAD_LETTERS`, from its id's last characters, the last leading:
+#: files imported together differ there first, so they fall far apart. A letter not in `LETTERS`
+#: counts as the last of them.
+SPREAD = "|".join(
+    f"((instr('{LETTERS}',substr(asset_id,-{n},1))-1&31)<<{5 * (SPREAD_LETTERS - n)})"
+    for n in range(1, SPREAD_LETTERS + 1)
+)
+SHUFFLED_INDEX = "ix_viewer_order_shuffled"
+
 _CREATE_INDEXES = (
     "CREATE INDEX IF NOT EXISTS ix_viewer_order_added"
     " ON viewer_order_keys(user_id, added_at, asset_id)",
@@ -57,6 +70,8 @@ _CREATE_INDEXES = (
     # Sparse, as the moments are: the Edited order walks the edited files and no others.
     "CREATE INDEX IF NOT EXISTS ix_viewer_order_edited"
     " ON viewer_order_keys(user_id, edited_at, added_at, asset_id) WHERE edited_at IS NOT NULL",
+    f"CREATE INDEX IF NOT EXISTS {SHUFFLED_INDEX}"
+    f" ON viewer_order_keys(user_id, ({SPREAD}), asset_id)",
 )
 
 #: A file's keys as the library's own orders read them (`asset_orders._ORDER_TAILS`).
@@ -231,6 +246,9 @@ async def initialize(connection: Connection, on_disk: int) -> None:
     if 0 < on_disk < 2:
         # The same keys kept by other triggers: no row is written again.
         await _write_triggers(connection)
+    if 0 < on_disk < 3:
+        for index in _CREATE_INDEXES:
+            await connection.execute(index)
 
 
 async def _out_of_step(connection: Connection) -> str:

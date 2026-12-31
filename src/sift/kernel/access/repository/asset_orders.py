@@ -59,6 +59,17 @@ def shuffle_keys(rows: npt.NDArray[np.int64], binds: Mapping[str, int]) -> npt.N
     return x
 
 
+def rows_at(positions: npt.NDArray[np.int64], binds: Mapping[str, int]) -> npt.NDArray[np.int64]:
+    """`_shuffled_row` of many positions in one go: `shuffle_keys` undone."""
+    mask = binds["shuffle_mask"]
+    x = positions.astype(np.int64)
+    for n in range(_ROUNDS, 0, -1):
+        if n < _ROUNDS:
+            x = ((x * binds["shuffle_twice"]) >> binds[f"shuffle_unturn_{n}"]) & mask
+        x = (((x * binds[f"shuffle_undo_{n}"]) & mask) + binds[f"shuffle_unadd_{n}"]) & mask
+    return x
+
+
 #: How much of an id a guest's shuffle keys: more than the length of any Sift gives.
 _ID_BYTES = 32
 

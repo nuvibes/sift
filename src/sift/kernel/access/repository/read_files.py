@@ -404,7 +404,7 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
         if page is None:
             return AssetPage(items=[], total=0)
         if sort == SHUFFLED and not viewer.is_admin:
-            return await self._their_shuffled_page(page)
+            return await self._their_shuffled_page(page, shuffle_width)
         page = await self._pinned(replace(page, asked=_widened(page, shuffle_width)))
         # A shuffle is read position by position only over a share of the library it counts.
         shuffled = not page.arranged and page.asked.sort == "random" and count_total

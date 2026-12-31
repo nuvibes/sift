@@ -137,7 +137,10 @@ class FilePositions(TheirShuffles):
         asset_filter = listed_now(asset_filter, stats)
         if sort == SHUFFLED and not viewer.is_admin:
             wall = _Asked(sort, tag_id, collection_id, None, hidden_only, pinned_first, seed)
-            return await self._their_shuffled_place(viewer, asset_id, wall, asset_filter, words)
+            width = self._their_width(viewer, stats, shuffle_width)
+            return await self._their_shuffled_place(
+                viewer, asset_id, wall, asset_filter, words, width
+            )
         # An admin's kind is listed off its index; anybody else's files are each asked theirs.
         listed = viewer.is_admin
         where, bound = asset_filter.predicate(whole=listed)

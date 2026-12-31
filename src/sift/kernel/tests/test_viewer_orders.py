@@ -333,6 +333,28 @@ async def test_an_index_that_went_is_made_again_at_the_next_start(
     assert await _differences(temp_db) == []
 
 
+async def test_a_library_from_before_the_shuffles_index_gains_it(
+    actors: Actors, library: dict[str, list[str]], temp_db: Database
+) -> None:
+    """The step makes the index and writes no row again, so the start after it finds nothing."""
+    # nosemgrep: sift-no-string-built-sql (a name out of this module's own table)
+    await temp_db.execute("DROP INDEX " + viewer_orders.SHUFFLED_INDEX)
+    changed = "SELECT total_changes()"
+    with structlog.testing.capture_logs() as logged:
+        async with temp_db.write() as connection:
+            before = await viewer_orders._count(connection, changed)
+            await viewer_orders.initialize(connection, on_disk=2)
+            assert await viewer_orders._count(connection, changed) == before
+            await viewer_orders.keep_true(connection)
+    assert logged == []
+    shuffled = await temp_db.fetch_all(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?",
+        (viewer_orders.SHUFFLED_INDEX,),
+    )
+    assert len(shuffled) == 1
+    assert await _differences(temp_db) == []
+
+
 async def test_the_start_waits_for_the_tables_the_keys_are_kept_over(tmp_path: Path) -> None:
     bare = Database(tmp_path / "bare.sqlite3")
     await bare.connect()
