@@ -100,6 +100,9 @@ _FILED = "usernames ac ON ac.id = link.username_id"
 
 # --- the leaves -------------------------------------------------------------------------------
 
+#: Which folder groups a condition names: a list, as any of several folders is one (`_Emitter`).
+_IN_THE_FOLDERS = "s.grp IN (SELECT value FROM json_each({}))"
+
 #: A filter's text with the files a delete holds left out.
 _LISTED = "({{FILTER}}) AND {{NOT_LEAVING}}"
 
@@ -370,7 +373,7 @@ PREDICATES: dict[str, str] = {
     # starts from the folders, so a folder costs its own copies and not the library.
     "folder": _seen(
         "asset_locations l",
-        "s.grp = {}",
+        _IN_THE_FOLDERS,
         "in_scope s ON s.folder_id = l.folder_id",
         admin_from="in_scope s CROSS JOIN asset_locations l ON l.folder_id = s.folder_id",
     ),
@@ -687,8 +690,9 @@ _KINDS_LISTED = "a.rowid IN (SELECT k.rowid FROM assets k WHERE k.media_type IN 
 #: in the subtree, so the walk stops at the page rather than first listing the folder's copies. Any
 #: file the walk reaches is one this viewer may see, which `_seen` otherwise asks.
 _FOLDER_PROBED = (
-    "EXISTS (SELECT 1 FROM asset_locations l CROSS JOIN in_scope s ON s.folder_id = l.folder_id"
-    " WHERE l.asset_id = a.id AND s.grp = {})"
+    "EXISTS (SELECT 1 FROM asset_locations l CROSS JOIN in_scope s"  # noqa: S608 (fixed text)
+    " ON s.folder_id = l.folder_id"
+    f" WHERE l.asset_id = a.id AND {_IN_THE_FOLDERS})"
 )
 
 #: The conditions that are words.
@@ -877,6 +881,24 @@ class AssetFilter:
         return sql, bound
 
 
+#: The conditions any of several of which is written as one list: a list each would be read once
+#: for each, and tested against every file besides.
+_ANY_LISTED = frozenset({"media_type", "folder"})
+
+
+def _any_listed(parts: tuple[Node, ...]) -> tuple[Node, ...]:
+    """The sides of an OR with those of one condition in `_ANY_LISTED` as one side."""
+    kept: dict[object, Node] = {}
+    for at, part in enumerate(parts):
+        if not isinstance(part, Where) or part.key not in _ANY_LISTED:
+            kept[at] = part
+            continue
+        held = kept.get(part.key)
+        values = held.values if isinstance(held, Where) else ()
+        kept[part.key] = Where(part.key, values + part.values)
+    return tuple(kept.values())
+
+
 class _Emitter:
     """Walks a tree and writes it out, naming each parameter it binds."""
 
@@ -916,16 +938,11 @@ class _Emitter:
         joiner = " AND " if isinstance(node, AllOf) else " OR "
         if not node.parts:
             return "1" if isinstance(node, AllOf) else "0"
-        # Any of several kinds is one list of them.
-        if isinstance(node, AnyOf) and all(
-            isinstance(part, Where) and part.key == "media_type" for part in node.parts
-        ):
-            kinds = tuple(
-                value for part in node.parts if isinstance(part, Where) for value in part.values
-            )
-            return self.emit(Where("media_type", kinds))
+        parts = node.parts if isinstance(node, AllOf) else _any_listed(node.parts)
+        if len(parts) == 1 and isinstance(parts[0], Where) and parts[0].key in _ANY_LISTED:
+            return self.emit(parts[0])
         # A condition asked twice is written once, or a search full of a long one is refused.
-        return "(" + joiner.join(self.emit(part) for part in dict.fromkeys(node.parts)) + ")"
+        return "(" + joiner.join(self.emit(part) for part in dict.fromkeys(parts)) + ")"
 
 
 #: What an emitted filter may be made of, read by the test that proves it.

@@ -485,6 +485,7 @@ class FileCounts(RepositoryCore):
         offset: int,
         stored: Sequence[_Count | None] | None = None,
         continued: bool = False,
+        theirs: bool = False,
     ) -> tuple[int, int]:
         """`(files, bytes)` on the whole wall, pins included: stored for an unfiltered wall or one
         narrowed by one stored term (`stored`, every term of the question), else counted from the
@@ -512,8 +513,9 @@ class FileCounts(RepositoryCore):
             bound=bound,
         )
 
-        # A filter on a file's own row is asked of the viewer's own files, never of the library's.
-        theirs = not viewer.is_admin and _asks_rows(asset_filter.where)
+        # A filter on a file's own row is asked of the viewer's own files, never of the library's;
+        # `theirs` where the caller's `where` asks each file in turn.
+        theirs = theirs or (not viewer.is_admin and _asks_rows(asset_filter.where))
 
         async def count() -> tuple[int, int]:
             counted = await self._db.fetch_all(assets_count_query(where, theirs=theirs), params)

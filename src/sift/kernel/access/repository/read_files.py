@@ -13,6 +13,7 @@ from sift.kernel.access import viewer_words
 from sift.kernel.access.constraints import (
     NO_FILTER,
     AllOf,
+    AnyOf,
     AssetFilter,
     FolderDepth,
     Node,
@@ -248,6 +249,8 @@ class _Page:
     seek: dict[str, object]
     count_where: str
     count_bound: dict[str, object]
+    #: The filter as asked of one file at a time, where the wall is some folders' and no more.
+    each: str
     drive: str
     few: bool
     arranged: bool
@@ -495,11 +498,18 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
         if few and kept is not None:
             # Few files of one stored term: read from their own rows, a kind's off its index.
             where, bound = count_where, count_bound
-        elif few and words is None:
-            few = not await self._walks_folder(viewer, stats, asset_filter)
+        copies, each = 0, ""
+        if few and kept is None and words is None:
+            # A folder's files arrive together, so they may sit at one end of the order
+            # (`_TOGETHER`): only folders holding half the library are asked for file by file.
+            copies, span = await self._copies_of(viewer, asset_filter), _walk_span(viewer, stats)
+            few = 2 * copies < span
+            each = _narrowed(viewer, asset_filter, words, walked=True)[0] if copies else ""
         if not few:
             # Many: walked in the order's index, each file tested as the walk passes it.
             where, outer, bound = _narrowed(viewer, asset_filter, words, walked=True)
+            # Half the library is counted sooner a file at a time than from a list of it.
+            count_where = each or count_where
         seek = await self._continued(viewer, asked, after, reveal=reveal, bound=bound)
         if seek is None:
             return None
@@ -517,12 +527,15 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
             seek=seek,
             count_where=count_where,
             count_bound=count_bound,
+            each=each,
             drive=(
                 _drive_of(stats, _walk_span(viewer, stats), hidden=hidden_only, reveal=reveal)
                 if asked.sort != "random"
                 else _sorted_drive_of(stats)
             ),
-            few=few,
+            # Many folders' files are listed, and the order walked to the page's last: at its worst
+            # the walk reads the order's index alone, where a sort reads a row of each file.
+            few=few and not walks_order(copies, _walk_span(viewer, stats)),
             # A sequence or a pin in front of the sort costs the whole set: no index answers it.
             arranged=asked.pinned_first or asked.photo_set_id is not None,
             limit=limit,
@@ -530,27 +543,24 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
             after=after,
         )
 
-    async def _walks_folder(
-        self, viewer: Viewer, stats: Row | None, asset_filter: AssetFilter
-    ) -> bool:
-        """Whether a page of one `in:` folder and its subtree, alone, walks its order's index:
-        sized by the present copies kept under its folders, more than its files where one has
-        copies there, which only picks the side and never a total. A folder's files arrive
-        together, so they may sit at one end of the order (`_TOGETHER`): it walks only holding
-        half the library, where a walk past every other file costs no more than its members."""
+    async def _copies_of(self, viewer: Viewer, asset_filter: AssetFilter) -> int:
+        """The present copies kept under the folders a filter asks for, any of them and all below
+        them and nothing else, or 0: more than their files where one has copies there or a folder
+        is in another, so it picks how a wall is read and never its total."""
         terms = _terms(asset_filter.where)
-        if (
-            len(terms) != 1
-            or not isinstance(terms[0], Where)
-            or terms[0].key != "folder"
-            or asset_filter.folder_depth is not FolderDepth.SUBTREE
-        ):
-            return False
+        if len(terms) != 1 or asset_filter.folder_depth is not FolderDepth.SUBTREE:
+            return 0
+        asked = terms[0].parts if isinstance(terms[0], AnyOf) else terms
+        sides = [side for side in asked if isinstance(side, Where) and side.key == "folder"]
+        if len(sides) != len(asked):
+            return 0
+        groups = {int(str(group)) for side in sides for group in side.values}
+        folders = {one for group in groups for one in asset_filter.folder_scope[group]}
         copies = 0
-        for folder_id in asset_filter.folder_scope[int(str(terms[0].values[0]))]:
+        for folder_id in sorted(folders):
             row = await self._db.fetch_one(_ENTITY_COUNT, (viewer.id, "folder", folder_id))
             copies += 0 if row is None else int(row["permitted"]) + int(row["concealed"])
-        return 2 * copies >= _walk_span(viewer, stats)
+        return copies
 
     async def _pinned(self, page: _Page) -> _Page:
         """A page of a wall that floats its pins, with them read and the walk after them narrowed
@@ -565,7 +575,8 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
             drive=page.drive,
             reveal=page.reveal,
         )
-        return replace(page, pinned=pinned, where=where, outer=outer, seek=seek, arranged=False)
+        page = replace(page, each="", pinned=pinned, where=where, outer=outer, seek=seek)
+        return replace(page, arranged=False)
 
     async def _totalled(self, page: _Page) -> tuple[int, int]:
         """`(files, bytes)` on a page's whole wall (`_page_total`)."""
@@ -581,6 +592,7 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
             offset=page.offset,
             stored=page.stored,
             continued=page.after is not None,
+            theirs=bool(page.each) and page.count_where == page.each,
         )
 
     async def _past_pins(
@@ -606,6 +618,9 @@ class FileReads(FileFacets, FilePositions, ClosestPages):
                 limit=room,
             )
         positions, start = await self._shuffled_from(page, counted, offset + room)
+        if positions and page.each:
+            # A walk of positions passes few files, so none is listed for it.
+            page = replace(page, where=page.each)
         return await self._walk(
             page.viewer,
             page.asked,
