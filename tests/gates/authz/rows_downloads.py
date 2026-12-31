@@ -240,6 +240,9 @@ ROWS: dict[tuple[str, str], Case] = {
     ("POST", "/api/tunnels/{tunnel_id}/config"): Case(
         Policy.ADMIN, params={"tunnel_id": "01HX0000000000000000000009"}
     ),
+    ("POST", "/api/tunnels/{tunnel_id}/check"): Case(
+        Policy.ADMIN, params={"tunnel_id": "01HX0000000000000000000009"}
+    ),
     ("POST", "/api/tunnels/{tunnel_id}/start"): Case(
         Policy.ADMIN, params={"tunnel_id": "01HX0000000000000000000009"}
     ),

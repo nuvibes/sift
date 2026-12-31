@@ -2464,9 +2464,9 @@
    "stage": "db.write",
    "steps": {
     "20000": 306752,
-    "80000": 293456
+    "80000": 429584
    },
-   "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again"
+   "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again; a large write counts its first fifty pairs itself, so what it filled never reads empty"
   },
   "insert:visibility_step_fold#006827f2@pass": {
    "stage": "db.write",
@@ -4019,13 +4019,13 @@
    },
    "why": "matching faces again: a page or a row at a time"
   },
-  "select:face_pile_seen#fdfc691d": {
+  "select:face_pile_seen#02434a3a": {
    "stage": "db.read",
    "steps": {
-    "20000": 80,
-    "80000": 80
+    "20000": 176,
+    "80000": 176
    },
-   "why": "first asked by GET /api/faces/groups: before, the walk did not"
+   "why": "a page of the groups of faces, those that are mostly not faces last: two runs of one index, merged and cut at the page"
   },
   "select:face_pile_sizes#0395ad91": {
    "stage": "db.read",
@@ -4762,7 +4762,7 @@
   "select:job_tallies#89017114@pass": {
    "stage": "db.read",
    "steps": {
-    "20000": 288,
+    "20000": 672,
     "80000": 672
    },
    "why": "how many tasks of these kinds wait or run: by the kinds that have a tally, a few dozen rows, so it moves with what ran before and not with the files",
@@ -8080,7 +8080,7 @@
    "stage": "db.read",
    "steps": {
     "20000": 8240,
-    "80000": 131584
+    "80000": 106592
    },
    "why": "how many files a large share, hide or move still has to update, for its row on Activity: counted anew as its pages go, by the files left: a debt, not a decision; seven or eight counts a walk, by when its pages land",
    "per": "library"
@@ -8442,6 +8442,14 @@
     "20000": 16,
     "80000": 16
    }
+  },
+  "select:workbench_decision_subjects#10665603": {
+   "stage": "db.read",
+   "steps": {
+    "20000": 144,
+    "80000": 112
+   },
+   "why": "the names on one page of App History, each line's subjects by its key"
   },
   "select:workbench_decision_subjects#1bc725d2": {
    "stage": "db.read",
@@ -9548,6 +9556,23 @@
    },
    "why": "new to the record, or written again since: asked by admin PUT /api/people/{id}/vault"
   },
+  "update:visibility_owed#30f75aa8": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 99632,
+    "80000": 204160
+   },
+   "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again: a debt, not a decision; a large write counts its first fifty pairs itself, so what it filled never reads empty",
+   "per": "library"
+  },
+  "update:visibility_owed#30f75aa8@pass": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 164224,
+    "80000": 163104
+   },
+   "why": "deleting face data: a page or a row at a time; a large write counts its first fifty pairs itself, so what it filled never reads empty"
+  },
   "update:visibility_owed#792c4b99": {
    "stage": "db.write",
    "steps": {
@@ -9572,23 +9597,6 @@
    },
    "why": "what a large hide or share still owes the counts, added up by thing: the files of one batch marked as counted, 5,000 at most; a batch is half full or so at one size and not at the other",
    "per": "library"
-  },
-  "update:visibility_owed#a2591d60": {
-   "stage": "db.write",
-   "steps": {
-    "80000": 194256,
-    "20000": 94848
-   },
-   "why": "the walk now hides a whole folder, library folder, tag, person, Collection, Site, Photo Set and song, and shows each again: a debt, not a decision",
-   "per": "library"
-  },
-  "update:visibility_owed#a2591d60@pass": {
-   "stage": "db.write",
-   "steps": {
-    "20000": 156016,
-    "80000": 154448
-   },
-   "why": "deleting face data: a page or a row at a time"
   },
   "update:workbench_decision_subjects#fa04fe38": {
    "stage": "db.write",
