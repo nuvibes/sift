@@ -32,6 +32,8 @@ import re
 import subprocess
 import tokenize
 from collections.abc import Iterator
+from functools import cache
+from itertools import dropwhile
 from pathlib import Path
 
 import pytest
@@ -129,6 +131,10 @@ COMMON_OPENERS = frozenset(
         "Labeled",
         "Using",
         "Pressing",
+        "Click",
+        "Find",
+        "Deletes",
+        "Past",
         "Opening",
         "Turning",
         "Handing",
@@ -414,6 +420,36 @@ def _declared(name: str) -> set[str]:
     return {one.strip() for one in lines if one.strip() and not one.startswith("#")}
 
 
+@cache
+def _screen_nouns() -> frozenset[str]:
+    """Each word of the names Sift's own screens use: Person, Tag, Photo, Set, Smart, Search."""
+    return vocabulary.proper_names() | {
+        word for phrase in vocabulary.proper_phrases() for word in phrase.split()
+    }
+
+
+@cache
+def _openers() -> frozenset[str]:
+    """The first words of a sentence, and the verbs a button may start with."""
+    return COMMON_OPENERS | {verb.split()[0] for verb in vocabulary.verbs()}
+
+
+def _allowed(name: str, declared: set[str]) -> bool:
+    """Whether a list declares this string, or what is left of it once the words of a screen are
+    taken off: the openers ("Add Tag", "Click Save"), and Sift's own nouns ("the Person Ada Lovelace"). What is
+    left is held to the lists, one word of a declared name being enough where one word is left."""
+    if name in declared:
+        return True
+    words = name.split()
+    nouns = _screen_nouns()
+    left = [word for word in dropwhile(_openers().__contains__, words) if word not in nouns]
+    if len(left) == len(words):
+        return False
+    if len(left) == 1:
+        return any(left[0] in one.split() for one in declared)
+    return not left or " ".join(left) in declared
+
+
 def _every_candidate() -> list[tuple[str, int, str]]:
     """Every name-shaped string on the scanned surface, with where it was found."""
     found: list[tuple[str, int, str]] = []
@@ -446,7 +482,7 @@ def test_every_name_shaped_string_is_one_this_project_invented() -> None:
     allowed = _declared("names_cast.txt") | _declared("names_phrases.txt")
     unknown: dict[str, list[str]] = {}
     for path, line, name in _every_candidate():
-        if name not in allowed:
+        if not _allowed(name, allowed):
             unknown.setdefault(name, []).append(f"{path}:{line}")
 
     assert not unknown, "\n".join(
@@ -491,6 +527,24 @@ def test_a_name_nothing_declares_is_refused() -> None:
     assert [name for _line, name in _python_candidates("src/x.py", docs)] == ["Anotherreal Person"]
     # And a literal in a module that is not a fixture is not read at all.
     assert list(_python_candidates("src/x.py", fixture)) == []
+
+
+def test_the_words_of_a_screen_are_no_name_and_a_name_beside_them_is_still_looked_up() -> None:
+    """A verb and a noun of the screen pass by rule. A name beside one is held to the lists."""
+    declared = {"Ada Lovelace", "Quillhouse"}
+    for said in (
+        "Add Tag",
+        "Click Save",
+        "The Swap",
+        "Search People",
+        "New Smart Search",
+        "Photo Sets",
+    ):
+        assert _allowed(said, declared), said
+    for said in ("Person Ada Lovelace", "Add Quillhouse", "Person Ada", "Song Quillhouse"):
+        assert _allowed(said, declared), said
+    for said in ("Person Somereal Name", "Add Somereal Name", "Somereal Person", "Song Somereal"):
+        assert not _allowed(said, declared), said
 
 
 def test_a_client_literal_is_read() -> None:

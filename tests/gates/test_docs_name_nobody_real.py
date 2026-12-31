@@ -31,7 +31,7 @@ def _named(text: str) -> Iterator[tuple[int, str]]:
 
 def _undeclared(text: str) -> list[tuple[int, str]]:
     allowed = names._declared("names_cast.txt") | names._declared("names_phrases.txt")
-    return [(line, name) for line, name in _named(text) if name not in allowed]
+    return [(line, name) for line, name in _named(text) if not names._allowed(name, allowed)]
 
 
 def _pages() -> list[str]:

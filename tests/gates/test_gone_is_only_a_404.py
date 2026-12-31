@@ -31,7 +31,8 @@ DECIDER = "isMissing("
 _NOT = r"(?:is|are) not|(?:is|are)n['\u2019]t"
 _GONE = re.compile(
     rf"(?:{_NOT}) here(?:\.|\")|(?:{_NOT}) there any ?more|(?:is|are) no longer here"
-    r"|there['\u2019]s no [\w ]+ here\.",
+    r"|there['\u2019]s no [\w ]+ here\.|this chain doesn['\u2019]t exist anymore"
+    r"|sift couldn['\u2019]t find that (?:collection|file|person|photo set|site|song|swap|tag)\b",
     re.IGNORECASE,
 )
 
