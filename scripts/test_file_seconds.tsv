@@ -1556,7 +1556,7 @@
 1.5	tests/gates/test_queue_plans.py
 28.2	tests/gates/test_read_only_start.py
 12.3	tests/gates/test_reads_of_reordered_tables_are_by_name.py
-11.8	tests/gates/test_refusals_are_two_sentences.py
+11.8	tests/gates/test_refusals_are_three_sentences.py
 0.0	tests/gates/test_related_tabs_agree.py
 0.0	tests/gates/test_replay_buckets_agree.py
 0.4	tests/gates/test_returning_is_read.py
