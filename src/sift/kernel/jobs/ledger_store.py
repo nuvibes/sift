@@ -199,6 +199,14 @@ ON CONFLICT(id) DO UPDATE SET
 #: A run's `stopped`: somebody canceled it, or Sift stopped with its work unfinished.
 BY_HAND, INTERRUPTED = 1, 2
 
+#: Which of these runs over products, by the id of the press at their top, still have work left.
+#: Bound: the ids as one JSON list; a seek of `ix_jobs_family` apiece.
+PRESSES_GOING = """
+SELECT DISTINCT root_id FROM jobs
+ WHERE root_id IN (SELECT value FROM json_each(?))
+   AND state IN ('queued', 'running', 'blocked', 'paused')
+"""
+
 #: The runs a process that stopped left open, each closed at the moment it was last written.
 _LEFT_OPEN = "SELECT * FROM work_runs WHERE finished_at IS NULL ORDER BY started_at, id"
 _CLOSE_LEFT_OPEN = "UPDATE work_runs SET finished_at = updated_at, stopped = ? WHERE id = ?"

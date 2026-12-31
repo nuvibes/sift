@@ -21,6 +21,7 @@ from sift.kernel.wire import MayQuoteAPath, Wire
 
 if TYPE_CHECKING:
     from sift.kernel.access import Viewer
+    from sift.kernel.jobs.ledger_run import Run
 
 
 class Doing(StrEnum):
@@ -176,10 +177,14 @@ def last_run_of(run: TaskRun) -> LastRun | None:
     )
 
 
-def last_of_pass(run: RunRecord | None, products: Sequence[str] = ()) -> LastRun | None:
+def last_of_pass(
+    run: RunRecord | Run | None, products: Sequence[str] = (), ended: int | None = None
+) -> LastRun | None:
     """How a pass's last run ended, from the work ledger, or None for none finished: of one shared
-    with other tasks, the part of it that made these `products`."""
-    if run is None or run.finished_at is None:
+    with other tasks, the part of it that made these `products`. `ended`: when the work of a run
+    still open ran out, whose close waits out a gap for more."""
+    over = None if run is None else run.finished_at if ended is None else ended
+    if run is None or over is None:
         return None
     # A run stopped part way is canceled, never done.
     outcome = Outcome.DONE
@@ -187,9 +192,8 @@ def last_of_pass(run: RunRecord | None, products: Sequence[str] = ()) -> LastRun
         outcome = Outcome.CANCELED
     elif run.jobs_failed and not run.jobs_done:
         outcome = Outcome.FAILED
-    began, ended = own_part(run.spans, products) or (None, run.finished_at)
-    seconds = run.seconds if began is None else ended - began
-    return LastRun(ended_at=ended, seconds=seconds, outcome=outcome)
+    began, at = own_part(run.spans, products) or (run.started_at, over)
+    return LastRun(ended_at=at, seconds=max(0, at - began), outcome=outcome)
 
 
 class TaskRecord(Wire):

@@ -17,6 +17,7 @@ from typing import Any
 import structlog
 
 from sift.kernel.ids import new_id
+from sift.kernel.jobs.families import pass_of
 from sift.kernel.jobs.file_gone import ended_with_its_file, held_if_moved
 from sift.kernel.jobs.giving_way import keep_storages
 from sift.kernel.jobs.holding import Holding, Pause
@@ -586,7 +587,7 @@ class WorkerPool:
             pressed_by=pressed_by,
         )
         if self._ledger is not None:
-            self._ledger.started(job.type, requested_by=job.requested_by, products=products)
+            self._ledger.began(job, products)
         began = time.monotonic()
         self.minute.began(job.type)
         wake = self._wake[job.id] = asyncio.Event()
@@ -701,7 +702,7 @@ class WorkerPool:
         """A job's summary, into the minute and its run's tally of files opened."""
         self.minute.ended(job.type, str(summary["outcome"]), summary)
         if self._ledger is not None:
-            self._ledger.opened(job.type, summary["asset_id"], cost.opens, cost.last_opened)
+            self._ledger.opened(job, summary["asset_id"], cost.opens, cost.last_opened)
         await self.minute.say_if_due(self._concurrency, self._queue)
 
     async def _pressed_by(self, job: Job) -> str | None:
@@ -892,8 +893,9 @@ class WorkerPool:
         )
 
     async def _invoke(self, handler: Handler, context: JobContext) -> Ended | None:
+        products = await products_of_job(context.job.type, context.job.payload)
         # So the timing hook files each stage against its run, unknown to the handler.
-        token = CURRENT_FAMILY.set(family_of(context.job.type))
+        token = CURRENT_FAMILY.set(pass_of(family_of(context.job.type), products))
         asked_at = ASKED_AT.set(context.hands_out_at)
         made = MADE_WITH.set(context.made)
         try:

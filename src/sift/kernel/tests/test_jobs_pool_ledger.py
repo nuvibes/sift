@@ -231,8 +231,8 @@ async def test_the_run_records_the_products_its_jobs_were_for(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The pool hands the ledger what a claimed job was FOR: a carrier's payload products, and for
-    any other job the product its type is the maker of. So a Generate run of the music product is
-    Music's run, not Generate's thumbnails'."""
+    any other job the product its type is the maker of. So a run of the music product alone is
+    Fingerprint's, whatever type of task made it."""
     monkeypatch.setattr(registry, "_FAMILIES", {})
 
     async def nothing(context: JobContext) -> None:
@@ -263,8 +263,9 @@ async def test_the_run_records_the_products_its_jobs_were_for(
     finally:
         await pool.stop()
 
-    generated = ledger.open_run(Family.GENERATE)
-    assert generated is not None and generated.made_for == {"music"}
+    printed = ledger.open_run(Family.FINGERPRINT)
+    assert printed is not None and printed.made_for == {"music"}
+    assert ledger.open_run(Family.GENERATE) is None
     assert ("generate_file", ("music",)) in ledger._tasks._cost, "and times it as that task"
     identified = ledger.open_run(Family.IDENTIFY)
     assert identified is not None and identified.made_for == {"faces"}
@@ -292,7 +293,7 @@ async def test_a_run_knows_what_its_jobs_and_its_press_are_for_while_they_run(
         "generate_file", looks, name="Test job", family=Family.GENERATE, carries_products=True
     )
     await job_queue.enqueue(
-        "generate_file", {"asset_id": "a1", "products": ["music"]}, requested_by="acct-1"
+        "generate_file", {"asset_id": "a1", "products": ["sprites"]}, requested_by="acct-1"
     )
     await job_queue.enqueue("generate_file", {"asset_id": "a2", "products": ["previews"]})
     ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
@@ -309,7 +310,7 @@ async def test_a_run_knows_what_its_jobs_and_its_press_are_for_while_they_run(
     finally:
         await pool.stop()
 
-    assert told == [({"music"}, {"music"}), ({"music", "previews"}, {"music"})]
+    assert told == [({"sprites"}, {"sprites"}), ({"sprites", "previews"}, {"sprites"})]
 
 
 @pytest.mark.integration

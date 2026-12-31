@@ -1386,6 +1386,9 @@ class _PoolQueue:
         # No work waiting for a later moment.
         return await self.unfinished_by_type()
 
+    async def passes_due(self, _due: dict[str, int]) -> dict[str, set[Family]]:
+        return {}
+
     async def holds(self) -> Pause:
         return Pause()
 

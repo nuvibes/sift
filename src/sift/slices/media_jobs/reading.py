@@ -19,14 +19,15 @@ from sift.kernel.jobs import (
     WorkKind,
     WorkSummary,
     by_itself_job_types,
+    family_of,
     registered_families,
     registered_product_carriers,
     unlisted_job_types,
 )
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of, retry_helps
-from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_TYPES, Family, products_of
+from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_TYPES, Family, pass_of, products_of
 from sift.kernel.jobs.ledger import Ledger
-from sift.kernel.jobs.queue_rows import FilesToRead
+from sift.kernel.jobs.queue_rows import FilesToRead, LiveWork
 from sift.kernel.jobs.schedules import get_schedule
 from sift.kernel.jobs.task_state import Failed, HeldBy, LastRun, TaskRecord, last_of_pass
 from sift.kernel.jobs.work_ahead import Ahead
@@ -122,7 +123,7 @@ async def _families_and_holds(
         checking=queue.database_being_checked,
         put_off=away,
         coming=counted.coming,
-        lasts={} if ledger is None else await _last_runs(ledger),
+        lasts={} if ledger is None else await _last_runs(ledger, live),
         failed=failed,
     )
     return families, _Holds(held, sealed, await queue.switchboard.room(), away)
@@ -179,14 +180,21 @@ async def _failed_runs(queue: JobQueue, roots: Collection[str] | None = None) ->
     return answer
 
 
-async def _last_runs(ledger: Ledger) -> dict[str, LastRun]:
-    """How each pass's last run ended: of a run shared with others, the part that made its own."""
+async def _last_runs(ledger: Ledger, live: Collection[LiveWork]) -> dict[str, LastRun]:
+    """How each pass's last run ended: of a run shared with others, the part that made its own. An
+    open one with none of its work `live` has run, and only waits out a gap for more."""
+    waits = {pass_of(family_of(one.type), one.products) for one in live}
     passes = [family for family in LONG_PASSES if family is not Family.SCAN]
     runs = await ledger.last_runs_for([(products_of(family), family) for family in passes])
     found = {Family.SCAN.value: last_of_pass(await ledger.last_run(Family.SCAN))} | {
         family.value: last_of_pass(run, products_of(family))
         for family, run in zip(passes, runs, strict=True)
     }
+    for family in set(LONG_PASSES) - waits:
+        ended = ledger.nothing_left_since(family)
+        if ended is not None:
+            just = last_of_pass(ledger.open_run(family), products_of(family), ended)
+            found[family.value] = just or found[family.value]
     return {key: last for key, last in found.items() if last is not None}
 
 

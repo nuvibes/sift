@@ -46,7 +46,13 @@ def _service(queue: JobQueue, database: Database, book: Ledger) -> TasksService:
         starters={one: _nothing for one in _STARTERS},
         keep_awake=KeepAwake(Calls()),
         order=TASK_ORDER,
-        products=rows_products({"generate": ("thumbnails", "previews"), "music": ("music",)}),
+        products=rows_products(
+            {
+                "generate": ("thumbnails", "previews"),
+                "faces": ("faces",),
+                "watermarks": ("watermarks",),
+            }
+        ),
         carriers=_CARRIERS,
     )
 
@@ -54,28 +60,28 @@ def _service(queue: JobQueue, database: Database, book: Ledger) -> TasksService:
 async def test_a_task_that_shared_a_run_says_its_own_part_of_it(
     queue: JobQueue, temp_db: Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    book = Ledger(temp_db, families_of={"generate_file": Family.GENERATE})
+    book = Ledger(temp_db, families_of={"identify_file": Family.IDENTIFY})
     service = _service(queue, temp_db, book)
 
     async def at(second: int, product: str, seconds: int) -> None:
         monkeypatch.setattr(time, "time", lambda: float(BEGAN + second))
-        book.started("generate_file", products=[product])
+        book.started("identify_file", products=[product])
         monkeypatch.setattr(time, "time", lambda: float(BEGAN + second + seconds))
-        book.finished("generate_file", duration_ms=5.0, ok=True, products=[product])
+        book.finished("identify_file", duration_ms=5.0, ok=True, products=[product])
 
-    await at(0, "previews", 280)
-    await at(290, "music", 9)
-    await at(300, "previews", 20)
+    await at(0, "faces", 280)
+    await at(290, "watermarks", 9)
+    await at(300, "faces", 20)
     await book.settle({}, settings={})
 
     async def said() -> tuple[tuple[int, int | None], tuple[int, int | None]]:
         rows = await _rows(service)
-        music, generate = rows["music"].last, rows["generate"].last
-        assert music is not None and generate is not None
-        return (music.ended_at, music.seconds), (generate.ended_at, generate.seconds)
+        marks, faces = rows["watermarks"].last, rows["faces"].last
+        assert marks is not None and faces is not None
+        return (marks.ended_at, marks.seconds), (faces.ended_at, faces.seconds)
 
     own = (BEGAN + 299, 9), (BEGAN + 320, 320)
-    assert book.open_run(Family.GENERATE) is not None
+    assert book.open_run(Family.IDENTIFY) is not None
     assert await said() == own, "while the run waits out its gap"
 
     await book.close({})

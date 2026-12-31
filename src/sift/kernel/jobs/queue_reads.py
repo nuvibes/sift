@@ -10,7 +10,7 @@ from typing import Any
 
 from sift.kernel.db import Connection, in_clause
 from sift.kernel.ids import floor_at
-from sift.kernel.jobs.families import PRODUCT_TYPES, Family
+from sift.kernel.jobs.families import PRODUCT_TYPES, Family, pass_of
 from sift.kernel.jobs.holding import Pause
 from sift.kernel.jobs.queue_claim import _EXCLUSIVE_HELD
 from sift.kernel.jobs.queue_core import KEPT_FOR_COST
@@ -748,6 +748,20 @@ class Reads(SwitchboardReads):
             },
         )
         return {row["type"]: row["pending"] for row in rows}
+
+    async def passes_due(self, due: Mapping[str, int]) -> dict[str, set[Family]]:
+        """Whose work the due tasks of each type that names its products are (`pass_of`), for the
+        ledger: only of the types in `due`, and nothing is read with none."""
+        from sift.kernel.jobs import registry
+
+        carriers = registry.registered_product_carriers()
+        found: dict[str, set[Family]] = {}
+        if any(due.get(one, 0) > 0 for one in carriers):
+            for line in await self.live_products(sorted(carriers)):
+                if line.state is not JobState.PAUSED:
+                    of = pass_of(family_of(line.type), line.products)
+                    found.setdefault(line.type, set()).add(of)
+        return found
 
     @property
     def database_being_checked(self) -> bool:

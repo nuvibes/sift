@@ -42,7 +42,6 @@ from sift.kernel.jobs.quiet_hours import (
     next_closing,
     next_opening,
 )
-from sift.kernel.jobs.run_records import own_part
 from sift.kernel.jobs.schedules import (
     ScheduledTask,
     get_schedule,
@@ -186,23 +185,11 @@ def _last_line(event: LedgerEvent | None) -> LastRun | None:
     )
 
 
-def _just_ran(run: Run, ended: int, products: Sequence[str] = ()) -> LastRun:
-    """An open run with nothing left, said as the run that just finished: its close waits out a
-    gap for more work, and the row says what is true now rather than the run before it. Of a run
-    shared with other tasks, the part of it that made these `products`."""
-    began, ended = own_part(run.spans, products) or (run.started_at, ended)
-    outcome = "done"
-    if run.stopped:
-        outcome = "canceled"
-    elif run.jobs_failed and not run.jobs_done:
-        outcome = "failed"
-    return LastRun(ended_at=ended, outcome=outcome, seconds=max(0, ended - began), said=None)
-
-
-def _last_of(run: RunRecord | None, products: Sequence[str] = ()) -> LastRun | None:
-    """How a run from the work ledger ended, in the row's words, or None for no finished run: of
-    one shared with other tasks, the part of it that made these `products`."""
-    last = task_state.last_of_pass(run, products)
+def _last_of(
+    run: RunRecord | Run | None, products: Sequence[str] = (), ended: int | None = None
+) -> LastRun | None:
+    """How a run from the work ledger ended, in the row's words (`task_state.last_of_pass`)."""
+    last = task_state.last_of_pass(run, products, ended)
     if last is None:
         return None
     return LastRun(
@@ -441,7 +428,7 @@ class TasksService:
                 labels=task.when_labels(values),
                 last=None
                 if held_back and self._put_aside(task, live, carried)
-                else _just_ran(run, ended, self._products.get(task.id, ()))
+                else _last_of(run, self._products.get(task.id, ()), ended)
                 if run is not None and ended is not None and not work.running
                 else lasts.get(task.id),
                 next_run=self._next(task, values, quiet, work.holding, moment),

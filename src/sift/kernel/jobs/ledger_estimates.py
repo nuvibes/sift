@@ -80,8 +80,8 @@ class Estimates:
         return self._open.get(family)
 
     def run_making(self, family: Family) -> Run | None:
-        """The pass's open run, else the open one of another whose tasks make its products too: a
-        press of Fingerprint runs as Generate's tasks."""
+        """The pass's open run, else the open one of another whose tasks make its products too:
+        Generate's task for a file makes its fingerprint beside its pictures."""
         products = products_of(family)
         others = (one for one in self._open.values() if any(key in one.spans for key in products))
         return self._open.get(family) or next(others, None)

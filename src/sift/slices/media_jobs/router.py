@@ -47,7 +47,7 @@ from sift.kernel.jobs.families import BACKGROUND, LONG_PASSES, Family, products_
 from sift.kernel.jobs.glance import QueueGlance
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_enqueue import PRESS
-from sift.kernel.jobs.registry import watched_job_types
+from sift.kernel.jobs.registry import products_of_job, watched_job_types
 from sift.kernel.jobs.switchboard import NOTHING_HELD, QuietHold, one_reading
 from sift.kernel.jobs.task_state import (
     Refused,
@@ -838,8 +838,11 @@ async def cancel_job(
     claim means nothing it writes afterwards can land regardless.
     """
     # Told by the queue before the stop commits, so the runs this ends read as stopped by hand.
+    top = await queue.get(job_id)
+    named = () if top is None else await products_of_job(top.type, top.payload) or ()
     canceled = await queue.cancel(
-        job_id, on_canceled=None if ledger is None else ledger.stopped_by_hand
+        job_id,
+        on_canceled=None if ledger is None else partial(ledger.stopped_by_hand, products=named),
     )
     if not canceled:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no task to cancel")

@@ -5,7 +5,7 @@ Declared beside each handler, as a job type in no family is invisible on the Act
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -157,6 +157,13 @@ PRODUCT_TYPES: dict[str, str] = {
     "watermarks": "watermark_read",
     "meaning": "semantic_describe",
 }
+
+
+def pass_of(family: Family, products: Iterable[str] | None) -> Family:
+    """The pass a task's run is of: the one every product it names is of, else its type's `family`.
+    Fingerprint pressed alone runs as Generate's tasks, and is Fingerprint's run."""
+    named = {PRODUCT_FAMILIES[one] for one in products or () if one in PRODUCT_FAMILIES}
+    return named.pop() if family in LONG_PASSES and len(named) == 1 else family
 
 
 #: The payload key a person's per-file press sets: make it again, even where the file has it.

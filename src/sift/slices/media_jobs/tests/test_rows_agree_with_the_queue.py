@@ -26,6 +26,7 @@ from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.tests.test_api import app, client, seed, sign_in
+from sift.testing.jobs import seed_job
 
 pytestmark = pytest.mark.integration
 
@@ -229,3 +230,22 @@ def test_a_row_says_no_task_runs_while_the_database_is_checked(
 
     database._first_check.set()
     assert scan()["held"] is None
+
+
+def test_canceling_a_run_of_named_products_stops_the_run_they_are_of(client: TestClient) -> None:
+    from sift.kernel.wiring import LEDGER
+
+    one = "01HX0000000000000000000001"
+    seed_job(
+        client.app.state.database.path,  # type: ignore[attr-defined]
+        one,
+        state="queued",
+        job_type="generate_file",
+        payload={"products": ["fingerprints"]},
+    )
+    sign_in(client, "admin")
+    ledger = getattr(client.app.state, LEDGER.name)  # type: ignore[attr-defined]
+    prints = ledger.started("generate_file", products=["fingerprints"])
+    pictures = ledger.started("generate_file", products=["thumbnails"])
+    assert client.post(f"/api/jobs/{one}/cancel").status_code == 204
+    assert (prints.stopped, pictures.stopped) == (True, False)

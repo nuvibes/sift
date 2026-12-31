@@ -12,11 +12,12 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import register_handler
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger
+from sift.kernel.jobs.queue_rows import LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.kernel.jobs.work_ahead import Ahead, WorkAhead
 from sift.slices.media_jobs.activity_families import _families
 from sift.slices.media_jobs.activity_wire import KindOfWork
-from sift.slices.media_jobs.reading import _ended_since
+from sift.slices.media_jobs.reading import _ended_since, _last_runs
 
 
 async def _nothing(_context: object) -> None:
@@ -82,7 +83,7 @@ async def test_a_pressed_run_is_under_way_until_what_it_left_is_counted(
 async def test_a_pass_another_s_tasks_did_is_under_way_until_it_is_counted(
     temp_db: Database,
 ) -> None:
-    """Fingerprint pressed alone runs as Generate's tasks, so its own run is never open."""
+    """Generate's run makes fingerprints beside its pictures, so no run of Fingerprint's is open."""
     register_handler("fingerprint_file", _nothing, name="Reading", family=Family.FINGERPRINT)
     await temp_db.initialize_schema()
     book = Ledger(temp_db, families_of={"make_files": Family.GENERATE})
@@ -103,9 +104,9 @@ async def test_a_pass_another_s_tasks_did_is_under_way_until_it_is_counted(
         return row.record.state, row.outstanding
 
     assert await state() == ("idle", 0), "no run made any"
-    book.finished(
-        "make_files", duration_ms=1000, ok=True, media_type="image", products=["fingerprints"]
-    )
+    both = ["thumbnails", "fingerprints"]
+    book.finished("make_files", duration_ms=1000, ok=True, media_type="image", products=both)
+    assert book.open_run(Family.FINGERPRINT) is None
     assert await state() == ("working", 1), "its time stays with it"
 
 
@@ -135,3 +136,20 @@ async def test_the_kinds_that_ended_since_the_count_are_named() -> None:
     assert (await ahead.counted()).ended == frozenset()
     ahead.observe([], {"thumbnail": 1, "stash_arrived": 5})
     assert (await ahead.counted()).ended == {"stash_arrived"}
+
+
+async def test_the_last_run_is_the_one_that_just_ran_out_of_work(temp_db: Database) -> None:
+    """A run stays open for a gap in case more comes, and its row said the run before it, "Last
+    run: 2 hours ago", for a run that had just ended."""
+    register_handler("make_files", _nothing, name="Making", family=Family.GENERATE)
+    await temp_db.initialize_schema()
+    book = Ledger(temp_db, families_of={"make_files": Family.GENERATE})
+    book.finished(
+        "make_files", duration_ms=1000, ok=True, media_type="image", products=["fingerprints"]
+    )
+    assert "fingerprint" not in await _last_runs(book, []), "it has work to come"
+    await book.settle({}, settings={})
+    assert book.open_run(Family.FINGERPRINT) is not None
+    assert (await _last_runs(book, []))["fingerprint"].outcome == "done"
+    waits = LiveWork("make_files", True, ("fingerprints",), count=1, since=0)
+    assert "fingerprint" not in await _last_runs(book, [waits]), "a paused rest is still its run"

@@ -13,7 +13,8 @@ import json
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from structlog.testing import capture_logs
@@ -23,8 +24,8 @@ import sift.slices.workbench.schema  # noqa: F401
 from sift.kernel import db as db_module
 from sift.kernel.db import Database
 from sift.kernel.db_damage import DamageWatch
+from sift.kernel.jobs import Job, ledger_estimates, ledger_run, ledger_store, pacing, time_left
 from sift.kernel.jobs import ledger as ledger_module
-from sift.kernel.jobs import ledger_estimates, ledger_run, ledger_store, pacing, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger import CURRENT_FAMILY, Ledger, Run, priced, report_text
 from sift.kernel.jobs.run_records import own_part
@@ -1581,11 +1582,12 @@ async def test_each_said_line_carries_the_runs_own_wall_seconds_a_file(ledger: L
 
 
 async def test_a_run_s_last_line_says_how_often_it_opened_the_same_file(ledger: Ledger) -> None:
-    ledger.opened("probe", "A", 1, "/lib/a.jpg")  # before any run: nobody's
+    probe = cast(Job, SimpleNamespace(type="probe", payload={}))
+    ledger.opened(probe, "A", 1, "/lib/a.jpg")  # before any run: nobody's
     ledger.started("probe")
     for opens in (1, 2):
-        ledger.opened("probe", "A", opens, "/lib/a.jpg")
-    ledger.opened("probe", "B", 1, "/lib/b.jpg")
+        ledger.opened(probe, "A", opens, "/lib/a.jpg")
+    ledger.opened(probe, "B", 1, "/lib/b.jpg")
     with capture_logs() as logs:
         await ledger.settle({}, settings={})
     (ended,) = [one for one in logs if one["event"] == "ledger.run_finished"]
@@ -1736,7 +1738,6 @@ async def test_stepping_back_is_no_settings_change_to_the_pace(
 ) -> None:
     """The pool's tick hands the ledger the settings at the FULL worker count: a step back to 2
     of 8 workers left every price and pace measured so far standing (it cleared them before)."""
-    from types import SimpleNamespace
 
     from sift.kernel import attention, device_load
     from sift.slices import performance
@@ -1773,7 +1774,7 @@ async def test_stepping_back_is_no_settings_change_to_the_pace(
     config._hardware = None  # type: ignore[assignment]
     config._measuring = lambda: False
     config._accelerator = SimpleNamespace(encoder=None)  # type: ignore[assignment]
-    config._queue = SimpleNamespace(due_by_type=due)  # type: ignore[assignment]
+    config._queue = SimpleNamespace(due_by_type=due, passes_due=lambda _due: asyncio.sleep(0, {}))  # type: ignore[assignment]
     config._book = ledger
     # A sound library: the tick settles the ledger.
     config._store = SimpleNamespace(database=SimpleNamespace(damage=DamageWatch()))  # type: ignore[assignment]

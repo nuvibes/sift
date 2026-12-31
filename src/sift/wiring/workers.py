@@ -20,6 +20,7 @@ from sift.kernel.db import readers_for
 from sift.kernel.db_damage import LibraryDamaged
 from sift.kernel.hardware import HardwareReport
 from sift.kernel.jobs import (
+    Family,
     JobQueue,
     SystemCapabilities,
     WorkerPool,
@@ -157,6 +158,7 @@ class _PoolConfig:
                     unfinished,
                     settings=pace_settings(full, previews, share_reads),
                     stepped_back=attention.ATTENTION.holding,
+                    passes=await self._queue.passes_due(unfinished),
                 )
         return concurrency, limits
 
@@ -379,19 +381,25 @@ def storages_of_assets(
     return storages
 
 
+async def _due(queue: JobQueue) -> tuple[dict[str, int], dict[str, set[Family]]]:
+    """The work due by type, and whose it is where its tasks name what they make."""
+    due = await queue.due_by_type()
+    return due, await queue.passes_due(due)
+
+
 async def close_the_last_runs(app: FastAPI, store: Storage, queue: JobQueue) -> None:
     """Close the runs the last process left open, once the ledger knows what each task is called.
     A damaged library opens read-only: nothing is closed, nor once the check finds damage here."""
     if not store.database.damage.writing_stopped:
         with suppress(LibraryDamaged):
-            await wiring.part_of_app(app, wiring.LEDGER).start(await queue.due_by_type())
+            await wiring.part_of_app(app, wiring.LEDGER).start(*await _due(queue))
 
 
 async def keep_the_open_runs(app: FastAPI, store: Storage, queue: JobQueue) -> None:
     """The workers have stopped: end the runs whose work is done, and write the others through."""
     if not store.database.damage.writing_stopped:
         with suppress(LibraryDamaged):
-            await wiring.part_of_app(app, wiring.LEDGER).close(await queue.due_by_type())
+            await wiring.part_of_app(app, wiring.LEDGER).close(*await _due(queue))
 
 
 async def build_workers(

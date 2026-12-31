@@ -19,7 +19,7 @@ import asyncio
 import json
 import time
 from collections import Counter, deque
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from contextvars import ContextVar
 from dataclasses import replace
 
@@ -29,7 +29,13 @@ from sift.kernel.db import Connection, Database
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.failure_words import in_plain_words, kind_of
-from sift.kernel.jobs.families import FAMILY_LABELS, LONG_PASSES, PRODUCT_FAMILIES, Family
+from sift.kernel.jobs.families import (
+    FAMILY_LABELS,
+    LONG_PASSES,
+    PRODUCT_FAMILIES,
+    Family,
+    pass_of,
+)
 from sift.kernel.jobs.ledger_counts import FileCount, StageCount
 from sift.kernel.jobs.ledger_estimates import Estimates
 from sift.kernel.jobs.ledger_report import report_text as report_text
@@ -47,6 +53,7 @@ from sift.kernel.jobs.ledger_store import (
     BY_HAND,
     FLUSH_EVERY_SECONDS,
     INTERRUPTED,
+    PRESSES_GOING,
     STEPPED_SPANS_KEPT,
     _prices_from_runs,
 )
@@ -64,6 +71,7 @@ from sift.kernel.jobs.pacing import (
     _stretches,
 )
 from sift.kernel.jobs.pacing import priced as priced
+from sift.kernel.jobs.queue_rows import Job
 from sift.kernel.jobs.rollup import RunOpens
 from sift.kernel.jobs.rows_said import RowsSaid
 from sift.kernel.jobs.run_records import LAST_RUN_FOR_PRODUCTS as LAST_RUN_FOR_PRODUCTS
@@ -182,9 +190,10 @@ class Ledger(RunReads, RowsSaid, Estimates):
     def nothing_left_since(self, family: Family) -> int | None:
         """When an open run's work ran out (wall seconds), while it waits out its gap to close;
         None while it has work, or while the read may still hand it more."""
-        if family not in self._open or family not in self._idle_since:
+        run = self._open.get(family)
+        if run is None or family not in self._idle_since:
             return None
-        if family is not Family.SCAN and self._reading:
+        if family is not Family.SCAN and self._reading and not run.pressed:
             return None
         return self._idle_since[family][1]
 
@@ -231,15 +240,22 @@ class Ledger(RunReads, RowsSaid, Estimates):
         *,
         requested_by: str | None = None,
         products: Iterable[str] | None = None,
+        press: str | None = None,
     ) -> Run:
-        """A job of this type has begun. Opens the family's run if none is going.
+        """A job of this type has begun. Opens its pass's run if none is going.
+
+        A `press` for named products (its top task's id) is a run of its own: what the pass had done
+        for files as they came in ends first, and the press's ends with its last task (`_settle`).
 
         The run takes the FIRST `requested_by` it sees, not only its opening job's: a press can land
         while the family drains for an arriving file, and the run is then that press's. A job
         outside the five long passes runs under `OTHER`, out of every pass's pace.
         """
-        family = self.family_of(job_type)
+        family = pass_of(self.family_of(job_type), products)
         run = self._open.get(family)
+        if run is not None and press is not None and not run.pressed and run.jobs_done:
+            self._end(family, int(time.time()))
+            run = None
         if run is None:
             run = Run(
                 id=new_id(),
@@ -254,6 +270,9 @@ class Ledger(RunReads, RowsSaid, Estimates):
             log.info("ledger.run_started", family=family.value, run_id=run.id)
         if run.requested_by is None and requested_by is not None:
             run.requested_by = requested_by
+        if press is not None:
+            run.presses.add(press)
+            run.pressed = True
         # WHAT THE JOB WAS FOR: the products its payload names (a Build task, handed `products` by
         # the pool), else the product this type is the maker of. A Generate run of the music
         # product is Music's run; an Identify run of faces alone is not Watermarks'.
@@ -264,11 +283,23 @@ class Ledger(RunReads, RowsSaid, Estimates):
             run.pressed_for.update(made)
         return run
 
-    def opened(self, job_type: str, asset_id: str | None, opens: int, path: str | None) -> None:
-        """A job opened its file `opens` times, tallied to its family's open run."""
-        run = self._open.get(self.family_of(job_type))
+    def began(self, job: Job, products: Iterable[str] | None) -> Run:
+        """`started` for a task of the queue. A press names itself on its top, and on the files of
+        a press over some files."""
+        press = job.parent_id or job.id if products and job.requested_by else None
+        return self.started(job.type, requested_by=job.requested_by, products=products, press=press)
+
+    def _end(self, family: Family, now: int) -> None:
+        """The pass's open run is over, as of its last work; `_write_ended` writes it."""
+        run = self._open.pop(family)
+        run.finished_at = self._idle_since.pop(family, (0.0, now))[1]
+        self._ended.append(run)
+
+    def opened(self, job: Job, asset_id: str | None, opens: int, path: str | None) -> None:
+        """A job opened its file `opens` times, tallied to its pass's open run."""
+        run = self._open.get(pass_of(self.family_of(job.type), job.payload.get("products")))
         if run is not None:
-            self._opens.add(run.id, asset_id, job_type, opens, path)
+            self._opens.add(run.id, asset_id, job.type, opens, path)
 
     def finished(
         self,
@@ -406,15 +437,22 @@ class Ledger(RunReads, RowsSaid, Estimates):
         counted.n += max(0, files)
         counted.ms += milliseconds
 
-    def stopped_by_hand(self, job_types: Iterable[str] | None = None) -> None:
+    def stopped_by_hand(
+        self, job_types: Iterable[str] | None = None, products: Iterable[str] = ()
+    ) -> None:
         """Somebody stopped work. The open runs it belonged to end as stopped when they next settle.
 
         With no types every open run with work to stop is: one that has made everything and only
-        waits out its gap to close finished, and stays so. With types only their families', so one
-        cancelled pass is not a Generate run beside it, and its short run stays out of the next
-        price.
+        waits out its gap to close finished, and stays so. With types only their passes', by the
+        `products` the stopped work named, so one cancelled pass is not a Generate run beside it,
+        and its short run stays out of the next price.
         """
-        families = None if job_types is None else {self.family_of(one) for one in job_types}
+        named = tuple(products)
+        families = (
+            None
+            if job_types is None
+            else {pass_of(self.family_of(one), named) for one in job_types}
+        )
         for family, run in self._open.items():
             stops = (
                 self.nothing_left_since(family) is None if families is None else family in families
@@ -429,18 +467,41 @@ class Ledger(RunReads, RowsSaid, Estimates):
         *,
         settings: Mapping[str, object],
         stepped_back: bool = False,
+        passes: Mapping[str, Collection[Family]] | None = None,
     ) -> None:
         """Close the runs whose family has nothing left, and write the rest through.
 
         Called on the pool's own timer with the queue's per-type unfinished counts, which the pool
         has already read for the machine budget: one read, two readers. `stepped_back` is whether
-        the work runs on a share now. A second caller waits: what it finds closed is written.
+        the work runs on a share now; `passes`, whose the due tasks of a type that names its
+        products are (`JobQueue.passes_due`). A second caller waits: what it finds closed is written.
         """
         async with self._settling:
-            await self._settle(unfinished, settings, stepped_back)
+            await self._settle(self._busy_among(unfinished, passes), settings, stepped_back)
+
+    def _busy_among(
+        self,
+        unfinished: Mapping[str, int],
+        passes: Mapping[str, Collection[Family]] | None,
+    ) -> set[Family]:
+        """The passes with work due: a type's own, or those its tasks name products of."""
+        busy: set[Family] = set()
+        for job_type, count in unfinished.items():
+            if count > 0:
+                busy.update((passes or {}).get(job_type) or (self.family_of(job_type),))
+        return busy
+
+    async def _presses_over(self) -> None:
+        """Forget the presses with nothing left, so their runs can end (`_press_ended`)."""
+        asked = sorted({one for run in self._open.values() for one in run.presses})
+        if asked:
+            rows = await self._db.fetch_all(PRESSES_GOING, (json.dumps(asked),))
+            over = set(asked) - {str(row["root_id"]) for row in rows}
+            for run in self._open.values():
+                run.presses -= over
 
     async def _settle(
-        self, unfinished: Mapping[str, int], settings: Mapping[str, object], stepped_back: bool
+        self, busy: set[Family], settings: Mapping[str, object], stepped_back: bool
     ) -> None:
         """One pass, under `_settling`."""
         # Taken before the first wait: the counts say nothing of a run opened after them.
@@ -465,7 +526,6 @@ class Ledger(RunReads, RowsSaid, Estimates):
         # This process's first tick and a settings change move every price; a run's close, its own.
         for family in LONG_PASSES if changed else ():
             await self._keep_prices(family)
-        busy = {self.family_of(job_type) for job_type, count in unfinished.items() if count > 0}
         self._reading = Family.SCAN in busy
         mono = time.monotonic()
         for family in busy:
@@ -474,20 +534,31 @@ class Ledger(RunReads, RowsSaid, Estimates):
                 beside = any(one is not family for one in busy if one in LONG_PASSES)
                 self._busy(family, mono, mono - ticked, beside)
         await self._write_ended(now)
+        await self._presses_over()
         for family, run in going:
             run.settings = dict(settings)
             await run.done.ask(self._db.fetch_all)
-            was_idle = family in self._idle_since
-            if family in busy or (not run.stopped and self._batch_goes_on(family, busy, mono, now)):
-                # Idle, it is written as of its last work, when a stop would have to end it.
-                idle = self._idle_since.get(family)
-                ran_out = idle is not None and not was_idle
-                if ran_out or time.monotonic() - run.last_flushed >= FLUSH_EVERY_SECONDS:
-                    await self._write(run, now if idle is None else idle[1])
-                continue
-            run.finished_at = self._idle_since.pop(family, (mono, now))[1]
-            self._ended.append(self._open.pop(family))
-            await self._write_ended(now)
+            if self._open.get(family) is run:  # No press ended it meanwhile.
+                await self._settle_run(run, busy, mono, now)
+
+    async def _settle_run(self, run: Run, busy: set[Family], mono: float, now: int) -> None:
+        """Write one open run through, or end it where its work is done."""
+        family = run.family
+        was_idle = family in self._idle_since
+        # Of a press that is over the pass may go on with files as they come in: nobody pressed those.
+        press_over = run.pressed and not run.presses and bool(busy & {family, Family.SCAN})
+        goes_on = family in busy or (
+            not run.stopped and self._batch_goes_on(family, busy, mono, now)
+        )
+        if goes_on and not press_over:
+            # Idle, it is written as of its last work, when a stop would have to end it.
+            idle = self._idle_since.get(family)
+            ran_out = idle is not None and not was_idle
+            if ran_out or time.monotonic() - run.last_flushed >= FLUSH_EVERY_SECONDS:
+                await self._write(run, now if idle is None else idle[1])
+            return
+        self._end(family, now)
+        await self._write_ended(now)
 
     async def _write_ended(self, now: int) -> None:
         """Write each run that is over. It left the open runs first, so a task that finishes during
@@ -646,22 +717,27 @@ class Ledger(RunReads, RowsSaid, Estimates):
             await connection.execute(_FORGET_PRICES, (family.value, self._profile))
             await connection.executemany(_KEEP_PRICE, rows)
 
-    def _over(self, family: Family, stopped: bool, unfinished: Mapping[str, int]) -> bool:
-        """Whether a run has no work left to come: its family's, or a read's that would feed it."""
-        busy = {self.family_of(job_type) for job_type, count in unfinished.items() if count > 0}
+    @staticmethod
+    def _over(family: Family, stopped: bool, busy: Collection[Family]) -> bool:
+        """Whether a run has no work left to come: its pass's, or a read's that would feed it."""
         fed = family in LONG_PASSES and Family.SCAN in busy
         return stopped or not (family in busy or fed)
 
-    async def start(self, unfinished: Mapping[str, int] | None = None) -> None:
+    async def start(
+        self,
+        unfinished: Mapping[str, int] | None = None,
+        passes: Mapping[str, Collection[Family]] | None = None,
+    ) -> None:
         """Close whatever the last process left open, given the queue's work still due: a run with
         none of it left had ended, and the others were interrupted."""
+        busy = self._busy_among(unfinished or {}, passes)
         for run in [run_record(row) for row in await self._db.fetch_all(_LEFT_OPEN)]:
-            await self._close_left_open(run, unfinished or {})
+            await self._close_left_open(run, busy)
         await self._db.execute("DELETE FROM said_times")
 
-    async def _close_left_open(self, run: RunRecord, unfinished: Mapping[str, int]) -> None:
+    async def _close_left_open(self, run: RunRecord, busy: Collection[Family]) -> None:
         family = Family(run.family)
-        over = self._over(family, run.stopped, unfinished)
+        over = self._over(family, run.stopped, busy)
         how = BY_HAND if run.stopped else 0 if over else INTERRUPTED
         async with telling(self._db, EVERY_ADMIN, About.JOBS) as connection:
             await connection.execute(_CLOSE_LEFT_OPEN, (how, run.id))
@@ -674,15 +750,20 @@ class Ledger(RunReads, RowsSaid, Estimates):
                 await self._say_it_ran(connection, ended, name, kept)
         log.info("ledger.run_left_open", family=run.family, run_id=run.id, over=over)
 
-    async def close(self, unfinished: Mapping[str, int]) -> None:
+    async def close(
+        self,
+        unfinished: Mapping[str, int],
+        passes: Mapping[str, Collection[Family]] | None = None,
+    ) -> None:
         """Sift is stopping: end the runs whose work is done and write the rest through, for the
         next start to close."""
         now = int(time.time())
+        busy = self._busy_among(unfinished, passes)
         for over in self._ended:
             await self._finish(over, now)
         for family, run in list(self._open.items()):
             ended = self._idle_since.get(family, (0.0, now))[1]
-            if self._over(family, run.stopped, unfinished):
+            if self._over(family, run.stopped, busy):
                 run.finished_at = ended
                 del self._open[family]
                 await self._finish(run, now)
