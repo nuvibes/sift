@@ -18,7 +18,7 @@
     "user_state": 9,
     "music": 6,
     "stash_boxes": 21,
-    "visibility": 53,
+    "visibility": 54,
     "gone_from_hidden": 4,
     "importing": 1,
     "player": 7,
@@ -4979,7 +4979,8 @@
     "workbench_totals_subject_changes": "workbench_decision_subjects",
     "workbench_totals_subject_goes": "workbench_decision_subjects",
     "vis_recompute_catch_up": "visibility_step_catch_up",
-    "vis_recompute_total": "visibility_step_total"
+    "vis_recompute_total": "visibility_step_total",
+    "vis_asset_locations_root_gone": "asset_locations"
   },
   "views": {
     "viewer_words_step_shown": "create view viewer_words_step_shown ( slot , asset_id ) as select null , null where 0",
@@ -5278,7 +5279,7 @@
     "visibility_triggers_made": [
       {
         "id": 1,
-        "digest": "2b63a236562450fb255ef847e7e28a6167ca805aa73c9ff14943f6a6dfd7cc5d"
+        "digest": "c3de6108061f73f555afd696aaa6bcb631424eb89614128ddd1abc3b07fb77e9"
       }
     ]
   }

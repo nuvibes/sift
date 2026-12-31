@@ -270,6 +270,7 @@
     "vis_granting_update",
     "vis_granting_update_was",
     "vis_recompute_catch_up",
-    "vis_recompute_total"
+    "vis_recompute_total",
+    "vis_asset_locations_root_gone"
   ]
 }

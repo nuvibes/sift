@@ -276,6 +276,24 @@ SELECT u.id, 'asset', v.asset_id, 0
     NOT_KEPT=splice(_NOT_KEPT, KIND="asset", THING="v.asset_id"),
 )
 
+# The same two for files whose rows are taken before their library folder goes.
+_ROWS_GOING: Final = (
+    splice(
+        _KNOWN_NOW.replace("known = 0", "(known = 0 OR held = 0)"),
+        OR_ITSELF="",
+        WHICH="thing_id IN (SELECT value FROM json_each(:files))",
+    ),
+    splice(
+        """
+INSERT INTO gone_from_hidden (user_id, kind, thing_id, held)
+SELECT u.id, 'asset', v.asset_id, 0
+  FROM users u CROSS JOIN json_each(:files) going
+  CROSS JOIN viewer_assets v ON v.user_id = u.id AND v.asset_id = going.value AND v.concealed = 1
+ WHERE {{NOT_KEPT}}""",
+        NOT_KEPT=splice(_NOT_KEPT, KIND="asset", THING="v.asset_id"),
+    ),
+)
+
 # A hide Sift gave the file as it left a folder that hid it (`held_follows`) is not the User's own:
 # the file is held through that folder still.
 # What holds a file in the Hidden of each User whose verdict says so, but for one who hid the file
@@ -514,6 +532,13 @@ async def keep(connection: Connection, kind: str, *things: str) -> None:
     for thing in things:
         await connection.execute(_SEEN[kind], {"thing": thing})
         await connection.execute(_KEEP[kind], {"thing": thing})
+
+
+async def keep_files(connection: Connection, files: str) -> None:
+    """Whose Hidden each of `files` (JSON) is in, as `gone_root_departs` writes it: in the write
+    that takes their rows, which leaves that trigger none of them to read."""
+    for statement in _ROWS_GOING:
+        await connection.execute(statement, {"files": files})
 
 
 async def goes(connection: Connection, kind: str, *things: str) -> None:

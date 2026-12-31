@@ -136,7 +136,7 @@ log = get_logger(__name__)
 
 
 COMPONENT = "visibility"
-VERSION = 53
+VERSION = 54
 
 
 def _agree_on_keys(new: Watched) -> None:
@@ -682,7 +682,16 @@ def _steps() -> tuple[tuple[int, int, _Step], ...]:
         (50, 51, _alone(lead_with_the_folders_above)),
         (51, 52, _alone(add_up_large_losses)),
         (1, 53, _alone(keep_the_total_whole)),
+        (53, 54, _alone(pass_over_copies_nobody_has)),
     )
+
+
+async def pass_over_copies_nobody_has(connection: Connection) -> None:
+    """The version 54 step, safe to run again: the triggers rewritten so a copy going decides
+    nothing where nobody has its file. Nothing stored is read or moved."""
+    await _drop_triggers(connection)
+    await _create_triggers(connection)
+    log.info("visibility.copies_passed_over")
 
 
 async def keep_the_total_whole(connection: Connection) -> None:

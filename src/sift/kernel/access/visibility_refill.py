@@ -22,6 +22,7 @@ import time
 import weakref
 from bisect import bisect_right
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -311,15 +312,17 @@ async def _adds_up(database: Database, paced: Paced) -> bool:
     return many is not None and await database.fetch_one(_BEFORE_THE_SUMS) is None
 
 
-async def _add_up(database: Database, paced: Paced) -> bool:
+async def _add_up(database: Database, paced: Paced, *, alone: bool = False) -> bool:
     """One batch of owed files read and added up, then its sums kept in one write. Read while no
-    page is kept waiting: a file taken meanwhile throws it away. False where the fold takes them."""
+    page is kept waiting: a file taken meanwhile throws it away. False where the fold takes them.
+    `alone` where the caller holds `no_page_runs`."""
     with vsum.reading() as folded:
         batch = await vsum.read_batch(database, paced.sums.size)
         if batch is None:
             paced.folds_first = vsum.FOLDS_BETWEEN
             return False
-        async with no_page_runs(database), database.write() as connection:
+        turn = nullcontext() if alone else no_page_runs(database)
+        async with turn, database.write() as connection:
             began = time.monotonic()
             kept = await vsum.write_batch(connection, batch, folded)
         held_ms = (time.monotonic() - began) * 1000
@@ -335,6 +338,41 @@ async def _add_up(database: Database, paced: Paced) -> bool:
             paced.thrown, paced.folds_first = 0, vsum.FOLDS_BETWEEN
     paced.pause = paced.sums.pause
     return True
+
+
+_REFILLED = "SELECT 1 FROM visibility_refill LIMIT 1"
+
+
+async def settle_what_is_owed(database: Database) -> None:
+    """The pages run here, past every filing, until no file is owed to a count: for work that
+    holds `no_page_runs` and gives the files' own filing back only if it stops."""
+    from sift.kernel.changes import About, announce
+
+    paced = PACED()
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    while await database.fetch_one(vs.ANY_FILE_OWED) is not None:
+        if await _drop_emptied(database, paced):
+            await asyncio.sleep(paced.pause)
+            continue
+        refilled = await database.fetch_one(_REFILLED) is not None
+        if paced.folds_first:
+            paced.folds_first -= 1
+        elif (
+            not refilled
+            and await database.fetch_one(vsum.MANY_OWED, {"from": vsum.SUMMED_FROM})
+            and await _add_up(database, paced, alone=True)
+        ):
+            await asyncio.sleep(paced.pause)
+            continue
+        pacer = paced.refill if refilled else paced.fold
+        async with database.write() as connection:
+            began = time.monotonic()
+            if refilled and (user := await refill_page(connection, pacer.size)) is not None:
+                announce(Audience.of_user(user), About.LIBRARY)
+            else:
+                announce(await vs.fold_owed(connection, pacer.size), About.LIBRARY)
+        paced.held(pacer, began)
+        await asyncio.sleep(paced.pause)
 
 
 async def _next_page(database: Database, paced: Paced) -> bool:

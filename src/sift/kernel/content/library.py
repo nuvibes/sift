@@ -746,6 +746,9 @@ class LibraryStore:
 
     async def delete_root(self, root_id: str, *, actor: Actor) -> bool:
         """Forget a root and everything indexed under it, keeping its assets; touches no file."""
+        # Imported here: who may see a file is decided above this layer.
+        from sift.kernel.access.visibility_withdrawing import root_taken_first
+
         if not is_id(root_id):
             return False
         located = [
@@ -753,8 +756,7 @@ class LibraryStore:
             for row in await self._db.fetch_all(_LOCATED_UNDER_ROOT, (root_id,))
         ]
         named = await self._db.fetch_one("SELECT name FROM library_roots WHERE id = ?", (root_id,))
-        await self._waiting_read_first()
-        async with self._db.write() as connection:
+        async with root_taken_first(self._db, root_id), self._db.write() as connection:
             rows = list(await connection.execute_fetchall(_DELETE_ROOT, (root_id,)))
             if rows:
                 announce_arrival()

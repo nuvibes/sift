@@ -349,6 +349,7 @@ RUN_FOLD = "INSERT INTO visibility_step_fold (user_id) VALUES (NULL)"
 RUN_FOLD_PAGE = "INSERT INTO visibility_step_fold_page (user_id) VALUES (NULL)"
 
 #: Whether any file is owed past its write, a sum of them is left, or a move waits.
+ANY_FILE_OWED = "SELECT 1 FROM visibility_owed WHERE owed = 1 LIMIT 1"
 ANY_OWED = (
     "SELECT 1 FROM visibility_owed WHERE owed = 1 UNION ALL "  # noqa: S608
     + visibility_sums.ANY

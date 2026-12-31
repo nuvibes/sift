@@ -14,6 +14,9 @@ own write comes first, so every file decided from then on is decided without it 
 back, and the pages take only what no other grant shows. The press answers after the last, or hands
 them to a task (`left_to_a_task`). A stop between pages is finished by the next start, before
 anything is served.
+
+A library folder's removal takes its files from everybody first (`root_taken_first`), and lets the
+counts settle while its places still say what they held: the delete then has nothing to decide.
 """
 
 from __future__ import annotations
@@ -29,11 +32,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from sift.kernel.access import (
+    gone_from_hidden,
     viewer_leftover,
     visibility_deferred,
     visibility_moving,
     visibility_owing,
     visibility_refill,
+    visibility_settled,
 )
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.audience import NOBODY, Audience
@@ -209,6 +214,98 @@ async def withdrawn_first(
             yield
         if 0 < len(rows) < TAKEN_IN_PLACE:
             # Taken by the write just made, which names nobody whose files it leaves owed.
+            for about in (About.LIBRARY, About.TAKEN):
+                announce_now(Audience.of(users), about)
+
+
+_THERE = (
+    "SELECT DISTINCT l.asset_id AS asset_id, EXISTS (SELECT 1 FROM asset_locations e"
+    " WHERE e.asset_id = l.asset_id AND e.root_id <> :id) AS elsewhere"
+    " FROM asset_locations l WHERE l.root_id = :id ORDER BY l.asset_id"
+)
+# What the counts hold of a file with a copy elsewhere, read before the write that takes this one.
+_READ_FIRST = (
+    vt._CLEAR_PENDING,
+    "INSERT INTO visibility_pending (user_id, asset_id) SELECT u.id, f.value"
+    " FROM json_each(:files) f CROSS JOIN assets a ON a.id = f.value CROSS JOIN users u",
+    visibility_settled.RUN.replace("<<STEP>>", visibility_settled.TOUCH),
+    visibility_settled.RUN.replace("<<STEP>>", visibility_settled.OWE),
+    vt._CLEAR_PENDING,
+)
+_WHO_HAS_ANY = (
+    "SELECT u.id AS user_id FROM users u WHERE EXISTS (SELECT 1 FROM json_each(:files) f"
+    " CROSS JOIN viewer_assets v ON v.user_id = u.id AND v.asset_id = f.value)"
+)
+_TOP_FOLDER = "SELECT id FROM folders WHERE root_id = :id AND rel_path = ''"
+_FILE_THE_ROOT = (
+    "INSERT INTO visibility_filing (user_id, object_type, object_id)"
+    " SELECT value, 'root', :root FROM json_each(:users) WHERE true"
+    " ON CONFLICT DO UPDATE SET after = ''"
+)
+
+
+async def _take_the_root(
+    database: Database, root_id: str, files: Sequence[str], users: Sequence[Row]
+) -> None:
+    """Every file taken from everybody, a page a write. Filed again for them before the first, so
+    a stop, or a removal not made after all, gives them back in pages."""
+    top = await database.fetch_one(_TOP_FOLDER, {"id": root_id})
+    whom = json.dumps([str(row["user_id"]) for row in users])
+    asked = {"users": whom, "kind": FOLDER, "id": None if top is None else str(top["id"])}
+    first = max(FIRST_PAIRS // len(users), 1)
+    pacer = PagePacer(first, most=MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+    theirs = Audience.of(users)
+    at = 0
+    while at < len(files):
+        page = files[at : at + pacer.size]
+        async with database.write() as connection:
+            began = time.monotonic()
+            if at == 0:
+                await connection.execute(_FILE_THE_ROOT, {"users": whom, "root": root_id})
+            bound = asked | {"files": json.dumps(page)}
+            await gone_from_hidden.keep_files(connection, bound["files"])
+            for statement in _TAKE:
+                # nosemgrep: sift-no-string-built-sql (module constants)
+                await connection.execute(statement, bound)
+            at += len(page)
+            answers_moved(theirs)
+        pacer.held((time.monotonic() - began) * 1000)
+
+
+async def _read_first(database: Database, files: Sequence[str]) -> None:
+    """Each of these files' counted members read, a page a write, and left owed: nothing of theirs
+    moves, so every count reads as it did."""
+    pacer = PagePacer(PRESS_FIRST_PAGE, most=PRESS_MOST_PAGE, target_ms=PRESS_HOLD_TARGET_MS)
+    at = 0
+    while at < len(files):
+        page = {"files": json.dumps(files[at : at + pacer.size])}
+        at += pacer.size
+        async with database.write() as connection:
+            began = time.monotonic()
+            for statement in _READ_FIRST:
+                # nosemgrep: sift-no-string-built-sql (module constants)
+                await connection.execute(statement, page if ":files" in statement else {})
+        pacer.held((time.monotonic() - began) * 1000)
+
+
+@asynccontextmanager
+async def root_taken_first(database: Database, root_id: str) -> AsyncIterator[None]:
+    """Around the write that deletes a library folder: the files it leaves with no place taken from
+    everybody first and their counts settled, and no page run meanwhile, which would give them
+    back. Whoever loses one sees less from the first page on, and is told once."""
+    async with visibility_refill.no_page_runs(database):
+        if await database.fetch_one(visibility_moving.ANY_WAITING) is not None:
+            await _read_the_waiting(database)
+        rows = await database.fetch_all(_THERE, {"id": root_id})
+        files = [str(row["asset_id"]) for row in rows if not row["elsewhere"]]
+        users = await database.fetch_all(_WHO_HAS_ANY, {"files": json.dumps(files)})
+        with told_whole(Audience.of(users)):
+            if users:
+                await _take_the_root(database, root_id, files, users)
+                await visibility_refill.settle_what_is_owed(database)
+                log.info("visibility.root_taken", users=len(users), files=len(files))
+            await _read_first(database, [str(row["asset_id"]) for row in rows if row["elsewhere"]])
+            yield
             for about in (About.LIBRARY, About.TAKEN):
                 announce_now(Audience.of(users), about)
 

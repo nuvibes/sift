@@ -22,6 +22,7 @@ from sift.kernel.access import (
     visibility_walls,
 )
 from sift.kernel.access.visibility_by_link import WAYS
+from sift.kernel.access.visibility_copies import _FILE_STAYS, ROOT_GONE_WHEN, going
 from sift.kernel.access.visibility_deferred import narrowing as _narrowing
 from sift.kernel.access.visibility_deferred import widening as _widening
 from sift.kernel.access.visibility_kinds import Counted
@@ -186,11 +187,6 @@ def _pair(
     ]
 
 
-# Whether the file of the row going is still there. A file's own delete takes its answers and counts
-# whole (`_file_going`) before the cascade takes its rows, which then have nothing left to move.
-_FILE_STAYS = "EXISTS (SELECT 1 FROM assets WHERE id = OLD.asset_id)"
-
-
 def _folders(halves: _Recompute) -> _Named:
     """The folder tree: ancestry rows, and the copies under a folder that moves or goes."""
     return [_folder_arrives(), _folder_goes(halves), _folder_moves(halves)]
@@ -330,7 +326,7 @@ def _memberships(halves: _Recompute, by_table: dict[str, Watched]) -> _Named:
     for table, one in by_table.items():
         events = (
             ("insert", "INSERT", new, ("NEW",), _not_already_held(table, one.keys, updating=False)),
-            ("delete", "DELETE", old, ("OLD",), "" if halves.version_13 else _FILE_STAYS),
+            ("delete", "DELETE", old, ("OLD",), "" if halves.version_13 else going(table)[0]),
             (
                 "update",
                 one.update,
@@ -351,10 +347,21 @@ def _memberships(halves: _Recompute, by_table: dict[str, Watched]) -> _Named:
                     table,
                     *halves.split(pairs, table=table),
                     when=held,
-                    after_when=_FILE_STAYS if verb == "delete" and not halves.version_13 else "",
+                    after_when=going(table)[1]
+                    if verb == "delete" and not halves.version_13
+                    else "",
                 )
                 continue
             made.append(_filed_once(halves, stem + "_before", event, table, pairs, rows, held))
+    if not halves.version_13:
+        # Whatever is left of a file whose copy goes with its library folder is decided once, when
+        # the write ends.
+        name = "vis_asset_locations_root_gone"
+        body = [visibility_settled.undecided("OLD.asset_id", "1")]
+        ddl = _trigger(
+            name, "DELETE", "asset_locations", body, when=ROOT_GONE_WHEN, timing="BEFORE"
+        )
+        made.append((name, ddl))
     return made
 
 
