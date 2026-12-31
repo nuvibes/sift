@@ -60,14 +60,14 @@ def rules(list_name: str) -> tuple[Rule, ...]:
     )
 
 
-#: The ratcheted word lists, by the name each check is recorded under: none is left, since every
-#: list reached zero. A list added later starts here and leaves once its rewrite is done.
-RATCHETED: tuple[str, ...] = ()
+#: The ratcheted word lists, by the name each check is recorded under. A list starts here and leaves
+#: for `HELD_AT_ZERO` once its rewrite is done.
+RATCHETED: tuple[str, ...] = ("plainer_words", "capital_names")
 
 #: The word lists held at ZERO: one occurrence anywhere fails, and a ratchet would let `--record`
 #: write a regression down as the new number. `paths` is read over the documents too
 #: (`test_paths_are_breadcrumbs.py`). `phrasing` is a sentence's shape rather than its words (a
-#: stand-in for the plain word, a missing subject, a slogan, over 25 words).
+#: stand-in for the plain word, a missing subject, a slogan, over 45 words).
 HELD_AT_ZERO = (
     "spelling",
     "typography",

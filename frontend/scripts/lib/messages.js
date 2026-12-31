@@ -25,7 +25,7 @@ export const MESSAGES = {
 	Problem: {
 		kind: 'notice',
 		props: ['message'],
-		handedIn: 'tests/gates/test_refusals_are_two_sentences.py'
+		handedIn: 'tests/gates/test_refusals_are_three_sentences.py'
 	}
 };
 

@@ -51,7 +51,7 @@ swap:
   # and/or
   '\band/or\b': a rewrite without and/or
   # user
-  '\busers can\b': you can
+  '(?<!other )\busers can\b': you can
   # recommend
   '\bwe recommend\b': "it's recommended, or it's a good idea to"
   # link (n.)

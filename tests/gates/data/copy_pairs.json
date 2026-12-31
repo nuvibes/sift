@@ -1,0 +1,376 @@
+{
+	"_note": "The standard for a sentence on a screen, in examples: `was` is a sentence that read badly, `now` is how it is written instead. Every `now` passes every copy check, and tests/gates/test_copy_pairs.py counts how many of `was` a check refuses, a number that may only rise. Read these before writing a sentence.",
+	"refused_at_least": 25,
+	"pairs": [
+		{
+			"kind": "message",
+			"was": "Press files, People, Sites, tags, Collections, Photo Sets and songs to add them to the swap. Press the same thing again to remove it.",
+			"now": "Choose files, People, Sites, Tags, Collections, Photo Sets or Songs to add them to the Swap."
+		},
+		{
+			"kind": "message",
+			"was": "No filters yet. The filters you choose show here.",
+			"now": "No filters selected yet."
+		},
+		{
+			"kind": "message",
+			"was": "Show folders in columns",
+			"now": "Show folders as columns"
+		},
+		{
+			"kind": "message",
+			"was": "Search for the words",
+			"now": "Search"
+		},
+		{
+			"kind": "message",
+			"was": "Find files by what is in them, with no tags needed",
+			"now": "Find files using natural language descriptions"
+		},
+		{
+			"kind": "message",
+			"was": "Smart Search can find 314,408 of the 344,459 files Sift has read so far.",
+			"now": "Smart Search has processed 314,408 of the 344,459 files Sift has so far."
+		},
+		{
+			"kind": "message",
+			"was": "No picture yet.",
+			"now": "No thumbnail yet."
+		},
+		{
+			"kind": "message",
+			"was": "Shared: guests you chose can see this item, set on the item itself. Press to see why.",
+			"now": "Shared: guests you chose can see this Collection, set on the Collection itself. Press for more details."
+		},
+		{
+			"kind": "message",
+			"was": "Sift ticks this for you when a stash-box that lists creators as people knows this person. You can also tick it yourself.",
+			"now": "Sift selects this for you when a stash-box lists a PMV creator as a person. You can also select it yourself."
+		},
+		{
+			"kind": "message",
+			"was": "One per line, in your own words.",
+			"now": "One per line."
+		},
+		{
+			"kind": "message",
+			"was": "The next file at random",
+			"now": "Choose a random file"
+		},
+		{
+			"kind": "message",
+			"was": "Folders whose names look like a person or a Site, for you to confirm.",
+			"now": "Folders whose names Sift thinks could be a Person or a Site."
+		},
+		{
+			"kind": "message",
+			"was": "Choose which copy to keep where files look alike or are stored twice.",
+			"now": "Manage duplicate files."
+		},
+		{
+			"kind": "message",
+			"was": "Confirm who is in your files where Sift isn't sure.",
+			"now": "Make decisions about files Sift has processed using facial recognition."
+		},
+		{
+			"kind": "message",
+			"was": "Fingerprint the music in your files to match files that share a song.",
+			"now": "Use music recognition to match Songs to your files."
+		},
+		{
+			"kind": "message",
+			"was": "Files Sift held back or couldn't import, for you to check.",
+			"now": "Files Sift didn't download or process."
+		},
+		{
+			"kind": "message",
+			"was": "Every Site uses your own connection.",
+			"now": "Every Site uses your own IP address."
+		},
+		{
+			"kind": "message",
+			"was": "Send files to another person's Sift, or receive files from it, through one of your tunnels.",
+			"now": "Send files to or receive files from another person's Sift."
+		},
+		{
+			"kind": "message",
+			"was": "Send files to another person's Sift, receive files from it, or both. Sift gives you a token to send to that person.",
+			"now": "Send files to another person's Sift, receive files from it, or both."
+		},
+		{
+			"kind": "message",
+			"was": "Paste the token the other person sent you, and choose where the files you receive are saved.",
+			"now": "Join a Swap."
+		},
+		{
+			"kind": "message",
+			"was": "You and the other person each send files. One of you starts the exchange and sends a token, and the other joins with that token.",
+			"now": "You and the other person each send files. One of you starts the exchange, and the other joins."
+		},
+		{
+			"kind": "message",
+			"was": "No guest has asked for a swap.",
+			"now": "No guests have asked for a Swap yet."
+		},
+		{
+			"kind": "help",
+			"was": "Go back to any swap that hasn't ended, whichever admin or browser opened it.",
+			"now": "Resume a Swap that hasn't ended yet."
+		},
+		{
+			"kind": "help",
+			"was": "Open any swap that has ended, newest first, to read its receipt and undo it.",
+			"now": "Review previous Swaps."
+		},
+		{
+			"kind": "help",
+			"was": "Name a device you've swapped with, forget the device, or swap with it again.",
+			"now": "Previous devices you've swapped with."
+		},
+		{
+			"kind": "message",
+			"was": "Name a device to recognize it next time. Swap again starts a swap that only that device can join, set up like your last swap with it. You still send a new token and compare the code.",
+			"now": "Give a device a memorable name for your next Swap with it. Swapping with it again starts a Swap that only that device can join. You'll still need to send a new token to the other person."
+		},
+		{
+			"kind": "message",
+			"was": "Enter your PIN to see what you've hidden. Hidden files then show on this device until Hidden locks again.",
+			"now": "Enter your PIN to see your hidden files. They'll be visible until Hidden is locked again. Hidden files are only hidden from you, and other users can still see what you share with them."
+		},
+		{
+			"kind": "message",
+			"was": "Your library, your viewing and your organizing, in numbers. Nothing here leaves the computer running Sift.",
+			"now": "Insights into how you use Sift."
+		},
+		{
+			"kind": "help",
+			"was": "Choose which folders of photos and videos Sift imports, and scan, change or remove the ones you've added.",
+			"now": "Choose which folders containing your media Sift imports from."
+		},
+		{
+			"kind": "help",
+			"was": "Import a folder of photos and videos, and every new file that's added to the folder later.",
+			"now": "Add a folder Sift imports and processes media from."
+		},
+		{
+			"kind": "help",
+			"was": "Change a library folder's location when you move its files to another drive or NAS, so Sift keeps their tags, ratings and People. Copy the files to the new location yourself first, because Sift doesn't copy, move or delete any file.",
+			"now": "Change a library folder's location when you move its files to another drive or NAS so Sift keeps their Tags, ratings and People."
+		},
+		{
+			"kind": "message",
+			"was": "Press folders until you're in the one that holds the copy of your files.",
+			"now": "Select folders until you're in the one that holds the copy of your files."
+		},
+		{
+			"kind": "help",
+			"was": "Move files to another folder once Sift finishes importing them, so one folder holds only what's new.",
+			"now": "Sift imports and processes files much quicker from fast storage devices like Solid State Drives (SSDs). This setting allows you to have the speed gains of Sift importing and processing files on a smaller, faster storage device before moving them to a larger, slower or more long-term storage device once Sift finishes importing and processing them."
+		},
+		{
+			"kind": "label",
+			"was": "Move finished files",
+			"now": "Move finished files to another storage location"
+		},
+		{
+			"kind": "message",
+			"was": "191 files stayed where they were: Sift couldn't copy the file to that folder (No such file or directory), so the file stays where it was.",
+			"now": "191 files weren't moved. Sift couldn't copy the files to the destination folder. (No such file or directory)"
+		},
+		{
+			"kind": "help",
+			"was": "Pick a folder in your library, then the folder its finished files go to.",
+			"now": "Pick an origin folder in your library, then a destination folder its files move to once Sift has imported and processed its files."
+		},
+		{
+			"kind": "message",
+			"was": "Sift can't hold back files another program writes into the folder, so each one moves as soon as Sift finishes with it. An archive moves as one file, after Sift finishes every picture in it. Anyone you shared the original folder with keeps seeing the files only if you share the new folder with them too.",
+			"now": "Each file moves as soon as Sift is done importing and processing it. A .zip folder moves as one file after Sift finishes every picture inside it. Anyone you shared the origin folder with only keeps seeing the files if you share the new destination folder with them too."
+		},
+		{
+			"kind": "help",
+			"was": "Give a library folder its own import settings when it needs something different from the rest. For example, skip previews in a scratch folder, or recognize faces in one folder and not in another.",
+			"now": "Assign folder-specific import settings."
+		},
+		{
+			"kind": "label",
+			"was": "Describe files for Smart Search as they're imported",
+			"now": "Process files for Smart Search as they're imported"
+		},
+		{
+			"kind": "help",
+			"was": "Move Sift's own data, not your media, to another drive on the computer running Sift, with Sift unavailable during the move.",
+			"now": "Move Sift's own data, not your media, to another drive on the computer running Sift. Sift becomes unavailable during the move."
+		},
+		{
+			"kind": "help",
+			"was": "Choose when each task runs, and see what Sift is doing.",
+			"now": "Choose when each task runs, and see what Sift is working on."
+		},
+		{
+			"kind": "help",
+			"was": "Choose the hours when nobody uses the computer running Sift, so tasks can run then without slowing anyone down.",
+			"now": "Choose a time frame when you're not using the computer running Sift, so tasks can run without affecting you."
+		},
+		{
+			"kind": "help",
+			"was": "Let Sift download from Sites that need you signed in, and send a Site's downloads through a tunnel.",
+			"now": "Store cookies for Sites that need them for downloads, or set up a tunnel."
+		},
+		{
+			"kind": "help",
+			"was": "Add cookies so Sift can download from Sites that show their files only when you're signed in. Sift locks the cookies with your password and never shows them again.",
+			"now": "Add cookies so Sift can download from Sites that need them. Sift encrypts the cookies with your password."
+		},
+		{
+			"kind": "help",
+			"was": "Use a tunnel to hide your own IP address from a Site, or to download what the Site blocks in your region. Sift supports WireGuard tunnels.",
+			"now": "Set up a tunnel to hide your IP address from a Site you download from, to use with a Swap, or to download from Sites that are restricted or that require age verification to access. Sift supports WireGuard configuration files for tunnels."
+		},
+		{
+			"kind": "message",
+			"was": "A Site set to a tunnel that isn't connected doesn't download at all. Sift never falls back to your own connection.",
+			"now": "A Site set to use a tunnel that isn't connected doesn't download at all. When a Site is set to download using a tunnel, Sift never falls back to using your own IP address."
+		},
+		{
+			"kind": "help",
+			"was": "Choose a file above or paste the configuration, which Sift encrypts and never shows again.",
+			"now": "Choose a file above or paste the configuration."
+		},
+		{
+			"kind": "help",
+			"was": "Every Site uses your own IP address unless you choose a tunnel for it.",
+			"now": "Every Site uses your own IP address unless you select a tunnel for it."
+		},
+		{
+			"kind": "label",
+			"was": "Direct (your own connection)",
+			"now": "Direct (your own IP address)"
+		},
+		{
+			"kind": "help",
+			"was": "Paste a link from any of these Sites, and Sift adds the file to its Site, and to the username when the link names one. Links from other Sites may still download.",
+			"now": "When you download a file from any of these Sites, Sift automatically files it under its Site and creates one if it doesn't already exist."
+		},
+		{
+			"kind": "help",
+			"was": "Add a download from a creator's page to the person who posted it.",
+			"now": "Add usernames and PMV creators from files you download to the People page."
+		},
+		{
+			"kind": "help",
+			"was": "Show a message on any screen when downloads finish.",
+			"now": "Show a toast notification when downloads finish."
+		},
+		{
+			"kind": "help",
+			"was": "Choose where downloads are saved when you don't choose another folder.",
+			"now": "Choose where downloads are saved to by default."
+		},
+		{
+			"kind": "label",
+			"was": "Download folder",
+			"now": "Default download folder"
+		},
+		{
+			"kind": "label",
+			"was": "Name presets",
+			"now": "Filename templates"
+		},
+		{
+			"kind": "label",
+			"was": "Name template for other addresses",
+			"now": "Filename template for Sites that aren't officially supported by Sift"
+		},
+		{
+			"kind": "help",
+			"was": "Set how many downloads run together, how fast each one goes, and when Sift waits or tries again.",
+			"now": "Set how many files download at the same time, how fast downloads go, and when Sift waits or retries."
+		},
+		{
+			"kind": "help",
+			"was": "Limit how fast each download can go, or leave the box empty for no limit.",
+			"now": "Limit how fast each download can go. (Leaving the box empty sets speed to no limit)"
+		},
+		{
+			"kind": "help",
+			"was": "Choose the tunnel your side of a swap goes through when you join one.",
+			"now": "Set the default tunnel used for a Swap."
+		},
+		{
+			"kind": "help",
+			"was": "Choose the size Sift aims for when you compress a file, so the copy fits where you send it.",
+			"now": "Choose the size Sift aims for when you compress a file."
+		},
+		{
+			"kind": "help",
+			"was": "Set the target size, which starts at 10 MB, Discord's upload limit without Nitro.",
+			"now": "Default target file size is 10 MB, which is Discord's upload limit without Nitro."
+		},
+		{
+			"kind": "help",
+			"was": "Set the target size, which starts at 50 MB, Discord's limit with Nitro Basic, or at boost level 2.",
+			"now": "Default target file size is 50 MB, which is Discord's upload limit with Nitro Basic, or at server boost level 2."
+		},
+		{
+			"kind": "help",
+			"was": "Choose how videos and photos play in the player, the popout and Theater.",
+			"now": "Choose how videos and photos play in the players and Theater."
+		},
+		{
+			"kind": "help",
+			"was": "Start shorter videos from the beginning, along with any video you watched to the end.",
+			"now": "Resume a video where you stopped instead of starting over only for videos longer than the selected amount of time."
+		},
+		{
+			"kind": "help",
+			"was": "Show each photo for two seconds during Repeat all, then move on.",
+			"now": "Show each photo for two seconds during Repeat all, then continue to the next file."
+		},
+		{
+			"kind": "help",
+			"was": "Choose the size to convert to when the computer running Sift can't keep up at full size.",
+			"now": "Choose the default resolution to transcode video to when playback becomes choppy on the computer running Sift."
+		},
+		{
+			"kind": "help",
+			"was": "Set how much space converted copies of your videos may take.",
+			"now": "Set how much space transcoded copies of your videos can take."
+		},
+		{
+			"kind": "help",
+			"was": "Choose what happens to a screenshot you take.",
+			"now": "Choose what happens when you take a screenshot."
+		},
+		{
+			"kind": "message",
+			"was": "If you open Sift at an http address, your browser can't copy pictures, so Sift downloads the screenshot instead.",
+			"now": "If you're using Sift in a browser over plain http, your browser can't copy pictures, so Sift downloads the screenshot instead."
+		},
+		{
+			"kind": "help",
+			"was": "Keep the video playing in the mini player when you follow a link out of the popout.",
+			"now": "Keep videos playing in the mini player when you click a link that takes you out of the popout player."
+		},
+		{
+			"kind": "help",
+			"was": "Start every cell as soon as you open Theater.",
+			"now": "Automatically start playing every cell as soon as you open Theater."
+		},
+		{
+			"kind": "help",
+			"was": "Choose how long a cell shows one file before it plays the next, finished or not.",
+			"now": "Choose how long a cell shows a file before it moves on to the next, regardless of whether it finished."
+		},
+		{
+			"kind": "message",
+			"was": "Details shown here were filled in from this source.",
+			"now": "Sift named Ada Byron from the folder ada-byron.0001"
+		},
+		{
+			"kind": "message",
+			"was": "Group of 1 guest",
+			"now": "1 guest"
+		}
+	]
+}

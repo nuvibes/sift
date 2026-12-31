@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A refusal a person reads is two sentences at most: what went wrong and what to do.
+"""A refusal a person reads is three sentences at most: what went wrong and what to do.
 
 The client shows a refusal whole, in a toast or a failure line, so the limit is the one a confirm
 keeps (`message_shape` in `data/vocabulary.json`, which `frontend/scripts/check_message_length.js`
@@ -36,13 +36,13 @@ def too_long(text: str) -> bool:
     )
 
 
-def test_the_check_counts_a_known_positive_and_passes_two_sentences() -> None:
-    assert too_long("That file is damaged. Nothing was installed. Try again.")
-    assert not too_long("That file is damaged. Nothing was installed, so try again.")
+def test_the_check_counts_a_known_positive_and_passes_three_sentences() -> None:
+    assert too_long("That file is damaged. Nothing was installed. Try again. Then restart Sift.")
+    assert not too_long("That file is damaged. Nothing was installed. Try again.")
     assert not too_long("There isn't enough free space ({needed} GB). Free some, then try again.")
 
 
-def test_no_refusal_says_more_than_two_sentences() -> None:
+def test_no_refusal_says_more_than_three_sentences() -> None:
     found = [
         f"{one.path}:{one.line}  {one.text}"
         for one in server_copy.server_copy()

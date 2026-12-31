@@ -2,10 +2,10 @@
 """Every setting's label and help follow the rules a settings screen is written to.
 
 The registry's strings are declared across the slices and each is right on its own; what drifts is
-the SHAPE, which no single file shows. The rules: a label is at most six words,
-sentence case, and not a sentence; help is ONE sentence of 20 words at most that starts with what
-you do, with anything longer in `disclosure`, which the row folds away; help never talks about the
-control itself, and neither says "my". The words, the limits and how each fault counts are
+the SHAPE, which no single file shows. The rules: a label is at most 12 words, sentence case, and
+not a sentence; help is as short as it can be and still say what somebody new to Sift needs, two
+sentences and 60 words at most, with anything longer in `disclosure`, which the row folds away; help
+never opens by talking about the control itself, and neither says "my". The words, the limits and how each fault counts are
 `row_shape` in `data/vocabulary.json`, which the client's gate reads over the rows a pane draws.
 
 A row's shape is a ratchet per setting while the copy is rewritten: the faults each key has today
@@ -31,11 +31,7 @@ from tests.gates import vocabulary
 pytestmark = [pytest.mark.gate, pytest.mark.unit]
 
 #: The most words a label may have.
-LABEL_WORDS = 6
-
-#: Labels allowed past that, by setting (`row_shape.labels_allowed_longer` in the vocabulary, where
-#: `scripts/check_copy.py` reads them too).
-LABELS_ALLOWED_LONGER: dict[str, str] = vocabulary.row_shape()["labels_allowed_longer"]
+LABEL_WORDS: int = vocabulary.row_shape()["label_words"]
 
 #: The faults each setting's row has today, which may only shrink.
 BASELINE = Path(__file__).resolve().parent / "data" / "settings_copy_baseline.json"
@@ -49,7 +45,7 @@ PROPER: frozenset[str] = vocabulary.proper_names()
 #: one of Sift's objects, and neither "Photo" nor "Set" is a name alone.
 PROPER_PHRASES: tuple[str, ...] = vocabulary.proper_phrases()
 
-#: Ways of writing about the control instead of about what it does.
+#: Ways of opening on the control instead of on what it does.
 ABOUT_ITSELF = (
     "this setting",
     "this option",
@@ -105,7 +101,7 @@ def test_a_label_is_short() -> None:
     too_long = [
         f"{key}: {label!r} ({len(_words(label))} words)"
         for key, label, _ in _drawn()
-        if len(_words(label)) > LABEL_WORDS and key not in LABELS_ALLOWED_LONGER
+        if len(_words(label)) > LABEL_WORDS
     ]
     assert not too_long, (
         f"A settings label is at most {LABEL_WORDS} words. A label needing more is answering the "
@@ -161,26 +157,12 @@ def test_a_label_is_not_a_sentence() -> None:
     )
 
 
-def test_a_label_allowed_longer_is_still_the_registry_s() -> None:
-    """The allowance names the label as drawn, so `check_copy.py` can leave it alone by its words: a
-    label rewritten, or a setting retired, has to be named again or taken off."""
-    drawn = {key: label for key, label, _ in _drawn()}
-    stale = [
-        f"{key}: {label!r}, the registry says {drawn.get(key)!r}"
-        for key, label in LABELS_ALLOWED_LONGER.items()
-        if drawn.get(key) != label
-    ]
-    assert not stale, "A label allowed longer has changed:\n" + "\n".join(stale)
-
-
 def row_faults_now() -> dict[str, list[str]]:
     """Each setting's counted row faults (`vocabulary.row_faults`; a suggestion is not counted)."""
     levels = vocabulary.row_shape()["levels"]
     found: dict[str, list[str]] = {}
     for key, label, text in _drawn():
         faults = vocabulary.row_faults("label", label) + vocabulary.row_faults("help", text)
-        if key in LABELS_ALLOWED_LONGER:
-            faults = [one for one in faults if one != "label_words"]
         faults = sorted(one for one in faults if levels[one] != "suggestion")
         if faults:
             found[key] = faults
@@ -211,12 +193,12 @@ def _changes() -> tuple[list[str], list[str]]:
 
 
 def test_a_row_keeps_its_shape() -> None:
-    """Help is one sentence of 20 words that starts with what you do; no "my"; no "Enable"."""
+    """Help is two sentences and 60 words at most; no "my"; no "Enable"."""
     new, fixed = _changes()
     assert not new, (
         "A setting's row has a fault it did not have (row_shape in data/vocabulary.json): help is "
-        "ONE sentence of 20 words at most that starts with what you do; the rest goes in "
-        "`disclosure`.\n\n" + "\n".join(f"  {one}" for one in new)
+        "two sentences and 60 words at most; the rest goes in `disclosure`.\n\n"
+        + "\n".join(f"  {one}" for one in new)
     )
     assert not fixed, (
         "A row was fixed. Record it, so it stays fixed:\n"
@@ -258,10 +240,10 @@ def test_help_says_what_it_does_not_what_it_is() -> None:
         f"{key}: {phrase!r} in {text[:70]}..."
         for key, _, text in _drawn()
         for phrase in ABOUT_ITSELF
-        if phrase in text.lower()
+        if text.lower().startswith(phrase)
     ]
     assert not navel_gazing, (
-        "Help says what happens, not what the control is. The reader can see the control.\n\n"
+        "Help opens on what happens, not on what the control is. The reader can see the control.\n\n"
         + "\n".join(f"  {one}" for one in navel_gazing)
     )
 
@@ -286,8 +268,10 @@ def test_the_checks_can_actually_fail() -> None:
     assert len(_words("Stop when free space drops below")) == 6
     assert len(_words("Stop when free space drops below this much")) == 8
 
-    assert vocabulary.row_faults("help", "One sentence. Two.") == ["help_sentences"]
-    assert vocabulary.row_faults("help", "word " * 21) == ["help_words"]
+    assert vocabulary.row_faults("help", "One sentence. Two.") == []
+    assert vocabulary.row_faults("help", "One sentence. Two. Three.") == ["help_sentences"]
+    assert vocabulary.row_faults("help", "word " * 60) == []
+    assert vocabulary.row_faults("help", "word " * 61) == ["help_words"]
     assert _sentences("One sentence.") == 1
     assert _sentences("One. Two.") == 2
     assert _sentences("It is about 1.3 GB and is fetched once.") == 1
@@ -326,9 +310,9 @@ def _disclosed() -> list[tuple[str, str]]:
 def disclosure_faults(text: str) -> list[str]:
     """Why one disclosure breaks the shape, or nothing; the proof below runs the same code."""
     faults = [
-        f"says {phrase!r}, which is about the control"
+        f"opens with {phrase!r}, which is about the control"
         for phrase in ABOUT_ITSELF
-        if phrase in text.lower()
+        if text.lower().startswith(phrase)
     ]
     faults += [
         f"names a clock format ({phrase!r})" for phrase in CLOCK_FORMATS if phrase in text.lower()

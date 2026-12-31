@@ -1,5 +1,5 @@
-// A confirm, a dialog's lead, an empty state and a notice say what happens and what is lost in two
-// sentences at most, each of 25 words at most; anything more goes under "More about this".
+// A confirm, a dialog's lead, an empty state and a notice say what happens and what is lost in
+// three sentences at most, each of 45 words at most; anything more goes under "More about this".
 //
 // The limits are `message_shape` in `tests/gates/data/vocabulary.json`. Each message is read the
 // way the screen joins it (`lib/messages.js`); its longest reading is judged. A message the source
@@ -57,7 +57,7 @@ export const ASSEMBLED = {
 	'lib/components/shell/AskAgain.svelte  Modal description={askAgain.why ?? ASK_AGAIN.why}':
 		"why the server asks again, the server's one sentence",
 	'lib/components/shell/DamagedLibraryBanner.svelte  ShellBanner children':
-		"one sentence, then the server's refusal (held by tests/gates/test_refusals_are_two_sentences.py) or one asking for an admin",
+		"one sentence, then the server's refusal (held by tests/gates/test_refusals_are_three_sentences.py) or one asking for an admin",
 	'lib/components/shell/SearchRefused.svelte  Empty children':
 		"the server's one sentence for a search with too many filters, held by src/sift/slices/search/tests/test_most_filters.py",
 	'lib/components/shell/SigningReminder.svelte  ShellBanner children':

@@ -29,12 +29,8 @@ PAIRS = (
         "includes it.",
     ),
     (
-        "Other names they are known by. Any of them finds them.",
-        "Other names this person goes by. Searching for any of them finds this person.",
-    ),
-    (
         "Ticked on its own for anyone a stash-box that files its creators as people knows.",
-        "Sift ticks this for you when a stash-box that lists creators as people knows this person.",
+        "Sift selects this for you when a stash-box lists a PMV creator as a person.",
     ),
 )
 
@@ -62,10 +58,10 @@ def test_a_planted_string_is_refused_by_the_hold() -> None:
     ]
 
 
-def test_twenty_five_words_pass_and_the_twenty_sixth_is_found() -> None:
+def test_forty_five_words_pass_and_the_forty_sixth_is_found() -> None:
     def words(n: int) -> str:
         return " ".join(["word"] * n)
 
-    assert vocabulary.offences("phrasing", words(25) + ".") == []
-    assert len(vocabulary.offences("phrasing", words(26) + ".")) == 1
-    assert vocabulary.offences("phrasing", f"{words(20)}. {words(20)}.") == []
+    assert vocabulary.offences("phrasing", words(45) + ".") == []
+    assert len(vocabulary.offences("phrasing", words(46) + ".")) == 1
+    assert vocabulary.offences("phrasing", f"{words(40)}. {words(40)}.") == []

@@ -35,7 +35,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  * }} PatternEntry
  */
 
-/** @typedef {'retired_words' | 'insider_phrases' | 'contractions' | 'phrasing' | 'spelling' | 'typography' | 'paths' | 'lower_case_names'} PatternList The lists of entries. */
+/** @typedef {'retired_words' | 'insider_phrases' | 'contractions' | 'phrasing' | 'spelling' | 'typography' | 'paths' | 'lower_case_names' | 'plainer_words' | 'capital_names'} PatternList The lists of entries. */
 
 /**
  * The parts of `vocabulary.json` this side reads. The Python-only parts (`banned_everywhere`,
@@ -64,6 +64,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  *   typography: PatternEntry[],
  *   paths: PatternEntry[],
  *   lower_case_names: PatternEntry[],
+ *   plainer_words: PatternEntry[],
+ *   capital_names: PatternEntry[],
  *   copy_rules: Record<string, { vale: string, level: string, message: string }>,
  *   row_shape: RowShape
  * }} Vocabulary
@@ -75,7 +77,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  *
  * @typedef {{
  *   label_words: number,
- *   labels_allowed_longer: Record<string, string>,
  *   help_words: number,
  *   help_sentences: number,
  *   word: string,
@@ -99,12 +100,12 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const VOCABULARY = join(HERE, '..', '..', '..', 'tests', 'gates', 'data', 'vocabulary.json');
 
 /**
- * The ratcheted word lists, by the name each check is recorded under: none is left, since every
- * list reached zero. A list added later starts here and leaves once its rewrite is done.
+ * The ratcheted word lists, by the name each check is recorded under. A list starts here and leaves
+ * for `HELD_AT_ZERO` once its rewrite is done.
  *
  * @type {PatternList[]}
  */
-export const RATCHETED = [];
+export const RATCHETED = ['plainer_words', 'capital_names'];
 
 /**
  * The word lists held at ZERO: one occurrence anywhere fails, and nothing is recorded for them.
@@ -127,8 +128,8 @@ export const RATCHETED = [];
  * `retired_words`, `insider_phrases`, `contractions` and `phrasing` were ratchets until their
  * rewrites reached zero. `phrasing` is the shapes of a sentence rather than its words: a verb
  * nobody says for the act ("take it out"), a stand-in for the plain word ("at once"), a subject
- * left out ("Made inside ..."), a rule said as a slogan ("Restricted means never."), one pronoun
- * for two things, and a sentence over 25 words.
+ * left out ("Made inside ..."), a rule said as a slogan ("Restricted means never.") and a
+ * sentence over 45 words.
  *
  * @type {PatternList[]}
  */
@@ -516,7 +517,7 @@ export function notSentenceCase(label) {
 
 /**
  * Whether a string reads as a LABEL (a heading, a badge, a button, a menu row), which is what
- * sentence case is judged on. Six words or fewer (the settings gate's `LABEL_WORDS`), no sentence
+ * sentence case is judged on. Six words or fewer, no sentence
  * ending at the end or inside it (two sentences are prose, and the second starts with a capital),
  * and no `: ` inside, because what follows a colon is a value ("Hair color: Blonde") and may be a
  * name. A sentence is not judged: a capital in one is a name the list does not know yet.

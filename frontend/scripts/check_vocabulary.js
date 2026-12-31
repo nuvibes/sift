@@ -21,22 +21,22 @@
  * - `retired_words`, `insider_phrases`: the words the agreed vocabulary replaced, and the words
  *   from inside the machinery.
  * - `contractions`: the uncontracted forms a person would not say ("cannot", "does not", "it
- *   is"),
- *   each naming its contraction. What remains is allowed on purpose: "cannot" in a legal or security
- *   statement of impossibility, and a warning that opens "It is".
+ *   is"), each naming its contraction.
  * - `phrasing`: the shapes of a sentence a person would not write ("take it out", "at once", a
- *   subject left out, a rule said as a slogan, one pronoun for two things, over 25 words).
+ *   subject left out, a rule said as a slogan, over 45 words).
+ * - `plainer_words`: the ordinary word in place of a coined one ("filename", "select"), and the
+ *   endings that add nothing (", for you to confirm").
+ * - `capital_names`: Swap, Song and Tag written without their capital.
  * - `spelling`: British spellings. Not a ratchet: held at zero everywhere (`heldAtZero` below).
  * - `lower_case_names`: a name written without its capital ("the site"). Held at zero too.
  * - `verbs`: a button's text, a confirm label or a menu row's label whose first word is not on
  *   the agreed verb list, or is a verb scoped to other screens (the swap's Start, Join, End).
  * - `title_case`: a LABEL (a heading, a badge, a button, a menu row: `labelShaped`) with a
  *   capital after its first word that is not a name (`notSentenceCase`, the Python settings gate's
- *   rule over the one list of names). One count per label, however many of its words are
- *   capitalised.
+ *   rule over the one list of names). One count per label.
  * - `row_errors`, `row_warnings`: a settings row's label or help that a pane under `settings-ui`
- *   draws itself, held to `row_shape` (a label six words and no closing stop, help ONE sentence of
- *   20 words that opens with what you do), the rule the Python settings gate holds over the
+ *   draws itself, held to `row_shape` (a label of 12 words and no closing stop, help of two
+ *   sentences and 60 words that is not about the control), the rule the Python settings gate holds over the
  *   registry. `rowFaults` in `lib/vocabulary.js`; each fault's level is `row_shape.levels`, and a
  *   suggestion is not counted.
  * - `raw_count`: a number written before the word it counts without `counted()` grouping it

@@ -158,13 +158,9 @@ def row_findings(areas: set[str]) -> list[Finding]:
     """A settings row's shape, listed for the areas that hold rows (counted by their own gates)."""
     shape = vocabulary.row_shape()
     levels = shape["levels"]
-    # A label the settings gate allows past the word limit, by its words (that gate proves them).
-    longer = set(shape["labels_allowed_longer"].values())
     found: list[Finding] = []
     for piece in copy_extract.rows(areas):
         for fault in vocabulary.row_faults(piece.kind, piece.text):
-            if fault == "label_words" and piece.kind == "label" and piece.text in longer:
-                continue
             found.append(
                 Finding(
                     piece.path, piece.line, f"row.{fault}", levels[fault], piece.text, piece.area

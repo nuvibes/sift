@@ -6,7 +6,7 @@ ignorecase: false
 nonword: true
 tokens:
   - '(?i:\bthe (?:reader|end user|person using Sift|person running Sift)\b)'
-  - '\busers (?:can|may|will|should|must|need|get|see|have)\b'
+  - '(?<![Oo]ther )\busers (?:can|may|will|should|must|need|get|see|have)\b'
   - '(?i:\ba person (?:who|can|may) (?:uses?|opens?|wants?|needs?)\b)'
   - '(?i:\blet(?:[''\u2019]s| us)\b)'
   - '(?i:\b(?:can|must|should|has to|have to|needs? to) be (?:changed|turned|opened|found|used|added|removed|deleted|chosen|selected|moved|renamed|edited|seen|shown|hidden|reached|started|stopped|restored|created|shared|saved|downloaded|imported|exported|entered|typed|pressed|clicked|switched|picked|done|set)\b)'

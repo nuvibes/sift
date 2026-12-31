@@ -3,7 +3,7 @@
 		"THE SCREEN'S WORDS, in one place, read by every gate that judges copy: the Python reader is tests/gates/vocabulary.py, the client reader is frontend/scripts/lib/vocabulary.js.",
 		"Not to be confused with src/sift/kernel/vocabulary.py, which holds the closed lists of words the RECORD is stored in (identifiers, never shown). This file is what a person reads.",
 		"A pattern is a regular expression in the subset Python and JavaScript agree on: word boundaries, groups, classes, fixed-width lookarounds. Matched case-insensitively unless the entry says \"case\": true. Every pattern entry carries an \"example\" it MUST match; both readers prove every example, so a pattern that stops matching, or reads differently on the two sides, fails a test instead of passing a tree.",
-		"Two kinds of list. HARD lists (wrong_words, scoped_wrong_words, banned_everywhere) are zero today and stay zero. RATCHETED lists (retired_words, insider_phrases, contractions, phrasing, the verb allow-list) are counted per file against a recorded baseline that may only fall: frontend/scripts/gate-baselines.json for the client, tests/gates/data/copy_vocabulary_baseline.json for the server. spelling was a ratchet and is now held at zero on both sides, with nothing recorded.",
+		"Two kinds of list. HARD lists (wrong_words, scoped_wrong_words, banned_everywhere) are zero today and stay zero. RATCHETED lists (plainer_words, capital_names) are counted per file against a recorded baseline that may only fall: frontend/scripts/gate-baselines.json for the client, tests/gates/data/copy_vocabulary_baseline.json for the server. spelling was a ratchet and is now held at zero on both sides, with nothing recorded.",
 		"contractions: Sift writes the way a person talks, so the screen says can't, don't, isn't, it's where a person would. Each entry is the uncontracted form, and instead names the contraction; each is case-sensitive with its first letter either way, so a query's IS NOT NULL is never read as words. Never shan't, and never 'd for would. it is / that is / there is are counted only where they can be contracted: not before not (that is the is not entry), not before punctuation or the end of a sentence, not before a closing word such as in, here or now (the folder it is in.), and it is not after a preposition, where it is the object (Everything in it is filed). The ratchet allows what remains on purpose: cannot in a legal or security statement of impossibility, and a warning an admin reads that opens with It is. A History line is not read by this list: its words follow the History word table.",
 		"Adding an entry: a word goes in when it has shipped, not when it can be imagined. Say what replaces it and give an example of the real sentence."
 	],
@@ -34,10 +34,10 @@
 		{ "word": "GPU", "means": "never graphics card" },
 		{ "word": "ID", "means": "a Site's number for a Username; never no., account number" },
 		{ "word": "Faces", "means": "the face-recognition screens and settings" },
-		{ "word": "song", "means": "the music a file carries, named as its title and artists, and a thing of its own on the Music page (the sidebar entry, the page and every tab showing songs are called Music) with every file that carries it, crediting its artists; Sift names it from a Site's page, from AcoustID, or from the same music as another file (History: named the song ... from the same music as ...); never track" },
-		{ "word": "swap", "means": "the feature that copies chosen files between two installs of Sift, and one time it runs (Start a swap, Join a swap, End the swap); on screen the two sides are you and the other person, never host, guest or peer; never session, transfer or sync" },
+		{ "word": "Song", "means": "the music a file carries, named as its title and artists, and a thing of its own on the Music page (the sidebar entry, the page and every tab showing songs are called Music) with every file that carries it, crediting its artists; Sift names it from a Site's page, from AcoustID, or from the same music as another file (History: named the song ... from the same music as ...); never track" },
+		{ "word": "Swap", "means": "the feature that copies chosen files between two installs of Sift, and one time it runs (Start a swap, Join a swap, End the swap); on screen the two sides are you and the other person, never host, guest or peer; never session, transfer or sync" },
 		{ "word": "exchange", "means": "a swap that goes both ways, each of you sending files to the other; its door and its drawer tab are Exchange, started with a token by one of you and joined with it by the other (Start an exchange, Join an exchange); never send and receive" },
-		{ "word": "device id", "means": "the eight groups of four characters an install is known by to another in a swap (Settings > Privacy > Swaps); the only thing a History line names the other side by (History: from device ABCD-EFGH-...)" },
+		{ "word": "device ID", "means": "the eight groups of four characters an install is known by to another in a swap (Settings > Privacy > Swaps); the only thing a History line names the other side by (History: from device ABCD-EFGH-...)" },
 		{ "word": "token", "means": "the text the person starting a swap sends to the other; it holds the VPN's address and works once; on the swap screens only, never on a History line" },
 		{ "word": "the code", "means": "the six characters both screens of a swap show, compared before anything is offered (They match / They don't match); on the swap screens, and on History only as the codes didn't match" },
 		{ "word": "Saved Layout", "means": "a saved Theater wall: its layout and what each cell was set to, under a name (Saved Layouts on the Theater bar and on Insights); never preset, cell group or saved wall, and never a layout" },
@@ -63,6 +63,10 @@
 			"Favorites",
 			"Importing",
 			"Tasks",
+			"Swap",
+			"Song",
+			"Tag",
+			"Person",
 			"Downloads",
 			"Swaps",
 			"Performance",
@@ -226,7 +230,6 @@
 		{ "word": "platform", "instead": "Site", "why": "the object's old name" },
 		{ "word": "full amount", "instead": "turbo mode", "why": "the press that lets background tasks use all of this device has one name on every screen" },
 		{ "word": "out of eco mode", "instead": "turbo mode", "why": "the same press, the same one name: \"Turbo mode on this device although you're working\"" },
-		{ "word": "Transcodes", "instead": "Video conversions", "why": "the code's word for the task that converts videos" },
 		{ "word": "Probing file", "instead": "Reading file details", "why": "the code's word for the task that reads a new file" },
 		{ "word": "Keeping file details", "instead": "Saving file details", "why": "the task saves what a file is into the library" },
 		{ "word": "read from one tile", "instead": "from the whole picture, or read in part", "why": "a tile is the picture format's word, and nothing on screen explains it" },
@@ -457,6 +460,7 @@
       "Check subscribed face fingerprints",
       "Tunnel server",
       "Discord server",
+      "guest account",
       "Your tunnel and theirs leave from the same server. Choose a tunnel on another server."
     ],
 		"_labels_why": "A whole label that is right on one screen whose scope refuses its word: one file and one exact text each.",
@@ -542,7 +546,7 @@
 		{ "pattern": "\\bcouldn't (?:save|undo) that(?=[.:!?]|\\s*$)|\\bthat couldn't be (?:saved|undone)\\b", "instead": "Your change couldn't be saved, or undone", "example": "That couldn't be saved. Try again in a moment." },
 		{ "pattern": "\\bthis (?:computer|machine)\\b", "instead": "this device", "example": "How this computer is set up" },
 		{ "pattern": "\\bthe machine\\b", "instead": "this device", "example": "Share of the machine to use" },
-		{ "pattern": "(?<!VPN )(?<!proxy )(?<!WireGuard )\\bservers?\\b", "instead": "this device (a VPN or proxy server keeps its word)", "example": "Server Install" },
+		{ "pattern": "(?<!VPN )(?<!proxy )(?<!WireGuard )\\bservers?\\b(?! boost level)", "instead": "this device (a VPN or proxy server, and a Discord server boost level, keep the word)", "example": "Server Install" },
 		{ "pattern": "\\bprocessors?\\b", "instead": "CPU", "example": "Sift is built around the processor." },
 		{ "pattern": "\\bgraphics cards?\\b", "instead": "GPU", "example": "Remove graphics card support" },
 		{ "pattern": "\\bjobs?\\b", "instead": "task (the screen is Activity)", "example": "the Jobs screen is where it can be watched" },
@@ -559,7 +563,7 @@
 		{ "pattern": "\\bwe\\b", "instead": "Sift, or you", "example": "We could not reach it" },
 		{ "pattern": "\\bours?\\b", "instead": "Sift's, or yours", "example": "our copy of the file" },
 		{ "pattern": "\\bus\\b", "case": true, "instead": "Sift", "example": "Tell us which" },
-		{ "pattern": "\\bthe user\\b", "instead": "you", "example": "the user can change it" },
+		{ "pattern": "\\bthe user\\b(?! who\\b)", "instead": "you (the User who did a thing is right)", "example": "the user can change it" },
 		{ "pattern": "\\b(?:somebody|anybody)\\b", "instead": "you", "example": "nothing somebody can act on" },
 		{ "pattern": "\\bunder the hood\\b", "instead": "say what happens", "example": "what happens under the hood" },
 		{ "pattern": "\\bwalk(?:s|ed|ing)? past\\b", "instead": "skipped", "example": "files Sift walked past" },
@@ -573,7 +577,7 @@
 		{ "pattern": "\\bpiles?\\b", "instead": "group", "example": "Rebuilds the piles" },
 		{ "pattern": "\\btwins?\\b", "instead": "duplicate", "example": "what their twin knows" },
 		{ "pattern": "\\bsettl(?:e|es|ed|ing)\\b", "instead": "Confirm, or Optimize", "example": "Settled by you." },
-		{ "pattern": "\\bSift (?:reads|asks|says|hands|knows|walks|takes)\\b", "instead": "say what Sift does for you", "example": "Sift reads every folder" },
+		{ "pattern": "\\bSift (?:says|hands|walks)\\b", "instead": "say what Sift does for you", "example": "Sift walks every folder" },
 		{ "pattern": "\\b(?:actually|really|simply|quietly)\\b", "instead": "leave it out", "example": "It is simply skipped." },
 		{ "pattern": "\\ba couple of\\b", "instead": "a number", "example": "a couple of times a day" }
 	],
@@ -654,7 +658,40 @@
 		{ "pattern": "\\b[Tt]here is\\b(?!\\s*(?:not\\b|[.,;:!?)]|$)|\\s+(?:in|on|at|here|there|now|from|for|to|with|of)\\s*(?:[.,;:!?)]|$))", "case": true, "instead": "there's", "example": "There is nothing to review" }
 	],
 
-	"_phrasing_why": "The shapes of a sentence that read as stiff rather than said by a person: a verb nobody says for the act, a stand-in for the plain word, a sentence with its subject left out, a rule said as a slogan, one pronoun standing for two things, a sentence too long to take in in one go. Ratcheted per file like the lists above: a count may only fall. Each entry says what to write instead and carries a sentence of that shape as its example.",
+	"_plainer_words_why": "The ordinary word for a thing in place of a coined one, and the endings that add nothing: a clause after a comma that says what the reader can already see, or reassures about something nobody asked. Counted per file while the copy is rewritten: a count may only fall.",
+	"plainer_words": [
+		{ "pattern": "\\b(?:un)?tick(?:s|ed|ing)?\\b", "instead": "select, or deselect", "example": "Sift ticks this for you" },
+		{ "pattern": "\\bown connection\\b", "instead": "your own IP address", "example": "Every Site uses your own connection." },
+		{ "pattern": "\\bface recognition\\b", "instead": "facial recognition", "example": "Turn on face recognition" },
+		{ "pattern": "\\bwatermark (?:reading|reader)\\b|\\bread(?:s|ing)? watermarks\\b", "instead": "watermark recognition, or recognize watermarks", "example": "Reading watermarks" },
+		{ "pattern": "\\b[Dd]evice ids?\\b", "case": true, "instead": "device ID", "example": "Your device id" },
+		{ "pattern": "(?<![.\\w])zip (?:files?|archives?)\\b", "instead": ".zip file", "example": "Create Photo Sets from ZIP files" },
+		{ "pattern": "\\bfile names?\\b", "instead": "filename", "example": "How file names are built" },
+		{ "pattern": "\\bname (?:presets?|templates?)\\b", "instead": "filename template", "example": "Name presets" },
+		{ "pattern": "\\bany more(?=\\s*(?:[.,;:!?]|$))", "instead": "anymore", "example": "The file isn't there any more." },
+		{ "pattern": "\\b(?:isn't|aren't|not|stopped|didn't|doesn't) answer(?:ing)?\\b", "instead": "isn't responding, didn't respond or stopped responding", "example": "The drive isn't answering." },
+		{ "pattern": "\\bonly an admin can\\b", "instead": "only admins can", "example": "Only an admin can add files." },
+		{ "pattern": "\\b(?:held|hold|holds|holding) back\\b", "instead": "what Sift did: didn't import, didn't download", "example": "Files Sift held back or couldn't import" },
+		{ "pattern": "\\bstay(?:s|ed)? (?:[a-z]+ )?where (?:they|it) (?:are|were|is|was)\\b", "instead": "what happened, or didn't: weren't moved, aren't deleted", "example": "191 files stayed where they were." },
+		{ "pattern": "\\bconverted (?:cop(?:y|ies)|videos?)\\b", "instead": "transcoded copies", "example": "Space for converted copies" },
+		{ "pattern": ", for you to \\w+|\\bhere for you to \\w+", "instead": "leave it out: say what the thing is and stop", "example": "Folders whose names look like a person, for you to confirm." },
+		{ "pattern": ", with no \\w+ (?:needed|required)\\b", "instead": "leave it out", "example": "Find files by what is in them, with no tags needed" },
+		{ "pattern": ", (?:whatever|whoever|whichever(?! comes first))\\b", "instead": "leave it out, or a sentence that names the cases", "example": "Go back to any swap that hasn't ended, whichever admin or browser opened it." },
+		{ "pattern": ", \\w+ed or not\\b", "instead": "whether or not, in the sentence itself", "example": "Choose how long a cell shows one file before it plays the next, finished or not." },
+		{ "pattern": ", in (?:your own words|numbers)\\b", "instead": "leave it out", "example": "One per line, in your own words." },
+		{ "pattern": "\\b(?:another|other|some|a Windows|heavy|close) programs?\\b(?! (?:are|were) busy)", "instead": "app", "example": "Another program has the file open." },
+		{ "pattern": "\\bno picture yet\\b", "instead": "No thumbnail yet", "example": "No picture yet." },
+		{ "pattern": "\\bat random\\b", "instead": "random, as in Choose a random file", "example": "The next file at random" }
+	],
+
+	"_capital_names_why": "Swap, Song and Tag keep their capital wherever they stand for the thing, as Site and Collection do. Counted per file like plainer_words.",
+	"capital_names": [
+		{ "pattern": "\\b(?:a|an|the|this|that|each|every|any|your|no|one|another|last|past|new|first|next|per) swaps?\\b|\\bswaps\\b", "case": true, "instead": "Swap, or Swaps (the act keeps its small letter: swap files, swap again)", "example": "No guest has asked for a swap." },
+		{ "pattern": "(?<![\\w/{.-])songs?(?![\\w/-])", "case": true, "instead": "Song, or Songs", "example": "Files that share a song" },
+		{ "pattern": "\\b(?:a|the|this|that|these|each|every|any|no|one|another|new|same|of|its|their|your|with|by) tags?\\b|(?<![\\w/{.-])tags(?![\\w/-])", "case": true, "instead": "Tag, or Tags (the act keeps its small letter: tag files)", "example": "Add a tag to the file" }
+	],
+
+	"_phrasing_why": "The shapes of a sentence that read as stiff rather than said by a person: a verb nobody says for the act, a stand-in for the plain word, a sentence with its subject left out, a rule said as a slogan, a sentence too long to take in in one go. Ratcheted per file like the lists above: a count may only fall. Each entry says what to write instead and carries a sentence of that shape as its example.",
 	"phrasing": [
 		{ "pattern": "\\btak(?:e|es|en|ing) (?:it |them |this |that )?out\\b", "instead": "the act's own verb: Remove, Send, Export, Share", "example": "Press one again to take it out." },
 		{ "pattern": "\\b(?:go|goes|going|went|gone) out\\b", "instead": "the act's own verb: Send, Export, Share, Swap", "example": "How it goes out" },
@@ -664,8 +701,7 @@
 		{ "pattern": "\\b(?:saved|made|created|cut|written|kept) beside\\b|\\bbeside this one\\b", "instead": "in the same location, or in the same folder as", "example": "A new file is saved beside this one." },
 		{ "pattern": "\\bon its own\\b", "instead": "automatically, or say who does it: Sift does this for you", "example": "Ticked on its own for anyone a stash-box knows." },
 		{ "pattern": "(?:^|[.!?]\\s+)[A-Z][\\w-]*(?: [\\w-]+)? means [\\w-]+(?: [\\w-]+)?[.!]", "case": true, "instead": "what happens, said in full: A guest set to Restricted never sees this", "example": "Restricted means never. Nothing shared later undoes it." },
-		{ "pattern": "\\bthem\\b[^.!?;:]{0,40}\\bthem\\b", "instead": "name one of the two: Searching for any of them finds this person", "example": "Other names they are known by. Any of them finds them." },
-		{ "pattern": "(?:[^\\s.!?]+\\s+){25,}[^\\s.!?]+", "instead": "two sentences: one idea each, 25 words at most", "example": "Sift creates a library in the same location as this one with the folders it matched and opens it and Stash comes across once that library's first scan finishes so its files are there to fill in when you open it." }
+		{ "pattern": "(?:[^\\s.!?]+\\s+){45,}[^\\s.!?]+", "instead": "two sentences: 45 words at most, and most are far shorter", "example": "Sift creates a library in the same location as this one with the folders it matched and opens it and Stash comes across once that library's first scan finishes so its files are there to fill in when you open it and then every file it matched keeps the details that Stash had." }
 	],
 
 	"_copy_rules_why": "The copy rules: how a sentence on a screen, in the docs or in the changelog is written. Each list below is one rule, read by Vale over every page and over the client's and the server's copy (scripts/check_copy.py writes that copy out for it). copy_rules names each list's level and message. An error is a fault with no exceptions; a warning is usually a fault; a suggestion is a habit to look at and never fails anything. Errors and warnings are held at zero everywhere: one anywhere fails scripts/check_copy.py. Every entry carries an example it MUST match and a passes sentence it must NOT, and both readers and Vale prove both.",
@@ -677,12 +713,13 @@
 		"personified": { "vale": "Personified", "level": "warning", "message": "'%s' gives a thing a voice. Write what is shown, or what happens." },
 		"semicolons": { "vale": "Semicolons", "level": "warning", "message": "Write two sentences instead of joining them with a semicolon ('%s')." },
 		"colon_asides": { "vale": "ColonAsides", "level": "warning", "scope": "~strong", "message": "Split at the colon in '%s': two sentences, or one without the aside." },
+		"tacked_on": { "vale": "TackedOn", "level": "suggestion", "message": "'%s' may explain what the reader can already see. Keep the clause only if the reader needs it." },
 		"tics": { "vale": "Tics", "level": "suggestion", "message": "'%s' is one of Sift's habits. Read the sentence without it." },
 		"roles": { "vale": "Roles", "level": "suggestion", "message": "If the reader is this person, write you instead of '%s'." }
 	},
 	"second_person": [
 		{ "pattern": "\\bthe (?:reader|end user|person using Sift|person running Sift)\\b", "example": "The reader sees the total.", "passes": "You see the total." },
-		{ "pattern": "\\busers (?:can|may|will|should|must|need|get|see|have)\\b", "case": true, "example": "Only users can change it.", "passes": "Users can sign in once you add them." },
+		{ "pattern": "(?<![Oo]ther )\\busers (?:can|may|will|should|must|need|get|see|have)\\b", "case": true, "example": "Only users can change it.", "passes": "This hides it from you, and other users can still see it." },
 		{ "pattern": "\\ba person (?:who|can|may) (?:uses?|opens?|wants?|needs?)\\b", "example": "A person who opens it sees the list.", "passes": "Anyone you share with sees the list." },
 		{ "pattern": "\\blet(?:['\\u2019]s| us)\\b", "example": "Let's add a folder.", "passes": "Add a folder." },
 		{ "pattern": "\\b(?:can|must|should|has to|have to|needs? to) be (?:changed|turned|opened|found|used|added|removed|deleted|chosen|selected|moved|renamed|edited|seen|shown|hidden|reached|started|stopped|restored|created|shared|saved|downloaded|imported|exported|entered|typed|pressed|clicked|switched|picked|done|set)\\b", "example": "The folder can be changed in Settings.", "passes": "You can change the folder in Settings. It can't be undone." },
@@ -748,6 +785,9 @@
 	"colon_asides": [
 		{ "pattern": "(?<=[a-z,] )[a-z]{3,}: (?:it|that|this|they|there|so|and|but|a|an|the|its|nothing|each|every|one|only|you|your|Sift)\\b", "case": true, "example": "Send it privately: the link works once.", "passes": "Send it privately. The link works once." }
 	],
+	"tacked_on": [
+		{ "pattern": ", (?:so|because|which) (?:[a-z']+|Sift) [a-z']+", "case": true, "example": "Choose the size, so the copy fits where you send it.", "passes": "Choose the size Sift aims for when you compress a file." }
+	],
 	"tics": [
 		{ "pattern": "\\b(?:its|their|your) own\\b", "example": "the delete sheet's box, its own", "passes": "the box on the delete sheet" },
 		{ "pattern": "\\b(?:either way|at all|the whole|straight away|to begin with|in the first place|as it is)\\b", "example": "It waits either way.", "passes": "It waits." },
@@ -758,17 +798,11 @@
 		{ "pattern": "\\b(?:a|the) guest (?:can|may|must|should|needs? to|has to|chooses|sets|sees)\\b", "example": "A guest can see it.", "passes": "Guests see it." }
 	],
 
-	"_row_shape_why": "A settings row's label and help, wherever the row is declared: the server's registry (tests/gates/test_settings_copy_reads_like_settings_copy.py) and the rows a pane draws itself (frontend/scripts/check_vocabulary.js, which reads the label and help fields under settings-ui). A label is a name: six words at most, no closing stop, no Enable or Turn on. Help is ONE sentence of 20 words at most that starts with what you do; detail goes under More about this. levels says how each fault counts; examples are proven by both readers.",
+	"_row_shape_why": "A settings row's label and help, wherever the row is declared: the server's registry (tests/gates/test_settings_copy_reads_like_settings_copy.py) and the rows a pane draws itself (frontend/scripts/check_vocabulary.js, which reads the label and help fields under settings-ui). A label is a name: 12 words at most, no closing stop, no Enable or Turn on. Help is as short as it can be and still tell somebody new to Sift what they need: two sentences and 60 words at most, never about the control itself; detail goes under More about this. levels says how each fault counts; examples are proven by both readers.",
 	"row_shape": {
-		"label_words": 6,
-		"_labels_allowed_longer_why": "Registered settings whose label may pass label_words, each carrying meaning a shorter label would leave to its help: both step backs, and the share recognition uses, which names the computer it is a share of so it reads right from a phone. Keyed by setting, with the label as the screen draws it; the settings gate proves each label is still the registry's, and scripts/check_copy.py leaves these labels' length alone.",
-		"labels_allowed_longer": {
-			"faces.core_share": "Share of the PC running Sift to use",
-			"performance.step_back_while_used": "Use less system resources while you're working",
-			"performance.step_back_while_busy": "Use less system resources while other programs are busy"
-		},
-		"help_words": 20,
-		"help_sentences": 1,
+		"label_words": 12,
+		"help_words": 60,
+		"help_sentences": 2,
 		"word": "[A-Za-z0-9][A-Za-z0-9'\\u2019./+-]*",
 		"sentence_end": "[.!?](?:\\s|$)",
 		"pane_files": "lib/settings-ui/",
@@ -792,25 +826,26 @@
 		],
 		"help_opening": [
 			{ "pattern": "^(?:When|While|If) (?:this is |it['\\u2019]s |it is |turned )?(?:on|off)\\b", "case": true, "example": "When off, opening Sift again leaves Hidden as it was.", "passes": "Lock Hidden each time you open Sift." },
-			{ "pattern": "^(?:Whether|This (?:setting|option|switch|controls|lets|is)|Controls whether|Determines|Specifies|Allows you to|Lets you|Enables|Use this)\\b", "case": true, "example": "Whether Sift plays sounds.", "passes": "Play a sound when a download finishes." },
-			{ "pattern": "^Sift (?:will|can|does|uses|keeps|shows|saves|checks|looks|waits|skips|adds|creates|generates|notes|asks|closes|starts|deletes)\\b", "case": true, "example": "Sift skips a link it has already downloaded.", "passes": "Skip links you already downloaded." }
+			{ "pattern": "^(?:Whether|This (?:setting|option|switch|controls|lets|is)|Controls whether|Determines|Specifies|Allows you to|Lets you|Enables|Use this)\\b", "case": true, "example": "Whether Sift plays sounds.", "passes": "Play a sound when a download finishes." }
 		],
 		"help_negation": [
 			{ "pattern": "\\bnothing (?:is|gets|was|will be|else) \\w+|\\bnever \\w+|\\b(?:doesn['\\u2019]t|don['\\u2019]t|won['\\u2019]t) (?:move|delete|change|touch|affect|remove|ask)\\b|\\b(?:isn['\\u2019]t|aren['\\u2019]t) (?:moved|deleted|changed|touched|affected|removed|a lock)\\b|\\bwithout (?:asking|moving|deleting|changing)\\b", "example": "Sorts the grid, and nothing is moved or deleted.", "passes": "Sort the grid by date." }
 		],
 		"examples": [
-			{ "kind": "label", "text": "Keep playing when the popout follows a link", "faults": ["label_words"] },
+			{ "kind": "label", "text": "Filename template for Sites that aren't officially supported by Sift", "faults": [] },
+			{ "kind": "label", "text": "Choose what happens to the video that is playing when you follow a link", "faults": ["label_words"] },
 			{ "kind": "label", "text": "Hide my profile folder in paths", "faults": ["person"] },
 			{ "kind": "label", "text": "Enable sounds.", "faults": ["label_sentence", "label_opening"] },
 			{ "kind": "label", "text": "Give up after no response for", "faults": [] },
-			{ "kind": "help", "text": "When off, opening Sift again leaves Hidden as it was. Restarting Sift always locks it.", "faults": ["help_sentences", "help_opening"] },
-			{ "kind": "help", "text": "Ask once more before a file is deleted from your disk, so a slip of the mouse on the delete sheet never costs you a file you meant to keep.", "faults": ["help_words", "help_negation"] },
+			{ "kind": "help", "text": "When off, opening Sift again leaves Hidden as it was. Restarting Sift always locks it.", "faults": ["help_opening"] },
+			{ "kind": "help", "text": "Ask once more before a file is deleted from your disk, so a slip of the mouse on the delete sheet never costs you a file you meant to keep.", "faults": ["help_negation"] },
 			{ "kind": "help", "text": "Lock Hidden when you switch to another tab, window or app, or your screen locks.", "faults": [] },
-			{ "kind": "help", "text": "It is about 1.3 GB and is fetched once.", "faults": [] }
+			{ "kind": "help", "text": "It is about 1.3 GB and is fetched once.", "faults": [] },
+			{ "kind": "help", "text": "Sift imports your folders. It checks each one every hour. New files show in Recent.", "faults": ["help_sentences"] }
 		]
 	},
-	"_message_shape_why": "A confirm, a dialog's lead, an empty state, a notice and a refusal a person reads say what happens and what is lost in two sentences at most, each of 25 words at most (the phrasing rule's limit); the rest goes under More about this. Read by frontend/scripts/check_message_length.js over the client and tests/gates/test_refusals_are_two_sentences.py over the server.",
-	"message_shape": { "sentences": 2, "sentence_words": 25 },
+	"_message_shape_why": "A confirm, a dialog's lead, an empty state, a notice and a refusal a person reads say what happens and what is lost in three sentences at most, each of 45 words at most (the phrasing rule's limit); the rest goes under More about this. Read by frontend/scripts/check_message_length.js over the client and tests/gates/test_refusals_are_two_sentences.py over the server.",
+	"message_shape": { "sentences": 3, "sentence_words": 45 },
 	"_status_words_why": "The state of a piece of work is said in ONE of the decided words, on every screen: the Badge's own words (frontend/src/lib/components/common/Badge.svelte LABELS) and Up to date. A chip that names a specific reason in place of the general word is allowed (reasons). A string whose whole, or whose first clause before a comma, a colon or a dash, is a retired word (after its count and unit) is refused by frontend/scripts/check_status_words.js. Stopped and Playing on the playback screens are a player's state, not work's. not_a_status lists a string that spells a retired word and says no state, one file each, with why.",
 	"status_words": {
 		"decided": ["Queued", "In progress", "Paused", "Done", "Blocked", "Quarantined", "Canceled", "Failed", "Skipped", "Up to date"],
