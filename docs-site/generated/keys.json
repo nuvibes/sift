@@ -276,9 +276,9 @@
     "stash_boxes.scan"
   ],
   "swaps": [
+    "swaps.default_tunnel",
     "swaps.device",
     "swaps.device_id",
-    "swaps.join_tunnel",
     "swaps.page",
     "swaps.partners",
     "swaps.past",

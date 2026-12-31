@@ -692,11 +692,11 @@ def test_the_pool_settings_key_is_the_one_the_importing_screen_reads() -> None:
     assert "importing.JOBS_AT_ONCE" in inspect.getsource(workers)
 
 
-async def test_a_guest_dials_through_the_tunnel_chosen_for_joining_and_never_another() -> None:
-    """The downloads' route is not a guest's: with no tunnel chosen on the swap screens, the
-    dial goes out directly."""
-    chosen = swapping._guest_tunnel(cast(Any, _Hub(**{swap.GUEST_TUNNEL_KEY: "t1"})))
-    unchosen = swapping._guest_tunnel(cast(Any, _Hub(**{swap.GUEST_TUNNEL_KEY: ""})))
+async def test_a_swap_goes_through_the_default_chosen_for_swaps_and_never_another() -> None:
+    """The downloads' route is not a swap's: with no default chosen for swaps, a guest's dial
+    goes out directly."""
+    chosen = swapping._default_tunnel(cast(Any, _Hub(**{swap.DEFAULT_TUNNEL_KEY: "t1"})))
+    unchosen = swapping._default_tunnel(cast(Any, _Hub(**{swap.DEFAULT_TUNNEL_KEY: ""})))
 
     assert await chosen() == "t1"
     assert await unchosen() is None

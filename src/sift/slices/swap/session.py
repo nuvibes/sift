@@ -574,8 +574,8 @@ class SwapSessions(GuestTunnelMixin):
     ) -> str:
         """Guest: read the token, check this side has a tunnel, queue the task.
 
-        The tunnel is the one chosen beside Join (`tunnel_id`), else the one chosen last time
-        (`read_route`, the `swap.guest_tunnel` setting): never the downloads' route. A token this
+        The tunnel is the one chosen beside Join (`tunnel_id`), else the default for a swap
+        (`read_route`, the `swap.default_tunnel` setting): never the downloads' route. A token this
         device is already swapping on is that session joined again, not a second one. A token
         naming the server this device's tunnel connects to, or the address it leaves from, is
         refused before anything dials (`SAME_SERVER`)."""

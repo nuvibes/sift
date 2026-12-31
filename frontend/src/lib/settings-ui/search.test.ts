@@ -381,7 +381,7 @@ describe('the sections that moved', () => {
 });
 
 describe('one place, one result', () => {
-	it("shows the tunnel for joining a swap once, on the row Swaps' Tunnels group draws", () => {
+	it("shows the default tunnel for a swap once, on the row Swaps' Tunnels group draws", () => {
 		/* The registry files it under one section and Swaps draws it under its own key: both halves
 		   answer, and the list must say it once. */
 		const registry: SettingSection[] = [
@@ -389,21 +389,22 @@ describe('one place, one result', () => {
 				name: 'Privacy',
 				settings: [
 					{
-						key: 'swap.guest_tunnel',
+						key: 'swap.default_tunnel',
 						value: '',
-						label: 'Tunnel for joining a swap',
-						help: 'The tunnel a join goes through.'
+						label: 'Default tunnel',
+						help: 'The tunnel a swap goes through.'
 					}
 				]
 			}
 		];
-		const found = grouped(indexOf(registry, true), everySection(), 'tunnel for joining a swap');
-		const rows = found.flatMap((one) => one.entries);
-		expect(rows.map((one) => one.name)).toEqual(['Tunnel for joining a swap']);
+		const found = grouped(indexOf(registry, true), everySection(), 'default tunnel');
+		/* Other rows answer to the same words (the group, and its help); the setting is there once. */
+		const rows = found.flatMap((one) => one.entries).filter((one) => one.name === 'Default tunnel');
+		expect(rows).toHaveLength(1);
 		const only = rows[0];
 		expect(resolveAddress(only.section, only.key, only.show)).toMatchObject({
 			section: 'swaps',
-			key: 'swaps.join_tunnel'
+			key: 'swaps.default_tunnel'
 		});
 	});
 });

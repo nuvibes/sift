@@ -475,9 +475,24 @@ async def _approve(
         raise refusal(error) from None
 
 
-async def host_tunnel(tunnels: TunnelStore) -> str | None:
-    """The tunnel Start offers first: the first that can host, else the first there is."""
+def default_cannot_host(name: str) -> str:
+    """Said where Approve has no chooser and the default tunnel cannot start a swap."""
+    return (
+        f"Your default tunnel, {name}, can't start a swap. Approve this request on the Swaps "
+        "screen, where you can choose another tunnel."
+    )
+
+
+async def host_tunnel(tunnels: TunnelStore, default: str | None = None) -> str | None:
+    """The tunnel a swap starts on where nobody chooses one: the default for swaps, else the
+    first that can host, else the first there is. A default that cannot host is refused by
+    name: another tunnel is never taken in its place unseen."""
     every = await tunnels.list()
+    mine = next((one for one in every if one.id == default), None) if default else None
+    if mine is not None:
+        if mine.can_host is False:
+            raise HTTPException(status.HTTP_409_CONFLICT, default_cannot_host(mine.name))
+        return mine.id
     chosen = next((one for one in every if one.can_host is True), every[0] if every else None)
     return None if chosen is None else chosen.id
 
@@ -489,13 +504,14 @@ def answers(
     requests: Callable[[], SwapRequests],
     tunnels: Callable[[], TunnelStore],
     key_of: Callable[[str], bytes | None],
+    default: Callable[[], Awaitable[str | None]],
 ) -> tuple[Answer, Answer]:
     """Approve and Decline as a message's row presses them, by the request the message is about.
     Approve has no chooser there, so it opens through the tunnel Start would offer first, and
     leaves out the files the guest was already sent."""
 
     async def approve(viewer: Viewer, request_id: str) -> None:
-        tunnel_id = await host_tunnel(tunnels())
+        tunnel_id = await host_tunnel(tunnels(), await default())
         if tunnel_id is None:
             raise HTTPException(status.HTTP_409_CONFLICT, NO_TUNNELS)
         await _approve(requests(), viewer, request_id, tunnel_id, key_of(viewer.id))

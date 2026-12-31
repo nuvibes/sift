@@ -59,7 +59,7 @@ let shown: ReturnType<typeof mount> | undefined;
 
 beforeEach(() => {
 	api.swapTunnels.mockResolvedValue(TUNNELS);
-	api.values.mockResolvedValue(new Map([['swap.guest_tunnel', 't-harbor']]));
+	api.values.mockResolvedValue(new Map([['swap.default_tunnel', 't-harbor']]));
 	api.saved.mockResolvedValue(undefined);
 	api.joinSwap.mockResolvedValue({ session_id: 's1' });
 	api.readToken.mockRejectedValue(new Error('not a token'));

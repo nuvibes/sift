@@ -423,7 +423,15 @@ async def test_an_answer_on_a_message_reaches_the_request_it_is_about(
     monkeypatch.setattr(router_requests, "answers", lambda *_: (approve, decline))
     monkeypatch.setattr(messages_feature, "ANSWERS", {})
     monkeypatch.setattr(messages_sentences, "HOLDS", {})
-    swapping._answer_requests(FastAPI(), SimpleNamespace(asked_said=None))  # type: ignore[arg-type]
+
+    async def no_default() -> str | None:
+        return None
+
+    swapping._answer_requests(
+        FastAPI(),
+        SimpleNamespace(asked_said=None),  # type: ignore[arg-type]
+        no_default,
+    )
     admin = Viewer(id="u1", role=Role.ADMIN)
 
     def message(about: Thing | None) -> Stored:

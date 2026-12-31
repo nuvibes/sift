@@ -13,7 +13,7 @@ from sift.kernel.db import Connection, register_schema_initializer
 from sift.kernel.version import app_version
 
 SETTINGS_COMPONENT = "settings"
-SETTINGS_VERSION = 21
+SETTINGS_VERSION = 22
 
 _CREATE_USER_SETTINGS = """
 CREATE TABLE IF NOT EXISTS user_settings (
@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS interface_state (
 #: Version 12: stored keys renamed, old spelling first. Steps are written out, never imported:
 #: a step describes a database in the world and must not move with the code.
 _RENAMED_KEYS_12 = (("edit.animation_format", "edit.gif_format"),)
+#: Version 22: the tunnel chosen for joining a swap is the default for every swap.
+_RENAMED_KEYS_22 = (("swap.guest_tunnel", "swap.default_tunnel"),)
 _MOVE_APP_KEY = "UPDATE OR IGNORE app_settings SET key = ? WHERE key = ?"
 _MOVE_USER_KEY = "UPDATE OR IGNORE user_settings SET key = ? WHERE key = ?"
 _DROP_APP_KEY = "DELETE FROM app_settings WHERE key = ?"
@@ -148,6 +150,12 @@ async def _rename_keys_12(connection: Connection) -> None:
         await connection.execute(_MOVE_APP_KEY, (new, old))
         await connection.execute(_MOVE_USER_KEY, (new, old))
         await connection.execute(_DROP_APP_KEY, (old,))
+
+
+async def _rename_keys_22(connection: Connection) -> None:
+    for old, new in _RENAMED_KEYS_22:
+        await connection.execute(_MOVE_APP_KEY, (new, old))
+        await connection.execute(_DROP_APP_KEY, (old,))
         await connection.execute(_DROP_USER_KEY, (old,))
 
 
@@ -212,6 +220,7 @@ _STEPS: tuple[tuple[int, _Step, bool], ...] = (
     (19, _only_the_grid_19, False),
     (20, _kept_by_period_20, False),
     (21, _drop_keys(_REMOVED_KEYS_21), False),
+    (22, _rename_keys_22, False),
 )
 
 

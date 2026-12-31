@@ -101,8 +101,10 @@ describe('a settings address that moved', () => {
 			['backup', 'backup.new', 'general', 'general.new_library'],
 			['backup', 'backup.duplicate', 'general', 'general.duplicate'],
 			// The swap tunnel on Swaps.
-			['sites', 'swap.guest_tunnel', 'swaps', 'swaps.join_tunnel'],
-			['sites', 'sites.swap_join', 'swaps', 'swaps.join_tunnel'],
+			['sites', 'swap.default_tunnel', 'swaps', 'swaps.default_tunnel'],
+			['sites', 'swap.guest_tunnel', 'swaps', 'swaps.default_tunnel'],
+			['swaps', 'swaps.join_tunnel', 'swaps', 'swaps.default_tunnel'],
+			['sites', 'sites.swap_join', 'swaps', 'swaps.default_tunnel'],
 			['sites', 'sites.swap_tunnels', 'swaps', 'swaps.tunnels']
 		];
 		for (const [section, key, landed, row] of moves) {

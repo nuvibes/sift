@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from sift.kernel.settings_registry import SettingError, register_setting
+from sift.kernel.settings_registry import SettingError, register_setting, retire_setting
 from sift.slices.swap import schema as schema  # registers the schema component
 from sift.slices.swap.router import router
 from sift.slices.swap.session import (
@@ -18,8 +18,11 @@ from sift.slices.swap.session import (
 )
 from sift.slices.swap.store import SessionStore, peer_devices
 
-#: The tunnel this side joins a swap through, chosen on the swap screens, never the downloads'.
-GUEST_TUNNEL_KEY = "swap.guest_tunnel"
+#: The tunnel every swap goes through unless another is chosen beside the press: starting,
+#: joining, and approving a request. Never the downloads' route.
+DEFAULT_TUNNEL_KEY = "swap.default_tunnel"
+#: Its key while it covered joining alone; answered by the one above.
+_JOIN_TUNNEL_KEY = "swap.guest_tunnel"
 
 _TUNNEL_ID = re.compile(r"\A[A-Za-z0-9_-]{0,64}\Z")
 
@@ -32,18 +35,25 @@ def _tunnel_id(value: object) -> str:
 
 
 register_setting(
-    key=GUEST_TUNNEL_KEY,
+    key=DEFAULT_TUNNEL_KEY,
     scope="app",
     default="",
     validator=_tunnel_id,
     section="Sites and Tunnels",
-    label="Tunnel for joining a swap",
-    help="Choose the tunnel your side of a swap goes through when you join one.",
+    label="Default tunnel",
+    help="Set the default tunnel used for a Swap.",
     names_a_tunnel=True,
+)
+retire_setting(
+    _JOIN_TUNNEL_KEY,
+    into=(DEFAULT_TUNNEL_KEY,),
+    read=lambda now: now[0],
+    write=lambda value, _now: (value,),
+    why="One default tunnel covers every swap, not joining alone",
 )
 
 __all__ = [
-    "GUEST_TUNNEL_KEY",
+    "DEFAULT_TUNNEL_KEY",
     "SESSIONS",
     "SWAP_SESSION",
     "SessionStore",

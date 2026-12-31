@@ -89,14 +89,14 @@ def _assessor(store: Storage, hub: settings_hub.SettingsService) -> Any:
     return assess
 
 
-def _guest_tunnel(hub: settings_hub.SettingsService) -> Callable[[], Awaitable[str | None]]:
-    async def guest_tunnel() -> str | None:
-        # The tunnel chosen for joining a swap, on the swap screens; never the downloads' route,
-        # which would send a guest's dial through a tunnel nobody had chosen for it.
-        chosen = await hub.get_app(swap.GUEST_TUNNEL_KEY)
+def _default_tunnel(hub: settings_hub.SettingsService) -> Callable[[], Awaitable[str | None]]:
+    async def default_tunnel() -> str | None:
+        # The tunnel chosen for swaps; never the downloads' route, which would send a swap
+        # through a tunnel nobody had chosen for it.
+        chosen = await hub.get_app(swap.DEFAULT_TUNNEL_KEY)
         return str(chosen) if chosen else None
 
-    return guest_tunnel
+    return default_tunnel
 
 
 def _path_of(store: Storage) -> Callable[[Viewer, str], Awaitable[Path | None]]:
@@ -134,7 +134,7 @@ async def build_swap(
     face_holding = SwapFaceHolding(understanding.faces, queue)
 
     make_offer = _offer_maker(store, search_service, face_descriptions)
-    assess, guest_tunnel, path_of = _assessor(store, hub), _guest_tunnel(hub), _path_of(store)
+    assess, default_tunnel, path_of = _assessor(store, hub), _default_tunnel(hub), _path_of(store)
 
     sessions = swap.SwapSessions(
         swap.SessionStore(store.database),
@@ -142,7 +142,7 @@ async def build_swap(
         jobs=queue,
         hoster=downloads.tunnels,
         egress=downloads.egress,
-        read_route=guest_tunnel,
+        read_route=default_tunnel,
         staging=settings.data_dir / "swap" / "staging",
         prepare=partial(swap_transfer.prepare, settings=settings),
         make_offer=make_offer,
@@ -187,17 +187,22 @@ async def build_swap(
     requests = swap_requests.SwapRequests(store.database, sessions, store.access)
     sessions.still_asked = requests.still_asked
     sessions.sent_whole = requests.sent_whole
-    _answer_requests(app, requests)
+    _answer_requests(app, requests, default_tunnel)
     _name_swaps(store.database)
 
 
-def _answer_requests(app: FastAPI, requests: swap_requests.SwapRequests) -> None:
+def _answer_requests(
+    app: FastAPI,
+    requests: swap_requests.SwapRequests,
+    default_tunnel: Callable[[], Awaitable[str | None]],
+) -> None:
     """A guest's requests, and Approve and Decline on the message every admin is sent about one."""
     provide(app, router_requests.REQUESTS, requests)
     approve, decline = router_requests.answers(
         lambda: requests,
         lambda: part_of_app(app, TUNNELS),
         lambda user_id: part_of_app(app, auth.MASTER_KEYS).get(user_id),
+        default_tunnel,
     )
     for action, act in (("approve", approve), ("decline", decline)):
         messages_feature.ANSWERS[(Kind.SWAP_ASKED, action)] = partial(_about_request, act)

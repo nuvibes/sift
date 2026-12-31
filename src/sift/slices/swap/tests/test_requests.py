@@ -68,6 +68,14 @@ class _View:
     id: str
     can_host: bool | None
 
+    @property
+    def name(self) -> str:
+        return self.id.title()
+
+
+async def _no_default() -> str | None:
+    return None
+
 
 class _Tunnels:
     def __init__(self, *views: _View) -> None:
@@ -556,12 +564,52 @@ async def test_an_expired_or_turned_off_guests_request_waits_no_more(rig: Rig) -
     assert await _said(rig.database, admin) == []
 
 
+@pytest.mark.parametrize(
+    ("default", "opens"),
+    [
+        ("slow", "slow"),
+        ("untried", "untried"),
+        ("gone", "hosts"),
+        (None, "hosts"),
+        ("cannot", None),
+    ],
+)
+async def test_approve_from_the_message_opens_on_the_default_tunnel_or_says_why_not(
+    rig: Rig, default: str | None, opens: str | None
+) -> None:
+    """The default for swaps where it can host or has not been tried; with none chosen, or one
+    since deleted, the tunnel Start offers first; a default that cannot host is refused by name
+    and no other tunnel is taken in its place."""
+    asked = (await rig.ask(rig.world.solo)).json()["id"]
+    tunnels = _Tunnels(
+        _View("cannot", False), _View("untried", None), _View("hosts", True), _View("slow", True)
+    )
+
+    async def chosen() -> str | None:
+        return default
+
+    approve, _ = answers(
+        lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: _MASTER, chosen
+    )
+    if opens is None:
+        with pytest.raises(HTTPException) as refused:
+            await approve(rig.actors.admin, asked)
+        assert refused.value.status_code == 409
+        assert refused.value.detail == router_requests.default_cannot_host("Cannot")
+        assert rig.sessions._live == {}, "no swap is opened on another tunnel"
+        return
+    await approve(rig.actors.admin, asked)
+    ((opened,), _) = await rig.requests.every(rig.access, rig.actors.admin, only=asked)
+    row = await rig.sessions.row(opened.request.session_id or "")
+    assert row is not None and row.tunnel_id == opens
+
+
 async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Path) -> None:
     world, admin = rig.world, rig.actors.admin
     asked = (await rig.ask(world.solo)).json()["id"]
     tunnels = _Tunnels()
     approve, decline = answers(
-        lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: _MASTER
+        lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: _MASTER, _no_default
     )
 
     with pytest.raises(Exception, match="You don't have a tunnel yet") as none:
@@ -574,7 +622,9 @@ async def test_approve_from_the_message_and_its_refusals(rig: Rig, tmp_path: Pat
         _sessions(rig.database, tmp_path / "refusing", hoster=_Refusing()),
         rig.access,
     )
-    _approve, _ = answers(lambda: refusing, lambda: cast(Any, tunnels), lambda _user: _MASTER)
+    _approve, _ = answers(
+        lambda: refusing, lambda: cast(Any, tunnels), lambda _user: _MASTER, _no_default
+    )
     with pytest.raises(Exception, match="did not give it a port"):
         await _approve(admin, asked)
     ((left,), _) = await rig.requests.every(rig.access, admin, only=asked)
@@ -842,7 +892,9 @@ async def test_approve_with_the_keys_locked_says_so_and_the_request_waits(rig: R
 
     assert (refused.status_code, refused.json()["detail"]) == (409, LOCKED)
     tunnels = _Tunnels(_View("hosts", True))
-    approve, _ = answers(lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: None)
+    approve, _ = answers(
+        lambda: rig.requests, lambda: cast(Any, tunnels), lambda _user: None, _no_default
+    )
     with pytest.raises(HTTPException) as pressed:
         await approve(admin, asked)
     assert (pressed.value.status_code, pressed.value.detail) == (409, LOCKED)

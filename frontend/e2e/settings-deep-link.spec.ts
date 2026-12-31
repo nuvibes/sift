@@ -199,8 +199,8 @@ const MOVED: { what: string; old: string; lands: string; key: string }[] = [
 	{
 		what: 'the swap tunnel, on Swaps',
 		old: '/settings/sites#sites.swap_join',
-		lands: '/settings/swaps#swaps.join_tunnel',
-		key: 'swaps.join_tunnel'
+		lands: '/settings/swaps#swaps.default_tunnel',
+		key: 'swaps.default_tunnel'
 	}
 ];
 

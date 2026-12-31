@@ -100,7 +100,7 @@ Prepare = Callable[[Path, Path], Awaitable[Prepared]]
 #: What the picks would offer and leave out, read with the vault shut (`weight.weigh`).
 Weigh = Callable[[Viewer, Sequence[Chosen]], Awaitable[Weight]]
 LeftOutPage = Callable[..., Awaitable[KeptOutFiles]]
-#: The tunnel chosen last for joining a swap (the `swap.guest_tunnel` setting), or None.
+#: The default tunnel for a swap (the `swap.default_tunnel` setting), or None.
 ReadRoute = Callable[[], Awaitable[str | None]]
 #: The guest's landing of people offered for their facial fingerprints alone (bound at boot).
 LandFingerprints = Callable[..., Awaitable[object]]

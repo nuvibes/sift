@@ -96,7 +96,13 @@ export function startSwap(
 	});
 }
 
-export const GUEST_TUNNEL_KEY = 'swap.guest_tunnel';
+/** The default tunnel for a swap: starting, joining and approving a request. */
+export const DEFAULT_TUNNEL_KEY = 'swap.default_tunnel';
+
+/** Said beside the chooser where the default cannot host and another tunnel is offered. */
+export function defaultCannotHost(name: string, instead: string): string {
+	return `Your default tunnel, ${name}, can't start a swap, so ${instead} is selected.`;
+}
 
 export function joinSwap(token: string, folderId: string, tunnelId: string): Promise<SwapJoined> {
 	return api.post<SwapJoined>('/swap/join', {

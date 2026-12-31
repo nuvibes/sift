@@ -1,22 +1,27 @@
-/* A tunnel chosen for a swap: kept for the next join by a guest, and by nobody else. */
+/* A tunnel chosen for a swap: the default first on both sides, and a choice for this swap alone. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { reactiveProps, words } from '$lib/design/testing.svelte';
 import { pressWithMouse } from '../../../test-setup';
 import SwapTunnelChooser from './SwapTunnelChooser.svelte';
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), open: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	save: vi.fn(),
+	open: vi.fn(),
+	stored: new Map<string, unknown>()
+}));
 
 vi.mock('./swap', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./swap')>()),
 	swapTunnels: async () => [
 		{ id: 't1', name: 'harbor', can_host: true, endpoint: null },
-		{ id: 't2', name: 'ridge', can_host: true, endpoint: null }
+		{ id: 't2', name: 'ridge', can_host: true, endpoint: null },
+		{ id: 't3', name: 'quay', can_host: false, endpoint: null }
 	]
 }));
 vi.mock('$lib/settings-ui/settings', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/settings-ui/settings')>()),
-	fetchSettingValues: async () => new Map(),
+	fetchSettingValues: async () => mocks.stored,
 	saveSettings: mocks.save
 }));
 vi.mock('$lib/settings-ui/settings-view', async (importOriginal) => ({
@@ -36,6 +41,7 @@ afterEach(() => {
 	if (drawn) void unmount(drawn);
 	drawn = null;
 	document.body.innerHTML = '';
+	mocks.stored.clear();
 	vi.resetAllMocks();
 });
 
@@ -46,11 +52,11 @@ async function settle() {
 
 beforeEach(() => void mocks.save.mockResolvedValue(undefined));
 
-async function draw(side: 'host' | 'guest') {
+async function draw(side: 'host' | 'guest', first = 't1') {
 	const props = reactiveProps({ side, value: '' });
 	drawn = mount(SwapTunnelChooser, { target: document.body, props }) as Record<string, unknown>;
 	await settle();
-	expect(props.value).toBe('t1');
+	expect(props.value).toBe(first);
 	return props;
 }
 
@@ -63,22 +69,39 @@ async function choose(name: string) {
 	await settle();
 }
 
-it("is offered first at a guest's next join", async () => {
-	const props = await draw('guest');
+it.each(['host', 'guest'] as const)('offers the default for swaps first to a %s', async (side) => {
+	mocks.stored.set('swap.default_tunnel', 't2');
 
-	await choose('ridge');
+	await draw(side, 't2');
 
-	expect(props.value).toBe('t2');
-	expect(mocks.save.mock.calls).toEqual([[{ 'swap.guest_tunnel': 't2' }]]);
+	expect(document.querySelector('.passed')).toBeNull();
 });
 
-it('stays chosen where it could not be kept', async () => {
-	mocks.save.mockRejectedValue(new Error('no'));
+it('passes over a default that cannot start a swap, and says which tunnel is selected', async () => {
+	mocks.stored.set('swap.default_tunnel', 't3');
+
+	await draw('host', 't1');
+
+	expect(words(document.querySelector('.passed')!)).toBe(
+		"Your default tunnel, quay, can't start a swap, so harbor is selected."
+	);
+});
+
+it('joins through a default that cannot start a swap', async () => {
+	mocks.stored.set('swap.default_tunnel', 't3');
+
+	await draw('guest', 't3');
+
+	expect(document.querySelector('.passed')).toBeNull();
+});
+
+it('is for this one swap where it joins: the default is set in Settings', async () => {
 	const props = await draw('guest');
 
 	await choose('ridge');
 
 	expect(props.value).toBe('t2');
+	expect(mocks.save).not.toHaveBeenCalled();
 });
 
 it('is for this one swap where it hosts', async () => {

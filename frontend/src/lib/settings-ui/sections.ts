@@ -160,8 +160,10 @@ const KEY_MOVED_TO: Readonly<Record<string, SettingsAddress & { key: string }>> 
 	'performance.scan_history': { section: 'tasks', show: 'history', key: 'activity.runs' },
 	'downloads.supported': { section: 'sites', key: 'sites.supported' },
 	/* Drawn on Swaps, where a swap is set up; each tunnel on Sites and Tunnels says if it can host. */
-	'swap.guest_tunnel': { section: 'swaps', key: 'swaps.join_tunnel' },
-	'sites.swap_join': { section: 'swaps', key: 'swaps.join_tunnel' },
+	'swap.default_tunnel': { section: 'swaps', key: 'swaps.default_tunnel' },
+	'swap.guest_tunnel': { section: 'swaps', key: 'swaps.default_tunnel' },
+	'swaps.join_tunnel': { section: 'swaps', key: 'swaps.default_tunnel' },
+	'sites.swap_join': { section: 'swaps', key: 'swaps.default_tunnel' },
 	'sites.swap_tunnels': { section: 'swaps', key: 'swaps.tunnels' },
 	'downloads.tools': { section: 'updates', key: 'updates.download_tools' },
 	'downloads.tools.yt-dlp': { section: 'updates', key: 'updates.download_tools.yt-dlp' },

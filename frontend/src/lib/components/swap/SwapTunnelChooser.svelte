@@ -1,13 +1,14 @@
 <script lang="ts">
-	/* NOT ON THE GALLERY: it reads this install's real tunnels and remembers a choice in its settings. */
+	/* NOT ON THE GALLERY: it reads this install's real tunnels and the default chosen in its settings. */
 	/*
 	 * Which of your tunnels a swap goes through, chosen in the open beside the press that uses it.
 	 *
-	 * One chooser for both sides of a swap. Starting one, it is the tunnel that hosts: each is marked
-	 * with whether it can, and the first that can is offered. Joining one, it is the tunnel this
-	 * side dials out through: the one chosen last time is offered, and a choice is remembered for the
-	 * next (`swap.guest_tunnel`). Never the downloads' default route: a guest's dial through
-	 * whatever route downloads use would go out through a tunnel nobody had chosen for it.
+	 * One chooser for both sides of a swap, and the default for swaps (`swap.default_tunnel`, set
+	 * in Settings > Swaps) is offered first on both. Starting one, it is the tunnel that hosts:
+	 * each is marked with whether it can, and a default that cannot is passed over for the first
+	 * that can, said in a sentence under the box. Joining one, it is the tunnel this side dials
+	 * out through. A choice here is for this one swap. Never the downloads' default route: a swap
+	 * through whatever route downloads use would go through a tunnel nobody had chosen for it.
 	 *
 	 * Under it, the server the chosen tunnel is connected to, the way Sites and Tunnels shows it:
 	 * the first part plain and the rest covered until asked for (`ExitAddress`).
@@ -18,11 +19,17 @@
 	import { onMount } from 'svelte';
 	import { Button, Select } from '$lib/components/common';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { fetchSettingValues, saveSettings } from '$lib/settings-ui/settings';
+	import { fetchSettingValues } from '$lib/settings-ui/settings';
 	import { openSettings } from '$lib/settings-ui/settings-view';
 	import ExitAddress from '$lib/settings-ui/ExitAddress.svelte';
 	import { addressPhrase } from '$lib/settings-ui/tunnels-state.svelte';
-	import { canHostWords, GUEST_TUNNEL_KEY, swapTunnels, type SwapTunnel } from './swap';
+	import {
+		canHostWords,
+		DEFAULT_TUNNEL_KEY,
+		defaultCannotHost,
+		swapTunnels,
+		type SwapTunnel
+	} from './swap';
 
 	interface Props {
 		/** `host` to start a swap on it, `guest` to join one through it. */
@@ -54,17 +61,25 @@
 	);
 	const chosen = $derived((tunnels ?? []).find((one) => one.id === value) ?? null);
 
+	/* The default for swaps, where it is one of the tunnels read; null with none chosen. */
+	let usual = $state<SwapTunnel | null>(null);
+	/* Why the default is not the one offered: it cannot host, and this tunnel is chosen. */
+	const passedOver = $derived(
+		side === 'host' && usual && usual.can_host === false && chosen && chosen.id !== usual.id
+			? defaultCannotHost(usual.name, chosen.name)
+			: null
+	);
+
 	async function read(): Promise<void> {
 		try {
-			const [read, stored] = await Promise.all([
-				swapTunnels(),
-				side === 'guest' ? fetchSettingValues() : Promise.resolve(new Map<string, unknown>())
-			]);
+			const [read, stored] = await Promise.all([swapTunnels(), fetchSettingValues()]);
 			tunnels = read;
+			const remembered = String(stored.get(DEFAULT_TUNNEL_KEY) ?? '');
+			usual = read.find((one) => one.id === remembered) ?? null;
 			if (read.some((one) => one.id === value)) return;
-			const remembered = String(stored.get(GUEST_TUNNEL_KEY) ?? '');
+			const mine = usual && (side === 'guest' || usual.can_host !== false) ? usual : undefined;
 			const first =
-				(side === 'guest' ? read.find((one) => one.id === remembered) : undefined) ??
+				mine ??
 				(side === 'host' ? read.find((one) => one.can_host === true) : undefined) ??
 				read[0];
 			value = first ? first.id : '';
@@ -76,10 +91,9 @@
 	onMount(() => void read());
 	whenChanged(settingChanges, () => void read());
 
-	/* The guest's choice is this library's from now on: the next join offers it first. */
+	/* For this one swap: the default is set in Settings > Swaps. */
 	function chose(next: string): void {
 		value = next;
-		if (side === 'guest' && next) void saveSettings({ [GUEST_TUNNEL_KEY]: next }).catch(() => {});
 	}
 </script>
 
@@ -99,6 +113,9 @@
 	<!-- Under the box, as a field's error is (`Field`), and announced when it appears. -->
 	{#if error}
 		<p class="error" id="swap-tunnel-{side}-error" role="alert">{error}</p>
+	{/if}
+	{#if passedOver}
+		<p class="passed" role="status">{passedOver}</p>
 	{/if}
 	<div class="under">
 		{#if chosen?.endpoint}
@@ -132,6 +149,12 @@
 	.named {
 		font: var(--text-label);
 		color: var(--sift-ink-2);
+	}
+
+	.passed {
+		margin: 0;
+		font: var(--text-body-sm);
+		color: var(--sift-ink-3);
 	}
 
 	/* A field's error, as `Field` draws one. */

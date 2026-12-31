@@ -1,13 +1,13 @@
 <script lang="ts">
-	/* Settings > Swaps > Tunnels: the tunnel this Sift dials through when it JOINS a swap
-	 * (`swap.guest_tunnel`). Which tunnels can host one is said on each tunnel's row on Sites and
-	 * Tunnels. */
+	/* Settings > Swaps > Tunnels: the default tunnel for a swap (`swap.default_tunnel`), offered
+	 * first when one is started or joined and used when a request is approved from a message.
+	 * Whether each tunnel can start a swap is said beside its name here, as on Sites and Tunnels. */
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
-	import { MoreAbout, SettingLink } from '$lib/components/common';
+	import { MoreAbout, Select, SettingLink } from '$lib/components/common';
+	import { canHostWords, DEFAULT_TUNNEL_KEY } from '$lib/components/swap/swap';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
-	import { fetchSettings } from '$lib/settings-ui/settings';
-	import ActionRow from './ActionRow.svelte';
+	import { fetchSettings, saveSettings } from '$lib/settings-ui/settings';
+	import FieldRow from './FieldRow.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY as PANE } from './Swaps.search';
 	import { Tunnels } from './tunnels-state.svelte';
@@ -24,49 +24,75 @@
 	const own = new Tunnels();
 	const list = $derived(tunnels ?? own);
 
-	/** The setting that holds the join's tunnel, by the key the server declared it under. */
-	const GUEST_TUNNEL_KEY = 'swap.guest_tunnel';
+	/* The tunnel id stored as the default: "" is none chosen, and undefined is a server that does
+	   not declare the setting at all, which reads the same way to a person. */
+	let stored = $state<string | undefined>(undefined);
+	let unsaved = $state<string | undefined>(undefined);
 
-	/* The tunnel id stored for the join: "" is not chosen yet, and undefined is a server that
-	   does not declare the setting at all, which reads the same way to a person. */
-	let guest = $state<string | undefined>(undefined);
-
-	async function readGuest(): Promise<void> {
+	async function read(): Promise<void> {
 		try {
 			for (const section of await fetchSettings()) {
-				const entry = section.settings?.find((one) => one.key === GUEST_TUNNEL_KEY);
-				if (entry) guest = typeof entry.value === 'string' ? entry.value : '';
+				const entry = section.settings?.find((one) => one.key === DEFAULT_TUNNEL_KEY);
+				if (entry) stored = typeof entry.value === 'string' ? entry.value : '';
 			}
 		} catch {
-			// The row says "not chosen yet", which is what an unread choice is to anybody here.
+			// The box shows no choice, which is what an unread choice is to anybody here.
 		}
 	}
 
 	onMount(() => {
 		if (!tunnels) void own.load();
-		void readGuest();
+		void read();
 	});
-	whenChanged(settingChanges, () => void readGuest());
+	whenChanged(settingChanges, () => void read());
 
-	/** What the join row says: the tunnel by name, not chosen, or chosen and since deleted. */
-	const joinSays = $derived.by(() => {
-		if (!guest) return COPY.join.unchosen;
-		const named = list.items.find((one) => one.id === guest);
-		if (named) return COPY.join.chosen(named.name);
-		// A list that couldn't be read says nothing about whether the tunnel is still there.
-		return list.problem === null ? COPY.join.gone : COPY.join.unread;
+	const options = $derived(
+		list.items.map((one) => ({
+			value: one.id,
+			label: one.name,
+			detail: canHostWords(one.can_host)
+		}))
+	);
+	const chosen = $derived(list.items.find((one) => one.id === stored) ?? null);
+
+	/** What stands under the box: the default is gone, unread, or cannot start a swap. */
+	const says = $derived.by(() => {
+		if (!stored) return null;
+		if (!chosen) return list.problem === null ? COPY.usual.gone : COPY.usual.unread;
+		return chosen.can_host === false ? COPY.usual.cannotHost(chosen.name) : null;
 	});
+
+	async function choose(next: string): Promise<void> {
+		const before = stored;
+		stored = next;
+		unsaved = undefined;
+		try {
+			await saveSettings({ [DEFAULT_TUNNEL_KEY]: next });
+		} catch {
+			stored = before;
+			unsaved = COPY.usual.cannotSave;
+		}
+	}
 </script>
 
 <SettingGroup id="swaps.tunnels" heading={COPY.heading} help={COPY.help}>
-	<ActionRow
-		id="swaps.join_tunnel"
-		label={COPY.join.name}
-		help={joinSays}
-		action={COPY.join.open}
-		actionLabel={COPY.join.openLabel}
-		onclick={() => void goto('/swap')}
-	/>
+	<FieldRow id="swaps.default_tunnel" label={COPY.usual.name} error={unsaved}>
+		{#snippet control({ id, describedBy, invalid })}
+			<Select
+				{id}
+				value={chosen ? chosen.id : ''}
+				onValueChange={(next) => void choose(next)}
+				{options}
+				label={COPY.usual.name}
+				placeholder={COPY.usual.placeholder}
+				{invalid}
+				{describedBy}
+			/>
+		{/snippet}
+		{#snippet under()}
+			{#if says}<p class="says" role="status">{says}</p>{/if}
+		{/snippet}
+	</FieldRow>
 	<MoreAbout about={COPY.about}>
 		<p>
 			{COPY.more}
@@ -75,3 +101,11 @@
 		</p>
 	</MoreAbout>
 </SettingGroup>
+
+<style>
+	.says {
+		margin: 0;
+		font: var(--text-body-sm);
+		color: var(--sift-ink-3);
+	}
+</style>

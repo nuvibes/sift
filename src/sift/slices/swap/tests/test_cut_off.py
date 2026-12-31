@@ -378,7 +378,7 @@ async def test_join_goes_through_the_tunnel_chosen_beside_it_or_the_one_chosen_l
         await database.close()
 
 
-async def test_join_with_nothing_chosen_beside_it_dials_through_the_tunnel_stored_for_joining(
+async def test_join_with_nothing_chosen_beside_it_dials_through_the_default_for_swaps(
     tmp_path: Path,
 ) -> None:
     """The application's own reader of the stored choice, handed to the sessions as the
@@ -387,12 +387,12 @@ async def test_join_with_nothing_chosen_beside_it_dials_through_the_tunnel_store
     from sift.kernel.access import Role
     from sift.slices.settings_hub.service import SettingsService
     from sift.testing.fixtures import create_user
-    from sift.wiring.swapping import _guest_tunnel
+    from sift.wiring.swapping import _default_tunnel
 
     database = await _database(tmp_path / "guest-stored.sqlite3")
     hub = SettingsService(database)
     admin = await create_user(database, Role.ADMIN)
-    sessions = _sessions(database, tmp_path, egress=_Egress(None), read_route=_guest_tunnel(hub))
+    sessions = _sessions(database, tmp_path, egress=_Egress(None), read_route=_default_tunnel(hub))
     try:
 
         async def join() -> str:
@@ -403,12 +403,12 @@ async def test_join_with_nothing_chosen_beside_it_dials_through_the_tunnel_store
                 viewer_id=VIEWER, token_text=text, dest_folder_id="folder", master_key=_MASTER
             )
 
-        await hub.apply(admin, {swap_slice.GUEST_TUNNEL_KEY: "01KZTUNNEL0000000000000002"})
+        await hub.apply(admin, {swap_slice.DEFAULT_TUNNEL_KEY: "01KZTUNNEL0000000000000002"})
         joined = sessions.live(await join())
         assert isinstance(joined, swap.GuestSession)
         assert joined.route == "01KZTUNNEL0000000000000002"
 
-        await hub.apply(admin, {swap_slice.GUEST_TUNNEL_KEY: ""})
+        await hub.apply(admin, {swap_slice.DEFAULT_TUNNEL_KEY: ""})
         with pytest.raises(SwapRefused) as refused:
             await join()
         assert str(refused.value) == swap.NO_TUNNEL
@@ -643,11 +643,11 @@ async def test_join_the_setting_for_the_guests_tunnel_round_trips(tmp_path: Path
     database = await _database(tmp_path / "settings.sqlite3")
     try:
         hub = SettingsService(database)
-        assert await hub.get_app(swap_slice.GUEST_TUNNEL_KEY) == ""
+        assert await hub.get_app(swap_slice.DEFAULT_TUNNEL_KEY) == ""
         admin = await create_user(database, Role.ADMIN)
-        await hub.apply(admin, {swap_slice.GUEST_TUNNEL_KEY: "01KZTUNNEL0000000000000001"})
-        assert await hub.get_app(swap_slice.GUEST_TUNNEL_KEY) == "01KZTUNNEL0000000000000001"
-        setting = get_registered(swap_slice.GUEST_TUNNEL_KEY)
+        await hub.apply(admin, {swap_slice.DEFAULT_TUNNEL_KEY: "01KZTUNNEL0000000000000001"})
+        assert await hub.get_app(swap_slice.DEFAULT_TUNNEL_KEY) == "01KZTUNNEL0000000000000001"
+        setting = get_registered(swap_slice.DEFAULT_TUNNEL_KEY)
         assert setting is not None
         with pytest.raises(ValueError, match="choose one of your tunnels"):
             setting.validate("../not a tunnel")

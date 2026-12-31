@@ -19,12 +19,12 @@ To start or join a Swap, open the [Swaps](/library/swaps#start-a-swap) page.
 
 ## Every setting
 
-<a id="swaps.join_tunnel"></a>
+<a id="swaps.default_tunnel"></a>
 
-### Tunnel for joining a swap
+### Default tunnel
 
-Choose the tunnel your side of a swap goes through when you join one.
+Set the default tunnel used for a Swap.
 
-- **Path**: [Settings > Swaps > Tunnel for joining a swap](/settings/swaps#swaps.join_tunnel)
+- **Path**: [Settings > Swaps > Default tunnel](/settings/swaps#swaps.default_tunnel)
 - **Default**: empty
 - **Who can change it**: admins, for everyone who uses your library

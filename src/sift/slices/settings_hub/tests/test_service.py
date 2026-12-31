@@ -30,7 +30,7 @@ from sift.slices.settings_hub.tests.conftest import (
     LOOP_KEY,
     Users,
 )
-from sift.slices.swap import GUEST_TUNNEL_KEY
+from sift.slices.swap import DEFAULT_TUNNEL_KEY
 
 pytestmark = [pytest.mark.integration]
 
@@ -602,7 +602,7 @@ async def test_a_tunnel_setting_is_written_down_by_the_tunnels_name_and_never_it
 
 
 def test_both_settings_that_hold_a_tunnel_say_so() -> None:
-    for key in (LOOKUP_ROUTE_KEY, GUEST_TUNNEL_KEY):
+    for key in (LOOKUP_ROUTE_KEY, DEFAULT_TUNNEL_KEY):
         declared = get_registered(key)
         assert declared is not None and declared.names_a_tunnel
 

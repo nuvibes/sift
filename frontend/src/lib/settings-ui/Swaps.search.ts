@@ -29,20 +29,20 @@ export const COPY = {
 	/* The tunnel a join goes through. Which tunnels can host one is said on Sites and Tunnels. */
 	tunnels: {
 		heading: 'Tunnels',
-		help: 'Choose the tunnel your side of a swap goes through when you join one.',
+		help: 'Set the default tunnel used for a Swap.',
 		about: 'the tunnels a swap goes through',
 		more: 'A swap always goes through one of your tunnels, so the other person never sees your own IP address.',
 		hosting:
 			'To start a swap, you need a tunnel created on a P2P VPN server with port forwarding on. See which of your tunnels can start a swap in',
 		link: 'Sites and Tunnels',
-		join: {
-			name: 'Tunnel for joining a swap',
-			chosen: (tunnel: string) => `Joins through ${tunnel}.`,
-			unchosen: 'Not chosen yet. You choose the tunnel on the swap screen when you join a swap.',
-			gone: 'The tunnel you chose has been deleted. Choose another tunnel on the swap screen.',
-			unread: "Your tunnels couldn't be read. The swap screen shows the one you chose.",
-			open: 'Open',
-			openLabel: 'Open the swap screen'
+		usual: {
+			name: 'Default tunnel',
+			placeholder: 'Choose a tunnel',
+			gone: 'The default tunnel has been deleted. Choose another tunnel.',
+			unread: "Your tunnels couldn't be loaded. Reload the page to try again.",
+			cannotHost: (tunnel: string) =>
+				`${tunnel} can't start a swap. When you start a swap or approve a request, choose another tunnel on the Swaps screen.`,
+			cannotSave: "The default tunnel couldn't be saved. Try again."
 		}
 	},
 	/* The id a swap tells another Sift about this install, and its reset. */
@@ -137,10 +137,10 @@ export const SEARCHABLE: Searchable[] = [
 		keywords: 'swap tunnel tunnels host join vpn route port forwarding p2p exchange another sift'
 	},
 	{
-		name: COPY.tunnels.join.name,
-		key: 'swaps.join_tunnel',
+		name: COPY.tunnels.usual.name,
+		key: 'swaps.default_tunnel',
 		section: 'swaps',
 		help: COPY.tunnels.help,
-		keywords: 'swap join guest tunnel dial connect through vpn'
+		keywords: 'swap default tunnel start join approve request guest dial connect through vpn'
 	}
 ];
