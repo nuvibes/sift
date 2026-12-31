@@ -119,7 +119,7 @@ def test_a_whole_selection_says_the_same_and_its_undo_waits_too(
         press_on_selection(client, "/api/assets/move", selected, folder_id=RIGHT_FOLDER)
     note = client.get(f"/api/selections/{selected}").json()["task"]["note"]
     assert note.startswith("Moved 1 file (")
-    assert note.endswith(f"1 file stayed where it was: {held.OPEN_IN_SIFT[0]}")
+    assert note.endswith(f"1 file wasn't moved. {held.OPEN_IN_SIFT[0]}")
 
     monkeypatch.undo()
     (line,) = app_history(client)
@@ -207,14 +207,16 @@ def test_an_undo_says_how_many_went_back_and_why_the_others_did_not(
     assert _undo(client, both[:1])["undone"] == 1
 
     one = _undo(client, both[:1])
-    assert one == {"undone": 0, "of": 1, "said": "That move has already been undone."}
+    assert one == {"undone": 0, "of": 1, "said": "That move was already undone."}
     assert _undo(client, both) == {
         "undone": 1,
         "of": 2,
-        "said": "1 of 2 files went back to the folder they came from. The other file stays where "
-        "it is. That move has already been undone.",
+        "said": (
+            "Sift moved 1 of 2 files back. The other file wasn't moved back. That move "
+            "was already undone."
+        ),
     }
-    assert _undo(client, both)["said"].startswith("None of the 2 files went back to the folder")
+    assert _undo(client, both)["said"].startswith("Sift couldn't move any of the 2 files back.")
 
 
 def _rename(client: TestClient, template: str) -> dict[str, Any]:  # noqa: F811
@@ -259,6 +261,6 @@ def test_an_undone_rename_names_the_open_file_as_what_kept_it(
     with two_files.with_name("named 1.mp4").open("rb"):
         undone = client.post(f"/api/workbench/decisions/{done['receipt_id']}/undo").json()
     assert undone["said"] == (
-        "1 of 2 files got their old names back. The others keep the names they have now. "
+        "Sift changed 1 of 2 filenames back. The others keep their current names. "
         + held.OPEN_IN_SIFT[1]
     )

@@ -889,7 +889,13 @@ async def test_an_account_that_has_gone_stops_the_job(
     """A job carries who asked for it, and the write is made as them. If they are gone, it stops."""
     original = await add_file(managed, "clip.mp4")
     await temp_db.execute("DELETE FROM users WHERE id = ?", (admin.id,))
-    with pytest.raises(ProductionFailed, match="no longer a user"):
+    with pytest.raises(
+        ProductionFailed,
+        match=(
+            r"The person who started this task doesn't exist anymore, so Sift didn't save "
+            r"anything."
+        ),
+    ):
         await run_compress(
             asset_id=original.asset.id,
             filename="clip-10MB.mp4",
@@ -1094,7 +1100,10 @@ async def test_a_produced_file_that_fails_the_gate_is_reported(
         return b""
 
     monkeypatch.setattr(job_module, "run_tool", produces_rubbish)
-    with pytest.raises(ProductionFailed, match="own check"):
+    with pytest.raises(
+        ProductionFailed,
+        match=r"Sift created the file but couldn't add it to your library\. It's in the same folder as the original, which didn't change\.",
+    ):
         await run_compress(
             asset_id=original.asset.id,
             filename="clip-10MB.mp4",
@@ -1312,7 +1321,10 @@ async def test_a_sample_that_produces_nothing_is_reported(
         return b""
 
     monkeypatch.setattr(job_module, "run_tool", writes_nothing)
-    with pytest.raises(ProductionFailed, match=r"^Sift couldn't create a sample"):
+    with pytest.raises(
+        ProductionFailed,
+        match=r"Sift couldn't create a preview from that part of the file\. The file may be incomplete or damaged\.",
+    ):
         await _run_sample(
             asset_id=original.asset.id,
             actor_id=admin.id,
@@ -1335,7 +1347,13 @@ async def test_a_sample_asked_for_by_an_account_that_has_gone_stops(
 ) -> None:
     original = await add_file(managed, "clip.mp4")
     await temp_db.execute("DELETE FROM users WHERE id = ?", (admin.id,))
-    with pytest.raises(ProductionFailed, match="no longer a user"):
+    with pytest.raises(
+        ProductionFailed,
+        match=(
+            r"The person who started this task doesn't exist anymore, so Sift didn't save "
+            r"anything."
+        ),
+    ):
         await _run_sample(
             asset_id=original.asset.id,
             actor_id=admin.id,

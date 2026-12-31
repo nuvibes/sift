@@ -160,7 +160,7 @@ async def test_a_file_the_gate_refuses_is_left_exactly_where_it_is(
     context = await context_for(jobs.SCAN, {"root_id": root.id})
     await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
 
-    assert disguised.exists(), "a refused file must stay where the person put it"
+    assert disguised.exists(), "a refused file must stay where the Person put it"
     assert disguised.read_bytes() == original
     assert await assets_in(temp_db) == 0, "and it must not be indexed"
 

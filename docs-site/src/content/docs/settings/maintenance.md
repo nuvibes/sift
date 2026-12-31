@@ -43,9 +43,9 @@ You can also change the duplicate settings under **Every setting** in Organize, 
 
 ### Delete quarantined files after
 
-Delete quarantined files after this many days, or leave it empty to keep them.
+Automatically delete quarantined files after this many days. Leave this empty to keep them.
 
-Sift quarantines a file it can't read, such as a half-finished download, in a separate folder, so you can review the file. Quarantined files are kept until you set a number of days.
+Sift moves files it can't import, such as incomplete downloads, to a separate folder so you can review them. It keeps them until you set a number of days.
 
 - **Path**: [Settings > Maintenance > Delete quarantined files after](/settings/maintenance#quarantine.keep_days)
 - **Default**: Never
@@ -56,7 +56,7 @@ Sift quarantines a file it can't read, such as a half-finished download, in a se
 
 ### Delete quarantined files
 
-Deletes quarantined files once they are older than the number of days you set.
+Deletes quarantined files that are older than the number of days you set.
 
 - **Path**: [Settings > Maintenance > Delete quarantined files](/settings/maintenance#maintenance.quarantine)
 - **Default**: During quiet hours

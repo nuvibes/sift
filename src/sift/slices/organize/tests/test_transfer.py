@@ -159,7 +159,10 @@ async def test_a_file_already_at_the_target_is_never_written_over(
     taken = second_managed.path / "clip.mp4"
     taken.write_bytes(b"somebody else's file")
 
-    with pytest.raises(TransferRefused, match="is already in that folder"):
+    with pytest.raises(
+        TransferRefused,
+        match="already exists in the destination folder, so Sift didn't move the file",
+    ):
         await Transferer(temp_db, content_store, library_store, now=clock.now).move(
             added.location,
             source=managed.path / "clip.mp4",
@@ -391,7 +394,10 @@ async def test_a_file_that_cannot_be_read_is_refused_and_nothing_is_left(
     added = await add_file(managed, "clip.mp4")
     (managed.path / "clip.mp4").unlink()
 
-    with pytest.raises(TransferRefused, match="no longer where Sift last saw it"):
+    with pytest.raises(
+        TransferRefused,
+        match=r"Sift couldn't find the file. If you moved it, scan its new location.",
+    ):
         await Transferer(temp_db, content_store, library_store, now=clock.now).move(
             added.location,
             source=managed.path / "clip.mp4",
@@ -607,7 +613,10 @@ async def test_the_organizer_refuses_a_name_taken_on_the_other_disk_before_copyi
     added = await add_file(managed, "clip.mp4")
     (second_managed.path / "clip.mp4").write_bytes(b"somebody else's file")
 
-    with pytest.raises(OrganizeRefused, match="is already in that folder"):
+    with pytest.raises(
+        OrganizeRefused,
+        match="already exists in the destination folder, so Sift didn't move the file",
+    ):
         await _moved_out(organizer, library_store, added, second_managed, admin)
 
     assert (second_managed.path / "clip.mp4").read_bytes() == b"somebody else's file"

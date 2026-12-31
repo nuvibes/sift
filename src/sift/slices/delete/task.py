@@ -268,14 +268,14 @@ def note_of(
     if went:
         said = [*went]
     elif removal.removed == 0:
-        said = ["Nothing was deleted." if mode == "disk" else "Nothing was removed from Sift."]
+        said = ["Nothing was deleted." if mode == "disk" else "Sift didn't remove anything."]
     else:
         one, many = (
             ("Deleted {n} file from disk.", "Deleted {n} files from disk.")
             if mode == "disk"
             else (
-                "Removed {n} file from Sift. It stays on disk.",
-                "Removed {n} files from Sift. They stay on disk.",
+                "Removed {n} file from Sift. It's still on your disk.",
+                "Removed {n} files from Sift. They're still on your disk.",
             )
         )
         named = removal.went if removal.removed == 1 else ()
@@ -294,8 +294,8 @@ def note_of(
         said.append(
             Counted(
                 left,
-                " Stopped with {n} file still to do.",
-                " Stopped with {n} files still to do.",
+                " Stopped with {n} file remaining.",
+                " Stopped with {n} files remaining.",
                 held.get("left", {}),
             )
         )
@@ -325,9 +325,9 @@ class SoFar:
     async def waiting(self, gone: int, count: int, by_sift: bool) -> None:
         """That the delete waits for files that are open, and whose they are, with the bar at how
         many went: at once, since nothing may move it again before the wait ends."""
-        which = f"{files(count)} that {'is' if count == 1 else 'are'} open in another program"
+        which = f"{files(count)} that {'is' if count == 1 else 'are'} open in another app"
         if self.hidden:
-            which = "files that are open in another program"
+            which = "files that are open in another app"
         if by_sift:
             which = f"{'files' if self.hidden else files(count)} Sift is still reading"
         await self.context.set_progress(self._bar(gone), f"Waiting for {which}.")
@@ -347,18 +347,18 @@ def _why_kept(removal: Removal, held: Held) -> list[Run]:
             of(
                 removal.moved,
                 "moved",
-                " {n} file has moved or is gone. If a file was moved, the next scan finds it.",
-                " {n} have moved or are gone. If a file was moved, the next scan finds them.",
+                " Sift couldn't find {n} file. If you moved it, scan its new location.",
+                " Sift couldn't find {n} files. If you moved them, scan their new location.",
             )
         )
     if removal.in_use:
-        by = "Sift, for a task or a player," if removal.in_use_by_sift else "another program"
+        by = "a task or a player is" if removal.in_use_by_sift else "another app is"
         said.append(
             of(
                 removal.in_use,
                 "in_use",
-                f" {{n}} file is open in {by} and stayed.",
-                f" {{n}} are open in {by} and stayed.",
+                f" Sift didn't delete {{n}} file because {by} using it.",
+                f" Sift didn't delete {{n}} files because {by} using them.",
             )
         )
     if other > 0:
@@ -498,16 +498,15 @@ async def _stretch(
     whole: Whole | None,
 ) -> _Ended:
     """One run at the selection, as far as a stop or its end."""
-    actor_id = context.require_str("actor_id", "This task needs to know who asked.")
+    actor_id = context.require_str(
+        "actor_id", "Sift couldn't tell who started this task. Start the task again."
+    )
     mode: Mode = "disk" if context.payload.get("mode") == "disk" else "sift"
     # The vault open, as the files were chosen with it.
     actor = await access.load_viewer(actor_id, show_hidden=True)
     if actor is None or not actor.is_admin:
         return _Ended(
-            [
-                "The person who asked for this delete is no longer an admin, so Sift stopped the"
-                " delete."
-            ]
+            ["The person who started this isn't an admin anymore, so Sift stopped deleting."]
         )
     asked = context.payload.get("selection")
     asset_ids = _ids(context.payload.get("asset_ids"))

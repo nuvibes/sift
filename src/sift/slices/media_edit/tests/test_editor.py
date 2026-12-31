@@ -205,7 +205,7 @@ async def test_a_gif_is_not_edited_at_all(
     """And the sentence says why, because "cannot" without a reason reads as a bug."""
     original = await add_file(managed, "loop.gif", source="accepted.gif")
     await _shape(temp_db, original.asset.id, duration_ms=2_000)
-    with pytest.raises(Refused, match="encoding every frame again"):
+    with pytest.raises(Refused, match=r"You can't trim a GIF\."):
         await editor.verdict(
             original.asset.id,
             asking(operation=Operation.TRIM, start_ms=0, duration_ms=1_000),
@@ -240,7 +240,7 @@ async def test_a_picture_in_a_format_sift_cannot_write_is_refused(
     await temp_db.execute(
         "UPDATE assets SET mime = 'image/tiff' WHERE id = ?", (original.asset.id,)
     )
-    with pytest.raises(Refused, match="save a picture in that format"):
+    with pytest.raises(Refused, match=r"Sift can't save a picture in this format\."):
         await editor.verdict(
             original.asset.id,
             asking(operation=Operation.ROTATE, turn=Turn.RIGHT),
@@ -259,7 +259,7 @@ async def test_a_video_in_a_container_sift_cannot_cut_is_refused(
     await temp_db.execute(
         "UPDATE assets SET mime = 'video/mpeg' WHERE id = ?", (original.asset.id,)
     )
-    with pytest.raises(Refused, match="without encoding it again"):
+    with pytest.raises(Refused, match=r"Sift can't trim a file in this format\."):
         await editor.verdict(
             original.asset.id,
             asking(operation=Operation.CLIP, start_ms=0, duration_ms=1_000),
@@ -357,7 +357,7 @@ async def test_a_picture_nobody_has_measured_yet_says_to_come_back(
         original.asset.id, asking(operation=Operation.RESIZE, width=400), viewer=admin
     )
     assert answer.allowed is False
-    assert "hasn't measured" in (answer.reason or "")
+    assert "hasn't processed" in (answer.reason or "")
 
 
 async def test_a_clip_that_runs_past_the_end_is_refused(
@@ -411,7 +411,7 @@ async def test_a_video_nobody_has_measured_yet_says_to_come_back(
         viewer=admin,
     )
     assert answer.allowed is False
-    assert "hasn't measured" in (answer.reason or "")
+    assert "hasn't processed" in (answer.reason or "")
 
 
 # --- what the answer says about what will come out --------------------------------------------------
@@ -1092,8 +1092,8 @@ async def test_a_typed_name_is_used_and_keeps_the_extension_the_copy_really_has(
     ("typed", "complaint"),
     [
         ("holiday/clip", "slash"),
-        ("..", "can't use that name for a file"),
-        ("   ", "Give the file a name"),
+        ("..", "Windows doesn't allow that name for a"),
+        ("   ", "Enter a name for the"),
         # Short enough to be a name on its own and too long once the extension is on it, which
         # is why the whole thing is checked as well as the stem.
         ("a" * 199, "too long"),

@@ -227,9 +227,9 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
     did = (
         f"Deleted {went} files from disk."
         if mode == "disk"
-        else f"Removed {went} files from Sift. They stay on disk."
+        else f"Removed {went} files from Sift. They're still on your disk."
     )
-    assert row.note == f"{did} Stopped with {left} files still to do."
+    assert row.note == f"{did} Stopped with {left} files remaining."
     lines = (await lines_for(temp_db, access, admin, {"row": row.payload}))["row"]
     assert text_of(lines.note) == row.note, "the row on Activity says it"
     actors: Any = SimpleNamespace(admin=admin)
@@ -267,7 +267,7 @@ async def test_a_cancel_before_the_first_page_deletes_nothing(
     row = await _row(job_queue, job_id)
     assert (row.state, row.note) == (
         JobState.CANCELED,
-        f"Nothing was deleted. Stopped with {FILES} files still to do.",
+        f"Nothing was deleted. Stopped with {FILES} files remaining.",
     )
 
 
@@ -384,7 +384,7 @@ async def test_a_delete_cut_short_before_a_write_is_finished_and_counted_whole(
     assert _on_disk(managed) == await _listed(temp_db) == {"clip03.mp4"}
     assert await count_of(temp_db, RECORDED) == FILES - 1
     assert row.note == (
-        f"Deleted {FILES - 1} files from disk. 1 file is open in another program and stayed."
+        f"Deleted {FILES - 1} files from disk. Sift didn't delete 1 file because another app is using it."
     )
 
 
@@ -418,7 +418,7 @@ async def test_a_delete_paused_part_way_is_finished_when_it_is_resumed(
     assert len(_on_disk(managed)) == FILES - PAGE_FILES
     assert await count_of(temp_db, RECORDED) == PAGE_FILES
     assert stopped.note == (
-        f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files still to do."
+        f"Deleted {PAGE_FILES} files from disk. Stopped with 5 files remaining."
     )
 
     if pressed == "every task":

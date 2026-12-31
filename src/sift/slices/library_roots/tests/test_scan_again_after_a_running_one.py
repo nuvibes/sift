@@ -35,9 +35,7 @@ pytestmark = pytest.mark.integration
 Context = Callable[..., Awaitable[JobContext]]
 Scan = Callable[[JobContext], Awaitable[None]]
 
-WAITING = (
-    "Waiting for an earlier scan of this library folder to finish. This scan starts after that."
-)
+WAITING = "Waiting for an earlier scan of this library folder to finish."
 
 
 class Walks:
@@ -127,8 +125,8 @@ async def test_a_press_while_a_folder_is_scanned_asks_for_one_more_scan_of_it(
         (again,) = await _scans(job_queue, JobState.QUEUED)
         assert again.parent_id == press.job.id and again.payload == {"root_id": root.id}
         assert await _note(job_queue, press) == (
-            "Started scanning 0 of 1 folders. 1 folder is still being scanned."
-            " Another scan of it follows."
+            "Started scanning 0 of 1 folders. 1 folder is still being scanned. Sift "
+            "scans it again afterwards."
         )
         said = await job_queue.get(press.job.id)
         assert said is not None
@@ -153,7 +151,9 @@ async def test_a_second_press_while_it_is_scanned_adds_no_second_one(
 
         assert [one.id for one in await _scans(job_queue, JobState.QUEUED)] == [claimed.id]
         for press in (during, after):
-            assert "Another scan of it follows." in str(await _note(job_queue, press))
+            assert "is still being scanned. Sift scans it again afterwards." in str(
+                await _note(job_queue, press)
+            )
 
 
 async def test_two_presses_that_look_at_the_same_moment_ask_for_one(
@@ -325,8 +325,8 @@ async def test_a_press_counts_the_folders_another_scan_follows_in(
         press = await _press(context_for)
 
     assert await _note(job_queue, press) == (
-        "Started scanning 1 of 3 folders. 2 folders are still being scanned."
-        " Another scan of each follows."
+        "Started scanning 1 of 3 folders. Sift is still scanning 2 folders. It "
+        "scans them again afterwards."
     )
     job = await job_queue.get(press.job.id)
     tops = [await library_store.root_folder(one.id) for one in (root, more[0])]

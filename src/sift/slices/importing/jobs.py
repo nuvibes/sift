@@ -50,8 +50,8 @@ RUNS: Mapping[Family, tuple[str, str]] = {
 
 #: What the run says while the self-test goes, on the Activity screen.
 MEASURING_FIRST = (
-    "Benchmarking the computer running Sift first to find the fastest way to process each file. It takes "
-    "up to 10 minutes and runs once."
+    "Benchmarking the computer running Sift first, to find the fastest way to process"
+    " your files. This only runs once and takes up to 10 minutes."
 )
 
 #: The payload key of a first page queued again behind the benchmark it asked for.
@@ -99,7 +99,7 @@ Arriving = Callable[[str], Awaitable[list[str]]]
 NOT_READ_YET_SECONDS = 60.0
 
 #: What a task held for its file's read says on the Tasks screen.
-NOT_READ_YET = "Waiting for this file to be read first, so its size is known."
+NOT_READ_YET = "Waiting for Sift to read this file's details first."
 
 
 async def _again_behind_the_benchmark(context: JobContext, run_type: str) -> None:
@@ -140,7 +140,7 @@ async def build(
     files = int(context.payload.get("files") or 0)
     if not keys:
         await context.set_progress(1.0)
-        await context.set_note("Nothing was ticked, so nothing was queued.")
+        await context.set_note("You didn't select anything to run.")
         log.info("importing.build.nothing_ticked")
         return
 
@@ -495,7 +495,7 @@ def _handed_out(*, queued: int, files: int, done: bool) -> str:
     of = queued if done else files
     if of == 0:
         return "Nothing was missing."
-    return "1 file had something missing." if of == 1 else f"{of:,} files had something missing."
+    return "1 file was missing something." if of == 1 else f"{of:,} files were missing something."
 
 
 def _page_handler(

@@ -280,7 +280,10 @@ def test_a_path_that_climbs_out_with_dot_dot_is_refused(client: TestClient, medi
     response = client.get(BROWSE, params={"path": str(media / ".." / "..")})
 
     assert response.status_code == 400
-    assert "folders you've given it" in response.json()["detail"]
+    assert (
+        "Sift doesn't have access to that folder. Choose it using Browse the computer running Sift."
+        in response.json()["detail"]
+    )
 
 
 def test_a_path_somewhere_else_entirely_is_refused(client: TestClient, tmp_path: Path) -> None:
@@ -636,7 +639,10 @@ async def test_a_folder_the_machine_will_not_list_is_refused_with_its_reason(
     (tmp_path / "library").mkdir()
     monkeypatch.setattr(os, "scandir", _refusing("library"))
 
-    with pytest.raises(BrowseRefused, match="isn't allowed to read"):
+    with pytest.raises(
+        BrowseRefused,
+        match=r"Sift doesn't have permission to open that folder. Check the folder's permissions.",
+    ):
         await look([tmp_path], tmp_path / "library")
 
 
@@ -668,7 +674,10 @@ async def test_a_folder_the_system_keeps_from_sift_is_refused_before_it_is_liste
         return real(path)
 
     monkeypatch.setattr(os, "scandir", kept)
-    with pytest.raises(BrowseRefused, match="isn't allowed to read"):
+    with pytest.raises(
+        BrowseRefused,
+        match=r"Sift doesn't have permission to open that folder. Check the folder's permissions.",
+    ):
         await look([tmp_path], folder)
     # Refused at the first ask: the folder was never read for a listing.
     assert asked.count(folder) == 1
@@ -733,7 +742,13 @@ async def test_a_folder_kept_from_sift_is_refused_and_never_listed_as_empty(tmp_
     try:
         if not listing_is_refused(folder):
             pytest.skip(READS_PAST_A_DENY)
-        with pytest.raises(BrowseRefused, match="isn't allowed to read"):
+        with pytest.raises(
+            BrowseRefused,
+            match=(
+                r"Sift doesn't have permission to open that folder. Check the folder's "
+                r"permissions."
+            ),
+        ):
             await look([tmp_path], folder)
     finally:
         back = ["icacls", str(folder), "/remove:d", "*S-1-1-0"]

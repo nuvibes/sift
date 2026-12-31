@@ -77,6 +77,6 @@ async def test_a_copy_with_every_name_taken_says_which_file_is_in_the_way() -> N
             actor=cast(Any, None),
         )
     assert str(raised.value) == (
-        "There's already a file called \u2018clip-30MB.mp4\u2019 in the same folder. Rename or "
-        "move that file, then compress the original again."
+        "A file called \u2018clip-30MB.mp4\u2019 already exists in the same "
+        "folder. Rename or move it, then compress the original again."
     )

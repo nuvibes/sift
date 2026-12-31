@@ -171,7 +171,10 @@ def test_renaming_in_a_read_only_library_is_a_409_with_a_sentence(
     response = client.post(f"/api/assets/{ASSET_ID}/rename", json={"name": "holiday.mp4"})
 
     assert response.status_code == 409
-    assert "isn't allowed to write" in response.json()["detail"]
+    assert (
+        "Sift doesn't have permission to change files in this folder, so"
+        in response.json()["detail"]
+    )
     assert (library / "clip.mp4").exists()
 
 
@@ -398,7 +401,7 @@ def test_a_read_only_library_says_they_do_not_and_why(
     body = client.get(f"/api/assets/{ASSET_ID}/organize").json()
 
     assert body["can_organize"] is False
-    assert "isn't allowed to write" in body["reason"]
+    assert "Sift doesn't have permission to change files in this folder, so" in body["reason"]
 
 
 def test_a_picture_whose_archive_is_gone_is_answered_not_failed(
@@ -424,7 +427,7 @@ def test_a_picture_whose_archive_is_gone_is_answered_not_failed(
     assert response.status_code == 200
     body = response.json()
     assert body["can_organize"] is False
-    assert body["reason"] == "The picture is inside an archive, so the name stays the same."
+    assert body["reason"] == "The picture is inside a .zip file, so Sift can't rename the picture."
 
 
 def test_a_guest_is_told_the_actions_are_not_theirs(
@@ -941,7 +944,7 @@ def test_an_undo_that_is_no_longer_possible_says_why_as_the_files_page_does(
     for line in (moved, renamed):
         said = client.post(f"/api/workbench/decisions/{line['id']}/undo").json()
         assert said["undone"] is False
-        assert said["said"].startswith("That file has moved since, so this move can't be undone")
+        assert said["said"].startswith("That file has moved again since.")
     assert not any(one["receipt"]["reversed_at"] for one in app_history(client))
 
 

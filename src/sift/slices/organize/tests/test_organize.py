@@ -194,7 +194,7 @@ async def test_a_move_naming_no_folder_at_all_is_told_so(
 ) -> None:
     added = await add_file(managed, "clip.mp4")
 
-    with pytest.raises(OrganizeRefused, match="Choose a folder to move the file to"):
+    with pytest.raises(OrganizeRefused, match=r"Choose a destination folder."):
         await organizer.move(added.asset.id, folder_id="", actor=admin)
 
 
@@ -274,7 +274,9 @@ async def test_renaming_onto_a_name_that_is_taken_refuses_and_destroys_nothing(
     two = await add_file(managed, "other.jpg", source="accepted.jpg")
     occupied = (managed.path / "other.jpg").read_bytes()
 
-    with pytest.raises(OrganizeRefused, match="so choose a different name"):
+    with pytest.raises(
+        OrganizeRefused, match=r'" already exists in that folder. Choose a different name.'
+    ):
         await organizer.rename(one.asset.id, new_name="other.jpg", actor=admin)
 
     assert (managed.path / "clip.mp4").exists()
@@ -297,7 +299,10 @@ async def test_moving_onto_a_taken_name_in_the_destination_is_refused(
     destination = await library_store.upsert_folder(managed.root.id, "sorted")
     occupied = (managed.path / "sorted" / "clip.mp4").read_bytes()
 
-    with pytest.raises(OrganizeRefused, match="so the file stays where it is"):
+    with pytest.raises(
+        OrganizeRefused,
+        match="already exists in the destination folder, so Sift didn't move the file",
+    ):
         await organizer.move(added.asset.id, folder_id=destination.id, actor=admin)
 
     assert (managed.path / "sorted" / "clip.mp4").read_bytes() == occupied
@@ -463,7 +468,7 @@ def test_the_name_check_refuses_a_drive_qualified_name_in_its_own_words() -> Non
     operation is safe if either holds, which is the point of having both, and it also means a
     test that only goes through the operation cannot tell whether this one still works.
     """
-    with pytest.raises(OrganizeRefused, match="can't use that name for a file"):
+    with pytest.raises(OrganizeRefused, match="Windows doesn't allow that name for a"):
         check_filename("C:clip.mp4")
 
 

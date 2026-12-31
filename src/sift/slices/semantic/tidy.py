@@ -19,14 +19,11 @@ class OrphanedDescriptions:
 
     name = "orphaned-descriptions"
     costly = False
-    title = "Descriptions of files you no longer have"
+    title = "Smart Search data for files you removed"
     noun = "description"
     nouns = "descriptions"
-    detail = (
-        "What Smart Search remembers about files that have since left your "
-        "library. No search can return these files any more."
-    )
-    lost = "Everything still in your library keeps its description, so searching is unaffected."
+    detail = "Delete Smart Search data for files that aren't in your library anymore."
+    lost = "This doesn't affect the files in your library."
 
     def __init__(self, resources: Resources) -> None:
         self._store = VectorStore(resources.database)
@@ -65,14 +62,11 @@ class SupersededDescriptions:
 
     name = "superseded-descriptions"
     costly = False
-    title = "Descriptions from a model you no longer use"
+    title = "Smart Search data from an old model"
     noun = "description"
     nouns = "descriptions"
-    detail = (
-        "What Smart Search worked out about your files with a model you have since switched away "
-        "from. No search reads them, because every search asks the model in use now."
-    )
-    lost = "Going back to the earlier model would mean describing your whole library with it again."
+    detail = "Delete Smart Search data from a model you don't use anymore."
+    lost = "If you go back to that model, Sift needs to process your whole library again."
 
     def __init__(self, resources: Resources) -> None:
         self._store = VectorStore(resources.database)

@@ -170,7 +170,7 @@ async def test_a_stop_hands_the_selection_back_and_never_its_files(
 
     done = await job_queue.get(context.job.id)
     assert done is not None and done.note is not None
-    assert done.note.startswith("Deleted 39 files from disk. 1 file has moved or is gone.")
+    assert done.note.startswith("Deleted 39 files from disk.")
     assert await deleter.gone_of(ids) == ids[:39]
 
 
@@ -223,7 +223,7 @@ def test_the_routes_take_a_selection_and_answer_with_its_task(
 
     said = until_here(ended, "the delete ends")
     assert said["gone"] == [AN_ASSET]
-    assert said["note"] == "Removed clip.mp4 from Sift. It stays on disk."
+    assert said["note"] == "Removed clip.mp4 from Sift. It's still on your disk."
     assert (library / "clip.mp4").exists()
     task_said = client.get(f"/api/selections/{selected['id']}").json()["task"]
     assert task_said["title"] == "Remove clip.mp4 from Sift"

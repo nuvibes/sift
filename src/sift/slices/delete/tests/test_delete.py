@@ -208,7 +208,13 @@ async def test_disk_delete_is_refused_on_a_root_nobody_opted_in_for(
     """
     added = await add_file(read_only, "clip.mp4")
 
-    with pytest.raises(DeleteRefused, match="allowed to delete"):
+    with pytest.raises(
+        DeleteRefused,
+        match=(
+            r"Sift doesn't have permission to delete the file. Check the permissions of "
+            r"the file and its folder."
+        ),
+    ):
         await deleter.remove(added.asset.id, mode="disk", actor=admin)
 
     assert (read_only.path / "clip.mp4").exists()
@@ -240,7 +246,10 @@ async def test_only_the_files_in_a_folder_sift_may_not_write_in_are_counted(
     found = await deleter.reach(ids, actor=admin)
 
     assert found.unwritable == 2
-    assert "isn't allowed to delete" in found.refusal
+    assert (
+        "Sift doesn't have permission to delete the file. Check the permissions of "
+        "the file and its folder."
+    ) in found.refusal
     assert sorted(asked) == sorted([managed.path.name, read_only.path.name])
 
     monkeypatch.setattr(unwritable, "MOST_FOLDERS_ASKED", 0)
@@ -335,7 +344,9 @@ async def test_a_location_pointing_at_a_root_that_is_gone_is_refused(
     added = await add_file(managed, "clip.mp4")
     location = replace(added.location, root_id="01HX0000000000000000000404")
 
-    with pytest.raises(DeleteRefused, match="no longer part of your library"):
+    with pytest.raises(
+        DeleteRefused, match=r"The folder this file was in isn't in your library anymore."
+    ):
         await deleter._writable_path(location)
 
 
@@ -458,7 +469,9 @@ async def test_a_file_not_where_sift_saw_it_is_said_to_have_moved_and_keeps_its_
     moved_to = managed.path / "elsewhere.mp4"
     (managed.path / "clip.mp4").rename(moved_to)
 
-    with pytest.raises(Moved, match="no longer where Sift last saw it"):
+    with pytest.raises(
+        Moved, match=r"Sift couldn't find that file. If you moved it, scan its new location."
+    ):
         await deleter.remove(added.asset.id, mode="disk", actor=admin)
 
     assert await content_store.get(added.asset.id) is not None
@@ -850,7 +863,14 @@ async def test_a_folder_that_refuses_a_disk_delete_is_skipped_and_the_selection_
     done = await deleter.remove_many([kept.asset.id, gone.asset.id], mode="disk", actor=admin)
 
     assert (done.removed, done.skipped, done.vault_locked) == (1, 1, False)
-    assert done.reason is not None and "isn't allowed to delete" in done.reason
+    assert (
+        done.reason is not None
+        and (
+            "Sift doesn't have permission to delete the file. Check the permissions of "
+            "the file and its folder."
+        )
+        in done.reason
+    )
     assert (read_only.path / "kept.mp4").exists()
     assert not (managed.path / "gone.webm").exists()
     assert await content_store.get(kept.asset.id) is not None

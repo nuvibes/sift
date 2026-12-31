@@ -327,8 +327,8 @@ def _made_folder(root: Root, root_path: Path, rel_dir: str, size: int) -> Path:
     # Checked first: mkdir(parents=True) on a vanished root would try to recreate the library.
     if not os.path.isdir(system_path(root_path)):
         raise NoDestination(
-            f'Sift can\'t see the folder "{root.name}" any more, so the file has no location to '
-            "go to. Check that the folder's drive is still attached, then try again."
+            f'Sift can\'t find the folder "{root.name}". Check that its drive is connected,'
+            " then try again."
         )
 
     if shutil.disk_usage(system_path(root_path)).free < size + ROOM_TO_SPARE:
@@ -366,8 +366,8 @@ ROOM_TO_SPARE = 256 * 1024**2
 
 def _no_room(folder: str) -> str:
     return (
-        f'Waiting for space, because the disk the folder "{folder}" is on has no room for this '
-        "file. The import continues when you free some space."
+        f'The disk with the folder "{folder}" is full. The import continues when you'
+        " free up disk space."
     )
 
 

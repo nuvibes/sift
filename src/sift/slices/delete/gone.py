@@ -152,7 +152,7 @@ async def clear_gone(
     )
     if actor is None:
         await context.set_note(
-            "The person who asked for this delete no longer exists, so Sift stopped the delete."
+            "The person who started this doesn't exist anymore, so Sift stopped deleting."
         )
         return
     total = await content.gone_count()
@@ -221,7 +221,7 @@ def _note(cleared: _Cleared) -> list[Run]:
     if cleared.kept:
         said.append(pile(cleared.kept, " Kept", " whose files may still be on disk.", _KEPT))
     said.extend(
-        pile(count, " Skipped", f" in {name}, which didn't answer.", name)
+        pile(count, " Skipped", f" in {name}, which didn't respond.", name)
         for name, count in cleared.unanswered.most_common()
     )
     if cleared.refused:
@@ -244,7 +244,7 @@ def register_handlers(
         await clear_gone(context, deleter=deleter, content=content, library=library, access=access)
 
     register_handler(
-        CLEAR_GONE, handle, name="Deleting entries for files gone from disk", family=Family.OTHER
+        CLEAR_GONE, handle, name="Deleting records of files gone from disk", family=Family.OTHER
     )
     # The large delete, built from the same deleter.
     task.register(deleter=deleter, access=access, whole=whole)

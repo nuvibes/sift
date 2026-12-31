@@ -178,7 +178,7 @@ async def test_a_folder_that_does_not_answer_is_skipped(
     await _missing(content_store, one.asset.id)
     shutil.rmtree(managed.path)
 
-    assert await clear() == "Nothing to delete. Skipped 1 entry in Videos, which didn't answer."
+    assert await clear() == "Nothing to delete. Skipped 1 entry in Videos, which didn't respond."
     assert await content_store.get(one.asset.id) is not None
 
 
@@ -326,7 +326,7 @@ async def test_a_guest_or_nobody_clears_nothing(
     await _deleted(content_store, managed, "a.mp4", one.asset.id)
 
     assert await clear(requested_by="nobody") == (
-        "The person who asked for this delete no longer exists, so Sift stopped the delete."
+        "The person who started this doesn't exist anymore, so Sift stopped deleting."
     )
     assert await content_store.get(one.asset.id) is not None
 
@@ -460,5 +460,5 @@ async def test_an_entry_whose_drive_stopped_answering_keeps_its_entry(
     monkeypatch.setattr(lanes, "ask", ask)
     said = await clear()
     assert said is not None and said.startswith("Nothing to delete.")
-    assert ("which didn't answer" in said) is (silent == "the folder")
+    assert (", which didn't respond." in said) is (silent == "the folder")
     assert await content_store.get(going.asset.id) is not None

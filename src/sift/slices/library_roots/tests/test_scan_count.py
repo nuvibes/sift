@@ -305,7 +305,7 @@ async def test_a_count_says_so_when_the_library_folder_does_not_answer(
     assert scan is not None and scan.units == 1
     done = await job_queue.get(context.job.id)
     assert done is not None
-    assert done.note == "The library folder gave no answer, so nothing was counted."
+    assert done.note == "Sift couldn't connect to the library folder, so it didn't count its files."
 
 
 @pytest.mark.parametrize("gone", ["root", "folder"])

@@ -128,7 +128,7 @@ def test_status_says_the_models_are_missing_once_it_is_switched_on(client: TestC
 
     assert body["enabled"] is True
     assert body["ready"] is False
-    assert "aren't downloaded yet" in body["problem"]
+    assert "You need to download the models first. Use Settings > Smart Search." in body["problem"]
     assert body["why"] == "no_models"
 
 
@@ -628,9 +628,7 @@ def test_a_library_on_the_new_models_has_nothing_to_switch(client: TestClient) -
     assert client.get("/api/semantic/status").json()["switch"] is None
     refused = client.post("/api/semantic/switch")
     assert refused.status_code == 409
-    assert refused.json()["detail"] == (
-        "This library already uses the new models, so there's nothing to switch."
-    )
+    assert refused.json()["detail"] == ("This library already uses the new models.")
     assert client.post("/api/semantic/switch/now").status_code == 409
     assert client.delete("/api/semantic/switch").status_code == 409
 
@@ -930,10 +928,7 @@ def test_the_switch_over_is_not_begun_while_the_feature_is_off(client: TestClien
     refused = client.post("/api/semantic/switch")
 
     assert refused.status_code == 409
-    assert (
-        refused.json()["detail"]
-        == "Smart Search is turned off. Turn it on in Settings > Smart Search."
-    )
+    assert refused.json()["detail"] == "Smart Search is off. Turn it on in Settings > Smart Search."
 
 
 def test_models_already_on_the_device_are_not_fetched_again_for_the_switch_over(

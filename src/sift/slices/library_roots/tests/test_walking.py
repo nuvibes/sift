@@ -401,7 +401,7 @@ async def test_a_root_that_does_not_answer_changes_nothing(
 
     monkeypatch.setattr(jobs, "_root_answer", off)
     again = await context_for(jobs.SCAN, {"root_id": root.id})
-    with pytest.raises(walking.RootUnreachable, match="folder to answer"):
+    with pytest.raises(walking.RootUnreachable, match="Waiting to reconnect to the library folder"):
         await jobs.scan(again, settings=settings, service=service, reindexer=reindexer)
 
     rows = await temp_db.fetch_all("SELECT status FROM asset_locations")

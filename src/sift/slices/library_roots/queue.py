@@ -31,7 +31,7 @@ class QuarantineQueue:
     band = Band.LOG
     group = REFUSED_GROUP
     group_title = "Quarantined and skipped files"
-    purpose = "Files Sift held back or couldn't import, for you to check."
+    purpose = "Files Sift didn't download or process."
     #: Every decision here is a deletion.
     reversible = False
     #: Surveyed on every read: the keeping rule empties the folder silently.
@@ -79,7 +79,7 @@ class SkippedQueue:
     band = Band.LOG
     group = REFUSED_GROUP
     group_title = None
-    purpose = "Files in your folders that Sift can't import."
+    purpose = "Files in your folders that Sift couldn't import."
     reversible = False
     #: Surveyed on every read: a scan writes the table without telling the screens.
     moved_by = None
@@ -98,10 +98,10 @@ class SkippedQueue:
             verb="skipped files",
             verb_one="skipped file",
             decision=(
-                "Sift can't import these files, and leaves them where they are. Choose Try again "
-                "to include a file in the next scan. A file you removed from Sift comes back as "
-                "a new file, without its tags, people, Collections, Loops, ratings, Favorites, "
-                "views, sharing or hiding."
+                "Sift couldn't import these files, or you removed them from Sift. To include a"
+                " file in the next scan, choose Try again. If you removed the file, it comes back"
+                " without its Tags, People, Collections, Loops, ratings, Favorites, views, sharing"
+                " or Hidden status."
             ),
             icon="rule_folder",
             count=await self._service.rejection_count(viewer),
@@ -166,19 +166,19 @@ def _kept_for(keep_days: int) -> str:
     """What the card says the retention rule will do, with the number in force."""
     if keep_days <= 0:
         return (
-            f"{_WHAT_IS_HELD}, held here until you delete them. {_ALSO_HELD} "
-            "Deleting one can't be undone."
+            f"{_WHAT_IS_HELD}. Sift keeps these files until you delete them. {_ALSO_HELD} Deleting a"
+            " file here is permanent."
         )
     days = "day" if keep_days == 1 else "days"
     return (
-        f"{_WHAT_IS_HELD}, held here for {keep_days} {days} each. "
-        f"{_ALSO_HELD} Deleting one now can't be undone."
+        f"{_WHAT_IS_HELD}. Sift keeps each one for {keep_days} {days}. {_ALSO_HELD}"
+        " Deleting a file here is permanent."
     )
 
 
 #: What a quarantined file usually is: a download whose site answered with something else.
-_WHAT_IS_HELD = "Downloads that weren't the photo or video the page promised"
-_ALSO_HELD = "A file you upload, drop or paste that Sift can't import appears here too."
+_WHAT_IS_HELD = "Downloads that turned out not to be a photo or video"
+_ALSO_HELD = "Files you upload, drop or paste also appear here if Sift can't import them."
 
 
 __all__ = [

@@ -67,8 +67,7 @@ def _folder_on_disk(base: Path, rel_path: str) -> Path | None:
         return None
     if not os.path.isdir(system_path(at)):
         raise LibraryWriteRefused(
-            f'A file named "{at.name}" is already in that folder, so a folder there needs a '
-            "different name."
+            f'A file named "{at.name}" already exists in that folder. Choose a different name.'
         )
     return _inside(base, rel_path)
 
@@ -79,12 +78,11 @@ async def _put_back(source: Path, destination: Path) -> str:
         await move_directory(destination, source)
     except LibraryWriteRefused:
         return (
-            "Sift moved the folder but couldn't record its new location. Scan this library "
-            "folder again."
+            "Sift moved the folder but couldn't save its new location. Scan this library"
+            " folder again."
         )
     return (
-        "Sift couldn't record the move, so the folder is back in its old location. Scan this "
-        "library folder again."
+        "Sift couldn't save the move, so it moved the folder back. Scan this library folder again."
     )
 
 
@@ -109,8 +107,8 @@ SELECT size_bytes, mtime_ns FROM scan_rejections WHERE root_id = ? AND rel_path 
 """
 
 FOLDER_STILL_MOVING = (
-    "Sift is still moving a folder in this library folder. Remove the library folder once that "
-    "move has finished."
+    "Sift is still moving a folder in this library folder. Remove the library folder"
+    " when it's done."
 )
 
 # The refusal is about the bytes at the path, so it goes when they do. A file removed from Sift is
@@ -353,7 +351,7 @@ class LibraryService:
         """Create a folder inside a library, on the disk first, then in the tree."""
         parent = await self._library.get_folder(parent_id)
         if parent is None:
-            raise LibraryWriteRefused("That folder isn't there any more.")
+            raise LibraryWriteRefused("That folder doesn't exist anymore.")
         root = await require_root(self._library, parent.root_id)
 
         base = Path(root.abs_path)
@@ -371,7 +369,7 @@ class LibraryService:
         """The folder called `name` inside another: recorded if already on the disk, created if not."""
         parent = await self._library.get_folder(parent_id)
         if parent is None:
-            raise LibraryWriteRefused("That folder isn't there any more.")
+            raise LibraryWriteRefused("That folder doesn't exist anymore.")
         root = await require_root(self._library, parent.root_id)
         try:
             wanted = check_folder_name(name)
@@ -394,11 +392,11 @@ class LibraryService:
         """Rename a folder, move it, or both: one act on the disk and one rewrite of the rows."""
         folder = await self._library.get_folder(folder_id)
         if folder is None:
-            raise LibraryWriteRefused("That folder isn't there any more.")
+            raise LibraryWriteRefused("That folder doesn't exist anymore.")
         if folder.rel_path == ROOT_REL_PATH:
             raise LibraryWriteRefused(
-                "This is a whole library folder, so Sift can't move it. Copy its "
-                "files yourself, then use Change location on its row in Settings > Folders."
+                "You can't move a whole library folder here. Copy its files yourself, then use"
+                " Change location in Settings > Folders."
             )
         root = await require_root(self._library, folder.root_id)
 
@@ -407,7 +405,7 @@ class LibraryService:
             wanted = await self._library.get_folder(parent_id)
             if wanted is None or wanted.root_id != folder.root_id:
                 raise LibraryWriteRefused(
-                    "You can only move a folder to another folder in the same library folder."
+                    "You can only move a folder within the same library folder."
                 )
             holder = wanted.rel_path
 

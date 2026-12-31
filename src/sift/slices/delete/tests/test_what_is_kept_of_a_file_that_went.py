@@ -251,7 +251,7 @@ async def test_a_folder_delete_the_disk_refuses_in_part_still_records_the_files_
         names[added.asset.id] = name
     first, second = sorted(names)
     _refuses(monkeypatch, "_unlink", names[second])
-    with pytest.raises(DeleteRefused, match="couldn't delete the file from the disk"):
+    with pytest.raises(DeleteRefused, match=r"Sift couldn't delete the file."):
         await deleter.remove_folder(folder.id, actor=admin)
     assert await deleter.gone_of([first, second]) == [first]
     lines, _total = await presses_recent(temp_db, admin, verb="deleted")

@@ -39,8 +39,8 @@ async def renamed_for_its_size(
             rel_path = PurePosixPath(staged.rel_path).with_name(name).as_posix()
             return replace(staged, filename=name, rel_path=rel_path)
     raise ProductionFailed(
-        f"There's already a file called \u2018{wanted}\u2019 in the same folder. Rename or move "
-        "that file, then compress the original again."
+        f"A file called \u2018{wanted}\u2019 already exists in the same folder. Rename or"
+        " move it, then compress the original again."
     )
 
 

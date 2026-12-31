@@ -501,8 +501,8 @@ def problems_in(query: Query, *, now: int) -> list[Problem]:
             Problem(
                 field="",
                 value="",
-                reason=f"This search has more than {MAX_TERMS} filters, the most a search can "
-                "hold, so remove some filters to search again.",
+                reason=f"You can use up to {MAX_TERMS} filters at the same time. Remove some and search"
+                " again.",
                 kind="too_many",
             )
         ]

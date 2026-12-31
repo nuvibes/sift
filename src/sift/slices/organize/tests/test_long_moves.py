@@ -267,9 +267,9 @@ async def test_a_file_whose_path_would_be_too_long_stays_and_says_what_to_do(
         await organizer.move(ingested.asset.id, folder_id=folder, actor=admin)
 
     assert str(refused.value) == (
-        'The full path of "beach.mp4" in that folder would be too long for Windows to open, so the '
-        "file stays where it is. Give a folder on the way there a shorter name, or choose a "
-        "folder nearer the top of its disk."
+        'The full path of "beach.mp4" in the destination folder is too long for '
+        "Windows, so Sift didn't move the file. Shorten the name of one of its "
+        "folders, or choose a folder closer to the top of the drive."
     )
     assert files_under(managed.path) == ["beach.mp4"]
     assert files_under(second_managed.path) == []
@@ -413,7 +413,7 @@ def test_what_has_no_row_and_would_be_too_long_stays_and_one_is_named(
 
     assert moved == 0
     assert stayed.words() == (
-        f'2 files stayed where they were: {transfer.TOO_LONG} One of them is "a.txt".'
+        f'2 files weren\'t moved. {transfer.TOO_LONG} One of them is "a.txt".'
     )
     assert files_under(target) == []
 

@@ -157,7 +157,9 @@ async def count_scan(context: JobContext, *, service: LibraryService) -> Ended |
         return Ended(Ending.NOTHING_TO_DO)
     counted = await count_to_read(context, service, root, under=under)
     if counted is None:
-        await context.set_note("The library folder gave no answer, so nothing was counted.")
+        await context.set_note(
+            "Sift couldn't connect to the library folder, so it didn't count its files."
+        )
         return None
     written = await context.queue.set_waiting_units(scan_id, counted.files)
     await context.queue.set_to_read(scan_id, counted.kinds, nbytes=counted.size)
@@ -190,8 +192,7 @@ ArchiveSettled = Callable[[str, str, str, list[str]], Awaitable[None]]
 
 
 STOPPED_ANSWERING = (
-    "The folder stopped answering partway through the scan, so Sift marked nothing in the folder "
-    "missing or unreadable. The scan continues once the folder answers."
+    "Sift lost its connection to the folder during the scan. The scan continues when it's back."
 )
 
 
@@ -199,9 +200,9 @@ def _went_quiet(folders: int, ids: Sequence[str] = ()) -> list[Run]:
     """What a scan says of the folders that stopped answering: the one by its name, or how many."""
     said = f"{folders:,} folder{'' if folders == 1 else 's'}"
     return [
+        "Sift lost its connection to ",
         Kept("folder", ids[0], said) if folders == 1 and ids else said,
-        " stopped answering partway through, so"
-        f" nothing in {'it' if folders == 1 else 'them'} was marked missing or unreadable.",
+        " during the scan.",
     ]
 
 
@@ -228,7 +229,7 @@ async def _walk_for_scan(
     if refused is not None:
         log.warning("library.root_unreachable", root_id=root_id, error=refused.strerror)
         raise RootUnreachable(
-            "Waiting for the library folder to answer"
+            "Waiting to reconnect to the library folder"
             + (f" ({refused.strerror})" if refused.strerror else "")
             + ". Nothing was changed."
         )
@@ -396,10 +397,10 @@ def _scanned_again(root_ids: Sequence[str], top: FolderRow | None) -> list[Run]:
         return []
     if len(root_ids) > 1:
         return [
-            f" {len(root_ids):,} folders are still being scanned. Another scan of each follows."
+            f" Sift is still scanning {len(root_ids):,} folders. It scans them again afterwards."
         ]
     one: Run = "1 folder" if top is None else Kept("folder", top.id, "1 folder")
-    return [" ", one, " is still being scanned. Another scan of it follows."]
+    return [" ", one, " is still being scanned. Sift scans it again afterwards."]
 
 
 async def _say_handed_out(
@@ -461,7 +462,11 @@ async def scan_everything(context: JobContext) -> Ended | None:
     if roots:
         await _say_handed_out(context, handed=handed, folders=len(roots), again=again)
     log.info("library.scan_everything", folders=len(roots), handed=handed, scanned_again=len(again))
-    return None if roots else Ended(Ending.NOTHING_TO_DO, "There are no library folders to scan.")
+    return (
+        None
+        if roots
+        else Ended(Ending.NOTHING_TO_DO, "You don't have any library folders to scan.")
+    )
 
 
 async def _whole_walk_coming(context: JobContext, root_id: str) -> bool:
@@ -634,7 +639,7 @@ async def prune_quarantine(
     removed = await asyncio.to_thread(quarantine.prune, settings, keep_days=keep_days)
     await context.set_progress(1.0)
     await context.set_note(
-        "Nothing was old enough to delete."
+        "There weren't any quarantined files old enough to delete."
         if removed == 0
         else f"Deleted {removed:,} quarantined file{'' if removed == 1 else 's'}."
     )

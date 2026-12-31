@@ -512,8 +512,8 @@ class SearchService(SuggestionsMixin):
             # Replacing one of their own is always allowed: it adds nothing.
             if not mine and held >= MAX_SAVED_SEARCHES:
                 raise TooMany(
-                    f"You already have {MAX_SAVED_SEARCHES} saved filters. Delete one to save "
-                    "another."
+                    f"You can have up to {MAX_SAVED_SEARCHES} saved filters. Delete one to save"
+                    " another."
                 )
             await connection.execute(
                 _SAVE_SEARCH,

@@ -329,11 +329,11 @@ def test_files_that_are_gone_are_not_counted_with_those_that_stayed() -> None:
     stayed = transfer.Stayed()
     for _ in range(2):
         stayed.add(transfer.GONE_MANY, transfer.GONE)
-    assert stayed.words() == transfer.GONE_MANY.replace("The files", "2 files", 1)
+    assert stayed.words() == transfer.GONE_MANY.replace("the files", "2 files", 1)
     stayed.add("They are open.", "It is open.")
     assert stayed.words() == (
-        "1 file stayed where it was: It is open. 2 files are no longer where Sift last saw them. "
-        "If the files were moved, the next scan finds their new locations."
+        "1 file wasn't moved. It is open. Sift couldn't find 2 files. If you "
+        "moved them, scan their new location."
     )
 
 

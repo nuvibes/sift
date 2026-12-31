@@ -92,7 +92,10 @@ async def test_a_file_the_index_names_and_the_disk_does_not_is_refused(
     added = await add_file(managed, "clip.mp4")
     (managed.path / "clip.mp4").unlink()
 
-    with pytest.raises(OrganizeRefused, match="no longer where Sift last saw it"):
+    with pytest.raises(
+        OrganizeRefused,
+        match=r"Sift couldn't find the file. If you moved it, scan its new location.",
+    ):
         await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
 
     assert not (managed.path / "holiday.mp4").exists()
@@ -117,7 +120,9 @@ async def test_a_file_whose_FOLDER_has_left_the_library_is_refused_as_a_sentence
     # lookup `require_root` reads.
     monkeypatch.setattr(organizer._library, "get_root", lambda _root_id: _nothing())
 
-    with pytest.raises(OrganizeRefused, match="no longer part of your library"):
+    with pytest.raises(
+        OrganizeRefused, match=r"The folder this file was in isn't in your library anymore."
+    ):
         await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
 
     assert (managed.path / "clip.mp4").exists(), "the file was touched before the refusal"
@@ -137,7 +142,9 @@ async def test_a_rename_derived_from_a_bad_stored_path_is_refused_before_the_dis
         ("../escape.mp4", added.location.id),
     )
 
-    with pytest.raises(OrganizeRefused, match="can't use that name for a file"):
+    with pytest.raises(
+        OrganizeRefused, match=r"Windows doesn't allow that filename. Choose a different name."
+    ):
         await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
 
     assert not (managed.path.parent / "holiday.mp4").exists()
@@ -160,7 +167,7 @@ async def test_a_move_of_a_file_whose_stored_path_walks_out_of_its_root_is_refus
         ("../escape.mp4", added.location.id),
     )
 
-    with pytest.raises(OrganizeRefused, match="can't find the file"):
+    with pytest.raises(OrganizeRefused, match=r"Sift couldn't find the file in the folder."):
         await organizer.move(added.asset.id, folder_id=destination.id, actor=admin)
 
     assert not (managed.path / "sorted" / "clip.mp4").exists()
@@ -192,7 +199,10 @@ def test_a_move_that_fails_after_the_name_is_claimed_clears_the_claim(tmp_path: 
     source = tmp_path / "gone.mp4"
     destination = tmp_path / "clip.mp4"
 
-    with pytest.raises(OrganizeRefused, match="no longer where Sift last saw it"):
+    with pytest.raises(
+        OrganizeRefused,
+        match=r"Sift couldn't find the file. If you moved it, scan its new location.",
+    ):
         claim_and_move(source, destination)
 
     assert not destination.exists()

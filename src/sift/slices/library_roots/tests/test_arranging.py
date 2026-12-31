@@ -133,7 +133,9 @@ async def test_a_name_already_taken_is_refused_rather_than_handed_back(
     await service.create_folder(parent_id=top.id, name="Holidays")
 
     # The sentence, not the operating system's "File exists".
-    with pytest.raises(LibraryWriteRefused, match="is already in that folder"):
+    with pytest.raises(
+        LibraryWriteRefused, match=r'" already exists in that folder\. Choose a different name\.'
+    ):
         await service.create_folder(parent_id=top.id, name="Holidays")
 
 
@@ -236,7 +238,7 @@ async def test_a_folder_cannot_be_moved_inside_itself(
     outer = await service.create_folder(parent_id=top.id, name="Outer")
     inner = await service.create_folder(parent_id=outer.id, name="Inner")
 
-    with pytest.raises(LibraryWriteRefused, match="inside itself"):
+    with pytest.raises(LibraryWriteRefused, match=r"You can't move a folder into itself\."):
         await service.move_folder(
             folder_id=outer.id, parent_id=inner.id, name=None, actor=Actor.sift("folder")
         )
@@ -360,7 +362,9 @@ async def test_rearranging_is_refused_in_a_library_the_filesystem_will_not_let_s
     assert shoot is not None
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
-    with pytest.raises(LibraryWriteRefused, match="allowed to write"):
+    with pytest.raises(
+        LibraryWriteRefused, match="Sift doesn't have permission to change files in this folder, so"
+    ):
         await service.move_folder(
             folder_id=shoot.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
         )
@@ -523,14 +527,14 @@ async def test_making_a_folder_under_one_that_has_gone_is_refused(
     managed_root: Root, service: LibraryService
 ) -> None:
     """Well-formed and not there. Somebody else removed it while this screen was open."""
-    with pytest.raises(LibraryWriteRefused, match="isn't there any more"):
+    with pytest.raises(LibraryWriteRefused, match=r"That folder doesn't exist anymore\."):
         await service.create_folder(parent_id=GONE, name="Holidays")
 
 
 async def test_rearranging_a_folder_that_has_gone_is_refused(
     managed_root: Root, service: LibraryService
 ) -> None:
-    with pytest.raises(LibraryWriteRefused, match="isn't there any more"):
+    with pytest.raises(LibraryWriteRefused, match=r"That folder doesn't exist anymore\."):
         await service.move_folder(
             folder_id=GONE, parent_id=None, name="Anything", actor=Actor.sift("folder")
         )
@@ -574,7 +578,10 @@ async def test_a_move_the_rows_refuse_is_put_back_on_the_disk(
 
     monkeypatch.setattr(library_store, "move_folder", records_nothing)
 
-    with pytest.raises(LibraryWriteRefused, match="back in its old location"):
+    with pytest.raises(
+        LibraryWriteRefused,
+        match=r"Sift couldn't save the move, so it moved the folder back\. Scan this library folder again\.",
+    ):
         await service.move_folder(
             folder_id=made.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
         )
@@ -599,7 +606,10 @@ async def test_a_file_already_recorded_at_the_new_path_puts_the_move_back(
 
     monkeypatch.setattr(library_store, "move_folder", collides)
 
-    with pytest.raises(LibraryWriteRefused, match="back in its old location"):
+    with pytest.raises(
+        LibraryWriteRefused,
+        match=r"Sift couldn't save the move, so it moved the folder back\. Scan this library folder again\.",
+    ):
         await service.move_folder(
             folder_id=made.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
         )
@@ -633,7 +643,10 @@ async def test_a_move_that_cannot_be_put_back_says_to_rescan(
 
     monkeypatch.setattr(service_module, "move_directory", once)
 
-    with pytest.raises(LibraryWriteRefused, match="moved the folder but couldn't record"):
+    with pytest.raises(
+        LibraryWriteRefused,
+        match=r"Sift moved the folder but couldn't save its new location\. Scan this library folder again\.",
+    ):
         await service.move_folder(
             folder_id=made.id, parent_id=None, name="Trips", actor=Actor.sift("folder")
         )
@@ -760,7 +773,8 @@ async def test_a_folder_the_filesystem_will_not_move_is_reported_in_words(
     monkeypatch.setattr(os, "rename", refuses)
 
     with pytest.raises(
-        LibraryWriteRefused, match=r"another program is using the file\..*and try again"
+        LibraryWriteRefused,
+        match="because Sift doesn't have permission to change the folder, or another app is using the file",
     ):
         await move_directory(base / "Holidays", base / "Trips")
 
@@ -808,7 +822,8 @@ async def test_a_folder_still_held_after_the_wait_is_refused_with_what_to_do(
     monkeypatch.setattr(library_write, "HELD_TRY_SECONDS", 0.01)
 
     with pytest.raises(
-        LibraryWriteRefused, match=r"another program is using the file\..*and try again"
+        LibraryWriteRefused,
+        match="because Sift doesn't have permission to change the folder, or another app is using the file",
     ):
         await move_directory(base / "Holidays", base / "Trips")
 

@@ -421,8 +421,8 @@ def test_the_reason_names_the_file_and_says_its_sizes_as_every_screen_does() -> 
     assert verdict.smallest_reachable_bytes is not None
     assert verdict.reason == (
         "clip.mp4 is 30s of 1280x720 video. The smallest copy Sift can create is about "
-        f"{size_said(verdict.smallest_reachable_bytes)}, because 1.0 MB would need a picture "
-        "smaller than 720p."
+        f"{size_said(verdict.smallest_reachable_bytes)}, because 1.0 MB needs a resolution "
+        "below 720p."
     )
 
 

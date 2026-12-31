@@ -116,8 +116,8 @@ def _cannot_take_the_place_out() -> HTTPException:
     HEAD that asks before it."""
     return HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "Sift couldn't remove the GPS location from this file, so the file wasn't saved to "
-        "your device.",
+        "Sift didn't save this file to your device, because it couldn't remove the file's"
+        " GPS location.",
     )
 
 

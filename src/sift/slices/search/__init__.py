@@ -65,11 +65,10 @@ register_setting(
     label="Keep search history for",
     automatic_label="Forever",
     disclosure=(
-        "Sift saves each search you run, so it can show how you use your library. Only you can "
-        "see your search history, and Sift's log never records a search."
+        "Insights uses your searches to show how you use Sift. Only you can see your searches, and they're never in Sift's log."
     ),
     help=(
-        "Delete your searches after this many days, or leave the box empty to keep every search."
+        "Automatically delete your searches after this many days. Leave this empty to keep them."
     ),
 )
 
@@ -80,7 +79,7 @@ register_schedule(
     ScheduledTask(
         id="search-records-prune",
         title="Delete old search history",
-        explain="Deletes searches older than the limit you set in Settings > Privacy and Security.",
+        explain="Deletes searches older than the limit in Settings > Privacy and Security.",
         setting_keys=(jobs.KEEP_DAYS_KEY,),
         job_type=SEARCH_EVENTS_PRUNE,
         when_default=WHEN_QUIET,

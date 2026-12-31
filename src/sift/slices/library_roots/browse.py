@@ -124,7 +124,7 @@ def _top(roots: Sequence[Path]) -> Listing:
 
 
 _KEPT_FROM_SIFT = (
-    "Sift isn't allowed to read that folder. Check who owns the folder and that Sift may read it."
+    "Sift doesn't have permission to open that folder. Check the folder's permissions."
 )
 
 
@@ -159,8 +159,8 @@ def _look(roots: Sequence[Path], requested: Path | None, names: Sequence[str] = 
 
     if here is None:
         raise BrowseRefused(
-            "Sift can only look inside folders you've given it, and that folder isn't one of "
-            "them. Choose the folder through Browse the computer running Sift."
+            "Sift doesn't have access to that folder. Choose it using Browse the computer"
+            " running Sift."
         )
 
     _opens(here)

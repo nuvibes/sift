@@ -46,60 +46,61 @@ TILE_MARKS: tuple[TileMark, ...] = (
         key=VIEWS_KEY,
         default=ON_HOVER,
         label="Times viewed",
-        help="Show an eye with how many times you've opened the file.",
+        help="Show an eye icon with the number of times you've viewed the file.",
     ),
     TileMark(
         key=O_COUNT_KEY,
         default=ON_HOVER,
         label="O counter",
-        help="Show a drop with the file's O count.",
+        help="Show a drop icon with the file's O count.",
     ),
     TileMark(
         key=PINNED_KEY,
         default=ON_HOVER,
         label="Pinned",
-        help="Show a pin on files you've pinned to the top.",
+        help="Show a pin icon on files you pinned to the top.",
     ),
     TileMark(
         key=SHARING_KEY,
         default=ON_HOVER,
         label="Shared or private",
-        help="Show a badge on files you've shared with a guest or kept private from one.",
-        disclosure="The badge never shows which guest.",
+        help="Show an icon on files you shared with guests or restricted.",
+        disclosure="The icon doesn't show which guest.",
     ),
     TileMark(
         key=HIDDEN_KEY,
         default=ON_HOVER,
         label="Hidden",
-        help="Show a crossed-out eye on files you've hidden.",
+        help="Show a crossed-out eye icon on files you've hidden.",
     ),
     TileMark(
         key=FAVORITE_KEY,
         default=ON_HOVER,
         label="Heart",
-        help="Show a heart you can press to favorite a file.",
-        disclosure="Without the heart, you can still favorite a file from its page or its menu.",
+        help="Show a heart you can click to add a file to your Favorites.",
+        disclosure=(
+            "If you turn this off, you can still add a file to your Favorites from its page"
+            " or menu."
+        ),
     ),
     TileMark(
         key=RATING_KEY,
         default=ON_HOVER,
         label="Rating",
         help="Show your rating beside the heart.",
-        disclosure="Open a file to rate it.",
+        disclosure="To rate a file, open it.",
     ),
     TileMark(
         key=GIF_KEY,
         default=ALWAYS,
         label="The word GIF",
-        help=(
-            "Show the word GIF in the corner of a looping picture, where a video shows its length."
-        ),
+        help=("Show GIF in the corner of GIFs. Videos show their length there instead."),
     ),
     TileMark(
         key=DURATION_KEY,
         default=ALWAYS,
         label="Duration",
-        help="Show how long a video runs in its bottom corner.",
+        help="Show a video's length in the bottom corner.",
     ),
 )
 

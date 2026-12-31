@@ -40,7 +40,9 @@ async def test_a_read_only_folder_refuses_the_file_and_nothing_lands(
     before = sorted(root_path.rglob("*"))
     ctx = await context_for("import", {"staging_id": "x"})
 
-    with pytest.raises(NoDestination, match="isn't allowed to write in this folder"):
+    with pytest.raises(
+        NoDestination, match="Sift doesn't have permission to change files in this folder, so"
+    ):
         await import_file(
             path=staged,
             origin=Origin.DROP,

@@ -144,7 +144,7 @@ class FolderCheck:
         parts: list[Part] = [
             _all_there(self.known)
             if not (self.missing or self.other_size)
-            else f"{self.same:,} of {_files(self.known)} are at the new location."
+            else f"{self.same:,} of {_files(self.known)} are in the new location."
         ]
         if self.missing:
             parts += [
@@ -158,9 +158,9 @@ class FolderCheck:
             parts += [
                 " ",
                 other_size or _files(self.other_size),
-                f" {'have' if self.other_size > 1 else 'has'} a "
-                "different size at the new location, so Sift will scan "
-                f"{'the files' if self.other_size > 1 else 'the file'} again.",
+                f"  {'have' if self.other_size > 1 else 'has'} a different size in the new"
+                f" location, so Sift scans {'the files' if self.other_size > 1 else 'the file'}"
+                " again.",
             ]
         if self.unknown:
             parts.append(
@@ -176,33 +176,32 @@ class FolderCheck:
             return "Checking\u2026"
         if self.unreadable:
             return (
-                "Sift can't read the new location, so the folder's location won't change. Check "
-                "the path, and that Sift is allowed to read the folder."
+                "Sift couldn't open the new location, so the folder's location didn't change."
+                " Check the path and the permissions."
             )
         if self.sample_differs:
             return (
-                f"{_files(self.sample_differs)} Sift opened at the new location "
-                f"{'hold' if self.sample_differs > 1 else 'holds'} something different from what "
-                "Sift has on record, so the new location looks like another folder. The "
-                "folder's location won't change."
+                f"{_files(self.sample_differs)} in the new location "
+                f"{"don't" if self.sample_differs > 1 else "doesn't"} match the folder's files, so"
+                " the folder's location didn't change."
             )
         if self.same == 0:
             found = "none of the folder's files"
         else:
             found = f"only {self.same:,} of the folder's {self.known:,} files"
         return (
-            f"Sift found {found} at the new location, so the folder's location won't change. "
-            "Check the path, and that the copy has finished."
+            f"Sift only found {found} in the new location, so the folder's location"
+            " didn't change. Check the path and that you finished copying."
         )
 
 
 def _all_there(known: int) -> str:
     """Every file Sift knows of a folder found, in words that hold for none and for one."""
     if known == 0:
-        return "Sift has no files on record for the folder."
+        return "Sift doesn't have any files from the folder."
     if known == 1:
-        return "The folder's one file is at the new location."
-    return f"All {_files(known)} are at the new location."
+        return "The folder's only file is in the new location."
+    return f"All {_files(known)} are in the new location."
 
 
 def _files(count: int) -> str:

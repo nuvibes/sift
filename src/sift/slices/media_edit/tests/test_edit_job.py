@@ -606,7 +606,7 @@ async def test_an_account_deleted_while_its_job_waited_is_said_plainly(
 ) -> None:
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
     await temp_db.execute("DELETE FROM users WHERE id = ?", (admin.id,))
-    with pytest.raises(ProductionFailed, match="no longer a user"):
+    with pytest.raises(ProductionFailed, match="doesn't exist anymore"):
         await run_edit(
             asset_id=original.asset.id,
             steps=[step(operation="rotate", turn="right")],
@@ -787,7 +787,9 @@ async def test_a_payload_naming_an_edit_sift_does_not_know_is_refused(
         steps=[step(operation="colourize")],
         filename="x.jpg",
     )
-    with pytest.raises(ProductionFailed, match="aren't in a form Sift understands"):
+    with pytest.raises(
+        ProductionFailed, match=r"Sift couldn't apply these edits\. Edit the file again\."
+    ):
         job_module._read_edit(a_context(job, content=content_store, queue=job_queue))
 
 

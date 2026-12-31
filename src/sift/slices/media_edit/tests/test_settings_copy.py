@@ -41,7 +41,7 @@ def test_the_sizes_start_at_discords_limits() -> None:
 def test_very_large_says_one_gigabyte() -> None:
     assert (
         _help(Preset.VERY_LARGE)
-        == "Set the target size, which starts at 1 GB, Discord's limit with Nitro."
+        == "Default target file size is 1 GB, which is Discord's upload limit with Nitro."
     )
 
 
@@ -49,15 +49,15 @@ def test_very_large_says_one_gigabyte() -> None:
     ("preset", "whose"),
     [
         (Preset.SMALL, "without Nitro"),
-        (Preset.STANDARD, "Nitro Basic, or at boost level 2"),
-        (Preset.LARGE, "Discord's limit at boost level 3"),
+        (Preset.STANDARD, "Discord's upload limit with Nitro Basic, or at server boost level 2."),
+        (Preset.LARGE, "Discord's upload limit at server boost level 3."),
         (Preset.VERY_LARGE, "with Nitro."),
     ],
 )
 def test_each_size_says_whose_limit_it_starts_at(preset: Preset, whose: str) -> None:
     said = _help(preset)
     assert said.startswith(
-        f"Set the target size, which starts at {said_size(DEFAULTS[preset])}, Discord's "
+        f"Default target file size is {said_size(DEFAULTS[preset])}, which is Discord's "
     )
     assert whose in said
 

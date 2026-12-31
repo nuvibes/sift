@@ -234,7 +234,10 @@ async def test_the_task_waits_for_the_target_and_goes_back_in_line_for_the_sourc
     with pytest.MonkeyPatch.context() as once:
         silent = SilentDisk(once, **{name: one.path for name, one in two_folders.items()})
         silent.hangs(transfer, "open", about=two_folders["second"].path)
-        with pytest.raises(JobHeld, match="isn't answering"):
+        with pytest.raises(
+            JobHeld,
+            match="Sift can't connect to",
+        ):
             await mover.run(_Task(payload))  # type: ignore[arg-type]
         await silent.answers()
     disks.hangs(transfer, "open", about=two_folders["first"].path)
@@ -322,7 +325,10 @@ async def test_a_rule_is_refused_while_a_folder_that_may_hold_it_is_silent(
     disks.hangs(rules, "confine", about=first)
     assert await mover.rules.folder_at(str(second)), "another library folder still answers"
     for asked in (tmp_path, first):
-        with pytest.raises(RuleRefused, match="isn't answering"):
+        with pytest.raises(
+            RuleRefused,
+            match="Sift can't connect to",
+        ):
             await mover.rules.folder_at(str(asked))
 
 
@@ -513,8 +519,7 @@ async def test_an_undo_of_several_moves_puts_back_what_answers_and_says_why_of_t
     assert (answer.put_back, answer.of, answer.said) == (
         1,
         2,
-        "1 of 2 files went back to the folder they came from. The other file stays where it is. "
-        + SILENT_NOW,
+        "Sift moved 1 of 2 files back. The other file wasn't moved back. " + SILENT_NOW,
     )
     assert told == [[done[0].asset_id]]
     await disks.answers()
@@ -536,7 +541,7 @@ async def test_an_undo_into_a_library_folder_that_does_not_answer_is_refused_by_
     done = await organizer.move(added.asset.id, folder_id=top, actor=admin)
     disks.hangs(os.path, "isdir", about=first.path)
 
-    with pytest.raises(OrganizeRefused, match="can't reach the library folder 'Videos'"):
+    with pytest.raises(OrganizeRefused, match="Sift can't connect to the library folder '"):
         await organizer.undo(done.move_id, actor=admin)
 
     assert _files(second.path) == ["clip.mp4"]

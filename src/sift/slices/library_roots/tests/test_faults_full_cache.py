@@ -89,7 +89,7 @@ async def test_a_copy_that_fills_the_cache_holds_the_walk_and_leaves_nothing_hal
         await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
 
     assert held_for(held.value) == ROOM_WAIT, "held with its attempt handed back"
-    assert in_plain_words(str(held.value)).startswith("It's waiting for space")
+    assert in_plain_words(str(held.value)).startswith("The disk is full.")
     assert _scratch(settings) == [], "the half-written copy is gone"
     assert await _assets(temp_db) == 0
 

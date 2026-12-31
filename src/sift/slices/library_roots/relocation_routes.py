@@ -75,8 +75,8 @@ async def _offered(viewer: Viewer, library: LibraryStore, asked: LocationChange)
     except TimeoutError as silent:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "Windows didn't say which network share a drive letter points to. Choose the "
-            "share itself instead of its drive letter.",
+            "Sift couldn't tell which network share that drive letter uses. Choose the"
+            " network share instead.",
         ) from silent
 
 
@@ -271,13 +271,11 @@ async def change_location(
     await _rewatch(request)
     await _grants_follow(library, moved)
     notes = [
-        "Sift didn't copy, move or delete any file. Keep the old copy until Sift has scanned the "
-        "new location."
+        "Sift didn't copy, move or delete any files. Keep the old copy until Sift"
+        " finishes scanning the new location."
     ]
     if await _scan_new_places(request, queue, moved, viewer):
-        notes.append(
-            "Sift first measures how fast the new location is, then scans the files there."
-        )
+        notes.append("Sift measures the speed of the new location first, then scans its files.")
     profile = await profile_to_blur(viewer, preferences)
     notes += await _still_to_do(moved, old_start, preferences, profile)
     hidden = await library.hidden_roots(viewer.id)
@@ -329,15 +327,15 @@ async def _still_to_do(
     from sift.slices.library_roots import relocating
 
     notes = [
-        f"Sift can't write at the new location of {root.name}, so downloads, Organize and "
-        "deleting can't change files there."
+        f"Sift doesn't have permission to change files in the new location of {root.name},"
+        " so downloads, Organize and deleting don't work there."
         for root in moved
         if await _refuses_writes(Path(root.abs_path))
     ]
     backups = str(await preferences.get_app(BACKUP_FOLDER_KEY) or "").strip()
     if backups and old_start and relocating.under(Path(old_start), Path(backups)) is not None:
         notes.append(
-            f"Your backup folder is still {blurred(backups, profile)}. If you moved the backups "
-            "too, choose the backup folder again in Settings > Backup and restore."
+            f"Your backup folder is still {blurred(backups, profile)}. If you moved your"
+            " backups too, choose the folder again in Settings > Backup and restore."
         )
     return notes

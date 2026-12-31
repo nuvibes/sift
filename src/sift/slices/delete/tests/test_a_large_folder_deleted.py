@@ -233,10 +233,16 @@ async def test_a_file_in_a_locked_hidden_refuses_the_press_and_the_task(
 
     with pytest.raises(HTTPException) as refused:
         await press(folder, admin)
-    with pytest.raises(JobFailedPermanently, match="is in Hidden"):
+    with pytest.raises(
+        JobFailedPermanently,
+        match=r"That folder contains hidden items\. Unlock Hidden to see what you're deleting, then try again\.",
+    ):
         await _run(await claimed(), deleter, access, forgets)
 
-    assert "is in Hidden" in str(refused.value.detail)
+    assert (
+        "That folder contains hidden items. Unlock Hidden to see what you're deleting, then try again."
+        in str(refused.value.detail)
+    )
     assert await deleter.gone_of(ids) == []
 
 
@@ -288,7 +294,7 @@ async def test_a_folder_with_something_else_in_it_stays_and_the_row_says_so(
 
     job = await job_queue.get(said.job_id)
     assert job is not None and job.note is not None
-    assert job.note.endswith("because it holds something Sift doesn't index.")
+    assert job.note.endswith("because it contains files Sift doesn't support.")
 
 
 @pytest.mark.parametrize("gone", ["folder", "admin"])
@@ -316,9 +322,12 @@ async def test_a_folder_or_an_admin_no_longer_there_ends_the_task_with_a_note(
     job = await job_queue.get(said.job_id)
     assert job is not None and job.note is not None
     if gone == "folder":
-        assert job.note == "The folder is no longer in Sift."
+        assert job.note == "That folder isn't in Sift anymore."
     else:
-        assert "no longer an admin" in job.note
+        assert (
+            "The person who started this isn't an admin anymore, so Sift stopped deleting."
+            in job.note
+        )
         assert await deleter.gone_of(ids) == []
 
 

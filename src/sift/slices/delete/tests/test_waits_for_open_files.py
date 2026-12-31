@@ -95,7 +95,7 @@ def _stopped(monkeypatch: pytest.MonkeyPatch, why: str | None) -> None:
     monkeypatch.setattr(JobContext, "stopping", lambda _self: why)
 
 
-ONE = "Waiting for 1 file that is open in another program."
+ONE = "Waiting for 1 file that is open in another app."
 
 
 async def test_a_folder_goes_whole_once_its_open_files_are_closed(
@@ -117,7 +117,7 @@ async def test_a_folder_goes_whole_once_its_open_files_are_closed(
 
     assert (await _row(job_queue, said.job_id)).note == f"Deleted {FILES} files from disk."
     assert not (managed.path / "harbor").exists()
-    assert held.said == ["Waiting for 2 files that are open in another program.", ONE]
+    assert held.said == ["Waiting for 2 files that are open in another app.", ONE]
     assert held.bars == [(FILES - 2) / FILES, (FILES - 1) / FILES]
 
 
@@ -137,7 +137,7 @@ async def test_a_folder_with_a_file_open_past_the_wait_ends_partly_done(
     assert await run(context) == PARTLY
 
     assert await noted(context) == (
-        f"Deleted {FILES - 1} files from disk. 1 file is open in another program and stayed."
+        f"Deleted {FILES - 1} files from disk. Sift didn't delete 1 file because another app is using it."
     )
     assert _names(managed.path / "harbor") == {"clip03.mp4"}
     assert held.tried == ["clip03.mp4"] * (1 + TRIES - 1)
@@ -215,8 +215,7 @@ async def test_a_file_changed_during_the_wait_stays(
 
     assert _names(managed.path / "harbor") == {"clip03.mp4"}
     assert (await _row(job_queue, said.job_id)).note == (
-        f"Deleted {FILES - 1} files from disk."
-        " 1 file changed on the disk since Sift last looked, and stayed."
+        f"Deleted {FILES - 1} files from disk. Sift kept 1 file that changed after the last scan."
     )
 
 
@@ -242,7 +241,7 @@ async def test_a_file_refused_for_another_reason_in_the_wait_is_not_tried_again(
 
     assert await run(context) == PARTLY
 
-    assert "couldn't delete the file from the disk" in str(await noted(context))
+    assert "Sift couldn't delete the file." in str(await noted(context))
     assert refused == ["clip03.mp4"]
 
 
@@ -364,8 +363,8 @@ async def test_a_selection_waits_for_its_open_files_and_counts_each_copy_once(
     assert row.note == "Deleted 43 copies of 40 files from disk."
     assert [one for one in managed.path.iterdir() if one.is_file()] == []
     assert held.said == [
-        "Waiting for 3 files that are open in another program.",
-        "Waiting for 2 files that are open in another program.",
+        "Waiting for 3 files that are open in another app.",
+        "Waiting for 2 files that are open in another app.",
     ]
     assert held.bars == [37 / 40, 38 / 40]
 
@@ -383,7 +382,7 @@ async def test_a_selection_with_files_open_past_the_wait_ends_partly_done(
     assert await selections._run(context, deleter, access) == PARTLY
 
     assert await noted(context) == (
-        "Deleted 40 copies of 38 files from disk. 2 are open in another program and stayed."
+        "Deleted 40 copies of 38 files from disk. Sift didn't delete 2 files because another app is using them."
     )
     assert held.tried.count("many2.mp4") == 1 + TRIES - 1
 
@@ -436,7 +435,8 @@ async def test_a_file_of_a_selection_changed_during_the_wait_stays(
     assert await selections._run(context, deleter, access) == PARTLY
 
     assert await noted(context) == (
-        "Deleted 42 copies of 39 files from disk. 1 file failed. The file changed on the disk since Sift last looked, so it stayed."
+        "Deleted 42 copies of 39 files from disk. 1 file failed. Sift didn't "
+        "delete the file because it changed after the last scan."
     )
     assert (managed.path / "many2.mp4").read_bytes() == b"another film altogether"
 
@@ -446,7 +446,7 @@ async def test_a_file_of_a_selection_changed_during_the_wait_stays(
     [
         (False, True, "Waiting for 2 files Sift is still reading."),
         (True, True, "Waiting for files Sift is still reading."),
-        (True, False, "Waiting for files that are open in another program."),
+        (True, False, "Waiting for files that are open in another app."),
     ],
 )
 async def test_the_row_says_who_has_the_files_and_no_number_where_hidden_holds_one(
@@ -496,7 +496,7 @@ async def test_sifts_own_tasks_let_go_of_a_file_being_deleted(
     async def noted(self: JobQueue, job_id: str, **more: Any) -> list[str]:
         gone = await cancel(self, job_id, **more)
         stopped.extend(gone)
-        # Open for as long as its task runs; the other is open in another program too.
+        # Open for as long as its task runs; the other is open in another app too.
         if ids["clip20.mp4"] in gone:
             held.names.discard("clip20.mp4")
         return gone

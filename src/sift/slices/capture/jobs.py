@@ -144,15 +144,15 @@ def _staged_file(staging_dir: Path) -> Path:
     """The one file in a staging directory. Blocking."""
     if not staging_dir.is_dir():
         raise StagingGone(
-            f"The temporary copy {staging_dir.name} is gone, so Sift couldn't import the file. "
-            "Add the file again."
+            f"Sift couldn't import the file because its temporary copy, {staging_dir.name}, "
+            "is missing. Add the file again."
         )
     for entry in sorted(staging_dir.iterdir()):
         if entry.is_file():
             return entry
     raise StagingGone(
-        f"The temporary copy {staging_dir.name} is gone, so Sift couldn't import the file. Add "
-        "the file again."
+        f"Sift couldn't import the file because its temporary copy, {staging_dir.name}, is "
+        "missing. Add the file again."
     )
 
 

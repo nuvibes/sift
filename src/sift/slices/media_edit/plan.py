@@ -218,8 +218,9 @@ def _unreachable_reason(
     if smallest is None:  # pragma: no cover - measurable sources always predict
         return f"{name} is {described}, which Sift can't compress to {wanted}."
     return (
-        f"{name} is {described}. The smallest copy Sift can create is about {size_said(smallest)}, "
-        f"because {wanted} would need a picture smaller than {tuning.MINIMUM_HEIGHT}p."
+        f"{name} is {described}. The smallest copy Sift can create is about "
+        f"{size_said(smallest)}, because {wanted} needs a resolution below "
+        f"{tuning.MINIMUM_HEIGHT}p."
     )
 
 

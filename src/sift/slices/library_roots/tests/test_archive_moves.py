@@ -463,7 +463,10 @@ async def test_an_archive_is_never_written_over_and_stays_where_it_was(
     taken = Path(far.abs_path) / "shoot.zip"
     taken.write_bytes(b"somebody else's file")
 
-    with pytest.raises(OrganizeRefused, match="is already in that folder"):
+    with pytest.raises(
+        OrganizeRefused,
+        match="already exists in the destination folder, so Sift didn't move the file",
+    ):
         await organizer.move_archive_to(
             root.id, "set/shoot.zip", root_id=far.id, rel_path="shoot.zip"
         )
@@ -543,7 +546,7 @@ async def test_an_archive_sift_cannot_find_is_left_where_it_is(
 @pytest.mark.parametrize(
     ("rel_path", "said"),
     [
-        ("../out.zip", "Sift can't use that name for a file. Choose a different name."),
+        ("../out.zip", "Windows doesn't allow that filename. Choose a different name."),
         ("set/shoot.zip", "already in that folder"),
     ],
 )
@@ -575,7 +578,7 @@ async def test_an_archive_whose_file_cannot_be_found_is_refused(
 
     monkeypatch.setattr(ContentStore, "container_path_of", lambda self, one: nowhere(one))
 
-    with pytest.raises(OrganizeRefused, match="Sift can't find the file in the folder"):
+    with pytest.raises(OrganizeRefused, match=r"Sift couldn't find the file in the folder."):
         await organizer.move_archive_to(root.id, "set/shoot.zip", root_id=far.id, rel_path="a.zip")
     assert await _places(temp_db) == shoot
 
@@ -591,7 +594,13 @@ async def test_an_archive_with_no_room_at_its_target_stays_with_the_sentence(
 ) -> None:
     monkeypatch.setattr(transfer, "room_for", lambda directory, size: False)
 
-    with pytest.raises(OrganizeRefused, match="isn't enough free space"):
+    with pytest.raises(
+        OrganizeRefused,
+        match=(
+            r"The destination folder doesn't have enough free space, so Sift didn't "
+            r"move the file."
+        ),
+    ):
         await organizer.move_archive_to(root.id, "set/shoot.zip", root_id=far.id, rel_path="a.zip")
 
     assert _files(root_path, Path(far.abs_path)) == [root_path / "set" / "shoot.zip"]

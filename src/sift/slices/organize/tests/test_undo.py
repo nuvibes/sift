@@ -84,7 +84,7 @@ async def test_undoing_twice_is_refused(
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     await organizer.undo(done.move_id, actor=admin)
 
-    with pytest.raises(OrganizeRefused, match="already been undone"):
+    with pytest.raises(OrganizeRefused, match=r"That move was already undone."):
         await organizer.undo(done.move_id, actor=admin)
 
 
@@ -101,7 +101,9 @@ async def test_undo_will_not_overwrite_something_that_took_the_old_name(
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     (managed.path / "clip.mp4").write_bytes(b"something else entirely")
 
-    with pytest.raises(OrganizeRefused, match=r'named "clip\.mp4" is where the file was'):
+    with pytest.raises(
+        OrganizeRefused, match=r'" is in the original location\. Move or rename it first\.'
+    ):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (managed.path / "clip.mp4").read_bytes() == b"something else entirely"
@@ -141,7 +143,9 @@ async def test_undo_is_refused_in_a_library_that_is_no_longer_writable(
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
-    with pytest.raises(OrganizeRefused, match="allowed to write"):
+    with pytest.raises(
+        OrganizeRefused, match="Sift doesn't have permission to change files in this folder, so"
+    ):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (managed.path / "holiday.mp4").exists()
@@ -166,7 +170,10 @@ async def test_undoing_an_older_move_out_of_order_is_refused(
     first = await organizer.rename(added.asset.id, new_name="b.mp4", actor=admin)
     clock_free = await organizer.rename(added.asset.id, new_name="c.mp4", actor=admin)
 
-    with pytest.raises(OrganizeRefused, match="moved since"):
+    with pytest.raises(
+        OrganizeRefused,
+        match=r"That file has moved again since\. Undo the most recent move first\.",
+    ):
         await organizer.undo(first.move_id, actor=admin)
 
     # Untouched, and the newer move is still there to be taken back properly.
@@ -191,7 +198,7 @@ async def test_renaming_a_file_to_the_name_it_already_has_says_so(
     """Its own answer, not a collision with itself reported as a name being taken."""
     added = await add_file(managed, "clip.mp4")
 
-    with pytest.raises(OrganizeRefused, match="already called that"):
+    with pytest.raises(OrganizeRefused, match=r"The file already has that name."):
         await organizer.rename(added.asset.id, new_name="clip.mp4", actor=admin)
 
     assert (managed.path / "clip.mp4").exists()
@@ -228,7 +235,9 @@ async def test_undoing_a_move_of_a_file_that_has_since_gone_is_refused(
     done = await organizer.rename(added.asset.id, new_name="holiday.mp4", actor=admin)
     await content_store.remove_location(added.location.id)
 
-    with pytest.raises(OrganizeRefused, match="no longer in your library"):
+    with pytest.raises(
+        OrganizeRefused, match=r"That file isn't in your library anymore, so you can't undo this."
+    ):
         await organizer.undo(done.move_id, actor=admin)
 
 
@@ -384,7 +393,10 @@ async def test_a_record_with_no_known_source_is_undone_where_it_landed_or_refuse
         (done.move_id,),
     )
 
-    with pytest.raises(OrganizeRefused, match="folder the file came from is no longer there"):
+    with pytest.raises(
+        OrganizeRefused,
+        match=r"The file's original folder doesn't exist anymore, so Sift can't move it back.",
+    ):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (second_managed.path / "clip.mp4").is_file()
@@ -406,7 +418,9 @@ async def test_undo_into_a_library_folder_that_was_removed_is_refused(
     # The root's own row, as its removal leaves it: the ledger line it also writes is not this test's.
     await temp_db.execute("DELETE FROM library_roots WHERE id = ?", (managed.root.id,))
 
-    with pytest.raises(OrganizeRefused, match="no longer part of your library"):
+    with pytest.raises(
+        OrganizeRefused, match=r"The folder this file was in isn't in your library anymore."
+    ):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (second_managed.path / "clip.mp4").is_file()
@@ -425,7 +439,7 @@ async def test_undo_into_a_library_folder_that_cannot_be_reached_is_refused(
     done = await organizer.move(added.asset.id, folder_id=elsewhere.id, actor=admin)
     managed.path.rename(managed.path.with_name("unplugged"))
 
-    with pytest.raises(OrganizeRefused, match="can't reach the library folder 'Videos'"):
+    with pytest.raises(OrganizeRefused, match="Sift can't connect to the library folder '"):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (second_managed.path / "clip.mp4").is_file()
@@ -443,7 +457,10 @@ async def test_undo_into_a_folder_that_has_gone_is_refused(
     done = await organizer.move(added.asset.id, folder_id=top.id, actor=admin)
     (managed.path / "inbox").rmdir()
 
-    with pytest.raises(OrganizeRefused, match="no longer there"):
+    with pytest.raises(
+        OrganizeRefused,
+        match=r"The file's original folder doesn't exist anymore, so Sift can't move it back.",
+    ):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (managed.path / "clip.mp4").is_file()
@@ -588,7 +605,10 @@ async def test_a_record_whose_folder_was_forgotten_is_read_where_it_landed(
         (done.move_id,),
     )
 
-    with pytest.raises(OrganizeRefused, match="folder the file came from is no longer there"):
+    with pytest.raises(
+        OrganizeRefused,
+        match=r"The file's original folder doesn't exist anymore, so Sift can't move it back.",
+    ):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (second_managed.path / "clip.mp4").is_file()

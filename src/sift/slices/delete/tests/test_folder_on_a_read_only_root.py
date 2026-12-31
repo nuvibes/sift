@@ -27,7 +27,9 @@ async def test_a_folder_on_a_read_only_root_is_refused_and_keeps_every_file(
     await add_file(read_only, "clips/one.mp4", folder_id=folder.id)
     before = sorted(read_only.path.rglob("*"))
 
-    with pytest.raises(DeleteRefused, match="isn't allowed to write in this folder"):
+    with pytest.raises(
+        DeleteRefused, match="Sift doesn't have permission to change files in this folder, so"
+    ):
         await deleter.remove_folder(folder.id, actor=admin)
 
     assert sorted(read_only.path.rglob("*")) == before
@@ -40,7 +42,9 @@ async def test_an_empty_folder_on_a_read_only_root_is_refused_and_stays(
     (read_only.path / "empty").mkdir()
     folder = await deleter._library.upsert_folder(read_only.root.id, "empty")
 
-    with pytest.raises(DeleteRefused, match="isn't allowed to write in this folder"):
+    with pytest.raises(
+        DeleteRefused, match="Sift doesn't have permission to change files in this folder, so"
+    ):
         await deleter.remove_folder(folder.id, actor=admin)
 
     assert (read_only.path / "empty").is_dir()

@@ -186,7 +186,7 @@ def test_part_way_through_is_a_state_of_its_own_and_reads_as_its_label() -> None
 def test_a_label_that_is_not_a_spelling_of_its_token_is_refused_at_import() -> None:
     """A label must be its token or an alias of the same field, or the dropdown teaches a word the
     parser refuses. Checked at construction."""
-    assert FilterHelp(Field.TAGS, "Tags", "Anything you have tagged", "tags:beach").label == "Tags"
+    assert FilterHelp(Field.TAGS, "Tags", "A Tag on the file", "tags:beach").label == "Tags"
     assert FilterHelp(Field.IN, "Folder", "A folder in your library", "in:videos").label == "Folder"
 
     with pytest.raises(ValueError, match="is not a spelling of"):

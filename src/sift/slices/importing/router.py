@@ -490,7 +490,9 @@ def _left_out(*, total: int, waiting: int, had: int, refused: int, switch: str) 
     one = total == 1
     parts: list[str] = []
     if waiting:
-        parts.append("the file is already queued" if one else f"{_files(waiting)} already queued")
+        parts.append(
+            "the file is already in the queue" if one else f"{_files(waiting)} already queued"
+        )
     if had:
         parts.append("the file is already done" if one else f"{_files(had)} already done")
     if refused:
@@ -647,7 +649,10 @@ async def _unreadable(content: ContentStore, wanted: list[str]) -> set[str]:
         if why is not None:
             found[asset_id] = why
     if found and len(found) == len(wanted):
-        said = f"Nothing was queued because Sift can't read {_files(len(found))}."
+        said = (
+            "Sift didn't add anything to the queue because it can't connect to "
+            f"{_files(len(found))}."
+        )
         raise HTTPException(
             status.HTTP_409_CONFLICT, next(iter(found.values())) if len(found) == 1 else said
         )
@@ -698,7 +703,7 @@ async def run_now(
     wanted = list(dict.fromkeys(body.asset_ids))
     visible = await access.visible_of(viewer, wanted)
     if any(asset_id not in visible for asset_id in wanted):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That file isn't in your library any more.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That file isn't in your library anymore.")
     unread = set() if isinstance(target, Reading) else await _unreadable(content, wanted)
     wanted = [asset_id for asset_id in wanted if asset_id not in unread]
 
@@ -728,7 +733,10 @@ async def run_now(
         if parts:
             said += " Left out: " + and_then(parts) + "."
 
-    said += f" Sift can't read {_files(len(unread))}, so nothing was queued there." * bool(unread)
+    said += (
+        f" Sift can't connect to {_files(len(unread))}, so it didn't add anything there to"
+        " the queue."
+    ) * bool(unread)
     waiting = {asset_id for one in pressed for asset_id in one.waiting}
     had = {asset_id for one in pressed for asset_id in one.had}
     refused = {asset_id for one in pressed for asset_id in one.refused} | unread

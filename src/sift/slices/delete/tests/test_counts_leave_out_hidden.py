@@ -152,13 +152,13 @@ async def test_a_large_delete_counts_for_each_admin_what_their_own_hidden_did_no
 
     ended = await job_queue.get(context.job.id)
     assert ended is not None
-    moved = " have moved or are gone. If a file was moved, the next scan finds them."
+    missing = " Sift couldn't find 2 files. If you moved them, scan their new location."
     assert await _read(temp_db, access, other, ended.payload) == (
         "Delete 4 files from disk",
-        "Deleted 2 files from disk. 2" + moved,
+        "Deleted 2 files from disk." + missing,
         "",
     )
-    one = "1 file has moved or is gone. If a file was moved, the next scan finds it."
+    one = "Sift couldn't find 1 file. If you moved it, scan its new location."
     assert await _read(temp_db, access, admin, ended.payload) == (
         "Delete 2 files from disk",
         "Deleted 1 file from disk. " + one,

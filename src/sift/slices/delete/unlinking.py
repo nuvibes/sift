@@ -57,7 +57,7 @@ class DriveSilent(OSError):
     """The drive did not say in time whether the file went; it may still go once the drive answers."""
 
     def __init__(self, stopped: StoppedAnswering) -> None:
-        super().__init__(errno.ETIMEDOUT, "the drive stopped answering")
+        super().__init__(errno.ETIMEDOUT, "the drive stopped responding")
         self.stopped = stopped
 
 

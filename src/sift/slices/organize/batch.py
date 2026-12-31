@@ -109,15 +109,16 @@ RENAME_BATCH = "organize_rename_batch"
 #: sentences are a download's, and `{date}` there is the day of the download; here it is the day
 #: the file was added.
 WORDS: dict[str, str] = {
-    "name": "The file's name now, without its extension.",
-    "n": "The file's number in this batch, as 1, 2, 3.",
-    "creator": "The username the file belongs to. Empty where there's none.",
-    "site": "The Site that username is on. Empty where there's none.",
-    "title": "The file's title. Empty where it has none.",
-    "date": "The day the file was added to your library, as 2026-08-13.",
-    "time": "The time the file was added, as 14-05.",
-    "posted": "The day the file was released, as 2026-08-13. Empty where nobody has said.",
-    "id": "The code the Site gives the file. Empty where Sift doesn't know it.",
+    "name": "The current filename, without its extension.",
+    "n": "The file's number in this batch, such as 1, 2, 3.",
+    "creator": "The file's username. This is empty if it doesn't have one.",
+    "site": "The Site of the file's username. This is empty if it doesn't have one.",
+    "title": "The file's title. This is empty if it doesn't have one.",
+    "date": "The date you added the file to your library, such as 2026-08-13.",
+    "time": "The time you added the file, such as 14-05.",
+    "posted": "The file's release date, such as 2026-08-13. This is empty if Sift doesn't have"
+    " one.",
+    "id": "The Site's code for the file. This is empty if Sift doesn't have one.",
 }
 
 
@@ -545,7 +546,7 @@ class BatchRenamer:
                 queue=QUEUE,
                 user_id=actor.id,
                 title=title,
-                detail="Undo puts every old name back.",
+                detail="Undo changes every filename back.",
                 payload=payload,
                 subjects=[subject],
                 verb="renamed",
@@ -583,10 +584,10 @@ def undone_in_part(put_back: int, of: int, open_now: str | None = None) -> str |
         return None
     why = f". {open_now}" if open_now else f", {KEPT_SINCE}."
     if put_back == 0:
-        return f"None of the {of:,} files got their old names back{why}"
+        return f"Sift couldn't change any of the {of:,} filenames back{why}"
     return (
-        f"{put_back:,} of {of:,} files got their old names back. The others keep the names they "
-        f"have now{why}"
+        f"Sift changed {put_back:,} of {of:,} filenames back. The others keep their"
+        f" current names{why}"
     )
 
 
@@ -700,7 +701,9 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
     Every rename is on the receipt as it is made, so a row cancelled while it waits, or a stretch
     that fails part way, leaves a receipt for every file it renamed.
     """
-    actor_id = context.require_str("actor_id", "This task needs to know who asked.")
+    actor_id = context.require_str(
+        "actor_id", "Sift couldn't tell who started this task. Start the task again."
+    )
     template = context.require_str("template", "This task needs the template to fill.")
     raw_ids = context.payload.get("asset_ids")
     asset_ids = (
@@ -711,7 +714,7 @@ async def rename_batch(context: JobContext, *, renamer: BatchRenamer, access: Re
     actor = await access.load_viewer(actor_id, show_hidden=True)
     if actor is None:
         await context.set_note(
-            "The person who started this task is no longer a user, so nothing was changed."
+            "The person who started this task doesn't exist anymore, so Sift didn't change anything."
         )
         return
     first = _counted(context.payload.get("first"), 1)

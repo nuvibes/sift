@@ -88,7 +88,7 @@ Generates thumbnails, hover previews and scrubber strips for new files.
 
 ### Identify
 
-Recognizes faces, describes files for Smart Search and reads watermarks.
+Runs facial recognition, Smart Search and watermark recognition on your files.
 
 - **Path**: [Settings > Tasks and Activity > Identify](/settings/tasks#tasks.identify.when)
 - **Who can change it**: admins, for everyone who uses your library
@@ -97,7 +97,7 @@ Recognizes faces, describes files for Smart Search and reads watermarks.
 
 ### Scan
 
-Finds new, changed and removed files in your library folders.
+Finds new, changed and deleted files in your library folders.
 
 - **Path**: [Settings > Tasks and Activity > Scan](/settings/tasks#tasks.scan.when)
 - **When to run**: As files are imported
@@ -106,11 +106,11 @@ Finds new, changed and removed files in your library folders.
 
 <a id="tasks.smart-search.when"></a>
 
-### Describe files for Smart Search
+### Process files for Smart Search
 
-Describes new files, so Smart Search can find them by what they show. To stop new models from describing your files again, use Stop and delete in [Settings > Smart Search](/settings/semantic).
+Processes new files so you can find them with Smart Search. To stop the new models from processing your files, use Stop and delete in [Settings > Smart Search](/settings/semantic).
 
-- **Path**: [Settings > Tasks and Activity > Describe files for Smart Search](/settings/tasks#tasks.smart-search.when)
+- **Path**: [Settings > Tasks and Activity > Process files for Smart Search](/settings/tasks#tasks.smart-search.when)
 - **When to run**: As files are imported
 - **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Smart Search](/settings/semantic)

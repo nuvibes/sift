@@ -195,7 +195,7 @@ class Deleter:
         # Admin work in both tiers: forgetting drops a shared entry and what hangs off it. Checked
         # after visibility, so an unseen file is still a 404.
         if not actor.is_admin:
-            raise NotAllowed("Only an admin can remove a file from Sift.")
+            raise NotAllowed("Only admins can remove files from Sift.")
 
         locations = await self._locations_for(asset_id, location_id)
         # Read while the rows are still there: a name looked up afterwards is nothing at all.
@@ -259,7 +259,7 @@ class Deleter:
         is remembered against a later scan, so a file that returns is imported again.
         """
         if not actor.is_admin:
-            raise NotAllowed("Only an admin can remove a file from Sift.")
+            raise NotAllowed("Only admins can remove files from Sift.")
         tally = _Tally(0, 0, None, None, False)
         allowed = await self.standing_of(asset_ids, actor=actor, tally=tally, drop_gone=False)
         tally.waits = mode == "disk"
@@ -276,7 +276,7 @@ class Deleter:
         `drop_gone`, a file no longer in Sift at all is left out uncounted: a stretch after a stop
         is handed the files the one before it finished."""
         if not actor.is_admin:
-            raise NotAllowed("Only an admin can remove a file from Sift.")
+            raise NotAllowed("Only admins can remove files from Sift.")
         wanted = list(dict.fromkeys(asset_ids))
         if drop_gone and wanted:
             there = await self._content.existing_ids(wanted)
@@ -606,16 +606,15 @@ class Deleter:
         if await self._access.get_folder(actor, folder_id) is None:
             raise NotFound("Sift can't find that folder.")
         if not actor.is_admin:
-            raise NotAllowed("Only an admin can delete a folder.")
+            raise NotAllowed("Only admins can delete folders.")
 
         folder = await self._library.get_folder(folder_id)
         if folder is None:
             raise NotFound("Sift can't find that folder.")
         if folder.parent_id is None:
             raise DeleteRefused(
-                "That's one of your library folders, so Sift won't delete it. To take the folder "
-                "out of your library and keep every file, remove the folder in Settings > "
-                "Folders."
+                "That's one of your library folders, so you can't delete it here. To remove it"
+                " from your library without deleting its files, use Settings > Folders."
             )
         return folder
 
@@ -820,8 +819,8 @@ class Deleter:
         standing = await self._access.actionable_of(actor, [one.asset_id for one in found])
         if standing.refused or standing.concealed:
             raise DeleteRefused(
-                "Something in that folder is in Hidden. Unlock Hidden and try "
-                "again, so nothing is deleted that you weren't shown."
+                "That folder contains hidden items. Unlock Hidden to see what you're deleting,"
+                " then try again."
             )
         return found
 

@@ -87,7 +87,10 @@ def test_a_removed_file_brought_back_is_recorded_as_brought_back(
 
     (written,) = _decided(client)
     assert written["title"] == "Brought gone.mp4 back into Sift"
-    assert "was removed from Sift and has been brought back" in written["detail"]
+    assert (
+        "from Sift and added the file back. The next scan imports the file again, along with any copies."
+        in written["detail"]
+    )
     assert "refused by the check" not in written["detail"]
     assert _listed(client) == []
 
@@ -146,7 +149,9 @@ def test_every_removed_file_is_brought_back_and_a_refusal_stays(
     assert listed["removed_total"] == 0
     (written,) = _decided(client)
     assert written["title"] == "Brought a.mp4 back into Sift"
-    assert written["detail"].startswith("a.mp4 in media was removed from Sift")
+    assert written["detail"].startswith(
+        "You removed a.mp4 in media from Sift and added the file back."
+    )
 
 
 @pytest.mark.parametrize("every", [True, False], ids=["every removed file", "a page"])

@@ -166,9 +166,9 @@ Leave this empty to never lock Sift automatically. To only lock your hidden file
 
 ### Keep search history for
 
-Delete your searches after this many days, or leave the box empty to keep every search.
+Automatically delete your searches after this many days. Leave this empty to keep them.
 
-Sift saves each search you run, so it can show how you use your library. Only you can see your search history, and Sift's log never records a search.
+Insights uses your searches to show how you use Sift. Only you can see your searches, and they're never in Sift's log.
 
 - **Path**: [Settings > Privacy and Security > Keep search history for](/settings/privacy#search.keep_records_days)
 - **Default**: Forever
@@ -179,7 +179,7 @@ Sift saves each search you run, so it can show how you use your library. Only yo
 
 ### Delete old search history
 
-Deletes searches older than the limit you set in [Settings > Privacy and Security](/settings/privacy).
+Deletes searches older than the limit in [Settings > Privacy and Security](/settings/privacy).
 
 - **Path**: [Settings > Privacy and Security > Delete old search history](/settings/privacy#search.keep_records_days)
 - **Default**: During quiet hours

@@ -125,7 +125,7 @@ async def test_a_file_whose_read_stopped_answering_is_not_remembered_as_refused(
     await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
 
     row = await job_queue.get(context.job.id)
-    assert row is not None and row.note is not None and "stopped answering" in row.note
+    assert row is not None and row.note is not None and "lost its connection to" in row.note
     refused = await temp_db.fetch_all(
         "SELECT rel_path FROM scan_rejections WHERE root_id = ?", (on_share.id,)
     )
@@ -199,7 +199,7 @@ async def test_an_archive_whose_read_stopped_answering_is_not_remembered_as_refu
     await jobs.scan(context, settings=settings, service=service, reindexer=reindexer)
 
     row = await job_queue.get(context.job.id)
-    assert row is not None and row.note is not None and "stopped answering" in row.note
+    assert row is not None and row.note is not None and "lost its connection to" in row.note
     refused = await temp_db.fetch_all(
         "SELECT rel_path FROM scan_rejections WHERE root_id = ?", (on_share.id,)
     )

@@ -147,7 +147,7 @@ def test_an_overlapping_root_is_refused_in_words_a_person_can_act_on(
 
     assert response.status_code == 400
     detail = response.json()["detail"]
-    assert "already watching" in detail
+    assert "', which is already in your library. Choose a folder outside '" in detail
     assert library.name in detail, "it says which library it clashes with"
     assert "constraint" not in detail.lower(), "and it does not say anything about a database"
 
@@ -577,7 +577,7 @@ def test_a_folder_a_guest_may_not_see_is_missing_rather_than_forbidden(
     response = client.get(f"{FOLDERS}/{hidden}")
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "That folder isn't in your library any more."
+    assert response.json()["detail"] == "That folder isn't in your library anymore."
 
 
 def test_a_folder_that_never_existed_answers_exactly_the_same(
@@ -1430,7 +1430,7 @@ def test_deleting_a_quarantined_file_is_written_into_the_record(client: TestClie
     (written,) = _decided(client)
     assert written["queue"] == "quarantine"
     assert "abc-moved.bin" in written["detail"]
-    assert "can't be undone" in written["detail"]
+    assert "was permanently deleted from quarantine and your disk." in written["detail"]
 
 
 def test_a_delete_that_found_nothing_writes_no_record(client: TestClient) -> None:
@@ -1504,7 +1504,7 @@ def test_forgetting_a_refusal_is_written_into_the_record(
     (written,) = _decided(client)
     assert written["queue"] == "skipped"
     assert "broken.mp4" in written["detail"] and "clips/" not in written["detail"]
-    assert "Nothing was moved or deleted" in written["detail"]
+    assert "because the import failed. The next scan tries again." in written["detail"]
 
 
 def test_a_decision_about_a_file_that_was_never_imported_names_nothing(
@@ -1949,8 +1949,14 @@ def test_a_change_of_location_names_what_did_not_follow(
     )
     assert changed.status_code == 200, changed.text
     notes = " ".join(changed.json()["notes"])
-    assert "first measures how fast the new location is" in notes
-    assert "can't write at the new location of Films" in notes
+    assert (
+        "Sift didn't copy, move or delete any files. Keep the old copy until Sift "
+        "finishes scanning the new location."
+    ) in notes
+    assert (
+        "Sift didn't copy, move or delete any files. Keep the old copy until Sift finishes scanning the new location."
+        in notes
+    )
     assert "backup folder is still" in notes
 
 

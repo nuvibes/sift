@@ -57,15 +57,14 @@ _HELD = "held"
 
 #: Said on the check once somebody canceled the switch-over's tasks: it waits for a press.
 SWITCH_ON_HOLD = (
-    "Describing with the new models is on hold because its tasks were canceled. To continue, "
-    "press Describe again in Settings > Smart Search, or press Stop and delete there to keep "
-    "the models Smart Search uses now."
+    "You canceled the tasks for the new models. To continue, click Describe again in"
+    " Settings > Smart Search. To keep your current models, click Stop and delete."
 )
 
-SWITCH_CANNOT_RUN = "Describing with the new models waits until Smart Search can run."
+SWITCH_CANNOT_RUN = "Waiting for Smart Search to start before processing files with the new models."
 
-SWITCHED = "Every file that Sift can describe has a new description, so Sift switched."
-SWITCHED_WITH_NOTHING = "There were no files to describe, so Sift switched to the new models."
+SWITCHED = "Sift processed every file with the new models and changed to them."
+SWITCHED_WITH_NOTHING = "There weren't any files to process, so Sift changed to the new models."
 
 #: Once a second rather than once a chunk, so the write lock is not held for the download.
 _PROGRESS_TICK = 1.0
@@ -189,7 +188,7 @@ async def switch_walk(context: JobContext, *, service: SemanticService) -> None:
         # Nothing to hand out: decided here, as no file's job will ask.
         await _conclude(context, service=service, asking=1)
         return
-    await context.set_note(f"{handed:,} files queued to describe with the new models.")
+    await context.set_note(f"{handed:,} files queued for the new models.")
     # Asked once the files stop landing; each file's job asks again as it finishes.
     await context.queue.enqueue_when_settled(SEMANTIC_SWITCH_CHECK)
 
@@ -261,7 +260,7 @@ async def _switch(context: JobContext, *, service: SemanticService) -> None:
     await context.queue.enqueue_when_settled(SEMANTIC_CLEAR, delay=0)
     left = _not_waited_for(len(held.get(Reach.GONE, ())), len(held.get(Reach.REFUSED, ())))
     if left:
-        said = f"Sift switched to the new models. It didn't wait for {left}."
+        said = f"Sift changed to the new models, without waiting for {left}."
     else:
         said = SWITCHED if await service.described_count() else SWITCHED_WITH_NOTHING
     await context.set_note(said)
@@ -281,12 +280,12 @@ def _not_waited_for(gone: int, refused: int) -> str:
 def _tried_said(tried: Sequence[str]) -> list[Run]:
     """What the switch-over waits for: the one file by its name, or how many."""
     files: Run = Kept("asset", tried[0], "1 file") if len(tried) == 1 else f"{len(tried):,} files"
-    them = "it" if len(tried) == 1 else "them"
+    they = "It" if len(tried) == 1 else "They"
     return [
         files,
-        " couldn't be described with the new models, and may be on a drive that isn't connected. "
-        f"Sift tries {them} again the next time it starts. To try sooner, press Describe again in "
-        "Settings > Smart Search.",
+        f" couldn't be processed with the new models. {they} may be on a drive that"
+        " isn't connected. Sift tries again the next time it starts, or when you click"
+        " Describe again in Settings > Smart Search.",
     ]
 
 
@@ -346,7 +345,7 @@ async def tile_pass(context: JobContext, *, service: SemanticService, tiles: Who
     await context.set_note(
         f"{queued:,} {photos} queued to describe again from the whole picture."
         if queued
-        else "Every photo was already described from the whole picture."
+        else "Sift already processed every photo at full size."
     )
     log.info("semantic.tile_pass.queued", files=queued)
 
@@ -424,15 +423,15 @@ def register_handlers(
     register_handler(
         SEMANTIC_DESCRIBE,
         lambda context: describe(context, service=service, settles_into=settles_into),
-        name="Generating Smart Search description",
+        name="Processing a file for Smart Search",
         family=Family.SEMANTIC,
-        counts="files described for Smart Search",
+        counts="files processed for Smart Search",
         by_itself=True,
     )
     register_handler(
         SEMANTIC_WHOLE_PICTURE,
         lambda context: tile_pass(context, service=service, tiles=tiles),
-        name="Describing photos again from the whole picture",
+        name="Processing photos again at full size",
         family=Family.SEMANTIC,
         # One at a time: two copies would queue the same files twice.
         alone=True,
@@ -453,27 +452,27 @@ def register_handlers(
     register_handler(
         SEMANTIC_SWITCH,
         lambda context: switch_walk(context, service=service),
-        name="Checking what to describe with the new Smart Search models",
+        name="Checking which files to process with the new Smart Search models",
         family=Family.SEMANTIC,
         alone=True,
     )
     register_handler(
         SEMANTIC_DESCRIBE_BESIDE,
         lambda context: describe_beside(context, service=service),
-        name="Describing with the new Smart Search models",
+        name="Processing files with the new Smart Search models",
         family=Family.SEMANTIC,
-        counts="files described with the new Smart Search models",
+        counts="files processed with the new Smart Search models",
     )
     register_handler(
         SEMANTIC_SWITCH_CHECK,
         lambda context: switch_check(context, service=service),
-        name="Checking whether Smart Search can switch to the new models",
+        name="Checking whether Smart Search can change to the new models",
         alone=True,
     )
     register_handler(
         SEMANTIC_CLEAR,
         lambda context: clear(context, service=service),
-        name="Clearing the old Smart Search descriptions",
+        name="Deleting old Smart Search data",
         alone=True,
     )
 

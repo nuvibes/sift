@@ -31,8 +31,8 @@ from sift.testing.eventually import until
 pytestmark = pytest.mark.anyio
 
 
-ONE = "1 file isn't finished yet. It can move once Sift's tasks on it are done."
-TWO = "2 files aren't finished yet. They can move once Sift's tasks on them are done."
+ONE = "Sift is still processing 1 file. It can move when Sift is done."
+TWO = "Sift is still processing 2 files. They can move when Sift is done."
 
 
 async def _with_a_task(queue: JobQueue, database: Database, asset_id: str, state: str) -> None:  # noqa: F811

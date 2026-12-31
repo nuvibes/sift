@@ -67,7 +67,7 @@ def _carried(old: Path, new: Path, kept: set[str]) -> tuple[int, int, str | None
 
 
 def _one(name: str) -> str:
-    return f"1 file stayed where it was: {transfer.name_taken(name)}"
+    return f"1 file wasn't moved. {transfer.name_taken(name)}"
 
 
 def _changed(source: Path, staging: Path) -> tuple[int, str]:
@@ -95,8 +95,11 @@ FAILURES: dict[str, tuple[str, Any, str]] = {
     "a file that cannot be read": (
         "copy_checked",
         _unreadable,
-        "Sift couldn't copy notes.txt to that folder because Sift isn't allowed to change the "
-        "folder, or another program is using the file.",
+        (
+            "Sift couldn't copy notes.txt to the destination folder because Sift "
+            "doesn't have permission to change the folder, or another app is using the "
+            "file."
+        ),
     ),
 }
 
@@ -109,7 +112,7 @@ def test_a_file_that_cannot_be_carried_whole_stays_with_its_sentence_and_no_stag
     name, replacement, said = FAILURES[failure]
     monkeypatch.setattr(transfer, name, replacement)
 
-    whole = f"1 file stayed where it was: {said}"
+    whole = f"1 file wasn't moved. {said}"
     assert _carried(old, new, {"a.mp4", "inner/list.txt"}) == (0, 1, whole)
 
     assert (old / "notes.txt").read_text() == "kept with the folder"
@@ -122,5 +125,5 @@ def test_files_that_stay_for_one_reason_are_counted_under_it(
     old, new = folders
     monkeypatch.setattr(transfer, "copy_checked", _changed)
 
-    said = f"2 files stayed where they were: {transfer.CHANGED}"
+    said = f"2 files weren't moved. {transfer.CHANGED}"
     assert _carried(old, new, {"a.mp4"}) == (0, 2, said)

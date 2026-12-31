@@ -33,10 +33,7 @@ from sift.slices.search.tests.conftest import World, sign_in
 
 FILED = "01HX00000000000000000000{:02}~manual~2026-01-01"
 
-REASON = (
-    f"This search has more than {MAX_TERMS} filters, the most a search can hold,"
-    " so remove some filters to search again."
-)
+REASON = f"You can use up to {MAX_TERMS} filters at the same time. Remove some and search again."
 
 
 def _some(count: int) -> list[str]:

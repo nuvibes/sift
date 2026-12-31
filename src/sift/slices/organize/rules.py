@@ -131,17 +131,20 @@ class RuleRefused(ValueError):
     """A rule that cannot be kept, and the sentence that says why."""
 
 
-INSIDE_ITSELF = "That folder is inside the folder whose files move, so they'd move twice. Choose another folder."
+INSIDE_ITSELF = (
+    "The destination folder is inside the origin folder, so the files would move"
+    " twice. Choose another folder."
+)
 INSIDE_A_RULE = (
-    "Another rule moves files out of that folder, so they'd move twice. Choose another folder."
+    "Another rule moves files out of that folder, so the files would move twice."
+    " Choose another folder."
 )
 HOLDS_A_TARGET = (
-    "Another rule moves files into this folder, so they'd move twice. Choose another folder."
+    "Another rule moves files into this folder, so the files would move twice. Choose"
+    " another folder."
 )
 NO_FOLDER = "Sift can't find that folder."
-NOT_IN_THE_LIBRARY = (
-    "That folder isn't in your library. Add it, or the folder it's in, as a library folder first."
-)
+NOT_IN_THE_LIBRARY = "That folder isn't in your library. Add it as a library folder first."
 
 
 def _rule(row: Row) -> Rule:

@@ -661,7 +661,7 @@ def test_the_routes_reach_the_parts_the_application_assembled(client: TestClient
     # answer only decides what happens as a file arrives.
     assert labels["importing.generate"] == "Generate as files are imported"
     helps = listed.json()["helps"]
-    assert helps["music.fingerprint"].endswith("when Generate runs for this folder.")
+    assert helps["music.fingerprint"].endswith("so Sift can identify its Song.")
     assert set(helps) <= set(labels)
 
     sheet = client.get("/api/importing/build")
@@ -864,7 +864,7 @@ async def test_a_file_whose_read_gave_up_for_good_is_refused_by_the_press_and_qu
 ) -> None:
     """Nobody will look at it, so the press never says somebody is: alone it answers with the
     read's own sentence, among others it is counted as refused, and its read can still be pressed."""
-    said = "This version of Sift doesn't process the CineForm format."
+    said = "This version of Sift doesn't support the CineForm format."
     a, b = new_id(), new_id()
     async with temp_db.write() as connection:
         for asset_id, probed in ((a, None), (b, 5)):
@@ -888,7 +888,9 @@ async def test_a_file_whose_read_gave_up_for_good_is_refused_by_the_press_and_qu
 
     started = await press("faces", [a, b])
     assert (started.queued, started.refused) == (1, 1)
-    assert started.said == "Faces 1 file. Sift can't read 1 file, so nothing was queued there."
+    assert started.said == (
+        "Faces 1 file. Sift can't connect to 1 file, so it didn't add anything there to the queue."
+    )
     [task] = (await job_queue.list(job_type=IDENTIFY_FILE, limit=10)).jobs
     assert task.payload["asset_id"] == b
 
@@ -997,7 +999,7 @@ async def test_a_file_whose_work_is_already_running_is_not_queued_twice(
     with pytest.raises(HTTPException) as refused:
         await _press(registry, job_queue, "pictures", [a], policy=saying(**_ALL_ON))
     assert refused.value.status_code == 409
-    assert refused.value.detail == "Nothing was queued: the file is already queued."
+    assert refused.value.detail == "Nothing was queued: the file is already in the queue."
 
 
 async def test_a_press_pulls_the_files_own_waiting_work_forward(
@@ -1296,9 +1298,9 @@ async def test_identify_all_leaves_out_and_names_a_pass_a_switch_refuses_or_that
         await _press(registry, job_queue, "identify:all", [a], policy=off)
     assert refused.value.status_code == 409
     assert refused.value.detail == (
-        "Nothing was queued. Faces: the file is already queued."
-        ' Marks: "Generate hover previews" is turned off for the file.'
-        " Meaning: The models are not there."
+        "Nothing was queued. Faces: the file is already in the queue. Marks: "
+        '"Generate hover previews" is turned off for the file. Meaning: The models '
+        "are not there."
     )
 
 

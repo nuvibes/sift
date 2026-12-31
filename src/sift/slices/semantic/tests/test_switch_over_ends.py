@@ -160,8 +160,8 @@ async def test_a_library_left_part_way_is_finished_by_its_next_start(
     assert await library.service.library_set() == SWITCHED
     assert await library.records.described_count(STANDARD) == 3
     assert await library.note() == (
-        "Sift switched to the new models. It didn't wait for 2 files that are no longer in your "
-        "library folders."
+        "Sift changed to the new models, without waiting for 2 files that are no "
+        "longer in your library folders."
     )
     assert [one["state"] for one in await library.ran(jobs.SEMANTIC_CLEAR)] == ["done"]
     assert not await jobs.resume(library.queue, library.service), "nothing left to move"
@@ -285,7 +285,7 @@ async def test_a_file_that_fails_every_time_is_tried_once_a_walk_and_again_at_a_
     tried = [one["state"] for one in await library.ran(jobs.SEMANTIC_DESCRIBE_BESIDE)]
     assert sorted(tried) == ["done"] * 4 + ["failed"]
     assert await library.service.library_set() == UNDER_WAY
-    assert (await library.note()).startswith("1 file couldn't be described with the new models")
+    assert (await library.note()).startswith("1 file couldn't be processed with the new models.")
     reach = await library.content.reach_of(ids, VerdictProduct.MEANING)
     assert sorted(reach.values()) == ["open"] * 4 + ["tried"]
 
@@ -318,7 +318,7 @@ async def test_a_file_given_up_on_for_good_does_not_hold_the_switch(
     unreadable = "1 file that it can't read."
     gone = "1 file that is no longer in your library folders or "
     assert await library.note() == (
-        "Sift switched to the new models. It didn't wait for "
+        "Sift changed to the new models, without waiting for "
         + (gone if still_gone else "")
         + unreadable
     )

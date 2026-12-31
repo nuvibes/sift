@@ -97,53 +97,41 @@ class _Changed(Exception):
     """The file changed while it was being copied."""
 
 
-NOT_THE_SAME = (
-    "The copy Sift made didn't match the file when it was read back, so the file stays where it "
-    "was. Try again."
-)
+NOT_THE_SAME = "The new copy was damaged, so Sift didn't move the file. Try again."
 SCRATCH_TAKEN = (
-    "Something in that folder already has the name Sift gave its copy, so the file stays where it "
-    "was. Try again."
+    "A temporary file with the same name already exists in that folder, so Sift"
+    " didn't move the file. Try again."
 )
-CHANGED = "The file changed while Sift was copying it, so it stays where it was. Try again later."
-NO_ROOM = (
-    "There isn't enough free space in that folder for this file, so the file stays where it was."
-)
+CHANGED = "The file changed while Sift was copying it, so Sift didn't move it. Try again later."
+NO_ROOM = "The destination folder doesn't have enough free space, so Sift didn't move the file."
 
 
 def name_taken(name: str) -> str:
     """Why a move stopped at a name something there already has."""
     return (
-        f'A file or folder named "{name}" is already in that folder, so the file stays where it is.'
+        f'A file or folder named "{name}" already exists in the destination folder, so'
+        " Sift didn't move the file."
     )
 
 
 #: `name_taken` for a run that counts the files it left.
 SAME_NAME = (
-    "A file or folder with the same name is already in the folder the file goes to, so the file "
-    "stays where it is."
+    "A file or folder with the same name already exists in the destination folder, so"
+    " Sift didn't move the file."
 )
 
 
 #: A file that is not where Sift last saw it, for one and for several.
-GONE = (
-    "The file is no longer where Sift last saw it. If the file was moved, the next scan finds its "
-    "new location."
-)
-GONE_MANY = (
-    "The files are no longer where Sift last saw them. If the files were moved, the next scan finds "
-    "their new locations."
-)
+GONE = "Sift couldn't find the file. If you moved it, scan its new location."
+GONE_MANY = "Sift couldn't find the files. If you moved them, scan their new location."
 
 
 #: What to do about a path too long for Windows, after either way of saying it.
 _SHORTER = (
-    "Give a folder on the way there a shorter name, or choose a folder nearer the top of its disk."
+    "Shorten the name of one of its folders, or choose a folder closer to the top of the drive."
 )
 #: `check_length`'s refusal for a run that counts the files it left.
-TOO_LONG = (
-    f"Their full paths in the folder they go to would be too long for Windows to open. {_SHORTER}"
-)
+TOO_LONG = f"Their full paths in the destination folder are too long for Windows. {_SHORTER}"
 
 
 def check_length(destination: Path) -> None:
@@ -152,8 +140,8 @@ def check_length(destination: Path) -> None:
     if too_long(destination):
         name = destination.name
         raise TransferRefused(
-            f'The full path of "{name}" in that folder would be too long for Windows to open, so '
-            f"the file stays where it is. {_SHORTER}",
+            f'The full path of "{name}" in the destination folder is too long for Windows,'
+            f" so Sift didn't move the file. {_SHORTER}",
             counted=TOO_LONG,
             names=name,
         )
@@ -192,7 +180,7 @@ class Stayed:
         said = [self._words(there)] if there else []
         if gone:
             # Not one that stayed: it is somewhere else, or deleted.
-            said.append(GONE if gone == 1 else GONE_MANY.replace("The files", f"{gone:,} files", 1))
+            said.append(GONE if gone == 1 else GONE_MANY.replace("the files", f"{gone:,} files", 1))
         return " ".join(said) or None
 
     @staticmethod
@@ -201,7 +189,7 @@ class Stayed:
         reasons = sorted(why_each.items(), key=lambda one: -one[1][0])
         if len(reasons) == 1:
             ((counted, why),) = reasons
-            return f"{whole}: {_reason(counted, *why)}"
+            return f"{whole}. {_reason(counted, *why)}"
         each = [
             f"{'1 file' if why[0] == 1 else f'{why[0]:,} files'}: {_reason(counted, *why)}"
             for counted, why in reasons
@@ -217,7 +205,7 @@ def _reason(counted: str, files: int, said: str, named: str | None) -> str:
 
 
 def _stayed(files: int) -> str:
-    return "1 file stayed where it was" if files == 1 else f"{files:,} files stayed where they were"
+    return "1 file wasn't moved" if files == 1 else f"{files:,} files weren't moved"
 
 
 #: What the copy on this thread asks: the disk it reads, and the disk it writes. Set by `_asking`.
@@ -477,7 +465,7 @@ class Transferer:
             ):
                 raise TransferRefused(GONE, counted=GONE_MANY) from failure
             raise TransferRefused(
-                f"Sift couldn't copy the file to that folder{because(failure)}, so the file stays where it was."
+                f"Sift couldn't copy the file to the destination folder{because(failure)}."
             ) from failure
 
     async def _take_back(self, transfer: Transfer, staging: Path) -> None:
@@ -500,7 +488,7 @@ class Transferer:
         if moved is None:
             # Removed from the library meanwhile: the copy at the target is left for a scan.
             await self._store.finish(transfer.id)
-            raise TransferRefused("That file is no longer in your library.")
+            raise TransferRefused("That file isn't in your library anymore.")
         log.info("organize.transfer_repointed", transfer_id=transfer.id)
         return moved
 
@@ -518,7 +506,7 @@ class Transferer:
         if not moved:
             # Every picture removed from the library meanwhile: the copy at the target is a scan's.
             await self._store.finish(transfer.id)
-            raise TransferRefused("That archive's pictures are no longer in your library.")
+            raise TransferRefused("The pictures in that .zip file aren't in your library anymore.")
         await self._carry_memory(transfer)
         log.info("organize.transfer_repointed", transfer_id=transfer.id, pictures=moved)
         return moved
@@ -713,8 +701,8 @@ def _carry_one(source: Path, destination: Path, token: str) -> None:
     except OSError as failure:
         why = because(failure)
         raise TransferRefused(
-            f"Sift couldn't copy {source.name} to that folder{why}.",
-            counted=f"Sift couldn't copy the file to that folder{why}.",
+            f"Sift couldn't copy {source.name} to the destination folder{why}.",
+            counted=f"Sift couldn't copy the files to the destination folder{why}.",
         ) from failure
 
 

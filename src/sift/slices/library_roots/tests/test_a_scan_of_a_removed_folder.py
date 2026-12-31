@@ -43,7 +43,7 @@ async def test_work_whose_folder_has_gone_ends_once_and_does_not_fail(
     assert ended is not None
     assert (ended.state, ended.attempts, ended.error) == (JobState.DONE, 1, None)
     assert ended.ending == "no_longer_applies"
-    assert ended.note is not None and ended.note.endswith("so there was nothing to scan.")
+    assert ended.note is not None and ended.note.endswith("folder before Sift scanned it.")
     assert (await job_queue.counts()).get("failed", 0) == 0
 
 

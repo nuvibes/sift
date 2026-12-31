@@ -116,8 +116,8 @@ def _spelling(label: str) -> str:
 
 #: Every filter, in the order they are worth learning.
 FILTERS: tuple[FilterHelp, ...] = (
-    FilterHelp(Field.TAGS, "Tags", "Anything you have tagged", "tags:beach"),
-    FilterHelp(Field.PEOPLE, "People", "Someone in the file", "people:alex"),
+    FilterHelp(Field.TAGS, "Tags", "A Tag on the file", "tags:beach"),
+    FilterHelp(Field.PEOPLE, "People", "A Person in the file", "people:alex"),
     FilterHelp(Field.SITES, "Sites", "The Site the file came from", "sites:youtube"),
     FilterHelp(
         Field.COLLECTIONS, "Collections", "A Collection the file is in", "collections:summer"
@@ -125,19 +125,17 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.PHOTO_SETS,
         "Photo Sets",
-        "A set of pictures imported together",
+        "A Photo Set the file is in",
         "photo_sets:beach",
     ),
     # The label is the token written for reading (`_one_name`), so it stays "Songs" although the
     # page is Music: "Music" is already `music:`'s label, the Music field of a file.
-    FilterHelp(Field.SONGS, "Songs", "A song from the Music page", "songs:blue"),
-    FilterHelp(
-        Field.ARTISTS, "Artists", "An artist credited on the file's song", 'artists:"tamsin rowe"'
-    ),
+    FilterHelp(Field.SONGS, "Songs", "The Song in the file", "songs:blue"),
+    FilterHelp(Field.ARTISTS, "Artists", "The artist of the file's Song", 'artists:"tamsin rowe"'),
     FilterHelp(
         Field.USERNAMES,
         "Usernames",
-        "A username the file is filed under",
+        "The username the file came from",
         "usernames:harbourlights",
     ),
     FilterHelp(
@@ -151,30 +149,34 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.FILETYPE, "File type", "The kind of file, such as MP4 or JPEG", "filetype:mp4"
     ),
-    FilterHelp(Field.RATING, "Rating", "Your stars, exactly this many or more", "rating:4+"),
+    FilterHelp(
+        Field.RATING, "Rating", "Your rating, exactly or at least this many stars", "rating:4+"
+    ),
     # The label is two words so that it reads, and `_spelling` turns it back into the token, which
     # is what makes typing what the panel taught you work.
-    FilterHelp(Field.O_COUNT, "O count", "Your O count, exactly this many or more", "o_count:5+"),
-    FilterHelp(Field.FAV, "Favorites", "Whether you favorited the file", "fav:yes"),
+    FilterHelp(
+        Field.O_COUNT, "O count", "Your O count, exactly or at least this many", "o_count:5+"
+    ),
+    FilterHelp(Field.FAV, "Favorites", "Whether the file is in your Favorites", "fav:yes"),
     FilterHelp(
         Field.SHARING,
         "Sharing status",
         "Shared with a guest, restricted, or neither",
         "sharing:shared",
     ),
-    FilterHelp(Field.DURATION, "Duration", "How long a video runs", "duration:2m+"),
-    FilterHelp(Field.ADDED, "Added", "When the file was imported", "added:7d"),
-    FilterHelp(Field.RESOLUTION, "Resolution", "How big the picture is", "resolution:4k"),
-    FilterHelp(Field.SIZE, "File size", "How much room the file takes", "size:500mb+"),
-    FilterHelp(Field.VCODEC, "Video codec", "How the picture is encoded", "vcodec:h264"),
-    FilterHelp(Field.ACODEC, "Audio codec", "How the sound is encoded, or none", "acodec:none"),
-    FilterHelp(Field.TITLE, "Title", "The file's title, not its file name", "title:holiday"),
-    FilterHelp(Field.MUSIC, "Music", "The song the file is set to", 'music:"night drive"'),
+    FilterHelp(Field.DURATION, "Duration", "The length of the video", "duration:2m+"),
+    FilterHelp(Field.ADDED, "Added", "The date you imported the file", "added:7d"),
+    FilterHelp(Field.RESOLUTION, "Resolution", "The resolution", "resolution:4k"),
+    FilterHelp(Field.SIZE, "File size", "The size of the file", "size:500mb+"),
+    FilterHelp(Field.VCODEC, "Video codec", "The video codec", "vcodec:h264"),
+    FilterHelp(Field.ACODEC, "Audio codec", "The audio codec, or none", "acodec:none"),
+    FilterHelp(Field.TITLE, "Title", "The file's title, not its filename", "title:holiday"),
+    FilterHelp(Field.MUSIC, "Music", "The Song in the file", 'music:"night drive"'),
     # Quoted, and it is the only example here that needs to be. Every other filter takes a
     # single word; a track name is usually several, and unquoted `music:night drive` parses as
     # `music:night` with a stray `drive` as free text, which filters to nothing and looks like
     # the filter not working. An example somebody copies has to be one that runs.
-    FilterHelp(Field.FILENAME, "File name", "The name on disk", "filename:holiday"),
+    FilterHelp(Field.FILENAME, "Filename", "The filename", "filename:holiday"),
     # "View status" rather than "Viewed": the column this names answers WHICH of several states a
     # file is in, and a heading that is one of those states reads as a filter for that state.
     FilterHelp(
@@ -189,14 +191,14 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.ENRICHED,
         "Enriched by",
-        "A stash-box, AcoustID, or something Sift read, such as a face, a folder name, a file"
-        " name or a watermark",
+        "A stash-box, AcoustID, or something Sift recognized, such as a face, folder"
+        " name, filename or watermark",
         "enriched:stash",
     ),
     FilterHelp(
         Field.CREATED,
         "Created by",
-        "A copy Sift created, a download, a swap, or a folder of your library",
+        "A copy you created, a download, a Swap, or a library folder",
         "created:download",
     ),
     # It counts `stash_box_scans`, one row per box ASKED, and the label says that question. Counting
@@ -206,12 +208,12 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.ENRICHMENT,
         "Asked a stash-box",
-        "Kept local, never asked, or how recently Sift asked a stash-box about the file",
+        "Lookups off, never looked up, or how recently Sift looked up the file on a stash-box",
         "enrichment:never",
     ),
     # The file's release date, as a year. `production_date` is a record field and not a filter;
     # see `Field.RELEASED` for why there is only one year word.
-    FilterHelp(Field.RELEASED, "Released", "The year the file was published", "released:2021"),
+    FilterHelp(Field.RELEASED, "Released", "The file's release year", "released:2021"),
     # The four that take an id are written by a click, so their row says where instead of an id.
     FilterHelp(
         Field.NETWORK,
@@ -223,14 +225,14 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.SAME_MUSIC,
         "Same music",
-        "Files that share a song with one file",
+        "Files with the same Song as another file",
         "same_music:",
         set_from="from a file",
     ),
     FilterHelp(
         Field.LIKE,
         "Similar to this",
-        "Files similar to one file",
+        "Files similar to another file",
         "like:",
         set_from="from a file",
     ),
@@ -239,41 +241,44 @@ FILTERS: tuple[FilterHelp, ...] = (
     FilterHelp(
         Field.LEFT_OUT,
         "Failed",
-        "Files Sift couldn't finish a Generate or Identify task on",
+        "Files that failed a Generate or Identify task",
         "left_out:thumbnails",
     ),
     FilterHelp(
         Field.UNNAMED_FACE,
         "Face still unnamed",
-        "Files added to a person by folder name, with a face nobody has named",
+        "Files Sift added to a Person by folder name that also have an unnamed face",
         "unnamed_face:",
-        set_from="from a person",
+        set_from="from a Person",
     ),
     # WHAT THE PEOPLE ON A FILE ARE LIKE. Last, and in the order the person record declares them,
     # because these answer a question about somebody rather than about the file, and somebody
     # reading the list for the first time is looking for the file's own properties.
-    FilterHelp(Field.GENDER, "Gender", "The gender of someone in the file", "gender:female"),
-    FilterHelp(Field.HAIR, "Hair color", "The hair color of someone in the file", "hair:blonde"),
-    FilterHelp(Field.EYES, "Eye color", "The eye color of someone in the file", "eyes:brown"),
+    FilterHelp(Field.GENDER, "Gender", "The gender of a Person in the file", "gender:female"),
+    FilterHelp(Field.HAIR, "Hair color", "The hair color of a Person in the file", "hair:blonde"),
+    FilterHelp(Field.EYES, "Eye color", "The eye color of a Person in the file", "eyes:brown"),
     FilterHelp(
-        Field.ETHNICITY, "Ethnicity", "The ethnicity of someone in the file", "ethnicity:asian"
+        Field.ETHNICITY, "Ethnicity", "The ethnicity of a Person in the file", "ethnicity:asian"
     ),
     FilterHelp(
-        Field.NATIONALITY, "Nationality", "Where someone in the file is from", "nationality:us"
+        Field.NATIONALITY,
+        "Nationality",
+        "The nationality of a Person in the file",
+        "nationality:us",
     ),
     FilterHelp(Field.BREASTS, "Breast type", "Natural or enhanced", "breasts:natural"),
-    FilterHelp(Field.HEIGHT, "Height", "How tall someone in the file is", "height:160-169"),
-    FilterHelp(Field.AGE, "Age", "How old someone in the file is", "age:27"),
+    FilterHelp(Field.HEIGHT, "Height", "The height of a Person in the file", "height:160-169"),
+    FilterHelp(Field.AGE, "Age", "The age of a Person in the file", "age:27"),
     FilterHelp(
         Field.CAREER,
         "Career start",
-        "The year someone in the file started their career",
+        "The year a Person in the file started their career",
         "career:2015",
     ),
     # The one of these that answers yes or no rather than naming a value, because the column behind
     # it is a flag. Said as what somebody is looking for (files a creator is in) rather than as
     # the state of a column.
-    FilterHelp(Field.PMV, "PMV creator", "Files with a PMV creator in them", "pmv:yes"),
+    FilterHelp(Field.PMV, "PMV creator", "Files with a PMV creator", "pmv:yes"),
 )
 
 

@@ -20,9 +20,9 @@ Choose the format for GIFs you create and the file sizes **Compress** aims for. 
 
 ### Save GIFs as
 
-Choose the file format for part of a video you turn into a GIF.
+Choose the file format for GIFs you create from a video.
 
-A .gif file opens anywhere. WebP and AVIF are much smaller.
+A .gif file opens anywhere, but WebP and AVIF files are much smaller.
 
 - **Path**: [Settings > Editing > Save GIFs as](/settings/editing#edit.gif_format)
 - **Default**: AVIF (best)
@@ -33,7 +33,7 @@ A .gif file opens anywhere. WebP and AVIF are much smaller.
 
 ### Small
 
-Set the target size, which starts at 10 MB, Discord's upload limit without Nitro.
+Default target file size is 10 MB, which is Discord's upload limit without Nitro.
 
 - **Path**: [Settings > Editing > Small](/settings/editing#compress.target_small_mb)
 - **Default**: 10 MB
@@ -44,7 +44,7 @@ Set the target size, which starts at 10 MB, Discord's upload limit without Nitro
 
 ### Standard
 
-Set the target size, which starts at 50 MB, Discord's limit with Nitro Basic, or at boost level 2.
+Default target file size is 50 MB, which is Discord's upload limit with Nitro Basic, or at server boost level 2.
 
 - **Path**: [Settings > Editing > Standard](/settings/editing#compress.target_standard_mb)
 - **Default**: 50 MB
@@ -55,7 +55,7 @@ Set the target size, which starts at 50 MB, Discord's limit with Nitro Basic, or
 
 ### Large
 
-Set the target size, which starts at 100 MB, Discord's limit at boost level 3.
+Default target file size is 100 MB, which is Discord's upload limit at server boost level 3.
 
 - **Path**: [Settings > Editing > Large](/settings/editing#compress.target_large_mb)
 - **Default**: 100 MB
@@ -66,7 +66,7 @@ Set the target size, which starts at 100 MB, Discord's limit at boost level 3.
 
 ### Very large
 
-Set the target size, which starts at 1 GB, Discord's limit with Nitro.
+Default target file size is 1 GB, which is Discord's upload limit with Nitro.
 
 - **Path**: [Settings > Editing > Very large](/settings/editing#compress.target_very_large_mb)
 - **Default**: 1000 MB

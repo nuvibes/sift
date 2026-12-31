@@ -65,19 +65,17 @@ log = get_logger(__name__)
 
 NO_FOLDER = "Sift can't find that folder."
 WHOLE_LIBRARY_FOLDER = (
-    "Sift can't move a whole library folder. Copy its files yourself, then use Change location on "
-    "its row in Settings > Folders."
+    "You can't move a whole library folder here. Copy its files yourself, then use"
+    " Change location in Settings > Folders."
 )
-NOT_A_FULL_PATH = "Enter the whole path, starting with its drive or share."
-INSIDE_ITSELF = "That's inside the folder itself. Choose a location outside the folder."
-NOT_EMPTY = "There's already something there. Choose an empty folder, or a new one."
+NOT_A_FULL_PATH = "Enter the full path, starting with its drive or network share."
+INSIDE_ITSELF = "You can't move a folder into itself. Choose a different location."
+NOT_EMPTY = "That folder isn't empty. Choose an empty folder or create a new one."
 ALREADY_CHANGING = (
-    "Sift is already moving a folder out of this library folder. Wait for that move to finish."
+    "Sift is already moving a folder from this library folder. Wait for it to finish."
 )
-SCAN_RUNNING = (
-    "A scan of this library folder is running. The move starts once the scan has finished."
-)
-STILL_THERE = "Sift will try again by itself."
+SCAN_RUNNING = "Sift is scanning this library folder. The move starts when the scan is done."
+STILL_THERE = "Sift tries again automatically."
 
 #: Whether a scan of a library folder is running now, asked of the feature that runs scans.
 Scanning = Callable[[str], Awaitable[bool]]

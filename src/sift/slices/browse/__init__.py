@@ -46,8 +46,8 @@ register_setting(
     section="Appearance",
     label="Importing tiles",
     help=(
-        "Show shimmering Importing tiles for files being imported, instead of only the count at the "
-        "top of the page."
+        "Show shimmering tiles for files while Sift imports them, instead of only the"
+        " count at the top of the page."
     ),
 )
 

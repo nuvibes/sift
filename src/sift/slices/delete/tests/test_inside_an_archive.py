@@ -84,7 +84,13 @@ async def test_a_disk_delete_of_a_member_is_refused_and_nothing_changes(
     cached = await content_store.path_of(location)
     archive = (managed.path / "shoot.zip").read_bytes()
 
-    with pytest.raises(InsideAnArchive, match="which Sift never changes") as refused:
+    with pytest.raises(
+        InsideAnArchive,
+        match=(
+            r"Sift doesn't change .zip files, so you can't delete this picture from "
+            r"disk. Use Remove from Sift instead."
+        ),
+    ) as refused:
         await deleter.remove(added.asset.id, mode="disk", actor=admin)
 
     assert str(refused.value) == INSIDE_AN_ARCHIVE

@@ -65,7 +65,7 @@ async def record_act(
             verb="renamed",
             subject=[Subject(kind="asset", id=after.asset_id, name=after.filename)],
             payload=payload,
-            receipt=Reversal(RENAME_QUEUE, title, "Undo puts the old name back."),
+            receipt=Reversal(RENAME_QUEUE, title, "Undo changes the filename back."),
         )
     held = {"moves": [move_id]}
     if made:
@@ -78,9 +78,7 @@ async def record_act(
         subject=[Subject(kind="asset", id=after.asset_id)],
         object=None if after.folder_id is None else Object(kind="folder", id=after.folder_id),
         payload=json.dumps(held),
-        receipt=Reversal(
-            MOVE_QUEUE, f"Moved {after.filename}", "Undo moves the file back to the old folder."
-        ),
+        receipt=Reversal(MOVE_QUEUE, f"Moved {after.filename}", "Undo moves the file back."),
     )
 
 

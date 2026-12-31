@@ -150,4 +150,4 @@ async def test_a_pass_with_nothing_to_look_at_says_so(tiles: WholePicture) -> No
     await semantic_jobs.tile_pass(context, service=Switch(), tiles=tiles)  # type: ignore[arg-type]
 
     assert context.children == []
-    assert context.note == "Every photo was already described from the whole picture."
+    assert context.note == "Sift already processed every photo at full size."

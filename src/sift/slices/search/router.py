@@ -363,10 +363,10 @@ async def save_search(
         which, most = past
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"A saved filter holds at most {most} filters, so remove some filters before you save."
+            f"A saved filter can have up to {most} filters. Remove some, then save it again."
             if which == "filters"
-            else f"A value in a saved filter holds at most {most} characters, so shorten the value "
-            "before you save.",
+            else f"A filter in a saved filter can have up to {most} characters. Shorten it, then"
+            " save it again.",
         )
     try:
         await service.save_search(viewer, body.name, body.query, body.kind)

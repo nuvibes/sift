@@ -72,7 +72,7 @@ def test_several_files_that_stayed_are_listed_under_the_row(
 
     [listed] = _listed(client)
     assert listed["name"] == "Delete 2 files from disk"
-    assert listed["reason"].startswith("Nothing was deleted. 2 have moved or are gone.")
+    assert listed["reason"].startswith("Nothing was deleted. Sift couldn't find 2 files.")
     [which] = listed["names"]["which"]
     assert (which["kind"], which["words"]) == ("failed", "2 files")
     assert [(one["id"], one["name"]) for one in which["entries"]] == [
@@ -168,12 +168,12 @@ def test_a_file_that_could_not_go_ends_the_run_failed_with_its_count(
     [row] = _rows(client)
     assert row["state"] == "failed"
     assert row["error"] == (
-        "Nothing was deleted. 1 file has moved or is gone. If a file was moved, the next scan finds it."
+        "Nothing was deleted. Sift couldn't find 1 file. If you moved it, scan its new location."
     )
     assert row["note"] == row["error"]
     [listed] = _listed(client)
     assert listed["reason"] == (
-        "Nothing was deleted. clip.mp4 has moved or is gone. If a file was moved, the next scan finds it."
+        "Nothing was deleted. Sift couldn't find clip.mp4. If you moved it, scan its new location."
     )
     # Still in Sift, so its name is a way to it, on the title and on the reason.
     assert _linked(listed) == [(part, AN_ASSET) for part in ("title", "note", "reason")]
@@ -191,7 +191,7 @@ def test_removing_from_sift_only_is_a_row_in_its_own_words(
     [row] = _rows(client)
     assert (row["title"], row["note"]) == (
         "Remove 1 file from Sift",
-        "Removed 1 file from Sift. It stays on disk.",
+        "Removed 1 file from Sift. It's still on your disk.",
     )
 
 
@@ -258,11 +258,11 @@ def test_one_file_another_program_holds_is_refused_in_words_and_its_run_failed(
     [row] = _rows(client)
     assert (row["state"], row["error"]) == (
         "failed",
-        "Nothing was deleted. 1 file is open in another program and stayed.",
+        "Nothing was deleted. Sift didn't delete 1 file because another app is using it.",
     )
     [listed] = _listed(client)
     assert listed["reason"] == (
-        "Nothing was deleted. clip.mp4 is open in another program and stayed."
+        "Nothing was deleted. Sift didn't delete clip.mp4 because another app is using it."
     )
     assert (library / "clip.mp4").exists()
 

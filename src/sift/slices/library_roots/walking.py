@@ -60,8 +60,8 @@ class FolderIsGone(NoLongerApplies):
     """The folder a scan was queued for is not there, or is not in this root."""
 
 
-ROOT_GONE = "The library folder was removed from the library, so there was nothing to scan."
-FOLDER_GONE = "The folder was removed from the library, so there was nothing to scan."
+ROOT_GONE = "You removed the library folder before Sift scanned it."
+FOLDER_GONE = "You removed the folder before Sift scanned it."
 
 
 @dataclass(frozen=True, slots=True)
@@ -336,10 +336,7 @@ class RootUnreachable(JobHeld):
         super().__init__(message, retry_in=retry_in)
 
 
-FOLDER_MOVING = (
-    "Sift is moving a folder in this library folder. The scan continues once that move has "
-    "finished."
-)
+FOLDER_MOVING = "Sift is moving a folder in this library folder. The scan continues when it's done."
 
 
 class FolderMoving(JobHeld):
@@ -354,9 +351,7 @@ class FolderMoving(JobHeld):
 #: one ending starts it (`whole_walks`), so this is for an end nobody told it of, as a restart is.
 ANOTHER_SCAN_WAIT = 120.0
 
-ANOTHER_SCAN = (
-    "Waiting for an earlier scan of this library folder to finish. This scan starts after that."
-)
+ANOTHER_SCAN = "Waiting for an earlier scan of this library folder to finish."
 
 
 class AnotherScanRunning(JobHeld):

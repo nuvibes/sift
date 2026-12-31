@@ -54,8 +54,9 @@ def test_a_folder_whose_permissions_refuse_new_files_says_so(
     assert _said(client) == {
         "open": None,
         "shut": (
-            "Sift isn't allowed to write in this folder, so Sift can't rename, move or modify the "
-            "files in it. Check who owns the folder and that Sift may write to it."
+            "Sift doesn't have permission to change files in this folder, so Sift "
+            "can't rename, move or modify the files in it. Check the folder's "
+            "permissions."
         ),
     }
 

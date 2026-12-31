@@ -197,7 +197,7 @@ async def test_a_copy_unlinked_before_a_stop_is_forgotten_and_one_moved_is_kept(
     job = await job_queue.get(context.job.id)
     assert job is not None
     assert job.note == (
-        "Deleted 1 file from disk. 1 file has moved or is gone. If a file was moved, the next scan finds it."
+        "Deleted 1 file from disk. Sift couldn't find 1 file. If you moved it, scan its new location."
     )
     assert json.loads(journal.read_text(encoding="utf-8")) == []
     assert (managed.path / "elsewhere.bin").exists()
@@ -287,14 +287,25 @@ async def test_the_journal_lists_the_copies_before_any_goes(
     ("removal", "mode", "said"),
     [
         (Removal(3, 0, None, None, False), "disk", "Deleted 3 files from disk."),
-        (Removal(1, 0, None, None, False), "sift", "Removed 1 file from Sift. It stays on disk."),
-        (Removal(2, 0, None, None, False), "sift", "Removed 2 files from Sift. They stay on disk."),
+        (
+            Removal(1, 0, None, None, False),
+            "sift",
+            "Removed 1 file from Sift. It's still on your disk.",
+        ),
+        (
+            Removal(2, 0, None, None, False),
+            "sift",
+            "Removed 2 files from Sift. They're still on your disk.",
+        ),
         (Removal(0, 0, None, None, False), "disk", "Nothing was deleted."),
         (
             Removal(2, 3, "x", "Those can't.", False, in_use=1, moved=1),
             "disk",
-            "Deleted 2 files from disk. 1 file has moved or is gone. If a file was moved, the next scan finds it. "
-            "1 file is open in another program and stayed. 1 file failed for another reason.",
+            (
+                "Deleted 2 files from disk. Sift couldn't find 1 file. If you moved it, "
+                "scan its new location. Sift didn't delete 1 file because another app is "
+                "using it. 1 file failed for another reason."
+            ),
         ),
         (
             Removal(2, 2, "One can't.", "Those can't.", False),
@@ -304,7 +315,9 @@ async def test_the_journal_lists_the_copies_before_any_goes(
         (
             Removal(1, 2, None, None, False, in_use=2, in_use_by_sift=True),
             "disk",
-            "Deleted 1 file from disk. 2 are open in Sift, for a task or a player, and stayed.",
+            (
+                "Deleted 1 file from disk. Sift didn't delete 2 files because a task or a player is using them."
+            ),
         ),
         (
             Removal(0, 1, "One can't.", "Those can't.", False),
@@ -347,7 +360,7 @@ async def test_the_task_is_titled_and_partly_done_when_a_file_stayed(
     assert await _run(context, deleter, access) == PARTLY
 
     assert await noted(context) == (
-        "Deleted 1 file from disk. 1 file has moved or is gone. If a file was moved, the next scan finds it."
+        "Deleted 1 file from disk. Sift couldn't find 1 file. If you moved it, scan its new location."
     )
 
 
@@ -376,8 +389,7 @@ async def test_a_task_whose_asker_is_no_longer_an_admin_deletes_nothing_and_says
     job = await job_queue.get(context.job.id)
     assert job is not None
     assert (
-        job.note
-        == "The person who asked for this delete is no longer an admin, so Sift stopped the delete."
+        job.note == "The person who started this isn't an admin anymore, so Sift stopped deleting."
     )
     assert (managed.path / "clip0.mp4").exists()
     assert await deleter.gone_of(ids) == []

@@ -25,18 +25,17 @@ MOST_ASKED: Final = 4
 
 #: Why a file stayed, for one and for several, by who has it open.
 OPEN_IN_SIFT: Final = (
-    "Sift has the file open, for a task or a player. Try again in a moment.",
-    "Sift has the files open, for a task or a player. Try again in a moment.",
+    "Sift is using the file for a task or a player. Try again in a moment.",
+    "Sift is using the files for a task or a player. Try again in a moment.",
 )
 OPEN_ELSEWHERE: Final = (
-    "Another program has the file open. Close the file in that program, then try again.",
-    "Another program has the files open. Close the files in that program, then try again.",
+    "Another app is using the file. Close it in that app, then try again.",
+    "Another app is using the files. Close them in that app, then try again.",
 )
 #: Where nobody can say which program it is.
 OPEN: Final = (
-    "A program has the file open. Close the file if you have it open, then try again in a moment.",
-    "A program has the files open. Close the files if you have them open, then try again in a "
-    "moment.",
+    "An app is using the file. Close it if you have it open, then try again in a moment.",
+    "An app is using the files. Close the files if you have them open, then try again in a moment.",
 )
 
 

@@ -314,7 +314,7 @@ async def test_a_check_names_the_file_it_misses_and_lists_several_but_never_one_
 
     line, groups = await read(admin)
     assert "p0.png isn't there. Sift marks the file missing" in text_of(line)
-    assert "p1.png has a different size at the new location" in text_of(line)
+    assert "a different size in the new location, so Sift scans" in text_of(line)
     assert [one.text for one in line if one.kind == "asset"] == ["p0.png", "p1.png"]
     assert groups == ()
 
@@ -408,7 +408,7 @@ async def test_two_library_folders_may_trade_places_and_an_overlap_changes_nothi
             {first.id: (two, RootKind.LOCAL), second.id: (two / "inside", RootKind.LOCAL)}
         )
     assert (await library_store.get_root(second.id)).abs_path == str(one.resolve())  # type: ignore[union-attr]
-    with pytest.raises(LibraryError, match="no longer part of your library"):
+    with pytest.raises(LibraryError, match=r"That library folder isn't in your library anymore\."):
         await library_store.relocate_roots({new_id(): (two, RootKind.LOCAL)})
 
 
@@ -530,11 +530,23 @@ def _folder(**facts: object) -> FolderCheck:
     [
         ({"state": "listing"}, None, "Checking"),
         ({"state": "canceled"}, None, "Not checked."),
-        ({"unreadable": True}, "refused", "can't read the new location"),
-        ({"known": 4, "same": 4, "sample_differs": 1}, "refused", "1 file Sift opened"),
-        ({"known": 4, "same": 4, "sample_differs": 2}, "refused", "hold something"),
+        (
+            {"unreadable": True},
+            "refused",
+            "Sift couldn't open the new location, so the folder's location didn't change. Check the path and the permissions.",
+        ),
+        (
+            {"known": 4, "same": 4, "sample_differs": 1},
+            "refused",
+            "match the folder's files, so the folder's location didn't change.",
+        ),
+        (
+            {"known": 4, "same": 4, "sample_differs": 2},
+            "refused",
+            "match the folder's files, so the folder's location didn't change.",
+        ),
         ({"known": 4, "same": 1, "missing": 3}, "refused", "only 1 of the folder's 4 files"),
-        ({"known": 4, "same": 4}, "go", "All 4 files are at the new location."),
+        ({"known": 4, "same": 4}, "go", "All 4 files are in the new location."),
         ({"known": 1, "same": 1, "unknown": 1}, "go", "1 file at the new location is new to Sift."),
         ({"known": 4, "same": 4, "unknown": 2}, "go", "2 files at the new location are new"),
         (
@@ -547,11 +559,19 @@ def _folder(**facts: object) -> FolderCheck:
             "some_missing",
             "2 files aren't there. Sift marks the files",
         ),
-        ({"known": 4, "same": 3, "other_size": 1}, "some_missing", "1 file has a different size"),
-        ({"known": 5, "same": 3, "other_size": 2}, "some_missing", "2 files have a different"),
-        ({"known": 1, "same": 1}, "go", "The folder's one file is at the new location."),
+        (
+            {"known": 4, "same": 3, "other_size": 1},
+            "some_missing",
+            "a different size in the new location, so Sift scans",
+        ),
+        (
+            {"known": 5, "same": 3, "other_size": 2},
+            "some_missing",
+            "a different size in the new location, so Sift scans",
+        ),
+        ({"known": 1, "same": 1}, "go", "The folder's only file is in the new location."),
         ({"known": 4, "same": 3, "missing": 1}, "some_missing", "the missing file turns up."),
-        ({}, "go", "Sift has no files on record for the folder."),
+        ({}, "go", "Sift doesn't have any files from the folder."),
     ],
 )
 def test_each_result_is_said_in_plain_words(
@@ -572,7 +592,9 @@ async def test_a_check_is_refused_nothing_and_canceled_folders_are_not_checked(
     root, old = await _library(library_store, temp_db, tmp_path, scan)
     new = tmp_path / "new" / "Stash"
     shutil.copytree(old, new)
-    with pytest.raises(RelocationRefused, match="no library folder"):
+    with pytest.raises(
+        RelocationRefused, match=r"There aren't any library folders in the old location\."
+    ):
         await relocations.start([], old_start=str(old), new_start=str(new))
     with pytest.raises(RelocationRefused, match="the same"):
         relocating.plan([root], str(old), str(old), hidden=set())
@@ -588,7 +610,9 @@ async def test_a_check_is_refused_nothing_and_canceled_folders_are_not_checked(
     assert check.folders[0].said == "Not checked."
     with pytest.raises(RelocationRefused, match="Wait for the check"):
         await relocations.apply(check.id, [root.id], go_on=True, moved_by=None)
-    with pytest.raises(RelocationRefused, match="That check has expired"):
+    with pytest.raises(
+        RelocationRefused, match=r"That check expired\. Check the new location again\."
+    ):
         await relocations.apply("nothing", [root.id], go_on=True, moved_by=None)
 
     # Only a few are kept; an older one is stopped and let go.

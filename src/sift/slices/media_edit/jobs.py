@@ -56,14 +56,12 @@ log = get_logger(__name__)
 SAMPLES_DIRECTORY = "compress-samples"
 
 REFUSED_BY_THE_CHECK = (
-    "Sift's own check refused the file Sift created, so the file is in its folder but not in your "
-    "library. The original wasn't changed."
+    "Sift created the file but couldn't add it to your library. It's in the same"
+    " folder as the original, which didn't change."
 )
 
 #: ffmpeg exited 0 and wrote no file, which the same bytes do every time.
-NOTHING_WRITTEN = (
-    "Sift couldn't create the new file. The original file may be cut short or damaged."
-)
+NOTHING_WRITTEN = "Sift couldn't create the new file. The original may be incomplete or damaged."
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,7 +143,7 @@ async def _actor(access: Repository, actor_id: str) -> Viewer:
     viewer = await access.load_viewer(actor_id, show_hidden=True)
     if viewer is None:
         raise ProductionFailed(
-            "The person who asked for this task is no longer a user of Sift, so nothing was saved."
+            "The person who started this task doesn't exist anymore, so Sift didn't save anything."
         )
     return viewer
 
@@ -155,7 +153,9 @@ def _read(context: JobContext) -> _Request:
     target = payload.get("target_bytes")
     return _Request(
         asset_id=context.require_str("asset_id", "This task needs to know which file to work on."),
-        actor_id=context.require_str("actor_id", "This task needs to know who asked."),
+        actor_id=context.require_str(
+            "actor_id", "Sift couldn't tell who started this task. Start the task again."
+        ),
         target_bytes=int(target) if isinstance(target, int) else None,
         compatibility=bool(payload.get("compatibility")),
         preset=payload.get("preset") if isinstance(payload.get("preset"), str) else None,
@@ -220,9 +220,7 @@ async def _climb(
     assert target is not None  # noqa: S101 (the caller branches on this above)
     rungs = plan.allowed_rungs(facts)
     if not rungs:  # pragma: no cover - a source always has at least the floor rung available
-        raise ProductionFailed(
-            "Sift has no quality setting for this file, so the file wasn't compressed."
-        )
+        raise ProductionFailed("Sift can't compress this file.")
 
     attempts: tuple[plan.Attempt, ...] = ()
     last_encoded: int | None = None
@@ -305,8 +303,8 @@ async def _require_room(directory: Path, *, facts: plan.SourceFacts, target: int
     needed = expected + tuning.FREE_SPACE_HEADROOM_BYTES
     if free < needed:
         raise WaitingForSpace(
-            "Waiting for space, because the disk the new file goes on has less than "
-            f"{size_said(needed)} free. Free some space and the task continues."
+            f"The disk needs more than {size_said(needed)} of free space for the new file."
+            " This task continues when you free up disk space."
         )
 
 
@@ -322,8 +320,7 @@ async def _run(argv: list[str]) -> None:
     except FFmpegError as failure:
         if is_disk_full(failure):
             raise WaitingForSpace(
-                "Waiting for space, because the disk Sift was writing the new file to is full. "
-                "Free some space and the task continues."
+                "The disk is full. This task continues when you free up disk space."
             ) from failure
         raise
 
@@ -533,13 +530,13 @@ def _read_edit(context: JobContext) -> _Edit:
         steps = tuple(EditStep.model_validate(each) for each in raw)
     except ValidationError as broken:
         # A payload from a version that meant something else by it.
-        raise ProductionFailed(
-            "This task's edits aren't in a form Sift understands. Edit the file again."
-        ) from broken
+        raise ProductionFailed("Sift couldn't apply these edits. Edit the file again.") from broken
 
     return _Edit(
         asset_id=context.require_str("asset_id", "This task needs to know which file to work on."),
-        actor_id=context.require_str("actor_id", "This task needs to know who asked."),
+        actor_id=context.require_str(
+            "actor_id", "Sift couldn't tell who started this task. Start the task again."
+        ),
         steps=steps,
         orientation=Orientation(
             quarter_turns=int(payload.get("quarter_turns") or 0),
@@ -626,7 +623,9 @@ async def compress_sample(
     """A few seconds encoded the way the whole file would be, from a quarter of the way in, into the
     cache."""
     asset_id = context.require_str("asset_id", "This task needs to know which file to work on.")
-    actor_id = context.require_str("actor_id", "This task needs to know who asked.")
+    actor_id = context.require_str(
+        "actor_id", "Sift couldn't tell who started this task. Start the task again."
+    )
     await _actor(access, actor_id)
 
     payload = context.payload
@@ -650,8 +649,8 @@ async def compress_sample(
         )
     if not await asyncio.to_thread(os.path.exists, system_path(destination)):
         raise ProductionFailed(
-            "Sift couldn't create a sample from that part of the file. The file may be cut short or "
-            "damaged."
+            "Sift couldn't create a preview from that part of the file. The file may be"
+            " incomplete or damaged."
         )
 
 

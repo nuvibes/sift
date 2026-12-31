@@ -182,7 +182,7 @@ async def test_a_file_put_in_the_folder_after_the_press_stays_and_is_said(
     assert _names(managed.path / "harbor") == {"late.jpg"}
     assert await deleter.gone_of([*ids, late.asset.id]) == ids
     assert (await _row(job_queue, said.job_id)).note == (
-        f"Deleted {FILES} files from disk. 1 file added to the folder since stayed."
+        f"Deleted {FILES} files from disk. Sift kept 1 file that someone added to the folder after you started."
     )
     assert forgets.told == [], "a filter that names the folder stays while the folder does"
 
@@ -248,8 +248,7 @@ async def test_a_folder_made_again_under_the_same_names_is_not_deleted(
         b"another film altogether"
     }
     assert (await _row(job_queue, said.job_id)).note == (
-        f"Deleted {PAGE_FILES} files from disk. 5 files changed on the disk since Sift last looked,"
-        " and stayed."
+        f"Deleted {PAGE_FILES} files from disk. Sift kept 5 files that changed after the last scan."
     )
 
 
@@ -293,7 +292,7 @@ async def test_a_folder_sift_took_in_anew_is_another_folder(
     await run(await claimed())
 
     assert _names(managed.path / "harbor") == {"clip00.mp4"}
-    assert (await _row(job_queue, said.job_id)).note == "The folder is no longer in Sift."
+    assert (await _row(job_queue, said.job_id)).note == "That folder isn't in Sift anymore."
 
 
 async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
@@ -357,7 +356,7 @@ async def test_a_cancel_part_way_through_a_page_leaves_no_file_half_deleted(
     assert await count_of(temp_db, RECORDED) == gone, "History has a line for each that went"
     assert row.state is JobState.CANCELED
     assert row.note == (
-        f"Deleted {gone} files from disk. Stopped with {FILES - gone} files still to do."
+        f"Deleted {gone} files from disk. Stopped with {FILES - gone} files remaining."
     )
     lines = (await lines_for(temp_db, access, admin, {"row": row.payload}))["row"]
     assert text_of(lines.note) == row.note, "the row on Activity says it"
@@ -407,7 +406,7 @@ async def test_the_row_counts_the_copies_of_a_file_the_folder_held_more_than_onc
     row = await _row(job_queue, said.job_id)
     assert row.note == (
         f"Deleted {FILES + 2} copies of {FILES + 1} files from disk."
-        " 3 copies of 1 file added to the folder since stayed."
+        " Sift kept 3 copies of 1 file that someone added to the folder after you started."
     )
     assert (row.payload["copies"], row.payload["held_copies"]) == (FILES + 2, {admin.id: 2})
 
@@ -435,7 +434,7 @@ async def test_a_task_canceled_and_tried_again_deletes_the_rest_and_counts_them_
 
     assert _names(managed.path / "harbor") == {"late.jpg"}
     assert (await _row(job_queue, said.job_id)).note == (
-        f"Deleted {FILES} files from disk. 1 file added to the folder since stayed."
+        f"Deleted {FILES} files from disk. Sift kept 1 file that someone added to the folder after you started."
     )
 
 
@@ -464,8 +463,8 @@ async def test_a_person_no_longer_an_admin_part_way_is_told_what_went_before_it_
 
     assert len(_names(managed.path / "harbor")) == FILES - PAGE_FILES, "the rest stayed"
     assert (await _row(job_queue, said.job_id)).note == (
-        f"Deleted {PAGE_FILES} files from disk. The person who asked for this delete is no longer"
-        " an admin, so Sift stopped the delete."
+        f"Deleted {PAGE_FILES} files from disk. The person who started this isn't an admin"
+        " anymore, so Sift stopped deleting."
     )
 
 
@@ -621,12 +620,14 @@ async def test_a_file_held_open_is_counted_beside_those_that_went(
     assert (
         row.note
         == await noted(context)
-        == (f"Deleted {FILES - 1} files from disk. 1 file is open in another program and stayed.")
+        == (
+            f"Deleted {FILES - 1} files from disk. Sift didn't delete 1 file because another app is using it."
+        )
     )
     assert _names(managed.path / "harbor") == {"clip03.mp4"} == await _listed(temp_db, "harbor")
     lines = (await lines_for(temp_db, access, admin, {"row": row.payload}))["row"]
     assert text_of(lines.note) == (
-        f"Deleted {FILES - 1} files from disk. clip03.mp4 is open in another program and stayed."
+        f"Deleted {FILES - 1} files from disk. Sift didn't delete clip03.mp4 because another app is using it."
     )
 
     monkeypatch.setattr(service, "_unlink", real)
@@ -661,8 +662,8 @@ async def test_a_file_held_open_is_said_where_the_delete_is_stopped_as_well(
     await run(await claimed())
 
     assert (await _row(job_queue, said.job_id)).note == (
-        f"Deleted {PAGE_FILES - 1} files from disk. 1 file is open in another program and stayed."
-        " Stopped with 5 files still to do."
+        f"Deleted {PAGE_FILES - 1} files from disk. Sift didn't delete 1 file because another app is using it."
+        " Stopped with 5 files remaining."
     )
 
 
@@ -730,7 +731,7 @@ async def test_a_person_without_the_right_is_refused_and_no_task_starts(
     assert (unseen.value.status_code, unseen.value.detail) == (404, "Sift can't find that folder.")
     assert (shared.value.status_code, shared.value.detail) == (
         403,
-        "Only an admin can delete a folder.",
+        "Only admins can delete folders.",
     )
     assert await job_queue.claim("worker") is None
     assert len(_names(managed.path / "harbor")) == FILES

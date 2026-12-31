@@ -59,7 +59,7 @@ _NAMED_BY: Final = 20
 _LOOKED_AMONG: Final = 100
 
 _NO_LONGER_AN_ADMIN: Final = (
-    "The person who asked for this delete is no longer an admin, so Sift stopped the delete."
+    "The person who started this isn't an admin anymore, so Sift stopped deleting."
 )
 
 #: Each file of a folder, by id, with the ids of its copies there.
@@ -238,7 +238,9 @@ async def _stretch(
     forgets: Callable[[], ForgetGoneSeam],
 ) -> _Ended:
     """One run at the folder, as far as a stop or its end."""
-    actor_id = context.require_str("actor_id", "This task needs to know who asked.")
+    actor_id = context.require_str(
+        "actor_id", "Sift couldn't tell who started this task. Start the task again."
+    )
     folder_id = context.require_str("folder_id", "This task needs a folder.")
     actor = await access.load_viewer(
         actor_id, show_hidden=context.payload.get("show_hidden") is True
@@ -286,7 +288,7 @@ async def _stretch(
             failed = said if nothing_went else None
             return _Ended(said, failed, not nothing_went, keeps=count.said())
         if count.deleted == 0:
-            return _Ended(["The folder is no longer in Sift."])
+            return _Ended(["That folder isn't in Sift anymore."])
         # The stretch before a stop had taken the folder itself.
         cleared = FolderCleared(files=0, directories=0, left_behind=False)
     handed_back = bool(cleared.left) and context.stopping() != STOP_TO_CANCEL
@@ -371,13 +373,13 @@ async def _ended(
     for stayed, one, more in (
         (
             cleared.added,
-            " {n} file added to the folder since stayed.",
-            " {n} files added to the folder since stayed.",
+            " Sift kept {n} file that someone added to the folder after you started.",
+            " Sift kept {n} files that someone added to the folder after you started.",
         ),
         (
             cleared.changed,
-            " {n} file changed on the disk since Sift last looked, and stayed.",
-            " {n} files changed on the disk since Sift last looked, and stayed.",
+            " Sift kept {n} file that changed after the last scan.",
+            " Sift kept {n} files that changed after the last scan.",
         ),
     ):
         if stayed:
@@ -391,7 +393,7 @@ async def _ended(
             )
     if cleared.left_behind and not (cleared.left or why or cleared.added or cleared.changed):
         note.append(
-            " The folder is still on your disk because it holds something Sift doesn't index."
+            " The folder is still on your disk because it contains files Sift doesn't support."
         )
     stays = bool(why) and not cleared.left
     failed = note if stays and count.deleted == 0 else None

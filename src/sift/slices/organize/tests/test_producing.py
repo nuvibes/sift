@@ -118,7 +118,9 @@ async def test_staging_refuses_a_name_that_is_already_taken(
     ingested = await add_file(managed, "clip.mp4")
     (managed.path / "clip-10MB.mp4").write_bytes(b"somebody else's file")
 
-    with pytest.raises(OrganizeRefused, match="is already in that folder") as refused:
+    with pytest.raises(
+        OrganizeRefused, match=r'" already exists in that folder. Choose a different name.'
+    ) as refused:
         await organizer.stage_beside(ingested.asset.id, filename="clip-10MB.mp4", actor=admin)
     assert isinstance(refused.value, JobFailedPermanently), "no retry frees a name"
 
@@ -201,7 +203,9 @@ async def test_keeping_cannot_land_on_top_of_something(
     staged.working.write_bytes(b"the finished bytes")
     (managed.path / "clip-10MB.mp4").write_bytes(b"arrived while the encode ran")
 
-    with pytest.raises(OrganizeRefused, match="is already in that folder"):
+    with pytest.raises(
+        OrganizeRefused, match=r'" already exists in that folder. Choose a different name.'
+    ):
         await organizer.keep(staged)
 
     assert (managed.path / "clip-10MB.mp4").read_bytes() == b"arrived while the encode ran"
@@ -220,7 +224,9 @@ async def test_keeping_is_refused_once_the_folder_stops_being_writable(
     staged.working.write_bytes(b"the finished bytes")
     monkeypatch.setattr("sift.kernel.content.library.is_writable", lambda _path, **_options: False)
 
-    with pytest.raises(OrganizeRefused, match="allowed to write"):
+    with pytest.raises(
+        OrganizeRefused, match="Sift doesn't have permission to change files in this folder, so"
+    ):
         await organizer.keep(staged)
 
 
@@ -293,7 +299,9 @@ async def test_producing_beside_an_unstorable_path_is_refused(
         ("../escape.mp4", added.location.id),
     )
 
-    with pytest.raises(OrganizeRefused, match="can't use that name for a file"):
+    with pytest.raises(
+        OrganizeRefused, match=r"Windows doesn't allow that filename. Choose a different name."
+    ):
         await organizer.stage_beside(added.asset.id, filename="escape-10MB.mp4", actor=admin)
 
     assert not (managed.path.parent / "escape-10MB.mp4").exists()

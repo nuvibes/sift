@@ -156,7 +156,9 @@ def check_filename(name: str) -> str:
 
 def _choose_another(name: str) -> str:
     """Why a name somebody chose is refused."""
-    return f'A file or folder named "{name}" is already in that folder, so choose a different name.'
+    return (
+        f'A file or folder named "{name}" already exists in that folder. Choose a different name.'
+    )
 
 
 def claim_and_move(
@@ -174,8 +176,8 @@ def claim_and_move(
         raise NameTaken(taken(destination.name), counted=SAME_NAME) from exists
     except OSError as failure:
         raise OrganizeRefused(
-            f"Sift couldn't move the file to that folder{because(failure)}. Check that Sift is allowed "
-            "to write to this folder."
+            f"Sift couldn't move the file to that folder {because(failure)}. Check the"
+            " folder's permissions."
         ) from failure
     os.close(handle)
 
@@ -191,8 +193,7 @@ def claim_and_move(
             # The new name was claimed a moment ago, so it is the file that is not there.
             raise OrganizeRefused(GONE, counted=GONE_MANY) from failure
         raise OrganizeRefused(
-            f"Sift couldn't move that file{because(failure)}. Check that Sift is allowed to write "
-            "to this folder."
+            f"Sift couldn't move that file {because(failure)}. Check its folder's permissions."
         ) from failure
 
 
@@ -245,7 +246,7 @@ class Organizer:
             raise OrganizeRefused(NAME_TOO_LONG)
         if filename == location.filename:
             # Otherwise this would collide with itself.
-            raise OrganizeRefused("The file is already called that.")
+            raise OrganizeRefused("The file already has that name.")
         folder = subtree_prefix(_parent_rel_path(location.rel_path))
         return await self._relocate(
             location,
@@ -303,7 +304,7 @@ class Organizer:
         location, root = await self._target(asset_id, location_id, actor)
         # No folder named is an incomplete request, not a missing folder.
         if not folder_id:
-            raise OrganizeRefused("Choose a folder to move the file to.")
+            raise OrganizeRefused("Choose a destination folder.")
         folder = await self._library.get_folder(folder_id)
         if folder is None:
             raise NotFound("Sift can't find that folder.")
@@ -332,7 +333,7 @@ class Organizer:
             rel_path = check_rel_path(rel_path)
         except ValueError as refusal:
             raise OrganizeRefused(
-                "Sift can't use that name for a file. Choose a different name."
+                "Windows doesn't allow that filename. Choose a different name."
             ) from refusal
         if (root.id, rel_path) == (location.root_id, location.rel_path):
             raise OrganizeRefused(ALREADY_THERE)
@@ -377,7 +378,7 @@ class Organizer:
             rel_path = check_rel_path(rel_path)
         except ValueError as refusal:
             raise OrganizeRefused(
-                "Sift can't use that name for a file. Choose a different name."
+                "Windows doesn't allow that filename. Choose a different name."
             ) from refusal
         if (root.id, rel_path) == (from_root_id, archive_rel_path):
             raise OrganizeRefused(ALREADY_THERE)
@@ -440,31 +441,28 @@ class Organizer:
         overwrite anything.
         """
         if not actor.is_admin:
-            raise NotAllowed("Only an admin can undo a move.")
+            raise NotAllowed("Only admins can undo a move.")
 
         row = await self._db.fetch_one(MOVE_ROW, (move_id,))
         if row is None:
-            raise NotFound("There's nothing here to undo.")
+            raise NotFound("There's nothing to undo.")
         if row["undone_at"] is not None:
-            raise OrganizeRefused("That move has already been undone.")
+            raise OrganizeRefused("That move was already undone.")
 
         location = await self._content.location(str(row["location_id"]))
         if location is None:
             raise OrganizeRefused(
-                "That file is no longer in your library, so there's nothing to undo."
+                "That file isn't in your library anymore, so you can't undo this."
             )
 
         # The file must still be where this move left it: only the last move of a file is undone.
         if str(row["to_rel_path"]) != location.rel_path or str(row["root_id"]) != location.root_id:
             raise OrganizeRefused(
-                "That file has moved since, so this move can't be undone by itself. Undo the most "
-                "recent move first."
+                "That file has moved again since. Undo the most recent move first."
             )
 
         if row["asset_id"] is not None and str(row["asset_id"]) != location.asset_id:
-            raise OrganizeRefused(
-                "That file has changed since it was moved, so Sift won't move it back."
-            )
+            raise OrganizeRefused("That file changed after it moved, so Sift can't move it back.")
 
         # Back into the library folder it came from, which a move between two of them changed.
         root = await self._writable_root(await self._source_root_id(row))
@@ -517,26 +515,26 @@ class Organizer:
         root_path = Path(root.abs_path)
         if not await self._reachable(root_path):
             raise OrganizeRefused(
-                f"Sift can't reach the library folder '{root.name}' right now, so it can't move "
-                "the file back. Check that the drive is connected."
+                f"Sift can't connect to the library folder '{root.name}'. Check that its drive is"
+                " connected."
             )
         try:
             back = check_rel_path(rel_path)
         except ValueError as refusal:  # pragma: no cover - the column only holds checked paths
             raise OrganizeRefused(
-                "Sift can't use that name for a file. Choose a different name."
+                "Windows doesn't allow that filename. Choose a different name."
             ) from refusal
         destination = await self._confined(root_path, root_path / back)
         if remake:
             await self._made_way(root, back)
         if not await ask(root_path, partial(os.path.isdir, system_path(destination.parent))):
             raise OrganizeRefused(
-                "The folder the file came from is no longer there, so Sift can't move it back."
+                "The file's original folder doesn't exist anymore, so Sift can't move it back."
             )
         if await ask(destination.parent, partial(os.path.lexists, system_path(destination))):
             raise OrganizeRefused(
-                f'A file or folder named "{destination.name}" is where the file was, so move or '
-                "rename that one first."
+                f'A file or folder named "{destination.name}" is in the original location. Move'
+                " or rename it first."
             )
 
     async def _folder_back(self, root: Root, rel_path: str, recorded: object) -> str | None:
@@ -573,7 +571,7 @@ class Organizer:
         """
         wanted = list(dict.fromkeys(asset_ids))
         if not actor.is_admin:
-            return dict.fromkeys(wanted, LeftAlone("Only an admin can rename or move files."))
+            return dict.fromkeys(wanted, LeftAlone("Only admins can rename or move files."))
         visible = await self._access.visible_of(actor, wanted)
         located = await self._content.locations_of([one for one in wanted if one in visible])
         roots: dict[str, Root | str] = {}
@@ -643,7 +641,7 @@ class Organizer:
         if await self._access.open_asset(actor, asset_id) is None:
             raise await self._unreachable(actor, asset_id)
         if not actor.is_admin:
-            return Organizability(False, "Only an admin can rename or move files.")
+            return Organizability(False, "Only admins can rename or move files.")
         try:
             location, _root = await self._target(asset_id, location_id, actor)
             await self._check_writable((await self._path_of(location)).parent)
@@ -666,7 +664,7 @@ class Organizer:
         return (
             None
             if answer.can_organize
-            else (answer.reason or "Sift can't write to this file's folder.")
+            else (answer.reason or "Sift doesn't have permission to change files in this folder.")
         )
 
     async def name_taken_beside(
@@ -688,7 +686,7 @@ class Organizer:
             rel_path = check_rel_path(folder + name)
         except ValueError as refusal:
             raise OrganizeRefused(
-                "Sift can't use that name for a file. Choose a different name."
+                "Windows doesn't allow that filename. Choose a different name."
             ) from refusal
         wanted = root_path / rel_path
         if too_long(wanted) and not await self._written_past_the_limit(wanted):
@@ -787,7 +785,7 @@ class Organizer:
             to_rel_path = check_rel_path(to_rel_path)
         except ValueError as refusal:
             raise OrganizeRefused(
-                "Sift can't use that name for a file. Choose a different name."
+                "Windows doesn't allow that filename. Choose a different name."
             ) from refusal
 
         root_path = Path(root.abs_path)
@@ -812,7 +810,7 @@ class Organizer:
                 location, source, destination, root.id, to_rel_path, to_folder_id
             )
         if moved is None:  # pragma: no cover - the row was read moments ago in the same request
-            raise OrganizeRefused("That file is no longer in your library.")
+            raise OrganizeRefused("That file isn't in your library anymore.")
 
         move_id = act_id = ""
         if record:
@@ -920,7 +918,7 @@ class Organizer:
         if await self._access.open_asset(actor, asset_id) is None:
             raise await self._unreachable(actor, asset_id)
         if not actor.is_admin:
-            raise NotAllowed("Only an admin can rename or move files.")
+            raise NotAllowed("Only admins can rename or move files.")
 
         locations = await self._content.locations(asset_id)
         if location_id is not None:
@@ -930,7 +928,7 @@ class Organizer:
         if len(locations) > 1:
             # The same bytes in two folders: which one is meant is not to be guessed.
             raise OrganizeRefused(
-                "This file is in more than one folder. Choose which copy to rename or move."
+                "You have this file in more than one folder. Choose which copy to rename or move."
             )
 
         location = locations[0]
@@ -958,7 +956,7 @@ class Organizer:
         try:
             return await ask(root, partial(confine, root, candidate))
         except PathEscape as escape:
-            raise OrganizeRefused("Sift can't move this file to that location.") from escape
+            raise OrganizeRefused("Sift can't move the file to that location.") from escape
 
     async def _path_of(self, location: Location) -> Path:
         try:
@@ -984,9 +982,7 @@ class Organizer:
 
 
 #: Why a name somebody chose is refused for the length of the whole path it makes.
-NAME_TOO_LONG = (
-    "The file's full path would be too long for Windows to open, so choose a shorter name."
-)
+NAME_TOO_LONG = "The file's full path is too long for Windows. Choose a shorter name."
 
 
 def _check_length(root: Root, rel_path: str) -> None:
@@ -1002,19 +998,16 @@ def _check_length(root: Root, rel_path: str) -> None:
 ALREADY_THERE = "The file is already in that folder."
 
 #: Why a file stored inside an archive is never renamed, moved or written beside.
-INSIDE_AN_ARCHIVE = "The picture is inside an archive, so the name stays the same."
+INSIDE_AN_ARCHIVE = "The picture is inside a .zip file, so Sift can't rename the picture."
 
 #: Why a file that has gone from its folder is left alone.
-NOT_WHERE_LAST_SEEN = "Sift can't find the file in the folder where the file was last seen."
+NOT_WHERE_LAST_SEEN = "Sift couldn't find the file in the folder."
 
 #: Why a batch leaves a file stored more than once alone, for one such file and for several.
-SEVERAL_COPIES = (
-    "The file is in more than one folder. Rename the file alone to choose which copy gets the new "
-    "name."
-)
+SEVERAL_COPIES = "The file is in more than one folder. Rename the file separately to choose which copy to change."
 SEVERAL_COPIES_EACH = (
-    "Each one is in more than one folder. Rename one by itself to choose which copy gets the new "
-    "name."
+    "You have each of these files in more than one folder. Rename them one at a time"
+    " to choose which copy to change."
 )
 
 

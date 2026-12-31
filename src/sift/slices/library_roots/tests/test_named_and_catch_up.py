@@ -963,4 +963,4 @@ async def test_a_library_with_no_folders_says_so_rather_than_finishing_silently(
     context = await context_for(jobs.LIBRARY_SCAN, {})
     ended = await jobs.scan_everything(context)
 
-    assert ended == Ended(Ending.NOTHING_TO_DO, "There are no library folders to scan.")
+    assert ended == Ended(Ending.NOTHING_TO_DO, "You don't have any library folders to scan.")

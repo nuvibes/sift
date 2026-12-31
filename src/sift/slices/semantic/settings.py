@@ -40,16 +40,17 @@ def register() -> None:
         scope="app",
         default=False,
         section="Smart Search",
-        label="Search by describing what you want",
+        label="Use Smart Search",
         help=(
-            "Find files by typing what they show, such as a beach at sunset, and see files that "
-            "look alike."
+            "Find files using natural language descriptions, such as a beach at sunset, and"
+            " find similar files."
         ),
         # Names the download size, short: the breakdown and licence belong on the Smart Search pane.
         disclosure=(
-            "A small AI model runs on the computer running Sift. Sift ships no search models. When you choose Download the models, Sift downloads "
-            "SigLIP 2 (base, patch16-224), from the onnx-community repository on Hugging Face. "
-            "The download is about 755 MB."
+            "Smart Search uses an AI model that runs on the computer running Sift. Sift"
+            " doesn't include the model. Click Download the models to download SigLIP 2"
+            " (base, patch16-224) from the onnx-community repository on Hugging Face. The"
+            " download is about 755 MB."
         ),
         # Off until somebody says yes on the Smart Search pane; there is no first-run question.
     )
@@ -80,7 +81,7 @@ def register() -> None:
         Offer(
             key="semantic",
             feature="Smart Search",
-            purpose="Search by describing what you want, and see files that look alike.",
+            purpose="Find files using natural language descriptions, and find similar files.",
             namespace=NAMESPACE,
             weights=working_set(STANDARD),
             switch=ENABLED_KEY,

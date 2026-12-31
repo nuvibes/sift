@@ -179,8 +179,8 @@ def test_an_id_that_never_existed_answers_a_guest_identically(client: TestClient
 @pytest.mark.parametrize(
     ("why", "said"),
     [
-        ("mount_is_readonly", "This folder is read-only, so neither Sift nor any other program"),
-        ("is_writable", "Sift isn't allowed to delete the file. Check the file's permissions,"),
+        ("mount_is_readonly", "This folder is read-only."),
+        ("is_writable", "Sift doesn't have permission to delete the file."),
     ],
 )
 def test_a_file_the_disk_would_not_let_go_is_a_conflict_saying_what_to_check(
@@ -602,9 +602,13 @@ def test_a_picture_inside_an_archive_is_refused_from_disk_in_the_servers_words(
     assert asked.json()["inside_archives"] == 1
     assert asked.json()["why"] == refused.json()["detail"]
     assert refused.status_code == 409
-    assert refused.json()["detail"].startswith("That picture is inside a ZIP file")
+    assert refused.json()["detail"].startswith(
+        "Sift doesn't change .zip files, so you can't delete this picture from disk."
+    )
     assert (many.json()["changed"], many.json()["skipped"]) == (0, 1)
-    assert many.json()["reason_many"].startswith("Those pictures are inside a ZIP file")
+    assert many.json()["reason_many"].startswith(
+        "Sift doesn't change .zip files, so you can't delete these pictures from disk."
+    )
 
 
 def test_the_sheet_is_told_nothing_is_refused_for_an_ordinary_file(client: TestClient) -> None:
@@ -665,7 +669,7 @@ def test_a_large_selection_is_handed_to_a_task_and_followed_until_it_ends(
     followed = until_here(ended, "the delete ended")
     assert followed["state"] == "done"
     assert followed["gone"] == [AN_ASSET]
-    assert followed["note"] == "Removed clip.mp4 from Sift. It stays on disk."
+    assert followed["note"] == "Removed clip.mp4 from Sift. It's still on your disk."
     assert (library / "clip.mp4").exists()
 
 

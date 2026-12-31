@@ -52,11 +52,13 @@ register_setting(
     label="Delete quarantined files after",
     automatic_label="Never",
     disclosure=(
-        "Sift quarantines a file it can't read, such as a half-finished download, in a separate "
-        "folder, so you can review the file. Quarantined files are kept until you set a number "
-        "of days."
+        "Sift moves files it can't import, such as incomplete downloads, to a separate"
+        " folder so you can review them. It keeps them until you set a number of days."
     ),
-    help="Delete quarantined files after this many days, or leave it empty to keep them.",
+    help=(
+        "Automatically delete quarantined files after this many days. Leave this empty to"
+        " keep them."
+    ),
 )
 
 
@@ -68,7 +70,7 @@ register_schedule(
     ScheduledTask(
         id="scan",
         title="Scan",
-        explain="Finds new, changed and removed files in your library folders.",
+        explain="Finds new, changed and deleted files in your library folders.",
         job_type=LIBRARY_SCAN,
         payload={"scan_only": True},
         set_in="importing",
@@ -86,7 +88,7 @@ register_schedule(
     ScheduledTask(
         id="quarantine-prune",
         title="Delete quarantined files",
-        explain="Deletes quarantined files once they are older than the number of days you set.",
+        explain="Deletes quarantined files that are older than the number of days you set.",
         setting_keys=(quarantine.KEEP_DAYS_KEY,),
         job_type=QUARANTINE_PRUNE,
         when_default=WHEN_QUIET,

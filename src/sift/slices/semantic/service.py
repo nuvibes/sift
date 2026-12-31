@@ -153,9 +153,7 @@ class SmartSearchWhy(StrEnum):
     DEVICE = "device"
 
 
-HELD_OFF_SAYS = (
-    "Smart Search is turned off for this start only. Restart Sift to use Smart Search again."
-)
+HELD_OFF_SAYS = "Smart Search is off until you restart Sift."
 
 
 @dataclass(frozen=True, slots=True)
@@ -352,10 +350,7 @@ class SemanticService:
         if not embedder.installed():
             return (
                 SmartSearchWhy.NO_MODELS,
-                (
-                    "The models aren't downloaded yet. Download them once, from their "
-                    "publisher, in Settings > Smart Search."
-                ),
+                ("You need to download the models first. Use Settings > Smart Search."),
                 False,
             )
         if embedder.broken is not None:
@@ -698,7 +693,7 @@ class SemanticService:
             await self._give_up(
                 asset_id,
                 code="no_frame_decoded",
-                reason="No moment of this file could be decoded, so nothing in it could be described.",
+                reason="Sift couldn't open this file, so it couldn't process it for Smart Search.",
                 transient=False,
             )
             return 0
@@ -845,7 +840,7 @@ class SemanticService:
         await self._give_up(
             asset_id,
             code="not_described",
-            reason="Describing this file with the new Smart Search models failed.",
+            reason="Sift couldn't process this file with the new Smart Search models.",
             transient=True,
         )
 

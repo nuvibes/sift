@@ -127,7 +127,7 @@ async def reindex(context: JobContext, *, database: Database) -> None:
 def _what_it_is_doing(waiting: int, *, catching_up: bool) -> str:
     """The sentence on the row while the pass runs, naming the version that started it."""
     files = f"{waiting:,} {'file' if waiting == 1 else 'files'}"
-    scope = "Indexing what was imported" if catching_up else "Recreating the search index"
+    scope = "Adding new files to the search index" if catching_up else "Recreating the search index"
     version = app_version()
     if version:
         return f"Catching up after the upgrade to {version}. {scope}: {files}"
@@ -192,7 +192,7 @@ async def prune_search_events(
         log.info("search.events_pruned", removed=gone, keep_days=keep_days)
     await context.set_progress(1.0)
     await context.set_note(
-        "Nothing in your search history was old enough to delete."
+        "None of your searches were old enough to delete."
         if gone == 0
         else f"Deleted {gone:,} search{'' if gone == 1 else 'es'} from your search history."
     )

@@ -154,8 +154,7 @@ async def test_a_folder_inside_taken_away_part_way_is_said_once_and_left_unjudge
     context = await _scan(context_for, root, settings, service, reindexer)
 
     assert await _note(job_queue, context) == (
-        "1 folder stopped answering partway through, so nothing in it was marked missing or"
-        " unreadable."
+        "Sift lost its connection to 1 folder during the scan."
     )
     assert seen[str(Reason.UNREADABLE)] == 1
     assert await _statuses(temp_db) == {"present": 6 + READ_FIRST}, "the old file is not judged"
@@ -431,7 +430,7 @@ async def test_several_folders_that_went_quiet_are_listed_and_one_without_an_ent
 
     row = await job_queue.get(context.job.id)
     assert row is not None and row.note is not None
-    assert row.note.startswith("3 folders stopped answering")
+    assert row.note.startswith("Sift lost its connection")
     admin = await create_user(temp_db, role=Role.ADMIN)
     [listed] = (await lines_for(temp_db, access, admin, {row.id: row.payload}))[row.id].which
     assert (listed.words, [one.text for one in listed.things]) == ("2 folders", ["orchid", "batch"])

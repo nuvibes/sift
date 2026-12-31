@@ -39,6 +39,8 @@ COMPRESS_SAMPLE = "compress_sample"
 
 #: A photograph is absent: everything here is about running time, frame rate and sound.
 _IMAGE = "image"
+#: Why a photo is never compressed.
+_RESIZE_INSTEAD = "You can resize a photo instead of compressing it. Open the photo and use Modify."
 COMPRESSIBLE = frozenset({"video", "gif"})
 
 #: An ordinary tag, found by name, so renaming it means the next copy creates a new one.
@@ -160,12 +162,9 @@ class CompressService:
             return FileVerdict(
                 asset_id=asset_id,
                 reachable=False,
-                skip_reason=(
-                    "Sift resizes a photo instead of compressing it. Open the photo and use "
-                    "the editor."
-                    if asset.media_type == _IMAGE
-                    else "Sift can't compress this kind of file."
-                ),
+                skip_reason=_RESIZE_INSTEAD
+                if asset.media_type == _IMAGE
+                else "Sift can't compress this kind of file.",
             )
 
         locations = await self._access.locations(viewer, asset_id)
@@ -176,7 +175,9 @@ class CompressService:
             return FileVerdict(
                 asset_id=asset_id,
                 reachable=False,
-                skip_reason="Sift can't find that file in its folder. Scan the folder, then try again.",
+                skip_reason=(
+                    "Sift couldn't find that file in its folder. Scan the folder, then try again."
+                ),
             )
         filename = locations[0].filename
         root_id = locations[0].root_id
@@ -221,7 +222,7 @@ class CompressService:
         """Queue one job per file. Files Sift will not act on are skipped, as are unreachable ones
         unless forced."""
         if not viewer.is_admin:
-            raise NotAllowed("Only an admin can compress files.")
+            raise NotAllowed("Only admins can compress files.")
 
         target = await self.resolve_target(request)
         preflight = await self.preflight(request, viewer=viewer)
@@ -263,7 +264,7 @@ class CompressService:
         if asset is None:
             raise NotFound(OUT_OF_REACH)
         if not viewer.is_admin:
-            raise NotAllowed("Only an admin can compress files.")
+            raise NotAllowed("Only admins can compress files.")
         if asset.media_type not in COMPRESSIBLE:
             raise Refused("There's nothing to sample on this kind of file.")
 

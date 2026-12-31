@@ -460,7 +460,7 @@ async def test_an_upload_in_a_format_sift_leaves_out_is_quarantined_and_named(
     await run_import(ctx, settings=settings, reindexer=reindexer)
     job = await ctx.queue.get(ctx.job.id)
     assert job is not None and job.note == (
-        f"{REFUSED_OPENS} This version of Sift doesn't process the v210 format."
+        f"{REFUSED_OPENS} This version of Sift doesn't support the v210 format."
     )
     assert list(root_path.iterdir()) == []
     assert await ctx.queue.children(ctx.job.id) == []

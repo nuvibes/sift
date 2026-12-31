@@ -78,10 +78,7 @@ async def test_a_read_that_never_returns_is_given_up_and_another_storage_reads_o
     await jobs.scan(first, settings=settings, service=service, reindexer=reindexer)
 
     row = await job_queue.get(first.job.id)
-    assert row is not None and row.note == (
-        "1 folder stopped answering partway through, so nothing in it was marked missing or"
-        " unreadable."
-    )
+    assert row is not None and row.note == ("Sift lost its connection to 1 folder during the scan.")
     assert not hung.is_set(), "the read given up on is still blocked"
 
     # The other storage answers, so it is given the product's own waits.

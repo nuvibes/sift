@@ -143,12 +143,12 @@ def test_a_name_that_differs_only_in_case_or_is_empty_keeps_the_file_as_it_is() 
 
 def test_a_file_that_cannot_be_renamed_is_a_row_with_its_reason() -> None:
     places: list[tuple[str, Place | LeftAlone]] = [
-        ("a", LeftAlone("Only an admin can rename or move files.", "one.mp4"))
+        ("a", LeftAlone("Only admins can rename or move files.", "one.mp4"))
     ]
     planned = plan(places, {}, {}, on_clash="number")
     assert planned.rows[0].state == "refused"
     assert (planned.rows[0].before, planned.rows[0].after) == ("one.mp4", "one.mp4")
-    assert planned.rows[0].reason == "Only an admin can rename or move files."
+    assert planned.rows[0].reason == "Only admins can rename or move files."
 
 
 # --- the facts -------------------------------------------------------------------------------
@@ -265,7 +265,7 @@ async def test_a_batch_renames_every_file_and_writes_one_receipt_that_undoes_it_
     assert await receipts.reverse(admin, "receipt-1", receipt["payload"]) == Reversal(
         put_back=2,
         of=3,
-        said="2 of 3 files got their old names back. The others keep the names they have now, "
+        said="Sift changed 2 of 3 filenames back. The others keep their current names, "
         + KEPT_SINCE
         + ".",
     )
@@ -339,10 +339,11 @@ def test_an_undo_says_nothing_extra_when_every_name_went_back() -> None:
     """The line is for an undo that went back in part or not at all; a whole one says nothing."""
     assert undone_in_part(3, 3) is None
     assert (
-        undone_in_part(0, 3) == "None of the 3 files got their old names back, " + KEPT_SINCE + "."
+        undone_in_part(0, 3)
+        == "Sift couldn't change any of the 3 filenames back, " + KEPT_SINCE + "."
     )
     assert undone_in_part(1_200, 1_500) is not None
-    assert "1,200 of 1,500 files" in (undone_in_part(1_200, 1_500) or "")
+    assert "1,200 of 1,500 filenames" in (undone_in_part(1_200, 1_500) or "")
 
 
 def test_a_line_names_the_one_file_by_both_names_and_counts_several() -> None:
@@ -468,14 +469,14 @@ async def test_each_file_a_batch_cannot_rename_is_planned_with_its_own_reason(
 
     assert places == {
         twice.asset.id: LeftAlone(
-            "The file is in more than one folder. Rename the file alone to choose which copy gets"
-            " the new name.",
+            (
+                "The file is in more than one folder. Rename the file separately to choose which "
+                "copy to change."
+            ),
             "twice.mp4",
         ),
         packed.asset.id: LeftAlone(INSIDE_AN_ARCHIVE, "packed.mp4"),
-        gone.asset.id: LeftAlone(
-            "Sift can't find the file in the folder where the file was last seen.", "gone.mp4"
-        ),
+        gone.asset.id: LeftAlone("Sift couldn't find the file in the folder.", "gone.mp4"),
         shut.asset.id: LeftAlone("Sift is not allowed to write to that folder.", "clip.mp4"),
         # Nothing about a file this user cannot see, not even a name.
         "not-a-file": LeftAlone(OUT_OF_REACH),
@@ -582,7 +583,7 @@ async def test_a_batch_in_a_library_folder_that_has_left_is_refused_once_for_eve
     left = [place for place in places.values() if isinstance(place, LeftAlone)]
     assert [place.filename for place in left] == ["one.mp4", "two.mkv"]
     assert len({place.reason for place in left}) == 1
-    assert "no longer part of your library" in left[0].reason
+    assert "The folder this file was in isn't in your library anymore." in left[0].reason
     assert len(asked) == 1
 
 
@@ -1032,7 +1033,7 @@ async def test_a_task_for_somebody_no_longer_here_renames_nothing(
     await rename_batch(task, renamer=renamer, access=access)  # type: ignore[arg-type]
 
     assert task.notes == [
-        "The person who started this task is no longer a user, so nothing was changed."
+        "The person who started this task doesn't exist anymore, so Sift didn't change anything."
     ]
     assert (managed.path / "one.mp4").exists()
 
@@ -1051,7 +1052,10 @@ async def test_a_file_gone_from_the_disk_since_the_plan_is_kept_out_with_the_rea
     applied = await renamer.carry_out(planned, "Trip {n}", actor=admin)
 
     assert (applied.renamed, applied.skipped) == (1, 1)
-    assert applied.reason is not None and "no longer where Sift last saw it" in applied.reason
+    assert (
+        applied.reason is not None
+        and "Sift couldn't find the file. If you moved it, scan its new location." in applied.reason
+    )
     assert (managed.path / "Trip 2.mkv").exists()
 
 

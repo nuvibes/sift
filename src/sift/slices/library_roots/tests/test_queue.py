@@ -105,11 +105,9 @@ async def test_the_card_says_what_a_quarantined_download_is(settings: Settings) 
     """What is in the pile, before how long it stays: a download that was not the promised file."""
     survey = await QuarantineQueue(settings, Preferences(30)).survey(ADMIN)
 
-    assert survey.decision.startswith(
-        "Downloads that weren't the photo or video the page promised, held here for 30 days"
-    )
+    assert survey.decision.startswith("Downloads that turned out not to be a photo or video.")
     # Every refusal of a file somebody added, whatever the reason: none is listed.
-    assert "A file you upload, drop or paste that Sift can't import appears here too." in (
+    assert "Files you upload, drop or paste also appear here if Sift can't import them." in (
         survey.decision
     )
 
@@ -171,7 +169,12 @@ async def test_the_skipped_card_says_nothing_was_moved() -> None:
     """The skipped card says nothing was moved."""
     survey = await SkippedQueue(Rejections()).survey(ADMIN)  # type: ignore[arg-type]
 
-    assert "leaves them where they are" in survey.decision
+    assert (
+        "Sift couldn't import these files, or you removed them from Sift. To "
+        "include a file in the next scan, choose Try again. If you removed the "
+        "file, it comes back without its Tags, People, Collections, Loops, ratings, "
+        "Favorites, views, sharing or Hidden status."
+    ) in survey.decision
 
 
 async def test_a_library_with_nothing_skipped_is_a_card_at_zero() -> None:

@@ -52,9 +52,9 @@ MAXIMUM_TARGET_MB = 100_000
 #: Whose limit each preset starts at, said under its row.
 STARTS_AT: Mapping[Preset, str] = {
     Preset.SMALL: "Discord's upload limit without Nitro.",
-    Preset.STANDARD: "Discord's limit with Nitro Basic, or at boost level 2.",
-    Preset.LARGE: "Discord's limit at boost level 3.",
-    Preset.VERY_LARGE: "Discord's limit with Nitro.",
+    Preset.STANDARD: "Discord's upload limit with Nitro Basic, or at server boost level 2.",
+    Preset.LARGE: "Discord's upload limit at server boost level 3.",
+    Preset.VERY_LARGE: "Discord's upload limit with Nitro.",
 }
 
 
@@ -71,7 +71,7 @@ def said_size(megabytes: int) -> str:
 def size_help(preset: Preset) -> str:
     """One size's help line: the number it starts at and whose limit that is."""
     return (
-        f"Set the target size, which starts at {said_size(DEFAULTS[preset])}, {STARTS_AT[preset]}"
+        f"Default target file size is {said_size(DEFAULTS[preset])}, which is {STARTS_AT[preset]}"
     )
 
 
@@ -126,8 +126,8 @@ def register() -> None:
         section="Editing",
         # GIF is the app's word for a moving picture; the choices name the file format.
         label="Save GIFs as",
-        help="Choose the file format for part of a video you turn into a GIF.",
-        disclosure="A .gif file opens anywhere. WebP and AVIF are much smaller.",
+        help="Choose the file format for GIFs you create from a video.",
+        disclosure="A .gif file opens anywhere, but WebP and AVIF files are much smaller.",
         choices=list(GIF_FORMATS),
         choice_labels=list(GIF_FORMAT_LABELS),
         read_by=ReadBy.SERVER,

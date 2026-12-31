@@ -168,7 +168,7 @@ async def test_a_file_the_disk_keeps_stays_and_the_rest_of_the_folder_goes_and_i
 
     monkeypatch.setattr(service, "_unlink", kept)
 
-    with pytest.raises(refusals.DeleteRefused, match="couldn't delete the file from the disk"):
+    with pytest.raises(refusals.DeleteRefused, match=r"Sift couldn't delete the file\."):
         await deleter.remove_folder(folder.id, actor=admin)
 
     gone = [one for one in ids if one != ids[3]]
@@ -240,7 +240,7 @@ async def test_a_page_the_disk_keeps_whole_records_nothing_and_the_next_page_sti
     monkeypatch.setattr(service, "_unlink", refusing)
 
     if way == "folder":
-        with pytest.raises(refusals.DeleteRefused, match="couldn't delete the files from the disk"):
+        with pytest.raises(refusals.DeleteRefused, match=r"Sift couldn't delete the files\."):
             await deleter.remove_folder(folder.id, actor=admin)
     else:
         done = await deleter.remove_many(ids, mode="disk", actor=admin)

@@ -680,14 +680,14 @@ async def test_a_file_tried_and_not_described_is_waited_for_with_no_walk_after_i
     await jobs.switch_check(checked, service=service)  # type: ignore[arg-type]
 
     assert queue.queued == []
-    assert checked.note == "1 file" + TRIED.format(them="it")
+    assert checked.note == "1 file" + TRIED.format(they="It")
     assert (await service.library_set()).beside == weights.STANDARD
 
 
 TRIED = (
-    " couldn't be described with the new models, and may be on a drive that isn't connected. Sift"
-    " tries {them} again the next time it starts. To try sooner, press Describe again in"
-    " Settings > Smart Search."
+    " couldn't be processed with the new models. {they} may be on a drive "
+    "that isn't connected. Sift tries again the next time it starts, or when "
+    "you click Describe again in Settings > Smart Search."
 )
 
 
@@ -713,7 +713,7 @@ async def test_what_the_switch_waits_for_is_named_or_listed_to_who_may_see_it(
     await service.begin_switch()
     for asset_id in ids:
         await service.not_described_beside(asset_id)
-    words = TRIED.format(them="it" if count == 1 else "them")
+    words = TRIED.format(they="It" if count == 1 else "They")
     checked = Context(Queue())
     await jobs.switch_check(checked, service=service)  # type: ignore[arg-type]
     admin, guest = await create_user(temp_db, Role.ADMIN), await create_user(temp_db, Role.GUEST)
@@ -903,7 +903,9 @@ async def test_a_file_the_new_set_cannot_open_now_never_lets_the_switch_happen_b
 
     assert (await service.library_set()).reading == "compact"
     assert await service.held_back() == 1
-    assert checked.note is not None and checked.note.startswith("1 file couldn't be described")
+    assert checked.note is not None and checked.note.startswith(
+        "1 file couldn't be processed with the new models."
+    )
     from sift.kernel.access import Role, Viewer
 
     state = await service.switch_state(Viewer(id="admin", role=Role.ADMIN, show_hidden=True))

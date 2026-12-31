@@ -110,25 +110,33 @@ PAGE = 500
 #: behind it: one move runs at a time, and a long one to a slow disk never holds the others for good.
 TURN = 600
 
-AWAY = "The folder to move to isn't answering. Sift will try again by itself."
-FULL = "The folder to move to is full. Sift will try again by itself once there's room."
-NOTHING_READY = "Nothing in that folder is finished yet."
-GAVE_WAY = "The rest of the files move after the other moves that are waiting."
-RULE_GONE = "That rule was deleted, so nothing was moved."
-FOLDER_GONE = "The folder, or the folder its files move to, is no longer in your library."
-NOBODY = "The person who started this task is no longer a user, so nothing was changed."
-#: Where `_waits_for`'s sentence begins in what a rule says, last of its sentences.
-WAITS_SAID = re.compile(
-    r" ?(?:1 file isn't|[\d,]+ files aren't) finished yet\. (?:It|They) can move"
+AWAY = "Sift can't connect to the destination folder. It tries again automatically."
+FULL = (
+    "The disk with the destination folder is full. Sift tries again automatically"
+    " when there's enough space."
 )
-MAKING_ROOM = "The disk is nearly full, so Sift is moving finished files to another folder. This download continues after that."
+NOTHING_READY = "Sift hasn't finished processing any files in that folder yet."
+GAVE_WAY = "The remaining files move after other moves finish."
+RULE_GONE = "That rule was deleted, so Sift didn't move anything."
+FOLDER_GONE = "The origin folder or the destination folder isn't in your library anymore."
+NOBODY = "The person who started this task doesn't exist anymore, so Sift didn't change anything."
+#: Where `_waits_for`'s sentence begins in what a rule says, last of its sentences. A rule may still
+#: hold the one an older version wrote.
+WAITS_SAID = re.compile(
+    r" ?(?:(?:1 file isn't|[\d,]+ files aren't) finished yet\. (?:It|They) can move"
+    r"|Sift is still processing [\d,]+ files?\. (?:It|They) can move)"
+)
+MAKING_ROOM = (
+    "The disk is almost full, so Sift is moving finished files to another folder"
+    " first. This download continues afterwards."
+)
 #: What an Undo of a rule's moves says, of one file or many (`move_rows.put_back`).
 LEFT_AFTER_UNDO = (
-    "Undone. Move finished files leaves what you put back until it changes or you press Move now."
+    "Undone. Sift doesn't move these files again until they change or you click Move now."
 )
 ONLY_WHEN_ASKED = (
-    "The disk is nearly full, and its finished files move only when you ask. Press Move "
-    "now under Move finished files in Settings > Folders, then try again."
+    "The disk is almost full, and Sift only moves its finished files when you ask."
+    " Click Move now in Settings > Folders, then try again."
 )
 
 
@@ -607,8 +615,8 @@ class Mover:
     def _waits_for(self, rule_id: str) -> str | None:
         waiting = self._waiting.get(rule_id, 0)
         if waiting == 1:
-            return "1 file isn't finished yet. It can move once Sift's tasks on it are done."
-        many = f"{waiting:,} files aren't finished yet. They can move once Sift's tasks on them are done."
+            return "Sift is still processing 1 file. It can move when Sift is done."
+        many = f"Sift is still processing {waiting:,} files. They can move when Sift is done."
         return many if waiting else None
 
     def _use_press(self, rule_id: str, by: str | None) -> bool:
@@ -667,7 +675,9 @@ class Mover:
     async def _carry(self, context: JobContext) -> Ended | None:
         """A Move somebody pressed whose files go to another disk, small files several at once."""
         actor = await self._access.load_viewer(
-            context.require_str("actor_id", "This task needs to know who asked."),
+            context.require_str(
+                "actor_id", "Sift couldn't tell who started this task. Start the task again."
+            ),
             show_hidden=True,
         )
         folder_id = context.require_str("folder_id", "This task needs the folder to move to.")
@@ -901,8 +911,7 @@ async def _between(context: JobContext) -> None:
 
 #: `NOT_ANSWERING` where some of the files did go.
 SILENT_NOW = (
-    "The library folder isn't answering right now. Check that the folder's drive is connected, "
-    "then try again."
+    "Sift can't connect to the library folder. Check that its drive is connected, then try again."
 )
 
 
@@ -933,14 +942,14 @@ async def undo_moves(
 
 def _back_in_part(back: int, of: int, why: str) -> str:
     if back == 0:
-        return f"None of the {of:,} files went back to the folder it came from. {why}"
+        return f"Sift couldn't move any of the {of:,} files back. {why}"
     left = of - back
     stay = (
-        "The other file stays where it is"
+        "The other file wasn't moved back"
         if left == 1
-        else f"The other {left:,} stay where they are"
+        else f"The other {left:,} weren't moved back"
     )
-    return f"{back:,} of {of:,} files went back to the folder they came from. {stay}. {why}"
+    return f"Sift moved {back:,} of {of:,} files back. {stay}. {why}"
 
 
 class MoveReceipts:

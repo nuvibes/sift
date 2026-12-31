@@ -72,7 +72,7 @@ register_schedule(
     ScheduledTask(
         id="identify",
         title="Identify",
-        explain="Recognizes faces, describes files for Smart Search and reads watermarks.",
+        explain="Runs facial recognition, Smart Search and watermark recognition on your files.",
         job_type=IDENTIFY,
         needs_starter=True,
         reads=IDENTIFY_READS,

@@ -162,7 +162,7 @@ async def test_a_file_that_cannot_move_is_left_after_three_tries_and_the_row_sti
 
     said = await watched.said()
     assert said is not None
-    assert said.startswith("1 file stayed where it was: Sift couldn't copy the file")
+    assert said.startswith("1 file wasn't moved. Sift couldn't copy the file")
     assert said.endswith(WHEN_AGAIN)
 
 
@@ -185,7 +185,7 @@ async def test_the_other_files_go_on_and_the_run_still_counts_the_one_left(
 
     assert ended is not None and ended.ending is Ending.PARTLY
     assert ended.said is not None and ended.said.startswith("Moved 1 file")
-    assert "1 file stayed where it was" in ended.said
+    assert "1 file wasn't moved" in ended.said
     assert [one.name for one in watched.target.iterdir()] == ["b.mkv"]
     assert (await watched.said() or "").endswith(WHEN_AGAIN)
 
@@ -196,7 +196,7 @@ async def test_a_run_with_only_files_that_were_left_says_so(watched: Watched) ->
     ended = await watched.run()
 
     assert ended is not None and ended.ending is Ending.NOTHING_TO_DO
-    assert ended.said is not None and ended.said.startswith("1 file stayed where it was")
+    assert ended.said is not None and ended.said.startswith("1 file wasn't moved")
     assert (await watched.said() or "").endswith(WHEN_AGAIN)
 
 
@@ -258,13 +258,13 @@ async def test_a_file_waiting_for_its_name_goes_once_the_name_is_free(
     (watched.target / "b.mkv").write_bytes(b"another file")
     await watched.looks(TRIES + 1)
     said = await watched.said()
-    assert said is not None and said.startswith("2 files stayed where they were.")
+    assert said is not None and said.startswith("2 files weren't moved.")
 
     (watched.target / "b.mkv").unlink()
 
     assert await watched.look() == 1
     assert (watched.target / "b.mkv").stat().st_size > len(b"another file")
-    assert (await watched.said() or "").startswith("1 file stayed where it was")
+    assert (await watched.said() or "").startswith("1 file wasn't moved")
 
 
 async def test_a_day_is_not_up_a_second_early(watched: Watched) -> None:
@@ -337,7 +337,7 @@ async def test_a_path_that_would_be_too_long_is_left_at_once_and_the_file_is_nam
 
     said = await watched.said()
     assert said is not None
-    assert f'The full path of "{name}" in that folder would be too long' in said
+    assert f'The full path of "{name}" in the destination folder is too long for Windows' in said
     assert said.endswith(WHEN_AGAIN)
     assert await watched.mover.look() == 0
 

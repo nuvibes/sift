@@ -125,7 +125,7 @@ async def test_a_task_whose_folder_moves_while_it_reads_ends_done_and_not_failed
             await service.move_folder(
                 folder_id=folder.id, parent_id=None, name="quay", actor=Actor.sift(VIA_FOLDER)
             )
-            raise JobFailedPermanently("Sift couldn't read the file.")
+            raise JobFailedPermanently("Sift couldn't open the file.")
 
     async with running(reads):
         job_id = await job_queue.enqueue("thumbnail", {"asset_id": located.asset_id})
@@ -339,7 +339,10 @@ async def test_a_move_stops_only_the_tasks_reading_their_own_file_there(
         with being_moved(located.root_id, "harbor") as let_go:
             let_go()
             let_go()
-            with pytest.raises(JobHeld, match="starts again"):
+            with pytest.raises(
+                JobHeld,
+                match=r"The file moved while this task was running, so Sift is starting the task again\.",
+            ):
                 await reader
     over.set()
     await asyncio.gather(*others)

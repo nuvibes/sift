@@ -123,7 +123,7 @@ class LeftBehind:
 
 
 #: When files that were left are tried again, for the rule's own row.
-WHEN_AGAIN = "Sift tries again once a day, when a file changes, and when you press Move now."
+WHEN_AGAIN = "Sift tries again once a day, when a file changes, and when you click Move now."
 
 
 async def _marks(

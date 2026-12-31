@@ -216,7 +216,10 @@ async def test_a_file_written_to_while_the_delete_waits_stays(
     reading.refused = written_to
 
     if press is _one:
-        with pytest.raises(DeleteRefused, match="changed on the disk"):
+        with pytest.raises(
+            DeleteRefused,
+            match=r"Sift didn't delete the file because it changed after the last scan.",
+        ):
             await press(deleter, admin, *filed)
     else:
         await press(deleter, admin, *filed)

@@ -36,16 +36,16 @@ from sift.slices.semantic.whole_picture import WHOLE_PICTURE, WholePicture
 # The switch the task names has to be registered before the task is.
 settings.register()
 
-_DESCRIBES = "Describes new files, so Smart Search can find them by what they show."
+_DESCRIBES = "Processes new files so you can find them with Smart Search."
 
 #: Describing files for Smart Search, as a task; the feature switch is the consent.
 register_schedule(
     ScheduledTask(
         id="smart-search",
-        title="Describe files for Smart Search",
+        title="Process files for Smart Search",
         explain=(
-            f"{_DESCRIBES} To stop new models from describing your files again, use Stop and "
-            "delete in Settings > Smart Search."
+            f"{_DESCRIBES} To stop the new models from processing your files, use Stop and"
+            " delete in Settings > Smart Search."
         ),
         when_help=_DESCRIBES,
         job_type=SEMANTIC_DESCRIBE,

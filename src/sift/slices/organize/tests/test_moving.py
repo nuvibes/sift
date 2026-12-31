@@ -404,7 +404,10 @@ async def test_a_target_that_is_away_holds_the_rule_longer_each_time_and_then_it
 
     holds = []
     for _ in range(3):
-        with pytest.raises(JobHeld, match="isn't answering") as held:
+        with pytest.raises(
+            JobHeld,
+            match=r"Sift can't connect to the destination folder. It tries again automatically.",
+        ) as held:
             await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
         holds.append(held.value.retry_in)
         waiting = await mover.rules.get(rule.id)
@@ -468,7 +471,13 @@ async def test_a_target_that_goes_away_part_way_holds_the_rule(
 
     monkeypatch.setattr(transfer, "room_for", room_until_the_copy)
 
-    with pytest.raises(JobHeld, match="isn't answering"):
+    with pytest.raises(
+        JobHeld,
+        match=(
+            r"Sift can't connect to the destination folder. It tries again "
+            r"automatically."
+        ),
+    ):
         await mover.run(_Task({"rule_id": rule.id}))  # type: ignore[arg-type]
     assert _files(managed.path) == ["a.mp4"]
 
@@ -491,8 +500,8 @@ async def test_a_file_the_target_refuses_stays_and_the_rule_says_why(
     said = await mover.rules.get(rule.id)
     assert said is not None and said.said is not None
     assert said.said == (
-        '1 file stayed where it was: A file or folder named "a.mp4" is already in that folder, '
-        "so the file stays where it is."
+        '1 file wasn\'t moved. A file or folder named "a.mp4" already exists in '
+        "the destination folder, so Sift didn't move the file."
     )
     assert ended == Ended(Ending.PARTLY, f"Moved 0 files (0 B). {said.said}")
 
@@ -513,7 +522,7 @@ async def test_several_files_the_target_refuses_are_counted_in_the_plural(
 
     said = await mover.rules.get(rule.id)
     assert said is not None and said.said is not None
-    assert said.said == f"2 files stayed where they were: {transfer.SAME_NAME}"
+    assert said.said == f"2 files weren't moved. {transfer.SAME_NAME}"
 
 
 async def test_files_that_stay_for_different_reasons_are_counted_by_each(
@@ -540,10 +549,10 @@ async def test_files_that_stay_for_different_reasons_are_counted_by_each(
 
     said = await mover.rules.get(rule.id)
     assert said is not None and said.said == (
-        "3 files stayed where they were. 2 files: Sift couldn't copy the file to that folder "
-        "because the file or the folder couldn't be found, so the file stays where it was. "
-        '1 file: A file or folder named "a.mp4" is already in that folder, so the file stays '
-        "where it is."
+        "3 files weren't moved. 2 files: Sift couldn't copy the file to "
+        "the destination folder because Sift couldn't find the file or folder. "
+        '1 file: A file or folder named "a.mp4" already '
+        "exists in the destination folder, so Sift didn't move the file."
     )
     assert ended == Ended(Ending.PARTLY, f"Moved 0 files (0 B). {said.said}")
 
@@ -870,7 +879,9 @@ async def test_sifts_own_move_is_refused_as_a_move_is(
     added = await add_file(managed, "a.mp4")
     with pytest.raises(OrganizeRefused):
         await organizer.move_to("no-such-copy", root_id=second_managed.root.id, rel_path="a.mp4")
-    with pytest.raises(OrganizeRefused, match="can't use that name"):
+    with pytest.raises(
+        OrganizeRefused, match=r"Windows doesn't allow that filename. Choose a different name."
+    ):
         await organizer.move_to(added.location.id, root_id=second_managed.root.id, rel_path="../a")
     with pytest.raises(OrganizeRefused, match="already in that folder"):
         await organizer.move_to(added.location.id, root_id=managed.root.id, rel_path="a.mp4")

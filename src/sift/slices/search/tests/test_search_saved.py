@@ -246,7 +246,7 @@ def test_an_account_may_not_keep_more_saved_searches_than_the_cap(
     full = client.post("/api/search/saved", json={"name": "One more", "query": "tags:beach"})
     assert full.status_code == 409
     assert full.json()["detail"] == (
-        f"You already have {MAX_SAVED_SEARCHES} saved filters. Delete one to save another."
+        f"You can have up to {MAX_SAVED_SEARCHES} saved filters. Delete one to save another."
     )
     assert full.headers.get("Sift-Said") == "words"
 

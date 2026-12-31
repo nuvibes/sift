@@ -53,7 +53,7 @@ def _service(request: Request) -> LoopService:
 
 def _missing() -> HTTPException:
     return HTTPException(
-        status.HTTP_404_NOT_FOUND, "That loop couldn't be found. It may have been deleted."
+        status.HTTP_404_NOT_FOUND, "Sift couldn't find that Loop. It may have been deleted."
     )
 
 

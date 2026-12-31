@@ -114,9 +114,7 @@ class EditService:
                 viewer=viewer,
             )
         if asset.media_type == _GIF:
-            raise Refused(
-                "Sift can't edit a GIF, because trimming one would mean encoding every frame again."
-            )
+            raise Refused("You can't trim a GIF.")
         # A CHECK constraint names exactly the three kinds; kept for when a fourth arrives.
         raise Refused("Sift can't edit this kind of file.")  # pragma: no cover
 
@@ -135,7 +133,7 @@ class EditService:
         if asset is None:
             raise NotFound(OUT_OF_REACH)
         if not viewer.is_admin:
-            raise NotAllowed("Only an admin can edit files.")
+            raise NotAllowed("Only admins can edit files.")
         return asset
 
     async def _filename(
@@ -166,13 +164,15 @@ class EditService:
         self, asset: Asset, request: EditRequest, *, filename: str | None, viewer: Viewer
     ) -> EditVerdict:
         if any(step.operation not in ON_STILLS for step in request.steps):
-            raise Refused("You can crop, resize or rotate a photo, but not cut it.")
+            raise Refused("You can crop, resize or rotate a photo, but not trim it.")
         fmt = operations.still_format_for(asset.mime)
         if fmt is None:
-            raise Refused("Sift can't save a picture in that format.")
+            raise Refused("Sift can't save a picture in this format.")
         if asset.width is None or asset.height is None:
             # A refusal that fixes itself once probing has run.
-            return _refused(asset.id, "Sift hasn't measured this picture yet. Try again shortly.")
+            return _refused(
+                asset.id, "Sift hasn't processed this picture yet. Try again in a moment."
+            )
 
         seen = Shape(asset.width, asset.height)
 
@@ -214,16 +214,18 @@ class EditService:
             raise Refused("You can trim or clip a video, but not crop it.")
         fmt = operations.moving_format_for(asset.mime)
         if fmt is None:
-            raise Refused("Sift can't cut a file in that format without encoding it again.")
+            raise Refused("Sift can't trim a file in this format.")
 
         start = step.start_ms or 0
         length = step.duration_ms or 0
         if asset.duration_ms is None:
-            return _refused(asset.id, "Sift hasn't measured this video yet. Try again shortly.")
+            return _refused(
+                asset.id, "Sift hasn't processed this video yet. Try again in a moment."
+            )
         if start >= asset.duration_ms:
             return _refused(asset.id, "The start you chose is after the end of the video.")
         if start + length > asset.duration_ms:
-            return _refused(asset.id, "The end you chose is past the end of the video.")
+            return _refused(asset.id, "The end you chose is after the end of the video.")
 
         # Asked once, so the copy's name and its limits follow the same format.
         gif_format = await self._gif_format() if step.operation is Operation.GIF else None
@@ -271,8 +273,8 @@ class EditService:
         # The name stays in the answer: it is what the person is asked to change, ending included.
         return _refused(
             verdict.asset_id,
-            f"There's already a file called \u2018{verdict.output_filename}\u2019 in the same "
-            "folder. Rename or move that file, then save again.",
+            f"A file called \u2018{verdict.output_filename}\u2019 already exists in the same"
+            " folder. Rename or move it, then save again.",
         ).model_copy(update={"output_filename": verdict.output_filename})
 
     async def _writability(
@@ -310,7 +312,7 @@ class EditService:
         """Queue the edit after asking the verdict again; the client is never where a rule lives."""
         answer = await self.verdict(asset_id, request, viewer=viewer)
         if not answer.allowed or answer.output_filename is None:
-            raise Refused(answer.reason or "Sift won't do that to this file.")
+            raise Refused(answer.reason or "Sift can't do that to this file.")
 
         # The settled request, which the name in `answer` was built from.
         asked = settled(request)
@@ -398,19 +400,16 @@ def _step_refusal(step: EditStep, shape: Shape) -> str | None:
         box_width, box_height = step.width or 0, step.height or 0
         if box_width < 2 or box_height < 2:
             # A rectangle that snapped to nothing; usually a tap.
-            return "The area you selected is too small to crop to. Drag a larger area."
+            return "The area you selected is too small. Select a larger area."
         if left + box_width > shape.width or top + box_height > shape.height:
             return (
-                f"The area you selected falls outside the picture, which is {shape.width} by "
+                f"The area you selected is outside the picture, which is {shape.width} by "
                 f"{shape.height}."
             )
         return None
     if step.operation is Operation.RESIZE:
         if (step.width or 0) > shape.width:
-            return (
-                f"This picture is only {shape.width} pixels across. A wider copy can't add "
-                "detail that isn't there, and the file would be bigger and softer."
-            )
+            return f"This picture is only {shape.width} pixels wide. A larger size doesn't improve its quality."
         return None
     return None
 
@@ -421,20 +420,19 @@ def _too_long(operation: Operation, length_ms: int, gif_format: str | None) -> s
         allowed = LONGEST_GIF_MS[gif_format]
         if length_ms > allowed:
             reason = (
-                "A GIF stores every frame whole, so a longer one is enormous."
+                "Long GIFs are very large files."
                 if gif_format == "gif"
-                else "Save a clip instead for a longer piece."
+                else "Save a clip instead for a longer section."
             )
             named = GIF_FORMAT_NAMES[gif_format]
             return (
-                f"{named.article.capitalize()} {named.spoken} can be at most "
-                f"{allowed // 1000} seconds. {reason}"
+                f"{named.article.capitalize()} {named.spoken} can be up to {allowed // 1000}"
+                f" seconds long. {reason}"
             )
     if operation is Operation.CLIP and length_ms > LONGEST_EXACT_CUT_MS:
         return (
-            f"A clip can be at most {LONGEST_EXACT_CUT_MS // 60_000} minutes, because it's "
-            "rebuilt frame by frame so it begins exactly where you marked it. Trim it instead to "
-            "take a longer piece."
+            f"A clip can be up to {LONGEST_EXACT_CUT_MS // 60_000} minutes long. For a longer"
+            " section, use Trim instead."
         )
     return None
 

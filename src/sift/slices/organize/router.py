@@ -590,7 +590,7 @@ async def remove_rule(
 ) -> None:
     """Take a folder's rule away; files already moved stay where they are."""
     if not await mover.rules.remove(rule_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That rule no longer exists.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That rule doesn't exist anymore.")
     log.info("organize.rule_removed", rule_id=rule_id, by=viewer.id)
 
 
@@ -603,7 +603,7 @@ async def move_now(
     """Move finished files now: one rule's, or every rule's without `rule_id`."""
     queued = await mover.press(rule_id, by=viewer.id)
     if rule_id is not None and not queued:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That rule no longer exists.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That rule doesn't exist anymore.")
     return MoveNowDone(queued=len(queued))
 
 

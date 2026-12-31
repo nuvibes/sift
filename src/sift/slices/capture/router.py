@@ -102,9 +102,7 @@ async def import_url(
 ) -> DownloadAccepted:
     """Hand a link to the downloader. It fetches the original and imports it; watch the download."""
     if not usable_source_url(body.url):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "That doesn't look like a link Sift can download."
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Sift can't download that link.")
     download_id = await _submit_download(
         request, url=body.url, dest_folder_id=body.dest_folder_id, requested_by=viewer.id
     )
@@ -132,7 +130,7 @@ async def import_clipboard(
     """
     decision = route_capture(url=url, has_bytes=file is not None)
     if decision is None:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "There was no link or file to add.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Add a link or a file first.")
 
     if decision is Route.DOWNLOAD:
         # route_capture returns DOWNLOAD only for a usable url, and IMPORT only when bytes are here;

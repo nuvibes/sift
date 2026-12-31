@@ -120,7 +120,7 @@ Choose how Sift writes a time of day, such as when a file was added or a task la
 
 ### Times viewed
 
-Show an eye with how many times you've opened the file.
+Show an eye icon with the number of times you've viewed the file.
 
 - **Path**: [Settings > Appearance > Times viewed](/settings/appearance#appearance.tile.views)
 - **Default**: Only when you point at the tile
@@ -131,7 +131,7 @@ Show an eye with how many times you've opened the file.
 
 ### O counter
 
-Show a drop with the file's O count.
+Show a drop icon with the file's O count.
 
 - **Path**: [Settings > Appearance > O counter](/settings/appearance#appearance.tile.o_count)
 - **Default**: Only when you point at the tile
@@ -142,7 +142,7 @@ Show a drop with the file's O count.
 
 ### Pinned
 
-Show a pin on files you've pinned to the top.
+Show a pin icon on files you pinned to the top.
 
 - **Path**: [Settings > Appearance > Pinned](/settings/appearance#appearance.tile.pinned)
 - **Default**: Only when you point at the tile
@@ -153,9 +153,9 @@ Show a pin on files you've pinned to the top.
 
 ### Shared or private
 
-Show a badge on files you've shared with a guest or kept private from one.
+Show an icon on files you shared with guests or restricted.
 
-The badge never shows which guest.
+The icon doesn't show which guest.
 
 - **Path**: [Settings > Appearance > Shared or private](/settings/appearance#appearance.tile.sharing)
 - **Default**: Only when you point at the tile
@@ -166,7 +166,7 @@ The badge never shows which guest.
 
 ### Hidden
 
-Show a crossed-out eye on files you've hidden.
+Show a crossed-out eye icon on files you've hidden.
 
 - **Path**: [Settings > Appearance > Hidden](/settings/appearance#appearance.tile.hidden)
 - **Default**: Only when you point at the tile
@@ -177,9 +177,9 @@ Show a crossed-out eye on files you've hidden.
 
 ### Heart
 
-Show a heart you can press to favorite a file.
+Show a heart you can click to add a file to your Favorites.
 
-Without the heart, you can still favorite a file from its page or its menu.
+If you turn this off, you can still add a file to your Favorites from its page or menu.
 
 - **Path**: [Settings > Appearance > Heart](/settings/appearance#appearance.tile.favorite)
 - **Default**: Only when you point at the tile
@@ -192,7 +192,7 @@ Without the heart, you can still favorite a file from its page or its menu.
 
 Show your rating beside the heart.
 
-Open a file to rate it.
+To rate a file, open it.
 
 - **Path**: [Settings > Appearance > Rating](/settings/appearance#appearance.tile.rating)
 - **Default**: Only when you point at the tile
@@ -203,7 +203,7 @@ Open a file to rate it.
 
 ### The word GIF
 
-Show the word GIF in the corner of a looping picture, where a video shows its length.
+Show GIF in the corner of GIFs. Videos show their length there instead.
 
 - **Path**: [Settings > Appearance > The word GIF](/settings/appearance#appearance.tile.gif)
 - **Default**: Always
@@ -214,7 +214,7 @@ Show the word GIF in the corner of a looping picture, where a video shows its le
 
 ### Duration
 
-Show how long a video runs in its bottom corner.
+Show a video's length in the bottom corner.
 
 - **Path**: [Settings > Appearance > Duration](/settings/appearance#appearance.tile.duration)
 - **Default**: Always
@@ -225,7 +225,7 @@ Show how long a video runs in its bottom corner.
 
 ### Importing tiles
 
-Show shimmering Importing tiles for files being imported, instead of only the count at the top of the page.
+Show shimmering tiles for files while Sift imports them, instead of only the count at the top of the page.
 
 - **Path**: [Settings > Appearance > Importing tiles](/settings/appearance#appearance.importing_tiles)
 - **Default**: Off

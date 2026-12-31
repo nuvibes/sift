@@ -165,7 +165,9 @@ def test_it_is_browsed(root_path: Path, deep: Path) -> None:
 def test_its_folder_has_a_date_and_is_found_on_the_disk(root_path: Path, deep: Path) -> None:
     assert _created_at(deep.parent) is not None
     assert service_module._folder_on_disk(root_path, DEEP) == deep.parent
-    with pytest.raises(LibraryWriteRefused, match="already in that folder"):
+    with pytest.raises(
+        LibraryWriteRefused, match=r'" already exists in that folder. Choose a different name.'
+    ):
         service_module._folder_on_disk(root_path, FILE)
 
 

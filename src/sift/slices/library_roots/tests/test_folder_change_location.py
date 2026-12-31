@@ -537,7 +537,10 @@ async def test_a_folder_sift_keeps_its_own_files_in_is_refused(
 ) -> None:
     assert isinstance(mover.changer, FolderChanger)
     italy = await library_store.upsert_folder(root.id, "trips/italy")
-    with pytest.raises(OrganizeRefused, match="Sift keeps its own files in that folder"):
+    with pytest.raises(
+        OrganizeRefused,
+        match=r"Sift stores its own data in that folder\. Choose a folder that only contains your media\.",
+    ):
         await mover.changer.plan(italy.id, str(settings.data_dir / "italy"))
 
 
@@ -607,7 +610,10 @@ async def test_a_change_waits_for_a_scan_of_its_library_folder(
 
     monkeypatch.setattr(mover.changer, "_scanning", scanning)
 
-    with pytest.raises(JobHeld, match="A scan of this library folder is running"):
+    with pytest.raises(
+        JobHeld,
+        match=r"Sift is scanning this library folder\. The move starts when the scan is done\.",
+    ):
         await mover.run(task)  # type: ignore[arg-type]
 
     assert scanned == [root.id]
@@ -694,12 +700,12 @@ async def test_a_file_the_move_refuses_holds_the_change_with_why_it_stayed(
 
     async def refusing(self: Organizer, location_id: str, **kwargs: Any) -> Any:
         if str(kwargs["rel_path"]).endswith("a.mp4"):
-            raise OrganizeRefused("That file is open in another program.")
+            raise OrganizeRefused("That file is open in another app.")
         return await real(self, location_id, **kwargs)
 
     monkeypatch.setattr(Organizer, "move_to", refusing)
 
-    with pytest.raises(JobHeld, match="That file is open in another program") as held:
+    with pytest.raises(JobHeld, match="That file is open in another app") as held:
         await mover.run(task)  # type: ignore[arg-type]
 
     assert str(held.value).endswith(changing.STILL_THERE)
@@ -719,10 +725,10 @@ async def test_what_has_no_row_and_cannot_move_holds_the_change(
 ) -> None:
     task = await _start(mover, library_store, root, tmp_path / "elsewhere" / "italy")
     stayed = transfer.Stayed()
-    stayed.add("notes.txt is open in another program.")
+    stayed.add("notes.txt is open in another app.")
     monkeypatch.setattr(transfer, "carry_loose", lambda *args: (0, stayed))
 
-    with pytest.raises(JobHeld, match=r"notes\.txt is open in another program"):
+    with pytest.raises(JobHeld, match=r"Sift tries again automatically\."):
         await mover.run(task)  # type: ignore[arg-type]
 
     assert await FolderChanges(temp_db).open() != []

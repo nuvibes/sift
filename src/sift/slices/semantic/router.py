@@ -67,7 +67,7 @@ def _service(request: Request) -> SemanticService:
 def _off() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="Smart Search is turned off. Turn it on in Settings > Smart Search.",
+        detail="Smart Search is off. Turn it on in Settings > Smart Search.",
     )
 
 
@@ -224,7 +224,7 @@ async def read_held_back(
 def _no_switch() -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_409_CONFLICT,
-        detail="This library already uses the new models, so there's nothing to switch.",
+        detail="This library already uses the new models.",
     )
 
 
