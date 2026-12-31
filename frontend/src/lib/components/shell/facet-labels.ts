@@ -576,6 +576,16 @@ export function bothNarrowings(
 	return asked;
 }
 
+/** What a page asks with beside what its address holds: nothing on Browse. */
+export function besideTheAddress(
+	query: Record<string, string>,
+	chosen: Record<string, string | string[]>
+): Record<string, string> {
+	return Object.fromEntries(
+		Object.entries(query).filter(([name, value]) => ![chosen[name] ?? []].flat().includes(value))
+	);
+}
+
 // A History line's files (`?filed=<site>~<source>~<day>[~<box>]`), decided on the server.
 
 /** The three parameters, in the order their chips are drawn. */

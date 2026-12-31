@@ -138,6 +138,7 @@ from sift.kernel.db_readers import (
     STATEMENT_WINDOW,
     STATEMENTS_KEPT,
     PointRead,
+    ReadPool,
     StatementBudget,
     StatementRun,
     _all_rows,
@@ -383,7 +384,7 @@ def readers_for(workers: int) -> int:
     return max(DEFAULT_READERS, workers + READER_HEADROOM)
 
 
-class Database(InlinePointReads, SchemaAtStart):
+class Database(ReadPool, InlinePointReads, SchemaAtStart):
     """The handle: one write connection behind a lock, plus a pool of readers. Kernel only: a
     direct read of assets walks past the access layer's permission checks."""
 
@@ -814,38 +815,6 @@ class Database(InlinePointReads, SchemaAtStart):
                 work()
             except Exception:
                 log.exception("db.after_commit_failed")
-
-    async def _borrow(self) -> aiosqlite.Connection:
-        """An idle read connection, or a new one while under the ceiling. New ones open one at a
-        time: each parses the whole schema, and many parsing together in one process take seconds
-        each and slow the writer's statements several times over while they do. A borrower that
-        waited for its turn takes a connection given back meanwhile rather than open another."""
-        if not self._read_pool.empty() or self._opened >= self._readers:
-            return await self._read_pool.get()
-        async with self._opening:
-            if self._read_pool.empty() and self._opened < self._readers:
-                # Counted before the await, so the ceiling holds whatever else is waiting.
-                self._opened += 1
-                try:
-                    return await self._open()
-                except BaseException:
-                    self._opened -= 1
-                    raise
-        return await self._read_pool.get()
-
-    @asynccontextmanager
-    async def read(self) -> AsyncIterator[aiosqlite.Connection]:
-        """Borrow a read connection. Not serialized: WAL readers run concurrently."""
-        if self._writer is None:
-            raise DatabaseError("the database is not open: call connect() first")
-        connection = await self._borrow()
-        try:
-            yield connection
-        except BaseException as failure:
-            self.damage.noticed(failure, source="read")
-            raise
-        finally:
-            self._read_pool.put_nowait(connection)
 
     @asynccontextmanager
     async def sweep(self, what: str = "sweep") -> AsyncIterator[aiosqlite.Connection]:

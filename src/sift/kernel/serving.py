@@ -1,14 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Serving a file, and answering "I already have this" without sending it again."""
+"""Serving a file, answering "I already have this" without sending it again, and stopping the work
+for an answer nobody waits for."""
 
 from __future__ import annotations
 
+import asyncio
 import os
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from email.utils import parsedate_to_datetime
+from functools import wraps
 from pathlib import Path
 
 from starlette.datastructures import Headers
+from starlette.exceptions import HTTPException
 from starlette.requests import Request
 from starlette.responses import FileResponse, Response
 
@@ -31,6 +35,42 @@ KEEPABLE = {"Cache-Control": f"private, max-age={KEEPABLE_SECONDS}, immutable"}
 
 #: The client builds addresses with it; a token under another name is answered carefully.
 ART_KEY = "v"
+
+
+#: The status of an answer whose asker left before it was ready: nobody reads it but the log.
+ASKER_LEFT = 499
+
+
+async def _left(request: Request) -> None:
+    """Returns once whoever sent this request has closed its connection."""
+    while (await request.receive())["type"] != "http.disconnect":
+        pass
+
+
+def while_waited_for[**Asked, T](
+    route: Callable[Asked, Awaitable[T]],
+) -> Callable[Asked, Awaitable[T]]:
+    """A read's route, stopped when its page has gone: a filter ticked before the last answer came
+    leaves that answer wanted by nobody, and its reads would hold up the one that is. Only for a
+    route that reads: a write is never left half pressed. The route takes its `Request`."""
+
+    @wraps(route)
+    async def answered(*args: Asked.args, **kwargs: Asked.kwargs) -> T:
+        request = next(one for one in (*args, *kwargs.values()) if isinstance(one, Request))
+        working = asyncio.ensure_future(route(*args, **kwargs))
+        leaving = asyncio.ensure_future(_left(request))
+        try:
+            await asyncio.wait({working, leaving}, return_when=asyncio.FIRST_COMPLETED)
+            if working.done():
+                return working.result()
+            leaving.result()  # Its own fault, where listening for the page is what failed.
+            raise HTTPException(ASKER_LEFT, "Nobody is waiting for this answer")
+        finally:
+            leaving.cancel()
+            working.cancel()
+            await asyncio.wait({working, leaving})
+
+    return answered
 
 
 def art_version(digests: str | None, stamp: int) -> str | None:

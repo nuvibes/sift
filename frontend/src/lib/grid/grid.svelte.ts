@@ -33,6 +33,7 @@ import {
 	withoutNewcomers,
 	type WallReader
 } from './coming-in';
+import { heardWidth, lastOf, widened } from './shuffle-width';
 import { layJoined, lowered, movedSeam, roomAbove } from './joined';
 import { FAVORITED_ORDERS } from './sort-state.svelte';
 
@@ -56,7 +57,7 @@ export function stretchOf(item: GridItem): { at?: number; until?: number } {
 	return { at: item.start_ms, until: item.end_ms };
 }
 
-type AssetPage = Omit<components['schemas']['AssetPageResponse'], 'items'> & {
+export type AssetPage = Omit<components['schemas']['AssetPageResponse'], 'items'> & {
 	items: GridItem[];
 };
 
@@ -128,32 +129,6 @@ const CONTINUABLE = new Set([
 /* WHAT A WALL ASKS FOR: a repeated parameter means "all of these" (`bothNarrowings`). */
 export type WallQuery = Record<string, string | readonly string[]>;
 
-/* The width each shuffle's first page answered, by seed: sent back with the seed on every later
-   ask, so files added meanwhile cannot reshuffle a walk. The oldest goes past `WIDTHS_KEPT`. */
-const shuffleWidths = new Map<string, number>();
-const WIDTHS_KEPT = 64;
-
-/** The question with its shuffle's width, where an earlier page of the same shuffle said one. */
-export function widened<Q extends Record<string, unknown>>(query: Q): Q {
-	const seed = lastOf(query.seed as string | readonly string[] | undefined);
-	if (lastOf(query.sort as string | readonly string[] | undefined) !== 'random' || !seed)
-		return query;
-	const width = shuffleWidths.get(seed);
-	return width === undefined ? query : { ...query, shuffle_width: String(width) };
-}
-
-/** Keep the width a shuffle's page answered, the first time its seed is heard. */
-export function heardWidth(query: WallQuery, answer: AssetPage): void {
-	const seed = lastOf(query.seed);
-	const width = answer.shuffle_width;
-	if (lastOf(query.sort) !== 'random' || !seed || width == null || shuffleWidths.has(seed)) return;
-	shuffleWidths.set(seed, width);
-	if (shuffleWidths.size > WIDTHS_KEPT) {
-		const oldest = shuffleWidths.keys().next().value;
-		if (oldest !== undefined) shuffleWidths.delete(oldest);
-	}
-}
-
 /** One read of a list, its shuffle's width sent and kept. */
 export async function readList(
 	source: RowSource,
@@ -198,11 +173,6 @@ export function continuable(query: WallQuery): boolean {
 	// A pinned wall or a photo set's own order cannot continue from a row (the server answers 422).
 	if (flagged(lastOf(query.pinned_first)) || query.photo_set) return false;
 	return CONTINUABLE.has(lastOf(query.sort) ?? 'newest');
-}
-
-/* Only fields naming things a file carries several of ever repeat. */
-function lastOf(value: string | readonly string[] | undefined): string | undefined {
-	return Array.isArray(value) ? value[value.length - 1] : (value as string | undefined);
 }
 
 /** Whether a query flag is on, in any of the spellings the server accepts as true. */
@@ -754,11 +724,23 @@ export class Grid {
 		return span + Math.max(0, total - this.#landedTotal - above);
 	}
 
-	/** Load the page that begins here; the generation check keeps an older answer from landing. */
+	/* What stops the read on its way, once a newer one has taken its place. */
+	#stop = new AbortController();
+
+	/** The screen has gone: the read on its way is nobody's. */
+	leave(): void {
+		this.#generation += 1;
+		this.#stop.abort();
+	}
+
+	/** Load the page that begins here; the generation check keeps an older answer from landing, and
+	 *  the server stops working on it. */
 	async loadAt(query: WallQuery, start: PageStart, options: ReadOptions = {}): Promise<void> {
 		// A catch-up nobody asked for never replaces a page somebody did: it waits for that page.
 		if (this.#holdsBack(options)) return;
 		const generation = ++this.#generation;
+		this.#stop.abort();
+		const { signal } = (this.#stop = new AbortController());
 		this.#out = () => this.loadAt(query, start, { ...options, taken: true });
 		if (!options.quiet) this.loading = true;
 		this.reading = true;
@@ -796,7 +778,10 @@ export class Grid {
 
 				const asked = askFor(query, start, { attempt, fromEnd, size, at }, collected);
 
-				const answer = await api.get<AssetPage>(this.source.path, { query: widened(asked) });
+				const answer = await api.get<AssetPage>(this.source.path, {
+					query: widened(asked),
+					signal
+				});
 				if (generation !== this.#generation) return;
 				heardWidth(query, answer);
 

@@ -31,6 +31,8 @@ it.each([
 	['a person, with another chosen', { people: 'ada' }, { people: 'grace' }, 'people'],
 	['an open folder, with what was chosen', { tags: 'a|b', in: 'one' }, { tags: 'a|b' }, 'in'],
 	['Browse', {}, { tags: 'beach' }, undefined],
+	['Browse asking its own address', { tags: 'beach' }, { tags: 'beach' }, undefined],
+	['Browse, with a filter given twice', { tags: 'b' }, { tags: ['a', 'b'] }, undefined],
 	['Hidden', { hidden: 'true' }, {}, undefined]
 ])('tells %s apart from what was chosen there', (_page, query, chosen, own) => {
 	expect(ownFilter(query as Record<string, string>, chosen).own).toBe(own);

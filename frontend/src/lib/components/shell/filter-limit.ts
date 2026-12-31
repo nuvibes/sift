@@ -7,7 +7,7 @@
 
 import names from './counted-parameters.json';
 import { taken } from '$lib/search/query-parts';
-import { FILING_PARAMETERS } from './facet-labels';
+import { besideTheAddress, FILING_PARAMETERS } from './facet-labels';
 
 /* Every spelling the server reads a filter under, the older ones included; a test holds the two
    lists equal. */
@@ -35,14 +35,13 @@ export function filtersIn(query: Record<string, string | string[]>, typed: numbe
 	return held;
 }
 
-/** Which of the filters a page asks with is the page itself, for the server to leave out of the count
- *  (`OWN` in `filter_parse.py`): `people` on a person's page, whatever else is chosen there. A page
- *  may repeat what the address chose, so a name the address has not is taken first. */
+/** Which filter is the page itself, which the server leaves out of the count: `people` on a person's. */
 export function ownFilter(
 	query: Record<string, string>,
-	chosen: Record<string, unknown>
+	chosen: Record<string, string | string[]>
 ): { [OWN]?: string } {
-	const held = Object.keys(query).filter((name) => COUNTED.has(name) && query[name]);
+	const its = besideTheAddress(query, chosen);
+	const held = Object.keys(its).filter((name) => COUNTED.has(name) && its[name]);
 	const own = held.find((name) => !(name in chosen)) ?? held.at(-1);
 	return own === undefined ? {} : { [OWN]: own };
 }

@@ -209,3 +209,42 @@ async def test_askers_at_the_same_moment_share_one_count() -> None:
 
     assert list(answers) == [1, 1, 1]
     assert asked == 1
+
+
+async def test_the_last_asker_to_leave_stops_the_computation() -> None:
+    memo: MarkedMemo[int] = MarkedMemo()
+    ended: list[str] = []
+
+    async def compute() -> int:
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            ended.append("stopped")
+            raise
+        return 1
+
+    first = asyncio.ensure_future(memo.get("facets", "m1", compute))
+    second = asyncio.ensure_future(memo.get("facets", "m1", compute))
+    await asyncio.sleep(0)
+    first.cancel()
+    await asyncio.wait({first})
+    assert ended == [], "the one still waiting lost its answer"
+
+    second.cancel()
+    await asyncio.wait({second})
+    await asyncio.sleep(0)
+
+    assert ended == ["stopped"]
+
+
+async def test_an_asker_who_comes_as_the_last_one_leaves_starts_one_of_its_own() -> None:
+    memo: MarkedMemo[int] = MarkedMemo()
+    slow = _Slow()
+    gone = asyncio.ensure_future(memo.get("facets", "m1", slow))
+    await asyncio.sleep(0)
+    gone.cancel()
+    comes = asyncio.ensure_future(memo.get("facets", "m1", slow))
+    await asyncio.wait({gone})
+    slow.go.set()
+
+    assert await comes == 2

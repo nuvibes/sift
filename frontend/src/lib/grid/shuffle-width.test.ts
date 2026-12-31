@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { heardWidth, widened } from './grid.svelte';
+import { heardWidth, widened } from './shuffle-width';
 
 type Answered = Parameters<typeof heardWidth>[1];
 

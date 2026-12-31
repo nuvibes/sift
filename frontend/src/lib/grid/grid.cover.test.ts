@@ -1,6 +1,8 @@
 /* The size every wall shares, the width a shuffle is walked at, and a file taken off a wall. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Grid, gridSize, heardWidth, widened, type GridItem } from './grid.svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '$lib/api/client';
+import { Grid, gridSize, type GridItem } from './grid.svelte';
+import { heardWidth, widened } from './shuffle-width';
 import { PAGE_SCREENS, SIZE_STEPS } from './justify';
 
 type Answer = Parameters<typeof heardWidth>[1];
@@ -121,5 +123,56 @@ describe('a file taken off the wall', () => {
 
 		expect(grid.items).toHaveLength(3);
 		expect([grid.loaded, grid.total, grid.totalBytes]).toEqual([3, 40, 900]);
+	});
+});
+
+describe('a page asked for before the last one landed', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	it('stops the read it replaces, and keeps its own', async () => {
+		const signals: AbortSignal[] = [];
+		vi.spyOn(api, 'get').mockImplementation((_path, options) => {
+			signals.push(options!.signal!);
+			return new Promise(() => {});
+		});
+		const grid = new Grid();
+
+		void grid.loadAt({ tags: 'one' }, { at: 0 });
+		void grid.loadAt({ tags: 'two' }, { at: 0 });
+
+		expect(signals.map((one) => one.aborted)).toEqual([true, false]);
+	});
+
+	it('says nothing of the one it stopped', async () => {
+		vi.spyOn(api, 'get').mockImplementation(
+			(_path, options) =>
+				new Promise((_, refuse) =>
+					options!.signal!.addEventListener('abort', () => refuse(new Error('stopped')))
+				)
+		);
+		const grid = new Grid();
+
+		const first = grid.loadAt({ tags: 'one' }, { at: 0 });
+		void grid.loadAt({ tags: 'two' }, { at: 0 });
+		await first;
+
+		expect([grid.failed, grid.reading]).toEqual([null, true]);
+	});
+
+	it('stops the read on its way when the wall goes, and says nothing', async () => {
+		let sent: AbortSignal | undefined;
+		vi.spyOn(api, 'get').mockImplementation((_path, options) => {
+			sent = options!.signal!;
+			return new Promise((_, refuse) =>
+				sent!.addEventListener('abort', () => refuse(new Error('stopped')))
+			);
+		});
+		const grid = new Grid();
+		const reading = grid.loadAt({}, { at: 0 });
+
+		grid.leave();
+		await reading;
+
+		expect([sent?.aborted, grid.failed]).toEqual([true, null]);
 	});
 });

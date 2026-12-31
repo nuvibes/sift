@@ -3,16 +3,24 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import re
 import sqlite3
 import statistics
 import sys
 import time
 from collections import deque
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+import aiosqlite
 
 from sift.kernel.db_base import PRAGMAS, DatabaseError, Params, Row
+from sift.kernel.db_damage import DamageWatch
 from sift.kernel.db_library import _read_only_uri
 
 # The flat WARNING bar until a statement has a number of its own (`StatementBudget`).
@@ -291,6 +299,75 @@ def _all_rows(connection: sqlite3.Connection, sql: str, params: Params) -> list[
         return list(cursor.fetchall())
     finally:
         cursor.close()
+
+
+#: How often a read being stopped is interrupted again: SQLite stops only a statement under way,
+#: and the next of a read of several may begin just after.
+_STOP_AGAIN_SECONDS = 0.01
+
+
+async def read_stopped(connection: aiosqlite.Connection) -> None:
+    """Stop what this read connection still runs for an asker who has gone, and wait until it is
+    idle and holds no transaction, so whoever borrows it next meets nothing of that read."""
+    with contextlib.suppress(ValueError):  # Closed meanwhile: there is nothing left to stop.
+        idle = asyncio.ensure_future(connection._execute(lambda: None))  # type: ignore[no-untyped-call]
+        while not idle.done():
+            connection._conn.interrupt()
+            await asyncio.wait({idle}, timeout=_STOP_AGAIN_SECONDS)
+        idle.result()
+        if connection.in_transaction:
+            await connection.rollback()
+
+
+class ReadPool:
+    """The read connections, opened as they are needed and borrowed one read at a time."""
+
+    damage: DamageWatch
+    _writer: aiosqlite.Connection | None
+    _readers: int
+    _opened: int
+    _opening: asyncio.Lock
+    _read_pool: asyncio.Queue[aiosqlite.Connection]
+
+    if TYPE_CHECKING:
+
+        async def _open(self, *, writer: bool = False) -> aiosqlite.Connection: ...
+
+    async def _borrow(self) -> aiosqlite.Connection:
+        """An idle read connection, or a new one while under the ceiling. New ones open one at a
+        time: each parses the whole schema, and many parsing together in one process take seconds
+        each and slow the writer's statements several times over while they do. A borrower that
+        waited for its turn takes a connection given back meanwhile rather than open another."""
+        if not self._read_pool.empty() or self._opened >= self._readers:
+            return await self._read_pool.get()
+        async with self._opening:
+            if self._read_pool.empty() and self._opened < self._readers:
+                # Counted before the await, so the ceiling holds whatever else is waiting.
+                self._opened += 1
+                try:
+                    return await self._open()
+                except BaseException:
+                    self._opened -= 1
+                    raise
+        return await self._read_pool.get()
+
+    @asynccontextmanager
+    async def read(self) -> AsyncIterator[aiosqlite.Connection]:
+        """Borrow a read connection. Not serialized: WAL readers run concurrently. A cancelled
+        read is stopped where it is, not left to run to its end with nobody to answer."""
+        if self._writer is None:
+            raise DatabaseError("the database is not open: call connect() first")
+        connection = await self._borrow()
+        try:
+            yield connection
+        except asyncio.CancelledError:
+            await read_stopped(connection)
+            raise
+        except BaseException as failure:
+            self.damage.noticed(failure, source="read")
+            raise
+        finally:
+            self._read_pool.put_nowait(connection)
 
 
 def _refuse_writes(sql: str) -> None:

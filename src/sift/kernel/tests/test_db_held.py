@@ -121,12 +121,12 @@ async def test_a_read_nobody_waits_for_any_more_leaves_no_row(things: Database) 
     asked = asyncio.create_task(things.fetch_held(paused, {}))
     assert await asyncio.to_thread(reading.wait, _LONGEST)
     asked.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await asked
     # The next borrower's read, asked while the first is still on the connection's thread.
     after = asyncio.create_task(things.fetch_held(_read("\nSELECT 9"), {}))
     await asyncio.sleep(0)
     go_on.set()
+    with pytest.raises(asyncio.CancelledError):
+        await asked
     assert [row[0] for row in await after] == [1, 1]
     assert await _left(things) == (0, False)
 

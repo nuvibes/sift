@@ -38,6 +38,8 @@
 	import SearchRefused from '$lib/components/shell/SearchRefused.svelte';
 	import { unreadIn, unreadSays } from '$lib/search/refusal';
 	import { screenBar } from '$lib/components/shell/screen-bar.svelte';
+	import { asQuery } from '$lib/components/shell/filter-bar.svelte';
+	import { besideTheAddress } from '$lib/components/shell/facet-labels';
 	import { wallHeld } from '$lib/components/entity/TabLayer.svelte';
 	import type { IconName } from '$lib/design/icons';
 	import HiddenDialog from '$lib/components/HiddenDialog.svelte';
@@ -432,11 +434,14 @@
 	const mine = Symbol('asset-grid');
 	const leaving = wallHeld();
 
-	/* What this wall is, in the words the bar reads; the rows' route is asked `query`. */
-	const barQuery = $derived<Record<string, string>>({
-		...(source.files ?? {}),
-		...(filesQuery ?? query)
-	});
+	/* What this wall is, in the words the bar reads; the rows' route is asked `query`. Less what the
+	   address holds, which the bar reads there itself: said twice, a pick would be counted twice. */
+	const barQuery = $derived<Record<string, string>>(
+		besideTheAddress(
+			{ ...(source.files ?? {}), ...(filesQuery ?? query) },
+			asQuery(new URLSearchParams(address.url.search))
+		)
+	);
 
 	$effect(() => {
 		if (leaving()) return;
@@ -459,6 +464,7 @@
 	});
 
 	$effect(() => () => screenBar.release(mine));
+	$effect(() => () => grid.leave());
 
 	/* Whether the anchor in the address is ours to honour: only on arrival at a link. */
 	let arriving = true;

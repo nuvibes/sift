@@ -4,6 +4,7 @@ the standard library's logging primitives. Lines written before the library open
 
 from __future__ import annotations
 
+import asyncio
 import atexit
 import functools
 import hashlib
@@ -971,11 +972,13 @@ def timing_hook(
     log = get_logger(_TIMING_LOGGER)
     started = time.perf_counter()
     timing = Timing(started)
-    failed = False
+    failed = stopped = False
     try:
         yield timing
-    except BaseException:
+    except BaseException as failure:
         failed = True
+        # Whoever asked has gone: over early, and nothing went wrong.
+        stopped = isinstance(failure, asyncio.CancelledError)
         raise
     finally:
         ended = time.perf_counter()
@@ -991,7 +994,7 @@ def timing_hook(
             split = {**split, "loop_backlog_ms": backlog_ms}
         chosen = level
         if (slow_ms is not None and not failed and judged_ms > slow_ms and not behind) or (
-            failed and level == "debug"
+            failed and not stopped and level == "debug"
         ):
             chosen = "warning" if failed else max(level, SLOW_LEVEL, key=_LOG_LEVELS.__getitem__)
         _report_work(stage, elapsed_ms)

@@ -13,7 +13,8 @@
  * the whole of this behaviour, and it is the one thing a test without a browser can see.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
+import { api } from '$lib/api/client';
 import AssetGrid from './AssetGrid.svelte';
 import { LOOP_SOURCE } from '$lib/grid/grid.svelte';
 import { screenBar } from '$lib/components/shell/screen-bar.svelte';
@@ -194,6 +195,32 @@ describe('a screen that carries its own constraint', () => {
 
 		expect(sent.q).toBe('tags:beach');
 	});
+
+	it('tells the bar nothing of its own there, so a pick is one question and not two', async () => {
+		at.url = new URL('http://localhost/browse?tags=beach&media=image');
+
+		const sent = await grid({ tags: 'beach', media: 'image' });
+
+		expect(screenBar.tools.query).toEqual({});
+		expect(sent.own, 'a filter somebody chose was called the page itself').toBeUndefined();
+	});
+});
+
+it('stops the page on its way when somebody leaves the screen', async () => {
+	let sent: AbortSignal | undefined;
+	vi.mocked(api.get).mockImplementationOnce(((_path: string, options: { signal: AbortSignal }) => {
+		sent = options.signal;
+		return new Promise(() => {});
+	}) as never);
+	host = document.createElement('div');
+	document.body.append(host);
+	const wall = mount(AssetGrid, { target: host, props: { query: {}, title: 'Files', empty: '' } });
+	flushSync();
+	expect(sent?.aborted).toBe(false);
+
+	await unmount(wall);
+
+	expect(sent?.aborted).toBe(true);
 });
 
 describe("a wall of marks takes the bar's filters", () => {

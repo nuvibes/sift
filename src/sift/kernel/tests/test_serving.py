@@ -4,15 +4,18 @@ answers is a full download."""
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
 from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
+from starlette.exceptions import HTTPException
 
 from sift import client
 from sift.kernel import serving
 from sift.kernel.serving import (
+    ASKER_LEFT,
     CAREFUL,
     KEEPABLE,
     already_held,
@@ -21,6 +24,7 @@ from sift.kernel.serving import (
     face_version,
     keeps,
     serve_file,
+    while_waited_for,
 )
 
 CACHE = {"Cache-Control": "private, no-cache"}
@@ -341,3 +345,66 @@ def test_a_picture_nobody_can_say_carries_no_place_is_not_served(tmp_path: Path)
         return await serve_file(request, broken, media_type="video/mp4", headers=CACHE)
 
     assert TestClient(app).get("/clip").status_code == 404
+
+
+class TestAnAnswerNobodyWaitsFor:
+    """A read whose page has gone is stopped, and one whose page waits is answered."""
+
+    @staticmethod
+    def _request(leaves: asyncio.Event) -> Request:
+        heard = iter([{"type": "http.request", "body": b"", "more_body": False}])
+
+        async def receive() -> dict[str, object]:
+            for message in heard:
+                return message
+            await leaves.wait()
+            return {"type": "http.disconnect"}
+
+        scope = {"type": "http", "method": "GET", "query_string": b"", "headers": []}
+        return Request(scope, receive)
+
+    async def test_the_work_is_stopped_once_the_page_has_gone(self) -> None:
+        leaves, working, ended = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+        @while_waited_for
+        async def read(request: Request) -> str:
+            working.set()
+            try:
+                await asyncio.Event().wait()
+            finally:
+                ended.set()
+            return "an answer"
+
+        answer = asyncio.ensure_future(read(self._request(leaves)))
+        await working.wait()
+        leaves.set()
+        async with asyncio.timeout(5):
+            with pytest.raises(HTTPException) as gone:
+                await answer
+
+        assert (gone.value.status_code, ended.is_set()) == (ASKER_LEFT, True)
+
+    async def test_a_page_still_there_gets_its_answer_or_the_routes_own_refusal(self) -> None:
+        @while_waited_for
+        async def read(request: Request, *, refuse: bool) -> str:
+            await asyncio.sleep(0)
+            if refuse:
+                raise HTTPException(422, "no such order")
+            return "an answer"
+
+        assert await read(self._request(asyncio.Event()), refuse=False) == "an answer"
+        with pytest.raises(HTTPException) as refused:
+            await read(self._request(asyncio.Event()), refuse=True)
+        assert refused.value.status_code == 422
+
+    async def test_a_fault_in_listening_is_told_as_itself(self) -> None:
+        async def receive() -> dict[str, object]:
+            raise RuntimeError("the connection broke")
+
+        @while_waited_for
+        async def read(request: Request) -> str:
+            await asyncio.Event().wait()
+            return "an answer"
+
+        with pytest.raises(RuntimeError, match="the connection broke"):
+            await read(Request({"type": "http", "method": "GET", "headers": []}, receive))

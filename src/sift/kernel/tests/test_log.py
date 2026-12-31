@@ -4,6 +4,7 @@ quietly carries what it was meant to hide."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import socket
@@ -584,6 +585,18 @@ def test_a_failed_demoted_timing_escalates_to_warning(capsys: pytest.CaptureFixt
     record = _timing_record(capsys.readouterr().out, "db.read")
     assert record is not None
     assert record["level"] == "warning"
+
+
+def test_a_demoted_timing_stopped_for_an_asker_who_left_is_no_warning(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    configure_logging("INFO", redact_personal=True)
+    with (
+        pytest.raises(asyncio.CancelledError),
+        timing_hook("db.read", level="debug", slow_ms=0.0, sql="SELECT 1"),
+    ):
+        raise asyncio.CancelledError
+    assert _timing_record(capsys.readouterr().out, "db.read") is None
 
 
 def test_an_ordinary_timing_still_logs_at_info(capsys: pytest.CaptureFixture[str]) -> None:

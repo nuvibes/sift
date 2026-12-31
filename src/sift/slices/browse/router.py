@@ -62,7 +62,7 @@ from sift.kernel.partial_write import UNCHANGED
 from sift.kernel.sampling import sprite_frames
 from sift.kernel.seams import DisagreementSeam, FilterEngine, Narrowed, ReindexSeam
 from sift.kernel.selections import SELECTIONS, Selections
-from sift.kernel.serving import keeps, serve_file
+from sift.kernel.serving import keeps, serve_file, while_waited_for
 from sift.kernel.wire import FacetCounts, FacetValue, UndoPoint, filter_problems
 from sift.kernel.wiring import FILTER_ENGINE, SETTINGS_HUB, part_of
 from sift.kernel.workbench import Workbench
@@ -327,6 +327,7 @@ async def _summaries(
 
 
 @router.get("/assets")
+@while_waited_for
 async def list_assets(
     request: Request,
     service: Annotated[BrowseService, Depends(_service)],
@@ -408,6 +409,7 @@ async def list_assets(
 
 
 @router.get("/assets/facets")
+@while_waited_for
 async def asset_facets(
     request: Request,
     engine: Annotated[FilterEngine, Depends(_filters)],
@@ -449,6 +451,7 @@ MAX_FACET_COLUMNS = 16
 
 
 @router.get("/assets/facets/columns")
+@while_waited_for
 async def asset_facet_columns(
     request: Request,
     engine: Annotated[FilterEngine, Depends(_filters)],
