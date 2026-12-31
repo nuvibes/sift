@@ -48,6 +48,8 @@
     "slices/delete/gone.py",
     "slices/delete/service.py",
     "slices/delete/unlinking.py",
+    "slices/faces/folder_import.py",
+    "slices/faces/references.py",
     "slices/library_roots/browse.py",
     "slices/library_roots/catch_up.py",
     "slices/library_roots/moved_folders.py",
@@ -69,6 +71,8 @@
     "slices/performance/uncached.py",
     "slices/player/router.py",
     "slices/player/service.py",
+    "slices/stash_migration/deciding.py",
+    "slices/stash_migration/service_read.py",
     "slices/swap/ingest.py",
     "slices/swap/leftovers.py",
     "slices/swap/pieces.py",
@@ -176,10 +180,6 @@
     "wiring/staging.py": "a download's options, no file"
   },
   "owed": [
-    "slices/faces/folder_import.py",
-    "slices/faces/references.py",
-    "slices/stash_migration/deciding.py",
-    "slices/stash_migration/reader.py",
-    "slices/stash_migration/service_read.py"
+    "slices/stash_migration/reader.py"
   ]
 }

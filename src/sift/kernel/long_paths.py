@@ -7,6 +7,7 @@ import contextlib
 import errno
 import os
 import re
+import stat
 import sys
 import tempfile
 from functools import cache
@@ -82,6 +83,18 @@ def mode_of(path: Path) -> int | None:
         if failure.errno in _NOT_THERE or code in _NOT_THERE_ON_WINDOWS:
             return None
         raise
+
+
+def is_file(path: Path) -> bool:
+    """`Path.is_file` for a path of any length. Blocking."""
+    mode = mode_of(path)
+    return mode is not None and stat.S_ISREG(mode)
+
+
+def is_folder(path: Path) -> bool:
+    """`Path.is_dir` for a path of any length. Blocking."""
+    mode = mode_of(path)
+    return mode is not None and stat.S_ISDIR(mode)
 
 
 def tool_path(path: str | os.PathLike[str]) -> str:

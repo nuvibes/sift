@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import io
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -20,6 +21,7 @@ import numpy as np
 from sift.kernel.config import Settings
 from sift.kernel.ingress import ALLOWED_MEDIA, Kind
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import is_file, is_folder, listed, open_whole, read_bytes
 from sift.kernel.text import clean_stored_text
 from sift.kernel.threads import waits_on_storage
 from sift.slices.faces import crop as cropping
@@ -259,8 +261,8 @@ def images_in(folder: Path) -> list[Path]:
     """The pictures in one person's folder; reads the disk, so call it off the loop."""
     return [
         image
-        for image in sorted(folder.iterdir())
-        if image.suffix.lower() in REFERENCE_SUFFIXES and image.is_file()
+        for image in sorted(path for path, _entry in listed(folder))
+        if image.suffix.lower() in REFERENCE_SUFFIXES and is_file(image)
     ]
 
 
@@ -272,21 +274,21 @@ def not_photos_in(folder: Path) -> list[Path]:
     """The files in one person's folder that `images_in` passes over; reads the disk."""
     return [
         other
-        for other in sorted(folder.iterdir())
+        for other in sorted(path for path, _entry in listed(folder))
         if other.suffix.lower() not in REFERENCE_SUFFIXES
         and not other.name.startswith(".")
         and other.name.lower() not in _SYSTEM_FILES
-        and other.is_file()
+        and is_file(other)
     ]
 
 
 def picture_digests(folder: Path) -> list[str]:
     """The identity of each picture `images_in` lists. Reads the disk: call it off the loop."""
-    return [cropping.digest(image.read_bytes()) for image in images_in(folder)]
+    return [cropping.digest(read_bytes(image)) for image in images_in(folder)]
 
 
 def folders_in(root: Path) -> list[Path]:
-    return [child for child in sorted(root.iterdir()) if child.is_dir()]
+    return [child for child in sorted(path for path, _entry in listed(root)) if is_folder(child)]
 
 
 def mark_near_duplicates(report: PersonReport) -> None:
@@ -326,9 +328,9 @@ def read_sheet(root: Path) -> Sheet:
     links: dict[str, tuple[str, ...]] = {}
     for name in SHEET_NAMES:
         path = root / name
-        if not path.is_file():
+        if not is_file(path):
             continue
-        with path.open(newline="", encoding="utf-8-sig") as handle:
+        with io.TextIOWrapper(open_whole(path, "rb"), encoding="utf-8-sig", newline="") as handle:
             reader = csv.DictReader(handle)
             headings = {
                 (field or "").strip().casefold(): field for field in (reader.fieldnames or [])

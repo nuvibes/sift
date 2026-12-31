@@ -45,10 +45,14 @@ other.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (a Stash database is not a Sift library; it is read through a read-only copy here and nowhere else)
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
+from urllib.parse import quote
+
+from sift.kernel.long_paths import drop_scratch, read_bytes, real_path, system_path
 
 #: The Stash schema versions this reads.
 SUPPORTED_VERSIONS = (85, 86)
@@ -69,6 +73,15 @@ NO_ROOM_FOR_THE_COPY = (
 )
 
 
+def _address(path: Path, *flags: str) -> str:
+    """The `file:` address SQLite opens `path` by, which is what can say it is only read. An
+    extended path has no address `as_uri` can write: SQLite takes it whole, every sign escaped."""
+    real = real_path(path)
+    whole = system_path(real)
+    named = real.as_uri() if whole == str(real) else f"file:{quote(whole, safe='')}"
+    return f"{named}?{'&'.join(flags)}"
+
+
 def copy_in(source: Path, target: Path) -> None:
     """Copy a Stash database to `target` through SQLite's own backup, reading it read-only.
 
@@ -76,15 +89,15 @@ def copy_in(source: Path, target: Path) -> None:
     the file, and a file copied while Stash runs is a torn database that opens and is quietly
     missing whatever the log held. The source is opened `mode=ro`, so it is never written.
     """
-    target.parent.mkdir(parents=True, exist_ok=True)
-    # nosemgrep: sift-no-file-removal-outside-delete-trash (the reader's own copy of a Stash database, under Sift's cache; never a library file)
-    target.unlink(missing_ok=True)
+    os.makedirs(system_path(target.parent), exist_ok=True)
+    # The reader's own copy of a Stash database, under Sift's cache.
+    drop_scratch(target)
     try:
-        reading = sqlite3.connect(f"{source.resolve().as_uri()}?mode=ro", uri=True)
+        reading = sqlite3.connect(_address(source, "mode=ro"), uri=True)
     except sqlite3.Error as unopenable:
         raise NotAStashDatabase("Sift couldn't open that file as a database.") from unopenable
     try:
-        writing = sqlite3.connect(target)
+        writing = sqlite3.connect(system_path(target))
         try:
             reading.backup(writing, pages=_COPY_PAGES)
         except sqlite3.DatabaseError as broken:
@@ -107,7 +120,7 @@ def open_copy(copy: Path) -> sqlite3.Connection:
     awaited before the next, and the pool may hand each call a different thread.
     """
     connection = sqlite3.connect(
-        f"{copy.resolve().as_uri()}?mode=ro&immutable=1", uri=True, check_same_thread=False
+        _address(copy, "mode=ro", "immutable=1"), uri=True, check_same_thread=False
     )
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA trusted_schema=OFF")
@@ -810,7 +823,7 @@ def picture_of(connection: sqlite3.Connection, checksum: str, folder: Path | Non
         return None
     for place in (folder / wanted[:2] / wanted[2:4] / wanted, folder / wanted):
         try:
-            return place.read_bytes()
+            return read_bytes(place)
         except OSError:
             continue
     return None

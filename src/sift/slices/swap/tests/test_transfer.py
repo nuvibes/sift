@@ -525,7 +525,6 @@ def test_two_streams_writing_the_first_chunks_of_one_file_keep_both(
     transfer.write_chunk(staged, 1, b"b" * 4, chunk_size=4)
     # What the second stream saw when it looked, a moment before the first stream's create.
     monkeypatch.setattr(Path, "exists", lambda self: False)
-    monkeypatch.setattr(transfer, "mode_of", lambda _path: None)
     transfer.write_chunk(staged, 0, b"a" * 4, chunk_size=4)
     monkeypatch.undo()
 

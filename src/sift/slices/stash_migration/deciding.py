@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -10,6 +11,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from sift.kernel.jobs import JobContext, TaskRun
+from sift.kernel.long_paths import is_file, open_whole
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.vocabulary import VIA_STASH_LIBRARY, VIA_STASH_UNATTACHED
 from sift.slices.stash_migration import reader
@@ -291,8 +293,12 @@ def _database_in(folder: Path) -> Path | None:
     Only a file inside the folder is answered: a database named elsewhere is chosen by its file."""
     candidates: list[Path] = []
     config = folder / STASH_CONFIG
-    if config.is_file():
-        named = _DATABASE_LINE.search(config.read_text(encoding="utf-8", errors="replace"))
+    if is_file(config):
+        # As text, so a line ends where it ends whichever system wrote it.
+        with io.TextIOWrapper(
+            open_whole(config, "rb"), encoding="utf-8", errors="replace"
+        ) as reading:
+            named = _DATABASE_LINE.search(reading.read())
         if named is not None:
             said = named.group(1).strip("'\"")
             candidates += [folder / said, folder / PurePosixPath(said.replace("\\", "/")).name]
@@ -302,7 +308,7 @@ def _database_in(folder: Path) -> Path | None:
             inside = confine(folder, candidate)
         except PathEscape:
             continue
-        if inside.is_file():
+        if is_file(inside):
             return inside
     return None
 

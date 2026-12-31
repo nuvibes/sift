@@ -13,6 +13,7 @@ from typing import Any
 from sift.kernel.access import Viewer
 from sift.kernel.jobs import JobQueue, JobState
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import drop_scratch, is_file, is_folder, read_bytes
 from sift.kernel.paths import PathEscape, confine
 from sift.kernel.vocabulary import VIA_STASH_UNATTACHED
 from sift.kernel.whole_file import write_json_whole
@@ -75,12 +76,12 @@ class ReadMixin(StashBase):
         sit in one folder, so a folder is refused; Stash's `config.yml` stands for the database it
         names beside it."""
         found = await self._confined(chosen, "Stash's database")
-        if await asyncio.to_thread(found.is_dir):
+        if await asyncio.to_thread(is_folder, found):
             raise StashRefused(
                 f"That's a folder. Choose Stash's database file, {STASH_DATABASE}, or its "
                 f"{STASH_CONFIG}."
             )
-        if not await asyncio.to_thread(found.is_file):
+        if not await asyncio.to_thread(is_file, found):
             raise StashRefused("There's no file there. Check the name and try again.")
         if found.name.casefold() != STASH_CONFIG:
             return found
@@ -100,7 +101,7 @@ class ReadMixin(StashBase):
             await asyncio.to_thread(reader.copy_in, source, copy)
             summary = await asyncio.to_thread(_summary_of, copy)
         except NotAStashDatabase as refused:
-            await asyncio.to_thread(copy.unlink, True)
+            await asyncio.to_thread(drop_scratch, copy)
             raise StashRefused(str(refused)) from refused
         mapping = await self._proposed(summary.folders)
         # `source` names the Stash database this read came from, which is what tells one Stash's
@@ -161,13 +162,11 @@ class ReadMixin(StashBase):
         arrive. `mapping` is the folder match as it stands now (`_matched_now`).
         """
         copy = self.folder / COPY_NAME
-        if not await asyncio.to_thread(copy.is_file):
+        if not await asyncio.to_thread(is_file, copy):
             return None
         try:
             summary = await asyncio.to_thread(_summary_of, copy)
-            plan = json.loads(
-                await asyncio.to_thread((self.folder / PLAN_NAME).read_text, encoding="utf-8")
-            )
+            plan = json.loads(await asyncio.to_thread(read_bytes, self.folder / PLAN_NAME))
         except (NotAStashDatabase, OSError, ValueError):
             return None
         mapping = await self._matched_now(summary.folders, dict(plan.get("mapping") or {}))
@@ -214,11 +213,11 @@ class ReadMixin(StashBase):
         folder: str | None = None
         if pictures and blobs and blobs.strip():
             found = await self._confined(blobs)
-            if not await asyncio.to_thread(found.is_dir):
+            if not await asyncio.to_thread(is_folder, found):
                 raise StashRefused("There's no folder there. Check the blobs folder and try again.")
             folder = str(found)
         plan_path = self.folder / PLAN_NAME
-        plan = json.loads(await asyncio.to_thread(plan_path.read_text, encoding="utf-8"))
+        plan = json.loads(await asyncio.to_thread(read_bytes, plan_path))
         plan["pictures"] = bool(pictures)
         plan["blobs"] = folder
         await asyncio.to_thread(write_json_whole, plan_path, plan)

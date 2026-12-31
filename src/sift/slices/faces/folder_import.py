@@ -19,6 +19,7 @@ from sift.kernel.access.sentences import and_then
 from sift.kernel.access.sentences import people as people_counted
 from sift.kernel.jobs import JobContext, JobFailedPermanently, JobPaused, JobQueue
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import real_path, stat_whole, system_tree
 from sift.kernel.sizes import size_said
 from sift.slices.faces import tuning
 from sift.slices.faces.models import Finding
@@ -127,7 +128,7 @@ def read_folder(root: Path) -> FolderListing:
     for folder in people:
         for image in images_in(folder):
             pictures += 1
-            size += image.stat().st_size
+            size += stat_whole(image).st_size
             if pictures > MAX_FOLDER_FILES or size > MAX_FOLDER_BYTES:
                 return FolderListing(people=people, pictures=pictures, size=size)
     return FolderListing(people=people, pictures=pictures, size=size)
@@ -334,7 +335,7 @@ async def import_folder(
         if staged and root is not None and context.stopping() != "pause":
             # A copy of a browser's upload under Sift's own cache, made for this task alone.
             # nosemgrep: sift-no-file-removal-outside-delete-trash
-            await asyncio.to_thread(shutil.rmtree, root, True)
+            await asyncio.to_thread(shutil.rmtree, system_tree(root), True)
 
 
 #: The name a staged upload's folder is given under the scratch folder (`FaceService.scratch_root`).
@@ -362,7 +363,7 @@ async def _folder_of(context: JobContext, service: FaceService) -> Path:
         raise JobFailedPermanently(
             "Sift no longer has the folder this import was reading. Choose the folder again."
         )
-    folder = await asyncio.to_thread(lambda: (granted / within).resolve())
+    folder = await asyncio.to_thread(real_path, granted / within)
     if not inside(folder, granted):
         raise JobFailedPermanently("That folder isn't inside one you gave Sift.")
     return folder
