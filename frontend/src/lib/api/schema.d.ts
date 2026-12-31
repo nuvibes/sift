@@ -5925,7 +5925,8 @@ export interface paths {
         /**
          * List Roots
          * @description Every library root. Admin-only: the list describes the server's disk, and from outside
-         *     it names each root without its path or this computer.
+         *     it names each root without its path or this computer. While Hidden is locked, a folder in it
+         *     is not listed, and `hidden_left_out` says that some are not.
          *     Without `wait`, no share is asked whether it answers: its `reachable` and `presence` are null.
          */
         get: operations["list_roots_api_library_roots_get"];
@@ -8436,7 +8437,8 @@ export interface paths {
         post: operations["start_switch_api_semantic_switch_post"];
         /**
          * Stop Switch
-         * @description Stop describing with the new models and remove what they made; the library reads on.
+         * @description Stop describing with the new models and remove what they made; the library reads on. The
+         *     files only they described are described with the models read.
          */
         delete: operations["stop_switch_api_semantic_switch_delete"];
         options?: never;
@@ -24406,6 +24408,11 @@ export interface components {
         };
         /** RootsView */
         RootsView: {
+            /**
+             * Hidden Left Out
+             * @default false
+             */
+            hidden_left_out: boolean;
             /** Roots */
             roots: components["schemas"]["RootView"][];
         };
@@ -35109,7 +35116,7 @@ export interface operations {
                     "application/json": components["schemas"]["MadeFromFingerprints"];
                 };
             };
-            /** @description A person here already answers to that name. */
+            /** @description You already have a Person with that name. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -42226,7 +42233,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The screen can't use that control. */
+            /** @description You can't use that control on this screen. */
             409: {
                 headers: {
                     [name: string]: unknown;

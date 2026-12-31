@@ -26,6 +26,8 @@ function answered(root: Root, heard: Root | undefined): Root {
 
 export class Library {
 	roots = $state<Root[]>([]);
+	/** Whether a folder in Hidden is not among them, Hidden being locked. */
+	hiddenLeftOut = $state(false);
 	folders = $state<Folder[]>([]);
 	/** Whether the server answered when this asked for the roots. */
 	canManage = $state(false);
@@ -55,6 +57,7 @@ export class Library {
 		/* THE ROOTS ARE AN ADMIN'S QUESTION, SO ONLY AN ADMIN ASKS IT. */
 		if (!session.isAdmin) {
 			this.roots = [];
+			this.hiddenLeftOut = false;
 			this.canManage = false;
 			this.loading = false;
 			return;
@@ -62,9 +65,11 @@ export class Library {
 
 		try {
 			// The list first: whether each share answers can take seconds to learn, so it comes after.
-			const { roots } = await api.get<components['schemas']['RootsView']>('/library/roots', {
+			const listed = await api.get<components['schemas']['RootsView']>('/library/roots', {
 				query: { wait: false }
 			});
+			const { roots } = listed;
+			this.hiddenLeftOut = listed.hidden_left_out === true;
 			const before = new Map(this.roots.map((root) => [root.id, root]));
 			this.roots = roots.map((root) =>
 				notAsked(root) ? answered(root, before.get(root.id)) : root
@@ -80,6 +85,7 @@ export class Library {
 				toasts.show(messageOf(error), { tone: 'error', failure: error });
 			}
 			this.roots = [];
+			this.hiddenLeftOut = false;
 			this.canManage = false;
 		}
 		this.loading = false;

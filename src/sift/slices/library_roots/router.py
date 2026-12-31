@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from functools import partial
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Annotated, Literal
@@ -316,16 +317,24 @@ async def list_roots(
     wait: Annotated[bool, Query()] = True,
 ) -> RootsView:
     """Every library root. Admin-only: the list describes the server's disk, and from outside
-    it names each root without its path or this computer.
+    it names each root without its path or this computer. While Hidden is locked, a folder in it
+    is not listed, and `hidden_left_out` says that some are not.
     Without `wait`, no share is asked whether it answers: its `reachable` and `presence` are null."""
     hidden = await library.hidden_roots(viewer.id)
     # Whose folders may still arrive: a scan of the root or of a folder in it, waiting or running.
     scanning = {str(payload.get("root_id")) for payload in await queue.live_payloads(SCAN)}
-    roots = await library.roots()
+    every = await library.roots()
     # A root not yet scanned has no top folder, so no mark.
     tops = {
         folder.root_id: folder for folder in await access.visible_folders(viewer, top_level=True)
     }
+    left_out = set[str]()
+    if not viewer.show_hidden:
+        # Hidden as a library folder, or as the top folder its row's own menu hides.
+        opened = replace(viewer, show_hidden=True)
+        there = {one.root_id for one in await access.visible_folders(opened, top_level=True)}
+        left_out = hidden | (there - tops.keys())
+    roots = [root for root in every if root.id not in left_out]
     marks = await access.visible_marks(
         viewer, ObjectType.FOLDER, [folder.id for folder in tops.values()]
     )
@@ -359,7 +368,8 @@ async def list_roots(
                 placed=not answering_outside(),
             )
             for root in roots
-        ]
+        ],
+        hidden_left_out=len(roots) < len(every),
     )
 
 

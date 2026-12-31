@@ -27035,6 +27035,11 @@
       },
       "RootsView": {
         "properties": {
+          "hidden_left_out": {
+            "default": false,
+            "title": "Hidden Left Out",
+            "type": "boolean"
+          },
           "roots": {
             "items": {
               "$ref": "#/components/schemas/RootView"
@@ -27044,7 +27049,8 @@
           }
         },
         "required": [
-          "roots"
+          "roots",
+          "hidden_left_out"
         ],
         "title": "RootsView",
         "type": "object"
@@ -48131,7 +48137,7 @@
                 }
               }
             },
-            "description": "A person here already answers to that name."
+            "description": "You already have a Person with that name."
           },
           "422": {
             "content": {
@@ -53135,7 +53141,7 @@
     },
     "/api/library/roots": {
       "get": {
-        "description": "Every library root. Admin-only: the list describes the server's disk, and from outside\nit names each root without its path or this computer.\nWithout `wait`, no share is asked whether it answers: its `reachable` and `presence` are null.",
+        "description": "Every library root. Admin-only: the list describes the server's disk, and from outside\nit names each root without its path or this computer. While Hidden is locked, a folder in it\nis not listed, and `hidden_left_out` says that some are not.\nWithout `wait`, no share is asked whether it answers: its `reachable` and `presence` are null.",
         "operationId": "list_roots_api_library_roots_get",
         "parameters": [
           {
@@ -60304,7 +60310,7 @@
             "description": "Sift couldn't find that screen."
           },
           "409": {
-            "description": "The screen can't use that control."
+            "description": "You can't use that control on this screen."
           },
           "422": {
             "content": {
@@ -61345,7 +61351,7 @@
     },
     "/api/semantic/switch": {
       "delete": {
-        "description": "Stop describing with the new models and remove what they made; the library reads on.",
+        "description": "Stop describing with the new models and remove what they made; the library reads on. The\nfiles only they described are described with the models read.",
         "operationId": "stop_switch_api_semantic_switch_delete",
         "responses": {
           "200": {

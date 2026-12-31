@@ -34,7 +34,7 @@
 	$effect(() => {
 		if (library.loading || !library.canManage) return;
 		if (library.roots.length === 0) {
-			sawNoFolders = true;
+			sawNoFolders = !library.hiddenLeftOut;
 			return;
 		}
 		if (!sawNoFolders || considered) return;

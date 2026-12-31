@@ -47,7 +47,7 @@
 
 	/* The last step: the folder about to be added, and where its finished files would go. Skipped for
 	   the first library folder, with no other to move files to, which is known once they are read. */
-	const asksForRule = $derived(library.roots.length > 0);
+	const asksForRule = $derived(library.roots.length > 0 || library.hiddenLeftOut);
 	const targets = new Picker();
 	const rules = new MoveRules();
 	let adding = $state<{ path: string; outside: boolean } | null>(null);

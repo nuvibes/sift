@@ -44,6 +44,8 @@ class RootView(Wire):
 
 class RootsView(Wire):
     roots: list[RootView]
+    #: Whether a folder in the asker's Hidden is not among them, Hidden being locked.
+    hidden_left_out: bool = False
 
 
 class RejectionView(Wire):

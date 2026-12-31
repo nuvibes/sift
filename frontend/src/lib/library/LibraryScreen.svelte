@@ -433,7 +433,9 @@
 	}
 
 	/* Read, and none added: the pane asks for the first one and nothing else about folders. */
-	const noFolders = $derived(!library.loading && library.roots.length === 0);
+	const noFolders = $derived(
+		!library.loading && library.roots.length === 0 && !library.hiddenLeftOut
+	);
 
 	const topFolders = $derived(
 		new Map(
@@ -687,6 +689,9 @@
 							</DataRow>
 						{/snippet}
 					</DataRows>
+					{#if library.hiddenLeftOut}
+						<p class="left-out">Unlock Hidden to include what you hid.</p>
+					{/if}
 				{/if}
 			{/if}
 		</section>
@@ -774,6 +779,12 @@
 
 	section.picking {
 		user-select: none;
+	}
+
+	.left-out {
+		margin: var(--space-3) 0 0;
+		color: var(--sift-ink-3);
+		font: var(--text-body-sm);
 	}
 
 	.subject {

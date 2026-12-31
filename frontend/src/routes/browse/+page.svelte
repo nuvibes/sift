@@ -225,7 +225,9 @@
 			!taskList.failed
 	);
 	/* No folders at all, on an account that could add one. See `AddFolder` above. */
-	const folderless = $derived(!filtered && library.canManage && library.roots.length === 0);
+	const folderless = $derived(
+		!filtered && library.canManage && library.roots.length === 0 && !library.hiddenLeftOut
+	);
 
 	/* A plain word answers with the things it NAMES as well as with the files it appears in, and
 	 * that answer goes in the slot the strip occupies. */
@@ -375,7 +377,11 @@
 	<!-- The first thing a new install's admin sees: every model in one press. Only while the library
 	     has no folder yet, or while a press runs; put off, it lives in Settings > Performance. -->
 	{#if !library.loading}
-		<ModelsOffer placed="browse" fresh={library.roots.length === 0} bind:settled={modelsSettled} />
+		<ModelsOffer
+			placed="browse"
+			fresh={library.roots.length === 0 && !library.hiddenLeftOut}
+			bind:settled={modelsSettled}
+		/>
 	{/if}
 
 	<!-- On a phone on its side it scrolls with the wall, which it would leave no height. -->

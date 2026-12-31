@@ -191,12 +191,17 @@ interface LibraryAsked {
 	failed: string | null;
 	canManage: boolean;
 	roots: readonly unknown[];
+	hiddenLeftOut?: boolean;
 }
 
 /** A library its admin has put no folder in yet: where the first look around is for. */
 export function isNewLibrary(library: LibraryAsked): boolean {
 	return (
-		!library.loading && library.failed === null && library.canManage && library.roots.length === 0
+		!library.loading &&
+		library.failed === null &&
+		library.canManage &&
+		library.roots.length === 0 &&
+		!library.hiddenLeftOut
 	);
 }
 
