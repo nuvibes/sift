@@ -467,6 +467,7 @@ async def build_workers(
         ),
     )
     read_pool_config.minute_so_far = pool.minute.so_far
+    device_load.READER.tasks_running = pool.running_now
     # The pause as the library was left, held before the screens can ask.
     await pool.read_pause()
     provide(app, wiring.QUEUE, queue)

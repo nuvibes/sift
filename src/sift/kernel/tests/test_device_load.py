@@ -26,7 +26,10 @@ from sift.kernel.device_load import (
     QUIET_SECONDS,
     DeviceLoad,
     Load,
+    Program,
+    Programs,
     SystemSide,
+    busiest_other,
     is_virtual_machine,
     others_engines,
     used_since,
@@ -84,6 +87,21 @@ class _Api:
         self.refuses = 0
         self.engine_reads = 0
         self.slow = 0.0
+        self.session: Programs = {}
+        self.listings = 0
+        self.front = 0
+
+    def programs(self) -> Programs:
+        self.listings += 1
+        return dict(self.session)
+
+    def in_front(self) -> int:
+        return self.front
+
+    def uses(self, pid: int, used: int, parent: int = 1) -> None:
+        """A program of the session works on."""
+        was = self.session.get((pid, pid), Program(0, parent))
+        self.session[pid, pid] = Program(was.used + used, parent)
 
     def own_time(self) -> int:
         return self.own
@@ -217,6 +235,67 @@ def test_a_virtual_machine_is_caught_and_said_as_its_own_number(
     assert line["event"] == "device_load.others_busy"
     said = (line["processor_others"], line["processor_machines"], line["processor_system"])
     assert said == (43.7, 40.0, 16.2)
+
+
+def test_the_line_says_the_busiest_other_program_and_the_tasks_running(
+    no_tools: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uncached_log(monkeypatch, device_load)
+    api, clock = _Api(), _Clock()
+    reader = _reader(api, clock)
+    reader.tasks_running = lambda: 3
+    api.front = 70
+    reader.tick(acting=True)
+    api.advance(busy=100, own=0)
+    reader.tick(acting=True)
+    assert api.listings == 0, "nothing is listed while the device is quiet"
+    with capture_logs() as logs:
+        for _ in range(2):
+            api.uses(70, 300)
+            api.uses(71, 100)
+            api.advance(busy=500, own=100)
+            reader.tick(acting=True)
+        for _ in range(4):
+            clock.now += device_load.SHADOW_EVERY / 4
+            api.uses(71, 200)
+            api.advance(busy=500, own=100)
+            reader.tick(acting=True)
+    said = [
+        (one["event"].removeprefix("device_load."), one["busiest_other"], one["busiest_other_kind"])
+        for one in logs
+    ]
+    assert said == [
+        ("others_busy", 30.0, "in_front"),
+        ("others_still_busy", 20.0, "in_background"),
+    ]
+    assert {one["tasks_running"] for one in logs} == {3}
+    assert api.listings == 3, "one a line, and the one the first is measured from"
+    assert "70" not in str(logs) and "71" not in str(logs), "no program is named"
+
+
+def test_a_programs_kind_is_read_from_what_started_it() -> None:
+    sift, tool, helper, browser, page = 10, 11, 12, 20, 21
+    before = {
+        (sift, 1): Program(0, 1),
+        (tool, 2): Program(0, sift),
+        (helper, 3): Program(0, tool),
+        (browser, 1): Program(0, 1),
+        (page, 2): Program(0, browser),
+    }
+
+    def of(pid: int, created: int, *, front: int = 0) -> object:
+        now = dict(before)
+        now[pid, created] = Program(50, before.get((pid, created), Program(0, sift)).parent)
+        return busiest_other(before, now, {sift, tool}, front)
+
+    assert of(helper, 3) == (50, "started_by_sift")
+    assert of(page, 2, front=browser) == (50, "in_front"), "a part of the program in front"
+    assert of(browser, 1, front=page) == (50, "in_front")
+    assert of(browser, 1) == (50, "in_background")
+    assert of(tool, 2) is None, "Sift's own is not looked at"
+    # Its parent's id now belongs to a process younger than it: Sift did not start it.
+    assert of(30, 0) == (50, "in_background")
+    assert busiest_other(before, before, set(), 0) is None
 
 
 def test_a_new_process_counts_whole_and_sifts_own_never() -> None:
@@ -450,6 +529,25 @@ def test_the_real_system_side_holds_the_kernel_and_the_services() -> None:
     ids = {pid for pid, _created in side.processes}
     assert 4 in ids and len(ids) > 5
     assert side.interrupts > 0
+
+
+@WINDOWS_ONLY
+def test_the_real_listing_holds_this_sessions_programs_and_what_started_them() -> None:
+    api = device_load._windows()
+    assert api is not None
+    child = subprocess.Popen(
+        [REAL_PYTHON, "-I", "-c", "print('up', flush=True); input()"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    )
+    try:
+        assert child.stdout is not None and child.stdout.readline().strip() == b"up"
+        listed = {pid: one for (pid, _created), one in api.programs().items()}
+    finally:
+        child.communicate(b"\n", timeout=30)
+    assert os.getpid() in listed and listed[os.getpid()].used > 0
+    assert listed[child.pid].parent == os.getpid()
+    assert api.in_front() >= 0
 
 
 @WINDOWS_ONLY

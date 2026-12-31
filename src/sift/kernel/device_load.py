@@ -16,10 +16,10 @@ import subprocess
 import sys
 import time
 import weakref
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from functools import cache
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 
 from sift.kernel import subprocess as tools
 from sift.kernel.attention import ATTENTION_SECONDS
@@ -178,6 +178,60 @@ def is_virtual_machine(*, threads: int, handles: int, user_time: int, parent: in
     return threads > 0 and handles == 0 and user_time == 0 and parent not in _KERNEL
 
 
+# --- the busiest other program ----------------------------------------------------------------
+
+#: What a program is to Sift, said in place of its name: started by Sift and missing from its own
+#: count, the one in front, or one behind it.
+Kind = Literal["started_by_sift", "in_front", "in_background"]
+
+
+class Program(NamedTuple):
+    """A process of this person's session: its processor time so far and what started it."""
+
+    used: int
+    parent: int
+
+
+#: The session's processes by id and creation: an id is used again.
+Programs = dict[tuple[int, int], Program]
+
+
+def busiest_other(
+    last: Programs, now: Programs, own: set[int], front: int
+) -> tuple[int, Kind] | None:
+    """The time the busiest process that is not counted as Sift's used between two listings, and
+    its kind; None where none used any."""
+    used = {
+        key: one.used - (last[key].used if key in last else 0)
+        for key, one in now.items()
+        if key[0] not in own
+    }
+    key = max(used, key=lambda one: used[one], default=None)
+    if key is None or used[key] <= 0:
+        return None
+    parents = {pid: (created, one.parent) for (pid, created), one in now.items()}
+    if _started_by(key, own, parents):
+        return used[key], "started_by_sift"
+    beside = {key[0], now[key].parent, *(pid for pid, one in parents.items() if one[1] == key[0])}
+    return used[key], "in_front" if front in beside else "in_background"
+
+
+def _started_by(key: tuple[int, int], own: set[int], parents: dict[int, tuple[int, int]]) -> bool:
+    """Whether one of `own` stands above this process. An id used again names a younger process
+    than the one it is said to have started, which ends the climb."""
+    pid, created = key
+    while pid in parents:
+        above = parents[pid][1]
+        if above in parents and parents[above][0] > created:
+            return False
+        if above in own:
+            return True
+        if above not in parents or above == pid:
+            return False
+        pid, created = above, parents[above][0]
+    return False
+
+
 # --- Sift's own processes besides the server and its tools ------------------------------------
 
 #: The model processes and the id each does its work under, weakly, so one dropped without
@@ -214,14 +268,15 @@ def _handle(process: subprocess.Popen[bytes]) -> int:
 
 
 class _Windows:
-    """The six readings, typed. `pdh` is None where the graphics counters cannot be opened."""
+    """The readings, typed. `pdh` is None where the graphics counters cannot be opened."""
 
-    def __init__(self, kernel32: Any, pdh: Any, ntdll: Any) -> None:
+    def __init__(self, kernel32: Any, pdh: Any, ntdll: Any, user32: Any = None) -> None:
         import ctypes
 
         self._k = kernel32
         self._pdh = pdh
         self._nt = ntdll
+        self._user = user32
         self._processes = ctypes.create_string_buffer(_PROCESSES_BYTES)
         self._query = ctypes.c_void_p()
         self._counter = ctypes.c_void_p()
@@ -272,17 +327,14 @@ class _Windows:
             self._nt.NtQuerySystemInformation(
                 _PROCESSOR_TIMES, cores, ctypes.sizeof(cores), ctypes.byref(size)
             )
-            or self._ask_system_processes()
+            or self._ask_processes()
         )
         if refused:
             return int(refused)
         interrupts = sum(int(one.DpcTime + one.InterruptTime) for one in cores)
         processes: Times = {}
         machines: Times = {}
-        process = _structures()[3]
-        at = 0
-        while True:
-            one = process.from_buffer(self._processes, at)
+        for one in self._listed():
             machine = is_virtual_machine(
                 threads=one.NumberOfThreads,
                 handles=one.HandleCount,
@@ -291,19 +343,50 @@ class _Windows:
             )
             times = machines if machine else processes
             times[one.ProcessId, one.CreateTime] = one.UserTime + one.KernelTime
+        return SystemSide(interrupts, processes, machines)
+
+    def programs(self) -> Programs:
+        """The processes of the session Sift runs in; empty where Windows refuses it."""
+        import ctypes
+
+        mine = ctypes.c_ulong(0)
+        asked = self._k.ProcessIdToSessionId(os.getpid(), ctypes.byref(mine))
+        if not asked or self._ask_processes(mine.value):
+            return {}
+        return {
+            (one.ProcessId, one.CreateTime): Program(one.UserTime + one.KernelTime, one.ParentId)
+            for one in self._listed()
+        }
+
+    def in_front(self) -> int:
+        """The id of the program whose window is in front, or 0."""
+        import ctypes
+
+        found = ctypes.c_ulong(0)
+        self._user.GetWindowThreadProcessId(self._user.GetForegroundWindow(), ctypes.byref(found))
+        return int(found.value)
+
+    def _listed(self) -> Iterator[Any]:
+        """The processes the buffer holds."""
+        process = _structures()[3]
+        at = 0
+        while True:
+            one = process.from_buffer(self._processes, at)
+            yield one
             if not one.NextEntryOffset:
-                return SystemSide(interrupts, processes, machines)
+                return
             at += one.NextEntryOffset
 
-    def _ask_system_processes(self) -> int:
-        """Fill the buffer with the system's session, the kernel and the services; the error number
-        or 0. That session alone: listing every process costs thirty times as much."""
+    def _ask_processes(self, of: int = 0) -> int:
+        """Fill the buffer with one session's processes, by default the system's (the kernel and
+        the services); the error number or 0. Listing every process costs thirty times as much as
+        that one."""
         import ctypes
 
         session = _structures()[4]
         size = ctypes.c_ulong(0)
         while True:
-            asked = session(0, len(self._processes), ctypes.addressof(self._processes))
+            asked = session(of, len(self._processes), ctypes.addressof(self._processes))
             status = int(
                 self._nt.NtQuerySystemInformation(
                     _SESSION_PROCESSES,
@@ -501,7 +584,13 @@ def _windows() -> _Windows | None:
         ctypes.POINTER(wintypes.ULONG),
     ]
     ntdll.NtQuerySystemInformation.restype = wintypes.LONG
-    return _Windows(kernel32, _typed_pdh(), ntdll)
+    kernel32.ProcessIdToSessionId.argtypes = [wintypes.DWORD, ctypes.POINTER(wintypes.ULONG)]
+    kernel32.ProcessIdToSessionId.restype = wintypes.BOOL
+    user32 = ctypes.WinDLL("user32")  # type: ignore[attr-defined, unused-ignore]
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.ULONG)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    return _Windows(kernel32, _typed_pdh(), ntdll, user32)
 
 
 def _typed_pdh() -> Any:
@@ -571,6 +660,11 @@ class DeviceLoad:
         self._since = 0.0
         self._next_line = 0.0
         self._minute: list[Load] = []
+        #: The last listing of the session's programs, and the device's time so far at it.
+        self._programs: tuple[int, Programs] | None = None
+        self._busiest: tuple[float, Kind] | None = None
+        #: How many tasks run now, for the log lines; set once there is a pool.
+        self.tasks_running: Callable[[], int] | None = None
         self.busy = False
         self.over: list[Busy] = []
         self.latest: Load | None = None
@@ -637,7 +731,36 @@ class DeviceLoad:
             system=min(100.0, 100.0 * system / span),
             machines=min(100.0, 100.0 * machines / span),
         )
+        self._read_programs(api, own_ids, total)
         return self.latest
+
+    def _read_programs(self, api: Any, own: set[int], total: int) -> None:
+        """List the session's programs where a log line needs them: at a reading over a line, and
+        while busy once a minute. Dear beside the rest, so never while the device is quiet."""
+        if self.busy:
+            if self._clock() < self._next_line:
+                return
+        elif self.latest is None or not self.latest.busy():
+            self._programs = None
+            return
+        last, self._programs = self._programs, (total, api.programs())
+        self._busiest = None
+        if last is None or total <= last[0]:
+            return
+        found = busiest_other(last[1], self._programs[1], own, api.in_front())
+        if found is not None:
+            self._busiest = min(100.0, 100.0 * found[0] / (total - last[0])), found[1]
+
+    def _beside(self) -> dict[str, object]:
+        """What tells a true step back from a false one: the busiest other program's share and
+        kind, never its name, and how many tasks Sift runs."""
+        said: dict[str, object] = {}
+        found, self._busiest = self._busiest, None
+        if found is not None:
+            said["busiest_other"], said["busiest_other_kind"] = round(found[0], 1), found[1]
+        if self.tasks_running is not None:
+            said["tasks_running"] = self.tasks_running()
+        return said
 
     def _read_system(self, api: Any) -> SystemSide | None:
         side = api.system_side()
@@ -685,7 +808,13 @@ class DeviceLoad:
                 self._since = now
                 self._next_line = now + SHADOW_EVERY
                 self._minute = []
-                log.info("device_load.others_busy", over=over, acting=acting, **load.said())
+                log.info(
+                    "device_load.others_busy",
+                    over=over,
+                    acting=acting,
+                    **load.said(),
+                    **self._beside(),
+                )
             return
         self.over = over or self.over
         self._minute.append(load)
@@ -698,6 +827,7 @@ class DeviceLoad:
                 busy_seconds=round(now - self._since),
                 readings=len(self._minute),
                 **summed(self._minute).said(),
+                **self._beside(),
             )
             self._minute = []
         if not load.quiet():
@@ -730,7 +860,9 @@ __all__ = [
     "SHADOW_EVERY",
     "DeviceLoad",
     "Load",
+    "Program",
     "SystemSide",
+    "busiest_other",
     "child_ended",
     "is_virtual_machine",
     "others_engines",

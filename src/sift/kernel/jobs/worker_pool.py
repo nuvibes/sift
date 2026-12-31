@@ -370,6 +370,10 @@ class WorkerPool:
         if workspaces is not None:
             await workspaces.sweep_left_over(self._queue.unfinished_among)
 
+    def running_now(self) -> int:
+        """How many jobs run now."""
+        return len(self._running)
+
     async def stop(self) -> None:
         """Stop taking work, let what is in flight finish, then go.
 
