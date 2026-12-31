@@ -373,7 +373,7 @@ _STOPPING = (
     " again without counting a retry."
 )
 #: How every wording of that note begins: a row an earlier version marked is handed back too.
-_STOPPING_BEGINS = "Sift was stopping while this ran%"
+_STOPPING_BEGINS = (_STOPPING, "Sift was stopping while this ran")
 _MARK_STOPPING = "UPDATE jobs SET note = ? WHERE state = 'running' RETURNING id"
 _REFUND_STOPPED = "UPDATE jobs SET attempts = MAX(attempts - 1, 0) WHERE state = 'running' AND note LIKE ? RETURNING id"
 
@@ -885,7 +885,11 @@ class Settling(HandOffs):
         """Give back the attempt of each row still running that an orderly stop had marked:
         called at boot, before the reclaim. Returns their ids."""
         async with self._writing() as connection:
-            rows = await _fetch(connection, _REFUND_STOPPED, (_STOPPING_BEGINS,))
+            rows = [
+                row
+                for begins in _STOPPING_BEGINS
+                for row in await _fetch(connection, _REFUND_STOPPED, (f"{begins}%",))
+            ]
         return [str(row["id"]) for row in rows]
 
     async def refund_in_hand(self, job_ids: Sequence[str]) -> list[str]:
