@@ -5,6 +5,7 @@ Build asks for."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 import pytest
 
@@ -38,12 +39,12 @@ def handlers(clean_handlers: None) -> None:
 @pytest.fixture
 def context_for(
     job_queue: JobQueue, capabilities: SystemCapabilities, handlers: None
-) -> Callable[[str, dict[str, object]], Awaitable[JobContext]]:
+) -> Callable[..., Awaitable[JobContext]]:
     """A handler's context for a job really queued and claimed: progress, cancellation and fan-out
     are fenced on the claim."""
 
-    async def build(job_type: str, payload: dict[str, object]) -> JobContext:
-        job_id = await job_queue.enqueue(job_type, payload)
+    async def build(job_type: str, payload: dict[str, object], **options: Any) -> JobContext:
+        job_id = await job_queue.enqueue(job_type, payload, **options)
         worker_id = new_id()
         while True:
             job = await job_queue.claim(worker_id)

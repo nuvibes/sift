@@ -102,6 +102,19 @@ NOT_READ_YET_SECONDS = 60.0
 NOT_READ_YET = "Waiting for this file to be read first, so its size is known."
 
 
+async def _again_behind_the_benchmark(context: JobContext, run_type: str) -> None:
+    """Queue this page again, still the press's: the files come in the run that opens then."""
+    await context.enqueue_child(
+        run_type,
+        {**context.payload, MEASURED_FIRST: True},
+        priority=context.hands_out_at,
+        requested_by=context.job.requested_by,
+    )
+    await context.set_progress(1.0)
+    await context.set_note(MEASURING_FIRST)
+    log.info("importing.build.measuring_first")
+
+
 async def build(
     context: JobContext,
     *,
@@ -115,6 +128,8 @@ async def build(
 
     `arriving` answers what a file's landing task will make, so one the switches leave idle is
     not taken for this run's work (`take_over`)."""
+    # A page is about no file of its own: the tasks it hands out are the run's files.
+    await context.set_units(0)
     keys = [str(one) for one in context.payload.get("products") or [] if products.get(str(one))]
     roots = _roots(context.payload.get("roots"))
     # A page queued with an offset or an older key starts again from the top, which is harmless.
@@ -132,12 +147,7 @@ async def build(
     # A machine never measured asks for the benchmark first and queues this page again behind it.
     if first and not context.payload.get(MEASURED_FIRST) and not await products.machine.answered():
         await products.machine.measure()
-        await context.enqueue_child(
-            run_type, {**context.payload, MEASURED_FIRST: True}, priority=context.hands_out_at
-        )
-        await context.set_progress(1.0)
-        await context.set_note(MEASURING_FIRST)
-        log.info("importing.build.measuring_first")
+        await _again_behind_the_benchmark(context, run_type)
         return
     # And each ticked product's once-per-run housekeeping, on the first page only.
     if first:

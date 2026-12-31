@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
+import json
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -29,9 +30,16 @@ from sift.kernel.jobs import (
     JobHeld,
     JobQueue,
     JobState,
+    SystemCapabilities,
+    WorkerPool,
     register_handler,
+    worker_pool,
 )
+from sift.kernel.jobs import ledger as ledger_module
+from sift.kernel.jobs import registry as registry_module
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.ledger import Ledger
+from sift.kernel.jobs.quiet_hours import AT_NOW
 from sift.kernel.log import set_stage_sink
 from sift.kernel.media import MissingAsset
 from sift.slices.importing import jobs as jobs_module
@@ -59,7 +67,7 @@ from sift.slices.importing.products import (
     lacking_on_page,
 )
 from sift.slices.importing.router import start_runs
-from sift.testing.fixtures import LibraryRoot
+from sift.testing.fixtures import Actors, LibraryRoot
 
 pytestmark = pytest.mark.anyio
 
@@ -246,6 +254,72 @@ async def test_a_machine_never_measured_is_measured_before_the_first_file(
     assert machine.measured_times == 1, "a later page never measures"
 
 
+async def test_a_press_held_behind_the_benchmark_is_one_line_the_pressers_with_its_files(
+    temp_db: Database,
+    actors: Actors,
+    content_store: ContentStore,
+    library_root: LibraryRoot,
+    settings: Settings,
+    job_queue: JobQueue,
+    capabilities: SystemCapabilities,
+    clean_handlers: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The run ends while the benchmark goes and the files come in a second one: History has the
+    second alone, by whoever pressed, and no page that walked the library is one of its files."""
+    monkeypatch.setattr(ledger_module, "RUN_GAP_SECONDS", 0.0)
+    monkeypatch.setattr(registry_module, "_FAMILIES", {})
+    wanted = {
+        await a_probed_file(library_root, content_store, settings, f"{n}.mp4") for n in "abcd"
+    }
+    machine = Unmeasured()
+    registry = registry_of(Made("pictures", wanted), machine=machine)
+
+    async def walk(context: JobContext) -> None:
+        await build(
+            context,
+            content=content_store,
+            products=registry,
+            run_type=GENERATE,
+            file_type=GENERATE_FILE,
+        )
+
+    async def make(context: JobContext) -> None:
+        await build_file(context, products=registry)
+
+    register_handler(GENERATE, walk, name="Checking what to generate", family=Family.GENERATE)
+    register_handler(GENERATE_FILE, make, name="Generating", family=Family.GENERATE)
+    ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
+    pool = WorkerPool(
+        job_queue, concurrency=1, poll_interval=0.01, capabilities=capabilities, ledger=ledger
+    )
+    lines = "SELECT actor_id, payload FROM workbench_decisions WHERE verb = 'ran'"
+
+    async def closed() -> list[Any]:
+        await ledger.settle({}, settings={})
+        await ledger.settle({}, settings={})
+        return await temp_db.fetch_all(lines)
+
+    # The pool's own steps, one job at a time, so the first run ends before the files are made.
+    async def one_job() -> bool:
+        job = await job_queue.claim("a-worker")
+        if job is not None:
+            await pool._run(job, "a-worker")
+        return job is not None
+
+    await job_queue.enqueue(
+        GENERATE, {"products": ["pictures"], "files": 4}, requested_by=actors.admin.id, at=AT_NOW
+    )
+    assert await one_job()
+    assert machine.measured_times == 1 and await closed() == [], "it only handed itself on"
+
+    while await one_job():
+        pass
+    [line] = await closed()
+    assert line["actor_id"] == actors.admin.id
+    assert json.loads(line["payload"])["files"] == 4
+
+
 async def test_a_measured_machine_is_not_measured_again(
     content_store: ContentStore,
     library_root: LibraryRoot,
@@ -377,7 +451,7 @@ async def test_a_library_wider_than_a_page_asks_for_the_next_page(
     assert isinstance(after, str) and after in handed, "the next page starts after the last"
     job = await job_queue.get(context.job.id)
     assert job is not None
-    assert job.units == 1, "the page weighs nothing beyond itself; the counter carries the files"
+    assert job.units == 0, "the page is about no file; the counter carries the files"
     assert job.note == "Queued 2 of 3 files."
 
     # The next page is the rest of the library, by key: exactly the file not yet handed out.

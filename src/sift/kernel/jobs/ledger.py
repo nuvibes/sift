@@ -97,6 +97,14 @@ RUN_GAP_SECONDS = time_left.BATCH_GAP_SECONDS
 CURRENT_FAMILY: ContextVar[Family | None] = ContextVar("sift_job_family", default=None)
 
 
+def _handed_on(run: Run) -> bool:
+    """Whether a run finished its work and touched no file, as one whose page waits for the
+    benchmark: the run that makes the files has the line. A scan that read nothing new has its own."""
+    if run.family is Family.SCAN or run.stopped or run.jobs_failed:
+        return False
+    return run.jobs_done > 0 and run.files_total == 0
+
+
 class Ledger(RunReads, RowsSaid, Estimates):
     """The runs of every family: the ones going on now, and the record of the ones that finished.
 
@@ -567,7 +575,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
                     run.scored = score(said, run.finished_at or now)
                     await connection.execute(_SCORED, (json.dumps(run.scored), run.id))
                 await connection.execute("DELETE FROM said_times WHERE run_id = ?", (run.id,))
-            if run.family in LONG_PASSES:
+            if run.family in LONG_PASSES and not _handed_on(run):
                 kept = {
                     "failed": await run.failures.kept(connection),
                     **(await run.only.kept(connection) or run.done.kept()),

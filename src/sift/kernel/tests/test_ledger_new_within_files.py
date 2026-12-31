@@ -46,3 +46,18 @@ async def test_a_job_never_says_more_files_new_than_it_finished(temp_db: Databas
     said = await _said(temp_db)
     assert said["files"] == 4
     assert said["new"] == 4
+
+
+async def test_a_run_that_touched_no_file_has_no_line_unless_it_is_a_scan(
+    temp_db: Database,
+) -> None:
+    await temp_db.initialize_schema()
+    book = Ledger(temp_db, families_of={**FAMILIES, "generate": Family.GENERATE})
+    for job_type, units, ok in (("generate", 0, True), ("generate", 0, False), ("scan", 0, True)):
+        book.finished(job_type, duration_ms=1, ok=ok, units=units)
+        await book.settle({}, settings={})
+    rows = await temp_db.fetch_all(
+        "SELECT payload FROM workbench_decisions WHERE verb = 'ran' ORDER BY rowid"
+    )
+    said = [json.loads(row["payload"]) for row in rows]
+    assert [(one["family"], one["jobs_failed"]) for one in said] == [("generate", 1), ("scan", 0)]
