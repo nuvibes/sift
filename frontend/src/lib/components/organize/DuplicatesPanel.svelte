@@ -485,7 +485,7 @@
 					/>{/if}
 			</div>
 		</div>
-		<p class="standing">
+		<p class="standing" style:min-block-size={view.loaded ? null : '1lh'}>
 			{standing}
 			<LastRun task={DUPLICATES_TASK} words={COMPARED} />
 		</p>

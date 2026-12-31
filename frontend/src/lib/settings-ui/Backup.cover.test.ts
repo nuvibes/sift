@@ -302,7 +302,9 @@ describe('automatic backups', () => {
 		await draw();
 		expect(host.querySelectorAll('.bone').length).toBeGreaterThan(0);
 		// As many rows as come: When, the four counts and the folder, and what the task draws.
-		expect(host.querySelectorAll('.list .setting').length).toBeGreaterThanOrEqual(6);
+		expect(host.querySelectorAll('.unread').length).toBeGreaterThanOrEqual(2);
+		// A row's name is known before the read: it is in the page while the read is out.
+		expect(words(host)).toContain('Backup folder');
 		expect(words(host)).toContain(COPY.kept.name);
 		expect(document.getElementById('backup.folder')).toBeNull();
 

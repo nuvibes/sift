@@ -17,6 +17,7 @@
 	import ActionRow from './ActionRow.svelte';
 	import { SAVING, backup } from './backup-state.svelte';
 	import { rememberRows, rememberedRows } from '$lib/shell/remembered.svelte';
+	import Unread from './Unread.svelte';
 	import { settingChanges, whenChanged } from '$lib/library/changes.svelte';
 	import DatabaseSwitcher from './DatabaseSwitcher.svelte';
 	import SettingGroup from './SettingGroup.svelte';
@@ -275,7 +276,25 @@
 	{#if view.loading}
 		<!-- When, what the task draws under it, each count it keeps, and where: what stands here once read. -->
 		<Loading scope="part">
-			<RowSkeleton look="setting" foot rows={FIGURES.length + scheduleKeys.length + 2} />
+			{#if declarations.loading}
+				<RowSkeleton look="setting" foot rows={FIGURES.length + scheduleKeys.length + 2} />
+			{:else}
+				<!-- Each row's name and help are known before the backups are read: they stand for
+				     real, and only what the read brings is on its way. -->
+				<SettingGroup>
+					<TaskWhen task={BACKUP_TASK} label={COPY.when} help="" />
+					{#each [...scheduleKeys, ...FIGURES.map(([key]) => key), FOLDER_KEY] as key (key)}
+						{@const entry = declarations.entry(key)}
+						{#if entry}
+							<LabelledRow label={entry.label ?? entry.key} help={entry.help ?? undefined}>
+								<Unread />
+								<!-- The line each of these rows says under itself once read. -->
+								{#snippet foot()}<Unread of="line" />{/snippet}
+							</LabelledRow>
+						{/if}
+					{/each}
+				</SettingGroup>
+			{/if}
 		</Loading>
 		<!-- The heading under them is known before the backups are: it keeps its place, over one line. -->
 		<SectionHeading>{COPY.kept.name}</SectionHeading>

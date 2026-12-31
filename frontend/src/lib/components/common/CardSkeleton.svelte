@@ -190,6 +190,13 @@
 		gap: var(--space-3);
 	}
 
+	/* On a phone the question takes a second line. */
+	@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 1023px) {
+		.asked .heading {
+			block-size: calc(1lh + var(--space-3));
+		}
+	}
+
 	.heading,
 	.purpose,
 	.figure {

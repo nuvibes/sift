@@ -165,7 +165,7 @@ describe('the check for a newer yt-dlp', () => {
 	});
 });
 
-it('draws its rows on their way until the tools are read, in one busy region', async () => {
+it('says what each tool is for before the tools are read, with only the versions on their way', async () => {
 	let read: (tools: Tools) => void = () => {};
 	vi.spyOn(api, 'get').mockReturnValue(new Promise((done) => (read = done)) as never);
 	host = document.createElement('div');
@@ -175,8 +175,16 @@ it('draws its rows on their way until the tools are read, in one busy region', a
 
 	expect(host.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
 	expect(text()).not.toContain('Checking');
+	// What the pane knows before the read is drawn for real: each purpose, and the check.
+	expect(text()).toContain('Downloads galleries of photos.');
+	expect(text()).toContain("Joins a video's picture and sound");
+	expect(host.querySelectorAll('.unread')).toHaveLength(4);
+	expect(host.querySelector('button')).not.toBeNull();
 
 	read(SHIPPED);
-	await vi.waitFor(() => expect(text()).toContain('gallery-dl'), { interval: 1 });
-	expect(host.querySelector('[aria-busy="true"]')).toBeNull();
+	await vi.waitFor(() => expect(host.querySelector('[aria-busy="true"]')).toBeNull(), {
+		interval: 1
+	});
+	expect(host.querySelectorAll('.unread')).toHaveLength(0);
+	expect(text()).toContain('gallery-dl');
 });

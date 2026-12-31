@@ -5,9 +5,10 @@
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { Loading, MoreAbout, RowSkeleton } from '$lib/components/common';
+	import { MoreAbout } from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
+	import Unread from './Unread.svelte';
 	import SettingGroup from './SettingGroup.svelte';
 	import { COPY } from './DownloadTools.search';
 
@@ -39,11 +40,15 @@
 	   versions on this pane follow it rather than waiting for the pane to be opened again. */
 	whenChanged(jobChanges, () => void readTools());
 
+	/* The programs before they are read: each one's key, which is its name, and nothing else. */
+	const UNREAD = Object.keys(PURPOSE).map((key) => ({ key, name: key, unread: true }) as Tool);
+
 	function label(tool: Tool): string {
 		return tool.key === 'js-runtime' ? COPY.engine : tool.name;
 	}
 
 	function help(tool: Tool): string {
+		if ('unread' in tool) return PURPOSE[tool.key];
 		const origin = tool.shipped
 			? COPY.shipped
 			: tool.version === null
@@ -85,33 +90,48 @@
 	});
 </script>
 
+{#snippet checkRow()}
+	<ActionRow
+		id="updates.download_tools.yt-dlp"
+		label={COPY.checkLabel}
+		help={COPY.checkHelp}
+		action={COPY.check}
+		actionLabel={COPY.checkLabel}
+		icon="search"
+		busy={checking}
+		onclick={check}
+	>
+		{#if found}<span role="status">{found}</span>{/if}
+	</ActionRow>
+{/snippet}
+
 <SettingGroup id="updates.download_tools" heading={COPY.name} help={COPY.help}>
 	{#if unreadable}
 		<FactRow label={COPY.name} fact={COPY.cannotAsk} />
-	{:else if tools === null}
-		<!-- A row for each program Sift comes with and one for the press, so what is below stays put. -->
-		<Loading scope="part"><RowSkeleton look="setting" fact rows={5} /></Loading>
 	{:else}
-		{#each tools as tool (tool.key)}
-			<FactRow label={label(tool)} help={help(tool)} fact={fact(tool)} />
-			{#if tool.key === 'yt-dlp'}
-				<!-- Its own row under yt-dlp's, so the version stays in the column every tool's
-				     version is in, and the press and what it found are one row and its foot line
-				     rather than two things stacked in the control column. -->
-				<ActionRow
-					id="updates.download_tools.yt-dlp"
-					label={COPY.checkLabel}
-					help={COPY.checkHelp}
-					action={COPY.check}
-					actionLabel={COPY.checkLabel}
-					icon="search"
-					busy={checking}
-					onclick={check}
-				>
-					{#if found}<span role="status">{found}</span>{/if}
-				</ActionRow>
-			{/if}
-		{/each}
+		<!-- Each program's name and what it is for are known before the read: they stand for real,
+		     in the rows they keep, and only the version is on its way. The check is whole, and
+		     the same press before the answer and after it. -->
+		<div class="rows" aria-busy={tools === null ? 'true' : undefined}>
+			{#each tools ?? UNREAD as tool (tool.key)}
+				<FactRow label={label(tool)} help={help(tool)}>
+					{#if tools === null}<Unread of="fact" />{:else}<span class="fact">{fact(tool)}</span>{/if}
+				</FactRow>
+				{#if tool.key === 'yt-dlp'}{@render checkRow()}{/if}
+			{/each}
+		</div>
 		<MoreAbout text={COPY.checkMore} />
 	{/if}
 </SettingGroup>
+
+<style>
+	/* The rows are the group's own: this only says they are being read. */
+	.rows {
+		display: contents;
+	}
+
+	.fact {
+		color: var(--sift-ink-2);
+		font: var(--text-body);
+	}
+</style>
