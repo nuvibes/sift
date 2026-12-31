@@ -29,7 +29,7 @@ def _route(value: Any) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str):
-        raise SettingError("Choose a tunnel, or Direct to connect without one.")
+        raise SettingError("Select a tunnel, or Direct to use your own IP address.")
     route = value.strip()
     if not route or route == "direct":
         return None
@@ -43,14 +43,12 @@ register_setting(
     scope="app",
     default=False,
     section=_SECTION,
-    label="Name songs with AcoustID",
+    label="Name Songs with AcoustID",
     disclosure=(
-        "Sends a fingerprint of the file's sound and its length to AcoustID, never the file. Off "
-        "unless you turn it on."
+        "Sift only sends AcoustID the file's music fingerprint and length, never the file itself."
     ),
     help=(
-        "Name the song a full-length file uses, and every file that shares it, with your AcoustID "
-        "application key."
+        "Use AcoustID to name the Songs in your files. You need your own AcoustID application key."
     ),
 )
 register_setting(
@@ -63,7 +61,7 @@ register_setting(
     validator=_route,
     section=_SECTION,
     label="Connect to AcoustID through",
-    help="Choose a tunnel to hide your network's address from AcoustID, or Direct to connect "
-    "without one.",
+    help="Select a tunnel to hide your IP address from AcoustID, or Direct to use your own"
+    " IP address.",
     names_a_tunnel=True,
 )

@@ -249,7 +249,7 @@ def answer_of(body: Mapping[str, Any]) -> LookupAnswer:
     if body.get("status") != "ok":
         problem = body.get("error")
         said = problem.get("message") if isinstance(problem, Mapping) else None
-        raise AcoustIDRefused(f"AcoustID refused the lookup: {said or 'no reason given'}.")
+        raise AcoustIDRefused(f"AcoustID refused the request: {said or 'no reason given'}.")
     found: list[Result] = []
     for one in body.get("results") or ():
         if not isinstance(one, Mapping):
@@ -309,24 +309,24 @@ async def lookup(
                     on_refused(wait or REFUSAL_BACKOFF_SECONDS)
                 log.warning("music.acoustid_refused", backoff_s=wait or REFUSAL_BACKOFF_SECONDS)
                 raise AcoustIDRefused(
-                    "AcoustID asked Sift to slow down, so Sift waits before asking it again."
+                    "AcoustID is limiting requests, so Sift waits before it tries again."
                 )
             raw = await read_capped(answer.content, MAX_ANSWER_BYTES + 1)
             status = answer.status
     except aiohttp.ClientError as failure:
-        raise AcoustIDUnreachable("Sift couldn't reach AcoustID.") from failure
+        raise AcoustIDUnreachable("Sift couldn't connect to AcoustID.") from failure
     except TimeoutError as failure:
-        raise AcoustIDUnreachable("AcoustID didn't answer in time.") from failure
+        raise AcoustIDUnreachable("AcoustID didn't respond in time.") from failure
     if len(raw) > MAX_ANSWER_BYTES:
-        raise AcoustIDUnreachable("AcoustID's answer was too large for Sift to read.")
+        raise AcoustIDUnreachable("AcoustID's response was too large.")
     try:
         parsed = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as failure:
         raise AcoustIDUnreachable(
-            f"AcoustID sent an answer Sift couldn't read (status {status})."
+            f"AcoustID sent a response Sift doesn't understand (status {status})."
         ) from failure
     if not isinstance(parsed, Mapping):
-        raise AcoustIDUnreachable("AcoustID sent an answer Sift couldn't read.")
+        raise AcoustIDUnreachable("AcoustID sent a response Sift doesn't understand.")
     return answer_of(parsed)
 
 
@@ -393,7 +393,7 @@ class AcoustIDClient:
         except AcoustIDUnreachable as failure:
             return False, str(failure)
         if not answer.results:
-            return False, "AcoustID answered but didn't recognize its own example."
+            return False, "AcoustID responded, but didn't recognize its own test Song."
         return True, "AcoustID accepted the key."
 
     @asynccontextmanager
@@ -405,8 +405,8 @@ class AcoustIDClient:
             except Exception as exc:
                 log.info("music.acoustid_route_unavailable", reason=type(exc).__name__)
                 raise AcoustIDRefused(
-                    "Music lookup is set to use a tunnel that isn't running or no longer exists, "
-                    "so Sift didn't ask AcoustID. Turn the tunnel on in Settings > Sites and "
-                    "Tunnels, or choose another tunnel in Settings > Music."
+                    "The tunnel for AcoustID isn't connected or was deleted. Turn it on in "
+                    "Settings >"
+                    " Sites and Tunnels, or select another one in Settings > Music."
                 ) from exc
             yield proxy

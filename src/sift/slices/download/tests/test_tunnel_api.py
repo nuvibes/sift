@@ -274,7 +274,7 @@ def test_a_tunnel_hosting_a_swap_answers_its_switch_and_its_removal_with_the_wor
         client.delete("/api/tunnels/t1"),
     ):
         assert answer.status_code == 409
-        assert answer.json()["detail"] == "End the swap first."
+        assert answer.json()["detail"] == "End the Swap first."
 
 
 def test_the_routes_read_back_with_every_site_that_can_be_given_one(client: TestClient) -> None:

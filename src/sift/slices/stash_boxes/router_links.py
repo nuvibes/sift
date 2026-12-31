@@ -155,7 +155,7 @@ async def links_of(
     """
     kind = _subject(subject)
     if not await _may_see(access, viewer, kind, local_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item is no longer in your library.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore.")
     boxes = await service.boxes()
     made = await service.made_by(kind, local_id, viewer)
     links = await service.links_of(kind, local_id)
@@ -243,8 +243,8 @@ async def link_subject(
         box_name = next((one.name for one in await service.boxes() if one.id == box_id), None)
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
-            f"{box_name or 'That stash-box'} no longer has that entry, which may have been "
-            "merged or removed. Search again and choose the one it has now.",
+            f"{box_name or 'That stash-box'} doesn't have that entry anymore. It may have been"
+            " merged or deleted. Search again to find the current one.",
         )
     # BY HAND. Somebody pressed this, which is the half of the fact nothing else in the database
     # records: an agreement made here and one Auto-enrich made behind their back leave identical
@@ -293,7 +293,7 @@ def _writer_for(request: Request, subject: Subject) -> Writer:
     writer = wiring.part_of(request, wiring.ENRICHER).writers.get(subject)
     if writer is None:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That kind of item can't be linked to a stash-box."
+            status.HTTP_404_NOT_FOUND, "You can't link that type of item to a stash-box."
         )
     return writer
 
@@ -363,7 +363,7 @@ async def take_fields(
     )
     if kept is None:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "That stash-box isn't linked to this item yet."
+            status.HTTP_409_CONFLICT, "This item isn't linked to that stash-box yet."
         )
     # The kept answer is a STORED one, so nothing is sent, and it is still the enrichment
     # somebody said they did not want. See `StashBoxService.nothing_applied`.
@@ -436,12 +436,12 @@ async def enrichment_state(
     if subject == FOLDER:
         if await folder_name(access, viewer, local_id) is None:
             raise HTTPException(
-                status.HTTP_404_NOT_FOUND, "That item is no longer in your library."
+                status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore."
             )
         return await folder_enrichment_state(database, local_id)
     kind = _kept_local_kind(subject)
     if not await _may_see(access, viewer, kind, local_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item is no longer in your library.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore.")
     return await _enrichment_state(
         service,
         kind,
@@ -539,12 +539,12 @@ async def keep_local(
             database, viewer, local_id, body.kept_local, name=named
         ):
             raise HTTPException(
-                status.HTTP_404_NOT_FOUND, "That item is no longer in your library."
+                status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore."
             )
         return await folder_enrichment_state(database, local_id, body.kept_local)
     kind = _kept_local_kind(subject)
     if not await _may_see(access, viewer, kind, local_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item is no longer in your library.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore.")
     service = _service(request)
     # Read while the scoped read that just allowed this is still the truth of the row, and handed
     # down rather than looked up again inside the service: the record keeps what a thing was
@@ -556,7 +556,7 @@ async def keep_local(
         body.kept_local,
         name=await _name_for(access, viewer, kind, local_id),
     ):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item is no longer in your library.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore.")
     return await _enrichment_state(
         service,
         kind,

@@ -127,7 +127,8 @@ async def _scan_named(
     if len(wanted) > MOST_NAMED_FILES:
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
-            f"Enrich takes up to {MOST_NAMED_FILES:,} files at a time. Select fewer and try again.",
+            f"You can enrich up to {MOST_NAMED_FILES:,} files at a time. Select fewer and try"
+            " again.",
         )
     # `open_asset`, the same read the job makes, so the two cannot disagree about which files go.
     reachable = [
@@ -245,7 +246,7 @@ async def enrich_entities(
         raise (
             _kept_local()
             if kept
-            else HTTPException(status.HTTP_404_NOT_FOUND, "Nothing you selected can be enriched.")
+            else HTTPException(status.HTTP_404_NOT_FOUND, "You can't enrich anything you selected.")
         )
 
     queue = wiring.part_of(request, wiring.QUEUE)

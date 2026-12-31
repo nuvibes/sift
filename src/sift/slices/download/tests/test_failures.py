@@ -53,7 +53,7 @@ def test_a_code_no_standard_names_is_explained_and_shown() -> None:
     found = failures.classify(_UNKNOWN, "HTTP Error 522: ")
     assert found is not None
     assert found.tier == 2
-    assert "answered 522: the Site didn't answer in time" in found.sentence
+    assert "the Site didn't respond in time. Try again later" in found.sentence
 
 
 def test_a_condition_that_is_not_a_status_at_all_is_recognised() -> None:
@@ -61,7 +61,7 @@ def test_a_condition_that_is_not_a_status_at_all_is_recognised() -> None:
     assert found is not None
     assert found.tier == 2
     assert found.code == "no-space"
-    assert "Free some space" in found.sentence
+    assert "The disk is full. Free up disk space, then try again." in found.sentence
 
 
 def test_a_sites_own_wall_beats_a_status_code_that_came_with_it() -> None:
@@ -131,8 +131,8 @@ def test_a_site_with_no_walls_of_its_own_still_gets_the_lower_tiers() -> None:
     assert found.tier == 2
     assert found.code == "http-429"
     assert found.sentence == (
-        "GoFile answered 429 Too Many Requests: the Site is limiting how many requests it "
-        "accepts. Try again in a few minutes."
+        "GoFile answered 429 Too Many Requests: the Site limits how many requests "
+        "you can make. Try again in a few minutes."
     )
     assert not found.final
 
@@ -349,7 +349,7 @@ def test_a_site_nothing_here_can_read_is_not_reported_as_the_sites_fault() -> No
     somebody to fix something that is not broken."""
     assert (
         sentences.download_failed("unsupported", "Sunsetter")
-        == "Sift can't download from Sunsetter yet"
+        == "Sift doesn't support Sunsetter yet"
     )
 
 
@@ -425,7 +425,7 @@ def test_a_410_on_a_site_with_no_meaning_of_its_own_still_says_gone_permanently(
     found = failures.classify(_UNKNOWN, "ERROR: HTTP Error 410: Gone")
     assert found is not None
     assert found.tier == 2
-    assert found.sentence.endswith("answered 410 Gone: the post has been removed permanently.")
+    assert found.sentence.endswith("answered 410 Gone: the post was permanently deleted.")
     assert found.final
 
 
@@ -452,8 +452,8 @@ def test_hqporner_404_says_the_code_and_what_it_means() -> None:
     )
     assert found is not None
     assert found.sentence == (
-        "HQporner answered 404 Not Found: there's nothing at that address. The post was "
-        "removed, or never existed."
+        "HQporner answered 404 Not Found: there's nothing at that link. The post "
+        "was deleted or never existed."
     )
     assert found.final
 
@@ -565,7 +565,7 @@ def test_a_status_the_site_gave_a_meaning_stands_over_the_table_line() -> None:
     about THIS site, and the table stands aside for it. Walls keep their line at any tier."""
     assert sentences.download_failed("http-410", "Sunsetter", 3) is None
     assert sentences.download_failed("http-410", "Sunsetter", 2) == (
-        "Sunsetter answered 410 Gone: the post has been removed"
+        "Sunsetter returned 410 Gone. The post was deleted"
     )
     assert sentences.download_failed("wall-age", "Sunsetter", 3) is not None
 
@@ -611,7 +611,7 @@ def test_the_row_draws_the_sites_own_status_sentence_rather_than_the_table_line(
     reading = failures.reading_now(address, "http-410")
     assert reading is not None and reading.tier == 3
     assert _item(row(2, address)).sentence == reading.sentence
-    assert _item(row(3, None)).sentence == "Pornhub answered 410 Gone: the post has been removed"
+    assert _item(row(3, None)).sentence == "Pornhub returned 410 Gone. The post was deleted"
 
 
 # --- the words a failed row reads, held to the screen's rules -------------------------------------
@@ -625,8 +625,8 @@ def test_a_refused_jar_names_the_site_and_the_screen_the_cookies_are_replaced_on
     assert found is not None
     assert found.code == "login-failed"
     assert found.sentence == (
-        "GoFile refused the saved cookies. Export fresh cookies from your browser and replace the old "
-        "ones in Settings > Sites and Tunnels > Cookies."
+        "GoFile rejected the saved cookies. Export new ones from your browser and "
+        "replace them in Settings > Sites and Tunnels > Cookies."
     )
 
 
@@ -671,7 +671,7 @@ def test_a_code_recorded_without_its_output_is_read_from_the_code_and_the_site()
     assert wall is not None
     assert (wall.tier, wall.sentence) == (
         3,
-        "Cookies are needed if you change the downloader from Sift.",
+        "You only need cookies if you change the downloader from Sift.",
     )
     assert failures.reading_now(instagram, "wall-region") is None
     assert failures.reading_now("https://example.com/a", "wall-login") is None

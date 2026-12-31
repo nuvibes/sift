@@ -25,13 +25,13 @@ Sift only sends AcoustID the file's length and music fingerprint, never the file
 
 <a id="music.lookup"></a>
 
-### Name songs with AcoustID
+### Name Songs with AcoustID
 
-Name the song a full-length file uses, and every file that shares it, with your AcoustID application key.
+Use AcoustID to name the Songs in your files. You need your own AcoustID application key.
 
-Sends a fingerprint of the file's sound and its length to AcoustID, never the file. Off unless you turn it on.
+Sift only sends AcoustID the file's music fingerprint and length, never the file itself.
 
-- **Path**: [Settings > Music > Name songs with AcoustID](/settings/music#music.lookup)
+- **Path**: [Settings > Music > Name Songs with AcoustID](/settings/music#music.lookup)
 - **Default**: Off
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -39,7 +39,7 @@ Sends a fingerprint of the file's sound and its length to AcoustID, never the fi
 
 ### Connect to AcoustID through
 
-Choose a tunnel to hide your network's address from AcoustID, or Direct to connect without one.
+Select a tunnel to hide your IP address from AcoustID, or Direct to use your own IP address.
 
 - **Path**: [Settings > Music > Connect to AcoustID through](/settings/music#music.lookup_route)
 - **Default**: empty

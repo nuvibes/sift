@@ -50,8 +50,8 @@ class TaggerQueue:
     #: An offer to accept, not a question to weigh: a page settles in one press.
     band = Band.CLEANUP
     group = STASH_GROUP
-    group_title = "Files a stash-box recognized"
-    purpose = "Check what a stash-box found about your files before it's saved."
+    group_title = "Files recognized by a stash-box"
+    purpose = "Review details stash-boxes found for your files before Sift saves them."
     reversible = True
 
     def __init__(
@@ -83,8 +83,8 @@ class TaggerQueue:
             verb="files to review",
             verb_one="file to review",
             decision=(
-                "Check what a stash-box found for files where the match wasn't certain. Nothing is "
-                "saved until you confirm, one file or a whole page at a time."
+                "Possible matches from your stash-boxes. Sift doesn't save anything until you"
+                " confirm, one file or a whole page at a time."
             ),
             # Must be a glyph the client ships: an unknown one breaks the whole board.
             icon="shoppingmode",
@@ -267,8 +267,8 @@ class LinkedQueue:
             verb="records linked to a stash-box",
             verb_one="record linked to a stash-box",
             decision=(
-                "Every person, Site and tag Auto-enrich or Enrich linked to a stash-box. To remove "
-                "a link, open the record."
+                "Every Person, Site and Tag linked to a stash-box. To remove a link, open the"
+                " Person, Site or Tag."
             ),
             icon="inventory_2",
             count=sum(1 for one in keys if (one.subject, one.local_id) in seen),
@@ -308,8 +308,8 @@ class UndecidedQueue:
             verb="names to choose for",
             verb_one="name to choose for",
             decision=(
-                "A stash-box has more than one entry for each of these names. Open a row to "
-                "choose the right one."
+                "These names match more than one stash-box entry. Open one to choose the correct"
+                " entry."
             ),
             icon="inventory_2",
             count=sum(1 for one in keys if one in seen),
@@ -330,7 +330,7 @@ class StudioQueue:
     band = Band.DECISION
     group = STASH_GROUP
     group_title = None
-    purpose = "Sites a stash-box created that may be one person's username."
+    purpose = "Sites from a stash-box that Sift thinks could be a username."
     reversible = True
 
     def __init__(self, studios: CreatorStudios, access: Repository) -> None:
@@ -350,8 +350,8 @@ class StudioQueue:
             verb="possible usernames",
             verb_one="possible username",
             decision=(
-                "A stash-box created each of these as a Site, and each may be one person's own "
-                "store. Say whether it's a username or a Site."
+                "A stash-box lists these as Sites, but each one may be a Person's own page."
+                " Choose whether it's a username or a Site."
             ),
             icon="public",
             count=sum(1 for one in asked if (Subject.SITE, one.site_id) in seen),

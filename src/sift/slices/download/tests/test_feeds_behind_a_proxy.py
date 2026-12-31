@@ -350,7 +350,7 @@ async def test_a_proxy_that_does_not_answer_is_named(
     _configure(monkeypatch, "windows", "proxy.example:9")
     service = UpdateService(_NoSettings(), partial(_update_check))
     assert await service.check() == (
-        f"{UNREAD}: the proxy the computer running Sift is set to use didn't answer. "
+        f"{UNREAD}: the computer running Sift uses a proxy that didn't respond. "
         "Check the proxy settings on the computer running Sift."
     )
 

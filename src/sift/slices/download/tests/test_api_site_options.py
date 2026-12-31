@@ -100,8 +100,8 @@ def test_downloads_cannot_be_pointed_into_a_folder_sift_cannot_write_in(
 
     assert answer.status_code == 400
     assert answer.json()["detail"] == (
-        "Sift isn't allowed to write in this folder, so it can't save downloads in it. Check who "
-        "owns the folder and that Sift may write to it."
+        "Sift doesn't have permission to change files in this folder, so it can't "
+        "save downloads in it. Check the folder's permissions."
     )
 
 

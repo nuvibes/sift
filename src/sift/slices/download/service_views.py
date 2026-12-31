@@ -31,10 +31,7 @@ _TERMINAL_LEDGER_STATES = frozenset(
 _PAUSABLE_LEDGER_STATES = frozenset({"queued", "running"})
 
 #: What a row settled by `settle_orphans` says.
-_INTERRUPTED = (
-    "Sift stopped while this file was downloading, so the download never finished. Try the "
-    "download again."
-)
+_INTERRUPTED = "Sift closed before this download finished. Try again."
 
 
 @dataclass(frozen=True, slots=True)

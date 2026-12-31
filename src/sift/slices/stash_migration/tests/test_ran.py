@@ -51,9 +51,10 @@ def test_the_sentence_names_only_what_came_and_says_what_waits_for_its_files() -
     said = _said(tally)
     assert "0 Loops" not in said and "Run this again" not in said
     assert said.endswith(
-        " Also 3 saved searches. 2 files this library doesn't have yet wait, with 34 markers and"
-        " 3 People on them. Sift imports what Stash kept for each one once its file is"
-        " imported. The list is in Settings > Backup and restore, under Migrate from Stash."
+        " Also 3 saved searches. 2 files this library doesn't have yet wait, with "
+        "34 markers and 3 People on them. Sift imports the details of each file "
+        "after you import the file. See the list in Settings > Backup and restore "
+        "> Migrate from Stash."
     )
     tally = Tally(marks=2, saved_searches=1)
     assert _said(tally).endswith(" Also 2 Loops and 1 saved search.")

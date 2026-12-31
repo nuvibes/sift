@@ -275,7 +275,7 @@ def test_a_sites_reason_for_cookies_is_said_in_plain_words() -> None:
     reddit_site = catalog.by_site("Reddit")
     assert reddit_site is not None
     assert reddit_site.cookies_why == (
-        "Communities behind a content warning, and private ones, need cookies."
+        "You need cookies for private communities and ones with a content warning."
     )
 
 

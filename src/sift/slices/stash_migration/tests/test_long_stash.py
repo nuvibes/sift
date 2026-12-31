@@ -200,9 +200,13 @@ async def test_a_deep_stash_is_chosen_read_and_kept_by_its_ordinary_path(
 
     with pytest.raises(StashRefused, match="That's a folder"):
         await reading.read(str(given))
-    with pytest.raises(StashRefused, match="There's no file there"):
+    with pytest.raises(
+        StashRefused, match=r"That file doesn't exist. Check the name and try again."
+    ):
         await reading.read(str(given / "nothing.sqlite"))
-    with pytest.raises(StashRefused, match="There's no folder there"):
+    with pytest.raises(
+        StashRefused, match=r"That folder doesn't exist\. Check the blobs folder and try again\."
+    ):
         await reading.choose(pictures=True, blobs=str(source))
 
     # A folder nothing has made yet.

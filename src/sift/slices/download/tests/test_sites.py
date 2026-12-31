@@ -176,7 +176,7 @@ def test_an_address_the_reader_never_asked_about_says_so() -> None:
     failure = _answered().why_nothing("https://pmvhaven.com/playlists/abc", "PMVHaven")
     assert isinstance(failure, NothingFound)
     assert failure.code == "address-not-read"
-    assert str(failure).startswith("Sift downloads only single posts and videos from PMVHaven")
+    assert str(failure).startswith("Sift only downloads single posts and videos from PMVHaven.")
 
 
 def test_every_page_answering_and_holding_nothing_keeps_the_plain_sentence() -> None:

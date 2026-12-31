@@ -122,10 +122,10 @@ class SongNames:
                 },
                 receipt=Reversal(
                     queue=QUEUE,
-                    title=f"Sift named the song {cleaned} on {file_name}, from the same music as "
+                    title=f"Sift named the Song {cleaned} on {file_name}, from the same music as "
                     f"{source_name}",
                     detail=(
-                        f"{source_name} has the same song. Undo removes the song's name from "
+                        f"The same Song is in {source_name}. Undo removes the Song's name from "
                         f"{file_name}, and Sift won't add the name again."
                     ),
                 ),
@@ -176,7 +176,7 @@ class SharedNameReceipts:
             return None
         asset_id, song = found
         pieces: list[Piece] = [
-            "Sift named the song ",
+            "Sift named the Song ",
             song,
             " on ",
             Named(kind="asset", id=asset_id),

@@ -163,7 +163,10 @@ def test_a_link_to_an_entry_the_box_does_not_know_is_refused_rather_than_written
     )
 
     assert refused.status_code == 404
-    assert "StashDB no longer has that entry" in refused.json()["detail"]
+    assert (
+        "doesn't have that entry anymore. It may have been merged or deleted. Search again to find the current one."
+        in refused.json()["detail"]
+    )
     assert "could not be asked" not in refused.json()["detail"]
     assert client.get(f"/api/stash-boxes/links/person/{person}").json()["links"] == []
 
@@ -821,7 +824,7 @@ def test_a_kind_this_build_has_no_writer_for_holds_nothing_to_show(
     answer = client.get(f"/api/stash-boxes/record/person/{person}")
 
     assert answer.status_code == 404
-    assert answer.json()["detail"] == "That kind of item can't be linked to a stash-box."
+    assert answer.json()["detail"] == "You can't link that type of item to a stash-box."
 
 
 def test_a_name_merged_away_while_in_hidden_is_not_among_what_sift_holds(

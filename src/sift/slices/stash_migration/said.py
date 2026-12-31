@@ -90,8 +90,8 @@ def note_of_run(tally: Tally) -> str:
             said += f", with {listed(carried)} on {'it' if single else 'them'}"
         said += "."
         said += (
-            " Sift imports what Stash kept for each one once its file is imported. The list is in "
-            "Settings > Backup and restore, under Migrate from Stash."
+            " Sift imports the details of each file after you import the file. See the list"
+            " in Settings > Backup and restore > Migrate from Stash."
         )
     return said
 
@@ -104,7 +104,7 @@ def folders_moved(tally: Tally) -> str:
     for count, what in (
         (tally.folders_matched_since_read, "a folder in this library"),
         (tally.folders_rematched_since_read, "a different folder in this library"),
-        (tally.folders_unmatched_since_read, "no folder in this library any more"),
+        (tally.folders_unmatched_since_read, "no folder in this library anymore"),
     ):
         if count:
             verb = "matches" if count == 1 else "match"

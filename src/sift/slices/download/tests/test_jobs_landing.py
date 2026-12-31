@@ -153,7 +153,7 @@ async def test_a_site_that_names_its_creator_only_on_the_page_still_files_the_pe
     people = await temp_db.fetch_all("SELECT name FROM people")
     assert [row["name"] for row in people] == ["quillmoss"]
     filed = await temp_db.fetch_all("SELECT asset_id FROM asset_people")
-    assert len(filed) == 1, "the person was created but the file was not put under them"
+    assert len(filed) == 1, "the Person was created but the file was not put under them"
     # A name read off the page is the page's claim rather than the link's, and the row says so.
     assert await _username_from(temp_db, "d1") == "page"
 
@@ -407,8 +407,10 @@ async def test_a_download_in_a_denied_format_is_quarantined_and_adds_nothing(
     view = await _view(download_service, "d1")
     assert (view.status, view.error) == (
         "quarantined",
-        "This version of Sift doesn't process the CineForm format, so the file was quarantined. "
-        "Nothing was added to the library.",
+        (
+            "This version of Sift doesn't support the CineForm format, so Sift "
+            "quarantined the file. It isn't in your library."
+        ),
     )
     (note,) = settings.quarantine_dir.glob("*.why.json")
     kept = json.loads(note.read_text(encoding="utf-8"))

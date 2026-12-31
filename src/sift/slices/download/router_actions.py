@@ -73,7 +73,7 @@ async def remove_download(
     still_going = await service.hide(download_id)
     if still_going is not None:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "Cancel the download first, then remove it from the list."
+            status.HTTP_409_CONFLICT, "Cancel the download before you remove it from the list."
         )
 
 

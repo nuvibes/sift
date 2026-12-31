@@ -274,7 +274,7 @@ async def test_the_request_is_the_spikes_gzipped_form_with_the_key_in_the_body()
 async def test_a_429_backs_the_host_off_and_refuses() -> None:
     told: list[float] = []
     session = _Session([_Answer(429, b"", {"Retry-After": "30"})])
-    with pytest.raises(AcoustIDRefused, match="slow down"):
+    with pytest.raises(AcoustIDRefused, match="limiting requests"):
         await acoustid.lookup(session, "k", "AQAB", 187, on_refused=told.append)
     assert told == [30.0]
 
@@ -330,7 +330,13 @@ async def test_a_tunnel_that_is_down_refuses_and_nothing_is_sent() -> None:
 
     session = _Session([])
     client = _client(session, _Clock(), through=down)
-    with pytest.raises(AcoustIDRefused, match="tunnel that isn't running"):
+    with pytest.raises(
+        AcoustIDRefused,
+        match=(
+            r"The tunnel for AcoustID isn't connected or was deleted. Turn it on in "
+            r"Settings > Sites and Tunnels, or select another one in Settings > Music."
+        ),
+    ):
         await client.ask("k", "AQAB", 187, route="tunnel-1")
     assert session.sent == []
 
@@ -355,7 +361,7 @@ async def test_a_network_failure_is_said_in_sifts_words() -> None:
 
     with pytest.raises(AcoustIDUnreachable) as caught:
         await acoustid.lookup(_Broken(), "secret", "AQAB", 187)
-    assert str(caught.value) == "Sift couldn't reach AcoustID."
+    assert str(caught.value) == "Sift couldn't connect to AcoustID."
 
 
 def test_a_score_that_is_not_a_number_is_read_as_no_score() -> None:
@@ -368,7 +374,7 @@ def test_a_score_that_is_not_a_number_is_read_as_no_score() -> None:
 @pytest.mark.asyncio
 async def test_a_429_with_nobody_to_tell_still_refuses() -> None:
     session = _Session([_Answer(503, b"")])
-    with pytest.raises(AcoustIDRefused, match="slow down"):
+    with pytest.raises(AcoustIDRefused, match="limiting requests"):
         await acoustid.lookup(session, "k", "AQAB", 187)
 
 
@@ -378,7 +384,7 @@ async def test_an_answer_that_never_arrives_is_said_in_sifts_words() -> None:
         def post(self, url: str, **kwargs: Any) -> _Raising:
             return _Raising(TimeoutError())
 
-    with pytest.raises(AcoustIDUnreachable, match="didn't answer in time"):
+    with pytest.raises(AcoustIDUnreachable, match=r"AcoustID didn't respond in time."):
         await acoustid.lookup(_Slow(), "k", "AQAB", 187)
 
 
@@ -386,10 +392,10 @@ async def test_an_answer_that_never_arrives_is_said_in_sifts_words() -> None:
 @pytest.mark.parametrize(
     ("body", "said"),
     [
-        (b" " * (acoustid.MAX_ANSWER_BYTES + 1), "answer was too large for Sift to read"),
-        (b"<html>busy</html>", "sent an answer Sift couldn't read \\(status 200\\)"),
-        (b"\xff\xfe", "sent an answer Sift couldn't read \\(status 200\\)"),
-        (b'["not", "an", "object"]', "sent an answer Sift couldn't read"),
+        (b" " * (acoustid.MAX_ANSWER_BYTES + 1), "AcoustID's response was too large."),
+        (b"<html>busy</html>", "AcoustID sent a response Sift doesn't understand"),
+        (b"\xff\xfe", "AcoustID sent a response Sift doesn't understand"),
+        (b'["not", "an", "object"]', "AcoustID sent a response Sift doesn't understand."),
     ],
     ids=["too-long", "not-json", "not-text", "not-an-object"],
 )
@@ -405,7 +411,13 @@ async def test_a_tunnel_named_where_there_are_none_refuses_and_nothing_is_sent()
     """A client given no way to open tunnels still refuses a route rather than going direct: the
     route exists so AcoustID does not see this device's own address."""
     session = _Session([])
-    with pytest.raises(AcoustIDRefused, match="tunnel that isn't running"):
+    with pytest.raises(
+        AcoustIDRefused,
+        match=(
+            r"The tunnel for AcoustID isn't connected or was deleted. Turn it on in "
+            r"Settings > Sites and Tunnels, or select another one in Settings > Music."
+        ),
+    ):
         await _client(session, _Clock()).ask("k", "AQAB", 187, route="tunnel-1")
     assert session.sent == []
 
@@ -417,10 +429,10 @@ async def test_the_check_says_why_a_key_could_not_be_proved() -> None:
     unreachable = _Session([_Answer(200, b"not json")])
     ok, said = await _client(unreachable, _Clock()).check("k", route=None)
     assert ok is False
-    assert said == "AcoustID sent an answer Sift couldn't read (status 200)."
+    assert said == "AcoustID sent a response Sift doesn't understand (status 200)."
 
     empty = _Session([_Answer(200, b'{"status": "ok", "results": []}')])
     assert await _client(empty, _Clock()).check("k", route=None) == (
         False,
-        "AcoustID answered but didn't recognize its own example.",
+        "AcoustID responded, but didn't recognize its own test Song.",
     )

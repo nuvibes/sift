@@ -133,7 +133,10 @@ async def test_a_site_that_cannot_be_counted_first_is_told_what_does_work(
     with pytest.raises(bulk.BulkRefused) as refusal:
         await bulk.find_items(url)
     assert "paste" in str(refusal.value).lower()
-    assert "downloads everything in it" in str(refusal.value)
+    assert (
+        "first. Paste the album or profile link into the box above to download everything in it."
+        in str(refusal.value)
+    )
     assert listing.command == []
 
 
@@ -177,7 +180,10 @@ async def test_a_listing_tool_that_will_not_run_still_answers_with_a_sentence(
     monkeypatch.setattr(subproc, "run", will_not_run)
     with pytest.raises(bulk.BulkRefused) as refusal:
         await bulk.find_items(_PLAYLIST)
-    assert "couldn't read what is at that link" in str(refusal.value)
+    assert (
+        "Sift couldn't open that link. Try again in a moment. If it keeps "
+        "happening, check your download tools in Settings > Updates and Info."
+    ) in str(refusal.value)
 
 
 async def test_a_listing_the_proxy_refused_says_so_and_not_that_the_site_refused(

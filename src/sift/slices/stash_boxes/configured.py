@@ -71,7 +71,7 @@ _REFUSED = {
         "That address is on a private or local network. Enter the stash-box's public address."
     ),
 }
-_NOT_AN_ADDRESS = "That doesn't look like a web address. Enter one that starts with https://."
+_NOT_AN_ADDRESS = "That isn't a valid web address. Enter one that starts with https://."
 
 
 class AddressRefused(ValueError):
@@ -376,10 +376,10 @@ class ConfiguredBoxes:
         """Why a box `_unsealed` refused cannot be asked, in the words the screen shows."""
         row = await self._db.fetch_one(_ONE, (box_id,))
         if row is None:
-            return "This stash-box is no longer set up."
+            return "That stash-box was removed."
         return (
-            "This stash-box's key is locked because Sift restarted. In Settings > Stash-boxes, press "
-            "Unlock and enter your password."
+            "This stash-box's key is locked because Sift restarted. In Settings >"
+            " Stash-boxes, click Unlock and enter your password."
         )
 
     async def _unsealed(self, box_id: str, master_key: bytes | None) -> Box | None:

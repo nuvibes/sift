@@ -717,7 +717,7 @@ def test_a_link_with_a_scheme_and_no_website_says_which_half_is_missing(
     body = answer.json()
     assert body["queued"] == 1
     assert [one["url"] for one in body["refused"]] == ["https:example.com/x"]
-    assert body["refused"][0]["reason"] == "That line has no website in it."
+    assert body["refused"][0]["reason"] == "That line doesn't contain a link."
 
 
 def test_the_same_link_twice_in_one_paste_is_one_download(client: TestClient) -> None:
@@ -1007,7 +1007,7 @@ def test_a_download_still_going_cannot_be_removed(client: TestClient) -> None:
     refused = client.post(f"/api/downloads/{download_id}/remove")
 
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Cancel the download first, then remove it from the list."
+    assert refused.json()["detail"] == "Cancel the download before you remove it from the list."
     assert [one["id"] for one in client.get("/api/downloads").json()["downloads"]] == [download_id]
 
 

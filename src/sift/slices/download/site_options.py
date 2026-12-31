@@ -139,7 +139,7 @@ class SiteOptionStore:
 
 
 _SAID: Mapping[str, tuple[str, str]] = {
-    "naming": ("name template", "Sift's name"),
+    "naming": ("filename template", "Sift's name"),
     "dest_folder_id": ("download folder", "the default download folder"),
     "downloader": ("downloader", "the downloader Sift chooses"),
 }
@@ -160,9 +160,9 @@ def _value_said(field: str, value: str | None, folders: Mapping[str, str]) -> st
     if value is None:
         return _SAID[field][1]
     if field == "dest_folder_id":
-        return folders.get(value) or "a folder that has been removed"
+        return folders.get(value) or "a folder you removed"
     if field == "naming" and value == "":
-        return "the Site's own file name"
+        return "the original filename"
     return value
 
 
@@ -185,7 +185,7 @@ async def _say_changes(
         elif field == "dest_folder_id":
             name = DOWNLOAD_FOLDER
         else:
-            name = f"The {words} for other addresses"
+            name = f"The {words} for Sites that aren't officially supported"
 
         await record_event(
             connection,

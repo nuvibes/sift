@@ -310,11 +310,11 @@ async def test_the_check_reports_a_refusal_as_a_sentence(
     service: StashBoxService, temp_db: Database
 ) -> None:
     adapter = _Adapter()
-    adapter.refuse = "StashDB refused the question: not authorized."
+    adapter.refuse = "StashDB refused the request: not authorized."
     service = StashBoxService(temp_db, SecretStore(temp_db), adapter)  # type: ignore[arg-type]
     box_id = await _a_box(service)
 
-    assert await service.check(box_id, A_KEY) == "StashDB refused the question: not authorized."
+    assert await service.check(box_id, A_KEY) == "StashDB refused the request: not authorized."
 
 
 async def test_checking_a_box_that_is_not_there_says_so(service: StashBoxService) -> None:
@@ -340,8 +340,7 @@ async def test_a_key_that_will_not_unseal_is_a_box_that_cannot_be_asked(
     answers = await service.search("a name", b"1" * 32)
 
     assert [one.problem for one in answers] == [
-        "This stash-box's key is locked because Sift restarted. In Settings > Stash-boxes, press "
-        "Unlock and enter your password."
+        "This stash-box's key is locked because Sift restarted. In Settings > Stash-boxes, click Unlock and enter your password."
     ]
     assert adapter.asked == 0
 
@@ -565,7 +564,7 @@ async def test_a_box_removed_while_a_link_was_being_made_is_said_to_be_gone(
     with pytest.raises(StashBoxUnreachable) as refused:
         await service.link(Subject.PERSON, "p1", "01GONEBOX", "r1", A_KEY)
 
-    assert "no longer set up" in str(refused.value)
+    assert "That stash-box was removed." in str(refused.value)
     assert "API key" not in str(refused.value)
 
 

@@ -25,9 +25,9 @@ Sift encrypts your key when you save it.
 
 ### Enrich your library with stash-boxes
 
-Look up your files on the stash-boxes you add, using your API key for each, and fill in their details.
+Look up your files on your stash-boxes and fill in their details. You need an API key for each stash-box.
 
-A stash-box is a shared database of details about adult videos and the people in them. Sift sends each file's fingerprint and adds the details of any match to your library. Your files are never sent.
+A stash-box is an online database that identifies adult videos and the people in them. Sift sends each file's fingerprint, never the file itself, and adds details from any match to your library.
 
 - **Path**: [Settings > Stash-boxes > Enrich your library with stash-boxes](/settings/stash-boxes#stash_boxes.scan)
 - **Default**: Off
@@ -37,9 +37,9 @@ A stash-box is a shared database of details about adult videos and the people in
 
 ### Confirm exact matches automatically
 
-Add the details right away when an automatic lookup finds an exact match.
+Automatically save the details of exact matches.
 
-Applies only to lookups Sift starts by itself, such as for new files. Running Auto-enrich yourself always confirms exact matches, and other matches wait in Organize.
+This only applies to lookups Sift starts automatically, such as for new files. Auto-enrich always confirms exact matches when you run it yourself. You can review other matches in Organize.
 
 - **Path**: [Settings > Stash-boxes > Confirm exact matches automatically](/settings/stash-boxes#stash_boxes.apply_certain)
 - **Default**: On
@@ -49,9 +49,9 @@ Applies only to lookups Sift starts by itself, such as for new files. Running Au
 
 ### Auto-enrich using
 
-Choose the stash-box for automatic lookups, and for Auto-enrich when you don't choose one.
+Choose the default stash-box for automatic lookups and Auto-enrich.
 
-Every stash-box you add stays on, and you can still search any of them yourself.
+This doesn't turn off your other stash-boxes, and you can still search them yourself.
 
 - **Path**: [Settings > Stash-boxes > Auto-enrich using](/settings/stash-boxes#stash_boxes.auto_box)
 - **Default**: All stash-boxes
@@ -61,26 +61,26 @@ Every stash-box you add stays on, and you can still search any of them yourself.
 
 <a id="stash_boxes.duration_tolerance_s"></a>
 
-### Allow lengths to differ by
+### Maximum difference in length
 
-Ignore a match whose length differs from your file's by more than this.
+Ignore matches if the difference in length is greater than this.
 
-Two copies of the same video run for about the same time, so a different cut of the same video isn't taken for yours.
+Copies of the same video have about the same length, so this prevents matches with a different cut of the video.
 
-- **Path**: [Settings > Stash-boxes > Allow lengths to differ by](/settings/stash-boxes#stash_boxes.duration_tolerance_s)
+- **Path**: [Settings > Stash-boxes > Maximum difference in length](/settings/stash-boxes#stash_boxes.duration_tolerance_s)
 - **Default**: 10 sec
 - **Range**: 0 to 600 sec
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="stash_boxes.invent.person"></a>
 
-### Create new people
+### Create new People
 
-Add people a stash-box names that aren't in your library yet.
+Create new People from a stash-box if they aren't in your library yet.
 
-Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names your library doesn't have. What you confirm yourself always creates what you select.
+This only applies to automatic lookups and Auto-enrich. If you turn it off, Sift skips names that aren't in your library. Matches you confirm yourself always create what you select.
 
-- **Path**: [Settings > Stash-boxes > Create new people](/settings/stash-boxes#stash_boxes.invent.person)
+- **Path**: [Settings > Stash-boxes > Create new People](/settings/stash-boxes#stash_boxes.invent.person)
 - **Default**: On
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -88,9 +88,9 @@ Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names
 
 ### Create new Sites
 
-Add Sites a stash-box names that aren't in your library yet.
+Create new Sites from a stash-box if they aren't in your library yet.
 
-Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names your library doesn't have. What you confirm yourself always creates what you select.
+This only applies to automatic lookups and Auto-enrich. If you turn it off, Sift skips names that aren't in your library. Matches you confirm yourself always create what you select.
 
 - **Path**: [Settings > Stash-boxes > Create new Sites](/settings/stash-boxes#stash_boxes.invent.site)
 - **Default**: On
@@ -98,13 +98,13 @@ Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names
 
 <a id="stash_boxes.invent.tag"></a>
 
-### Create new tags
+### Create new Tags
 
-Add tags a stash-box names that aren't in your library yet.
+Create new Tags from a stash-box if they aren't in your library yet.
 
-Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names your library doesn't have. What you confirm yourself always creates what you select.
+This only applies to automatic lookups and Auto-enrich. If you turn it off, Sift skips names that aren't in your library. Matches you confirm yourself always create what you select.
 
-- **Path**: [Settings > Stash-boxes > Create new tags](/settings/stash-boxes#stash_boxes.invent.tag)
+- **Path**: [Settings > Stash-boxes > Create new Tags](/settings/stash-boxes#stash_boxes.invent.tag)
 - **Default**: On
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -112,572 +112,572 @@ Applies only to automatic lookups and to Auto-enrich. When off, Sift skips names
 
 ### Name
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Name](/settings/stash-boxes#enrich.person.name)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.aliases"></a>
 
 ### Aliases
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Aliases](/settings/stash-boxes#enrich.person.aliases)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.details"></a>
 
 ### Details
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Details](/settings/stash-boxes#enrich.person.details)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.links"></a>
 
 ### Links
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Links](/settings/stash-boxes#enrich.person.links)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.accounts"></a>
 
 ### Usernames
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Usernames](/settings/stash-boxes#enrich.person.accounts)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.tags"></a>
 
 ### Tags
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Tags](/settings/stash-boxes#enrich.person.tags)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.birth_date"></a>
 
 ### Birthdate
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Birthdate](/settings/stash-boxes#enrich.person.birth_date)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.country"></a>
 
 ### Nationality
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Nationality](/settings/stash-boxes#enrich.person.country)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.hair_color"></a>
 
 ### Hair color
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Hair color](/settings/stash-boxes#enrich.person.hair_color)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.measurements"></a>
 
 ### Measurements
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Measurements](/settings/stash-boxes#enrich.person.measurements)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.disambiguation"></a>
 
 ### Disambiguation
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Disambiguation](/settings/stash-boxes#enrich.person.disambiguation)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.gender"></a>
 
 ### Gender
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Gender](/settings/stash-boxes#enrich.person.gender)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.ethnicity"></a>
 
 ### Ethnicity
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Ethnicity](/settings/stash-boxes#enrich.person.ethnicity)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.eye_color"></a>
 
 ### Eye color
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Eye color](/settings/stash-boxes#enrich.person.eye_color)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.height_cm"></a>
 
 ### Height
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Height](/settings/stash-boxes#enrich.person.height_cm)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.breast_type"></a>
 
 ### Breast type
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Breast type](/settings/stash-boxes#enrich.person.breast_type)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.career_start_year"></a>
 
 ### Career start
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Career start](/settings/stash-boxes#enrich.person.career_start_year)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.career_end_year"></a>
 
 ### Career end
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Career end](/settings/stash-boxes#enrich.person.career_end_year)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.tattoos"></a>
 
 ### Tattoos
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Tattoos](/settings/stash-boxes#enrich.person.tattoos)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.person.piercings"></a>
 
 ### Piercings
 
-Choose what happens when a stash-box has a value for this field of a person.
+Choose what happens when a stash-box has this detail for a Person.
 
 - **Path**: [Settings > Stash-boxes > Piercings](/settings/stash-boxes#enrich.person.piercings)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.site.name"></a>
 
 ### Name
 
-Choose what happens when a stash-box has a value for this field of a Site.
+Choose what happens when a stash-box has this detail for a Site.
 
 - **Path**: [Settings > Stash-boxes > Name](/settings/stash-boxes#enrich.site.name)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.site.links"></a>
 
 ### Links
 
-Choose what happens when a stash-box has a value for this field of a Site.
+Choose what happens when a stash-box has this detail for a Site.
 
 - **Path**: [Settings > Stash-boxes > Links](/settings/stash-boxes#enrich.site.links)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.site.details"></a>
 
 ### Details
 
-Choose what happens when a stash-box has a value for this field of a Site.
+Choose what happens when a stash-box has this detail for a Site.
 
 - **Path**: [Settings > Stash-boxes > Details](/settings/stash-boxes#enrich.site.details)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.site.tags"></a>
 
 ### Tags
 
-Choose what happens when a stash-box has a value for this field of a Site.
+Choose what happens when a stash-box has this detail for a Site.
 
 - **Path**: [Settings > Stash-boxes > Tags](/settings/stash-boxes#enrich.site.tags)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.site.aliases"></a>
 
 ### Aliases
 
-Choose what happens when a stash-box has a value for this field of a Site.
+Choose what happens when a stash-box has this detail for a Site.
 
 - **Path**: [Settings > Stash-boxes > Aliases](/settings/stash-boxes#enrich.site.aliases)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.site.parent"></a>
 
 ### Part of
 
-Choose what happens when a stash-box has a value for this field of a Site.
+Choose what happens when a stash-box has this detail for a Site.
 
 - **Path**: [Settings > Stash-boxes > Part of](/settings/stash-boxes#enrich.site.parent)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.tag.aliases"></a>
 
 ### Aliases
 
-Choose what happens when a stash-box has a value for this field of a tag.
+Choose what happens when a stash-box has this detail for a Tag.
 
 - **Path**: [Settings > Stash-boxes > Aliases](/settings/stash-boxes#enrich.tag.aliases)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.tag.category"></a>
 
 ### Category
 
-Choose what happens when a stash-box has a value for this field of a tag.
+Choose what happens when a stash-box has this detail for a Tag.
 
 - **Path**: [Settings > Stash-boxes > Category](/settings/stash-boxes#enrich.tag.category)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.tag.description"></a>
 
 ### Description
 
-Choose what happens when a stash-box has a value for this field of a tag.
+Choose what happens when a stash-box has this detail for a Tag.
 
 - **Path**: [Settings > Stash-boxes > Description](/settings/stash-boxes#enrich.tag.description)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.title"></a>
 
 ### Title
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Title](/settings/stash-boxes#enrich.asset.title)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.release_date"></a>
 
 ### Released
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Released](/settings/stash-boxes#enrich.asset.release_date)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.details"></a>
 
 ### Details
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Details](/settings/stash-boxes#enrich.asset.details)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.links"></a>
 
 ### Links
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Links](/settings/stash-boxes#enrich.asset.links)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.production_date"></a>
 
 ### Shot on
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Shot on](/settings/stash-boxes#enrich.asset.production_date)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.site_code"></a>
 
 ### Site code
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Site code](/settings/stash-boxes#enrich.asset.site_code)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.music"></a>
 
 ### Music
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Music](/settings/stash-boxes#enrich.asset.music)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.people"></a>
 
 ### Who is in this file
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Who is in this file](/settings/stash-boxes#enrich.asset.people)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.tags"></a>
 
 ### Tags
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Tags](/settings/stash-boxes#enrich.asset.tags)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.site"></a>
 
 ### Site
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Site](/settings/stash-boxes#enrich.asset.site)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.accounts"></a>
 
 ### Usernames
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Usernames](/settings/stash-boxes#enrich.asset.accounts)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="enrich.asset.creator"></a>
 
 ### Who made it
 
-Choose what happens when a stash-box has a value for this field of a file.
+Choose what happens when a stash-box has this detail for a file.
 
 - **Path**: [Settings > Stash-boxes > Who made it](/settings/stash-boxes#enrich.asset.creator)
-- **Default**: Fill in what is missing
-- **Choices**: Leave alone, Fill in what is missing, Replace what is there
-- **Leave alone**: nothing from a stash-box is saved
-- **Fill in what is missing**: Fills blanks and adds to lists, and asks before changing your value
-- **Replace what is there**: the stash-box's value replaces yours
+- **Default**: Fill in missing details
+- **Choices**: Leave alone, Fill in missing details, Replace existing details
+- **Leave alone**: Doesn't save anything from the stash-box
+- **Fill in missing details**: Fills in empty details and adds to lists. Asks before it replaces yours
+- **Replace existing details**: Replaces your details with the stash-box's
 - **Who can change it**: admins, for everyone who uses your library

@@ -246,13 +246,13 @@ Sift saves ratings out of 10, so changing this doesn't affect them. For example,
 
 <a id="records.show_every_field"></a>
 
-### Show every field on a record
+### Show all details
 
-Show the extra fields only a stash-box fills in, like eye color and height.
+Show details that usually only come from a stash-box, such as eye color and height.
 
-When off, a record shows only its main fields. Nothing is saved or deleted.
+If you turn this off, Sift only shows the main details. This doesn't delete anything.
 
-- **Path**: [Settings > Appearance > Show every field on a record](/settings/appearance#records.show_every_field)
+- **Path**: [Settings > Appearance > Show all details](/settings/appearance#records.show_every_field)
 - **Default**: On
 - **Who can change it**: each User, for themselves
 

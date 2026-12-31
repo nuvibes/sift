@@ -303,7 +303,7 @@ async def _resolve_aim(
         found = await access.visible_tag(viewer, target_id)
     if found is None:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "What you dropped the link on isn't there any more."
+            status.HTTP_404_NOT_FOUND, "The item you dropped the link on doesn't exist anymore."
         )
 
 
@@ -385,7 +385,9 @@ async def submit_links(
         except Exception as refusal:  # one link's failure is one link's failure
             # Anything else would answer 500 and say nothing about the links already queued.
             log.warning("downloads.paste_refused", error=str(refusal))
-            refused.append(RefusedLink(url=url[:200], reason="That link couldn't be queued."))
+            refused.append(
+                RefusedLink(url=url[:200], reason="Sift couldn't add that link to the queue.")
+            )
     return PastedLinks(
         queued=len(became),
         refused=refused,
@@ -401,9 +403,9 @@ def _not_an_address(url: str) -> str | None:
     """Why this line cannot be a download, or None; the far end is the job's question."""
     parts = urlsplit(url)
     if parts.scheme.lower() not in SAFE_SCHEMES:
-        return "Sift downloads only http and https links."
+        return "Sift only downloads http and https links."
     if not parts.netloc:
-        return "That line has no website in it."
+        return "That line doesn't contain a link."
     return None
 
 
@@ -618,8 +620,8 @@ def _needs_a_key(key: bytes | None) -> bytes:
     if key is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Your saved cookies and tunnels are locked. Enter your password in the box at the "
-            "top of this page to unlock your tunnels, then import the tunnel again.",
+            "Your saved cookies and tunnels are locked. Enter your password at the top of"
+            " this page, then import the tunnel again.",
         )
     return key
 
@@ -784,9 +786,11 @@ async def set_route(
 ) -> None:
     """Point a Site, or everything, at a way out; both the scope and the tunnel must exist."""
     if scope != DEFAULT_SCOPE and not any(record.key == scope for record in SITES):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no Site by that name.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find a Site with that name.")
     if body.route != DIRECT and not any(view.id == body.route for view in await store.list()):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no tunnel by that name.")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Sift couldn't find a tunnel with that name."
+        )
     await store.set_route(scope, body.route)
     announce_now(EVERY_ADMIN, About.SETTINGS)
 
@@ -805,7 +809,7 @@ async def clear_route(
     if scope == DEFAULT_SCOPE:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "You can't clear the default. Set the default to Direct instead.",
+            "You can't remove the default. Set it to Direct instead.",
         )
     await store.clear_route(scope)
     announce_now(EVERY_ADMIN, About.SETTINGS)

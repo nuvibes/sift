@@ -32,8 +32,8 @@ async def _record_failure(
     sentence = str(exc)
     if direct and getattr(exc, "a_tunnel_would_help", False):
         sentence = (
-            f"{sentence} The Site seems to block the region the request came from. Choose a "
-            "tunnel for the Site in Settings > Sites and Tunnels to get past the block."
+            f"{sentence} The Site may block your region. Select a tunnel for it in Settings >"
+            " Sites and Tunnels."
         )
     await service.mark_failed(download_id, error=sentence, code=code, tier=tier)
     return sentence
@@ -78,33 +78,31 @@ def _transient_message() -> str:
 
 
 def _truncated_message() -> str:
-    return "The download was incomplete. A second try often finishes, so try again."
+    return "The download is incomplete. Try again."
 
 
 def _paused_message() -> str:
-    return "Paused. What has downloaded so far is kept, and Resume continues from there."
+    return "Paused. Resume continues from where the download stopped."
 
 
 def _disk_full_message() -> str:
-    return (
-        "The disk is nearly full, so the download didn't finish. Free some space, then try again."
-    )
+    return "The disk is almost full. Free up disk space, then try again."
 
 
 def _animated_webp_message() -> str:
     return (
-        "Sift couldn't read this animated WebP, so Sift quarantined the file instead of adding "
-        "it. Save the picture as a GIF or MP4 and import that file instead."
+        "Sift doesn't support this animated WebP file, so Sift quarantined it. Save it as"
+        " a GIF or MP4 and import that file instead."
     )
 
 
 def _format_message(name: str | None) -> str:
     said = format_refused(name).removesuffix(".")
-    return f"{said}, so the file was quarantined. Nothing was added to the library."
+    return f"{said}, so Sift quarantined the file. It isn't in your library."
 
 
 def _quarantined_message() -> str:
     return (
-        "The file the Site served wasn't valid media and was quarantined. Nothing was added to the "
-        "library."
+        "The Site sent a file that isn't a photo or video, so Sift quarantined it."
+        " Nothing was added to your library."
     )

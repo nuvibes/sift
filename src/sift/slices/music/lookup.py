@@ -56,7 +56,7 @@ MUSIC_LOOKUP_CATCH_UP = "music_lookup_catch_up"
 LOOKUP_TASK = "music-lookup"
 
 #: What a press says while nothing could be sent: every file would only be refused.
-NOT_READY = "Turn on Name songs with AcoustID and save your AcoustID key first."
+NOT_READY = "Turn on Name Songs with AcoustID and save your AcoustID key first."
 
 #: How many files the catch-up reads at a time.
 CATCH_UP_PAGE = 500
@@ -70,7 +70,7 @@ ASK_AGAIN_AFTER_DAYS = 30
 _DAY_S = 86_400
 
 #: What a press of Ask again says while every file AcoustID did not know was asked too lately.
-NOTHING_TO_ASK_AGAIN = "No file is waiting to be asked about again."
+NOTHING_TO_ASK_AGAIN = "There aren't any files to look up again."
 
 #: The shortest file worth asking about, in milliseconds.
 SHORTEST_MS = 30_000
@@ -368,7 +368,7 @@ class LookupStarter:
 def _queued(count: int) -> str:
     """What one press of the lookup task did, for its row on Tasks."""
     if count == 0:
-        return "No file was waiting to be looked up on AcoustID."
+        return "There weren't any files to look up on AcoustID."
     files = "1 file" if count == 1 else f"{count:,} files"
     return f"Queued {files} to be looked up on AcoustID."
 
@@ -527,7 +527,7 @@ def register_handlers(task: LookupTask, starter: LookupStarter) -> None:
     register_handler(
         MUSIC_LOOKUP,
         task.run,
-        name="Looking up song on AcoustID",
+        name="Looking up a Song on AcoustID",
         counts="files looked up on AcoustID",
     )
     register_handler(
@@ -594,15 +594,15 @@ class LookupSettings:
         """One lookup of AcoustID's own example with the key that is set, so a key can be proved first."""
         secret_id = await self._names.key_id()
         if secret_id is None:
-            return False, "No AcoustID key is set."
+            return False, "You haven't added an AcoustID key."
         if master_key is None:
             return False, (
-                "The AcoustID key is locked because Sift restarted. In Settings > Stash-boxes, press "
-                "Unlock and enter your password."
+                "Your AcoustID key is locked because Sift restarted. In Settings > Stash-boxes,"
+                " click Unlock and enter your password."
             )
         opened = await self._secrets.open(secret_id, master_key)
         if opened is None:
-            return False, "Sift can't read the AcoustID key. Delete it and enter it again."
+            return False, "Sift can't open your AcoustID key. Delete it and enter it again."
         route = await self._settings.get_app(LOOKUP_ROUTE_KEY)
         return await self._client.check(opened.decode("utf-8"), route=route)
 

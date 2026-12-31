@@ -93,8 +93,8 @@ class NewLibraryMixin(ReadMixin):
         mapping: dict[str, str] = dict(read["mapping"])
         if not mapping:
             raise StashRefused(
-                "None of Stash's folders is a folder of this library, so a new library would "
-                "have no files. Add the folders first, or choose Import into this library."
+                "None of Stash's folders are in this library, so the new library would be empty."
+                " Add the folders first, or choose Import into this library."
             )
         if self.doors is None:
             raise StashRefused("Sift can't create a library from here.")

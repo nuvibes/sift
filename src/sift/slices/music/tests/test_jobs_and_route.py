@@ -110,7 +110,7 @@ class _Lookup:
 
     async def check(self, master: bytes | None) -> tuple[bool, str]:
         self.checked.append(master)
-        return False, "No AcoustID key is set."
+        return False, "You haven't added an AcoustID key."
 
 
 class _Starter:
@@ -210,7 +210,7 @@ def test_the_check_answers_what_the_key_check_said() -> None:
     answer = _lookup_app(lookup, _Starter(starts=True)).post("/music/lookup/check")
 
     assert answer.status_code == 200
-    assert answer.json() == {"ok": False, "said": "No AcoustID key is set."}
+    assert answer.json() == {"ok": False, "said": "You haven't added an AcoustID key."}
     assert lookup.checked == [_KEY]
 
 
@@ -275,18 +275,22 @@ def _press_app(starter: _Pressed) -> TestClient:
             False,
             1,
             2,
-            "Looking up 1 file on AcoustID. Sift didn't look up b.mp4 and 1 more that have a song already,"
-            " were asked before, or have no music to send.",
+            (
+                "Looking up 1 file on AcoustID. Sift didn't look up b.mp4 and 1 more that "
+                "have a Song already, were asked before, or have no music to send."
+            ),
         ),
         (False, 3, 0, "Looking up 3 files on AcoustID."),
-        (False, 0, 3, "No file chosen needs looking up on AcoustID."),
+        (False, 0, 3, "None of the files need to be looked up on AcoustID."),
         (True, 2, 1, "Asking AcoustID again about 2 files."),
         (
             True,
             0,
             3,
-            "There's nothing to ask again, because AcoustID already knew every file chosen or was "
-            "never asked.",
+            (
+                "There's nothing to look up again. AcoustID already recognized the "
+                "files, or Sift hasn't looked up the files yet."
+            ),
         ),
     ],
     ids=["some-left-out", "all-queued", "none-wanted", "again", "again-none"],
@@ -320,15 +324,15 @@ def test_what_an_enrich_press_left_out_is_named_and_the_rest_opens() -> None:
         return _left_out(count, [thing("asset", one, one) for one in names])
 
     assert text_of(line(1, ["a"])).startswith(
-        " Sift didn't look up a, which has a song already, was asked"
+        " Sift didn't look up a, which has a Song already, was asked"
     )
-    assert text_of(line(1, [])).startswith(" Sift didn't look up 1 file, which has a song already")
+    assert text_of(line(1, [])).startswith(" Sift didn't look up 1 file, which has a Song already")
     assert text_of(line(2, ["a", "b"])).startswith(
-        " Sift didn't look up a and b that have a song already"
+        " Sift didn't look up a and b that have a Song already,"
     )
     several = line(30, ["a", "b", "c"])
     assert text_of(several).startswith(
-        " Sift didn't look up a and 29 more that have a song already"
+        " Sift didn't look up a and 29 more that have a Song already"
     )
     [fold] = [one for one in several if one.rest]
     assert text_of(fold.rest) == ", b, c and 27 more"

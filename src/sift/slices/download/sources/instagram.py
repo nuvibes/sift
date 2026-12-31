@@ -321,8 +321,8 @@ async def resolve_instagram(
     # A profile or a tab is not one item; instasave would answer empty, which reads as a bug.
     if _CANON_RE.search(url) is None and _STORIES_RE.search(url) is None:
         raise UnsupportedURL(
-            "Sift can't download a whole Instagram profile. Open a single post or reel and paste "
-            "its link, which has /p/ or /reel/ in it."
+            "Sift can't download a whole Instagram profile. Paste a link to a single post or"
+            " reel, which has /p/ or /reel/ in it."
         )
     return await _post_instasave(
         url,

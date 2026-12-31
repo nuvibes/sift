@@ -458,9 +458,9 @@ class StashBoxAdapter:
                 # Only the entry is caught: the opener's refusal is worded for a download.
                 log.info("stashbox.route.unavailable", box=box.name, reason=type(exc).__name__)
                 raise StashBoxUnreachable(
-                    f"{box.name} is set to use a tunnel that isn't running or no"
-                    " longer exists, so Sift didn't search it. Turn the tunnel on in Settings >"
-                    " Sites and Tunnels, or choose another tunnel for it in Settings > Stash-boxes."
+                    f"The tunnel for {box.name} isn't connected or was deleted. Turn it on in "
+                    "Settings"
+                    " > Sites and Tunnels, or select another one in Settings > Stash-boxes."
                 ) from exc
             yield proxy
 
@@ -493,26 +493,29 @@ class StashBoxAdapter:
                         "stashbox.refused", box=box.name, backoff_s=wait or REFUSAL_BACKOFF_SECONDS
                     )
                     raise StashBoxRefused(
-                        f"{box.name} asked Sift to slow down, so Sift waits before searching it"
-                        " again. Searching sooner wouldn't help, because the limit is on your key."
+                        f"{box.name} is limiting requests from your key, so Sift waits before it "
+                        "tries"
+                        " again."
                     )
                 if answer.status >= 400:
-                    raise StashBoxUnreachable(f"{box.name} answered with error {answer.status}.")
+                    raise StashBoxUnreachable(f"{box.name} returned an error ({answer.status}).")
                 raw = await read_capped(answer.content, MAX_ANSWER_BYTES + 1)
                 if len(raw) > MAX_ANSWER_BYTES:
-                    raise StashBoxUnreachable(f"{box.name} sent more than Sift will read.")
+                    raise StashBoxUnreachable(f"{box.name}'s response was too large.")
                 body = json.loads(raw)
         except aiohttp.ClientError as failure:
             # The message, not the exception: a client error can carry a URL holding a key.
-            raise StashBoxUnreachable(f"Sift couldn't reach {box.name}.") from failure
+            raise StashBoxUnreachable(f"Sift couldn't connect to {box.name}.") from failure
         except UrlRejected as failure:
             raise StashBoxUnreachable(
-                f"{box.name}'s address is on a private or local network, so Sift didn't ask it."
+                f"{box.name}'s address is on a private or local network, which Sift doesn't allow."
             ) from failure
         except TimeoutError as failure:
-            raise StashBoxUnreachable(f"{box.name} didn't answer in time.") from failure
+            raise StashBoxUnreachable(f"{box.name} didn't respond in time.") from failure
         except ValueError as failure:
-            raise StashBoxUnreachable(f"{box.name} sent an answer Sift couldn't read.") from failure
+            raise StashBoxUnreachable(
+                f"{box.name} sent a response Sift doesn't understand."
+            ) from failure
 
         return _payload(box, body)
 
@@ -520,13 +523,13 @@ class StashBoxAdapter:
 def _payload(box: Box, body: Any) -> dict[str, Any]:
     """`errors` first, `data` second, and never the body in a log."""
     if not isinstance(body, dict):
-        raise StashBoxUnreachable(f"{box.name} sent an answer Sift couldn't read.")
+        raise StashBoxUnreachable(f"{box.name} sent a response Sift doesn't understand.")
     problems = body.get("errors")
     if problems:
         first = problems[0] if isinstance(problems, list) and problems else {}
         said = first.get("message") if isinstance(first, dict) else None
         # Their sentence tells an expired key from a query this version does not understand.
-        raise StashBoxUnreachable(f"{box.name} refused the question: {said or 'no reason given'}.")
+        raise StashBoxUnreachable(f"{box.name} refused the request: {said or 'no reason given'}.")
     data = body.get("data")
     return data if isinstance(data, dict) else {}
 

@@ -31,18 +31,18 @@ def bulk_site(url: str) -> SiteRecord:
     record = match_site(url)
     if record is None:
         raise BulkRefused(
-            "Sift doesn't recognize this Site, so Sift can't download a whole profile there. "
-            "Paste the link of a single post or video instead."
+            "Sift doesn't support downloading whole profiles from this Site. Paste a link to"
+            " a single post or video instead."
         )
     if not record.bulk:
         raise BulkRefused(
-            f"Sift doesn't download whole profiles from {record.site}, because the Site may lock "
-            "your username there. Open the posts you want and paste those links instead."
+            f"Sift doesn't download whole profiles from {record.site}, because {record.site}"
+            " may lock your username for it. Paste links to individual posts instead."
         )
     if not can_count(record):
         raise BulkRefused(
-            f"Sift can't count the files in a link from {record.site} first. Paste the album or "
-            "profile link into the box above, and Sift downloads everything in it."
+            f"Sift can't count the files in a link from {record.site} first. Paste the album"
+            " or profile link into the box above to download everything in it."
         )
     return record
 
@@ -66,8 +66,8 @@ async def find_items(
         # No download exists yet, so without this the screen gets a server error.
         log.warning("bulk.listing_tool_failed", url=url, detail=str(exc))
         raise BulkRefused(
-            "Sift couldn't read what is at that link. Try again in a moment, and if the problem "
-            "continues, check the download tools in Settings > Updates and Info."
+            "Sift couldn't open that link. Try again in a moment. If it keeps happening,"
+            " check your download tools in Settings > Updates and Info."
         ) from exc
     if result.returncode != 0:
         # A proxy refusal reads like the site refusing; the proxy's record says which.
@@ -77,12 +77,11 @@ async def find_items(
             raise BulkRefused(PRIVATE_NETWORK_REFUSED)
         log.warning("bulk.listing_failed", url=url, detail=result.stderr)
         raise BulkRefused(
-            "That address couldn't be read as a playlist or a channel. The playlist or channel "
-            "may be private or deleted, or the link may lead to something else."
+            "Sift couldn't find a playlist or channel at that link. It may be private or deleted."
         )
     found = [line.strip() for line in result.stdout.splitlines() if line.strip()]
     if not found:
-        raise BulkRefused("There's nothing in that playlist or channel to download.")
+        raise BulkRefused("That playlist or channel doesn't have any files to download.")
     return found
 
 

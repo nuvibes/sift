@@ -107,13 +107,13 @@ class TestWhatABatchCameTo:
         said = _enriched(
             Counter({Outcome.WROTE: 1, Outcome.LINKED: 2, Outcome.AMBIGUOUS: 3, Outcome.UNKNOWN: 4})
         )
-        assert said.count(". ") == 3 and said.endswith(".")
+        assert said.count(". ") == 4 and said.endswith(".")
         assert said.startswith("1 filled in")
 
     def test_an_empty_batch_still_says_something(self) -> None:
         """A note that is the empty string is a job with no note, which is the state this exists
         to end."""
-        assert _enriched(Counter()) == "Nothing to ask about."
+        assert _enriched(Counter()) == "There's nothing to look up."
 
     def test_only_the_two_that_need_nobody_count_as_settled(self) -> None:
         """What the job reports as done, and what the queue is allowed to stop asking about."""
@@ -236,10 +236,10 @@ async def test_one_subject_going_wrong_does_not_stop_the_ones_after_it(
     # The partial result is reported in full: what landed, and that one of them did not.
     assert "1 filled in" in note
     assert "1 already agreed" in note
-    assert "Sift couldn't look up 1 person. Settings > Tasks and Activity > Logs shows why." in note
+    assert "Sift couldn't look up 1 Person. Settings > Tasks and Activity > Logs shows why." in note
     # The one is kept by id, for the row to name to whoever may see her.
     said = (await context.queue.get(context.job.id)).payload["said"]  # type: ignore[union-attr]
-    assert ["person", "p2", "1 person"] in said["note"]
+    assert ["person", "p2", "1 Person"] in said["note"]
     assert "which" not in said
 
 
@@ -266,7 +266,7 @@ async def test_several_that_went_wrong_are_counted_and_listed_for_show_which(
     # Nothing else happened, so nothing else is said.
     assert (
         job.note
-        == "Sift couldn't look up 1 Site and 2 people. Settings > Tasks and Activity > Logs shows why."
+        == "Sift couldn't look up 1 Site and 2 People. Settings > Tasks and Activity > Logs shows why."
     )
     assert job.payload["said"]["which"] == {"kind": "person", "ids": ["p1", "p2"], "total": 2}
     assert len(job.payload["subjects"]) == 3, "what was asked stays on the task"
@@ -306,7 +306,7 @@ async def test_a_batch_with_nothing_in_it_asks_nobody_and_still_says_so(
 
     assert entities.asked == []
     note = str((await context.queue.get(context.job.id)).note)  # type: ignore[union-attr]
-    assert note == "Nothing to ask about."
+    assert note == "There's nothing to look up."
 
 
 async def test_the_pile_narrowed_to_one_file_holds_that_file_and_counts_only_it(
@@ -691,10 +691,10 @@ async def test_a_sweep_pressed_with_its_apply_word_hands_it_to_every_child_and_t
     assert following["apply"] is True
 
 
-def test_a_batch_that_met_subjects_kept_local_says_nothing_was_sent_for_them() -> None:
+def test_a_batch_that_met_subjects_kept_local_says_they_were_skipped() -> None:
     said = _enriched(Counter({Outcome.WROTE: 1, Outcome.KEPT_LOCAL: 2}))
 
-    assert "2 kept local" in said and "nothing was sent" in said
+    assert "skipped because lookups are off" in said
 
 
 async def test_a_creator_username_that_lands_queues_the_boxs_picture_of_them(

@@ -154,7 +154,7 @@ async def test_a_login_failure_becomes_login_required(
     monkeypatch.setattr(
         subproc, "run", _returns(SubprocessResult(1, "", "ERROR: HTTP Error 403: Forbidden"))
     )
-    with pytest.raises(LoginRequired, match="wants cookies"):
+    with pytest.raises(LoginRequired, match=r"needs cookies to show this post\. Add cookies for"):
         await Downloader().fetch(
             "https://public.example/x", into=tmp_path
         )  # catch-all -> subprocess
@@ -230,8 +230,8 @@ async def test_an_age_gate_with_no_cookies_saved_waits_and_says_it_is_about_age(
     with pytest.raises(CookiesNeeded) as caught:
         await Downloader().fetch("https://www.youtube.com/watch?v=abc", into=tmp_path)
     assert str(caught.value) == (
-        "YouTube asks for proof of age. Add cookies from a browser where you're signed in, and the "
-        "download continues automatically."
+        "YouTube requires age verification. Add cookies from a browser where "
+        "you're signed in, and the download continues automatically."
     )
 
 
@@ -255,7 +255,10 @@ async def test_a_refusal_with_cookies_saved_is_the_jar_being_turned_away(
             )
         assert not isinstance(caught.value, CookiesNeeded)
         assert caught.value.code == "cookies-refused"
-        assert "refused the saved cookies" in str(caught.value)
+        assert (
+            "rejected the saved cookies. Export new ones from your browser and replace "
+            "them in Settings > Sites and Tunnels > Cookies."
+        ) in str(caught.value)
 
     assert cookie_health.status_for("youtube.com") == cookie_health.NEEDS_COOKIES
     cookie_health.reset()
@@ -356,7 +359,7 @@ async def test_a_run_that_says_there_was_no_media_is_nothing_found_in_the_tools_
     with pytest.raises(NothingFound) as caught:
         await Downloader().fetch("https://public.example/post/1", into=tmp_path)
     said = str(caught.value)
-    assert said.startswith("Nothing could be downloaded from ")
+    assert said.startswith("Sift couldn't find anything to download from Public.")
     assert "No media in this post" in said
 
 
@@ -1065,12 +1068,15 @@ async def test_a_download_of_only_refused_files_says_why_it_has_nothing(
 
     async def fake_fetch(_session: object, **_kwargs: object) -> tuple[Path, int]:
         raise fetcher_mod.Skipped(
-            'Sift skipped this 50 MB file, because "Skip files larger than" is set to 10 MB.'
+            "Sift skipped this file because it's 50 MB, which is larger than your "
+            "maximum file size of 10 MB."
         )
 
     monkeypatch.setattr(fetcher_mod, "fetch_to_file", fake_fetch)
 
-    with pytest.raises(fetcher_mod.Skipped, match='Skip files larger than" is set to 10 MB'):
+    with pytest.raises(
+        fetcher_mod.Skipped, match=", which is larger than your maximum file size of"
+    ):
         await Downloader().fetch("https://site/a", into=tmp_path)
 
 
@@ -1249,12 +1255,18 @@ _GALLERYDL_TOO_SMALL = (
         (
             _YTDLP_TOO_LARGE,
             "",
-            'Sift skipped this 300 kB file, because "Skip files larger than" is set to 102 kB.',
+            (
+                "Sift skipped this file because it's 300 kB, which is larger than your "
+                "maximum file size of 102 kB."
+            ),
         ),
         (
             "",
             _GALLERYDL_TOO_SMALL,
-            'Sift skipped this 300 kB file, because "Skip files smaller than" is set to 1.0 MB.',
+            (
+                "Sift skipped this file because it's 300 kB, which is smaller than your "
+                "minimum file size of 1.0 MB."
+            ),
         ),
     ],
 )

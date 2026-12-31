@@ -105,7 +105,7 @@ async def test_a_named_file_gives_its_song_to_every_empty_file_in_its_group(tmp_
         assert payload["from"] == "a"
         assert payload["link"]["href"] == "/asset/a"
         assert one["title"] == (
-            "Sift named the song Blue - Marla Quist on b.mp4, from the same music as a.mp4"
+            "Sift named the Song Blue - Marla Quist on b.mp4, from the same music as a.mp4"
         )
         # Where each name came from is the membership's own record now (`song_files`): both
         # files are on a's song, carried from a.
@@ -214,7 +214,7 @@ def test_a_shared_name_is_worded_from_what_it_recorded_and_a_bare_receipt_keeps_
     said = receipts.worded(_recorded({"asset": "a", "song": "Blue - Marla Quist", "from": "b"}))
     assert said is not None
     assert said.said == (
-        "Sift named the song ",
+        "Sift named the Song ",
         "Blue - Marla Quist",
         " on ",
         Named(kind="asset", id="a"),
@@ -347,7 +347,7 @@ async def test_the_file_a_song_was_shared_from_says_where_it_went(
     assert len(lines) == 1
     assert lines[0].undo is None
     assert {link.id for link in lines[0].links} >= {world.twin, world.loose}
-    assert say.text_of(lines[0].pieces).startswith("Sift named the song Blue - Marla Quist on ")
+    assert say.text_of(lines[0].pieces).startswith("Sift named the Song Blue - Marla Quist on ")
 
     receipt = next(one for one in await _receipts(temp_db) if world.loose in str(one["payload"]))
     await temp_db.execute(

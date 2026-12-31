@@ -66,8 +66,8 @@ class ReadMixin(StashBase):
         found = await asyncio.to_thread(inside)
         if found is None:
             raise StashRefused(
-                f"Sift can only read a file in a folder you've given it. To choose {what} from "
-                "anywhere else, use Browse the computer running Sift."
+                f"Sift doesn't have access to that folder. Choose {what} using Browse the computer"
+                " running Sift."
             )
         return found
 
@@ -82,14 +82,14 @@ class ReadMixin(StashBase):
                 f"{STASH_CONFIG}."
             )
         if not await asyncio.to_thread(is_file, found):
-            raise StashRefused("There's no file there. Check the name and try again.")
+            raise StashRefused("That file doesn't exist. Check the name and try again.")
         if found.name.casefold() != STASH_CONFIG:
             return found
         named = await asyncio.to_thread(_database_in, found.parent)
         if named is None:
             raise StashRefused(
-                f"That {STASH_CONFIG} doesn't lead to a Stash database in the same folder. "
-                "Choose the database file."
+                f"That {STASH_CONFIG} doesn't lead to a Stash database in the same folder. Choose"
+                " the database file."
             )
         return named
 
@@ -214,7 +214,9 @@ class ReadMixin(StashBase):
         if pictures and blobs and blobs.strip():
             found = await self._confined(blobs)
             if not await asyncio.to_thread(is_folder, found):
-                raise StashRefused("There's no folder there. Check the blobs folder and try again.")
+                raise StashRefused(
+                    "That folder doesn't exist. Check the blobs folder and try again."
+                )
             folder = str(found)
         plan_path = self.folder / PLAN_NAME
         plan = json.loads(await asyncio.to_thread(read_bytes, plan_path))

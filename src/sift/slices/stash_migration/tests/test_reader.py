@@ -367,7 +367,10 @@ def test_a_database_that_is_not_stashs_or_names_no_version_is_refused(tmp_path: 
     connection.execute("CREATE TABLE schema_migrations (version INTEGER, dirty INTEGER)")
     connection.commit()
     connection.close()
-    with pytest.raises(reader.NotAStashDatabase, match="doesn't say which version"):
+    with pytest.raises(
+        reader.NotAStashDatabase,
+        match=r"Sift can't tell which version of Stash that database is from.",
+    ):
         reader.open_copy(blank)
 
 
@@ -472,5 +475,8 @@ def test_a_copy_that_fills_the_disk_says_so_rather_than_blaming_the_file(
     made = make_stash(tmp_path / "stash.sqlite")
     monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: Full(real(*a, **k)))
 
-    with pytest.raises(reader.NotAStashDatabase, match="isn't room"):
+    with pytest.raises(
+        reader.NotAStashDatabase,
+        match=r"The computer running Sift doesn't have enough free space for a copy of the Stash database\. Free up disk space, then try again\.",
+    ):
         reader.copy_in(made, tmp_path / "copy" / "stash.sqlite")

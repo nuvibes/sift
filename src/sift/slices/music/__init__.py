@@ -38,7 +38,7 @@ register_schedule(
         id="music",
         unit=PER_FILE,
         title="Generate music fingerprints",
-        explain="Reads each file's sound track, so Sift can match files that share a song.",
+        explain="Uses music recognition to match files with the same Song.",
         job_type=AUDIO_FINGERPRINT,
         needs_starter=True,
         when_default=WHEN_PRESS,
@@ -51,10 +51,10 @@ register_schedule(
     ScheduledTask(
         id=LOOKUP_TASK,
         unit=PER_FILE,
-        title="Name songs with AcoustID",
+        title="Name Songs with AcoustID",
         explain=(
-            "Sends each file's music fingerprint and length to AcoustID, never the file, to name "
-            "the song it uses."
+            "Uses AcoustID to name the Song in each file. Sift only sends the file's music"
+            " fingerprint and length."
         ),
         job_type=MUSIC_LOOKUP_CATCH_UP,
         needs_starter=True,

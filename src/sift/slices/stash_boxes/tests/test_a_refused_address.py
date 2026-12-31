@@ -46,7 +46,7 @@ async def test_a_refused_connection_is_a_sentence_naming_the_box() -> None:
         await _adapter().search(A_BOX, "anybody")
 
     assert str(refused.value) == (
-        "StashDB's address is on a private or local network, so Sift didn't ask it."
+        "StashDB's address is on a private or local network, which Sift doesn't allow."
     )
 
 
@@ -68,11 +68,11 @@ async def test_a_refused_picture_is_a_missing_picture() -> None:
         ),
         (
             "ftp://stashdb.example/graphql",
-            "That doesn't look like a web address. Enter one that starts with https://.",
+            "That isn't a valid web address. Enter one that starts with https://.",
         ),
         (
             "stashdb.example/graphql",
-            "That doesn't look like a web address. Enter one that starts with https://.",
+            "That isn't a valid web address. Enter one that starts with https://.",
         ),
     ],
 )

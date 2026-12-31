@@ -199,7 +199,7 @@ async def test_the_refusal_says_where_it_stayed(
         await service.search("Lumen Vasco", A_KEY, subject=Subject.PERSON, about=A_PERSON)
 
     assert str(refused.value) == KEPT_LOCAL
-    assert "sends nothing outside the computer running Sift" in KEPT_LOCAL
+    assert "Lookups are off for this item. Choose Allow enrichment first." in KEPT_LOCAL
 
 
 async def test_a_sweeps_work_list_leaves_out_what_is_kept_local(

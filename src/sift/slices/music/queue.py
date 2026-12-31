@@ -32,7 +32,7 @@ class MusicQueue:
     band = Band.DECISION
     group = None
     group_title = None
-    purpose = "Fingerprint the music in your files to match files that share a song."
+    purpose = "Use music recognition to match Songs to your files."
     #: A run is stopped on Activity, like every run.
     reversible = False
     #: Surveyed on every read; the count is one row of a kept total (see `Moves`).
@@ -59,11 +59,11 @@ class MusicQueue:
         return Summary(
             name=QUEUE,
             title=self.title,
-            verb="files to fingerprint for music",
-            verb_one="file to fingerprint for music",
+            verb="files to match with a Song",
+            verb_one="file to match with a Song",
             decision=(
-                "Fingerprints the music in each file, so Sift can match files that share a song. "
-                "Sift fingerprints each file once, in the background, and changes nothing else."
+                "Sift creates a music fingerprint of each file in the background, and matches"
+                " files with the same Song. This doesn't change your files."
             ),
             icon="music_note_2",
             count=files,

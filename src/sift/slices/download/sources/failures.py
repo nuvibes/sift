@@ -17,33 +17,34 @@ from sift.slices.download.sources.sites.catalog import Meaning, SiteRecord, Wall
 
 #: Statuses whose standard phrase does not help, or that no standard names.
 NAMED_CODES: dict[int, str] = {
-    419: "the page's session expired before the request was made",
-    509: "the Site has used up its bandwidth allowance",
-    520: "the Site sent an answer that couldn't be read",
+    419: "the page expired before the download started",
+    509: "the Site has used all of its bandwidth",
+    520: "the Site sent a response Sift doesn't understand",
     521: "the Site is down. Try again later",
-    522: "the Site didn't answer in time. Try again later",
-    523: "the Site couldn't be reached",
-    524: "the Site took too long to answer. Try again later",
-    525: "the secure connection to the Site couldn't be set up",
-    526: "the Site's security certificate couldn't be verified",
-    527: "the connection to the Site was interrupted",
-    530: "the Site refused this connection outright",
-    999: "the Site refused without giving a reason, which Sites use for automated access",
+    522: "the Site didn't respond in time. Try again later",
+    523: "Sift couldn't connect to the Site",
+    524: "the Site took too long to respond. Try again later",
+    525: "Sift couldn't connect to the Site securely",
+    526: "Sift couldn't verify the Site's security certificate",
+    527: "the connection to the Site was lost",
+    530: "the Site refused the connection",
+    999: "the Site refused the connection without a reason, which often means it blocks"
+    " automated downloads",
 }
 
 #: What a standard code means for a download; not 403, which means different things
 #: on different Sites. "Try again" only where it is true.
 STATUS_MEANS: dict[int, str] = {
-    401: "the Site shows this file only when you're signed in",
-    404: "there's nothing at that address. The post was removed, or never existed",
+    401: "the Site only shows this file when you're signed in",
+    404: "there's nothing at that link. The post was deleted or never existed",
     408: "the request timed out. Try again later",
-    410: "the post has been removed permanently",
-    429: "the Site is limiting how many requests it accepts. Try again in a few minutes",
-    451: "the Site doesn't show this file in the region the request came from, for legal reasons",
-    500: "the Site had an error of its own. Try again later",
-    502: "the Site is having trouble. Try again later",
-    503: "the Site is having trouble. Try again later",
-    504: "the Site is having trouble. Try again later",
+    410: "the post was permanently deleted",
+    429: "the Site limits how many requests you can make. Try again in a few minutes",
+    451: "the Site blocks this file in your region for legal reasons",
+    500: "the Site had an error. Try again later",
+    502: "the Site isn't working properly. Try again later",
+    503: "the Site isn't working properly. Try again later",
+    504: "the Site isn't working properly. Try again later",
 }
 
 #: Final statuses: asking again gets the same answer, so they are not retried.
@@ -97,47 +98,47 @@ _CONDITIONS: tuple[tuple[str, str, str, bool], ...] = (
     (
         "ddos-guard",
         r"ddos.?guard|just a moment|checking your browser|cf.?challenge",
-        "The Site put a bot check in front of the download, which often clears by itself. Try "
-        "again in a few minutes.",
+        "The Site is checking whether you're a bot. This often goes away, so try again in"
+        " a few minutes.",
         False,
     ),
     (
         "login-failed",
         r"login failed|unable to log ?in|invalid (?:username|password|credentials)",
-        "{site} refused the saved cookies. Export fresh cookies from your browser and replace the old "
-        "ones in Settings > Sites and Tunnels > Cookies.",
+        "{site} rejected the saved cookies. Export new ones from your browser and replace"
+        " them in Settings > Sites and Tunnels > Cookies.",
         False,
     ),
     (
         "password-protected",
         r"password.?protected|requires a password|wrong password",
-        "The post is protected by a password, so Sift can't download it.",
+        "This post needs a password, so Sift can't download it.",
         False,
     ),
     (
         "no-space",
         r"no space left|insufficient (?:free )?space|disk (?:is )?full",
-        "The disk is full. Free some space and try again.",
+        "The disk is full. Free up disk space, then try again.",
         False,
     ),
     (
         "unreadable-type",
         r"invalid content type|unexpected mime|not a (?:media|video|image) file",
-        "The Site sent something other than a photo or video, which is often a placeholder page.",
+        "The Site didn't send a photo or video. This is often a placeholder page.",
         False,
     ),
     (
         # A redirect to the front page is a refusal reported as a redirect.
         "sent-to-the-front-page",
         r"redirection detected|redirected to (?:the )?(?:home|front) ?page",
-        "The Site redirected to its front page instead of the video. The video may be blocked in "
-        "the region the request came from, or removed.",
+        "The Site opened its home page instead of the video. The video may be deleted or"
+        " blocked in your region.",
         True,
     ),
     (
         "too-slow",
         r"download (?:is )?too slow|slow download|throttl",
-        "The Site sent the file too slowly, so Sift canceled the download. Try again later.",
+        "The download was too slow, so Sift canceled it. Try again later.",
         False,
     ),
 )
@@ -155,8 +156,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         "wall-region",
         r"not available in your (?:country|region|location)|geo.?restrict|"
         r"blocked (?:in|from) your (?:country|region)",
-        "the file isn't shown in the region the request came from. Choose a tunnel for the Site "
-        "to get past the block",
+        "the Site blocks this file in your region. Select a tunnel for the Site",
         False,
         # The meaning already says a tunnel gets past it.
         False,
@@ -164,7 +164,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
     (
         "wall-age",
         r"confirm your age|age.?restricted|inappropriate for some users",
-        "the Site asks for proof of age. Add cookies from a browser where you're signed in",
+        "the Site requires age verification. Add cookies from a browser where you're signed in",
         False,
         False,
     ),
@@ -172,7 +172,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         "wall-login",
         r"requires authentication|login required|log ?in to (?:view|see|watch)|"
         r"only available for registered users",
-        "the Site shows this file only when you're signed in. Add cookies for the Site",
+        "the Site only shows this file when you're signed in. Add cookies for the Site",
         False,
         False,
     ),
@@ -187,7 +187,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         "gone",
         r"\bis unavailable\b|\bvideo unavailable\b|\bno longer available\b|"
         r"(?:has|have) been (?:removed|deleted|disabled|taken down)|\[error\] '?unavailable'?",
-        "the post was removed, deleted or made private",
+        "the post was deleted or made private",
         True,
         False,
     ),
@@ -195,7 +195,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         # Not "too many requests": a 429 present is read as the status.
         "rate-limited",
         r"rate.?limit",
-        "the Site is limiting how many requests it accepts. Try again in a few minutes",
+        "the Site limits how many requests you can make. Try again in a few minutes",
         False,
         False,
     ),
@@ -203,8 +203,7 @@ _TOOL_REASONS: tuple[tuple[str, str, str, bool, bool], ...] = (
         # The page changed or the video went; not final, since an updated tool reads a changed page.
         "unreadable-page",
         r"unable to extract|please report this issue",
-        "the downloader couldn't find the video on the page. The page changed, or the video "
-        "was removed",
+        "Sift couldn't find the video on the page. The page changed, or the video was deleted",
         False,
         False,
     ),

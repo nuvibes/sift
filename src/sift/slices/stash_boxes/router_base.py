@@ -53,7 +53,7 @@ def _service(request: Request) -> StashBoxService:
 
 
 def _missing() -> HTTPException:
-    return HTTPException(status.HTTP_404_NOT_FOUND, "That stash-box is no longer set up.")
+    return HTTPException(status.HTTP_404_NOT_FOUND, "That stash-box was removed.")
 
 
 def _no_such_file() -> HTTPException:
@@ -73,10 +73,10 @@ def _kept_local_kind(subject: str) -> Subject:
         found = Subject(subject)
     except ValueError:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That item is no longer in your library."
+            status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore."
         ) from None
     if found.value not in KEPT_LOCAL_KINDS:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item is no longer in your library.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That item isn't in your library anymore.")
     return found
 
 
@@ -86,8 +86,8 @@ def _needs_a_key(key: bytes | None) -> bytes:
     if key is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Your saved keys are locked. Enter your password in the box at the top of this page to "
-            "unlock them, then try again.",
+            "Your saved keys are locked. Enter your password at the top of this page, then"
+            " try again.",
         )
     return key
 
@@ -176,7 +176,7 @@ def _subject(subject: str) -> Subject:
     known = _SUBJECTS.get(subject)
     if known is None:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That kind of item can't be linked to a stash-box."
+            status.HTTP_404_NOT_FOUND, "You can't link that type of item to a stash-box."
         )
     return known
 
@@ -207,7 +207,7 @@ async def _may_see(access: Repository, viewer: Viewer, subject: Subject, local_i
 FOLDER: Literal["folder"] = "folder"
 
 #: Why a folder is kept local when its own switch is not the reason.
-KEPT_LOCAL_BY_A_FOLDER_ABOVE = "Kept local by a folder above this one"
+KEPT_LOCAL_BY_A_FOLDER_ABOVE = "Lookups are off for a folder that contains this one"
 
 
 async def folder_name(access: Repository, viewer: Viewer, folder_id: str) -> str | None:

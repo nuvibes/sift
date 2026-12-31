@@ -147,8 +147,8 @@ async def _cookies_for(
         # The key is here but the cookie will not open: the saved cookies are corrupt or were sealed
         # under a different key. Not a wait: it needs replacing.
         raise LoginRequired(
-            f"The cookies saved for {site} couldn't be read. Add the cookies again in Settings > "
-            "Sites and Tunnels > Cookies."
+            f"Sift couldn't open the cookies saved for {site}. Add them again in Settings >"
+            " Sites and Tunnels > Cookies."
         )
 
     return await asyncio.to_thread(jar.write, workspace, cookie)

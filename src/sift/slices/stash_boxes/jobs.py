@@ -59,7 +59,7 @@ if TYPE_CHECKING:  # pragma: no cover (a name for the type checker only)
 log = get_logger(__name__)
 
 #: What a job says when what it was queued for is kept local. See `service.KEPT_LOCAL`.
-KEPT_LOCAL_NOTE = "Kept local, so nothing was sent outside the computer running Sift."
+KEPT_LOCAL_NOTE = "Lookups are off for this item, so Sift didn't send anything."
 
 STASH_SCAN = "stash_box_scan"
 STASH_SWEEP = "stash_box_sweep"
@@ -577,11 +577,11 @@ async def _sweeping_as(asked_by: object, deps: ScanDeps) -> Viewer | None:
 def _swept(*, queued: int, done: bool) -> str:
     """How many files this run is going to ask about, once that is known."""
     if not done:
-        return "Working out which files to ask about\u2026"
+        return "Checking which files to look up\u2026"
     if queued == 0:
-        return "Every file has already been asked about."
+        return "Sift already looked up every file."
     files = "file" if queued == 1 else "files"
-    return f"{queued} {files} queued to ask about."
+    return f"{queued} {files} queued to look up."
 
 
 def _seconds(held: object) -> int:
@@ -697,12 +697,12 @@ def _enriched(tally: Counter[Outcome]) -> str:
         said.append(f"{tally[Outcome.LINKED]} already agreed")
     if tally[Outcome.AMBIGUOUS]:
         many = tally[Outcome.AMBIGUOUS]
-        said.append(f"{many} had more than one match, so use Enrich to choose")
+        said.append(f"{many} had more than one match. Use Enrich to choose one")
     if tally[Outcome.UNKNOWN]:
         said.append(f"{tally[Outcome.UNKNOWN]} not found on any stash-box that's turned on")
     if tally[Outcome.KEPT_LOCAL]:
-        said.append(f"{tally[Outcome.KEPT_LOCAL]} kept local, so nothing was sent")
-    return ". ".join(said) + "." if said else "Nothing to ask about."
+        said.append(f"{tally[Outcome.KEPT_LOCAL]} skipped because lookups are off")
+    return ". ".join(said) + "." if said else "There's nothing to look up."
 
 
 def _note_of(tally: Counter[Outcome], failed: Failed) -> list[Run]:
@@ -790,8 +790,8 @@ async def link_what_boxes_invented(
     note = _note_of(tally, failed)
     if not_asked:
         note.append(
-            f" {not_asked} not asked yet, because the stash-box each is linked to is turned off."
-            " Turn the stash-box on, and the next lookup asks about each."
+            f" {not_asked} not looked up because the stash-box is off. Sift looks up the rest"
+            " after you turn on the stash-box."
         )
     await _put_note(context, note, failed)
     log.info(
@@ -814,7 +814,7 @@ def register_handlers(
         STASH_SCAN,
         # `entities` so an exact match applied here links the rows it invents.
         lambda context: scan(context, service=service, deps=deps, entities=entities),
-        name="Asking the stash-boxes about a file",
+        name="Looking up a file on your stash-boxes",
     )
     register_handler(
         STASH_SWEEP,
@@ -826,10 +826,10 @@ def register_handlers(
     register_handler(
         STASH_ENRICH,
         lambda context: enrich_entities(context, entities=entities),
-        name="Enriching People, Sites and tags from the stash-boxes",
+        name="Looking up People, Sites and Tags on your stash-boxes",
     )
     register_handler(
         STASH_LINK_INVENTED,
         lambda context: link_what_boxes_invented(context, service=service, entities=entities),
-        name="Linking People and Sites to the stash-boxes that added them",
+        name="Linking People and Sites to stash-boxes",
     )

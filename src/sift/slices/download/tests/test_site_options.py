@@ -211,9 +211,9 @@ async def test_saving_a_sites_settings_writes_one_history_line_per_answer_that_m
 
     lines = await _lines(temp_db)
     assert [(key, name) for key, name, _ in lines] == [
-        ("site_options.tiktok.naming", "TikTok's name template"),
+        ("site_options.tiktok.naming", "TikTok's filename template"),
         ("site_options.tiktok.dest_folder_id", "TikTok's download folder"),
-        ("site_options.tiktok.naming", "TikTok's name template"),
+        ("site_options.tiktok.naming", "TikTok's filename template"),
         ("site_options.tiktok.dest_folder_id", "TikTok's download folder"),
     ]
     first, folder_set, _, folder_cleared = (payload for _, _, payload in lines)
@@ -241,8 +241,8 @@ async def test_the_rule_for_other_addresses_and_a_kept_name_are_said_in_words(
     await store.set("tiktok", naming="", dest_folder_id=None, actor=by)
 
     (_, other, _), (_, _, kept) = await _lines(temp_db)
-    assert other == "The name template for other addresses"
-    assert kept["after_said"] == "the Site's own file name"
+    assert other == "The filename template for Sites that aren't officially supported"
+    assert kept["after_said"] == "the original filename"
 
 
 async def test_the_default_folder_is_named_by_its_row(
@@ -261,7 +261,10 @@ async def test_the_default_folder_is_named_by_its_row(
     [(key, name, payload)] = await _lines(temp_db)
     assert (key, name) == ("site_options.*default*.dest_folder_id", DOWNLOAD_FOLDER)
     assert payload["after_said"] == "Library"
-    assert _setting_label(key, "The download folder for other addresses") == name
+    assert (
+        _setting_label(key, "The download folder for Sites that aren't officially supported")
+        == name
+    )
 
 
 async def test_a_save_with_no_person_behind_it_writes_no_line(

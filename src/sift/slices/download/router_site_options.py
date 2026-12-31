@@ -91,7 +91,7 @@ async def set_site_options(
 ) -> None:
     """Give a Site, or everything, its naming rule, destination and downloader."""
     if scope != OPTIONS_DEFAULT and not any(record.key == scope for record in SITES):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no Site by that name.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find a Site with that name.")
     _refuse_a_creator_nobody_fills(scope, body.naming)
     if body.dest_folder_id is not None:
         await _check_downloads_can_land_there(library, body.dest_folder_id)
@@ -131,8 +131,8 @@ def _refuse_a_creator_nobody_fills(scope: str, template: str | None) -> None:
     if with_one != without:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            f"{record.site} doesn't say who posted a file, so {{creator}} would always be empty. "
-            "Remove the word from the name.",
+            f"{record.site} doesn't show who posted a file, so {{creator}} would always be"
+            " empty. Remove it from the template.",
         )
 
 
@@ -171,7 +171,7 @@ async def clear_site_options(
     if scope == OPTIONS_DEFAULT:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "You can't clear the default. Choose something else for the default instead.",
+            "You can't remove the default. Choose something else instead.",
         )
     held = await store.held(scope)
     await store.clear(

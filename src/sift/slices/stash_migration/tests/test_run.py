@@ -689,10 +689,9 @@ def test_nothing_lands_without_its_file_and_what_waits_is_listed(
     ) == (1, 1, 1, 1, 1, 1)
     said = str(read["ran"]["said"])
     assert "Of those, 1 Person, 1 Site and 1 Tag have no files in Stash either." in said
-    assert said.endswith("under Migrate from Stash.")
+    assert said.endswith("> Migrate from Stash.")
     assert (
-        " 1 file and 1 picture this library doesn't have yet wait, with 1 marker, 1 Person,"
-        " 1 Site and 1 Tag on them. Sift imports what Stash kept for each one once its file is imported."
+        "Sift imports the details of each file after you import the file. See the list in Settings > Backup and restore > Migrate from Stash."
     ) in said
     # The screen's list: every waiting scene by name and by Stash's path, with what waits on it.
     assert read["waiting"] == 2 and page["total"] == 2 and len(page["rows"]) == 1

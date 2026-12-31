@@ -68,8 +68,8 @@ class NotAStashDatabase(Exception):
 
 #: Said when the copy of the database fills the disk: the database itself is fine.
 NO_ROOM_FOR_THE_COPY = (
-    "There isn't room on the disk of the computer running Sift for a copy of the Stash database. Free some space, "
-    "then read it again."
+    "The computer running Sift doesn't have enough free space for a copy of the Stash"
+    " database. Free up disk space, then try again."
 )
 
 
@@ -100,7 +100,7 @@ def copy_in(source: Path, target: Path) -> None:
         except sqlite3.DatabaseError as broken:
             if "disk is full" in str(broken):
                 raise NotAStashDatabase(NO_ROOM_FOR_THE_COPY) from broken
-            raise NotAStashDatabase("That file isn't a database Sift can read.") from broken
+            raise NotAStashDatabase("That file isn't a database.") from broken
         finally:
             writing.close()
     finally:
@@ -134,22 +134,19 @@ def version_of(connection: sqlite3.Connection) -> int:
     try:
         row = connection.execute("SELECT version, dirty FROM schema_migrations").fetchone()
     except sqlite3.DatabaseError as broken:
-        raise NotAStashDatabase(
-            "That file isn't a Stash database. Choose Stash's own database file."
-        ) from broken
+        raise NotAStashDatabase("That file isn't a Stash database.") from broken
     if row is None:
-        raise NotAStashDatabase("That Stash database doesn't say which version it is.")
+        raise NotAStashDatabase("Sift can't tell which version of Stash that database is from.")
     version, dirty = int(row[0]), int(row[1])
     if dirty:
         raise NotAStashDatabase(
-            "That Stash database is part way through an upgrade of Stash's own. Open it in Stash "
-            "once, then try again."
+            "That database is partly upgraded. Open it in Stash once, then try again."
         )
     if version not in SUPPORTED_VERSIONS:
         raise NotAStashDatabase(
-            f"That Stash database is schema version {version}, and this Sift can import versions "
-            f"{SUPPORTED_VERSIONS[0]} and {SUPPORTED_VERSIONS[-1]}. Open the database once in a "
-            "Stash that matches, then try again."
+            f"Sift doesn't support this version of Stash's database ({version}). It supports"
+            f" versions {SUPPORTED_VERSIONS[0]} and {SUPPORTED_VERSIONS[-1]}. Open the"
+            " database once in a matching version of Stash, then try again."
         )
     return version
 

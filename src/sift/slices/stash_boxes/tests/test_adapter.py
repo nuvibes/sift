@@ -131,7 +131,7 @@ async def test_a_refusal_is_a_hard_stop_and_says_so() -> None:
     with pytest.raises(StashBoxRefused) as refused:
         await adapter.search(A_BOX, "anybody")
 
-    assert "slow down" in str(refused.value)
+    assert "limiting requests" in str(refused.value)
 
 
 async def test_an_empty_term_asks_nobody_anything() -> None:
@@ -724,7 +724,7 @@ async def test_a_connection_that_fails_names_the_box_and_never_the_address() -> 
     with pytest.raises(StashBoxUnreachable) as refused:
         await adapter.search(A_BOX, "anybody")
 
-    assert str(refused.value) == "Sift couldn't reach StashDB."
+    assert str(refused.value) == "Sift couldn't connect to StashDB."
     assert "the-real-key" not in str(refused.value)
 
 
@@ -738,7 +738,7 @@ async def test_a_service_that_does_not_answer_in_time_says_so() -> None:
     with pytest.raises(StashBoxUnreachable) as refused:
         await adapter.search(A_BOX, "anybody")
 
-    assert "didn't answer in time" in str(refused.value)
+    assert "didn't respond in time." in str(refused.value)
 
 
 # --- reading a username out of an address----------------------------------------------------------
@@ -1146,7 +1146,10 @@ async def test_a_tunnel_that_is_down_refuses_in_the_boxes_words_and_sends_nothin
         _factory(session), through=_routed("01T", [], up=False), clock=lambda: 1000.0
     )
 
-    with pytest.raises(StashBoxUnreachable, match="StashDB is set to use a tunnel"):
+    with pytest.raises(
+        StashBoxUnreachable,
+        match=r"isn't connected or was deleted\. Turn it on in Settings > Sites and Tunnels, or select another one in Settings > Stash-boxes\.",
+    ):
         await adapter.search(dataclasses.replace(A_BOX, route="01T"), "anybody")
     assert session.sent == []  # never a fall back to the machine's own address
 
@@ -1420,7 +1423,10 @@ async def test_a_box_set_to_a_tunnel_where_no_tunnels_exist_refuses_and_sends_no
     session = _Session([])
     adapter = StashBoxAdapter(_factory(session), clock=lambda: 1000.0)
 
-    with pytest.raises(StashBoxUnreachable, match="set to use a tunnel"):
+    with pytest.raises(
+        StashBoxUnreachable,
+        match=r"isn't connected or was deleted\. Turn it on in Settings > Sites and Tunnels, or select another one in Settings > Stash-boxes\.",
+    ):
         await adapter.search(dataclasses.replace(A_BOX, route="01TUNNELID"), "anybody")
     assert session.sent == []
 
@@ -1749,11 +1755,11 @@ async def test_an_answer_past_the_cap_is_refused_and_not_held(
 ) -> None:
     monkeypatch.setattr(adapter_module, "MAX_ANSWER_BYTES", 64)
     adapter, _ = _adapter(_Answer({"data": {"searchPerformers": {"performers": ["x" * 100]}}}))
-    with pytest.raises(StashBoxUnreachable, match="more than Sift will read"):
+    with pytest.raises(StashBoxUnreachable, match=r"'s response was too large\."):
         await adapter.search(A_BOX, "Neve")
 
 
 async def test_an_answer_that_is_not_json_is_said_to_be_no_answer() -> None:
     adapter, _ = _adapter(_Answer(b"<html>"))
-    with pytest.raises(StashBoxUnreachable, match="sent an answer Sift couldn't read"):
+    with pytest.raises(StashBoxUnreachable, match=r"sent a response Sift doesn't understand\."):
         await adapter.search(A_BOX, "Neve")

@@ -392,8 +392,8 @@ class Downloader:
         if catalog.cookie_need(record, tool_chosen=tool_chosen) is not catalog.CookieNeed.REQUIRED:
             return
         raise CookiesNeeded(
-            f"{record.site} needs cookies for this download. Add cookies for the Site, and the "
-            "download continues automatically.",
+            f"{record.site} needs cookies for this download. Add them, and the download"
+            " continues automatically.",
             code=CODE_COOKIES_REQUIRED,
         )
 
@@ -626,7 +626,7 @@ class Downloader:
 
     def _login_message(self, url: str) -> str:
         return (
-            f"{self._site(url)} wants cookies before showing the post. Add cookies for "
+            f"{self._site(url)} needs cookies to show this post. Add cookies for "
             f"{self._site(url)}, then try the download again."
         )
 
@@ -634,32 +634,29 @@ class Downloader:
         """The wait, and why the Site wants cookies where the reading knows."""
         if code == "wall-age":
             return (
-                f"{self._site(url)} asks for proof of age. Add cookies from a browser where you're "
-                "signed in, and the download continues automatically."
+                f"{self._site(url)} requires age verification. Add cookies from a browser where"
+                " you're signed in, and the download continues automatically."
             )
         return (
-            f"{self._site(url)} needs cookies to show this post. Add cookies for the Site, and "
-            "the download continues automatically."
+            f"{self._site(url)} needs cookies to show this post. Add them, and the download"
+            " continues automatically."
         )
 
     def _cookies_refused_message(self, url: str) -> str:
         """The jar was sent and came back. Nothing to wait for: it needs replacing."""
         return (
-            f"{self._site(url)} refused the saved cookies. Export fresh cookies from your browser "
-            "and replace the old ones in Settings > Sites and Tunnels > Cookies."
+            f"{self._site(url)} rejected the saved cookies. Export new ones from your browser"
+            " and replace them in Settings > Sites and Tunnels > Cookies."
         )
 
     def _nothing_message(self, url: str) -> str:
         return (
-            f"Nothing could be downloaded from {self._site(url)}. The post may be private, "
-            "deleted, or hold no media."
+            f"Sift couldn't find anything to download from {self._site(url)}. The post may be"
+            " private, deleted, or not have any media."
         )
 
     def _unsupported_message(self, url: str) -> str:
-        return (
-            f"Sift can't download from {self._site(url)}. None of the downloaders Sift includes "
-            "support it."
-        )
+        return f"Sift doesn't support downloads from {self._site(url)}."
 
     def _generic_message(self, url: str) -> str:
         return f"The download from {self._site(url)} didn't finish. Try again in a few minutes."

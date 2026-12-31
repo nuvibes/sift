@@ -21,7 +21,10 @@ class DownloadError(Exception):
         self.a_tunnel_would_help = a_tunnel_would_help
 
 
-PRIVATE_NETWORK_REFUSED = "This link tried to reach the computer running Sift or its private network, and Sift stopped it."
+PRIVATE_NETWORK_REFUSED = (
+    "Sift blocked this link because it tried to connect to the computer running Sift"
+    " or your private network."
+)
 
 
 class PrivateNetworkRefused(DownloadError):
@@ -52,17 +55,15 @@ class NoAnswer(FetchFailed):
     """The Site went quiet past Give up after no response for; final, since a retry waits the same."""
 
 
-NO_ANSWER_MESSAGE = (
-    "The Site stopped responding, so Sift stopped waiting. Try again in a little while."
-)
+NO_ANSWER_MESSAGE = "The Site stopped responding. Try again later."
 
 
 def nothing_message(site: str) -> str:
     return (
-        f"Nothing could be downloaded from {site}. The post may be private, deleted, or hold "
-        "no media."
+        f"Sift couldn't find anything to download from {site}. The post may be private,"
+        " deleted, or not have any media."
     )
 
 
 def busy_message(site: str) -> str:
-    return f"{site} is busy, so the download couldn't start. Try again in a few minutes."
+    return f"{site} is busy. Try again in a few minutes."

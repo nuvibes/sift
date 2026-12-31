@@ -313,7 +313,7 @@ async def test_nothing_named_is_kept_as_nothing_and_a_refusal_as_a_refusal(tmp_p
         kept = await NameStore(database).lookup_of("pmv")
         assert kept is not None and (kept.status, kept.lengths_sent) == ("nothing", (187, 174, 200))
         await database.execute("DELETE FROM music_lookups")
-        refusing = _AcoustID({187: AcoustIDRefused("AcoustID refused the lookup: bad key.")})
+        refusing = _AcoustID({187: AcoustIDRefused("AcoustID refused the request: bad key.")})
         task, _spread = await _task(database, refusing, {LOOKUP_KEY: True})
         with pytest.raises(JobFailedPermanently, match="bad key"):
             await task.run(_context())
@@ -404,7 +404,7 @@ async def test_the_files_fingerprinted_before_the_lookup_are_counted_and_caught_
         # Nothing is owed, and nothing starts, while nothing could be asked: refused in words.
         assert await on.owed() == 0
         assert await on.cannot_run() == NOT_READY
-        with pytest.raises(LookupNotReady, match="Turn on Name songs with AcoustID"):
+        with pytest.raises(LookupNotReady, match="Turn on Name Songs with AcoustID"):
             await press(on)
         await LookupSettings(
             names, SecretStore(database), cast(AcoustIDClient, None), _Settings({})
@@ -502,7 +502,7 @@ async def test_a_press_of_enrich_on_some_files_asks_only_the_ones_that_want_it(
         names = NameStore(database)
         await names.keep_lookup("known", LookupKept(status="nothing", lengths_sent=(187,)))
         starter = LookupStarter(names, _Settings({LOOKUP_KEY: True}), enqueue=enqueue)
-        with pytest.raises(LookupNotReady, match="Turn on Name songs with AcoustID"):
+        with pytest.raises(LookupNotReady, match="Turn on Name Songs with AcoustID"):
             await starter.start_for_files(["pmv"], requested_by="user-1")
         await LookupSettings(
             names, SecretStore(database), cast(AcoustIDClient, None), _Settings({})
@@ -564,7 +564,7 @@ async def test_a_file_kept_local_is_never_queued_nor_caught_up(tmp_path: Path) -
         walk = _Walk()
         await on.catch_up(cast(JobContext, walk))
         assert queued == [] and walk.children == []
-        assert walk.notes == ["No file was waiting to be looked up on AcoustID."]
+        assert walk.notes == ["There weren't any files to look up on AcoustID."]
         assert (await on.plan(first=5)).files == 0
     finally:
         await database.close()
@@ -690,7 +690,7 @@ def test_the_lookup_and_its_catch_up_are_claimed_under_their_names() -> None:
     register_handlers(task, starter)
 
     assert {MUSIC_LOOKUP, MUSIC_LOOKUP_CATCH_UP} <= set(registered_handlers())
-    assert registered_job_names()[MUSIC_LOOKUP] == "Looking up song on AcoustID"
+    assert registered_job_names()[MUSIC_LOOKUP] == "Looking up a Song on AcoustID"
     assert MUSIC_LOOKUP_CATCH_UP in registered_alone()
     assert MUSIC_LOOKUP not in registered_alone()
 
@@ -735,13 +735,13 @@ async def test_checking_the_key_says_why_it_cannot_be_checked_and_otherwise_asks
         lookup = LookupSettings(
             names, secrets, cast(AcoustIDClient, client), _Settings({LOOKUP_ROUTE_KEY: "tunnel-1"})
         )
-        assert await lookup.check(_MASTER) == (False, "No AcoustID key is set.")
+        assert await lookup.check(_MASTER) == (False, "You haven't added an AcoustID key.")
         await lookup.set_key("the-key", _MASTER)
         locked = await lookup.check(None)
         assert locked[0] is False and "locked because Sift restarted" in locked[1]
         assert await lookup.check(bytes(32)) == (
             False,
-            "Sift can't read the AcoustID key. Delete it and enter it again.",
+            "Sift can't open your AcoustID key. Delete it and enter it again.",
         )
         assert client.checked == []
 

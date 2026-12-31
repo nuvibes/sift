@@ -45,9 +45,9 @@ Choose a word to add it to the filename:
 
 ### Add creators you download to People
 
-Add a download from a creator's page to the person who posted it.
+Add usernames and PMV creators from files you download to the People page.
 
-Only on Sites where a username belongs to a person, such as PMV Haven, TikTok, Instagram and YouTube. A subreddit never becomes a person.
+Only applies to Sites where a username belongs to a Person, such as PMV Haven, TikTok, Instagram and YouTube. It doesn't apply to subreddits.
 
 - **Path**: [Settings > Downloads > Add creators you download to People](/settings/downloads#download.people_from_usernames)
 - **Default**: On
@@ -57,9 +57,9 @@ Only on Sites where a username belongs to a person, such as PMV Haven, TikTok, I
 
 ### Skip links you already downloaded
 
-Skip a link that's already in your download history.
+Don't download a link again if it's in your download history.
 
-Turning the skip off keeps your download history, so you can turn the skip on again later.
+Turning this off doesn't delete your download history.
 
 - **Path**: [Settings > Downloads > Skip links you already downloaded](/settings/downloads#download.remember)
 - **Default**: On
@@ -69,7 +69,7 @@ Turning the skip off keeps your download history, so you can turn the skip on ag
 
 ### Downloads at the same time
 
-Choose a number, or Default to share the limit on background tasks.
+Choose how many files download at the same time. Default uses the same limit as your background tasks.
 
 - **Path**: [Settings > Downloads > Downloads at the same time](/settings/downloads#download.at_once)
 - **Default**: Default
@@ -80,9 +80,9 @@ Choose a number, or Default to share the limit on background tasks.
 
 ### Minimum free space
 
-Stop a download that would leave less free space than this.
+Stop downloads that would leave less free disk space than this.
 
-A download never fills the disk, which leaves room for your library's records.
+This keeps enough space on the disk for Sift's database.
 
 - **Path**: [Settings > Downloads > Minimum free space](/settings/downloads#download.min_free_gb)
 - **Default**: 5 GB
@@ -93,7 +93,7 @@ A download never fills the disk, which leaves room for your library's records.
 
 ### Play a sound when finished
 
-Play a short tone when a download finishes, fails or needs cookies.
+Play a sound when a download finishes, fails or needs cookies.
 
 - **Path**: [Settings > Downloads > Play a sound when finished](/settings/downloads#download.sound)
 - **Default**: Off
@@ -103,7 +103,7 @@ Play a short tone when a download finishes, fails or needs cookies.
 
 ### Sound volume
 
-Set how loud the tone is.
+Choose the volume of the sound.
 
 - **Path**: [Settings > Downloads > Sound volume](/settings/downloads#download.sound_volume)
 - **Default**: 40 %
@@ -112,26 +112,26 @@ Set how loud the tone is.
 
 <a id="download.finished_message"></a>
 
-### Say when a download finishes
+### Show a notification when downloads finish
 
-Show a message on any screen when downloads finish.
+Show a toast notification when downloads finish.
 
-"Once for many" names the file when only one finished, or says how many did. The sound is a separate setting.
+"Once for many" shows the filename if you downloaded one file, or the number of files if you downloaded several.
 
-- **Path**: [Settings > Downloads > Say when a download finishes](/settings/downloads#download.finished_message)
+- **Path**: [Settings > Downloads > Show a notification when downloads finish](/settings/downloads#download.finished_message)
 - **Default**: Off
 - **Choices**: Off, Each download, Once for many
-- **Each download**: a message for every file, with Open once it's in your library
-- **Once for many**: one message once nothing is left downloading
+- **Each download**: a notification for every file, with a link to open it
+- **Once for many**: one notification after all downloads finish
 - **Who can change it**: each User, for themselves
 
 <a id="download.paused"></a>
 
 ### Pause downloads
 
-Hold new downloads while the ones already running finish.
+Pause new downloads. Downloads already in progress will finish.
 
-Downloads already running finish. To stop one of those partway, pause that download on the Downloads screen.
+Downloads in progress will finish. To stop one, pause it on the Downloads page.
 
 - **Path**: [Settings > Downloads > Pause downloads](/settings/downloads#download.paused)
 - **Default**: Off
@@ -141,9 +141,9 @@ Downloads already running finish. To stop one of those partway, pause that downl
 
 ### Wait between requests
 
-Pause this long between requests to a Site, or choose 0 for no pause.
+Set how long Sift waits between requests to a Site. Set it to 0 for no wait.
 
-A longer wait helps you stay under a Site's limit on requests. Applies to every Site.
+A longer wait helps you stay under a Site's request limit. This applies to every Site.
 
 - **Path**: [Settings > Downloads > Wait between requests](/settings/downloads#download.pace_ms)
 - **Default**: 500 ms
@@ -154,9 +154,9 @@ A longer wait helps you stay under a Site's limit on requests. Applies to every 
 
 ### Retries per download
 
-Try a failed download this many more times, or choose 0 for no retry.
+Set how many times Sift retries a failed download. Set it to 0 to never retry.
 
-Applies to every Site.
+This applies to every Site.
 
 - **Path**: [Settings > Downloads > Retries per download](/settings/downloads#download.retries)
 - **Default**: 3
@@ -167,9 +167,9 @@ Applies to every Site.
 
 ### Give up after no response for
 
-Stop waiting for a Site that sends nothing for this long.
+Set how long Sift waits for a Site that isn't responding.
 
-Choose a longer wait on a slow connection, or a shorter one if stuck downloads hold up the others. A Site that never answers costs one wait instead of one for every retry. A download that stalls partway through is tried again. Applies to every Site.
+Use a longer time if your connection is slow, or a shorter time if stuck downloads hold up the rest. This applies to every Site.
 
 - **Path**: [Settings > Downloads > Give up after no response for](/settings/downloads#download.timeout_seconds)
 - **Default**: 30 sec
@@ -180,9 +180,9 @@ Choose a longer wait on a slow connection, or a shorter one if stuck downloads h
 
 ### Wait after a rate limit
 
-Wait this long after a Site reports too many requests.
+Set how long Sift waits before it tries again when a Site limits your requests.
 
-Applies to every Site.
+This applies to every Site.
 
 - **Path**: [Settings > Downloads > Wait after a rate limit](/settings/downloads#download.backoff_seconds)
 - **Default**: 60 sec
@@ -193,9 +193,9 @@ Applies to every Site.
 
 ### Download speed limit
 
-Limit how fast each download can go, or leave the box empty for no limit.
+Limit how fast each download can go. (Leaving the box empty sets speed to no limit)
 
-Applies to every Site.
+This applies to every Site.
 
 - **Path**: [Settings > Downloads > Download speed limit](/settings/downloads#download.bandwidth_kbps)
 - **Default**: No limit
@@ -204,26 +204,26 @@ Applies to every Site.
 
 <a id="download.skip_smaller_mb"></a>
 
-### Skip files smaller than
+### Minimum file size
 
-Skip files below this size, such as a thumbnail sent instead of the real file.
+Skip files smaller than this, such as thumbnails.
 
-Leave the box empty to skip nothing. Applies to every Site.
+Leave this empty to download files of any size. This applies to every Site.
 
-- **Path**: [Settings > Downloads > Skip files smaller than](/settings/downloads#download.skip_smaller_mb)
+- **Path**: [Settings > Downloads > Minimum file size](/settings/downloads#download.skip_smaller_mb)
 - **Default**: No minimum
 - **Range**: No minimum to 100000 MB
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="download.skip_larger_mb"></a>
 
-### Skip files larger than
+### Maximum file size
 
-Skip files above this size.
+Skip files larger than this.
 
-Leave the box empty to skip nothing. Applies to every Site. Sift goes by the size a Site states in advance, so use Minimum free space to protect your disk.
+Leave this empty to download files of any size. This applies to every Site. Some Sites don't show the size in advance, so use Minimum free space to protect your disk.
 
-- **Path**: [Settings > Downloads > Skip files larger than](/settings/downloads#download.skip_larger_mb)
+- **Path**: [Settings > Downloads > Maximum file size](/settings/downloads#download.skip_larger_mb)
 - **Default**: No maximum
 - **Range**: No maximum to 1000000 MB
 - **Who can change it**: admins, for everyone who uses your library
@@ -232,13 +232,13 @@ Leave the box empty to skip nothing. Applies to every Site. Sift goes by the siz
 
 ### Video quality
 
-Choose which version to download when a Site offers several.
+Choose the default video quality for downloads.
 
-When a Site doesn't offer the version you chose, Sift gets the best version the Site does offer. Sift never converts a download, so you keep the file exactly as the Site sent it.
+If a Site doesn't have the version you chose, Sift downloads the best one it has. Sift never converts your downloads.
 
 - **Path**: [Settings > Downloads > Video quality](/settings/downloads#download.quality)
 - **Default**: Best compatible (1080p)
 - **Choices**: Best compatible (1080p), Best available (4K)
-- **Best compatible (1080p)**: H.264 in an MP4 that plays on every device, up to 1080p on YouTube
-- **Best available (4K)**: the highest resolution, often AV1 or VP9 that older devices can't play
+- **Best compatible (1080p)**: an H.264 MP4 file, which plays on every device. Up to 1080p on YouTube
+- **Best available (4K)**: the highest resolution, often in AV1 or VP9, which some older devices can't play
 - **Who can change it**: admins, for everyone who uses your library

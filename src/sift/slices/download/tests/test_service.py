@@ -913,7 +913,7 @@ async def test_the_sweep_settles_an_orphan_and_says_how_many(
     row = await temp_db.fetch_one("SELECT state, error FROM downloads WHERE id = 'orphan'")
     assert row is not None
     assert row["state"] == "failed", "the ROW, not merely how it is displayed"
-    assert "never finished" in str(row["error"])
+    assert "Sift closed before this download finished. Try again." in str(row["error"])
 
 
 async def test_the_sweep_leaves_a_download_that_is_really_running(

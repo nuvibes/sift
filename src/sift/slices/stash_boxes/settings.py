@@ -32,9 +32,9 @@ def invent_key(subject: Subject) -> str:
 
 
 _INVENT_LABEL = {
-    Subject.PERSON: "people",
+    Subject.PERSON: "People",
     Subject.SITE: "Sites",
-    Subject.TAG: "tags",
+    Subject.TAG: "Tags",
 }
 
 
@@ -57,10 +57,14 @@ def _invent_switches() -> None:
             # Six words at most, as a settings label gets.
             label=f"Create new {_INVENT_LABEL[subject]}",
             disclosure=(
-                "Applies only to automatic lookups and to Auto-enrich. When off, Sift skips "
-                "names your library doesn't have. What you confirm yourself always creates what you select."
+                "This only applies to automatic lookups and Auto-enrich. If you turn it off, Sift"
+                " skips names that aren't in your library. Matches you confirm yourself always"
+                " create what you select."
             ),
-            help=f"Add {_INVENT_LABEL[subject]} a stash-box names that aren't in your library yet.",
+            help=(
+                f"Create new {_INVENT_LABEL[subject]} from a stash-box if they aren't in your"
+                " library yet."
+            ),
         )
 
 
@@ -83,10 +87,12 @@ EVERY_BOX = "all"
 
 
 #: What a press says when every stash-box is off, and when the one it would ask is.
-EVERY_BOX_OFF = "Every stash-box is turned off. Turn one on in Settings > Stash-boxes."
+EVERY_BOX_OFF = "All of your stash-boxes are off. Turn one on in Settings > Stash-boxes."
 #: What a press says when enriching itself (`SCAN_KEY`) is off.
-ENRICHING_OFF = "Enriching with stash-boxes is turned off. Turn it on in Settings > Stash-boxes."
-CHOSEN_BOX_OFF = "The stash-box Sift would ask is turned off. Turn it on, or choose another, in Settings > Stash-boxes."
+ENRICHING_OFF = "Stash-box enrichment is off. Turn it on in Settings > Stash-boxes."
+CHOSEN_BOX_OFF = (
+    "That stash-box is off. Turn it on or choose another one in Settings > Stash-boxes."
+)
 
 
 async def box_for(settings: SettingsSeam, named: str | None) -> str:
@@ -106,23 +112,23 @@ DURATION_DEFAULT_S = 10
 STRATEGIES = tuple(one.value for one in Strategy)
 STRATEGY_LABELS = (
     "Leave alone",
-    "Fill in what is missing",
-    "Replace what is there",
+    "Fill in missing details",
+    "Replace existing details",
 )
 #: What each does, as `kernel.enrichment.decide` does it: merge asks rather than overwrite.
 STRATEGY_NOTES = {
-    Strategy.IGNORE.value: "Nothing from a stash-box is saved",
-    Strategy.MERGE.value: "Fills blanks and adds to lists, and asks before changing your value",
-    Strategy.OVERWRITE.value: "The stash-box's value replaces yours",
+    Strategy.IGNORE.value: "Doesn't save anything from the stash-box",
+    Strategy.MERGE.value: "Fills in empty details and adds to lists. Asks before it replaces yours",
+    Strategy.OVERWRITE.value: "Replaces your details with the stash-box's",
 }
 
 #: Subjects with per-field rules; no stash-box says anything about a collection or a photo set.
 ENRICHED: tuple[Subject, ...] = (Subject.PERSON, Subject.SITE, Subject.TAG, Subject.ASSET)
 
 _CALLED = {
-    Subject.PERSON: "a person",
+    Subject.PERSON: "a Person",
     Subject.SITE: "a Site",
-    Subject.TAG: "a tag",
+    Subject.TAG: "a Tag",
     Subject.ASSET: "a file",
 }
 
@@ -135,13 +141,13 @@ def _switches() -> None:
         section=SECTION,
         label="Enrich your library with stash-boxes",
         disclosure=(
-            "A stash-box is a shared database of details about adult videos and the people in them. "
-            "Sift sends each file's fingerprint and adds the details of any match to your library. "
-            "Your files are never sent."
+            "A stash-box is an online database that identifies adult videos and the people in"
+            " them. Sift sends each file's fingerprint, never the file itself, and adds"
+            " details from any match to your library."
         ),
         help=(
-            "Look up your files on the stash-boxes you add, using your API key for each, and fill "
-            "in their details."
+            "Look up your files on your stash-boxes and fill in their details. You need an"
+            " API key for each stash-box."
         ),
         # Not asked at first run: nothing runs until a box is added.
     )
@@ -153,11 +159,11 @@ def _switches() -> None:
         section=SECTION,
         label="Confirm exact matches automatically",
         disclosure=(
-            "Applies only to lookups Sift starts by itself, such as for new files. "
-            "Running Auto-enrich yourself always confirms exact matches, and other matches wait in "
-            "Organize."
+            "This only applies to lookups Sift starts automatically, such as for new files."
+            " Auto-enrich always confirms exact matches when you run it yourself. You can"
+            " review other matches in Organize."
         ),
-        help="Add the details right away when an automatic lookup finds an exact match.",
+        help="Automatically save the details of exact matches.",
     )
     _record_switches()
 
@@ -170,11 +176,13 @@ def _record_switches() -> None:
         # A stored value stands; only one never stored follows the default.
         default=True,
         section="Appearance",
-        label="Show every field on a record",
+        label="Show all details",
         # Read by the browser only.
         read_by=ReadBy.CLIENT,
-        disclosure=("When off, a record shows only its main fields. Nothing is saved or deleted."),
-        help="Show the extra fields only a stash-box fills in, like eye color and height.",
+        disclosure=(
+            "If you turn this off, Sift only shows the main details. This doesn't delete anything."
+        ),
+        help="Show details that usually only come from a stash-box, such as eye color and height.",
         default_since="0.1.218",
     )
     register_setting(
@@ -188,26 +196,24 @@ def _record_switches() -> None:
         choice_notes={"": "Every stash-box you've turned on"},
         label="Auto-enrich using",
         disclosure=(
-            "Every stash-box you add stays on, and you can still search any of them yourself."
+            "This doesn't turn off your other stash-boxes, and you can still search them yourself."
         ),
-        help=(
-            "Choose the stash-box for automatic lookups, and for Auto-enrich when you don't choose one."
-        ),
+        help=("Choose the default stash-box for automatic lookups and Auto-enrich."),
     )
     register_setting(
         key=DURATION_KEY,
         scope="app",
         default=DURATION_DEFAULT_S,
         section=SECTION,
-        label="Allow lengths to differ by",
+        label="Maximum difference in length",
         minimum=0,
         maximum=600,
         unit="sec",
         disclosure=(
-            "Two copies of the same video run for about the same time, so a different cut of the "
-            "same video isn't taken for yours."
+            "Copies of the same video have about the same length, so this prevents matches"
+            " with a different cut of the video."
         ),
-        help="Ignore a match whose length differs from your file's by more than this.",
+        help="Ignore matches if the difference in length is greater than this.",
     )
 
 
@@ -227,7 +233,9 @@ def _rules() -> None:
                 choice_labels=STRATEGY_LABELS,
                 choice_notes=STRATEGY_NOTES,
                 # One short line the screen does not draw; the menu's notes explain the choices.
-                help=f"Choose what happens when a stash-box has a value for this field of {_CALLED[subject]}.",
+                help=(
+                    f"Choose what happens when a stash-box has this detail for {_CALLED[subject]}."
+                ),
             )
 
 

@@ -71,13 +71,13 @@ def test_a_read_of_a_missing_file_or_of_no_database_is_refused_and_keeps_no_copy
             "/api/stash-migration/read", json={"path": str(given / "gone.sqlite")}
         )
         assert missing.status_code == 422
-        assert "There's no file there." in missing.text
+        assert "That file doesn't exist. Check the name and try again." in missing.text
 
         refused = client.post(
             "/api/stash-migration/read", json={"path": str(given / "notes.sqlite")}
         )
         assert refused.status_code == 422
-        assert "isn't a database Sift can read" in refused.text
+        assert "That file isn't a database." in refused.text
         assert not (tmp_path / "data" / FOLDER / COPY_NAME).exists()
         assert client.get("/api/stash-migration").json() is None
 
@@ -116,7 +116,7 @@ def test_a_run_is_refused_with_nothing_read_while_one_waits_or_with_no_blobs_fol
             json={"pictures": True, "blobs": str(given / "blobs.txt")},
         )
         assert no_folder.status_code == 409
-        assert "There's no folder there." in no_folder.text
+        assert "That folder doesn't exist. Check the blobs folder and try again." in no_folder.text
 
         queue = part_of_app(app, QUEUE)
         portal = client.portal
@@ -151,7 +151,10 @@ def test_a_new_library_is_refused_before_anything_is_made(app: FastAPI, tmp_path
         assert client.post("/api/stash-migration/read", json={"path": str(stash)}).is_success
         unmatched = client.post("/api/stash-migration/new-library", json={"name": "Other"})
         assert unmatched.status_code == 409
-        assert "None of Stash's folders is a folder of this library" in unmatched.text
+        assert (
+            "None of Stash's folders are in this library, so the new library would be "
+            "empty. Add the folders first, or choose Import into this library."
+        ) in unmatched.text
 
         _run_sql(
             database,

@@ -62,7 +62,7 @@ register_schedule(
     ScheduledTask(
         id="enrichment",
         title="Look up new files on stash-boxes",
-        explain="Looks up new files on the stash-boxes you added, once their fingerprints are ready.",
+        explain="Looks up new files on your stash-boxes after Sift creates their fingerprints.",
         job_type=STASH_SWEEP,
         needs_starter=True,
         when_default=WHEN_PRESS,

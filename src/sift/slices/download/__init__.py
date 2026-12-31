@@ -60,10 +60,10 @@ register_setting(
     section="Downloads",
     label="Add creators you download to People",
     disclosure=(
-        "Only on Sites where a username belongs to a person, such as PMV Haven, TikTok, Instagram "
-        "and YouTube. A subreddit never becomes a person."
+        "Only applies to Sites where a username belongs to a Person, such as PMV Haven,"
+        " TikTok, Instagram and YouTube. It doesn't apply to subreddits."
     ),
-    help="Add a download from a creator's page to the person who posted it.",
+    help="Add usernames and PMV creators from files you download to the People page.",
 )
 
 # Whether the ledger is allowed to stop a re-paste. Instance-wide and admin-only, like everything
@@ -75,10 +75,8 @@ register_setting(
     default=True,
     section="Downloads",
     label="Skip links you already downloaded",
-    disclosure=(
-        "Turning the skip off keeps your download history, so you can turn the skip on again later."
-    ),
-    help="Skip a link that's already in your download history.",
+    disclosure=("Turning this off doesn't delete your download history."),
+    help="Don't download a link again if it's in your download history.",
 )
 
 # --- how much of the machine downloading may take ------------------------------------------------
@@ -109,7 +107,10 @@ register_setting(
     section="Downloads",
     label="Downloads at the same time",
     automatic_label="Default",
-    help="Choose a number, or Default to share the limit on background tasks.",
+    help=(
+        "Choose how many files download at the same time. Default uses the same limit as"
+        " your background tasks."
+    ),
     minimum=0,
     maximum=32,
 )
@@ -121,8 +122,8 @@ register_setting(
     section="Downloads",
     label="Minimum free space",
     unit="GB",
-    disclosure="A download never fills the disk, which leaves room for your library's records.",
-    help="Stop a download that would leave less free space than this.",
+    disclosure="This keeps enough space on the disk for Sift's database.",
+    help="Stop downloads that would leave less free disk space than this.",
     minimum=1,
     maximum=1000,
 )
@@ -148,7 +149,7 @@ register_setting(
     default=False,
     section="Downloads",
     label="Play a sound when finished",
-    help="Play a short tone when a download finishes, fails or needs cookies.",
+    help="Play a sound when a download finishes, fails or needs cookies.",
     read_by=ReadBy.CLIENT,
 )
 
@@ -159,7 +160,7 @@ register_setting(
     section="Downloads",
     label="Sound volume",
     unit="%",
-    help="Set how loud the tone is.",
+    help="Choose the volume of the sound.",
     minimum=0,
     maximum=100,
     read_by=ReadBy.CLIENT,
@@ -179,17 +180,17 @@ register_setting(
     scope="user",
     default="off",
     section="Downloads",
-    label="Say when a download finishes",
-    help="Show a message on any screen when downloads finish.",
+    label="Show a notification when downloads finish",
+    help="Show a toast notification when downloads finish.",
     disclosure=(
-        '"Once for many" names the file when only one finished, or says how many did. The '
-        "sound is a separate setting."
+        '"Once for many" shows the filename if you downloaded one file, or the number'
+        " of files if you downloaded several."
     ),
     choices=list(FINISHED_MESSAGE_CHOICES),
     choice_labels=("Off", "Each download", "Once for many"),
     choice_notes={
-        "each": "A message for every file, with Open once it's in your library",
-        "together": "One message once nothing is left downloading",
+        "each": "A notification for every file, with a link to open it",
+        "together": "One notification after all downloads finish",
     },
     read_by=ReadBy.CLIENT,
 )
@@ -218,11 +219,8 @@ register_setting(
     default=False,
     section="Downloads",
     label="Pause downloads",
-    disclosure=(
-        "Downloads already running finish. To stop one of those partway, pause that download on "
-        "the Downloads screen."
-    ),
-    help="Hold new downloads while the ones already running finish.",
+    disclosure=("Downloads in progress will finish. To stop one, pause it on the Downloads page."),
+    help="Pause new downloads. Downloads already in progress will finish.",
 )
 
 register_setting(
@@ -235,9 +233,9 @@ register_setting(
     # 0 is honoured as no pause at all (`policy._count`), so the help says so rather than leaving a
     # 0 to be read as "the default".
     disclosure=(
-        "A longer wait helps you stay under a Site's limit on requests. Applies to every Site."
+        "A longer wait helps you stay under a Site's request limit. This applies to every Site."
     ),
-    help="Pause this long between requests to a Site, or choose 0 for no pause.",
+    help="Set how long Sift waits between requests to a Site. Set it to 0 for no wait.",
     minimum=0,
     maximum=policy.PACE_MS_MAX,
 )
@@ -248,8 +246,8 @@ register_setting(
     default=policy.DEFAULTS[policy.RETRIES_KEY],
     section="Downloads",
     label="Retries per download",
-    disclosure="Applies to every Site.",
-    help="Try a failed download this many more times, or choose 0 for no retry.",
+    disclosure="This applies to every Site.",
+    help="Set how many times Sift retries a failed download. Set it to 0 to never retry.",
     minimum=0,
     maximum=10,
 )
@@ -262,11 +260,10 @@ register_setting(
     label="Give up after no response for",
     unit="sec",
     disclosure=(
-        "Choose a longer wait on a slow connection, or a shorter one if stuck downloads hold up "
-        "the others. A Site that never answers costs one wait instead of one for every retry. A "
-        "download that stalls partway through is tried again. Applies to every Site."
+        "Use a longer time if your connection is slow, or a shorter time if stuck"
+        " downloads hold up the rest. This applies to every Site."
     ),
-    help="Stop waiting for a Site that sends nothing for this long.",
+    help="Set how long Sift waits for a Site that isn't responding.",
     minimum=5,
     maximum=600,
 )
@@ -278,8 +275,8 @@ register_setting(
     section="Downloads",
     label="Wait after a rate limit",
     unit="sec",
-    disclosure="Applies to every Site.",
-    help="Wait this long after a Site reports too many requests.",
+    disclosure="This applies to every Site.",
+    help="Set how long Sift waits before it tries again when a Site limits your requests.",
     minimum=5,
     maximum=3600,
 )
@@ -292,8 +289,8 @@ register_setting(
     label="Download speed limit",
     automatic_label="No limit",
     unit="KB/s",
-    disclosure="Applies to every Site.",
-    help="Limit how fast each download can go, or leave the box empty for no limit.",
+    disclosure="This applies to every Site.",
+    help="Limit how fast each download can go. (Leaving the box empty sets speed to no limit)",
     minimum=0,
     maximum=1_000_000,
 )
@@ -303,11 +300,11 @@ register_setting(
     scope="app",
     default=policy.DEFAULTS[policy.SKIP_SMALLER_KEY],
     section="Downloads",
-    label="Skip files smaller than",
+    label="Minimum file size",
     automatic_label="No minimum",
     unit="MB",
-    disclosure="Leave the box empty to skip nothing. Applies to every Site.",
-    help="Skip files below this size, such as a thumbnail sent instead of the real file.",
+    disclosure="Leave this empty to download files of any size. This applies to every Site.",
+    help="Skip files smaller than this, such as thumbnails.",
     minimum=0,
     maximum=100_000,
 )
@@ -317,14 +314,15 @@ register_setting(
     scope="app",
     default=policy.DEFAULTS[policy.SKIP_LARGER_KEY],
     section="Downloads",
-    label="Skip files larger than",
+    label="Maximum file size",
     automatic_label="No maximum",
     unit="MB",
     disclosure=(
-        "Leave the box empty to skip nothing. Applies to every Site. Sift goes by the size a "
-        "Site states in advance, so use Minimum free space to protect your disk."
+        "Leave this empty to download files of any size. This applies to every Site. Some"
+        " Sites don't show the size in advance, so use Minimum free space to protect your"
+        " disk."
     ),
-    help="Skip files above this size.",
+    help="Skip files larger than this.",
     minimum=0,
     maximum=1_000_000,
 )
@@ -341,11 +339,10 @@ register_setting(
     # rung the same way (`sites.common.pick_rung`): the tallest at or under 1080p, or the tallest.
     # Nothing converts a download after it lands.
     disclosure=(
-        "When a Site doesn't offer the version you chose, Sift gets the best version the Site "
-        "does offer. Sift never converts a download, so you keep the file exactly as the Site "
-        "sent it."
+        "If a Site doesn't have the version you chose, Sift downloads the best one it"
+        " has. Sift never converts your downloads."
     ),
-    help="Choose which version to download when a Site offers several.",
+    help="Choose the default video quality for downloads.",
     choices=[QUALITY_COMPATIBLE, QUALITY_BEST],
     # Short enough for the settings row's control column: the notes say what each one costs, so
     # an answer that repeated it would be cut short with an ellipsis.
@@ -354,8 +351,10 @@ register_setting(
         "Best available (4K)",
     ),
     choice_notes={
-        QUALITY_COMPATIBLE: "H.264 in an MP4 that plays on every device, up to 1080p on YouTube",
-        QUALITY_BEST: "The highest resolution, often AV1 or VP9 that older devices can't play",
+        QUALITY_COMPATIBLE: "An H.264 MP4 file, which plays on every device. Up to 1080p on YouTube",
+        QUALITY_BEST: (
+            "The highest resolution, often in AV1 or VP9, which some older devices can't play"
+        ),
     },
 )
 
@@ -369,7 +368,10 @@ register_setting(
     default=policy.DEFAULTS[policy.VERBOSE_KEY],
     section="Logs",
     label="Detailed download log",
-    help="Record every step of each download in the log, to find out why one fails.",
+    help=(
+        "Record every step of each download in the log. Turn this on to troubleshoot"
+        " downloads that fail."
+    ),
 )
 
 

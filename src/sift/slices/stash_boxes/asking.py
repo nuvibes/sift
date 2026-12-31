@@ -44,10 +44,7 @@ CACHE_DAYS = 30
 
 #: What somebody is told when they ask for a thing kept local to be enriched. It names the switch
 #: on the thing itself, not a pane, and says what to do; the row that does it is on the same menu.
-KEPT_LOCAL = (
-    "Kept local, so Sift sends nothing outside the computer running Sift. "
-    "Choose Allow enrichment first."
-)
+KEPT_LOCAL = "Lookups are off for this item. Choose Allow enrichment first."
 
 #: The same refusal in the words a MENU ROW has room for, under a row drawn refused.
 KEPT_LOCAL_WHY = "Kept local"
@@ -56,14 +53,14 @@ KEPT_LOCAL_WHY = "Kept local"
 #:
 #: It has to say which, because the switch on the row underneath will not turn this off and a row
 #: that said only "Kept local" would make that look broken. See `catalog.kept_local_over`.
-KEPT_LOCAL_INHERITED_WHY = "Kept local by something this file belongs to"
+KEPT_LOCAL_INHERITED_WHY = "Lookups are off for something this file belongs to"
 
 #: Each kind a file can be kept local by, as the reason names it.
 _KEPT_BY: Mapping[str, str] = {
     "folder": "the folder",
-    "person": "the person",
+    "person": "the Person",
     "site": "the Site",
-    "tag": "the tag",
+    "tag": "the Tag",
 }
 
 
@@ -245,7 +242,7 @@ class AskingBoxes(ConfiguredBoxes):
         """
         box = await self._unsealed(box_id, master_key)
         if box is None:
-            return "That stash-box isn't set up, or Sift can't read its key yet."
+            return "You haven't added that stash-box, or its key is locked."
         try:
             await self._adapter.search(box, "sift connection check")
         except StashBoxUnreachable as failure:

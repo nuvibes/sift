@@ -42,8 +42,7 @@ class LookupFailedForNow(Exception):
 
 
 LOOKUP_FAILED_FOR_NOW = (
-    "The address couldn't be looked up just now, so the network may be down. Sift tries again "
-    "in a little while."
+    "Sift couldn't look up that address. Your network may be down, so Sift tries again shortly."
 )
 
 #: A resolver's "try later" answers: POSIX's, then Windows' own numbers for the same two.
@@ -84,7 +83,7 @@ def _resolve(host: str) -> list[str]:
         if exc.errno in _FOR_NOW or not _has_a_route():
             raise LookupFailedForNow(LOOKUP_FAILED_FOR_NOW) from exc
         raise UrlRejected(
-            "That address couldn't be found. Check the address and try again.",
+            "Sift couldn't find that address. Check it and try again.",
             reason="unresolvable",
         ) from exc
     return [str(info[4][0]) for info in infos]
@@ -92,8 +91,8 @@ def _resolve(host: str) -> list[str]:
 
 #: What a download refusal says, by `UrlRejected.reason`.
 _REFUSED = {
-    "scheme": "Sift downloads only http and https links.",
-    "no_host": "That doesn't look like a web address.",
+    "scheme": "Sift only downloads http and https links.",
+    "no_host": "That isn't a valid link.",
     "private_address": "That link points to a private or local address, which Sift can't download.",
 }
 
@@ -145,7 +144,7 @@ async def guard_url(
         await vet_url(nxt, here=here)
         current = nxt
 
-    _refuse(url, "too_many_redirects", "That link redirects too many times to be downloaded.")
+    _refuse(url, "too_many_redirects", "That link redirects too many times.")
 
 
 def check_url(url: str, *, here: bool = True) -> tuple[str, ...]:
@@ -169,7 +168,7 @@ def confine_to(root: Path, candidate: Path) -> Path:
     except PathEscape:
         security_event("path_escape_blocked", reason="outside_dest", handle=hashed(str(candidate)))
         raise UrlRejected(
-            "A downloaded file tried to write outside its folder and was stopped.",
+            "Sift blocked a downloaded file that tried to save outside its folder.",
             reason="path_escape",
         ) from None
 

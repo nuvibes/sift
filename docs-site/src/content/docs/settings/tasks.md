@@ -155,7 +155,7 @@ Compares your files' fingerprints to find exact and near duplicates.
 
 ### Generate music fingerprints
 
-Reads each file's sound track, so Sift can match files that share a song.
+Uses music recognition to match files with the same Song.
 
 - **Path**: [Settings > Tasks and Activity > Generate music fingerprints](/settings/tasks#tasks.music.when)
 - **When to run**: Only when you press Run now
@@ -165,11 +165,11 @@ Reads each file's sound track, so Sift can match files that share a song.
 
 <a id="tasks.music-lookup.when"></a>
 
-### Name songs with AcoustID
+### Name Songs with AcoustID
 
-Sends each file's music fingerprint and length to AcoustID, never the file, to name the song it uses.
+Uses AcoustID to name the Song in each file. Sift only sends the file's music fingerprint and length.
 
-- **Path**: [Settings > Tasks and Activity > Name songs with AcoustID](/settings/tasks#tasks.music-lookup.when)
+- **Path**: [Settings > Tasks and Activity > Name Songs with AcoustID](/settings/tasks#tasks.music-lookup.when)
 - **When to run**: Only when you press Run now
 - **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Music](/settings/music)
@@ -179,7 +179,7 @@ Sends each file's music fingerprint and length to AcoustID, never the file, to n
 
 ### Look up new files on stash-boxes
 
-Looks up new files on the stash-boxes you added, once their fingerprints are ready.
+Looks up new files on your stash-boxes after Sift creates their fingerprints.
 
 - **Path**: [Settings > Tasks and Activity > Look up new files on stash-boxes](/settings/tasks#tasks.enrichment.when)
 - **When to run**: Only when you press Run now
@@ -204,7 +204,7 @@ Suggests a Person for folders Sift thinks are named after someone.
 
 ### Detailed download log
 
-Record every step of each download in the log, to find out why one fails.
+Record every step of each download in the log. Turn this on to troubleshoot downloads that fail.
 
 - **Path**: [Settings > Tasks and Activity > Detailed download log](/settings/tasks#download.verbose)
 - **Default**: Off

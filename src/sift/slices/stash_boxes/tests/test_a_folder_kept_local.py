@@ -170,7 +170,7 @@ async def test_a_files_menu_reason_names_the_folder_that_keeps_it_local(
     assert kept_local_by([("folder", "Beach days"), ("tag", "dusk")]) == (
         "Kept local by the folder Beach days and 1 more"
     )
-    assert kept_local_by([]) == "Kept local by something this file belongs to"
+    assert kept_local_by([]) == "Lookups are off for something this file belongs to"
 
 
 async def test_the_reason_names_only_a_dont_enrich_and_only_what_the_viewer_may_see(
@@ -191,7 +191,9 @@ async def test_the_reason_names_only_a_dont_enrich_and_only_what_the_viewer_may_
     guest = await create_user(temp_db, Role.GUEST)
     await access.grant(ObjectType.ITEM, "a-shore", guest.id, Effect.SHARE)
     app.dependency_overrides[current_viewer] = lambda: guest
-    assert (await client.get(url)).json()["why"] == "Kept local by something this file belongs to"
+    assert (await client.get(url)).json()[
+        "why"
+    ] == "Lookups are off for something this file belongs to"
 
 
 async def test_a_folder_gone_before_the_write_is_no_such_folder_and_no_line(

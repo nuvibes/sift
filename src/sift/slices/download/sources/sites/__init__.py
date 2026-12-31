@@ -59,7 +59,7 @@ async def resolve_site(
     """Resolve a file-host URL over the guarded session, after any rate-limit hold is waited out."""
     record = match_site(url)
     if record is None or record.extract is None:  # pragma: no cover (callers gate on is_site)
-        raise DownloadError("Sift has no downloader for this Site.")
+        raise DownloadError("Sift doesn't support downloads from this Site.")
     ctx = ExtractContext(
         user_agent=DEFAULT_USER_AGENT,
         cookies_file=cookies_file,
@@ -75,7 +75,7 @@ async def resolve_site(
             extracted = await record.extract(url, session, ctx)
     except (aiohttp.ClientError, TimeoutError) as exc:
         raise DownloadError(
-            f"{record.site} couldn't be reached. Try again in a few minutes."
+            f"Sift couldn't connect to {record.site}. Try again in a few minutes."
         ) from exc
     if policy is not None and answers.limited:
         ratelimit.note_too_many_requests(url, policy)
@@ -114,16 +114,13 @@ class Answers:
         """The failure an empty result is: final for a 404 or an unread address, else retryable."""
         if self.asked == 0:
             return NothingFound(
-                f"Sift downloads only single posts and videos from {site}, and this link isn't "
-                "one. Paste the link of one post or video.",
+                f"Sift only downloads single posts and videos from {site}. Paste a link to one"
+                " post or video.",
                 code=failures.CODE_ADDRESS_NOT_READ,
                 tier=2,
             )
         if self.refused is None:
-            return NothingFound(
-                f"Nothing could be downloaded from {site}. Sift read every page the link led to, "
-                "and none of the pages held a file."
-            )
+            return NothingFound(f"Sift couldn't find any files to download from {site}.")
         reading = failures.explain_status(url, self.refused)
         kind = NothingFound if reading.final else DownloadError
         return kind(

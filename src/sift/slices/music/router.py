@@ -183,12 +183,12 @@ def _left_out(count: int, named: Sequence[Piece]) -> Line:
         return said(
             " Sift didn't look up ",
             files,
-            ", which has a song already, was asked before, or has no music to send.",
+            ", which has a Song already, was asked before, or has no music to send.",
         )
     return said(
         " Sift didn't look up ",
         files,
-        " that have a song already, were asked before, or have no music to send.",
+        " that have a Song already, were asked before, or have no music to send.",
     )
 
 
@@ -216,8 +216,8 @@ async def look_up_files(
         words = (
             f"Asking AcoustID again about {_files(queued)}."
             if queued
-            else "There's nothing to ask again, because AcoustID already knew every file chosen or "
-            "was never asked."
+            else "There's nothing to look up again. AcoustID already recognized the files, or"
+            " Sift hasn't looked up the files yet."
         )
     elif queued:
         words = f"Looking up {_files(queued)} on AcoustID."
@@ -228,7 +228,7 @@ async def look_up_files(
             pieces = said(words, _left_out(left, named))
             words = text_of(pieces)
     else:
-        words = "No file chosen needs looking up on AcoustID."
+        words = "None of the files need to be looked up on AcoustID."
     return LookupPressed(
         job_id=job_id, queued=queued, left_out=left, said=words, pieces=pieces_of(pieces)
     )
@@ -260,11 +260,11 @@ async def set_lookup_key(
     if key is None:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Your saved keys are locked. Enter your password in the box at the top of this page to "
-            "unlock them, then try again.",
+            "Your saved keys are locked. Enter your password at the top of this page, then"
+            " try again.",
         )
     if not body.key.strip():
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter an AcoustID key.")
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Enter your AcoustID key.")
     await lookup.set_key(body.key, key)
     return await _state(lookup, starter, key)
 

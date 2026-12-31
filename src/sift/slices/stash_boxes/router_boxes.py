@@ -288,13 +288,13 @@ async def keep_picture(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This item isn't linked to that stash-box.")
     where = linked[0].record.image_url
     if not where:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That entry has no picture.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "That entry doesn't have a picture.")
 
     # A COVER fetch: the bytes go to the cover door, which draws a vector logo safely, so an SVG
     # may come here and never through the picture route below.
     got = await service.picture(box_id, where, key, vector=True)
     if got is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift can't find that picture.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that picture.")
     blob, _content_type = got
     # The user who pressed Keep picture, and the box the picture came from: the line reads
     # "Cover set to FansDB's picture" by whoever pressed it.
@@ -305,5 +305,5 @@ async def keep_picture(
         actor=Actor.user(viewer.id),
         box=Object(kind="box", id=box_id, name=linked[0].source_name),
     ):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That isn't a picture Sift can keep.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Sift doesn't support that picture.")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

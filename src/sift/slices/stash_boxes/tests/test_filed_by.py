@@ -194,7 +194,7 @@ def test_the_line_counts_the_files_and_says_nothing_for_another_added() -> None:
     line = boxes_recorded("Sift", {BOXES_RECORDED: 12})
     assert line is not None
     assert text_of(line) == (
-        "Sift recorded which stash-box added the people, tags and Sites on 12 files"
+        "Sift recorded which stash-box added the People, Tags and Sites on 12 files"
     )
     assert boxes_recorded("Sift", {}) is None
     assert boxes_recorded("Sift", {BOXES_RECORDED: True}) is None

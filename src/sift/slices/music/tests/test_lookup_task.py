@@ -174,7 +174,7 @@ async def _fingerprint(tmp_path: Path, settings: dict[str, Any], *, pressed: boo
 @pytest.mark.parametrize(
     "when",
     [None, WHEN_PRESS],
-    ids=["the lookup's When never chosen", "Only when you press Run now"],
+    ids=["the lookup's When never chosen", "Only when you click Run now"],
 )
 async def test_a_fingerprint_run_pressed_or_by_itself_asks_acoustid_nothing(
     tmp_path: Path, pressed: bool, when: str | None
@@ -281,8 +281,11 @@ def test_the_lookup_is_a_task_beside_the_fingerprints_pressed_only_and_refused_i
     order = list(rows)
     assert order.index(LOOKUP_TASK) == order.index("music") + 1
     lookup = rows[LOOKUP_TASK]
-    assert lookup["title"] == "Name songs with AcoustID"
-    assert "music fingerprint and length to AcoustID" in lookup["explain"]
+    assert lookup["title"] == "Name Songs with AcoustID"
+    assert (
+        "Uses AcoustID to name the Song in each file. Sift only sends the file's "
+        "music fingerprint and length."
+    ) in lookup["explain"]
     assert (lookup["when"], lookup["on"]) == (WHEN_PRESS, False)
     assert [one["value"] for one in lookup["whens"]] == [WHEN_WORK, WHEN_QUIET, WHEN_PRESS]
     assert lookup["dry"] is True and lookup["set_in"] == "music"
@@ -299,7 +302,7 @@ def test_the_lookup_is_a_task_beside_the_fingerprints_pressed_only_and_refused_i
     service = wiring.part_of_app(client.app, tasks.SERVICE)  # type: ignore[arg-type]
     report = portal.call(service.rehearse, LOOKUP_TASK, tasks.EVERYTHING, user_id)
     assert report.said.startswith(
-        "Name songs with AcoustID would do nothing on the computer running Sift now."
+        "Name Songs with AcoustID would do nothing on the computer running Sift now."
     )
     assert report.refusals == (NOT_READY,)
 
@@ -359,8 +362,8 @@ def test_a_press_with_the_lookup_allowed_queues_one_walk_as_that_press_and_the_d
     service = wiring.part_of_app(client.app, tasks.SERVICE)  # type: ignore[arg-type]
     report = portal.call(service.rehearse, LOOKUP_TASK, tasks.EVERYTHING, user_id)
     assert report.said.startswith(
-        "Name songs with AcoustID would ask AcoustID about 1 file, sending each one's music "
-        "fingerprint and length."
+        "Name Songs with AcoustID would look up 1 file on AcoustID, using each "
+        "file's music fingerprint and length."
     ), report.said
     assert report.names == ("mix.mp4",)
     assert _jobs(client, MUSIC_LOOKUP) == []
