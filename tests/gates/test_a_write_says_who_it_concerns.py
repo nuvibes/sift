@@ -603,9 +603,6 @@ SILENT: dict[str, str] = {
         "every file's search index rows replaced a page at a time, which no screen lists; a"
         " search reads the index afresh each time it runs"
     ),
-    "kernel.access.search_index.index_new_assets": (
-        "the files with no index row yet, indexed by the search job; no screen lists the index"
-    ),
     "kernel.content.hashing.record_whole_digest": (
         "a whole-file digest taken as a file lands; nothing in Sift reads the column, and the"
         " file's arrival announces"

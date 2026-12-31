@@ -13,15 +13,14 @@ from typing import Any
 from sift.kernel.access.filter_parts import ALIAS_OF_A_PERSON_ON, ALIAS_OF_A_SITE_ON
 from sift.kernel.access.merging import staying
 from sift.kernel.db import Connection, Database
-from sift.kernel.db_writer import PRESS_FIRST_PAGE, PRESS_HOLD_TARGET_MS, PagePacer
+from sift.kernel.db_writer import PRESS_FIRST_PAGE, PagePacer
 from sift.kernel.forgetting import register_forgetting
 from sift.kernel.sql_splice import splice
 
-#: Assets per pass and per write, so no pass holds the writer long and a rebuild can stop between.
+#: The most files in one write, whatever the writes before it held.
 BATCH = 500
 
-#: Named files in the first write of a set; later writes are sized by `PagePacer` at a press's
-#: aim.
+#: Files in a pass's first write; later writes are sized by `PagePacer`.
 NAMED_FIRST_PAGE = PRESS_FIRST_PAGE
 
 #: Map rows the orphan sweep reads in its first write; later writes are sized by `PagePacer`.
@@ -214,7 +213,7 @@ async def index_assets(
 
 
 async def _index_named(database: Database, named: Sequence[str]) -> int:
-    pacer = PagePacer(NAMED_FIRST_PAGE, most=BATCH, target_ms=PRESS_HOLD_TARGET_MS)
+    pacer = PagePacer(NAMED_FIRST_PAGE, most=BATCH)
     written = 0
     at = 0
     while at < len(named):
@@ -232,16 +231,21 @@ async def _index_named(database: Database, named: Sequence[str]) -> int:
 async def _rebuild(database: Database) -> int:
     """Every file's rows replaced a page per write, then the rows of files gone swept. The index
     is never emptied, so a search during a rebuild still finds, and no write clears it whole."""
+    pacer = PagePacer(NAMED_FIRST_PAGE, most=BATCH)
     written = 0
     after = ""
     while True:
+        limit = pacer.size
         async with database.write() as connection:
-            rows = await _read_after(connection, after)
-            await _write_page(connection, rows, replace=True)
+            began = time.monotonic()
+            rows = await _read_after(connection, after, limit)
+            await _write_page(connection, rows)
         written += len(rows)
-        if len(rows) < BATCH:
+        if len(rows) < limit:
             break
         after = str(rows[-1]["asset_id"])
+        pacer.held((time.monotonic() - began) * 1000)
+        await sleep(pacer.pause)
     await sweep_orphans(database)
     return written
 
@@ -257,7 +261,7 @@ async def index_on(connection: Connection, asset_ids: Sequence[str]) -> int:
 async def _write_named(connection: Connection, asset_ids: Sequence[str]) -> int:
     """At most a page of named files: their old rows out, a gone file's included, theirs back."""
     rows = await _read_named(connection, asset_ids)
-    await _write_page(connection, rows, replace=True, named=asset_ids)
+    await _write_page(connection, rows, named=asset_ids)
     return len(rows)
 
 
@@ -266,8 +270,8 @@ async def _read_named(connection: Connection, asset_ids: Sequence[str]) -> list[
     return list(await connection.execute_fetchall(_TEXT_OF_NAMED, named))
 
 
-async def _read_after(connection: Connection, after: str) -> list[Any]:
-    page = {"after": after, "limit": BATCH}
+async def _read_after(connection: Connection, after: str, limit: int) -> list[Any]:
+    page = {"after": after, "limit": limit}
     return list(await connection.execute_fetchall(_TEXT_AFTER, page))
 
 
@@ -276,8 +280,8 @@ async def _write_every(connection: Connection) -> int:
     written = 0
     after = ""
     while True:
-        rows = await _read_after(connection, after)
-        await _write_page(connection, rows, replace=True)
+        rows = await _read_after(connection, after, BATCH)
+        await _write_page(connection, rows)
         written += len(rows)
         if len(rows) < BATCH:
             return written
@@ -301,9 +305,7 @@ async def sweep_orphans(database: Database) -> None:
             if last is None:
                 return
             gone = await connection.execute_fetchall(_ORPHANS_IN, {"after": after, "last": last})
-            await _write_page(
-                connection, [], replace=True, named=[str(r["asset_id"]) for r in gone]
-            )
+            await _write_page(connection, [], named=[str(r["asset_id"]) for r in gone])
         after = int(last)
         pacer.held((time.monotonic() - began) * 1000)
         await sleep(pacer.pause)
@@ -316,12 +318,12 @@ async def _sweep_orphans(connection: Connection) -> None:
 
 
 async def _write_page(
-    connection: Connection, rows: Sequence[Any], *, replace: bool, named: Sequence[str] = ()
+    connection: Connection, rows: Sequence[Any], *, named: Sequence[str] = ()
 ) -> None:
     """Write one page of rows, every index row and then every map row: per row, the map's trigger
-    would flush FTS5 each time. `replace` takes out the old rows of `named` first (the page's own
-    files when none are named), by rowid through the map."""
-    if replace and (rows or named):
+    would flush FTS5 each time. The old rows of `named` go first (the page's own files when none
+    are named), by rowid through the map."""
+    if rows or named:
         ids = json.dumps(list(named) or [str(row["asset_id"]) for row in rows])
         await connection.execute(_DELETE_ROWS, (ids,))
         await connection.execute(_FORGET_ROWS, (ids,))
@@ -359,14 +361,10 @@ async def anything_unindexed(database: Database) -> bool:
 
 
 async def index_new_assets(database: Database, *, limit: int = 2_000) -> int:
-    """Index the assets with no row yet, and nothing else; edits are the periodic rebuild's."""
-    written = 0
-    async with database.write() as connection:
-        rows = list(await connection.execute_fetchall(_NOT_YET_INDEXED, {"limit": limit}))
-        texts = await _read_named(connection, [str(row["id"]) for row in rows])
-        await _write_page(connection, texts, replace=False)
-        written += len(texts)
-    return written
+    """Index the assets with no row yet, and nothing else; edits are the periodic rebuild's.
+    They are found on a reader: the look walks the files already indexed."""
+    rows = await database.fetch_all(_NOT_YET_INDEXED, {"limit": limit})
+    return await _index_named(database, [str(row["id"]) for row in rows])
 
 
 # --- what the end of an asset takes out of here ------------------------------------------------

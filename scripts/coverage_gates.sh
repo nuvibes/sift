@@ -833,7 +833,7 @@ _cov_workbench() {
 # `copy_library_aside` are this module's, and with only `test_db.py` run the gate would read both
 # of them as dead code.
 _cov_db() {
-  _cov src/sift/kernel/tests/test_db_write_turn.py src/sift/kernel/tests/test_db_invariants_in_order.py src/sift/kernel/tests/test_db_readers_open_one_at_a_time.py src/sift/kernel/tests/test_db_steps_beside_the_check.py src/sift/kernel/tests/test_db_steps_go_back_whole.py src/sift/kernel/tests/test_diagnostic_levels.py src/sift/kernel/tests/test_db_statistics_between_writes.py src/sift/kernel/tests/test_db.py src/sift/kernel/tests/test_db_upkeep.py src/sift/kernel/tests/test_db_readers_in_turn.py src/sift/kernel/tests/test_db_statistics_stale.py src/sift/kernel/tests/test_db_lead_and_inline_reads.py \
+  _cov src/sift/kernel/tests/test_db_write_turn.py src/sift/kernel/tests/test_db_invariants_in_order.py src/sift/kernel/tests/test_db_readers_open_one_at_a_time.py src/sift/kernel/tests/test_db_steps_beside_the_check.py src/sift/kernel/tests/test_db_steps_go_back_whole.py src/sift/kernel/tests/test_diagnostic_levels.py src/sift/kernel/tests/test_db_statistics_between_writes.py src/sift/kernel/tests/test_db.py src/sift/kernel/tests/test_db_upkeep.py src/sift/kernel/tests/test_db_readers_in_turn.py src/sift/kernel/tests/test_db_statistics_stale.py src/sift/kernel/tests/test_db_statistics_of_search.py src/sift/kernel/tests/test_db_lead_and_inline_reads.py \
     src/sift/kernel/tests/test_db_writer_held.py --cov=sift.kernel.db_writer \
     src/sift/kernel/tests/test_db_steps.py \
     src/sift/kernel/tests/test_library_preflight.py src/sift/kernel/tests/test_db_blocking.py \

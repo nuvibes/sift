@@ -11,7 +11,9 @@ from typing import TYPE_CHECKING
 
 import aiosqlite
 
+from sift.kernel.db_schema import register_schema_invariant
 from sift.kernel.log import get_logger
+from sift.kernel.sql_splice import splice
 
 if TYPE_CHECKING:
     from sift.kernel.db import Database
@@ -19,36 +21,50 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 
-#: How often a long-lived process refreshes the planner's statistics: daily, SQLite's own advice.
+#: Daily, SQLite's own advice.
 STATISTICS_INTERVAL_SECONDS = 24 * 60 * 60.0
 
 #: The least time between two refreshes, whoever asked, so passes draining together pay once.
 STATISTICS_MIN_INTERVAL_SECONDS = 60.0
 
-#: The timer's form: `PRAGMA optimize` re-analyzes what SQLite thinks would benefit and is nearly
-#: free once current. The boot's form analyzes each table `stale_tables` finds, one write each, since
-#: `optimize(0x10002)` held the writer 732 ms in one block on a 182,000-file library and still left
-#: a partial index counted empty.
+#: The timer's form, nearly free once current. The boot's analyzes each table `stale_tables` finds, a
+#: write each: `optimize(0x10002)` held the writer 732 ms in one on a 182,000-file library and still
+#: left a partial index counted empty.
 _ANALYZE_WHAT_MOVED = "PRAGMA optimize"
 
 #: Rows of each index an analysis reads: enough for the planner, and a bound on the writer's hold.
 _ANALYSIS_LIMIT = "PRAGMA analysis_limit=400"
 
-#: A table whose rows have grown or shrunk this many times over since its statistics were written
-#: is analyzed again at boot. `optimize` waits for far more, and a plan chosen on a third of the
-#: rows can walk the wrong index on every write.
+#: A table grown or shrunk this many times over since it was counted is analyzed again at boot:
+#: `optimize` waits for far more, and by then a write can walk the wrong index.
 STALE_FACTOR = 2
 
+#: The pages of each full-text index, never counted: an empty index has two rows, and by that count
+#: SQLite reads the whole table for every merged segment it removes.
+_SEARCH_PAGES = (
+    "SELECT name || '_data' FROM sqlite_master WHERE type = 'table'"
+    " AND sql LIKE 'CREATE VIRTUAL TABLE%USING fts5%'"
+)
+_SEARCH_PAGES_COUNTED = splice(
+    "SELECT 1 FROM sqlite_stat1 WHERE tbl IN ({{PAGES}}) LIMIT 1", PAGES=_SEARCH_PAGES
+)
+_FORGET_SEARCH_PAGES = splice(
+    "DELETE FROM sqlite_stat1 WHERE tbl IN ({{PAGES}})", PAGES=_SEARCH_PAGES
+)
+
 # What the planner was told of every table, with each index's definition beside it.
-_STATISTICS_KEPT = (
+_STATISTICS_KEPT = splice(
     "SELECT s.tbl, s.idx, s.stat, i.sql FROM sqlite_stat1 s"
     " JOIN sqlite_master t ON t.type = 'table' AND t.name = s.tbl"
     " LEFT JOIN sqlite_master i ON i.type = 'index' AND i.name = s.idx"
+    " WHERE s.tbl NOT IN ({{PAGES}})",
+    PAGES=_SEARCH_PAGES,
 )
 _HAS_STATISTICS = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sqlite_stat1'"
-_TABLES = (
+_TABLES = splice(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%'"
-    " AND sql NOT LIKE 'CREATE VIRTUAL TABLE%'"
+    " AND sql NOT LIKE 'CREATE VIRTUAL TABLE%' AND name NOT IN ({{PAGES}})",
+    PAGES=_SEARCH_PAGES,
 )
 _ANY_ROW = 'SELECT 1 FROM "{table}" LIMIT 1'
 #: Every index with its own statement, by table, and every index the statistics have counted.
@@ -57,6 +73,7 @@ _INDEXES_COUNTED = "SELECT tbl, idx FROM sqlite_stat1 WHERE idx IS NOT NULL"
 _ROWS_NOW = 'SELECT COUNT(*) FROM "{table}"'
 _HOLDS_A_ROW = 'SELECT 1 FROM "{table}" WHERE {where} LIMIT 1'
 _ANALYZE_ONE = 'ANALYZE "{table}"'
+_SCHEMA_COOKIE = "PRAGMA schema_version"
 
 #: A partial index's condition, and the only names a statement here is built from.
 _PARTIAL = re.compile(r"\bWHERE\b(.*)$", re.IGNORECASE | re.DOTALL)
@@ -123,6 +140,21 @@ async def _never_analyzed(connection: aiosqlite.Connection, analyzed: set[str]) 
     return found
 
 
+async def forget_search_page_counts(connection: aiosqlite.Connection) -> None:
+    """Every start: no count is kept of a full-text index's pages."""
+    if not await connection.execute_fetchall(_HAS_STATISTICS):
+        return
+    if await connection.execute_fetchall(_SEARCH_PAGES_COUNTED):
+        await connection.execute(_FORGET_SEARCH_PAGES)
+        # The cookie moved, every connection reads the counts again, this one too.
+        ((cookie,),) = await connection.execute_fetchall(_SCHEMA_COOKIE)
+        # nosemgrep: sift-no-string-built-sql (an integer read from the file itself)
+        await connection.execute(f"{_SCHEMA_COOKIE} = {int(cookie) + 1}")
+
+
+register_schema_invariant("search_page_counts", forget_search_page_counts)
+
+
 async def uncounted_tables(connection: aiosqlite.Connection) -> set[str]:
     """The tables holding rows the planner has no count for, in the table or one of its indexes.
     No table's rows are counted to tell, so it is asked while a start is waited for."""
@@ -142,8 +174,7 @@ async def analyze_tables(connection: aiosqlite.Connection, tables: Sequence[str]
 async def _with_an_uncounted_index(
     connection: aiosqlite.Connection, analyzed: set[str], already: set[str]
 ) -> list[str]:
-    """Tables holding rows with an index made after their last analyze: it has no row of its own,
-    so the planner cannot weigh it and seeks through an older one (the claim: 13 s a call)."""
+    """Tables holding rows with an index made since they were counted: the planner passes it by."""
     if not analyzed:
         return []
     counted = {(row[0], row[1]) for row in await connection.execute_fetchall(_INDEXES_COUNTED)}
@@ -166,8 +197,7 @@ async def keep_the_statistics_current(
     *,
     interval: float = STATISTICS_INTERVAL_SECONDS,
 ) -> None:
-    """Refresh what the query planner believes about the tables, on a timer, until told to stop:
-    the outer bound for a process left running for days."""
+    """Refresh the planner's statistics on a timer until told to stop, for a process left running."""
     while not stop.is_set():
         with suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=interval)

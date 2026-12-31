@@ -9,6 +9,8 @@ unscoped: who may see a row is decided when it is READ, against the person askin
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
+from itertools import pairwise
 from pathlib import Path
 from typing import cast
 
@@ -159,12 +161,12 @@ async def test_a_file_indexed_by_its_own_write_during_a_rebuild_is_not_written_t
     reads = 0
     read_after = search_index._read_after
 
-    async def read_then_change(connection, after):  # type: ignore[no-untyped-def]
+    async def read_then_change(connection, after, limit):  # type: ignore[no-untyped-def]
         nonlocal reads
         reads += 1
         if reads == 2:
             await search_index.index_on(connection, [extra[-1]])
-        return await read_after(connection, after)
+        return await read_after(connection, after, limit)
 
     monkeypatch.setattr(search_index, "_read_after", read_then_change)
 
@@ -540,3 +542,55 @@ async def test_the_words_of_a_few_files_cost_the_same_in_a_library_of_any_size(
     await some_files(temp_db, 2_000)
 
     assert [await steps([new_id()]), await steps(files[:2])] == few
+
+
+async def _many(database: Database, count: int) -> list[str]:
+    ids = [new_id() for _ in range(count)]
+    async with database.write() as connection:
+        await connection.executemany(
+            _INSERT, [(one, f"digest-many-{n}", f"many{n}.mp4") for n, one in enumerate(ids)]
+        )
+    return ids
+
+
+@pytest.mark.parametrize("rebuild", [True, False], ids=["a rebuild", "a catch-up"])
+async def test_a_long_pass_begins_small_and_is_sized_by_what_its_writes_held(
+    temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch, rebuild: bool
+) -> None:
+    """A write of a fixed size holds the writer for as long as its files cost."""
+    ids = await _many(temp_db, 120)
+    sizes: list[int] = []
+    write_page = search_index._write_page
+
+    async def counted(connection, rows, **how):  # type: ignore[no-untyped-def]
+        sizes.append(len(rows))
+        await write_page(connection, rows, **how)
+
+    monkeypatch.setattr(search_index, "_write_page", counted)
+
+    if rebuild:
+        await index_assets(temp_db, rebuild=True)
+    else:
+        await index_new_assets(temp_db)
+
+    pages = [size for size in sizes if size]
+    assert pages[0] == search_index.NAMED_FIRST_PAGE
+    assert all(later <= 2 * page for page, later in pairwise(pages))
+    assert sum(pages) == len(ids) + 3
+    assert set(ids) <= await _ids(temp_db)
+
+
+async def test_a_file_indexed_while_a_catch_up_runs_is_not_written_twice(
+    temp_db: Database, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    index_named = search_index._index_named
+
+    async def after_another(database: Database, named: Sequence[str]) -> int:
+        await index_named(database, [world.solo])
+        return await index_named(database, named)
+
+    monkeypatch.setattr(search_index, "_index_named", after_another)
+
+    await index_new_assets(temp_db)
+
+    assert [row["asset_id"] for row in await _index(temp_db)].count(world.solo) == 1
