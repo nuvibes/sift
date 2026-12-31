@@ -13,6 +13,7 @@ taken as a file copy while rows sit in a side file) does not reproduce against a
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (an old-schema file is built by hand here, on purpose)
 import sys
@@ -22,6 +23,7 @@ from typing import Any
 import pytest
 
 import sift.main as main_module
+from sift.kernel import db_library
 from sift.kernel.db import (
     DATABASE_FILENAME,
     VERDICT_CURRENT,
@@ -37,6 +39,7 @@ from sift.kernel.db import (
     library_database,
     registered_components,
 )
+from sift.kernel.long_paths import extended
 from sift.main import (
     ADOPT_LIBRARY,
     BACK_UP_LIBRARY,
@@ -462,3 +465,20 @@ def test_the_program_exits_with_the_answer_before_it_reads_any_setting(
         main()
     assert stopped.value.code == 2
     assert "error" in json.loads(capsys.readouterr().out)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the extended form is a Windows path's")
+def test_a_library_named_by_its_extended_path_is_read_and_never_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As one past Windows' path limit is, with the letters a web address gives a meaning."""
+    database = tmp_path / "100% of #1.sqlite3"
+    with contextlib.closing(sqlite3.connect(database)) as made, made:
+        made.execute("CREATE TABLE there (x)")
+    monkeypatch.setattr(db_library, "system_path", lambda path: extended(str(path)))
+
+    uri = db_library._read_only_uri(database)
+    with contextlib.closing(sqlite3.connect(uri, uri=True)) as read:
+        assert read.execute("SELECT name FROM sqlite_schema").fetchall() == [("there",)]
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            read.execute("CREATE TABLE written (x)")

@@ -841,14 +841,14 @@ _cov_db() {
     src/sift/kernel/tests/test_db_damage.py src/sift/kernel/tests/test_db_statistics_together.py \
     src/sift/kernel/tests/test_db_behind_start.py src/sift/kernel/tests/test_db_close_while_opening.py \
     src/sift/kernel/tests/test_db_statistics_behind_start.py src/sift/kernel/tests/test_db_functions.py \
-    src/sift/kernel/tests/test_db_first_open.py \
+    src/sift/kernel/tests/test_db_first_open.py src/sift/kernel/tests/test_db_read_given_up.py \
     --cov=sift.kernel.db_functions --cov=sift.kernel.db --cov=sift.kernel.db_inline_reads --cov=sift.kernel.db_base --cov=sift.kernel.db_boot --cov=sift.kernel.db_library \
     --cov=sift.kernel.db_readers --cov=sift.kernel.db_schema --cov=sift.kernel.db_judged --cov=sift.kernel.db_statistics --cov=sift.kernel.db_capabilities --cov=sift.kernel.db_hooks --cov=sift.kernel.db_upkeep \
     --cov=sift.kernel.db_damage --cov=sift.kernel.db_engine --cov=sift.kernel.db_repair \
     --cov=sift.kernel.db_repair_run
 }
 # Rows held for one read on its own connection: a row left behind is told to the next reader.
-_cov_db_held() { _cov src/sift/kernel/tests/test_db_held.py --cov=sift.kernel.db_held; }
+_cov_db_held() { _cov src/sift/kernel/tests/test_db_held.py src/sift/kernel/tests/test_db_read_given_up.py --cov=sift.kernel.db_held; }
 # Which of two texts a statement runs: the wrong one tells a reader what they have lost.
 _cov_db_two_texts() { _cov src/sift/kernel/tests/test_db_two_texts.py --cov=sift.kernel.db_two_texts; }
 # Reconfiguring SQLite under an open connection is undefined, so what refuses it is held whole.

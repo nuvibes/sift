@@ -233,3 +233,28 @@ async def test_a_job_that_gives_up_while_the_turn_is_kept_leaves_it_free() -> No
     waiting.cancel()
     await asyncio.sleep(3 * db_writer.REQUEST_NEXT_SECONDS + 0.05)
     assert not turn.locked()
+
+
+async def test_a_request_gone_from_the_front_of_the_line_is_not_handed_the_turn() -> None:
+    turn = WriteTurn()
+    order: list[str] = []
+
+    async def takes(name: str) -> None:
+        foreground.request_began()
+        try:
+            async with turn:
+                order.append(name)
+        finally:
+            foreground.request_ended()
+
+    async with turn:
+        gone = asyncio.create_task(takes("gone"))
+        await asyncio.sleep(0)
+        next_one = asyncio.create_task(takes("next"))
+        await asyncio.sleep(0)
+        gone.cancel()
+        await asyncio.wait({gone})
+    async with asyncio.timeout(5):
+        await next_one
+
+    assert order == ["next"]

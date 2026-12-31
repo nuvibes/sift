@@ -32,7 +32,8 @@ SOURCE = REPO / "src" / "sift"
 WAITS = frozenset(
     {
         "open", "read_bytes", "read_text", "write_bytes", "write_text",
-        "stat", "lstat", "exists", "is_file", "is_dir", "is_symlink", "samefile", "lexists",
+        "stat", "lstat", "exists", "is_file", "is_dir", "is_symlink", "isdir",
+        "isfile", "samefile", "lexists",
         "mkdir", "rmdir", "unlink", "rename", "chmod", "touch", "utime", "access",
         "iterdir", "glob", "rglob", "walk", "listdir", "scandir", "resolve", "realpath",
         "getsize", "makedirs", "link", "symlink", "readlink",
