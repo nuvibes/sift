@@ -1305,7 +1305,10 @@ async def test_a_finished_jobs_settle_waits_out_a_held_database_and_is_done_once
         settling = asyncio.create_task(
             WorkerPool(job_queue, concurrency=1)._record(job, WORKER, None)
         )
-        await real_sleep(6.0)
+        # SQLite waits its own five seconds first, so the lock is held until the settle has waited.
+        async with asyncio.timeout(60):
+            while not waits and not settling.done():
+                await real_sleep(0.05)
         assert not settling.done(), "the write waits for the lock rather than giving up"
     finally:
         other.execute("ROLLBACK")
@@ -1313,7 +1316,6 @@ async def test_a_finished_jobs_settle_waits_out_a_held_database_and_is_done_once
     assert await settling == "done"
     row = await job_queue.get(job_id)
     assert row is not None and row.state is JobState.DONE and row.attempts == 1
-    assert waits, "it waited at least once"
 
 
 @pytest.mark.integration

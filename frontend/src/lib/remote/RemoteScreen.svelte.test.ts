@@ -30,7 +30,7 @@ for (const name of ['setPointerCapture', 'releasePointerCapture', 'hasPointerCap
 }
 
 const Screen = (await import('./RemoteScreen.svelte')).default;
-const { COPY, LOOP_STEPS } = await import('./copy');
+const { COPY, LOOP_STEPS, timerWords } = await import('./copy');
 const { NOTHING_AFTER, NOTHING_BEFORE } = await import('$lib/components/player/Transport.svelte');
 
 const PLAYER = [
@@ -387,6 +387,99 @@ describe('the Remote screen', () => {
 		flushSync();
 
 		expect(sent()).toEqual([['screen-desk', { action: 'player.quality', value: 1 }]]);
+	});
+
+	/** A thumb on a slider: each value as it is dragged past, then where it is let go. */
+	function dragged(root: HTMLElement, label: string, past: number[], letGo: number): void {
+		const slider = root.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+		for (const value of past) {
+			slider.value = String(value);
+			slider.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+		}
+		slider.value = String(letGo);
+		slider.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+	}
+
+	it('sends a position once the thumb lets go, and shows the one held until then', async () => {
+		const root = await draw([aScreen()]);
+		dragged(root, COPY.position, [200, 300], 400);
+		expect(sent()).toEqual([['screen-desk', { action: 'player.seekTo', value: 400 }]]);
+		expect(root.querySelector('.times')?.textContent).toContain('6:40');
+	});
+
+	it('sends the volume as it is dragged, at most four times a second, and always where it is let go', async () => {
+		const clock = vi.spyOn(performance, 'now').mockReturnValue(10_000);
+		try {
+			const root = await draw([aScreen()]);
+			dragged(root, COPY.volume, [60, 50, 40], 30);
+			expect(sent().map(([, body]) => body)).toEqual([
+				{ action: 'player.volumeTo', value: 60 },
+				{ action: 'player.volumeTo', value: 30 }
+			]);
+		} finally {
+			clock.mockRestore();
+		}
+	});
+
+	it('skips ahead, and puts what plays in the mini player', async () => {
+		const root = await draw([aScreen({ supports: [...PLAYER, 'player.corner'] })]);
+		press(root, COPY.forward);
+		press(root, COPY.corner);
+		expect(sent().map(([, body]) => body)).toEqual([
+			{ action: 'player.forward', value: 5 },
+			{ action: 'player.corner', value: null }
+		]);
+	});
+
+	it('clips the length picked', async () => {
+		const root = await open(aScreen({ supports: [...PLAYER, 'player.clip'] }));
+		openMenu(worded(root, COPY.clip));
+		menuRow('Last 30 seconds').click();
+		expect(sent()).toEqual([['screen-desk', { action: 'player.clip', value: 30 }]]);
+	});
+
+	it("sends a wall's loop, its random file, its size and its timer from the drawer", async () => {
+		const root = await open(
+			aWall({
+				supports: [...aWall().supports, 'theater.random', 'theater.quality', 'theater.timer'],
+				qualities: ['1080p', '720p'],
+				quality: 0,
+				timer: 10
+			})
+		);
+		worded(root, LOOP_STEPS[0]).click();
+		worded(root, COPY.randomize).click();
+		openMenu(worded(root, COPY.quality));
+		menuRow('720p').click();
+		flushSync();
+		openMenu(worded(root, COPY.timer));
+		expect(menuRow(timerWords(10)).getAttribute('aria-checked')).toBe('true');
+		menuRow(timerWords(60)).click();
+		expect(sent().map(([, body]) => body)).toEqual([
+			{ action: 'theater.loop', value: null },
+			{ action: 'theater.random', value: null },
+			{ action: 'theater.quality', value: 1 },
+			{ action: 'theater.timer', value: 60 }
+		]);
+	});
+
+	it('says a wall has no Saved Layouts yet, on a row that cannot be pressed', async () => {
+		const root = await open(aWall({ presets: [] }));
+		openMenu(worded(root, COPY.presets));
+		expect(menuRow(COPY.noPresets).getAttribute('aria-disabled')).toBe('true');
+	});
+
+	it("sends a wall's layout as its place in the list, and puts the sheet away", async () => {
+		const root = await open(aWall());
+		worded(root, COPY.layouts).click();
+		flushSync();
+		const sheet = () => document.querySelector<HTMLElement>('.layouts');
+		await vi.waitFor(() => expect(sheet()).not.toBeNull());
+		sheet()!.querySelectorAll<HTMLButtonElement>('button')[1].click();
+		flushSync();
+		expect(sent()).toEqual([['screen-wall', { action: 'theater.layout', value: 1 }]]);
 	});
 
 	it('chooses among exactly the screens there are, and drives the one picked', async () => {

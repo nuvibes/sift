@@ -4230,7 +4230,7 @@ export interface paths {
          *
          *     For a detection that was never a face or a worthless crop. The description and its quality
          *     measurements are kept, so the next scan drops the same thing silently. No undo, so it is an
-         *     admin's. No file is touched.
+         *     admin's. No files are changed.
          */
         post: operations["remove_faces_api_faces_remove_post"];
         delete?: never;
@@ -4279,7 +4279,7 @@ export interface paths {
         /**
          * Set Aside Faces
          * @description Set some faces aside as a pile of their own under Discarded: listed, reversible, out of
-         *     every regrouping. Nothing is deleted and no file is touched.
+         *     every regrouping. Nothing is deleted and no files are changed.
          */
         post: operations["set_aside_faces_api_faces_set_aside_post"];
         delete?: never;

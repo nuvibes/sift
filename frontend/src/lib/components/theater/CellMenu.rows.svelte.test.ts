@@ -17,6 +17,12 @@ vi.mock('$lib/player/snapshot', async () => {
 });
 vi.mock('$lib/shell/clipboard', () => ({ copyText: copied }));
 
+const cutting = vi.hoisted(() => vi.fn());
+vi.mock('$lib/edit/edit.svelte', async () => ({
+	...(await vi.importActual<typeof import('$lib/edit/edit.svelte')>('$lib/edit/edit.svelte')),
+	clipTheStretch: cutting
+}));
+
 vi.mock('$lib/api/client', () => ({
 	api: { get: vi.fn(async () => ({ items: [], total: 0 })), post: vi.fn(async () => ({})) }
 }));
@@ -24,8 +30,9 @@ vi.mock('$lib/api/client', () => ({
 import CellView from './CellView.svelte';
 import CellChoice from './CellChoice.svelte';
 import { Wall, showing } from '$lib/theater/wall.svelte';
-import type { Playable } from '$lib/theater/cell.svelte';
+import { Cell, type Playable } from '$lib/theater/cell.svelte';
 import type { PlaybackPlan } from '$lib/player/playback';
+import { loopModeLabel, nextLoopMode } from '$lib/player/loop-modes';
 import { toasts } from '$lib/shell/toasts.svelte';
 
 const PLAN = {
@@ -290,6 +297,109 @@ describe("a cell's menu", () => {
 		const spawned = vi.spyOn(wall, 'spawn');
 		row('Add a cell').click();
 		expect(spawned).toHaveBeenCalledTimes(1);
+	});
+
+	/** A row of a flyout, once it is drawn: a plain row or one choice of several. */
+	async function choice(label: string): Promise<HTMLElement> {
+		const found = () =>
+			[
+				...document.querySelectorAll<HTMLElement>(
+					'[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
+				)
+			].find((one) => one.textContent?.trim().endsWith(label));
+		await vi.waitFor(() => expect(found()).toBeTruthy());
+		return found()!;
+	}
+
+	it('stops this cell alone while the wall plays', async () => {
+		const { wall } = await openMenu();
+		wall.togglePause();
+		flushSync();
+		const was = wall.all[0].paused;
+		row(was ? 'Play' : 'Pause').click();
+		expect(wall.all[0].paused).toBe(!was);
+		expect(wall.paused).toBe(false);
+	});
+
+	it('goes back to the file before', async () => {
+		vi.spyOn(Cell.prototype, 'hasBack', 'get').mockReturnValue(true);
+		const { wall } = await openMenu();
+		const back = vi.spyOn(wall.all[0], 'back').mockResolvedValue();
+		row('Previous').click();
+		expect(back).toHaveBeenCalledTimes(1);
+	});
+
+	it('changes what happens at the end, the order and the facts, each on its own row', async () => {
+		const { wall } = await openMenu();
+		const cell = wall.all[0];
+		const after = nextLoopMode(cell.endBehaviour);
+		row(loopModeLabel(after)).click();
+		expect(cell.endBehaviour).toBe(after);
+
+		const order = cell.ordering;
+		(await choice('Shuffle')).click();
+		expect(cell.ordering).not.toBe(order);
+
+		(await choice('Stats for nerds')).click();
+		expect(cell.factsOpen).toBe(true);
+	});
+
+	it('marks a loop where the cell is, and saves it once both ends are marked', async () => {
+		const { wall } = await openMenu();
+		const cell = wall.all[0];
+		cell.position = 2;
+		row('Set the loop start').click();
+		expect(cell.loop.a).toBe(2);
+		cell.loop.mark('a', 5.5);
+		flushSync();
+
+		cutting.mockResolvedValueOnce({ made: true });
+		row('Save as Loop').click();
+		await vi.waitFor(() =>
+			expect(shown).toHaveBeenCalledWith('Saving the part you marked as a Loop', {
+				tone: 'success'
+			})
+		);
+		expect(cutting).toHaveBeenCalledWith('a', 2000, 3500, { asLoop: true });
+	});
+
+	it('says why a loop was not saved', async () => {
+		const { wall } = await openMenu();
+		wall.all[0].loop.mark('a', 1);
+		wall.all[0].loop.mark('a', 2);
+		flushSync();
+		cutting.mockResolvedValueOnce({ made: false, because: 'The disk is full.' });
+		row('Save as Loop').click();
+		await vi.waitFor(() =>
+			expect(shown).toHaveBeenCalledWith('The disk is full.', { tone: 'error' })
+		);
+	});
+
+	it('plays one kind of media', async () => {
+		const { wall } = await openMenu();
+		const cell = wall.all[0];
+		const only = vi.spyOn(cell, 'playOnly');
+		flyOut('Media type');
+		(await choice('Everything')).click();
+		expect(only).toHaveBeenCalledWith('all');
+	});
+
+	it('holds the cell to a shape', async () => {
+		const { wall } = await openMenu();
+		flyOut('Shape');
+		(await choice('Square (1:1)')).click();
+		expect(wall.all[0].aspect).toBe('square');
+	});
+
+	it('duplicates this cell, and takes it off the wall', async () => {
+		const { wall } = await openMenu();
+		const twice = vi.spyOn(wall, 'duplicate');
+		const gone = vi.spyOn(wall, 'remove');
+		row('Duplicate cell').click();
+		flushSync();
+		expect(twice).toHaveBeenCalledWith(0);
+		(await choice('Remove this cell')).click();
+		expect(gone).toHaveBeenCalledWith(0);
 	});
 
 	it('hands "Choose what this cell plays" to the screen', async () => {

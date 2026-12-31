@@ -38,9 +38,22 @@ vi.mock('$lib/shell/health', () => ({
 
 /* The machine probe, which is its own admin-only route rather than part of the settings. */
 const machine = vi.fn<(url?: string) => Promise<unknown>>();
+const posted = vi.fn<(url: string) => Promise<unknown>>();
+const copied = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('$lib/shell/clipboard', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/shell/clipboard')>()),
+	copyText: copied
+}));
 vi.mock('$lib/api/client', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/api/client')>();
-	return { ...actual, api: { ...actual.api, get: (url: string) => machine(url) } };
+	return {
+		...actual,
+		api: {
+			...actual.api,
+			get: (url: string) => machine(url),
+			post: (url: string) => posted(url)
+		}
+	};
 });
 
 /* The shell, which is the only thing that can say what computer this window is on. */
@@ -1236,6 +1249,46 @@ describe('testing this machine', () => {
 		});
 	});
 
+	function named(word: string): HTMLButtonElement {
+		const found = [...(panel()?.querySelectorAll('button') ?? [])].find((one) =>
+			one.textContent?.trim().endsWith(word)
+		);
+		if (!found) throw new Error(`no press ${word}`);
+		return found;
+	}
+
+	const RESTING = {
+		...MEASURED,
+		finished: false,
+		measured: false,
+		measurement: null,
+		recommendations: []
+	} as Said;
+
+	it('starts on the press, and follows the run to its end', async () => {
+		await withTest(RESTING);
+		startSelfTest.mockResolvedValue({ ...RESTING, running: true, job_id: 'job-7' } as SelfTest);
+		fetchSelfTest.mockResolvedValue({ ...RESTING, finished: true } as SelfTest);
+		named(COPY.measure.run).click();
+		await vi.waitFor(() => expect(panel()?.textContent).toContain(COPY.measure.notEnough));
+		expect(startSelfTest).toHaveBeenCalledTimes(1);
+	});
+
+	it('says why it did not start', async () => {
+		await withTest(RESTING);
+		startSelfTest.mockRejectedValue('no answer');
+		named(COPY.measure.run).click();
+		await vi.waitFor(() => expect(panel()?.textContent).toContain(COPY.measure.cannotStart));
+	});
+
+	it('cancels the run by its task, and says so when that failed', async () => {
+		posted.mockRejectedValueOnce(new Error('no answer'));
+		await withTest({ ...MEASURED, running: true, job_id: 'job-7' } as Said);
+		named('Cancel').click();
+		await vi.waitFor(() => expect(panel()?.textContent).toContain(COPY.measure.cannotCancel));
+		expect(posted).toHaveBeenCalledWith('/jobs/job-7/cancel');
+	});
+
 	it('says a test that could not run is not a slow machine', async () => {
 		// The two call for opposite things, and a result of zero would be read as the second.
 		await withTest({
@@ -1758,6 +1811,19 @@ describe('the memory row', () => {
 		);
 		return row?.querySelector('dd')?.textContent?.trim();
 	}
+
+	it('copies the table as it is read, a line to each fact, with what Sift noticed under it', async () => {
+		await memoryRow({ warnings: ['The graphics driver is old.'] });
+		expect(host.textContent).toContain('The graphics driver is old.');
+		host.querySelector<HTMLElement>(`[aria-label="${COPY.hardware.copyDetails}"]`)!.click();
+		await vi.waitFor(() => expect(copied).toHaveBeenCalled());
+		const lines = (copied.mock.calls.at(-1) as unknown as [string])[0].split('\n');
+		expect(lines).toContain('Memory: 16 GB');
+		expect(
+			lines.every((line) => /^.+: .+$/.test(line)),
+			lines.join(' | ')
+		).toBe(true);
+	});
 
 	it('says what the machine has, and only that', async () => {
 		/* The addressable figure is deliberately NOT shown beside it. */

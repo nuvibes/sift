@@ -102,6 +102,12 @@ vi.mock('$lib/api/client', () => ({
 	isMissing: (error: unknown) => (error as { status?: number } | null)?.status === 404
 }));
 
+const saved = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('$lib/capture/copy-out', async () => ({
+	...(await vi.importActual<typeof import('$lib/capture/copy-out')>('$lib/capture/copy-out')),
+	saveToDevice: saved
+}));
+
 vi.mock('$lib/settings-ui/settings', () => ({
 	fetchSettingValues: vi.fn(async () => new Map<string, unknown>()),
 	saveSettings: vi.fn(async () => {}),
@@ -691,6 +697,112 @@ describe('resizing the panel', () => {
 
 		expect(mini.place.width).toBe(before.width - 40);
 		expect(mini.place.height).toBe((before.width - 40) / 2);
+	});
+});
+
+describe('the panel under a pointer, and on its way out', () => {
+	const at = (kind: string, x = 0, y = 0) =>
+		new PointerEvent(kind, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y });
+
+	beforeEach(() => {
+		for (const name of ['setPointerCapture', 'releasePointerCapture'] as const)
+			Object.defineProperty(Element.prototype, name, {
+				value: () => {},
+				writable: true,
+				configurable: true
+			});
+	});
+
+	it('is moved by its bar, and stays where it is let go', async () => {
+		await show({ id: 'asset-1', mediaType: 'video' });
+		mini.place = { ...mini.place, x: 400, y: 300 };
+		flushSync();
+		const bar = host.querySelector('[aria-label="Move the mini player"]')!;
+
+		bar.dispatchEvent(at('pointerdown', 500, 310));
+		bar.dispatchEvent(at('pointermove', 460, 290));
+		bar.dispatchEvent(at('pointerup', 460, 290));
+		const left = { x: mini.place.x, y: mini.place.y };
+		expect(left).toEqual({ x: 360, y: 280 });
+
+		// Let go of: the pointer moves on alone.
+		bar.dispatchEvent(at('pointermove', 100, 100));
+		expect({ x: mini.place.x, y: mini.place.y }).toEqual(left);
+	});
+
+	it('keeps its controls for a second after the pointer leaves', async () => {
+		await show({ id: 'asset-1', mediaType: 'video' });
+		vi.useFakeTimers();
+		try {
+			const panel = host.querySelector('section')!;
+			panel.dispatchEvent(at('pointerenter'));
+			panel.dispatchEvent(at('pointermove'));
+			expect(mini.chromeUp).toBe(true);
+			panel.dispatchEvent(at('pointerleave'));
+			vi.advanceTimersByTime(900);
+			expect(mini.chromeUp).toBe(true);
+			vi.advanceTimersByTime(200);
+			expect(mini.chromeUp).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('goes back to full size on a double-click', async () => {
+		await show({ id: 'asset-1', mediaType: 'video' });
+		host.querySelector('.screen')!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		await vi.waitFor(() => expect(mini.showing).toBe(false));
+	});
+
+	it('takes the shape of a picture once it is read, and keeps its middle size', async () => {
+		await show({ id: 'asset-7', mediaType: 'image' });
+		const picture = host.querySelector<HTMLImageElement>('.screen img')!;
+		Object.defineProperty(picture, 'naturalWidth', { value: 3000 });
+		Object.defineProperty(picture, 'naturalHeight', { value: 1000 });
+		picture.dispatchEvent(new Event('load'));
+		flushSync();
+		await vi.waitFor(() => expect(mini.shape).toBe(3));
+		expect(mini.place.width / mini.place.height).toBeCloseTo(3, 1);
+	});
+
+	const saving = () =>
+		window.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true })
+		);
+
+	it('saves what it holds on Ctrl and S', async () => {
+		served.detail = { id: 'asset-1', original_filename: 'harbour.mp4' };
+		await show({ id: 'asset-1', mediaType: 'video' });
+		saving();
+		await vi.waitFor(() =>
+			expect(saved).toHaveBeenCalledWith(expect.objectContaining({ id: 'asset-1' }))
+		);
+	});
+
+	it('says so when the file could not be read to be saved', async () => {
+		await show({ id: 'asset-1', mediaType: 'video' });
+		const said = vi.spyOn(toasts, 'show');
+		vi.mocked(api.get).mockRejectedValueOnce(new Error('gone'));
+		saving();
+		await vi.waitFor(() =>
+			expect(said).toHaveBeenCalledWith(
+				"Sift couldn't save the file. Try again.",
+				expect.objectContaining({ tone: 'error' })
+			)
+		);
+		expect(saved).not.toHaveBeenCalled();
+	});
+
+	it('takes a wall back to Theater, and hands it over', async () => {
+		takeDown();
+		mini.openWall({ width: 1400, height: 900 });
+		host = document.createElement('div');
+		document.body.append(host);
+		mounted = mount(MiniPlayer, { target: host, props: {} });
+		flushSync();
+		button('Back to full size')!.click();
+		expect(goto).toHaveBeenCalledWith('/theater');
+		expect(mini.showing).toBe(false);
 	});
 });
 
