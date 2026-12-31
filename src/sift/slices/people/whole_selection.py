@@ -78,7 +78,6 @@ def register_actions(
     """Declare what may be done to a whole selection here. Called once, at start."""
 
     async def people(press: Press) -> Sequence[str]:
-        # One deleted since the press is left out, and the task ends where every one was.
         named = {
             one: person.name
             for one in press.asked["person_ids"]
