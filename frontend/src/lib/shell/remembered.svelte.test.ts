@@ -97,9 +97,9 @@ describe('how tall something stood, for the room its placeholder keeps', () => {
 		expect(rememberedRoom('some.wall')).toBeNull();
 	});
 
-	it('holds no more than a screen and a half', async () => {
+	it('holds no more than a few screens', async () => {
 		const { rememberedRoom } = await import('./remembered.svelte');
 		localStorage.setItem('sift.room.some.wall', `90000,${window.innerWidth}`);
-		expect(rememberedRoom('some.wall')).toEqual([1200]);
+		expect(rememberedRoom('some.wall')).toEqual([4000]);
 	});
 });

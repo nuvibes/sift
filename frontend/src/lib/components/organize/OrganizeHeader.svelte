@@ -131,8 +131,17 @@
 	title={pageTitle}
 	icon={pageIcon}
 	controls={tabs.length > 0 || heldTabs ? undefined : controls}
-	lede={tabs.length > 0 || !lede ? undefined : measuredLede}
+	lede={unread && !heldTabs ? heldLede : tabs.length > 0 || !lede ? undefined : measuredLede}
 />
+
+<!-- With no line of tabs the sentence stands in the header's own place, and so does its room. -->
+{#snippet heldLede()}<span
+		class="measured"
+		aria-hidden="true"
+		style:min-block-size={room?.lede ? `${room.lede}px` : null}
+	>
+		<Skeleton />
+	</span>{/snippet}
 
 {#snippet measuredLede()}<span class="measured" bind:this={ledeLine}>
 		{@render lede?.()}
@@ -157,9 +166,11 @@
 			<div class="tools">{@render controls?.()}</div>
 		</div>
 	{/if}
-	<p class="lede" aria-hidden="true" style:min-block-size={room?.lede ? `${room.lede}px` : null}>
-		<Skeleton />
-	</p>
+	{#if heldTabs}
+		<p class="lede" aria-hidden="true" style:min-block-size={room?.lede ? `${room.lede}px` : null}>
+			<Skeleton />
+		</p>
+	{/if}
 {/if}
 
 <style>

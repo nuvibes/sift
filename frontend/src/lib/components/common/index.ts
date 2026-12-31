@@ -105,6 +105,7 @@ export { default as TileSkeleton } from './TileSkeleton.svelte';
 export { default as CardSkeleton } from './CardSkeleton.svelte';
 export { default as RowSkeleton } from './RowSkeleton.svelte';
 export { default as HeaderSkeleton } from './HeaderSkeleton.svelte';
+export { default as HeldRoom } from './HeldRoom.svelte';
 export type { SkeletonShape } from './Skeleton.svelte';
 export { default as SuggestInput } from './SuggestInput.svelte';
 export { default as Spinner } from './Spinner.svelte';

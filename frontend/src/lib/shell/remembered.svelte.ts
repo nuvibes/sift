@@ -47,7 +47,7 @@ export function rememberRows(list: string, rows: number): void {
  * and no thing is drawn from them. A height is true only near the width it was measured at, so
  * one taken at another width is not used; a stale one costs one move, once. */
 const ROOM = 'sift.room.';
-const MOST_ROOM = 1200;
+const MOST_ROOM = 4000;
 const SAME_WIDTH = 40;
 
 export function rememberedRoom(what: string, parts = 1): number[] | null {

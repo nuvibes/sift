@@ -7,6 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { barShape, type Verb } from '$lib/components/common/verbs';
 	import {
+		HeldRoom,
 		ActionBar,
 		VerbButtons,
 		VerbMore,
@@ -572,49 +573,52 @@
 
 <PageFrame footer={queue.total > 0 ? pagerFooter : undefined}>
 	{#snippet header()}
-		<PageHeader title="Downloads" icon="download" count={queue.inSites}>
-			{#snippet controls()}
-				<!-- One box around the two, which is nothing on a wide window (`display: contents`, so
+		<!-- The head is a line taller where its verb wraps under the title: it keeps that. -->
+		<HeldRoom what="downloads.head" waiting={!queue.loaded && !queue.problem}>
+			<PageHeader title="Downloads" icon="download" count={queue.inSites}>
+				{#snippet controls()}
+					<!-- One box around the two, which is nothing on a wide window (`display: contents`, so
 				     the header lays them as it always did) and on a phone one line under the title. -->
-				<div class="head-acts" class:phone={phoneWidth.yes}>
-					<!-- The page's Options, the door every entity page wears: the page's three doors
+					<div class="head-acts" class:phone={phoneWidth.yes}>
+						<!-- The page's Options, the door every entity page wears: the page's three doors
 					     (Edit cookies, Open settings, Start or join a swap) and the paste's two
 					     choices (the switch and Download folder) are its rows, so the paste box
 					     and the queue start right under the title. -->
-					<DownloadOptions
-						bind:open={optionsOpen}
-						bind:dest
-						bind:remember
-						expired={expiredSites}
-						waiting={imports.sitesWaiting}
-						oncookies={() => openCookies(null)}
-					/>
-					{#if queue.total > 0 || paused}
-						<!-- The queue's one verb, after the Options. The tip says what pausing does:
+						<DownloadOptions
+							bind:open={optionsOpen}
+							bind:dest
+							bind:remember
+							expired={expiredSites}
+							waiting={imports.sitesWaiting}
+							oncookies={() => openCookies(null)}
+						/>
+						{#if queue.total > 0 || paused}
+							<!-- The queue's one verb, after the Options. The tip says what pausing does:
 					     what is running finishes, and only what has not started is held. -->
-						<span class="act-slot">
-							<Tooltip
-								label={paused
-									? 'Start the downloads that are waiting'
-									: 'Hold downloads that are waiting, and let the ones in progress finish'}
-							>
-								<Button
-									icon={paused ? 'play_arrow' : 'pause'}
-									onclick={() => void setPaused(!paused)}
+							<span class="act-slot">
+								<Tooltip
+									label={paused
+										? 'Start the downloads that are waiting'
+										: 'Hold downloads that are waiting, and let the ones in progress finish'}
 								>
-									{paused ? 'Resume the queue' : 'Pause the queue'}
-								</Button>
-							</Tooltip>
-						</span>
-					{:else if !queue.loaded && !queue.problem && rememberedRows(QUEUE_ROWS, 0) > 0}
-						<!-- The queue held downloads when this browser last read it: the verb's room. -->
-						<span class="act-slot">
-							<span class="verb-unread" aria-hidden="true"><Skeleton shape="block" fill /></span>
-						</span>
-					{/if}
-				</div>
-			{/snippet}
-		</PageHeader>
+									<Button
+										icon={paused ? 'play_arrow' : 'pause'}
+										onclick={() => void setPaused(!paused)}
+									>
+										{paused ? 'Resume the queue' : 'Pause the queue'}
+									</Button>
+								</Tooltip>
+							</span>
+						{:else if !queue.loaded && !queue.problem && rememberedRows(QUEUE_ROWS, 0) > 0}
+							<!-- The queue held downloads when this browser last read it: the verb's room. -->
+							<span class="act-slot">
+								<span class="verb-unread" aria-hidden="true"><Skeleton shape="block" fill /></span>
+							</span>
+						{/if}
+					</div>
+				{/snippet}
+			</PageHeader>
+		</HeldRoom>
 	{/snippet}
 
 	<PasteBox

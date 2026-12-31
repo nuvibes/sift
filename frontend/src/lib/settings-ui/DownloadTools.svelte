@@ -5,7 +5,7 @@
 	import { jobChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { api } from '$lib/api/client';
 	import type { components } from '$lib/api/schema';
-	import { MoreAbout } from '$lib/components/common';
+	import { HeldRoom, MoreAbout } from '$lib/components/common';
 	import ActionRow from './ActionRow.svelte';
 	import FactRow from './FactRow.svelte';
 	import Unread from './Unread.svelte';
@@ -114,16 +114,18 @@
 		<!-- Each program's name and what it is for are known before the read: they stand for real,
 		     in the rows they keep, and only the version is on its way. The check is whole, and
 		     the same press before the answer and after it. -->
-		<div class="rows" aria-busy={tools === null ? 'true' : undefined}>
-			{#each tools ?? UNREAD as tool (tool.key)}
-				<FactRow label={label(tool)} help={help(tool)}>
-					{#if 'unread' in tool}<Unread of="fact" />{:else}<span class="fact">
-							{fact(tool)}
-						</span>{/if}
-				</FactRow>
-				{#if tool.key === 'yt-dlp'}{@render checkRow()}{/if}
-			{/each}
-		</div>
+		<HeldRoom what="updates.tools" waiting={tools === null}>
+			<div class="rows" aria-busy={tools === null ? 'true' : undefined}>
+				{#each tools ?? UNREAD as tool (tool.key)}
+					<FactRow label={label(tool)} help={help(tool)}>
+						{#if 'unread' in tool}<Unread of="fact" />{:else}<span class="fact">
+								{fact(tool)}
+							</span>{/if}
+					</FactRow>
+					{#if tool.key === 'yt-dlp'}{@render checkRow()}{/if}
+				{/each}
+			</div>
+		</HeldRoom>
 		<MoreAbout text={COPY.checkMore} />
 	{/if}
 </SettingGroup>

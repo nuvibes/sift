@@ -4,6 +4,7 @@
 	import { jobChanges, libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { describeLastChecked } from '$lib/shell/updates.svelte';
 	import {
+		HeldRoom,
 		ConfirmDialog,
 		Empty,
 		HistorySentence,
@@ -248,74 +249,76 @@
 
 		<Problem message={tidy.problem} />
 
-		{#if tidy.loading && !tidy.loaded}
-			<Loading scope="part">
-				<RowSkeleton look="setting" foot rows={Math.max(1, rememberedRows(CLEANUP_ROWS, 4))} />
-			</Loading>
-		{:else if !tidy.loaded}
-			<Problem failure={tidy.failure} message={COPY.cannotCheck} />
-		{:else}
-			{#if !tidy.anythingToDo}
-				<Empty scope="block">
-					{COPY.nothing}
-					{#if tidy.lastRun}
-						{COPY.deleted(tidy.lastRun.removed, tidy.lastRun.noun, tidy.lastRun.nouns)}
-					{/if}
-				</Empty>
-			{:else if tidy.lastRun}
-				<p class="total">
-					<strong class="data">{tidy.lastRun.removed}</strong>
-					{COPY.deletedFrom(tidy.lastRun.removed, tidy.lastRun.noun, tidy.lastRun.nouns)}
-					{tidy.lastRun.title.toLowerCase()}.
-				</p>
-			{/if}
-			<!-- Every kind is listed, including the ones with nothing to remove. -->
-			{#each tidy.worthDoing as one (one.name)}
-				<!-- The count is the row's value and Delete its verb, disabled at none: the row says
+		<HeldRoom what="maintenance.cleanup" waiting={tidy.loading && !tidy.loaded}>
+			{#if tidy.loading && !tidy.loaded}
+				<Loading scope="part">
+					<RowSkeleton look="setting" foot rows={Math.max(1, rememberedRows(CLEANUP_ROWS, 4))} />
+				</Loading>
+			{:else if !tidy.loaded}
+				<Problem failure={tidy.failure} message={COPY.cannotCheck} />
+			{:else}
+				{#if !tidy.anythingToDo}
+					<Empty scope="block">
+						{COPY.nothing}
+						{#if tidy.lastRun}
+							{COPY.deleted(tidy.lastRun.removed, tidy.lastRun.noun, tidy.lastRun.nouns)}
+						{/if}
+					</Empty>
+				{:else if tidy.lastRun}
+					<p class="total">
+						<strong class="data">{tidy.lastRun.removed}</strong>
+						{COPY.deletedFrom(tidy.lastRun.removed, tidy.lastRun.noun, tidy.lastRun.nouns)}
+						{tidy.lastRun.title.toLowerCase()}.
+					</p>
+				{/if}
+				<!-- Every kind is listed, including the ones with nothing to remove. -->
+				{#each tidy.worthDoing as one (one.name)}
+					<!-- The count is the row's value and Delete its verb, disabled at none: the row says
 				     what the control is FOR even when there is nothing for it to do. The server's
 				     description is one sentence of help and the rest under More about this. -->
-				{@const said = splitHelp(one.detail, 1)}
-				{@const run = tidy.runs[one.name]}
-				<!-- The count stays beside Delete; what the last run did and which folders the
+					{@const said = splitHelp(one.detail, 1)}
+					{@const run = tidy.runs[one.name]}
+					<!-- The count stays beside Delete; what the last run did and which folders the
 				     count is in are read when wanted, so they are folded with the rest. -->
-				{@const lastNote = run && isFinished(run.state) ? run.note : null}
-				{#snippet more()}
-					{#if said.more}<p>{said.more}</p>{/if}
-					{#if one.lost}<p>{one.lost}</p>{/if}
-					{#if lastNote}<p>{lastNote}</p>{/if}
-					{#if one.places?.length}
-						<p><HistorySentence pieces={COPY.tidy.places(one.places).map(pieceOf)} /></p>
-					{/if}
-				{/snippet}
-				<ActionRow
-					label={one.title}
-					help={said.help}
-					disclosure={said.more || one.lost || lastNote || one.places?.length ? more : undefined}
-					note={standing(one)}
-					action={COPY.delete}
-					actionLabel={COPY.deleteWhat(one.title)}
-					destructive
-					disabled={tidy.busy || one.running || !one.count || one.stale}
-					why={whyNoDelete(one)}
-					onclick={() => void askToTidy(one)}
-				>
-					{#if run && !isFinished(run.state)}
-						<!-- The task's own count over its total, and Time left once there is a pace. -->
-						<ProgressBar
-							value={run.state === 'running' ? run.fraction * 100 : null}
-							label={one.title}
-						/>
-						<p>
-							{[run.note ?? COPY.tidy.working, run.timeLeft && `${run.timeLeft}.`]
-								.filter(Boolean)
-								.join(' ')}
-						</p>
-					{:else if one.running}
-						<p>{COPY.tidy.working}</p>
-					{/if}
-				</ActionRow>
-			{/each}
-		{/if}
+					{@const lastNote = run && isFinished(run.state) ? run.note : null}
+					{#snippet more()}
+						{#if said.more}<p>{said.more}</p>{/if}
+						{#if one.lost}<p>{one.lost}</p>{/if}
+						{#if lastNote}<p>{lastNote}</p>{/if}
+						{#if one.places?.length}
+							<p><HistorySentence pieces={COPY.tidy.places(one.places).map(pieceOf)} /></p>
+						{/if}
+					{/snippet}
+					<ActionRow
+						label={one.title}
+						help={said.help}
+						disclosure={said.more || one.lost || lastNote || one.places?.length ? more : undefined}
+						note={standing(one)}
+						action={COPY.delete}
+						actionLabel={COPY.deleteWhat(one.title)}
+						destructive
+						disabled={tidy.busy || one.running || !one.count || one.stale}
+						why={whyNoDelete(one)}
+						onclick={() => void askToTidy(one)}
+					>
+						{#if run && !isFinished(run.state)}
+							<!-- The task's own count over its total, and Time left once there is a pace. -->
+							<ProgressBar
+								value={run.state === 'running' ? run.fraction * 100 : null}
+								label={one.title}
+							/>
+							<p>
+								{[run.note ?? COPY.tidy.working, run.timeLeft && `${run.timeLeft}.`]
+									.filter(Boolean)
+									.join(' ')}
+							</p>
+						{:else if one.running}
+							<p>{COPY.tidy.working}</p>
+						{/if}
+					</ActionRow>
+				{/each}
+			{/if}
+		</HeldRoom>
 	</SettingGroup>
 
 	<!-- ------------------------------------------------------------------- quarantine -->
