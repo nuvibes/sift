@@ -417,7 +417,8 @@
 			say(done);
 			return landedOf(done, ids.length);
 		} catch (error) {
-			toasts.show("Sift couldn't remove that. Try again.", { tone: 'error', failure: error });
+			const words = ["Sift couldn't remove ", thing(kind, choice.id, choice.name), '. Try again.'];
+			toasts.show(words, { tone: 'error', failure: error });
 			return 'refused';
 		}
 	}

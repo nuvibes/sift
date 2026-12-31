@@ -67,7 +67,8 @@ RATCHETED: tuple[str, ...] = ("plainer_words", "capital_names")
 #: The word lists held at ZERO: one occurrence anywhere fails, and a ratchet would let `--record`
 #: write a regression down as the new number. `paths` is read over the documents too
 #: (`test_paths_are_breadcrumbs.py`). `phrasing` is a sentence's shape rather than its words (a
-#: stand-in for the plain word, a missing subject, a slogan, over 45 words).
+#: stand-in for the plain word, a missing subject, a slogan, one pronoun for two things, over 40
+#: words).
 HELD_AT_ZERO = (
     "spelling",
     "typography",

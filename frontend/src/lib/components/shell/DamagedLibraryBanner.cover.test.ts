@@ -106,7 +106,7 @@ describe('following a repair', () => {
 		server.state.mockResolvedValue(at({ state: 'done' }));
 		await pass(1000);
 		expect(said()).toBe(
-			'Sift repaired the library and is restarting. This page reloads automatically. Sign in again if Sift asks you to.'
+			'Sift repaired the library and is restarting. This page reloads automatically. If you signed in after the damage was found, sign in again.'
 		);
 		server.state.mockClear();
 		await pass(59_000);

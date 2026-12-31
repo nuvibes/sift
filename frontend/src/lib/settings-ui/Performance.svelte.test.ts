@@ -1431,7 +1431,7 @@ describe('testing this machine', () => {
 		} as unknown as SelfTest);
 
 		const reads = said(panel()?.querySelector('[data-testid="self-test-share-reads"]'));
-		expect(reads).toContain('Sift reads 2 files at the same time from every network share');
+		expect(reads).toContain('Sift uses 2 simultaneous reads on every network share');
 		expect(reads).toContain('reading is the slow part');
 		const [onShare, onDrive] = drives();
 		expect(said(onShare.querySelector('[data-testid="storage-glance"]'))).toContain(

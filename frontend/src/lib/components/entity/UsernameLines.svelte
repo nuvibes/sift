@@ -279,7 +279,7 @@
 			);
 			onchanged?.();
 		} catch (error) {
-			toasts.show(saveProblem(error, "Sift couldn't remove that username from the person"), {
+			toasts.show(saveProblem(error, "Sift couldn't remove that username from the Person"), {
 				tone: 'error',
 				failure: error
 			});

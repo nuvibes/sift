@@ -51,7 +51,7 @@ export const COPY = {
 			"Sift couldn't start the download. Check that the computer running Sift is connected to the internet."
 	},
 	previous: (count: number) =>
-		`${count.toLocaleString()} of your files use the previous model. You can't find them with Smart Search until Sift processes them again.`,
+		`${count.toLocaleString()} of your files use the previous model. Smart Search can't find these files until Sift processes them again.`,
 	stopped: (left: number) =>
 		`${filesSaid(left)} ${left === 1 ? "wasn't" : "weren't"} processed. If you turn Smart Search off, Sift cancels the tasks in the queue. Turning it on again doesn't resume them.`,
 	stoppedHow: 'To process the rest, use Run now beside Process files for Smart Search in',

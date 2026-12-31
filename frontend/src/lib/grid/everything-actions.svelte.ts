@@ -167,7 +167,7 @@ export class EverythingActions {
 	): VerbPick {
 		const press = async (choice: PickChoice, add: boolean): Promise<PickLanded> => {
 			this.#onAll = null;
-			const why = add ? unsaid : "Sift couldn't remove that. Try again.";
+			const why = add ? unsaid : `Sift couldn't remove ${choice.name}. Try again.`;
 			return (await this.#press(whole, () => put(choice, add), why)) ? 'landed' : 'refused';
 		};
 		return {

@@ -212,7 +212,7 @@ export const COPY = {
 			help: "Import your People, Sites, Tags, ratings and markers from Stash. This doesn't change your Stash library.",
 			choose: 'Choose\u2026',
 			helpMore:
-				"Sift reads a copy of stash-go.sqlite, and doesn't change anything until you click Import.",
+				"Sift uses a copy of stash-go.sqlite, and doesn't change anything until you click Import.",
 			nothingChosen: 'No file chosen yet',
 			pickerTitle: "Choose Stash's database file",
 			pickerHelp:

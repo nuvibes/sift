@@ -1,5 +1,5 @@
 // A confirm, a dialog's lead, an empty state and a notice say what happens and what is lost in
-// three sentences at most, each of 45 words at most; anything more goes under "More about this".
+// three sentences at most, each of 25 words at most; anything more goes under "More about this".
 //
 // The limits are `message_shape` in `tests/gates/data/vocabulary.json`. Each message is read the
 // way the screen joins it (`lib/messages.js`); its longest reading is judged. A message the source

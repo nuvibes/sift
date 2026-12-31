@@ -2,9 +2,9 @@
 """Every setting's label and help follow the rules a settings screen is written to.
 
 The registry's strings are declared across the slices and each is right on its own; what drifts is
-the SHAPE, which no single file shows. The rules: a label is at most 12 words, sentence case, and
+the SHAPE, which no single file shows. The rules: a label is at most 10 words, sentence case, and
 not a sentence; help is as short as it can be and still say what somebody new to Sift needs, two
-sentences and 60 words at most, with anything longer in `disclosure`, which the row folds away; help
+sentences and 56 words at most, with anything longer in `disclosure`, which the row folds away; help
 never opens by talking about the control itself, and neither says "my". The words, the limits and how each fault counts are
 `row_shape` in `data/vocabulary.json`, which the client's gate reads over the rows a pane draws.
 
@@ -193,11 +193,11 @@ def _changes() -> tuple[list[str], list[str]]:
 
 
 def test_a_row_keeps_its_shape() -> None:
-    """Help is two sentences and 60 words at most; no "my"; no "Enable"."""
+    """Help is two sentences and 56 words at most; no "my"; no "Enable"."""
     new, fixed = _changes()
     assert not new, (
         "A setting's row has a fault it did not have (row_shape in data/vocabulary.json): help is "
-        "two sentences and 60 words at most; the rest goes in `disclosure`.\n\n"
+        "two sentences and 56 words at most; the rest goes in `disclosure`.\n\n"
         + "\n".join(f"  {one}" for one in new)
     )
     assert not fixed, (
@@ -270,8 +270,8 @@ def test_the_checks_can_actually_fail() -> None:
 
     assert vocabulary.row_faults("help", "One sentence. Two.") == []
     assert vocabulary.row_faults("help", "One sentence. Two. Three.") == ["help_sentences"]
-    assert vocabulary.row_faults("help", "word " * 60) == []
-    assert vocabulary.row_faults("help", "word " * 61) == ["help_words"]
+    assert vocabulary.row_faults("help", "word " * 56) == []
+    assert vocabulary.row_faults("help", "word " * 57) == ["help_words"]
     assert _sentences("One sentence.") == 1
     assert _sentences("One. Two.") == 2
     assert _sentences("It is about 1.3 GB and is fetched once.") == 1

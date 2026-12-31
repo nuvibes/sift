@@ -36,7 +36,7 @@ const FACES_LEARNED_FROM =
 /* The official word for what Sift learns from a face. */
 const FACIAL_FINGERPRINTS = {
 	name: 'Facial fingerprints',
-	help: "Export what Sift knows about the faces in your library, so another Sift library can recognize the same People. This doesn't include your files."
+	help: "Export facial fingerprints of the People in your library, so another Sift library can recognize them. This doesn't include your files."
 };
 
 /* The group is named for what it makes; its one row is the folder import, the address kept. */

@@ -566,7 +566,7 @@
 		{ "pattern": "\\bwe\\b", "instead": "Sift, or you", "example": "We could not reach it" },
 		{ "pattern": "\\bours?\\b", "instead": "Sift's, or yours", "example": "our copy of the file" },
 		{ "pattern": "\\bus\\b", "case": true, "instead": "Sift", "example": "Tell us which" },
-		{ "pattern": "\\bthe user\\b(?! who\\b)", "instead": "you (the User who did a thing is right)", "example": "the user can change it" },
+		{ "pattern": "\\bthe user\\b", "instead": "you", "example": "the user can change it" },
 		{ "pattern": "\\b(?:somebody|anybody)\\b", "instead": "you", "example": "nothing somebody can act on" },
 		{ "pattern": "\\bunder the hood\\b", "instead": "say what happens", "example": "what happens under the hood" },
 		{ "pattern": "\\bwalk(?:s|ed|ing)? past\\b", "instead": "skipped", "example": "files Sift walked past" },
@@ -580,7 +580,7 @@
 		{ "pattern": "\\bpiles?\\b", "instead": "group", "example": "Rebuilds the piles" },
 		{ "pattern": "\\btwins?\\b", "instead": "duplicate", "example": "what their twin knows" },
 		{ "pattern": "\\bsettl(?:e|es|ed|ing)\\b", "instead": "Confirm, or Optimize", "example": "Settled by you." },
-		{ "pattern": "\\bSift (?:says|hands|walks)\\b", "instead": "say what Sift does for you", "example": "Sift walks every folder" },
+		{ "pattern": "\\bSift (?:reads|asks|says|hands|knows|walks|takes)\\b", "instead": "say what Sift does for you", "example": "Sift reads every folder" },
 		{ "pattern": "\\b(?:actually|really|simply|quietly)\\b", "instead": "leave it out", "example": "It is simply skipped." },
 		{ "pattern": "\\ba couple of\\b", "instead": "a number", "example": "a couple of times a day" }
 	],
@@ -690,11 +690,11 @@
 	"_capital_names_why": "Swap, Song and Tag keep their capital wherever they stand for the thing, as Site and Collection do. Counted per file like plainer_words.",
 	"capital_names": [
 		{ "pattern": "\\b(?:[Aa]n?|[Tt]he|[Tt]his|[Tt]hat|[Ee]ach|[Ee]very|[Aa]ny|[Yy]our|[Nn]o|[Oo]ne|[Aa]nother|[Ll]ast|[Pp]ast|[Nn]ew|[Ff]irst|[Nn]ext|per) swaps?\\b|\\bswaps\\b", "case": true, "instead": "Swap, or Swaps (the act keeps its small letter: swap files, swap again)", "example": "No guest has asked for a swap." },
-		{ "pattern": "(?<![\\w/{.-])songs?(?![\\w/-])", "case": true, "instead": "Song, or Songs", "example": "Files that share a song" },
+		{ "pattern": "(?<![\\w/{.-])songs?(?![\\w/-])(?!(?<=^song)$)", "case": true, "instead": "Song, or Songs", "example": "Files that share a song" },
 		{ "pattern": "\\b(?:[Aa]|[Tt]he|[Tt]his|[Tt]hat|[Tt]hese|[Tt]hose|[Ee]ach|[Ee]very|[Aa]ny|[Nn]o|[Oo]ne|[Aa]nother|[Nn]ew|same|of|its|their|[Yy]our|with|by) tags?\\b|(?<![\\w/{.-])tags(?![\\w/-])", "case": true, "instead": "Tag, or Tags (the act keeps its small letter: tag files)", "example": "Add a tag to the file" }
 	],
 
-	"_phrasing_why": "The shapes of a sentence that read as stiff rather than said by a person: a verb nobody says for the act, a stand-in for the plain word, a sentence with its subject left out, a rule said as a slogan, a sentence too long to take in in one go. Ratcheted per file like the lists above: a count may only fall. Each entry says what to write instead and carries a sentence of that shape as its example.",
+	"_phrasing_why": "The shapes of a sentence that read as stiff rather than said by a person: a verb nobody says for the act, a stand-in for the plain word, a sentence with its subject left out, a rule said as a slogan, one pronoun standing for two things, a sentence too long to take in in one go. Ratcheted per file like the lists above: a count may only fall. Each entry says what to write instead and carries a sentence of that shape as its example.",
 	"phrasing": [
 		{ "pattern": "\\btak(?:e|es|en|ing) (?:it |them |this |that )?out\\b", "instead": "the act's own verb: Remove, Send, Export, Share", "example": "Press one again to take it out." },
 		{ "pattern": "\\b(?:go|goes|going|went|gone) out\\b", "instead": "the act's own verb: Send, Export, Share, Swap", "example": "How it goes out" },
@@ -704,7 +704,8 @@
 		{ "pattern": "\\b(?:saved|made|created|cut|written|kept) beside\\b|\\bbeside this one\\b", "instead": "in the same location, or in the same folder as", "example": "A new file is saved beside this one." },
 		{ "pattern": "\\bon its own\\b", "instead": "automatically, or say who does it: Sift does this for you", "example": "Ticked on its own for anyone a stash-box knows." },
 		{ "pattern": "(?:^|[.!?]\\s+)[A-Z][\\w-]*(?: [\\w-]+)? means [\\w-]+(?: [\\w-]+)?[.!]", "case": true, "instead": "what happens, said in full: A guest set to Restricted never sees this", "example": "Restricted means never. Nothing shared later undoes it." },
-		{ "pattern": "(?:[^\\s.!?]+\\s+){45,}[^\\s.!?]+", "instead": "two sentences: 45 words at most, and most are far shorter", "example": "Sift creates a library in the same location as this one with the folders it matched and opens it and Stash comes across once that library's first scan finishes so its files are there to fill in when you open it and then every file it matched keeps the details that Stash had." }
+		{ "pattern": "\\bthem\\b[^.!?;:]{0,40}\\bthem\\b", "instead": "name one of the two: Searching for any of them finds this person", "example": "Other names they are known by. Any of them finds them." },
+		{ "pattern": "(?:[^\\s.!?]+\\s+){40,}[^\\s.!?]+", "instead": "two sentences: 40 words at most, and most are far shorter", "example": "Sift creates a library in the same location as this one with the folders it matched and opens it and Stash comes across once that library's first scan finishes so its files are there to fill in when you open it and then every file it matched keeps the details that Stash had." }
 	],
 
 	"_copy_rules_why": "The copy rules: how a sentence on a screen, in the docs or in the changelog is written. Each list below is one rule, read by Vale over every page and over the client's and the server's copy (scripts/check_copy.py writes that copy out for it). copy_rules names each list's level and message. An error is a fault with no exceptions; a warning is usually a fault; a suggestion is a habit to look at and never fails anything. Errors and warnings are held at zero everywhere: one anywhere fails scripts/check_copy.py. Every entry carries an example it MUST match and a passes sentence it must NOT, and both readers and Vale prove both.",
@@ -801,10 +802,10 @@
 		{ "pattern": "\\b(?:a|the) guest (?:can|may|must|should|needs? to|has to|chooses|sets|sees)\\b", "example": "A guest can see it.", "passes": "Guests see it." }
 	],
 
-	"_row_shape_why": "A settings row's label and help, wherever the row is declared: the server's registry (tests/gates/test_settings_copy_reads_like_settings_copy.py) and the rows a pane draws itself (frontend/scripts/check_vocabulary.js, which reads the label and help fields under settings-ui). A label is a name: 12 words at most, no closing stop, no Enable or Turn on. Help is as short as it can be and still tell somebody new to Sift what they need: two sentences and 60 words at most, never about the control itself; detail goes under More about this. levels says how each fault counts; examples are proven by both readers.",
+	"_row_shape_why": "A settings row's label and help, wherever the row is declared: the server's registry (tests/gates/test_settings_copy_reads_like_settings_copy.py) and the rows a pane draws itself (frontend/scripts/check_vocabulary.js, which reads the label and help fields under settings-ui). A label is a name: 10 words at most, no closing stop, no Enable or Turn on. Help is as short as it can be and still tell somebody new to Sift what they need: two sentences and 56 words at most, never about the control itself; detail goes under More about this. levels says how each fault counts; examples are proven by both readers.",
 	"row_shape": {
-		"label_words": 12,
-		"help_words": 60,
+		"label_words": 10,
+		"help_words": 56,
 		"help_sentences": 2,
 		"word": "[A-Za-z0-9][A-Za-z0-9'\\u2019./+-]*",
 		"sentence_end": "[.!?](?:\\s|$)",
@@ -829,7 +830,8 @@
 		],
 		"help_opening": [
 			{ "pattern": "^(?:When|While|If) (?:this is |it['\\u2019]s |it is |turned )?(?:on|off)\\b", "case": true, "example": "When off, opening Sift again leaves Hidden as it was.", "passes": "Lock Hidden each time you open Sift." },
-			{ "pattern": "^(?:Whether|This (?:setting|option|switch|controls|lets|is)|Controls whether|Determines|Specifies|Allows you to|Lets you|Enables|Use this)\\b", "case": true, "example": "Whether Sift plays sounds.", "passes": "Play a sound when a download finishes." }
+			{ "pattern": "^(?:Whether|This (?:setting|option|switch|controls|lets|is)|Controls whether|Determines|Specifies|Allows you to|Lets you|Enables|Use this)\\b", "case": true, "example": "Whether Sift plays sounds.", "passes": "Play a sound when a download finishes." },
+			{ "pattern": "^Sift (?:will|can|does|uses|keeps|shows|saves|checks|looks|waits|skips|adds|creates|generates|notes|asks|closes|starts|deletes)\\b", "case": true, "example": "Sift skips a link it has already downloaded.", "passes": "Skip links you already downloaded." }
 		],
 		"help_negation": [
 			{ "pattern": "\\bnothing (?:is|gets|was|will be|else) \\w+|\\bnever \\w+|\\b(?:doesn['\\u2019]t|don['\\u2019]t|won['\\u2019]t) (?:move|delete|change|touch|affect|remove|ask)\\b|\\b(?:isn['\\u2019]t|aren['\\u2019]t) (?:moved|deleted|changed|touched|affected|removed|a lock)\\b|\\bwithout (?:asking|moving|deleting|changing)\\b", "example": "Sorts the grid, and nothing is moved or deleted.", "passes": "Sort the grid by date." }
@@ -847,8 +849,8 @@
 			{ "kind": "help", "text": "Sift imports your folders. It checks each one every hour. New files show in Recent.", "faults": ["help_sentences"] }
 		]
 	},
-	"_message_shape_why": "A confirm, a dialog's lead, an empty state, a notice and a refusal a person reads say what happens and what is lost in three sentences at most, each of 45 words at most (the phrasing rule's limit); the rest goes under More about this. Read by frontend/scripts/check_message_length.js over the client and tests/gates/test_refusals_are_two_sentences.py over the server.",
-	"message_shape": { "sentences": 3, "sentence_words": 45 },
+	"_message_shape_why": "A confirm, a dialog's lead, an empty state, a notice and a refusal a person reads say what happens and what is lost in three sentences at most, each of 25 words at most; the rest goes under More about this. Read by frontend/scripts/check_message_length.js over the client and tests/gates/test_refusals_are_three_sentences.py over the server.",
+	"message_shape": { "sentences": 3, "sentence_words": 25 },
 	"_status_words_why": "The state of a piece of work is said in ONE of the decided words, on every screen: the Badge's own words (frontend/src/lib/components/common/Badge.svelte LABELS) and Up to date. A chip that names a specific reason in place of the general word is allowed (reasons). A string whose whole, or whose first clause before a comma, a colon or a dash, is a retired word (after its count and unit) is refused by frontend/scripts/check_status_words.js. Stopped and Playing on the playback screens are a player's state, not work's. not_a_status lists a string that spells a retired word and says no state, one file each, with why.",
 	"status_words": {
 		"decided": ["Queued", "In progress", "Paused", "Done", "Blocked", "Quarantined", "Canceled", "Failed", "Skipped", "Up to date"],

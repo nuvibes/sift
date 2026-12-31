@@ -153,7 +153,7 @@ export const COPY = {
 		seekSpeeds:
 			'These speeds are for skipping around inside files, like when you play a video. Copying files is much faster.',
 		shareReads: (n: number) =>
-			`${n === 1 ? 'Sift reads 1 file at a time from every network share' : `Sift reads ${counted(n)} files at the same time from every network share`}. In each share's Details, the line in bold is where the share stopped getting faster. On a share, reading is the slow part. Sift imports files at the pace the share can serve, however busy the rest of the computer running Sift is.`,
+			`${n === 1 ? 'Sift uses 1 read at a time on every network share' : `Sift uses ${counted(n)} simultaneous reads on every network share`}. In each share's Details, the line in bold is where the share stopped getting faster. On a share, reading is the slow part. Sift imports files at the pace the share can serve, however busy the rest of the computer running Sift is.`,
 		notMeasured: (why: string) => `Not measured: ${why}.`,
 		unmeasuredShort: 'Not measured',
 		folderCount: (n: number) => `${counted(n)} library ${n === 1 ? 'folder' : 'folders'}`,
@@ -165,7 +165,7 @@ export const COPY = {
 		quickestAt: (n: number) =>
 			n === 1 ? 'Quickest reading 1 file at a time' : `Quickest at ${n} simultaneous reads`,
 		widerReads:
-			"Sift reads more files at the same time than the bold line shows. Most of them are small, so this doesn't slow it down.",
+			"Sift uses more simultaneous reads than the bold line shows. Most of them are small, so this doesn't slow it down.",
 		/* A step of a drive's ladder. */
 		reads: (n: number) => (n === 1 ? '1 read' : `${n} simultaneous reads`),
 		details: 'Details',

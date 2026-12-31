@@ -354,7 +354,7 @@
 <ConfirmDialog
 	bind:open={clearOpen}
 	title={canceled === 1 ? 'Clear the canceled task?' : `Clear ${counted(canceled)} canceled tasks?`}
-	consequence="This permanently deletes canceled tasks from this list. If you still want to run any of them, resume them first. It doesn't delete work that's already done or change your files."
+	consequence="This permanently deletes canceled tasks from this list. To run a task again, resume it first. It doesn't delete work that's already done or change your files."
 	confirmLabel="Clear tasks"
 	destructive={true}
 	onconfirm={() => void clearCanceled()}

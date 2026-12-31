@@ -128,8 +128,8 @@ export const RATCHETED = ['plainer_words', 'capital_names'];
  * `retired_words`, `insider_phrases`, `contractions` and `phrasing` were ratchets until their
  * rewrites reached zero. `phrasing` is the shapes of a sentence rather than its words: a verb
  * nobody says for the act ("take it out"), a stand-in for the plain word ("at once"), a subject
- * left out ("Made inside ..."), a rule said as a slogan ("Restricted means never.") and a
- * sentence over 45 words.
+ * left out ("Made inside ..."), a rule said as a slogan ("Restricted means never."), one
+ * pronoun for two things, and a sentence over 40 words.
  *
  * @type {PatternList[]}
  */

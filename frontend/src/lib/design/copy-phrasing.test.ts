@@ -25,6 +25,10 @@ const PAIRS: [string, string][] = [
 		'A guest set to Restricted never sees this, even if you later share a folder or tag that includes it.'
 	],
 	[
+		'Other names they are known by. Any of them finds them.',
+		'Other names this person goes by. Searching for any of them finds this person.'
+	],
+	[
 		'Ticked on its own for anyone a stash-box that files its creators as people knows.',
 		'Sift selects this for you when a stash-box lists a PMV creator as a person.'
 	],
@@ -57,10 +61,10 @@ describe('the phrasing check finds the sentence shapes a person would not write'
 		]);
 	});
 
-	it('leaves 45 words in one sentence alone and finds the 46th', () => {
+	it('leaves 40 words in one sentence alone and finds the 41st', () => {
 		const words = (n: number) => Array.from({ length: n }, () => 'word').join(' ');
-		expect(offences('phrasing', `${words(45)}.`)).toEqual([]);
-		expect(offences('phrasing', `${words(46)}.`)).toHaveLength(1);
-		expect(offences('phrasing', `${words(40)}. ${words(40)}.`)).toEqual([]);
+		expect(offences('phrasing', `${words(40)}.`)).toEqual([]);
+		expect(offences('phrasing', `${words(41)}.`)).toHaveLength(1);
+		expect(offences('phrasing', `${words(30)}. ${words(30)}.`)).toEqual([]);
 	});
 });

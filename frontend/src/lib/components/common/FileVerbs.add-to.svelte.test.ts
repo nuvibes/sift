@@ -326,9 +326,8 @@ describe('taking a person off a selection', () => {
 		const { wrote, landed } = untick(PICKED, new Error('down'));
 		expect(await landed).toBe('refused');
 		expect(wrote).not.toHaveBeenCalled();
-		expect(toasts.show).toHaveBeenCalledWith("Sift couldn't remove that. Try again.", {
-			tone: 'error',
-			failure: expect.anything()
-		});
+		const [words, how] = vi.mocked(toasts.show).mock.calls.at(-1) ?? [];
+		expect(wordsOf(words as ToastWords)).toBe("Sift couldn't remove Ada Lovelace. Try again.");
+		expect(how).toMatchObject({ tone: 'error', failure: expect.anything() });
 	});
 });

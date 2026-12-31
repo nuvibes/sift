@@ -21,7 +21,7 @@
 		press: 'Repair',
 		running: (step: string, left: string | null) =>
 			`Repairing the library: ${step}${left === null ? '' : `, ${left} left`}. Sift can't save anything until it's done.`,
-		done: 'Sift repaired the library and is restarting. This page reloads automatically. Sign in again if Sift asks you to.',
+		done: 'Sift repaired the library and is restarting. This page reloads automatically. If you signed in after the damage was found, sign in again.',
 		failed:
 			"Sift couldn't repair the library, and nothing was changed. Restore a backup in Settings > Backup and restore.",
 		steps: {

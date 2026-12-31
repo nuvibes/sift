@@ -141,7 +141,7 @@ on any other. `UNIT_ANY_NODE=1` runs them anyway, with a result that can differ 
   Username, People, User, Cookies, Loop, stash-box, Hidden), the words retired in their favor, and
   the verbs a press may open with. The vocabulary gate reads every string a person sees. Search the
   client for a word before you name a thing.
-- **Sentence case, American spelling and contractions**, at most 45 words a sentence and usually far fewer. A name keeps
+- **Sentence case, American spelling and contractions**, at most 40 words a sentence and usually far fewer. A name keeps
   its capital wherever it stands (Site, Photo Set, Tasks and Activity).
 - **Name a screen or setting by its breadcrumb**, the path the settings search takes pasted. On
   screen a setting is a `SettingLink`, which opens Settings at that row. In the documentation site

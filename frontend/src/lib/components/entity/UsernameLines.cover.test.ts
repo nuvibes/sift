@@ -214,7 +214,7 @@ describe('who it belongs to', () => {
 		button('Remove from Orla Tennant').click();
 
 		await eventually(() =>
-			expect(said()).toEqual(["Sift couldn't remove that username from the person"])
+			expect(said()).toEqual(["Sift couldn't remove that username from the Person"])
 		);
 		expect(words(sheet())).toContain('Belongs to Orla Tennant');
 		expect(onchanged).not.toHaveBeenCalled();

@@ -45,11 +45,11 @@ it.each([
 	],
 	[
 		{ yours: true, guests: ['maya', 'tom'] },
-		"Files that are hidden or restricted from maya and tom will be visible after they move, because the new folder isn't hidden or restricted."
+		"Files that are hidden or restricted from maya and tom will be visible after the move, because the new folder isn't hidden or restricted."
 	],
 	[
 		{ someones: true, guests: ['maya'] },
-		"Files that another User hid or that are restricted from maya will be visible after they move, because the new folder isn't hidden or restricted."
+		"Files hidden by another User or restricted from maya will be visible after the move, because the new folder isn't hidden or restricted."
 	]
 ])('says it of %o', (who, sentence) => {
 	expect(said(who)).toBe(sentence);

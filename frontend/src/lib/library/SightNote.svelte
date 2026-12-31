@@ -16,11 +16,11 @@
 {#if anybody(answer)}
 	<Note tone="caution">
 		{#if who && answer.yours}
-			Files that are hidden or restricted from {who} will be visible after they move, because the new
-			folder isn't hidden or restricted.
+			Files that are hidden or restricted from {who} will be visible after the move, because the new folder
+			isn't hidden or restricted.
 		{:else if who && answer.someones}
-			Files that another User hid or that are restricted from {who} will be visible after they move, because
-			the new folder isn't hidden or restricted.
+			Files hidden by another User or restricted from {who} will be visible after the move, because the
+			new folder isn't hidden or restricted.
 		{:else if who}
 			Files restricted from {who} will show for {them} after they move, because the new folder isn't restricted
 			from {them}.
