@@ -45,8 +45,8 @@ describe('what the plan will do, in words', () => {
 			rowNote({
 				...row,
 				state: 'refused',
-				reason: 'This picture is inside an archive, so it keeps its name.'
+				reason: 'The picture is inside an archive, so the name stays the same.'
 			})
-		).toBe('This picture is inside an archive, so it keeps its name.');
+		).toBe('The picture is inside an archive, so the name stays the same.');
 	});
 });

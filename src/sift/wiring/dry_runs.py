@@ -136,7 +136,10 @@ class _DryRuns:
                 (moved, f"move {_counted(moved, 'folder', 'folders')}"),
                 (new, f"import {_counted(new, 'new file', 'new files')}"),
                 (changed, f"read {_counted(changed, 'changed file', 'changed files')} again"),
-                (returned, f"find {_counted(returned, 'file', 'files')} back where they were"),
+                (
+                    returned,
+                    f"find {_counted(returned, 'file', 'files')} put back in the same place",
+                ),
                 (archives, f"look inside {_counted(archives, 'archive', 'archives')}"),
                 (missing, f"mark {_counted(missing, 'file', 'files')} missing"),
             )

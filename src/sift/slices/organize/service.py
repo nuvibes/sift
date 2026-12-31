@@ -433,9 +433,7 @@ class Organizer:
         try:
             return await self._in_its_root(member, partial(self._content.container_path_of, member))
         except (LookupError, ValueError) as failure:
-            raise OrganizeRefused(
-                "Sift can't find that file where it expects it to be."
-            ) from failure
+            raise OrganizeRefused(NOT_WHERE_LAST_SEEN) from failure
 
     async def undo(self, move_id: str, *, actor: Viewer) -> Organized:
         """Put a file back where it was before a rename or a move, through the same path, so it cannot
@@ -959,9 +957,7 @@ class Organizer:
         try:
             return await self._in_its_root(location, partial(self._content.path_of, location))
         except (LookupError, ValueError, ArchiveRefused) as failure:
-            raise OrganizeRefused(
-                "Sift can't find that file where it expects it to be."
-            ) from failure
+            raise OrganizeRefused(NOT_WHERE_LAST_SEEN) from failure
 
     async def _in_its_root(self, location: Location, start: Callable[[], Awaitable[Path]]) -> Path:
         """Where a file is, asked of the library folder it is in."""
@@ -999,11 +995,14 @@ def _check_length(root: Root, rel_path: str) -> None:
 ALREADY_THERE = "The file is already in that folder."
 
 #: Why a file stored inside an archive is never renamed, moved or written beside.
-INSIDE_AN_ARCHIVE = "This picture is inside an archive, so it keeps its name."
+INSIDE_AN_ARCHIVE = "The picture is inside an archive, so the name stays the same."
+
+#: Why a file that has gone from its folder is left alone.
+NOT_WHERE_LAST_SEEN = "Sift can't find the file in the folder where the file was last seen."
 
 #: Why a batch leaves a file stored more than once alone, for one such file and for several.
 SEVERAL_COPIES = (
-    "This file is in more than one folder. Rename it by itself to choose which copy gets the new "
+    "The file is in more than one folder. Rename the file alone to choose which copy gets the new "
     "name."
 )
 SEVERAL_COPIES_EACH = (
@@ -1028,7 +1027,7 @@ def _not_for_a_batch(locations: Sequence[Location]) -> str | None:
     if location.inside_an_archive:
         return INSIDE_AN_ARCHIVE
     if location.status is not LocationStatus.PRESENT:
-        return "Sift can't find that file where it expects it to be."
+        return NOT_WHERE_LAST_SEEN
     return None
 
 

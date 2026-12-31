@@ -160,7 +160,7 @@ async def test_a_move_of_a_file_whose_stored_path_walks_out_of_its_root_is_refus
         ("../escape.mp4", added.location.id),
     )
 
-    with pytest.raises(OrganizeRefused, match="can't find that file"):
+    with pytest.raises(OrganizeRefused, match="can't find the file"):
         await organizer.move(added.asset.id, folder_id=destination.id, actor=admin)
 
     assert not (managed.path / "sorted" / "clip.mp4").exists()

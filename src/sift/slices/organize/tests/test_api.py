@@ -424,7 +424,7 @@ def test_a_picture_whose_archive_is_gone_is_answered_not_failed(
     assert response.status_code == 200
     body = response.json()
     assert body["can_organize"] is False
-    assert body["reason"] == "This picture is inside an archive, so it keeps its name."
+    assert body["reason"] == "The picture is inside an archive, so the name stays the same."
 
 
 def test_a_guest_is_told_the_actions_are_not_theirs(

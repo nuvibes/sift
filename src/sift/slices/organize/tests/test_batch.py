@@ -468,13 +468,13 @@ async def test_each_file_a_batch_cannot_rename_is_planned_with_its_own_reason(
 
     assert places == {
         twice.asset.id: LeftAlone(
-            "This file is in more than one folder. Rename it by itself to choose which copy gets"
+            "The file is in more than one folder. Rename the file alone to choose which copy gets"
             " the new name.",
             "twice.mp4",
         ),
         packed.asset.id: LeftAlone(INSIDE_AN_ARCHIVE, "packed.mp4"),
         gone.asset.id: LeftAlone(
-            "Sift can't find that file where it expects it to be.", "gone.mp4"
+            "Sift can't find the file in the folder where the file was last seen.", "gone.mp4"
         ),
         shut.asset.id: LeftAlone("Sift is not allowed to write to that folder.", "clip.mp4"),
         # Nothing about a file this user cannot see, not even a name.
