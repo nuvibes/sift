@@ -3,8 +3,10 @@
 
 from __future__ import annotations
 
+import os
 import sqlite3  # nosemgrep: sift-no-database-driver-outside-kernel (the reader's own connection type)
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -52,6 +54,30 @@ def test_the_copy_can_be_read_from_another_thread(tmp_path: Path) -> None:
         assert summary.version == reader.version_of(connection)
     finally:
         connection.close()
+
+
+def _on_a_share(path: Path) -> Path:
+    """The same file by this computer's own share of its drive, as a mapped drive resolves to."""
+    if os.name != "nt":
+        pytest.skip("a share has an address of its own on Windows alone")
+    shared = Path(rf"\\localhost\{path.drive[0]}$") / path.relative_to(path.anchor)
+    if not shared.exists():
+        pytest.skip("this computer does not share its drives")
+    return shared
+
+
+@pytest.mark.regression
+def test_a_stash_library_on_a_network_share_is_copied_and_read(tmp_path: Path) -> None:
+    """Its `file:` address named the server, which SQLite refuses."""
+    source = _on_a_share(make_stash(tmp_path / "stash-go.sqlite"))
+    copy = _on_a_share(tmp_path) / "copy.sqlite"
+
+    reader.copy_in(source, copy)
+
+    with closing(reader.open_copy(copy)) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM scenes").fetchone()[0] == 2
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            connection.execute("DELETE FROM scenes")
 
 
 def test_a_copy_is_read_and_every_count_is_the_databases_own(tmp_path: Path) -> None:

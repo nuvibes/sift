@@ -74,12 +74,9 @@ NO_ROOM_FOR_THE_COPY = (
 
 
 def _address(path: Path, *flags: str) -> str:
-    """The `file:` address SQLite opens `path` by, which is what can say it is only read. An
-    extended path has no address `as_uri` can write: SQLite takes it whole, every sign escaped."""
-    real = real_path(path)
-    whole = system_path(real)
-    named = real.as_uri() if whole == str(real) else f"file:{quote(whole, safe='')}"
-    return f"{named}?{'&'.join(flags)}"
+    """The `file:` address SQLite opens `path` by, which is what can say it is only read: the path
+    whole, every sign escaped. SQLite refuses the address `as_uri` writes for a network share."""
+    return f"file:{quote(system_path(real_path(path)), safe='')}?{'&'.join(flags)}"
 
 
 def copy_in(source: Path, target: Path) -> None:

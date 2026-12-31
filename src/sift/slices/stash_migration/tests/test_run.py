@@ -14,6 +14,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from fastapi import FastAPI
@@ -27,6 +28,7 @@ from sift.kernel.jobs import JobHeld
 from sift.kernel.wiring import QUEUE, part_of_app
 from sift.main import create_app
 from sift.slices import stash_migration
+from sift.slices.download.sources.net import GuardedResolver
 from sift.slices.stash_migration import SERVICE, STASH_ARRIVED, STASH_IMPORT
 from sift.slices.stash_migration.service import (
     FOLDER,
@@ -84,6 +86,17 @@ def _read(path: Path, sql: str, params: tuple[object, ...] = ()) -> list[tuple[o
             await database.close()
 
     return asyncio.run(run())
+
+
+@pytest.fixture(autouse=True)
+def no_box_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The stash-box Stash's ids came from can't be found, so every link is one not asked."""
+
+    async def resolve(_self: GuardedResolver, host: str, *_: Any, **_options: Any) -> Any:
+        assert host == urlsplit(BOX).hostname
+        raise OSError(f"could not resolve {host!r}")
+
+    monkeypatch.setattr(GuardedResolver, "resolve", resolve)
 
 
 @pytest.fixture
