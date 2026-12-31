@@ -41,6 +41,17 @@ ART_KEY = "v"
 ASKER_LEFT = 499
 
 
+#: Listeners told to stop, held until they have: the loop alone would let one go unfinished.
+_LISTENING: set[asyncio.Task[None]] = set()
+
+
+def _heard(listener: asyncio.Task[None]) -> None:
+    """Let a listener go, its fault read: nobody waits for what it says now."""
+    _LISTENING.discard(listener)
+    if not listener.cancelled():
+        listener.exception()
+
+
 async def _left(request: Request) -> None:
     """Returns once whoever sent this request has closed its connection."""
     while (await request.receive())["type"] != "http.disconnect":
@@ -66,9 +77,13 @@ def while_waited_for[**Asked, T](
             leaving.result()  # Its own fault, where listening for the page is what failed.
             raise HTTPException(ASKER_LEFT, "Nobody is waiting for this answer")
         finally:
+            # Never waited for: what carries the request can take this for a stop of its own and
+            # listen on until the page goes, and a ready answer would be held with it.
+            _LISTENING.add(leaving)
+            leaving.add_done_callback(_heard)
             leaving.cancel()
             working.cancel()
-            await asyncio.wait({working, leaving})
+            await asyncio.wait({working})
 
     return answered
 

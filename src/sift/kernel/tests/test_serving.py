@@ -5,6 +5,7 @@ answers is a full download."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from pathlib import Path
 
 import pytest
@@ -396,6 +397,33 @@ class TestAnAnswerNobodyWaitsFor:
         with pytest.raises(HTTPException) as refused:
             await read(self._request(asyncio.Event()), refuse=True)
         assert refused.value.status_code == 422
+
+    async def test_a_ready_answer_never_waits_for_the_listening_to_end(self) -> None:
+        """What carries a request may take the stop for one of its own and listen on: the answer,
+        or the refusal, was then sent only once its page had gone."""
+        leaves = asyncio.Event()
+
+        async def receive() -> dict[str, object]:
+            while not leaves.is_set():
+                with contextlib.suppress(asyncio.CancelledError):
+                    await leaves.wait()
+            return {"type": "http.disconnect"}
+
+        @while_waited_for
+        async def read(request: Request, *, refuse: bool) -> str:
+            await asyncio.sleep(0)
+            if refuse:
+                raise HTTPException(422, "no such order")
+            return "an answer"
+
+        request = Request({"type": "http", "method": "GET", "headers": []}, receive)
+        try:
+            async with asyncio.timeout(5):
+                assert await read(request, refuse=False) == "an answer"
+                with pytest.raises(HTTPException):
+                    await read(request, refuse=True)
+        finally:
+            leaves.set()
 
     async def test_a_fault_in_listening_is_told_as_itself(self) -> None:
         async def receive() -> dict[str, object]:
