@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from sift.kernel.access import Repository, visibility_settled
+from sift.kernel.access import Effect, ObjectType, Repository, visibility_settled
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_visibility_owed_counts import (
@@ -86,6 +86,69 @@ async def test_a_thing_one_large_write_filled_opens_on_its_files_before_the_page
     await counts_caught_up(temp_db)
     page = await access.visible_assets(actors.admin, limit=50, collection_id=collection, tag_id=tag)
     assert (len(page.items), page.total) == (50, 403)
+
+
+class OneTooMany(AssertionError):
+    """The debt below, and nothing else that may go wrong in its test."""
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=OneTooMany,
+    reason="a guest's total is a kept number of the things with a count, and the count of a thing"
+    " one large write removed waits for the pages behind it: one too many until they have run",
+)
+@pytest.mark.parametrize("kind", ["site", "tag"])
+async def test_a_guests_total_is_right_in_the_moment_a_large_thing_is_gone(
+    temp_db: Database, world: World, actors: Actors, access: Repository, kind: str
+) -> None:
+    """A debt, marked: this passes, and so fails here, the day the write takes the count along."""
+    await access.grant(ObjectType.GLOBAL, None, actors.guest.id, Effect.SHARE)
+    await plain_files(temp_db, world.leaf, 400)
+    thing, username = new_id(), new_id()
+    async with temp_db.write() as connection:
+        if kind == "site":
+            await connection.execute(
+                "INSERT INTO sites (id, name, created_at) VALUES (?, 'Harborlight', 0)", (thing,)
+            )
+            await connection.execute(
+                "INSERT INTO usernames (id, site_id, name, created_at) VALUES (?, ?, 'tern', 0)",
+                (username, thing),
+            )
+            await connection.execute(
+                "INSERT INTO asset_usernames (username_id, asset_id) SELECT ?, id FROM assets",
+                (username,),
+            )
+        else:
+            await connection.execute(
+                "INSERT INTO tags (id, name, created_at) VALUES (?, 'dusk', 0)", (thing,)
+            )
+            await connection.execute(
+                "INSERT INTO asset_tags (tag_id, asset_id) SELECT ?, id FROM assets", (thing,)
+            )
+    await counts_caught_up(temp_db)
+
+    async def listed() -> tuple[int, int]:
+        page = await (
+            access.list_sites(actors.guest, limit=50)
+            if kind == "site"
+            else access.list_tags(actors.guest, limit=50)
+        )
+        return len(page.items), page.total
+
+    rows, total = await listed()
+    assert rows == total > 0
+    async with temp_db.write() as connection:
+        if kind == "site":
+            await connection.execute("DELETE FROM usernames WHERE id = ?", (username,))
+            await connection.execute("DELETE FROM sites WHERE id = ?", (thing,))
+        else:
+            await connection.execute("DELETE FROM tags WHERE id = ?", (thing,))
+    gone_rows, gone_total = await listed()
+    assert gone_rows == rows - 1
+    if gone_total == gone_rows + 1:
+        raise OneTooMany
+    assert gone_total == gone_rows
 
 
 async def test_after_a_share_the_counts_catch_up_with_the_pages_and_never_run_ahead(

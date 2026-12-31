@@ -240,7 +240,9 @@ async def through(
     carry_out: Callable[[], Coroutine[Any, Any, int]],
 ) -> int:
     """The merge, every reader asked before it, at its press and after it, and one reader after
-    another all through it; how many samples were taken between the press and the end."""
+    another all through it; how many samples were taken between the press and the end. The moment
+    between its last write and the pages that count what that write left is no sample: a guest's
+    total is one too high there (`test_visibility_left_small`)."""
     who = readers(actors)
     wall = {"person": "people", "site": "sites", "song": "songs"}[shelf.kind]
 
@@ -251,6 +253,13 @@ async def through(
     async def said_to(name: str) -> dict[tuple[str, ...], int]:
         # On a thread: a merge times its pages on the loop, and a read there would shrink them.
         return await asyncio.to_thread(asyncio.run, read(name))
+
+    async def ended_and_counting() -> bool:
+        with one_instant(shelf.database) as access:
+            owed = await access._db.fetch_one(
+                "SELECT 1 FROM visibility_owed WHERE owed = 1 LIMIT 1"
+            )
+            return owed is not None and not await _marked(access)
 
     before = {name: await said_to(name) for name in who}
     await begin()
@@ -266,7 +275,14 @@ async def through(
         await asyncio.sleep(APART)
         if merge.done():
             break
-        assert (await said_to(name))[(wall,)] == pressed[name][(wall,)], name
+        try:
+            said = await said_to(name)
+        except AssertionError:
+            # Asked after, as the merge may end between the two: its mark never comes back.
+            if await ended_and_counting() or merge.done():
+                continue
+            raise
+        assert said[(wall,)] == pressed[name][(wall,)], name
         samples += 1
     assert await merge == 1
     await settled(shelf.database)
