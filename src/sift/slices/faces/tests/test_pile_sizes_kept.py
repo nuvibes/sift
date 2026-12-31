@@ -15,7 +15,9 @@ from sift.kernel.content import Ingested
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.tests.test_columns_of_kinds import _steps
+from sift.slices.faces.schema import _to_version_60
 from sift.slices.faces.schema_waiting import SEEN_NOW, SIZES_NOW, keep_seen_triggers
+from sift.slices.faces.schema_weak import RECOGNIZER
 from sift.slices.faces.service import FaceService
 from sift.slices.faces.store import Store
 from sift.slices.faces.tests.conftest import make_person
@@ -31,8 +33,19 @@ from sift.testing.library import hidden_row
 
 pytestmark = pytest.mark.integration
 
-_KEPT_SEEN = "SELECT user_id, pile_id, status, open, shut FROM face_pile_seen"
+_KEPT_SEEN = "SELECT user_id, pile_id, status, open, shut, weak FROM face_pile_seen"
 _KEPT_SIZES = "SELECT user_id, status, revealed, seen, piles FROM face_pile_sizes"
+
+#: The tables put back as version 59 left them: no mark, and none of what reads it.
+_BACK_TO_59 = (
+    "DROP TRIGGER face_pile_seen_weak",
+    "DROP TRIGGER face_pile_count_added",
+    "DROP TRIGGER face_pile_count_moved",
+    "DROP INDEX ix_face_pile_seen_open",
+    "DROP INDEX ix_face_pile_seen_shut",
+    "ALTER TABLE face_pile_seen DROP COLUMN weak",
+    "ALTER TABLE face_piles DROP COLUMN mostly_weak",
+)
 
 #: The bounds the review list reads its walls by: everything, over the floor, under it.
 _BOUNDS = ((1, 0), (3, 0), (1, 2), (2, 4))
@@ -110,6 +123,84 @@ async def test_the_kept_walls_follow_every_write(
     await temp_db.execute(statement, parameters)
     await _agree(service, temp_db, viewers)
     await temp_db.execute("DELETE FROM users WHERE id = ?", (guest.id,))
+    await _agree(service, temp_db, [admin])
+
+
+async def _of(temp_db: Database, pile_id: str, *, strength: float, recognizer: str) -> None:
+    """The recognizer's answers to a group's faces, `strength` long, from `recognizer`."""
+    await temp_db.execute(
+        "UPDATE face_piles SET recognizer = ?, size ="
+        " (SELECT COUNT(*) FROM face_tracks WHERE pile_id = face_piles.id) WHERE id = ?",
+        (recognizer, pile_id),
+    )
+    await temp_db.execute(
+        "UPDATE face_detections SET strength = ?"
+        " WHERE track_id IN (SELECT id FROM face_tracks WHERE pile_id = ?)",
+        (strength, pile_id),
+    )
+
+
+async def test_the_groups_that_are_mostly_not_faces_come_last(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+) -> None:
+    """Last on every wall and at the same place by either read, still there and still counted; a
+    small group, one of another model and one never measured keep their places."""
+    guest = await create_user(temp_db, Role.GUEST)
+    sizes = {"weak": 14, "weaker": 12, "faces": 11, "unmeasured": 10, "other": 10, "small": 9}
+    made = {
+        name: (await group(temp_db, store, service, clip.asset.id, toward(a0=0.1), many, settings))
+        for name, many in sizes.items()
+    }
+    for name in made:
+        await _of(
+            temp_db,
+            made[name][0],
+            strength={"faces": 22.0, "unmeasured": 0.0}.get(name, 9.0),
+            recognizer="another" if name == "other" else RECOGNIZER,
+        )
+    before = await service._repository.waiting_pile_page(admin, "open", limit=10, offset=0)
+
+    assert await store.weigh_piles([made["faces"][0]]) == 0
+    assert await store.weigh_piles() == 2
+    assert await store.weigh_piles() == 0
+
+    page, total = await service._repository.waiting_pile_page(admin, "open", limit=10, offset=0)
+    assert (sorted(page), total) == (sorted(before[0]), before[1])
+    assert page[0][0] == made["faces"][0]
+    assert [pile for pile, _seen in page[-2:]] == [made["weak"][0], made["weaker"][0]]
+    assert await _rows(temp_db, _KEPT_SEEN) == await _rows(temp_db, SEEN_NOW)
+    await _agree(service, temp_db, [admin, guest])
+
+    # Named down to too few faces to say, it is one of the others again.
+    ada = await make_person(temp_db, "Ada Lovelace")
+    for track in made["weaker"][1][:4]:
+        await temp_db.execute("UPDATE face_tracks SET person_id = ? WHERE id = ?", (ada, track))
+    assert await store.weigh_piles([made["weaker"][0]]) == 1
+    await _agree(service, temp_db, [admin, guest])
+
+
+async def test_a_library_of_the_version_before_takes_the_order_at_the_update(
+    service: FaceService,
+    store: Store,
+    temp_db: Database,
+    clip: Ingested,  # noqa: F811
+    settings: Settings,
+    admin: Viewer,  # noqa: F811
+) -> None:
+    weak = await group(temp_db, store, service, clip.asset.id, toward(a0=0.1), 12, settings)
+    await group(temp_db, store, service, clip.asset.id, toward(a0=0.1), 11, settings)
+    await _of(temp_db, weak[0], strength=9.0, recognizer=RECOGNIZER)
+    for statement in _BACK_TO_59:
+        await temp_db.execute(statement)
+    async with temp_db.write() as connection:
+        await _to_version_60(connection)
+    page, _total = await service._repository.waiting_pile_page(admin, "open", limit=10, offset=0)
+    assert [seen for _pile, seen in page] == [11, 12]
     await _agree(service, temp_db, [admin])
 
 

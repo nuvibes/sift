@@ -76,6 +76,7 @@ class GroupingMixin(FaceServiceBase):
         )
         made, kept_as = await in_turn(_piles_of, answer, unnamed.track_ids, rows, previous_ids)
         await self._store.replace_piles(made, kept=kept_as)
+        await self._store.weigh_piles()
         log.info("faces.regroup", piles=len(made), faces=len(rows), kept=len(kept_as))
         return len(made)
 
@@ -121,6 +122,7 @@ class GroupingMixin(FaceServiceBase):
                 start += size
             made = await self._store.add_piles(groups)
         await self._store.drop_empty_piles()
+        await self._store.weigh_piles([*joined, *made])
         log.info(
             "faces.regroup.incremental",
             placed=len(loose) - len(left),

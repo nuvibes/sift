@@ -997,7 +997,7 @@ _WAITING_PILE_PAGE = splice(
 SELECT c.object_id AS pile_id,
        {{FACES}} AS visible,
        COUNT(*) OVER () AS total_count{{PILES}}
- ORDER BY visible DESC, pile_id
+ ORDER BY fp.mostly_weak, visible DESC, pile_id
  LIMIT :limit OFFSET :offset
 """,
     FACES=_WAITING_FACES,
@@ -1008,7 +1008,8 @@ _WAITING_PILE_POSITION = splice(
     """
 SELECT position FROM (
 SELECT c.object_id AS ranked_id,
-       ROW_NUMBER() OVER (ORDER BY {{FACES}} DESC, c.object_id) AS position{{PILES}}
+       ROW_NUMBER() OVER (ORDER BY fp.mostly_weak, {{FACES}} DESC, c.object_id) AS position
+       {{PILES}}
 )
  WHERE ranked_id = :pile_id
 """,
@@ -1022,7 +1023,8 @@ def waiting_pile_page_query() -> str:
 
     One row per group off the stored per-user counts (`viewer_entity_counts`), never a row per
     face. Ordered by the faces this viewer MAY SEE, so a group's place cannot measure what is kept
-    back; the id breaks ties. `COUNT(*) OVER ()` counts the groups, the total the pager needs.
+    back, the groups that are mostly not faces after every other; the id breaks ties.
+    `COUNT(*) OVER ()` counts the groups, the total the pager needs.
     """
     return _WAITING_PILE_PAGE
 

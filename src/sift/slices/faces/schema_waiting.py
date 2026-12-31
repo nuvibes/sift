@@ -30,17 +30,19 @@ CREATE TABLE IF NOT EXISTS face_pile_seen (
   status  TEXT NOT NULL,
   open    INTEGER NOT NULL,
   shut    INTEGER NOT NULL,
+  weak    INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (user_id, pile_id)
 ) WITHOUT ROWID
 """
-# The page's two orders, one per state of the vault, and a group's rows for its status moving.
+# The page's two orders, one per state of the vault, the groups that are mostly not faces last
+# (`schema_weak`), and a group's rows for its status moving.
 _SEEN_OPEN = (
     "CREATE INDEX IF NOT EXISTS ix_face_pile_seen_open"
-    " ON face_pile_seen(user_id, status, open DESC, pile_id)"
+    " ON face_pile_seen(user_id, status, weak, open DESC, pile_id)"
 )
 _SEEN_SHUT = (
     "CREATE INDEX IF NOT EXISTS ix_face_pile_seen_shut"
-    " ON face_pile_seen(user_id, status, shut DESC, pile_id)"
+    " ON face_pile_seen(user_id, status, weak, shut DESC, pile_id)"
 )
 _SEEN_PILE = "CREATE INDEX IF NOT EXISTS ix_face_pile_seen_pile ON face_pile_seen(pile_id)"
 
@@ -89,22 +91,27 @@ _SIZE_TRIGGERS = (
     f" BEGIN {_sized('OLD', '-1')} {_sized('NEW', '1')} END",
 )
 
-# A group's status moving moves every user's row of it; a group going takes them.
+# A group's status or mark moving moves every user's row of it; a group going takes them.
 _STATUS_TRIGGERS = (
     "CREATE TRIGGER IF NOT EXISTS face_pile_seen_status AFTER UPDATE OF status ON face_piles"
     " WHEN OLD.status IS NOT NEW.status"
     " BEGIN UPDATE face_pile_seen SET status = NEW.status WHERE pile_id = NEW.id; END",
+    "CREATE TRIGGER IF NOT EXISTS face_pile_seen_weak AFTER UPDATE OF mostly_weak ON face_piles"
+    " WHEN OLD.mostly_weak IS NOT NEW.mostly_weak"
+    " BEGIN UPDATE face_pile_seen SET weak = NEW.mostly_weak WHERE pile_id = NEW.id; END",
     "CREATE TRIGGER IF NOT EXISTS face_pile_seen_gone AFTER DELETE ON face_piles"
     " BEGIN DELETE FROM face_pile_seen WHERE pile_id = OLD.id; END",
 )
 
 #: One count row of NEW written into the seen rows with its group's status, or moved there.
 _SEEN_ROW = splice(
-    "INSERT INTO face_pile_seen (user_id, pile_id, status, open, shut)"
-    " SELECT NEW.user_id, NEW.object_id, fp.status, NEW.permitted, NEW.permitted - NEW.concealed"
+    "INSERT INTO face_pile_seen (user_id, pile_id, status, open, shut, weak)"
+    " SELECT NEW.user_id, NEW.object_id, fp.status, NEW.permitted, NEW.permitted - NEW.concealed,"
+    " fp.mostly_weak"
     " FROM face_piles AS fp WHERE fp.id = NEW.object_id"
     " ON CONFLICT(user_id, pile_id) DO UPDATE SET"
-    " status = excluded.status, open = excluded.open, shut = excluded.shut;"
+    " status = excluded.status, open = excluded.open, shut = excluded.shut,"
+    " weak = excluded.weak;"
 )
 _UNSEEN_ROW = "DELETE FROM face_pile_seen WHERE user_id = OLD.user_id AND pile_id = OLD.object_id;"
 
@@ -133,7 +140,7 @@ _COUNT_TRIGGERS = (
 #: The seen rows a fresh reading of the stored counts gives.
 SEEN_NOW = splice(
     "SELECT c.user_id, c.object_id AS pile_id, fp.status, c.permitted AS open,"
-    " c.permitted - c.concealed AS shut"
+    " c.permitted - c.concealed AS shut, fp.mostly_weak AS weak"
     " FROM viewer_entity_counts AS c JOIN face_piles AS fp ON fp.id = c.object_id"
     " WHERE c.kind = '{{KIND}}'",
     KIND=WAITING_FACES_KIND,
@@ -143,7 +150,7 @@ SEEN_NOW = splice(
 _FILL = (
     "DELETE FROM face_pile_seen",
     "DELETE FROM face_pile_sizes",
-    "INSERT INTO face_pile_seen (user_id, pile_id, status, open, shut) " + SEEN_NOW,
+    "INSERT INTO face_pile_seen (user_id, pile_id, status, open, shut, weak) " + SEEN_NOW,
 )
 
 #: The sizes a fresh count of the seen rows gives, for a test comparing the two.
@@ -172,6 +179,18 @@ SEEN_50 = (
     _CREATE_SIZES,
     *_SIZE_TRIGGERS,
     *_STATUS_TRIGGERS,
+)
+
+#: Version 60's step on these tables, once a group carries its mark: the rows take it, the two
+#: orders put it first, and the triggers that write a row are left for the boot's check to make.
+SEEN_60 = (
+    "DROP INDEX IF EXISTS ix_face_pile_seen_open",
+    "DROP INDEX IF EXISTS ix_face_pile_seen_shut",
+    _SEEN_OPEN,
+    _SEEN_SHUT,
+    *_STATUS_TRIGGERS,
+    "DROP TRIGGER IF EXISTS face_pile_count_added",
+    "DROP TRIGGER IF EXISTS face_pile_count_moved",
 )
 
 #: Every trigger keeping these tables, the ones the boot's check puts back when one is gone.

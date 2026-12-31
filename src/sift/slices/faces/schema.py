@@ -36,11 +36,12 @@ from sift.slices.faces.schema_pairs import PAIRS_56
 from sift.slices.faces.schema_set_aside import SET_ASIDE_58
 from sift.slices.faces.schema_subscriptions import SUBSCRIPTIONS_53
 from sift.slices.faces.schema_waiting import SEEN_50, keep_seen_triggers
+from sift.slices.faces.schema_weak import to_version_60
 
 log = get_logger(__name__)
 
 COMPONENT = "faces"
-VERSION = 59
+VERSION = 60
 
 # Where a scan got to, per asset; never scanned is no row. The digest, shape, density and versions
 # say whether a stored pass is at least as thorough as today's tuning (NULL never is). `reached_ms`
@@ -110,7 +111,8 @@ CREATE TABLE IF NOT EXISTS face_piles (
   by_hand    INTEGER NOT NULL DEFAULT 0,
   recognizer TEXT,
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  mostly_weak INTEGER NOT NULL DEFAULT 0
 )
 """
 
@@ -735,6 +737,8 @@ async def _to_version_44(connection: Connection) -> None:
 
 
 async def _to_version_50(connection: Connection) -> None:
+    # What these tables read of a group since version 60.
+    await _add_columns(connection, "face_piles", _MOSTLY_WEAK)
     await _each(connection, SEEN_50)
     if await table_exists(connection, "viewer_entity_counts"):
         await keep_seen_triggers(connection)
@@ -775,6 +779,20 @@ _MARKS = marks(
 
 #: (version, the step to it, whether a fresh library needs it too): a fresh library runs the
 #: CREATEs and then every step marked so, a library behind runs every step past its version.
+_MOSTLY_WEAK = {
+    "mostly_weak": "ALTER TABLE face_piles ADD COLUMN mostly_weak INTEGER NOT NULL DEFAULT 0"
+}
+_SEEN_WEAK = {"weak": "ALTER TABLE face_pile_seen ADD COLUMN weak INTEGER NOT NULL DEFAULT 0"}
+
+
+async def _to_version_60(connection: Connection) -> None:
+    await _add_columns(connection, "face_piles", _MOSTLY_WEAK)
+    await _add_columns(connection, "face_pile_seen", _SEEN_WEAK)
+    await to_version_60(connection)
+    if await table_exists(connection, "viewer_entity_counts"):
+        await keep_seen_triggers(connection)
+
+
 _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
     (40, _running(_CREATE_FOLDER_LEFT_OUT), False),
     (41, _to_version_41, False),
@@ -815,6 +833,8 @@ _FROM_40: tuple[tuple[int, _Step, bool], ...] = (
         _running("DROP INDEX IF EXISTS ix_face_references_person", _INDEX_REFERENCE_ORIGIN),
         False,
     ),
+    # The groups that are mostly not faces (`schema_weak`).
+    (60, _to_version_60, False),
 )
 
 

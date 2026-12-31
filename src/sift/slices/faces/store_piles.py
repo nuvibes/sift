@@ -21,6 +21,7 @@ from sift.slices.faces.models import (
     PileStatus,
     Vector,
 )
+from sift.slices.faces.schema_weak import MARK, WEIGHED
 from sift.slices.faces.store_pictures import (
     PicturesStore,
 )
@@ -132,6 +133,18 @@ class PilesStore(PicturesStore):
             "SELECT * FROM face_piles WHERE status = ? ORDER BY size DESC, id LIMIT ? OFFSET ?",
             (status.value, limit, offset),
         )
+
+    async def weigh_piles(self, touched: Sequence[str] | None = None) -> int:
+        """Mark the groups that are mostly not faces, of the `touched` ones or of every group, and
+        clear the mark of the ones that no longer are; how many marks moved."""
+        asked = {"every": int(touched is None), "piles": json.dumps(list(touched or ()))}
+        rows = await self._db.sweep_all(WEIGHED, asked, what="groups mostly not faces")
+        if rows:
+            async with self._db.write() as connection:
+                marks = [(int(row["weak"]), str(row["id"])) for row in rows]
+                await connection.executemany(MARK, marks)
+                announce(EVERY_ADMIN, About.LIBRARY)
+        return len(rows)
 
     async def replace_piles(
         self,

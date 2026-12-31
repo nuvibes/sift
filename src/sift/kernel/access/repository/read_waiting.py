@@ -29,7 +29,8 @@ _SEEN = "c.permitted - CASE WHEN :reveal = 1 THEN 0 ELSE c.concealed END"
 # The faces feature keeps these two from the counts by triggers, so they hold what the counts hold.
 _GROUPS_SEEN = (
     "(SELECT c.user_id, c.object_id AS pile_id, fp.status, c.permitted AS open,"  # noqa: S608
-    " c.permitted - c.concealed AS shut FROM {{KEPT}} c JOIN face_piles fp ON fp.id = c.object_id"
+    " c.permitted - c.concealed AS shut, fp.mostly_weak AS weak"
+    " FROM {{KEPT}} c JOIN face_piles fp ON fp.id = c.object_id"
     " WHERE c.user_id = :viewer AND c.kind = '" + WAITING_FACES_KIND + "')"
 )
 _GROUPS_BY_SIZE = (
@@ -66,24 +67,37 @@ SELECT COALESCE(SUM(piles), 0) AS total_count
     SIZES=_SIZES_KEPT,
 )
 
-#: One page of the groups, the most faces this viewer may see first, the id breaking ties: a walk
-#: of `face_pile_seen`'s index in this order, `{{SEEN}}` the vault's column, `{{TOP}}` the ceiling.
-_PAGE = """
-SELECT pile_id, {{SEEN}} AS visible
+#: One page of the groups, the most faces this viewer may see first, the id breaking ties, and the
+#: groups that are mostly not faces after every other: two walks of `face_pile_seen`'s index, each in
+#: this order, `{{SEEN}}` the vault's column, `{{TOP}}` the ceiling.
+_WALK = """
+SELECT pile_id, {{SEEN}} AS visible, weak
   FROM {{SEEN_ROWS}}
- WHERE user_id = :viewer AND status = :pile_status AND {{SEEN}} >= :pile_floor{{TOP}}
- ORDER BY {{SEEN}} DESC, pile_id
- LIMIT :limit OFFSET :offset
+ WHERE user_id = :viewer AND status = :pile_status AND weak = {{WEAK}}
+   AND {{SEEN}} >= :pile_floor{{TOP}}
 """
+_PAGE = (
+    _WALK.replace("{{WEAK}}", "0")
+    + " UNION ALL "
+    + _WALK.replace("{{WEAK}}", "1")
+    + " ORDER BY weak, visible DESC, pile_id LIMIT :limit OFFSET :offset"
+)
 
-#: Where one group sits on that page's wall, counting from one: the groups of more faces, off
-#: the kept sizes, and the groups of as many with a smaller id, off the index.
+#: Where one group sits on that page's wall, counting from one: the groups of more faces off the
+#: kept sizes, which for a group that is mostly not faces is every group, less the ones of that
+#: kind that come after it (a few), and the groups of as many with a smaller id, off the index.
 _PLACE = """
 SELECT (SELECT COALESCE(SUM(z.piles), 0) FROM {{SIZES}} z
          WHERE z.user_id = :viewer AND z.status = :pile_status AND z.revealed = :reveal
-           AND z.seen > s.{{SEEN}} AND (:pile_ceiling = 0 OR z.seen <= :pile_ceiling))
+           AND z.seen >= :pile_floor AND (s.weak = 1 OR z.seen > s.{{SEEN}})
+           AND (:pile_ceiling = 0 OR z.seen <= :pile_ceiling))
+     - (SELECT COUNT(*) FROM {{SEEN_ROWS}} w
+         WHERE w.user_id = :viewer AND w.status = :pile_status AND w.weak = 1
+           AND w.{{SEEN}} >= :pile_floor AND (:pile_ceiling = 0 OR w.{{SEEN}} <= :pile_ceiling)
+           AND CASE s.weak WHEN 1 THEN w.{{SEEN}} <= s.{{SEEN}} ELSE w.{{SEEN}} > s.{{SEEN}} END)
      + (SELECT COUNT(*) FROM {{SEEN_ROWS}} o
-         WHERE o.user_id = :viewer AND o.status = :pile_status AND o.{{SEEN}} = s.{{SEEN}}
+         WHERE o.user_id = :viewer AND o.status = :pile_status AND o.weak = s.weak
+           AND o.{{SEEN}} = s.{{SEEN}}
            AND o.pile_id < s.pile_id)
      + 1 AS position
   FROM {{SEEN_ROWS}} s
