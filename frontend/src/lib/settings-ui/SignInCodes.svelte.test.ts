@@ -125,7 +125,7 @@ describe('sign-in codes, on', () => {
 
 	it('turns off with the password, and says the refusal from outside', async () => {
 		draw(true, 8);
-		await settled(() => expect(host.textContent).not.toContain('Few backup codes'));
+		await settled(() => expect(host.textContent).not.toContain('running out of backup codes'));
 		vi.mocked(api.post).mockRejectedValueOnce(
 			new ApiError(
 				403,

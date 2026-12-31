@@ -215,7 +215,7 @@ it('says work that is not held is only queued', async () => {
 
 	const facts = host.querySelector('.facts')?.textContent ?? '';
 	expect(facts).toContain('1,200 files queued');
-	expect(facts).not.toContain('quiet hours to');
+	expect(facts).not.toContain('quiet hours');
 });
 
 /* Never "1 queued": a number with nothing it counts. */

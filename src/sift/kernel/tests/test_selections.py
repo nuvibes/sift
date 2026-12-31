@@ -758,7 +758,7 @@ async def test_a_row_counts_no_file_a_readers_hidden_holds(
         actors.admin.id: f"Mark {kept.files} files",
         other.id: f"Mark {kept.files - 1} files",
     }
-    assert job.note is not None and "needed no change" not in job.note
+    assert job.note is not None and "already up to date" not in job.note
     assert ("Sift couldn't open some files, so it didn't change them." in job.note) is one_is_gone
 
 

@@ -751,7 +751,7 @@ async def test_a_backup_that_would_not_fit_on_the_drive_is_refused_before_anythi
     monkeypatch.setattr(unpacking, "free_bytes", lambda _place: 0)
 
     # The size reads as every size in Sift does: in thousands, never a hand-made figure.
-    with pytest.raises(NoRoomToUnpack, match=r"needs about \d+(\.\d)? (MB|GB), and nothing"):
+    with pytest.raises(NoRoomToUnpack, match=r"needs about \d+(\.\d)? (MB|GB) of free"):
         await backup.restore(exported)
 
     assert not prepared_db.path.with_name(prepared_db.path.name + INCOMING_SUFFIX).exists()

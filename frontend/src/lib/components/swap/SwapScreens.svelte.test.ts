@@ -495,7 +495,7 @@ describe('what a swap carries, as a size', () => {
 		const where = draw(SwapLaunch, { chosen: [], onstarted: () => {} });
 		await new Promise((done) => setTimeout(done, 350));
 		expect(api.weighPicks).not.toHaveBeenCalled();
-		expect(where.textContent).not.toContain('You would send');
+		expect(where.textContent).not.toContain("You'll send");
 	});
 });
 

@@ -19,7 +19,7 @@ def test_an_ordinary_name_is_returned_trimmed() -> None:
 
 
 def test_an_empty_name_is_refused() -> None:
-    with pytest.raises(InvalidFilename, match="Give the file a name"):
+    with pytest.raises(InvalidFilename, match="Enter a name for the file"):
         check_filename("   ")
 
 

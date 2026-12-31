@@ -112,7 +112,7 @@ def test_a_copy_is_read_and_every_count_is_the_databases_own(tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize(
-    ("made", "said"), [({"version": 60}, "version 60"), ({"dirty": 1}, "part way")]
+    ("made", "said"), [({"version": 60}, r"\(60\)"), ({"dirty": 1}, "partly upgraded")]
 )
 def test_a_stash_this_does_not_read_is_refused_with_why(
     tmp_path: Path, made: dict[str, int], said: str

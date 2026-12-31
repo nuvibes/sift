@@ -74,6 +74,6 @@ describe('settings at its own address', () => {
 		expect(page.textContent?.replace(/\s+/g, ' ')).toContain(
 			"Sift couldn't find that settings page."
 		);
-		expect(page.textContent).not.toContain('This page has no settings yet');
+		expect(page.textContent).not.toContain("This page doesn't have any settings yet");
 	});
 });

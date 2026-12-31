@@ -390,7 +390,7 @@ it('draws no Naming faces rows, even from a server that still sends them, and ke
 	sent[0].settings.push(
 		entry('faces.match_confidence', { label: 'Ask about a match above', value: 45 }),
 		entry('faces.attach_confidence', { label: 'Add the name without asking above', value: 60 }),
-		entry('faces.reference_groups', { label: 'Face samples per person', value: 1 })
+		entry('faces.reference_groups', { label: 'Face samples per Person', value: 1 })
 	);
 	mocks.fetchSettings.mockResolvedValue(sent);
 	mocks.faceSettings.mockResolvedValue(feature({}));
@@ -409,7 +409,7 @@ it('draws no Naming faces rows, even from a server that still sends them, and ke
 	expect(host.textContent).not.toContain('Naming faces');
 	expect(host.textContent).not.toContain('Ask about a match above');
 	expect(host.textContent).not.toContain('Add the name without asking above');
-	expect(host.textContent).not.toContain('Face samples per person');
+	expect(host.textContent).not.toContain('Face samples per Person');
 	expect(host.querySelector('[id="faces.regroup"]')?.textContent).toContain('Group faces again');
 });
 

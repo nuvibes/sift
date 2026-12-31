@@ -1032,7 +1032,7 @@ async def test_a_name_typed_wrong_moves_nothing(
     other = _member(service, prepared_db, "Holiday")
     recycle = Bin()
 
-    with pytest.raises(NotDeletable, match="Type Holiday exactly"):
+    with pytest.raises(NotDeletable, match="enter Holiday exactly"):
         await service.delete(other, "holiday", recycle=recycle)
 
     assert recycle.took == []

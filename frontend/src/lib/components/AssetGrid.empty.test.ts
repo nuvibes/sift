@@ -69,7 +69,7 @@ it("draws an empty wall as a page's empty state, never a loose line", async () =
 	document.body.append(host);
 	mounted = mount(AssetGrid, {
 		target: host,
-		props: { query: { tags: 'x' }, title: 'Files', empty: 'Nothing here matches.' }
+		props: { query: { tags: 'x' }, title: 'Files', empty: 'No matches.' }
 	}) as Record<string, unknown>;
 	await settle();
 	await settle();
@@ -77,7 +77,7 @@ it("draws an empty wall as a page's empty state, never a loose line", async () =
 	const empty = host.querySelector<HTMLElement>('.empty[role="status"]');
 	expect(empty, 'no page-scope empty state').not.toBeNull();
 	expect(empty?.classList.contains('block')).toBe(false);
-	expect(empty?.textContent).toContain('Nothing here matches.');
+	expect(empty?.textContent).toContain('No matches.');
 	expect(host.querySelector('p.note')).toBeNull();
 	// And no pager saying "No files" under it: the empty state is the whole screen.
 	expect(host.textContent).not.toContain('No files');
@@ -108,14 +108,14 @@ it('names a search with too many filters, and offers Clear all in place of the e
 	document.body.append(host);
 	mounted = mount(AssetGrid, {
 		target: host,
-		props: { query: { tags: 'x' }, title: 'Files', empty: 'Nothing here matches.' }
+		props: { query: { tags: 'x' }, title: 'Files', empty: 'No matches.' }
 	}) as Record<string, unknown>;
 	await settle();
 	await settle();
 
 	const empty = host.querySelector<HTMLElement>('.empty[role="status"]');
 	expect(empty?.textContent).toContain(reason);
-	expect(host.textContent).not.toContain('Nothing here matches.');
+	expect(host.textContent).not.toContain('No matches.');
 	expect(host.textContent?.split(reason)).toHaveLength(2);
 	const press = [...empty!.querySelectorAll('button')].find(
 		(one) => one.textContent?.trim() === 'Clear all'

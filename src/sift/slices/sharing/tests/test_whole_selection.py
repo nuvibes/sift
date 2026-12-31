@@ -110,12 +110,12 @@ def test_a_share_is_restricted_and_each_taken_back_less_what_was_unticked(
     let_go = _press(client, selected, guest, "restrict", back=True)
     assert let_go["title"] == "Stop restricting from guest sharing-guest: 2 files"
     assert let_go["note"] == (
-        "Stopped restricting from guest sharing-guest: 1 file. 1 file needed no change."
+        "Stopped restricting from guest sharing-guest: 1 file. 1 file was already up to date."
     )
     took = _press(client, selected, guest, "share", back=True)
     assert took["title"] == "Stop sharing with guest sharing-guest: 2 files"
     assert took["note"] == (
-        "Stopped sharing with guest sharing-guest: 1 file. 1 file needed no change."
+        "Stopped sharing with guest sharing-guest: 1 file. 1 file was already up to date."
     )
     assert _granted(client, guest) == [] and _read(client, _MESSAGES, guest) == []
     assert _read(client, _ACTS) == [

@@ -243,7 +243,7 @@ describe('when the users cannot be loaded', () => {
 		flushSync();
 
 		expect(text()).toContain("couldn't load these users");
-		expect(text()).not.toContain('no guests yet');
+		expect(text()).not.toContain('No guests yet');
 	});
 });
 

@@ -214,7 +214,7 @@ describe('which door the panel was opened by', () => {
 
 		document.body.innerHTML = '';
 		await render(A_VIDEO, 'gif');
-		expect(onScreen()).not.toContain('loses no quality');
+		expect(onScreen()).not.toContain("doesn't reduce their quality");
 	});
 });
 

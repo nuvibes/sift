@@ -357,7 +357,7 @@ def test_a_library_in_the_folder_is_deleted_and_the_list_comes_back_without_it(
 
     wrong = app.post(f"{LIBS}/delete", json={"library": work, "name": "work"})
     assert wrong.status_code == 409
-    assert "Type Work exactly" in wrong.json()["detail"]
+    assert "enter Work exactly" in wrong.json()["detail"]
     open_one = app.post(f"{LIBS}/delete", json={"library": running, "name": "x"})
     assert open_one.status_code == 409
     assert taken == []

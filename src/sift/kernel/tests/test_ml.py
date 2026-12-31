@@ -269,12 +269,12 @@ def test_a_device_sift_does_not_know_about_is_refused_with_the_list_of_ones_it_d
 def test_the_feature_that_asked_is_what_the_message_names() -> None:
     """A machine can run more than one of these, so "a device is unavailable" with no subject is
     not something anybody can act on. The caller supplies the word."""
-    with pytest.raises(DeviceUnavailable, match=r"^Recognition was set"):
+    with pytest.raises(DeviceUnavailable, match=r"^Recognition is set"):
         resolve_provider("nvidia", machine(), [CUDA, CPU], feature="Recognition")
 
 
 def test_a_caller_that_names_nothing_still_produces_a_readable_sentence() -> None:
-    with pytest.raises(DeviceUnavailable, match=r"^This feature was set"):
+    with pytest.raises(DeviceUnavailable, match=r"^This feature is set"):
         resolve_provider("nvidia", machine(), [CUDA, CPU])
 
 
@@ -708,7 +708,7 @@ async def test_the_runtime_is_not_allowed_to_fall_back_to_the_processor_quietly(
     assert loaded.session.get_providers()[0] == CUDA
 
     monkeypatch.setattr(onnxruntime, "InferenceSession", FallenSession)
-    with pytest.raises(DeviceUnavailable, match="opened on CPUExecutionProvider instead"):
+    with pytest.raises(DeviceUnavailable, match="opened on CPUExecutionProvider"):
         Runner(store, machine(cuda=True), device="nvidia").load(weight)
 
 
@@ -1008,7 +1008,7 @@ def test_a_look_never_waits_and_asks_once_behind(
     held.set()
     with pytest.raises(DeviceUnavailable):
         question.ask(settings, "Recognition")
-    with pytest.raises(DeviceUnavailable, match="Smart Search can't run on this device"):
+    with pytest.raises(DeviceUnavailable, match="Smart Search can't run because"):
         question.look(settings, "Smart Search")
     assert len(asked) == 1
 

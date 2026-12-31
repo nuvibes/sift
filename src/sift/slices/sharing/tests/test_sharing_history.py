@@ -66,7 +66,7 @@ def test_a_share_names_the_thing_and_the_guest_and_links_both(
         )
 
     private, shared = feed_lines(client)[:2]
-    assert private["what"] == "You kept the tag seeded tag private from guest sharing-guest"
+    assert private["what"] == "You kept the Tag seeded tag private from guest sharing-guest"
     # Two whole folders and the library are one press: nothing is named "a share".
     assert shared["what"] == ("You shared the whole library and 2 folders with guest sharing-guest")
     assert _linked(shared)["sharing-guest"] == GUESTS
@@ -117,5 +117,5 @@ def test_a_group_is_said_as_the_group_and_two_of_them_as_two(
         },
     )
     line = feed_lines(client)[0]
-    assert line["what"] == "You shared the tag seeded tag with the group Cousins"
+    assert line["what"] == "You shared the Tag seeded tag with the group Cousins"
     assert _linked(line)["Cousins"] == GROUPS

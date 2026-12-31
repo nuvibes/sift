@@ -235,4 +235,4 @@ async def test_a_mark_that_fails_leaves_the_task_its_own_end(
 
     job = await job_queue.get(job_id)
     assert job is not None and job.state == "failed"
-    assert "is where it was" in str(job.error)
+    assert "couldn't find this file" in str(job.error)

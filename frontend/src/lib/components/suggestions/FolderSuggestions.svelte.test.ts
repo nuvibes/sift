@@ -426,7 +426,7 @@ describe('what the row says', () => {
 			const root = await render();
 
 			expect(root.textContent).toContain(said);
-			expect(root.textContent).not.toContain('found no faces');
+			expect(root.textContent).not.toContain("didn't find any faces");
 		}
 	);
 

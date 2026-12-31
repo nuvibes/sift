@@ -135,7 +135,7 @@ def test_renaming_a_song_renames_every_files_music_field_and_says_so(
     assert answer.json()["name"] == "Blue - Marla Quist"
     assert {field_of(client, one) for one in (clips.first, clips.second)} == {"Blue - Marla Quist"}
     # Its own page says the song by name, as every page does.
-    assert "You renamed the song Blue - Marla Quist from Blue" in _history(client, song)
+    assert "You renamed the Song Blue - Marla Quist from Blue" in _history(client, song)
 
 
 def test_a_file_put_on_a_song_by_hand_moves_from_its_other_song_and_comes_off_again(

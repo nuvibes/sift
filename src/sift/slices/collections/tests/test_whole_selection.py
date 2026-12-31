@@ -69,7 +69,7 @@ def test_a_collections_own_wall_is_selected_by_its_id_and_never_by_its_name(
     assert selected["files"] == client.get(f"/api/collections/{made}/items").json()["total"] == 2
     put = press_on_selection(client, "/api/assets/tags", selected["id"], tag_ids=[tag], add=True)
 
-    assert put == "Added the tag low sun to 2 files."
+    assert put == "Added the Tag low sun to 2 files."
     tagged = client.get("/api/assets", params={"tags": tag}).json()["items"]
     assert {one["id"] for one in tagged} == {library.first, library.second}
 

@@ -305,7 +305,7 @@ it('says the folders could not be read, not that there are none, and reads them 
 	const onsubmit = await press({ value: 'https://www.tiktok.com/@someone/video/1' });
 	expect(onsubmit).not.toHaveBeenCalled();
 	expect(words(host)).toContain("Sift couldn't load your folders. Try again in a moment.");
-	expect(words(host)).not.toContain('Sift has no folder');
+	expect(words(host)).not.toContain('You need a library folder');
 	await vi.waitFor(() =>
 		expect(
 			vi.mocked(api.get).mock.calls.filter(([path]) => path === '/library/folders')

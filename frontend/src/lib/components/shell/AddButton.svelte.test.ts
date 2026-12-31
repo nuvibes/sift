@@ -313,7 +313,7 @@ describe("the panel's words and its last row", () => {
 		let answer: (body: unknown) => void = () => {};
 		vi.mocked(api.get).mockImplementationOnce(() => new Promise((done) => (answer = done)));
 		render();
-		expect(panel()?.textContent).not.toContain('Sift has no folder');
+		expect(panel()?.textContent).not.toContain('You need a library folder');
 		answer({ folders: [{ id: 'f1', name: 'Clips', rel_path: 'Clips', writable: false }] });
 		await vi.waitFor(() => {
 			flushSync();
@@ -337,7 +337,7 @@ describe("the panel's words and its last row", () => {
 		await vi.waitFor(() => expect(defaultAsked).toBe(true));
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		flushSync();
-		expect(panel()?.textContent).not.toContain('Sift has no folder');
+		expect(panel()?.textContent).not.toContain('You need a library folder');
 		expect(panel()?.textContent).not.toContain('Download folder');
 		expect(panel()?.textContent).toContain(FOLDERS_UNREAD);
 	});

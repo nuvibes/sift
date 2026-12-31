@@ -100,7 +100,7 @@ async function draw(enabled: boolean, state: Record<string, unknown> = {}): Prom
 			settings: [
 				entry('watermarks.enabled', { label: 'Scan files for Site watermarks', value: enabled }),
 				entry('watermarks.device', {
-					label: 'Run watermark scans on',
+					label: 'Run watermark recognition on',
 					value: 'cpu',
 					choices: ['cpu', 'nvidia'],
 					choice_labels: ['CPU', 'GPU']
@@ -212,11 +212,11 @@ describe('the models', () => {
 
 	it('draws the device row on More settings, not on the pane', async () => {
 		await draw(true);
-		expect(host.textContent).not.toContain('Run watermark scans on');
+		expect(host.textContent).not.toContain('Run watermark recognition on');
 		press('watermarks.more').click();
 		await settle();
 
-		expect(host.textContent).toContain('Run watermark scans on');
+		expect(host.textContent).toContain('Run watermark recognition on');
 	});
 });
 
