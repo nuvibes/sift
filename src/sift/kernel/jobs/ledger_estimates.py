@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 
 from sift.kernel.db import Database, Row
 from sift.kernel.jobs import time_left
-from sift.kernel.jobs.families import LONG_PASSES, Family
+from sift.kernel.jobs.families import LONG_PASSES, Family, products_of
 from sift.kernel.jobs.ledger_run import DUE, STEPPED, Run, by_itself
 from sift.kernel.jobs.ledger_store import (
     _LAST_RUNS_OF_FAMILY,
@@ -78,6 +78,13 @@ class Estimates:
 
     def open_run(self, family: Family) -> Run | None:
         return self._open.get(family)
+
+    def run_making(self, family: Family) -> Run | None:
+        """The pass's open run, else the open one of another whose tasks make its products too: a
+        press of Fingerprint runs as Generate's tasks."""
+        products = products_of(family)
+        others = (one for one in self._open.values() if any(key in one.spans for key in products))
+        return self._open.get(family) or next(others, None)
 
     def made_since(self, moment: float) -> set[str]:
         """The products of the open runs a job for which began or ended since this moment (wall

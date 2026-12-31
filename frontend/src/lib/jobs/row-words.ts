@@ -4,7 +4,7 @@ import type { HistoryPiece } from '$lib/components/common/history';
 import { pieceOf, type ToastPiece } from '$lib/components/common/toast-pieces';
 import { counted } from '$lib/entity/entity-counts';
 import { toasts } from '$lib/shell/toasts.svelte';
-import { stepsLeft, subjectPiece, type Job, type JobsPage } from './family';
+import { shownState, stepsLeft, subjectPiece, type Job, type JobsPage } from './family';
 import { COPY } from './JobsScreen.search';
 import { startsIn } from './labels';
 import { LABELS } from '$lib/components/common/Badge.svelte';
@@ -47,7 +47,9 @@ export function whyOf(job: Job): string | null {
 /** Whether a row says its note: while it runs or is paused, and once it is done or canceled, where
  * it is what the task did. The server drops a running task's note as it is canceled. */
 function saysItsNote(job: Job): boolean {
-	return ['running', 'paused', 'done', 'canceled'].includes(job.state);
+	// One a pause of everything holds is still queued on its own row, with what it had done.
+	const paused = shownState(job) === 'paused';
+	return paused || ['running', 'paused', 'done', 'canceled'].includes(job.state);
 }
 
 /** The second line: what is being done, a running or ended job's note, and on a folded row what is

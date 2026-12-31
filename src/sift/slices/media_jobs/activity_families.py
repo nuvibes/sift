@@ -758,7 +758,7 @@ def ending(
         return answer
     for key in since:
         row = answer[key]
-        run = ledger.open_run(Family(key))
+        run = ledger.run_making(Family(key))
         if run is None or run.stopped or row.outstanding > 0 or row.waiting <= 0 or key in alone:
             continue
         answer[key] = row.model_copy(update={"outstanding": 1})

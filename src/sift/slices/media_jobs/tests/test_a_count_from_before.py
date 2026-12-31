@@ -79,6 +79,36 @@ async def test_a_pressed_run_is_under_way_until_what_it_left_is_counted(
     assert row.record.state == ("working" if done else "idle")
 
 
+async def test_a_pass_another_s_tasks_did_is_under_way_until_it_is_counted(
+    temp_db: Database,
+) -> None:
+    """Fingerprint pressed alone runs as Generate's tasks, so its own run is never open."""
+    register_handler("fingerprint_file", _nothing, name="Reading", family=Family.FINGERPRINT)
+    await temp_db.initialize_schema()
+    book = Ledger(temp_db, families_of={"make_files": Family.GENERATE})
+    left = {
+        "fingerprint_file": KindOfWork(done=7, outstanding=0, failed=0, waiting=3, total=10),
+    }
+
+    async def state() -> tuple[str, int]:
+        rows = await _families(
+            left,
+            book,
+            Switchboard(),
+            standing={"fingerprint_file": 3},
+            recount=1.0,
+            ended={"fingerprint_file"},
+        )
+        row = rows["fingerprint"]
+        return row.record.state, row.outstanding
+
+    assert await state() == ("idle", 0), "no run made any"
+    book.finished(
+        "make_files", duration_ms=1000, ok=True, media_type="image", products=["fingerprints"]
+    )
+    assert await state() == ("working", 1), "its time stays with it"
+
+
 async def test_what_a_pressed_run_s_tasks_made_ended_with_them(temp_db: Database) -> None:
     """One task makes several products and is counted under none: Fingerprint, run on a press, said
     "88 files left" beside a Run now for the second between its end and the count."""

@@ -125,14 +125,14 @@
 
 	/* What a pause of a run names: the task whose work its type is, where one run is all of it. A
 	   pass's run is one of many, so it has no pause of its own, and once paused it goes on with the
-	   pass. */
+	   pass; a run of no row goes on by its own type. */
 	function pauses(type: string, paused: boolean): readonly Which[] {
 		const every = groups.flatMap((one) => (one.id === 'other' ? one.rows : []));
 		const own = every.find((row) => row.which.some((one) => one.type === type))?.which ?? [];
 		if (own.length > 0 || !paused) return own;
 		const passes = Object.entries((imports.tasks ?? queue.page)?.families ?? {});
 		const [family] = passes.find(([, pass]) => pass.types.includes(type)) ?? [];
-		return family ? [{ family: family as Which['family'] }] : [];
+		return [family ? { family: family as Which['family'] } : { type }];
 	}
 </script>
 

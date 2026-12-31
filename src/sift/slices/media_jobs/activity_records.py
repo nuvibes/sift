@@ -123,7 +123,10 @@ def _facts(
     pressed = reads.presses is not None and family in reads.presses and reads.presses[family].alone
     unread, walked = (0, 0) if pressed else _on_the_way(row, family, coming, unread_by)
     files = min(total - on_request, unread + walked)
-    run = None if reads.ledger is None else reads.ledger.open_run(family)
+    ledger = reads.ledger
+    run = None if ledger is None else ledger.open_run(family)
+    if recounting and ledger is not None:
+        run = ledger.run_making(family)
     # Between two of its tasks, or two files the read hands it, the run is still going.
     going_on = run is not None and not run.stopped and (total > on_request or recounting)
     if row.on_the_way and total > 0 and (files or later):

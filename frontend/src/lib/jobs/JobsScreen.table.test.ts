@@ -255,6 +255,24 @@ describe('a row of the table', () => {
 		);
 	});
 
+	it('says how far a delete got under a pause of everything, and resumes it alone', async () => {
+		const steps = {
+			...{ count: 0, by_state: {}, state: 'paused' as const, subject: null, subject_id: null },
+			...{ failure: null, at_least: false, cap: 1000 }
+		};
+		const gone = { type: 'delete_files', name: 'Delete 90 files from disk', steps };
+		const note = 'Deleted 64 files from disk. Stopped with 26 files still to do.';
+		page = queuePage({ jobs: [run('d1', { ...gone, note })], total: 1, paused: true });
+		await open();
+		press('Show more: the details of Delete 90 files from disk').click();
+		flushSync();
+		expect(words(host)).toContain(note);
+		press('Resume: Delete 90 files from disk').click();
+		await vi.waitFor(() =>
+			expect(posted).toEqual([{ path: '/jobs/resume', body: { type: 'delete_files' } }])
+		);
+	});
+
 	it('runs a task at rest, and offers no press to one that is off', async () => {
 		answers = { '/tasks/duplicates/run': { job_ids: ['j1'], starts_at: null } };
 		await open();
