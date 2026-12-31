@@ -112,7 +112,7 @@ export function switchOffer(offer: SemanticSwitch): string {
 		`The new models show the picture you're looking for first ${offer.found_first_after}% of the time, ` +
 		`compared with ${offer.found_first_now}% for your current models.`;
 	const how =
-		"Sift processes your files again in the background. Smart Search keeps working, and changes to the new models when it's done.";
+		'Sift processes your files again in the background. Smart Search keeps working with your current models, and changes to the new models when Sift is done. Files you import before then appear in Smart Search after the change.';
 	const costs: string[] = [];
 	const download = offer.download_bytes > 0 ? size(offer.download_bytes) : null;
 	if (download) costs.push(`It downloads ${download} of models`);

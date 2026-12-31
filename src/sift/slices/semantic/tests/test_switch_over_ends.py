@@ -250,7 +250,7 @@ async def test_no_number_of_walks_strands_a_file_that_can_be_described(
 
     await library.queue.enqueue_when_settled(jobs.SEMANTIC_SWITCH_CHECK)
     await library.run()
-    assert await library.has(late) == (True, True)
+    assert await library.has(late) == (False, True)
 
     library.refusing.clear()
     await jobs.ask_for_walk(library.queue, library.service, requested_by="somebody")
@@ -333,7 +333,7 @@ async def test_a_cancel_holds_the_switch_over_until_a_press_however_long_ago(
     tmp_path: Path,
 ) -> None:
     """No start, import or check walks over it, also once the canceled tasks have left the
-    queue's records; Run now does."""
+    queue's records, and a file imported meanwhile is found by a search; Run now ends it."""
     walk = await library.queue.enqueue(jobs.SEMANTIC_SWITCH, {})
     await library.database.execute(
         "UPDATE jobs SET state = 'done', started_at = created_at WHERE id = ?", (walk,)

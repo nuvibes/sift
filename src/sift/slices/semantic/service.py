@@ -638,15 +638,16 @@ class SemanticService:
         """How many moments are held. Zero where the index cannot exist at all."""
         return await self._store.count()
 
-    async def describe_asset(self, asset_id: str) -> int:
+    async def describe_asset(self, asset_id: str, *, on_hold: bool = False) -> int:
         """Read one file, describe its moments and keep them; an unreadable file gets a verdict.
 
         During a switch-over with the new set alone, so no file is described twice; before its
-        models are here the file is left to the switch-over's own walk."""
+        models are here the file is left to the switch-over's own walk. One a cancel holds
+        (`on_hold`) may never end, so the file is described with the set read."""
         readiness = await self._readiness_for_work()
         if not readiness.ready:
             return 0
-        beside = await self.beside_embedder()
+        beside = None if on_hold else await self.beside_embedder()
         if beside is None:
             return await self._describe_with(asset_id, await self.embedder())
         if not beside.installed():

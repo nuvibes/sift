@@ -108,7 +108,7 @@ class Recording:
     async def readiness(self) -> Readiness:
         return self._readiness
 
-    async def describe_asset(self, asset_id: str) -> int:
+    async def describe_asset(self, asset_id: str, *, on_hold: bool = False) -> int:
         self.described.append(asset_id)
         return self.frames
 

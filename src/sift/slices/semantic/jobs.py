@@ -315,7 +315,8 @@ async def describe(
         return
 
     asset_id = str(context.payload["asset_id"])
-    frames = await service.describe_asset(asset_id)
+    held = await on_hold(context.queue, service)
+    frames = await service.describe_asset(asset_id, on_hold=held)
     if frames:
         await context.queue.settle_into(settles_into)
     if (await service.library_set()).beside is not None:
