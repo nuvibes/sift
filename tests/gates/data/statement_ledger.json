@@ -7132,6 +7132,15 @@
     "80000": 16
    }
   },
+  "select:visibility_owed#32e74a0f": {
+   "stage": "db.write",
+   "steps": {
+    "20000": 0,
+    "80000": 2496
+   },
+   "why": "a write that lands while a page of the kept counts is read says which files it touched, so the page is dropped if it holds one: by the files that write touched",
+   "per": "library"
+  },
   "select:visibility_owed#5f4adeaa": {
    "stage": "db.read",
    "steps": {
