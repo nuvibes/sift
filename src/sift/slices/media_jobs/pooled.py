@@ -17,10 +17,12 @@ from sift.kernel.jobs import registered_product_carriers, time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead
+from sift.kernel.jobs.registry import registered_alone
 from sift.kernel.jobs.task_state import NoEnd
 from sift.kernel.jobs.time_left import ANY_KIND, Import, Key
 from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.elsewhere import Elsewhere, last_of, less, with_time
+from sift.slices.media_jobs.frames_left import at_their_like, by_frames
 from sift.slices.media_jobs.job_types import PROBE
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 
@@ -284,9 +286,8 @@ def _own_work(
     rows: Mapping[Family, FamilyOfWork],
     work: Mapping[str, KindOfWork],
     kinds: Mapping[str, Mapping[str, float]],
-) -> tuple[dict[Family, dict[Key, float]], dict[Key, float], dict[str, int]]:
-    """Each pass's own items left, all of them together, and their queues."""
-    passes: dict[Key, float] = {}
+) -> tuple[dict[Family, dict[Key, float]], dict[str, int]]:
+    """Each pass's own items left, and their queues."""
     queued: dict[str, int] = {}
     own: dict[Family, dict[Key, float]] = {}
     for family, row in rows.items():
@@ -296,10 +297,17 @@ def _own_work(
         off = {part.type for part in row.parts if not part.on}
         types = [one for one in row.types if one in work and one not in off]
         own[family] = _left(_without_carriers(types, work), work, kinds)
-        for key, n in own[family].items():
-            passes[key] = passes.get(key, 0.0) + n
         queued.update({one: work[one].outstanding for one in types})
-    return own, passes, queued
+    return own, queued
+
+
+def _together(each: Iterable[Mapping[Key, float]]) -> dict[Key, float]:
+    """The items of several passes, all of them together."""
+    found: dict[Key, float] = {}
+    for mine in each:
+        for key, n in mine.items():
+            found[key] = found.get(key, 0.0) + n
+    return found
 
 
 def _with_the_few(
@@ -529,26 +537,31 @@ def _seconds(
 
 
 def _task_against_done(
-    ledger: Ledger, family: Family, mine: Mapping[Key, float], prices: Mapping[Key, float]
+    ledger: Ledger,
+    family: Family,
+    mine: Mapping[Key, float],
+    framed: Mapping[Key, float],
+    prices: Mapping[Key, float],
 ) -> float:
-    """What a task of the files left (`mine`) costs over what one of those finished did, by their
-    kinds' prices: a video costs many of a picture. 1.0 with a kind of either not known."""
+    """What a task of the files left (`mine`, and as frames `framed`) costs over what one of those
+    finished did, by their kinds' prices: a video costs many of a picture, and a long one many of
+    a short one. 1.0 with a kind of either not known."""
     left: dict[str, float] = {}
+    frames: dict[str, float] = {}
     types: dict[str, float] = {}
     for (job_type, kind), n in mine.items():
         if n > 0:
             left[kind] = left.get(kind, 0.0) + n
+            frames[kind] = frames.get(kind, 0.0) + framed[(job_type, kind)]
             types[job_type] = types.get(job_type, 0.0) + n
     done = {kind: n for kind, n in ledger.kinds_done(family).items() if n > 0}
-    if len({*left, *done}) < 2:
-        return 1.0
 
-    def each(kinds: Mapping[str, float]) -> float | None:
-        files = {(one, kind): n * w for one, w in types.items() for kind, n in kinds.items()}
-        cost, whole = time_left.priced_part(files, prices)
+    def each(kinds: Mapping[str, float], read: Mapping[str, float]) -> float | None:
+        items = {(one, kind): n * w for one, w in types.items() for kind, n in read.items()}
+        cost, whole = time_left.priced_part(items, prices)
         return cost / sum(kinds.values()) if whole and cost > 0 and ANY_KIND not in kinds else None
 
-    ahead, behind = each(left), each(done)
+    ahead, behind = each(left, frames), each(done, ledger.kinds_done(family, frames=True))
     return 1.0 if ahead is None or behind is None else ahead / behind
 
 
@@ -562,9 +575,9 @@ def _same_window(
     kinds: Collection[str] = (),
 ) -> float:
     """The worker seconds left from the minutes the pace is read over: the tasks left at the tasks
-    a second finished over those same minutes, times the pace. Items priced at the newest few
-    hundred finished, over a pace read across up to an hour, are two samples of different items;
-    a task's products are counted as items, so the rate is of tasks. Unchanged with no `tasks`.
+    a second finished over those same minutes, times the pace, both as the frames read. Items
+    priced at the newest few hundred finished, over a pace read across up to an hour, are two
+    samples of different items; a task's products are counted as items, so the rate is of tasks. Unchanged with no `tasks`.
     With the `carried` files at that rate on top: the pass ends with them. Unchanged too where
     those minutes did other `kinds` of file."""
     if not tasks and not carried:
@@ -575,7 +588,8 @@ def _same_window(
         return worked
     if kinds and len({*kinds, *ledger.kinds_done(family, within)} - {ANY_KIND}) > 1:
         tasks = None
-    own = pace * tasks / rate.per_second if tasks else worked
+    read = ledger.rate(family, time_left.FRAMES, within) if tasks else None
+    own = worked if read is None or not tasks else pace * tasks / read.per_second
     return own + pace * (carried or 0.0) / rate.per_second
 
 
@@ -871,7 +885,12 @@ async def _of_the_maker(
         return maker
     row = answer[family.value]
     found = await ledger.estimate(
-        family, [], left=other.left, at_once=workers, tasks=other.tasks or None
+        family,
+        [],
+        left=other.left,
+        at_once=workers,
+        tasks=other.tasks or None,
+        frames=other.frames,
     )
     now = time.monotonic()
     if found is not None:
@@ -887,6 +906,7 @@ async def _of_the_maker(
 def _each_priced(
     rows: Mapping[Family, FamilyOfWork],
     own: Mapping[Family, Mapping[Key, float]],
+    framed: Mapping[Family, Mapping[Key, float]],
     read: Mapping[Key, float],
     work: Mapping[str, KindOfWork],
     prices: Mapping[Key, float],
@@ -895,11 +915,13 @@ def _each_priced(
     counting: Collection[Family],
     ledger: Ledger,
 ) -> dict[Family, Priced]:
-    """Each row's figure by itself, before what the others and the pool say of it."""
+    """Each row's figure by itself, before what the others and the pool say of it: its `own` files
+    left, and those `framed`, as the frames they are read by."""
     figs: dict[Family, Priced] = {}
     for family, row in rows.items():
         mine = own.get(family, {})
-        types_left = _types_left(read if family is Family.SCAN else mine, row, work)
+        frames = framed.get(family, {})
+        types_left = _types_left(read if family is Family.SCAN else frames, row, work)
         carried = _carried_left(row, work, mine)
         said = price(
             family,
@@ -908,10 +930,17 @@ def _each_priced(
             carried=carried,
             kinds_left={kind for _type, kind in mine} - {ANY_KIND},
         )
+        if ledger.throughput(family).one_at_a_time and _mostly_queued(row, work):
+            # What it has finished ran one at a time, and what is left will not.
+            said = said._replace(seconds=None, pace=None)
         most = None
         if said.at_least and family not in counting:
-            most = time_left.pictures_at_most(mine, prices)
-        against = _task_against_done(ledger, family, mine, prices)
+            # A picture at what a whole video costs, not a frame of one.
+            a_file = {
+                key: prices[key] * frames[key] / n for key, n in mine.items() if key in prices
+            }
+            most = time_left.pictures_at_most(mine, {**prices, **a_file})
+        against = _task_against_done(ledger, family, mine, frames, prices)
         figs[family] = said._replace(files=files_left(row, work), most=most, against=against)
     return figs
 
@@ -928,6 +957,7 @@ async def _priced_each(
     figures: dict[str, Priced] | None = None,
     unread: FilesToRead | None = None,
     recount: float | None = None,
+    frames: Mapping[Key, float] | None = None,
 ) -> dict[str, FamilyOfWork]:
     """Each row at its own pace measured across its runs, else "Measuring."; `alone` rows keep their
     own. The time of a row still `counting` is the least the files counted so far take. What each
@@ -936,8 +966,11 @@ async def _priced_each(
     rows = {one: answer[one.value] for one in LONG_PASSES if one.value in answer}
     stopped = _all_stopped(rows, ledger)
     reading = Family.SCAN in rows and rows[Family.SCAN].waiting > 0
-    own, passes, in_line = _own_work(rows, work, kinds)
-    prices = _with_the_few(_carried_prices(ledger.prices(), rows, work, kinds), own, ledger)
+    own, in_line = _own_work(rows, work, kinds)
+    framed = {family: by_frames(mine, frames or {}, ledger) for family, mine in own.items()}
+    passes = _together(framed.values())
+    prices = at_their_like(_carried_prices(ledger.prices(), rows, work, kinds), own)
+    prices = _with_the_few(prices, own, ledger)
     prices = time_left.pictures_apart(prices, passes)
     read = _left([PROBE], work, kinds) if reading else {}
     if (settling := _settling(ledger, sum(read.values()))) is not None:
@@ -960,14 +993,14 @@ async def _priced_each(
     if read_seconds is None and settling is not None and Family.SCAN not in counting:
         read_seconds = sum(read.values()) / settling
     # A kind nothing has priced yet is left out: the rest is the least the pass takes.
-    priced = {family: _fitted(ledger, family, mine, prices) for family, mine in own.items()}
-    by_itself = _with_no_read(ledger, rows, work, kinds, prices, own)
+    priced = {family: _fitted(ledger, family, mine, prices) for family, mine in framed.items()}
+    by_itself = _with_no_read(ledger, rows, work, kinds, prices, framed)
     spare = pool_bound and _spare(rows, workers)
-    tasks = {family: _tasks_left(mine, rows[family], work) for family, mine in own.items()}
+    tasks = {family: _tasks_left(mine, rows[family], work) for family, mine in framed.items()}
     items = {family: sum(mine.values()) for family, mine in own.items()}
     price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
     price = partial(price, uncounted=counting, alone=by_itself, spare=spare, items=items)
-    figs = _each_priced(rows, own, read, work, prices, price, tasks, counting, ledger)
+    figs = _each_priced(rows, own, framed, read, work, prices, price, tasks, counting, ledger)
     settled = _settled(rows, figs, now := time.monotonic(), ledger)
     figs = _after_the_others(rows, figs, settled, ledger, prices) if spare else figs
     bounds = _bounds(rows, figs, stopped, ledger, settled, work, workers) if pool_bound else {}
@@ -1020,6 +1053,12 @@ def files_left(row: FamilyOfWork, work: Mapping[str, KindOfWork]) -> int:
     """The row's files left: a task makes every product a file lacks, so the most files any one of
     its types waits for, not their sum."""
     return max((kind.waiting or 0 for one in row.types if (kind := work.get(one))), default=0)
+
+
+def _mostly_queued(row: FamilyOfWork, work: Mapping[str, KindOfWork]) -> bool:
+    """Whether most of the row's files left have a task of their own in the queue."""
+    apart = [one for one in row.types if one in work and one not in registered_alone()]
+    return 2 * sum(work[one].outstanding for one in apart) > files_left(row, work)
 
 
 def _unsettled(

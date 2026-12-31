@@ -11,6 +11,7 @@ from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from sift.kernel.db import Database, Row
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.families import LONG_PASSES, Family, products_of
+from sift.kernel.jobs.ledger_counts import Timed
 from sift.kernel.jobs.ledger_run import DUE, STEPPED, Run, by_itself
 from sift.kernel.jobs.ledger_store import (
     _LAST_RUNS_OF_FAMILY,
@@ -68,8 +69,8 @@ class Estimates:
     _profile: str
     _families: dict[str, Family]
     _open: dict[Family, Run]
-    _priced: dict[Key, deque[float]]
-    _priced_alone: dict[Key, deque[float]]
+    _priced: dict[Key, deque[Timed]]
+    _priced_alone: dict[Key, deque[Timed]]
     _throughput: dict[Family, Throughput]
     _tasks: time_left.TaskPace
     _spans: deque[list[int | None]]
@@ -97,17 +98,23 @@ class Estimates:
         }
 
     def prices(self, *, alone: bool = False) -> dict[Key, float]:
-        """Seconds a worker spent on one item, by type and kind, where enough were timed; `alone`,
-        of the items finished with no read going beside them."""
+        """Seconds a worker spent on one frame an item read (`frames_read`; a picture is one), by
+        type and kind, where enough items were timed; `alone`, of those finished with no read
+        going beside them. Of items left, each counts as the frames it will read."""
         return {
-            key: sum(one) / len(one)
+            key: sum(job.seconds for job in one) / sum(job.frames for job in one)
             for key, one in (self._priced_alone if alone else self._priced).items()
-            if len(one) >= FEWEST_PRICED
+            if sum(job.files for job in one) >= FEWEST_PRICED
         }
 
     def timed(self, job_type: str) -> list[float]:
-        """The seconds a worker spent on each of the type's newest items, however few."""
-        return list(self._priced.get((job_type, ANY_KIND), ()))
+        """The seconds a worker spent on a frame of each of the type's newest items, however few."""
+        return [job.seconds / job.frames for job in self._priced.get((job_type, ANY_KIND), ())]
+
+    def frames_each(self, item: Key) -> float:
+        """The mean frames the newest items of this type and kind read, 1 before any."""
+        found = self._priced.get(item, ())
+        return sum(job.frames for job in found) / sum(job.files for job in found) if found else 1.0
 
     def throughput(self, family: Family) -> Throughput:
         return self._throughput.setdefault(family, Throughput())
@@ -236,10 +243,13 @@ class Estimates:
                 out[job_type] = took
         return out
 
-    def kinds_done(self, family: Family, within: float = time_left.RATE_OVER) -> dict[str, float]:
-        """The family's tasks finished by kind of file, over the minutes its rate is read over."""
+    def kinds_done(
+        self, family: Family, within: float = time_left.RATE_OVER, *, frames: bool = False
+    ) -> dict[str, float]:
+        """The family's tasks finished by kind of file, or the `frames` they read, over the
+        minutes its rate is read over."""
         found = self._throughput.get(family)
-        return {} if found is None else found.kinds(time.monotonic(), within)
+        return {} if found is None else found.kinds(time.monotonic(), within, frames=frames)
 
     def hours_explained(
         self, family: Family, job_type: str, prices: Mapping[Key, float], hours: int
@@ -472,19 +482,21 @@ class Estimates:
         kinds: Mapping[str, float] | None = None,
         tasks: Mapping[time_left.Task, int] | None = None,
         since: float = 0.0,
+        frames: Mapping[time_left.Task, float] | None = None,
     ) -> Estimate | None:
         """How long the family's remaining work will take, between two bounds, or None.
 
         The history's pace, by kind where `kinds` is given; where the history cannot price it (a
         first pass, which no closed run has priced), the open run's own finished items at its
         measured rate; else a floor from the benchmark's `first_prices` for the videos left.
-        A press's own `tasks` going, begun at `since` (seconds), are priced by themselves.
+        A press's own `tasks` going, begun at `since` (seconds), are priced by themselves, each
+        at the `frames` one of it reads where they are known.
         """
         if left <= 0:
             return None
         workers = max(1, at_once)
         if tasks:
-            return await self._of_tasks(tasks, left, workers, since)
+            return await self._of_tasks(tasks, left, workers, since, frames)
         shares = _shares(kinds)
         kept = await self._kept(family)
         if shares:
@@ -504,20 +516,25 @@ class Estimates:
         )
 
     async def _of_tasks(
-        self, tasks: Mapping[time_left.Task, int], left: float, workers: int, since: float
+        self,
+        tasks: Mapping[time_left.Task, int],
+        left: float,
+        workers: int,
+        since: float,
+        frames: Mapping[time_left.Task, float] | None = None,
     ) -> Estimate | None:
         """A press's `left` tasks at what its own cost and how many went at once. A kind none of
         its own has priced yet is taken at what tasks of its type cost in the runs before."""
         now = time.monotonic()
         began = now - max(0.0, time.time() - since)
-        found = self._tasks.seconds(tasks, left, workers, began, press=since)
+        found = self._tasks.seconds(tasks, left, workers, began, press=since, frames=frames)
         if found is not None:
             low, high = time_left.band(found[0])
             return Estimate(int(low), int(high), items=found[1], at_once=workers)
         cheap: dict[time_left.Task, float] = {}
         dear: dict[time_left.Task, float] = {}
         items: dict[str, int] = {}
-        own = self._tasks.prices({one[0] for one in tasks}, began)
+        own = self._tasks.prices({one[0] for one in tasks}, began, frames)
         for task in tasks:
             if task in own:
                 cheap[task], dear[task] = time_left.band(own[task])
@@ -551,12 +568,14 @@ class Estimates:
             if len(job_types) == 1
             else None
         )
-        each = time_left.each_item(prices if found is None else found.prices, job_types, shares)
+        a_frame = prices if found is None else found.prices
+        a_file = {item: price * self.frames_each(item) for item, price in a_frame.items()}
+        each = time_left.each_item(a_file, job_types, shares)
         if family not in self._open or each is None:
             return None
         rate = self.realized(family, prices, time_left.PACE_AT_LEAST)
         low, high = time_left.measured(left * each, rate, workers)
-        timed = sum(len(self._priced.get((one, ANY_KIND), ())) for one in job_types)
+        timed = sum(job.files for one in job_types for job in self._priced.get((one, ANY_KIND), ()))
         return Estimate(low, high, items=timed, at_once=workers)
 
     async def _estimate_by_kind(

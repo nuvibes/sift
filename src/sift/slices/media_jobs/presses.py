@@ -6,6 +6,7 @@ All presses still going in a family are one run, read from the queue so a restar
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -17,6 +18,7 @@ from sift.kernel.jobs import (
     registered_product_carriers,
 )
 from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_FAMILIES, PRODUCT_TYPES, Family
+from sift.kernel.jobs.frames_read import frames_each
 from sift.kernel.jobs.queue import LiveWork, PressedWork
 from sift.kernel.jobs.time_left import Task, task_of
 
@@ -62,6 +64,8 @@ class Presses:
     tasks: dict[Task, int] = field(default_factory=dict)
     """The presses' live rows by task, those of other families among them where one type of task
     makes this family's products and theirs: they wait in one line."""
+    frames: dict[Task, float] = field(default_factory=dict)
+    """The mean frames one of `tasks` reads of a video, where its videos' lengths are known."""
     coming: int = 0
     """Files the pages of those runs have still to hand out (`_coming`)."""
     since: int = 0
@@ -174,20 +178,26 @@ def _tally_live(
             began[family] = min(began.get(family, line.since), line.since)
     for family, since in began.items():
         answer[family].since = since
-        answer[family].tasks = _tasks_of(family, lines, carriers)
+        answer[family].tasks, answer[family].frames = _tasks_of(family, lines, carriers)
     return answer, began
 
 
-def _tasks_of(family: Family, lines: list[LiveWork], carriers: Collection[str]) -> dict[Task, int]:
-    """The presses' live rows of every type that makes something of this family's, by task."""
+def _tasks_of(
+    family: Family, lines: list[LiveWork], carriers: Collection[str]
+) -> tuple[dict[Task, int], dict[Task, float]]:
+    """The presses' live rows of every type that makes something of this family's, by task, and
+    the mean frames one of each reads of its video."""
     mine = [line for line in lines if line.pressed or line.folders]
     types = {line.type for line in mine if family in families_of(line, carriers)}
     tasks: dict[Task, int] = {}
+    lengths: dict[Task, Counter[int]] = {}
     for line in mine:
         if line.type in types:
             task = task_of(line.type, line.products if line.type in carriers else (), line.kind)
             tasks[task] = tasks.get(task, 0) + line.count
-    return tasks
+            lengths.setdefault(task, Counter()).update(line.lengths)
+    frames = {task: frames_each(task[0], task[1] or None, of) for task, of in lengths.items()}
+    return tasks, {task: each for task, each in frames.items() if each is not None}
 
 
 def _coming(press: Presses, lines: list[LiveWork], answer: dict[Family, Presses]) -> int:

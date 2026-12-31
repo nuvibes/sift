@@ -130,6 +130,27 @@ def test_a_tick_counts_at_most_its_bound_and_old_minutes_age_out() -> None:
     assert old.rate(60.0) is None
 
 
+def test_a_pass_s_own_tasks_after_one_at_a_time_have_a_pace_of_their_own() -> None:
+    """A catch-up's single worker says nothing of tasks that run on every one; and one such task
+    among ordinary ones changes no pace."""
+    throughput = time_left.Throughput()
+    for minute in range(5):
+        for _tick in range(4):
+            throughput.busy(60.0 * minute, 15.0)
+        throughput.done(60.0 * minute, 50, tasks=1, one_at_a_time=True)
+    assert throughput.rate(240.0) is not None
+    throughput.done(290.0, 1, tasks=1)
+    assert throughput.rate(290.0) is None
+    for minute in range(5, 8):
+        for _tick in range(4):
+            throughput.busy(60.0 * minute, 15.0)
+        throughput.done(60.0 * minute, 600, tasks=600)
+        throughput.done(60.0 * minute, 50, tasks=1, one_at_a_time=True)
+    found = throughput.rate(420.0)
+    assert found is not None and not throughput.one_at_a_time
+    assert found.per_second == pytest.approx(650 / 60, rel=0.01)
+
+
 def test_a_batch_after_an_idle_gap_has_a_pace_of_its_own() -> None:
     throughput = _worked([(60.0, 600.0)] * 3, at=600.0)
     throughput.busy(600.0 + time_left.BATCH_GAP_SECONDS + 1, 15.0)

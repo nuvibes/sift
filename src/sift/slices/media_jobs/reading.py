@@ -51,6 +51,7 @@ from sift.slices.media_jobs.activity_families import (
 from sift.slices.media_jobs.activity_records import counted_anew
 from sift.slices.media_jobs.activity_waits import Away, over_folders
 from sift.slices.media_jobs.activity_wire import Chore, KindOfWork, NamedFolder
+from sift.slices.media_jobs.frames_left import VideoLengths
 from sift.slices.media_jobs.job_types import PROBE, STEPS_IN
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.presses import read_presses, still_going
@@ -119,6 +120,7 @@ async def _families_and_holds(
         listed,
         held=held,
         kinds=counted.by_kind,
+        videos=VideoLengths(counted.lengths, counted.lengths_arriving),
         standing=counted.standing,
         arriving=counted.arriving,
         presses=presses,

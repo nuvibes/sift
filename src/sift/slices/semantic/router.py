@@ -17,6 +17,7 @@ from sift.kernel.access import (
 )
 from sift.kernel.jobs import JobQueue, WorkAhead, family_of, time_left
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.frames_read import DESCRIBED, frames_each
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.switchboard import one_reading
 from sift.kernel.log import get_logger
@@ -143,7 +144,11 @@ async def _switch(
         Family.SEMANTIC, prices, time_left.PACE_AT_LEAST, SEMANTIC_DESCRIBE_BESIDE
     )
     work = time_left.work(
-        {(SEMANTIC_DESCRIBE_BESIDE, kind): one.files for kind, one in left.items()},
+        {
+            (SEMANTIC_DESCRIBE_BESIDE, kind): one.files
+            * (frames_each(SEMANTIC_DESCRIBE_BESIDE, (DESCRIBED,), one.lengths) or 1.0)
+            for kind, one in left.items()
+        },
         prices if found is None else found.prices,
     )
     if work is not None and waiting and not state.under_way:

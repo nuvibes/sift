@@ -1723,3 +1723,28 @@ async def test_the_rows_a_worker_has_are_counted_apart_from_the_ones_waiting(
 
     lines = await job_queue.live_products(["identify_file"])
     assert (sum(line.running for line in lines), sum(line.count for line in lines)) == (1, 3)
+
+
+async def test_a_press_s_videos_are_one_line_with_their_lengths(
+    job_queue: JobQueue, temp_db: Database
+) -> None:
+    """Three videos of two lengths and a picture pressed: two lines, the videos' with how many of
+    each length, so their time is read from the frames they have."""
+    for n, (kind, long) in enumerate(
+        (("video", 4000), ("video", 4000), ("video", 12000), ("image", None))
+    ):
+        await temp_db.execute(
+            "INSERT INTO assets (id, identity, identity_version, media_type, duration_ms, added_at)"
+            " VALUES (?, ?, 1, ?, ?, 1700000000)",
+            (f"long-{n}", f"digest-long-{n}", kind, long),
+        )
+        await job_queue.enqueue(
+            "identify_file",
+            {"asset_id": f"long-{n}", "products": ["faces"]},
+            requested_by="u1",
+            require_handler=False,
+        )
+    lines = {line.kind: line for line in await job_queue.live_by_press(["identify_file"])}
+    assert {kind: line.count for kind, line in lines.items()} == {"video": 3, "image": 1}
+    assert dict(lines["video"].lengths) == {4: 2, 12: 1}
+    assert not lines["image"].lengths

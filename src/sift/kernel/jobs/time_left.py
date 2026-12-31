@@ -209,7 +209,7 @@ def after_the_read(
 
 
 #: What a rate is of: items finished, bytes read, worker seconds of finished work, or tasks.
-ITEMS, BYTES, WORK, TASKS = 0, 1, 2, 3
+ITEMS, BYTES, WORK, TASKS, FRAMES = 0, 1, 2, 3, 4
 
 #: A family's rate is read over its newest this many seconds of having work due ...
 RATE_OVER = 600.0
@@ -255,27 +255,33 @@ class Throughput:
     its runs: the rate is the work's, not one run's, so a pass that drains and refills keeps it."""
 
     def __init__(self) -> None:
-        # [minute, busy seconds, items, bytes, worker seconds, tasks]
+        # [minute, busy seconds, items, bytes, worker seconds, tasks, frames]
         self._minutes: deque[list[float]] = deque(maxlen=RATE_MINUTES_HELD)
-        #: Each of those minutes' tasks by kind of file.
-        self._kinds: dict[float, dict[str, float]] = {}
+        #: Each of those minutes' tasks by kind of file, and the frames they read.
+        self._kinds: dict[float, dict[str, list[float]]] = {}
         self._worked_at: float | None = None
         # When a rate was last said to be due (`ready_in`): it is quoted then, and never later.
         self._promised: float | None = None
+        #: Everything held was finished by tasks of which only one runs at a time.
+        self.one_at_a_time = False
+
+    def _afresh(self) -> None:
+        self._minutes.clear()
+        self._kinds.clear()
+        self._promised = None
+        self.one_at_a_time = False
 
     def _now(self, now: float) -> list[float]:
         minute = now // 60
         while self._minutes and self._minutes[0][0] <= minute - RATE_MINUTES_HELD:
             self._kinds.pop(self._minutes.popleft()[0], None)
         if not self._minutes or self._minutes[-1][0] != minute:
-            self._minutes.append([minute, 0.0, 0.0, 0.0, 0.0, 0.0])
+            self._minutes.append([minute, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         return self._minutes[-1]
 
     def busy(self, now: float, seconds: float) -> None:
         if self._worked_at is not None and now - self._worked_at > BATCH_GAP_SECONDS:
-            self._minutes.clear()
-            self._kinds.clear()
-            self._promised = None
+            self._afresh()
         self._worked_at = now
         self._now(now)[1] += max(0.0, min(seconds, TICK_AT_MOST))
 
@@ -287,17 +293,30 @@ class Throughput:
         worked: float = 0.0,
         tasks: float = 0.0,
         kind: str = ANY_KIND,
+        frames: float | None = None,
+        *,
+        one_at_a_time: bool = False,
     ) -> None:
+        """Count a task's items. The first of a family's ordinary tasks after only those that run
+        `one_at_a_time` starts its rate afresh: theirs is a single worker's."""
+        if not one_at_a_time and self.one_at_a_time:
+            self._afresh()
+        elif one_at_a_time and not any(one[5] for one in self._minutes):
+            self.one_at_a_time = True
         minute = self._now(now)
+        frames = tasks if frames is None else frames
         minute[2] += items
         minute[3] += nbytes
         minute[4] += worked
         minute[5] += tasks
-        by_kind = self._kinds.setdefault(minute[0], {})
-        by_kind[kind] = by_kind.get(kind, 0.0) + tasks
+        minute[6] += frames
+        by_kind = self._kinds.setdefault(minute[0], {}).setdefault(kind, [0.0, 0.0])
+        by_kind[0] += tasks
+        by_kind[1] += frames
 
-    def kinds(self, now: float, over: float) -> dict[str, float]:
-        """The tasks finished by kind of file, over the minutes `rate` reads for `over`."""
+    def kinds(self, now: float, over: float, *, frames: bool = False) -> dict[str, float]:
+        """The tasks finished by kind of file, or the `frames` they read, over the minutes `rate`
+        reads for `over`."""
         self._now(now)
         found: dict[str, float] = {}
         busy = 0.0
@@ -305,8 +324,8 @@ class Throughput:
             if busy >= over:
                 break
             busy += minute[1]
-            for kind, n in self._kinds.get(minute[0], {}).items():
-                found[kind] = found.get(kind, 0.0) + n
+            for kind, done in self._kinds.get(minute[0], {}).items():
+                found[kind] = found.get(kind, 0.0) + done[frames]
         return found
 
     def rate(
@@ -369,10 +388,8 @@ class Throughput:
         return max(0.0, self._promised - now)
 
     def clear(self) -> None:
-        self._minutes.clear()
-        self._kinds.clear()
+        self._afresh()
         self._worked_at = None
-        self._promised = None
 
 
 #: A task by its type, the products it makes, in order, and its kind of file, empty where that is
@@ -413,21 +430,24 @@ class TaskPace:
     left is its tasks left at both, so nothing it is told in products is priced as files."""
 
     def __init__(self) -> None:
-        #: When each task ended (`time.monotonic`) and the seconds a worker was on it.
-        self._cost: dict[Task, deque[tuple[float, float]]] = {}
+        #: When each task ended (`time.monotonic`), the seconds a worker was on it, and the
+        #: frames it read.
+        self._cost: dict[Task, deque[tuple[float, float, float]]] = {}
         self._ran: dict[str, deque[tuple[float, float]]] = {}
         #: How many tasks of each type have ended, and how many had when a press was first read.
         self._ended: Counter[str] = Counter()
         self._ended_before: dict[tuple[str, float], int] = {}
 
-    def done(self, task: Task, now: float, seconds: float, *, priced: bool = True) -> None:
+    def done(
+        self, task: Task, now: float, seconds: float, *, priced: bool = True, frames: float = 1.0
+    ) -> None:
         """A task ended; one that is not `priced` counts as ended and says nothing of the cost."""
         self._ended[task[0]] += 1
         if not priced:
             return
         # Beside its kind's own, over every kind: what a row that names no kind is priced at.
         for kept in {task, task_of(task[0], task[1])}:
-            self._cost.setdefault(kept, deque(maxlen=PRICED_OVER)).append((now, seconds))
+            self._cost.setdefault(kept, deque(maxlen=PRICED_OVER)).append((now, seconds, frames))
         self._ran.setdefault(task[0], deque(maxlen=PRICED_OVER)).append((now, seconds))
 
     def _ended_since(self, types: Iterable[str], press: float, since: float) -> int:
@@ -458,16 +478,18 @@ class TaskPace:
         workers: int,
         since: float,
         press: float | None = None,
+        frames: Mapping[Task, float] | None = None,
     ) -> tuple[float, int] | None:
         """The seconds `left` tasks of this mix take and how many it was read from, or None before
         enough have finished: the ones ended after `since` once a full round of the workers has,
         else the ones before. `press` names the press they are of (when it began, as it is kept),
-        so the few with no price are a share of all it has had."""
+        so the few with no price are a share of all it has had; `frames`, how many one of each
+        task left reads."""
         types = {one[0] for one in tasks}
         ran = [one for job_type in types for one in self._ran.get(job_type, ())]
         own = [one for one in ran if one[0] >= since]
         fresh = len(own) >= max(FEWEST_PRICED, workers)
-        prices = self.prices(types, since if fresh else None)
+        prices = self.prices(types, since if fresh else None, frames)
         of = None
         if press is not None:
             of = sum(tasks.values()) + self._ended_since(sorted(types), press, since)
@@ -477,16 +499,24 @@ class TaskPace:
         timed = own if fresh else ran
         return left * each / at_work(timed, workers), len(timed)
 
-    def prices(self, types: Collection[str], since: float | None = None) -> dict[Task, float]:
+    def prices(
+        self,
+        types: Collection[str],
+        since: float | None = None,
+        frames: Mapping[Task, float] | None = None,
+    ) -> dict[Task, float]:
         """The mean seconds of every task timed of these types, by those ended after `since` where
-        enough have: one a press has finished still prices what is left."""
+        enough have: one a press has finished still prices what is left. Of one whose `frames` are
+        given, the seconds of that many frames at what a frame cost."""
         prices: dict[Task, float] = {}
         for task in [one for one in self._cost if one[0] in types]:
             kept = self._cost.get(task, ())
             mine = [] if since is None else [one for one in kept if one[0] >= since]
             sample = mine if len(mine) >= FEWEST_PRICED else kept
             if len(sample) >= FEWEST_PRICED:
-                prices[task] = sum(seconds for _ended, seconds in sample) / len(sample)
+                took = sum(seconds for _ended, seconds, _frames in sample)
+                read = sum(one[2] for one in sample) / len(sample)
+                prices[task] = took / len(sample) * (frames or {}).get(task, read) / read
         return prices
 
 

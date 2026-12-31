@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
@@ -485,6 +485,8 @@ class Lacking:
 
     each: tuple[int, ...]
     files: int
+    #: Of those files, the videos of a known length by its seconds, where counted by kind.
+    lengths: Mapping[int, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

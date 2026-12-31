@@ -30,6 +30,7 @@ from sift.kernel.jobs import (
     JobContext,
 )
 from sift.kernel.jobs.failure_words import why_left_out
+from sift.kernel.jobs.frames_read import frames_read
 from sift.kernel.log import get_logger, timing_hook
 from sift.kernel.long_paths import system_path
 from sift.kernel.media import (
@@ -44,7 +45,13 @@ from sift.kernel.ml import steps
 from sift.kernel.ml.steps import Step, StepFailed
 from sift.kernel.subprocess import Priority, TookTooLong
 from sift.slices.media_jobs import ffmpeg, tuning
-from sift.slices.media_jobs.job_types import _GIF, _IMAGE, FINGERPRINT_FOR_STASH_BOXES, SettlingJobs
+from sift.slices.media_jobs.job_types import (
+    _GIF,
+    _IMAGE,
+    FINGERPRINT_FILE,
+    FINGERPRINT_FOR_STASH_BOXES,
+    SettlingJobs,
+)
 from sift.slices.media_jobs.shared import Unusable, _asset_id, undecodable
 
 log = get_logger(__name__)
@@ -403,6 +410,12 @@ def _may_step_over(skipped: int) -> bool:
     return skipped < tuning.FINGERPRINT_SKIP_PAGES * tuning.FINGERPRINT_BATCH
 
 
+def _frames_of(asset: Asset | None) -> int:
+    if asset is None or asset.media_type in (_IMAGE, _GIF):
+        return 1
+    return frames_read(FINGERPRINT_FILE, None, asset.duration_ms)
+
+
 async def fingerprint_stash_box(
     context: JobContext,
     *,
@@ -432,6 +445,7 @@ async def fingerprint_stash_box(
     log.info("stash_box.backfill_start", count=len(ids), skip=skipped)
     fingerprinted = 0
     recorded = 0
+    frames = 0
     for index, asset_id in enumerate(ids):
         await context.raise_if_canceled()
         await context.set_progress(index / len(ids))
@@ -439,8 +453,11 @@ async def fingerprint_stash_box(
         if outcome is not None:
             recorded += 1
             fingerprinted += outcome
+            frames += _frames_of(await store.get(asset_id))
 
     await context.set_progress(1.0)
+    # As many files' work, not one's: what a file costs is read from it.
+    await context.set_units(recorded, frames=frames)
     log.info(
         "stash_box.backfill_done", read=len(ids), recorded=recorded, fingerprinted=fingerprinted
     )

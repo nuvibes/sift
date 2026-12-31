@@ -19,6 +19,7 @@ import structlog
 from sift.kernel.ids import new_id
 from sift.kernel.jobs.families import pass_of
 from sift.kernel.jobs.file_gone import ended_with_its_file, held_if_moved
+from sift.kernel.jobs.frames_read import frames_read
 from sift.kernel.jobs.giving_way import keep_storages
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.job_context import (
@@ -27,6 +28,7 @@ from sift.kernel.jobs.job_context import (
     SystemSecrets,
 )
 from sift.kernel.jobs.job_line import stored, summary
+from sift.kernel.jobs.job_subject import subject_of
 from sift.kernel.jobs.kept_workers import (
     HELD_WALK_AGAIN_SECONDS,
     SMALL_WALKS,
@@ -629,6 +631,7 @@ class WorkerPool:
                 ended=await self._ended(job, runner.result() if error is None else error),
                 took_ms=(time.monotonic() - began) * 1000,
                 units=context.units_done,
+                frames=context.frames,
                 arrived=context.files_arrived,
                 pressed=pressed_job(job.type, job.payload, context.pressed_by, job.started_at),
                 noted=context.noted,
@@ -739,6 +742,7 @@ class WorkerPool:
         ended: Ended | None = None,
         took_ms: float = 0.0,
         units: int = 1,
+        frames: float | None = None,
         arrived: int = 0,
         pressed: Pressed | None = None,
         noted: str | None = None,
@@ -784,6 +788,7 @@ class WorkerPool:
                 took_ms=took_ms,
                 ok=error is None,
                 units=units,
+                frames=frames,
                 arrived=arrived,
                 failed_with=stored(error) if state is JobState.FAILED and error else None,
                 gone=isinstance(error, JobFailedPermanently) and error.expected,
@@ -861,6 +866,7 @@ class WorkerPool:
         took_ms: float,
         ok: bool,
         units: int = 1,
+        frames: float | None = None,
         arrived: int = 0,
         failed_with: str | None = None,
         gone: bool = False,
@@ -868,18 +874,10 @@ class WorkerPool:
         made: frozenset[str] = frozenset(),
     ) -> None:
         """Tell the ledger what this job was about; never the reason a job fails."""
-        media_type: str | None = None
-        size_bytes: int | None = None
+        products = await products_of_job(job.type, job.payload)
+        content = None if self._capabilities is None else self._capabilities.content
+        media_type, size_bytes, long = await subject_of(content, job)
         asset_id = job.payload.get("asset_id")
-        if isinstance(asset_id, str) and self._capabilities is not None:
-            try:
-                asset = await self._capabilities.content.get(asset_id)
-            except Exception:
-                log.exception("ledger.subject_unread", job_id=job.id)
-            else:
-                if asset is not None:
-                    media_type = str(asset.media_type)
-                    size_bytes = asset.size_bytes
         ledger.finished(
             job.type,
             duration_ms=took_ms,
@@ -893,7 +891,8 @@ class WorkerPool:
             asset_id=asset_id if isinstance(asset_id, str) else None,
             noted=noted,
             made=made,
-            products=await products_of_job(job.type, job.payload),
+            products=products,
+            frames=frames or frames_read(job.type, products, long),
         )
 
     async def _invoke(self, handler: Handler, context: JobContext) -> Ended | None:

@@ -36,6 +36,7 @@ from sift.kernel.jobs import (
     JobFailedPermanently,
     JobQueue,
 )
+from sift.kernel.jobs.frames_read import frames_read
 from sift.kernel.jobs.tuning import BACKGROUND_PRIORITY
 from sift.kernel.media import Source
 from sift.slices.media_jobs import (
@@ -588,10 +589,12 @@ async def test_a_library_from_before_the_fingerprints_is_caught_up(
     await content_store.record_probe(ingested.asset.id, width=64, height=48, duration_ms=1000)
     assert await content_store.unfingerprinted(10) == [ingested.asset.id]
 
-    await jobs.fingerprint_stash_box(
-        await context_for("fingerprint_stash_box", {}),
-        settings=settings,
-        hardware=hardware,
+    context = await context_for("fingerprint_stash_box", {})
+    await jobs.fingerprint_stash_box(context, settings=settings, hardware=hardware)
+    # As many files' work as it did, at the frames a video this long is read by.
+    assert (context.units_done, context.frames) == (
+        1,
+        frames_read("fingerprint_file", None, 1000),
     )
 
     asset = await content_store.get(ingested.asset.id)

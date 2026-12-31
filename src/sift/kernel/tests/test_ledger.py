@@ -1333,7 +1333,8 @@ async def test_a_type_and_kind_is_priced_from_ten_items_and_a_settings_change_fo
     ledger.finished("scan", duration_ms=9000, ok=True, units=0)
     assert ledger.prices() == {}
     ledger.finished("thumbnail", duration_ms=4000, ok=True, media_type="video", units=4)
-    assert ledger.prices() == {("thumbnail", "video"): 1.9, ("thumbnail", ""): 1.9}
+    # 22 seconds over 13 files, four of them one task's.
+    assert ledger.prices() == {("thumbnail", "video"): 22 / 13, ("thumbnail", ""): 22 / 13}
 
     await ledger.settle({"thumbnail": 1}, settings={"jobs together": 8})
     await ledger.settle({"thumbnail": 1}, settings={"jobs together": 4})

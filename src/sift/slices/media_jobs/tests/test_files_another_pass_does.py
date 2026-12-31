@@ -27,6 +27,7 @@ async def _nothing(_context: object) -> None:
 def clock(monkeypatch: pytest.MonkeyPatch, handlers: None) -> replay.Clock:
     register_handler("semantic_describe", _nothing, name="Describing", family=Family.SEMANTIC)
     register_handler("face_scan", _nothing, name="Finding faces", family=Family.IDENTIFY)
+    register_handler("identify", _nothing, name="Identify", family=Family.IDENTIFY)
     register_handler(
         "identify_file",
         _nothing,
@@ -43,17 +44,36 @@ def clock(monkeypatch: pytest.MonkeyPatch, handlers: None) -> replay.Clock:
 
 
 async def _semantic(
-    book: Ledger, *, left: int, tasks: int, products: tuple[str, ...], own: int = 0
+    book: Ledger,
+    *,
+    left: int,
+    tasks: int,
+    products: tuple[str, ...],
+    own: int = 0,
+    kind: str = "image",
 ) -> FamilyOfWork:
     """Smart Search's row with `left` files counted and `tasks` of Identify's queued for them."""
+    return (await _rows(book, left, tasks, products, own, kind))["semantic"]
+
+
+async def _rows(
+    book: Ledger,
+    left: int,
+    tasks: int,
+    products: tuple[str, ...],
+    own: int = 0,
+    kind: str = "image",
+) -> dict[str, FamilyOfWork]:
     work = {
         "semantic_describe": KindOfWork(
             done=0, outstanding=own, failed=0, waiting=left, total=1000
         ),
         "identify_file": KindOfWork(done=0, outstanding=tasks, failed=0),
+        # The run's own next walk, queued behind the tasks it handed out.
+        "identify": KindOfWork(done=0, outstanding=1, failed=0),
     }
     line = LiveWork("identify_file", False, products, tasks, 0, running=4)
-    rows = await _families(
+    return await _families(
         work,
         book,
         Switchboard(),
@@ -62,20 +82,26 @@ async def _semantic(
         {"identify_file": {"running": 4}},
         held={},
         live=[line],
-        kinds={"semantic_describe": {"image": float(left)}},
+        kinds={"semantic_describe": {kind: float(left)}},
     )
-    return rows["semantic"]
 
 
-def _finish(book: Ledger, clock: replay.Clock, products: tuple[str, ...], files: int) -> None:
+def _finish(
+    book: Ledger,
+    clock: replay.Clock,
+    products: tuple[str, ...],
+    files: int,
+    kind: str = "image",
+    seconds: float = 2.0,
+) -> None:
     """`files` files described four at a time, two seconds each."""
     for n in range(files):
-        clock.now += 0.5
+        clock.now += seconds / 4
         book.finished(
             "identify_file",
-            duration_ms=2000,
+            duration_ms=seconds * 1000,
             ok=True,
-            media_type="image",
+            media_type=kind,
             asset_id=f"f{n}",
             products=products,
         )
@@ -113,3 +139,34 @@ async def test_a_count_a_moment_behind_the_queue_leaves_the_time_standing(
         said.append(await _semantic(book, left=left, tasks=tasks, products=alone))
     assert [one.time_unknown for one in said] == [None] * 4
     assert all(one.quick_seconds is not None for one in said)
+
+
+async def test_the_videos_left_after_the_pictures_are_timed_as_videos(
+    temp_db: Database, clock: replay.Clock
+) -> None:
+    """99 videos after 113 pictures said under a minute with four minutes left: the tasks were
+    priced as one kind, at what the pictures just done had cost."""
+    await temp_db.initialize_schema()
+    book = Ledger(temp_db, families_of=replay.FAMILIES)
+    alone = ("meaning",)
+    _finish(book, clock, alone, 40, kind="video", seconds=20.0)
+    _finish(book, clock, alone, 200)
+    row = await _semantic(book, left=100, tasks=100, products=alone, kind="video")
+    assert row.quick_seconds is not None and row.slow_seconds is not None
+    assert row.quick_seconds <= 500 <= row.slow_seconds, "100 videos, four at a time, 20 s each"
+
+
+async def test_a_run_with_no_file_left_of_its_own_says_nothing_of_a_time(
+    temp_db: Database, clock: replay.Clock
+) -> None:
+    """Its next walk waits behind the tasks it handed out. Its record said a time was being
+    worked out, and the row that draws both passes showed that in place of Smart Search's."""
+    await temp_db.initialize_schema()
+    book = Ledger(temp_db, families_of=replay.FAMILIES)
+    alone = ("meaning",)
+    _finish(book, clock, alone, 100)
+    rows = await _rows(book, 360, 360, alone)
+    assert rows["identify"].record.left.total == 0
+    assert rows["identify"].record.ends is None
+    ends = rows["semantic"].record.ends
+    assert ends is not None and ends.slow is not None

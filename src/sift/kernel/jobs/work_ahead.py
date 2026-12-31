@@ -60,6 +60,10 @@ class Ahead:
     """Of what is waiting, read files that only a run of their task reaches."""
     arriving: dict[str, dict[str, int]] = field(default_factory=dict)
     """The read files waiting that a live job is on its way to, by media kind."""
+    lengths: dict[str, dict[int, int]] = field(default_factory=dict)
+    """The videos of `by_kind` by their length in seconds, where a counter can say."""
+    lengths_arriving: dict[str, dict[int, int]] = field(default_factory=dict)
+    """The videos of `arriving`, the same."""
     unread: FilesToRead | None = None
     """What the folder walks have still to read, so a file is counted read or unread, never both."""
     settled: bool = True
@@ -104,6 +108,8 @@ class WorkAhead:
         self._unread: FilesToRead | None = None
         self._standing: dict[str, int] = {}
         self._arriving: dict[str, dict[str, int]] = {}
+        self._lengths: dict[str, dict[int, int]] = {}
+        self._lengths_arriving: dict[str, dict[int, int]] = {}
         self._done_counters: dict[str, Counter] = {}
         self._kind_counters: dict[str, KindCounter] = {}
         self._by_kind: dict[str, dict[str, int]] = {}
@@ -177,6 +183,8 @@ class WorkAhead:
             coming=dict(self._coming),
             standing=dict(self._standing),
             arriving={job_type: dict(kinds) for job_type, kinds in self._arriving.items()},
+            lengths={job_type: dict(one) for job_type, one in self._lengths.items()},
+            lengths_arriving={one: dict(of) for one, of in self._lengths_arriving.items()},
             unread=self._unread,
         )
 
@@ -309,6 +317,10 @@ class WorkAhead:
         self._arriving = {
             one: {kind: n for kind, n in owed.under_way.items() if n > 0}
             for one, (owed, _on_request) in apart.items()
+        }
+        self._lengths = {one: dict(owed.lengths) for one, (owed, _on_request) in apart.items()}
+        self._lengths_arriving = {
+            one: dict(owed.lengths_under_way) for one, (owed, _on_request) in apart.items()
         }
         self._finished_when_counted = finished
         self._cost = monotonic() - started

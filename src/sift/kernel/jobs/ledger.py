@@ -36,7 +36,7 @@ from sift.kernel.jobs.families import (
     Family,
     pass_of,
 )
-from sift.kernel.jobs.ledger_counts import FileCount, StageCount
+from sift.kernel.jobs.ledger_counts import FileCount, StageCount, Timed
 from sift.kernel.jobs.ledger_estimates import Estimates
 from sift.kernel.jobs.ledger_report import report_text as report_text
 from sift.kernel.jobs.ledger_run import BESIDE, DUE, STEPPED, Minute
@@ -72,6 +72,7 @@ from sift.kernel.jobs.pacing import (
 )
 from sift.kernel.jobs.pacing import priced as priced
 from sift.kernel.jobs.queue_rows import Job
+from sift.kernel.jobs.registry import registered_alone
 from sift.kernel.jobs.rollup import RunOpens
 from sift.kernel.jobs.rows_said import RowsSaid
 from sift.kernel.jobs.run_records import LAST_RUN_FOR_PRODUCTS as LAST_RUN_FOR_PRODUCTS
@@ -160,10 +161,10 @@ class Ledger(RunReads, RowsSaid, Estimates):
         self._opens = RunOpens()
         self._settings: dict[str, object] = {}
         # The newest seconds a worker spent on one item, by type and kind and by type over kinds.
-        self._priced: dict[Key, deque[float]] = {}
+        self._priced: dict[Key, deque[Timed]] = {}
         # The same of the items finished with no read going beside them, across runs: what a
         # pass's items cost once the read ends. `_reading` is whether one was, at the last tick.
-        self._priced_alone: dict[Key, deque[float]] = {}
+        self._priced_alone: dict[Key, deque[Timed]] = {}
         #: How the items priced under each key were made (`time_left.made_with`).
         self._made: dict[Key, frozenset[str]] = {}
         self._reading = False
@@ -317,6 +318,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         noted: str | None = None,
         made: frozenset[str] = frozenset(),
         products: Iterable[str] | None = None,
+        frames: float = 1,
     ) -> None:
         """A job ended, about a file of the kind the handler said, or unknown.
 
@@ -325,7 +327,8 @@ class Ledger(RunReads, RowsSaid, Estimates):
         job not tried again, about `asset_id` where it was about one file; `gone`, that its file is not
         there any more; `noted`, a done job's note naming a failure kind. `units`: files the
         job FINISHED (`JobContext.units_done`), as a walk's files each get a probe of their own.
-        `products`: what its payload names, as `started` takes them.
+        `products`: what its payload names, as `started` takes them. `frames`: how many it read
+        of each file (`frames_read`), which is what an item is priced by.
         """
         run = self.started(job_type, products=products)
         if ok:
@@ -346,6 +349,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         kind = media_type or "unknown"
         counted = run.files.setdefault(kind, FileCount())
         counted.n += max(0, units)
+        counted.frames += max(0, units) * frames
         counted.bytes += size_bytes or 0
         # A job that finished no file (a walk) is no file's cost: its hours over one file priced a kind.
         counted.ms += duration_ms if units > 0 else 0.0
@@ -354,20 +358,31 @@ class Ledger(RunReads, RowsSaid, Estimates):
         priced = not time_left.met_a_load(made, time.monotonic() - duration_ms / 1000)
         seconds = duration_ms / 1000 if left_the_queue else None
         task = time_left.task_of(job_type, products, media_type or "")
-        self._time_task(task, seconds, made, priced=priced)
+        self._time_task(task, seconds, made, priced=priced, frames=frames)
         if ok and units > 0:
-            self._minute(run)[1][(job_type, kind)] += units
+            self._minute(run)[1][(job_type, kind)] += round(units * frames)
             run.worked(time.monotonic(), duration_ms / 1000)
             ended, took = time.monotonic(), duration_ms / 1000
             throughput = self.throughput(run.family)
-            throughput.done(ended, units, size_bytes or 0, took, 1.0, media_type or ANY_KIND)
+            of = media_type or ANY_KIND
+            single = job_type in registered_alone()
+            throughput.done(
+                ended, units, size_bytes or 0, took, 1.0, of, frames, one_at_a_time=single
+            )
             alone = run.family is not Family.SCAN and not self._reading
-            self._price((job_type, kind), duration_ms / 1000 / units, made, alone, priced)
+            timed = Timed(duration_ms / 1000, units * frames, units)
+            self._price((job_type, kind), timed, made, alone, priced)
 
     def _price(
-        self, item: Key, seconds: float, made: frozenset[str], alone: bool, priced: bool
+        self,
+        item: Key,
+        timed: Timed,
+        made: frozenset[str],
+        alone: bool,
+        priced: bool,
     ) -> None:
-        """Note what an item cost, by its kind and over every kind; not where it is no price."""
+        """Note what a job's items cost, by their kind and over every kind; not where it is no
+        price."""
         for key in (item, (item[0], ANY_KIND)):
             if made:
                 was = self._made.get(key, frozenset())
@@ -380,7 +395,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
             if not priced:
                 continue
             for kept in (self._priced, self._priced_alone) if alone else (self._priced,):
-                kept.setdefault(key, deque(maxlen=PRICED_OVER)).append(seconds)
+                kept.setdefault(key, deque(maxlen=PRICED_OVER)).append(timed)
 
     def _time_task(
         self,
@@ -389,6 +404,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         made: frozenset[str],
         *,
         priced: bool = True,
+        frames: float = 1,
     ) -> None:
         """Time a task that left the queue, a failed one too: it is a task less either way. One
         that goes back in it (no `seconds`) is not."""
@@ -397,7 +413,7 @@ class Ledger(RunReads, RowsSaid, Estimates):
         was = self._made.get((task[0], ANY_KIND), frozenset())
         if time_left.made_another_way(was, made):
             self._tasks.forget(task[0])
-        self._tasks.done(task, time.monotonic(), seconds, priced=priced)
+        self._tasks.done(task, time.monotonic(), seconds, priced=priced, frames=frames)
 
     @staticmethod
     def _minute(run: Run) -> Minute:

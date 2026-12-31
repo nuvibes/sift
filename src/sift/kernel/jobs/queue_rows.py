@@ -5,8 +5,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -242,6 +243,19 @@ class LiveWork:
     kind: str = ""
     #: How many of them wait for what this device lacks, not for a turn.
     parked: int = 0
+    #: The videos among a press's or a folder run's files, by their length in seconds.
+    lengths: Mapping[int, int] = field(default_factory=dict)
+
+    def and_the(self, other: LiveWork) -> LiveWork:
+        """These rows with the `other` ones of the same work, whose videos are of other lengths."""
+        return replace(
+            self,
+            count=self.count + other.count,
+            running=self.running + other.running,
+            parked=self.parked + other.parked,
+            since=min(self.since, other.since),
+            lengths=Counter(self.lengths) + Counter(other.lengths),
+        )
 
 
 @dataclass(frozen=True, slots=True)

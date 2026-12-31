@@ -4,6 +4,7 @@ against when its work really ended: in its words, within a minute, by third of i
 
 from __future__ import annotations
 
+import math
 from itertools import pairwise
 from typing import Any
 
@@ -254,14 +255,16 @@ async def test_an_hour_of_a_share_paced_import_holds_its_words_and_its_files(
     assert all(one["move"] == 0 for one in steady.values())
 
 
-def _held_strictly(record: replay.Recording, said: list[replay.Said]) -> tuple[int, int, float]:
+def _held_strictly(
+    record: replay.Recording, said: list[replay.Said], family: str = "identify"
+) -> tuple[int, int, float]:
     """Of the row's pages with a window, how many held the real finish with no tolerance, how
     many there were, and its first window's middle over the real time left."""
-    end = replay.ends(record)["identify"]
+    end = replay.ends(record)[family]
     windows = [
         (one.at, time_left.window_of(one.quick, one.slow))
         for one in said
-        if one.family == "identify" and one.quick is not None and one.slow is not None
+        if one.family == family and one.quick is not None and one.slow is not None
     ]
     held = sum(low <= end - at <= high for at, (low, high) in windows)
     at, (low, high) = windows[0]
@@ -287,6 +290,29 @@ async def test_an_identify_press_whose_videos_come_first_is_priced_by_kind(
     if counted:
         assert replay.marked(record, said)["identify"] == _mark(10, 90, 90, 90, 10, 0, 0)
         _no_worse(replay.ranged(record, said), RANGED["identify-press-local.csv.gz"])
+
+
+#: A switch of the Smart Search models played with its videos' lengths known and without: of the
+#: row's windows, how many held the real finish, of how many, and its first one's middle over it.
+SWITCHED = {False: (128, 240, 0.71), True: (236, 240, 0.89)}
+
+
+@pytest.mark.parametrize("known", sorted(SWITCHED))
+async def test_long_videos_after_short_ones_are_priced_by_the_frames_read_of_them(
+    temp_db: Database, known: bool
+) -> None:
+    """3,135 made-up files described by the real models, eight at once: its first videos were three
+    and four seconds long and its last eleven, and a video takes as long as the frames read of it.
+    At one price a video it said up to 15 minutes with 28 left."""
+    record = replay.load("describe-short-clips-first.csv.gz")
+    if not known:
+        for job in record.jobs:
+            job.seconds = None
+    said = await replay.replay(record, temp_db, workers=8)
+    assert _held_strictly(record, said, "semantic") == SWITCHED[known]
+    end = replay.ends(record)["semantic"]
+    short = max(end - one.at - one.slow for one in said if one.slow is not None)
+    assert (short > 780) if not known else (short < 60), f"{short:.0f} s too short at worst"
 
 
 #: The same press's files played as a Fingerprint pass, which runs one job a file of its own.
@@ -434,3 +460,57 @@ async def test_a_pass_fed_a_file_at_a_time_keeps_its_time_between_them(temp_db: 
 
 #: The share of the minutes with a file left that say a time.
 SHOWN = 0.7
+
+
+def _catching_up(*, queued: bool) -> replay.Recording:
+    """7,000 pictures wanting fingerprints: a catch-up doing fifty a task, one task at a time,
+    63 seconds each, and from its 40th task the pictures' own, 18 at once, where they are `queued`."""
+    pages = [
+        replay.Job("fingerprint_stash_box", "unknown", 63.0 * n, 63.0 * n, 63.0 * (n + 1), True)
+        for n in range(50)
+    ]
+    for page in pages:
+        page.files = 50
+    began, each = (63.0 * 40, 12.6) if queued else (None, 0.0)
+    own = [
+        replay.Job(
+            "fingerprint_file",
+            "image",
+            0.0 if queued else math.inf,
+            None if began is None else began + (n // 18) * each,
+            None if began is None else began + (n // 18 + 1) * each,
+            True,
+        )
+        for n in range(4_500)
+    ]
+    return replay.Recording([*pages, *own], [])
+
+
+async def test_a_catch_up_of_fifty_files_a_task_never_says_days_for_an_hours_work(
+    temp_db: Database,
+) -> None:
+    """Counted as a file each, its tasks said days until the files' own began."""
+    record = _catching_up(queued=True)
+    said = [
+        one
+        for one in await replay.replay(record, temp_db, workers=18)
+        if one.family == "fingerprint"
+    ]
+    # One task at a time is no pace of tasks that run eighteen at once.
+    before = [one for one in said if one.at < 63 * 40]
+    assert before and {one.quick for one in before} == {None}
+    end = replay.ends(record)["fingerprint"]
+    timed = [(end - one.at, one.quick, one.slow) for one in said if one.quick and one.slow]
+    assert timed and end - timed[0][0] < 63 * 40 + 300
+    out = [one for one in timed if one[0] > 600 and not one[1] - 60 <= one[0] <= one[2] + 60]
+    assert not out
+
+
+async def test_a_catch_up_that_does_every_file_itself_is_timed_by_the_files_it_does(
+    temp_db: Database,
+) -> None:
+    said = await replay.replay(_catching_up(queued=False), temp_db, workers=18)
+    timed = [one for one in said if one.family == "fingerprint" and one.quick is not None]
+    assert timed
+    took = 4_500 * 63 / 50
+    assert all(one.quick < 1.05 * took < 1.05 * one.slow for one in timed)  # type: ignore[operator]

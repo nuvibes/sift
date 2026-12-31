@@ -81,6 +81,8 @@ class JobContext:
     _progress_done: bool = field(default=False, repr=False)
     #: What the handler said the job is about, or the row's own count until it does.
     _units: int | None = field(default=None, repr=False)
+    #: The mean frames it read of each of those files, where the handler said (`set_units`).
+    frames: float | None = field(default=None, repr=False)
     #: Files this job handed to other jobs of its own family. See `units_done`.
     _handed_on: int = field(default=0, repr=False)
     #: Files this job brought into the library for the first time. See `arrived`.
@@ -178,9 +180,11 @@ class JobContext:
         self.noted = note
         await self.queue.set_progress(self.job.id, self.worker_id, fraction, note=note)
 
-    async def set_units(self, units: int) -> None:
-        """Say how many files this job is about, once that is known: a scan after its walk."""
+    async def set_units(self, units: int, *, frames: int | None = None) -> None:
+        """Say how many files this job is about, once that is known: a scan after its walk.
+        `frames`, of one that does a page of files itself: how many it read of them together."""
         self._units = max(0, units)
+        self.frames = frames / units if frames and units > 0 else None
         await self.queue.set_units(self.job.id, self.worker_id, self._units)
 
     @property

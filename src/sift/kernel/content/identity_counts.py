@@ -11,7 +11,7 @@ from typing import Any, TypeVar, cast
 
 from sift.kernel.being_deleted import staying
 from sift.kernel.changes import About, mark_of
-from sift.kernel.content.backlog import StoredCounts, Term, Totals
+from sift.kernel.content.backlog import KIND_AND_LENGTH, StoredCounts, Term, Totals, by_length
 from sift.kernel.content.identity_derivatives import owed_again
 from sift.kernel.content.identity_models import (
     _EVERY_READ_FILE,
@@ -334,12 +334,13 @@ FROM (SELECT <<TERMS>> FROM assets a
 _COUNT_LACKING_BY_KIND = splice(
     """
 SELECT kind, <<EACH>>, COALESCE(SUM(<<ANY>>), 0) AS files
-FROM (SELECT a.media_type AS kind, <<TERMS>> FROM assets a
+FROM (SELECT {{KIND}} AS kind, <<TERMS>> FROM assets a
       WHERE a.probed_at IS NOT NULL
         AND {{PRESENT}}<<IN_ROOTS>><<AMONG>>)
 GROUP BY kind
 """,
     PRESENT=HAS_A_PRESENT_COPY,
+    KIND=KIND_AND_LENGTH,
 )
 
 _KINDS_OF = """
@@ -476,14 +477,24 @@ class LackingPage:
     done: bool
 
 
-def _lacking_of(totals: Sequence[Totals], count: int, kind: str | None = None) -> Lacking:
-    """The kept totals of `_kept_terms` as a `Lacking`, of one kind or of all."""
+def _lacking_of(totals: Sequence[Totals], count: int) -> Lacking:
+    """The kept totals of `_kept_terms` as a `Lacking`, every kind together."""
+    files = sum(totals[count].values()) if len(totals) > count else 0
+    return Lacking(each=tuple(sum(one.values()) for one in totals[:count]), files=files)
 
-    def total(one: Totals) -> int:
-        return sum(one.values()) if kind is None else one.get(kind, 0)
 
-    files = total(totals[count]) if len(totals) > count else 0
-    return Lacking(each=tuple(total(one) for one in totals[:count]), files=files)
+def _lacking_by_kind(totals: Sequence[Totals], count: int) -> dict[str, Lacking]:
+    """The same, a `Lacking` for each media kind."""
+    kinds = [by_length(one)[0] for one in totals]
+    files, lengths = by_length(totals[count]) if len(totals) > count else ({}, {})
+    return {
+        kind: Lacking(
+            each=tuple(one.get(kind, 0) for one in kinds[:count]),
+            files=files.get(kind, 0),
+            lengths=lengths if kind == "video" else {},
+        )
+        for kind in sorted({kind for one in kinds for kind in one})
+    }
 
 
 def _lacking_statement(
@@ -730,18 +741,13 @@ class Counts(StoreCore):
             # A few chosen files are read as they are; the library's split is kept.
             kept = None if among is not None else await self._kept.totals(terms)
             if kept is not None:
-                kinds = sorted({kind for one in kept for kind in one})
-                return {kind: _lacking_of(kept, len(lacks), kind) for kind in kinds}
+                return _lacking_by_kind(kept, len(lacks))
             if kept_only and among is None:
                 return {}
             rows = await self._db.fetch_all(statement, params)
-            return {
-                str(row["kind"]): Lacking(
-                    each=tuple(int(row[f"n{n}"]) for n in range(len(lacks))),
-                    files=int(row["files"]),
-                )
-                for row in rows
-            }
+            counted = [*(f"n{n}" for n in range(len(lacks))), "files"]
+            totals = [{str(row["kind"]): int(row[one]) for row in rows} for one in counted]
+            return _lacking_by_kind(totals, len(lacks))
 
         if kept_only and among is None:
             # The kept read is exact and cheap; an empty answer is never held past its build.

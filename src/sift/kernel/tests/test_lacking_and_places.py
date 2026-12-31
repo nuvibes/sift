@@ -336,7 +336,7 @@ async def test_a_count_not_kept_beside_one_far_behind_is_built_and_both_then_ans
         answers.append(await kept.totals([old, new]))
         await kept.settled()
     assert answers[0] is None, "one far behind, one not kept"
-    assert answers[-1] == [{"video": 3}, {"video": 3}]
+    assert answers[-1] == [{"video:5": 3}, {"video:5": 3}]
 
 
 async def test_a_build_asked_for_that_fails_is_asked_again(
@@ -359,4 +359,4 @@ async def test_a_build_asked_for_that_fails_is_asked_again(
     monkeypatch.setattr(backlog.StoredCounts, "_ensure", ensure)
     assert await kept.totals([Term("1")]) is None
     await kept.settled()
-    assert await kept.totals([Term("1")]) == [{"video": 1}]
+    assert await kept.totals([Term("1")]) == [{"video:5": 1}]

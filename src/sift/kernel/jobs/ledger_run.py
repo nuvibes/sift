@@ -150,7 +150,7 @@ class Run:
         fitted over its whole minutes at work, those with no other pass beside it where there are
         enough. Empty under `PACE_AT_LEAST` of them."""
         prices = {
-            (ANY_KIND, kind): one.ms / 1000 / one.n
+            (ANY_KIND, kind): one.ms / 1000 / one.read
             for kind, one in self.files.items()
             if one.n > 0 and one.ms > 0
         }
@@ -166,7 +166,11 @@ class Run:
         fit = fitted_elapsed(rows, prices, max(1, len(rows)))
         if fit is None or fit.busy < PACE_AT_LEAST:
             return {}
-        return {kind: fit.elapsed[(any_type, kind)] for any_type, kind in prices}
+        # The minutes count frames; a file of the kind is as many as this run's were.
+        return {
+            kind: fit.elapsed[(any_type, kind)] * self.files[kind].read / self.files[kind].n
+            for any_type, kind in prices
+        }
 
     def _files(self) -> dict[str, dict[str, int]]:
         took = self.took_each()

@@ -19,12 +19,14 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import ledger as ledger_module
 from sift.kernel.jobs import ledger_estimates, ledger_run, register_handler, time_left
 from sift.kernel.jobs.families import Family
+from sift.kernel.jobs.frames_read import frames_read
 from sift.kernel.jobs.holding import Holding, Pause
 from sift.kernel.jobs.ledger import Ledger
 from sift.kernel.jobs.queue_rows import FilesToRead, LiveWork
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs import activity_families, pooled
 from sift.slices.media_jobs.activity_families import _families
+from sift.slices.media_jobs.frames_left import VideoLengths
 from sift.slices.media_jobs.router import KindOfWork
 
 DATA = Path(__file__).parent / "data"
@@ -36,6 +38,7 @@ FAMILIES = {
     "preview": Family.GENERATE,
     "sprite": Family.GENERATE,
     "fingerprint_file": Family.FINGERPRINT,
+    "fingerprint_stash_box": Family.FINGERPRINT,
     "face_scan": Family.IDENTIFY,
     "watermark_read": Family.IDENTIFY,
     "semantic_describe": Family.SEMANTIC,
@@ -43,6 +46,12 @@ FAMILIES = {
     "identify_file": Family.IDENTIFY,
 }
 WALKS = ("scan", "scan_count")
+#: A pass's catch-up, a page of its files a task, which no count of files left is of.
+PAGES = ("fingerprint_stash_box",)
+COUNTED = {
+    "fingerprint_file": "files fingerprinted",
+    "fingerprint_stash_box": "files fingerprinted",
+}
 #: A task that makes several products of a file in one job, and the types of those products.
 CARRIED = {"identify_file": ("face_scan", "watermark_read")}
 #: The products it names, by the types they are counted under.
@@ -72,6 +81,16 @@ class Job:
     size: int | None = None
     #: When its file came to be known of; None: from the start.
     known: float | None = None
+    #: A video's length in whole seconds, where the recording has it.
+    seconds: int | None = None
+    #: How many files it does itself.
+    files: int = 1
+
+    @property
+    def frames(self) -> int:
+        carried = CARRIED.get(self.type, ())
+        products = [NAMED[one] for one in carried] or None
+        return frames_read(self.type, products, (self.seconds or 0) * 1000)
 
 
 @dataclass
@@ -100,7 +119,10 @@ def load(name: str) -> Recording:
             elif part[0] == "job":
                 at = [None if not one else int(one) / 1000 for one in part[3:6]]
                 size = int(part[7]) if len(part) > 7 and part[7] else None
-                jobs.append(Job(part[1], part[2], at[0], at[1], at[2], part[6] == "1", size))
+                long = int(part[8]) if len(part) > 8 and part[8] else None
+                jobs.append(
+                    Job(part[1], part[2], at[0], at[1], at[2], part[6] == "1", size, seconds=long)
+                )
     return Recording(jobs, marks, left)
 
 
@@ -172,7 +194,15 @@ async def replay(
     files left are counted with no media kind; `named` gives the page the carriers' rows too."""
     for job_type, family in FAMILIES.items():
         carries = job_type in CARRIED
-        register_handler(job_type, _nothing, name=job_type, family=family, carries_products=carries)
+        register_handler(
+            job_type,
+            _nothing,
+            name=job_type,
+            family=family,
+            carries_products=carries,
+            counts=COUNTED.get(job_type),
+            alone=job_type in PAGES,
+        )
     clock = Clock()
     timed = (
         vars(ledger_module),
@@ -240,7 +270,7 @@ async def _play(
                 book.started(job.type)
             else:
                 took = (at - (job.claimed or at)) * 1000
-                units = 0 if job.type in WALKS else 1
+                units = 0 if job.type in WALKS else job.files
                 book.finished(
                     job.type,
                     duration_ms=took,
@@ -248,6 +278,7 @@ async def _play(
                     media_type=job.kind,
                     size_bytes=job.size,
                     units=units,
+                    frames=job.frames,
                 )
             index += 1
         clock.now = upto
@@ -284,6 +315,8 @@ class _State:
         self.whole = record.whole
         self.kinds_counted = kinds_counted
         self.left: Counter[tuple[str, str]] = Counter(record.left)
+        #: The videos left of a known length, by type and then by their seconds.
+        self.lengths: dict[str, Counter[int]] = {}
         self.active: Counter[str] = Counter()
         self.running: Counter[str] = Counter()
         self.waiting: Counter[str] = Counter()
@@ -309,6 +342,10 @@ class _State:
                 if (job.queued is None or job.queued <= at or claimed) and not ended:
                     counting = counting or job.type == "scan_count"
                 continue
+            if job.type in PAGES:
+                self.active[job.type] += claimed and not ended
+                self.running[job.type] += claimed and not ended
+                continue
             if job.known is not None and job.known > at:
                 continue
             if ended:
@@ -317,6 +354,8 @@ class _State:
                     self.left[(job.type, job.kind)] -= 1
             elif record.whole:
                 self.left[(job.type, job.kind)] += 1
+                if job.seconds is not None:
+                    self.lengths.setdefault(job.type, Counter())[job.seconds] += 1
                 if job.type == "probe" and job.size is not None:
                     self.unread_bytes += job.size
                     self.sized += 1
@@ -348,7 +387,7 @@ class _State:
             for job_type, mix in kinds.items()
         }
         # A walk under way is outstanding work nothing counts, as the queue's tally has it.
-        for walk in WALKS:
+        for walk in (*WALKS, *PAGES):
             if self.active[walk]:
                 work[walk] = KindOfWork(done=0, outstanding=self.active[walk], failed=0)
         if not self.kinds_counted:
@@ -376,6 +415,7 @@ class _State:
                 if self.whole
             },
             kinds=kinds,
+            videos=VideoLengths(self.lengths, {}),
             unread=FilesToRead(
                 by_kind={} if self.unread is None else {"image": self.unread},
                 uncounted=int(self.uncounted),
@@ -427,6 +467,7 @@ class _State:
             left = round(sum(mix.values()))
             done = self.done[carrier]
             for product in products:
+                self.lengths[product] = self.lengths.get(carrier, Counter())
                 kinds[product] = dict(mix) if self.kinds_counted else {time_left.ANY_KIND: left}
                 work[product] = KindOfWork(
                     done=done,

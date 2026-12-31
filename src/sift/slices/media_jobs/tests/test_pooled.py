@@ -816,18 +816,24 @@ def test_a_task_left_costs_what_its_kind_does_against_the_kinds_done() -> None:
     """A run's last videos after its pictures cost ten times what its tasks had, and its last
     pictures after its videos a tenth; the same mix, or a kind with no price, costs the same."""
     done = Counter({"image": 90.0, "video": 10.0})
-    ledger: Any = SimpleNamespace(kinds_done=lambda family: done)
+    read = done
+    ledger: Any = SimpleNamespace(kinds_done=lambda family, frames=False: read if frames else done)
     prices = {("identify_file", "image"): 1.0, ("identify_file", "video"): 11.0}
 
-    def against(**left: float) -> float:
+    def against(each: float = 1.0, **left: float) -> float:
         mine = {("identify_file", kind): n for kind, n in left.items()}
-        return pooled._task_against_done(ledger, Family.IDENTIFY, mine, prices)
+        framed = {key: n * (each if key[1] == "video" else 1.0) for key, n in mine.items()}
+        return pooled._task_against_done(ledger, Family.IDENTIFY, mine, framed, prices)
 
     assert against(video=5.0) == pytest.approx(5.5)
     assert against(image=5.0) == pytest.approx(0.5)
     assert against(image=9.0, video=1.0) == pytest.approx(1.0)
     assert against(audio=5.0) == 1.0
-    done.clear()
+    # Of videos alone, by the frames read of each: eleven left against four done.
+    done = Counter({"video": 10.0})
+    read = Counter({"video": 40.0})
+    assert against(11.0, video=5.0) == pytest.approx(11 / 4)
+    done = read = Counter()
     assert against(video=5.0) == 1.0, "nothing finished"
 
 

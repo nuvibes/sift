@@ -253,6 +253,12 @@ def counted_as(job_type: str) -> str:
     return _COUNTS.get(job_type) or _NAMES.get(job_type, job_type)
 
 
+def counted_alike(job_type: str) -> set[str]:
+    """The other types whose files are counted in the same declared words: they do the same work."""
+    words = _COUNTS.get(job_type)
+    return {one for one, said in _COUNTS.items() if said == words and one != job_type}
+
+
 def registered_alone() -> set[str]:
     """The job types that may only have one running at a time, copied. See `_ALONE`."""
     return set(_ALONE)

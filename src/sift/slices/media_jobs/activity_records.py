@@ -9,13 +9,17 @@ from typing import TYPE_CHECKING
 from sift.kernel.content.identity_counts import UNREAD_KINDS
 from sift.kernel.jobs import JobState, registered_families
 from sift.kernel.jobs.families import LONG_PASSES, PRODUCT_FAMILIES, PRODUCT_TYPES, Family
+from sift.kernel.jobs.frames_read import frames_each
 from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.registry import made_by
 from sift.kernel.jobs.task_state import Ends, Facts, Left, NoEnd, record_of
 from sift.kernel.jobs.time_left import Task, task_of
 from sift.slices.media_jobs.activity_wire import KindOfWork
 from sift.slices.media_jobs.elsewhere import Elsewhere
+from sift.slices.media_jobs.frames_left import Lengths, frames_left
 from sift.slices.media_jobs.pass_row import FamilyOfWork
+from sift.slices.media_jobs.pooled import Priced, priced_together
+from sift.slices.media_jobs.work_coming import less_standing
 
 if TYPE_CHECKING:
     from sift.slices.media_jobs.activity_families import _Reads
@@ -73,7 +77,11 @@ def counted_anew(
 
 
 async def made_elsewhere(
-    reads: _Reads, work: Mapping[str, KindOfWork], unread: FilesToRead | None
+    reads: _Reads,
+    work: Mapping[str, KindOfWork],
+    kinds: Mapping[str, Mapping[str, float]],
+    lengths: Lengths,
+    unread: FilesToRead | None,
 ) -> dict[Family, Elsewhere]:
     """The files each pass has left that another pass's tasks will do for it, by type: Smart
     Search's, described by the one Identify task that reads the file. While such tasks are what an
@@ -101,9 +109,27 @@ async def made_elsewhere(
                 continue
             mine = found.setdefault(family, Elsewhere(maker))
             mine.files[job_type] = left
-            for task, n in of.items():
+            videos = lengths.get(job_type, {})
+            for task, n in _by_kind(of, left, kinds.get(job_type, {})).items():
                 mine.tasks[task] = max(n, mine.tasks.get(task, 0))
+                if task[2] == "video" and videos:
+                    made = task[1] or await made_by(carrier, ())
+                    mine.frames[task] = frames_each(carrier, made, videos) or 1.0
     return found
+
+
+def _by_kind(tasks: Mapping[Task, int], left: int, mix: Mapping[str, float]) -> dict[Task, int]:
+    """The `left` files over these tasks and the media kinds of `mix`: at one price for every kind
+    the videos after a run's pictures are timed as pictures. As they are with no mix known."""
+    queued, files = sum(tasks.values()), sum(mix.values())
+    if queued <= 0 or files <= 0:
+        return dict(tasks)
+    return {
+        (job_type, products, kind): split
+        for (job_type, products, _kind), n in tasks.items()
+        for kind, of in mix.items()
+        if (split := round(left * n / queued * of / files)) > 0
+    }
 
 
 def _on_the_way(
@@ -170,15 +196,18 @@ def _facts(
         making=_making(reads, row.types),
         left=Left(queued=total - on_request - files, coming=files, on_request=on_request),
         done=row.done,
-        ends=_ends(row),
+        ends=_ends(row, family),
         last=reads.lasts.get(family.value),
         failed=reads.failed.get(family.value),
     )
 
 
-def _ends(row: FamilyOfWork) -> Ends:
+def _ends(row: FamilyOfWork, family: Family) -> Ends | None:
     if row.quick_seconds is not None and row.slow_seconds is not None:
         return Ends(quick=row.quick_seconds, slow=row.slow_seconds)
+    if family is not Family.SCAN and row.no_end is None and row.waiting_files <= 0:
+        # Only the run's own next walk is queued: no file of the pass is waited for.
+        return None
     return Ends(unknown=row.no_end or NoEnd.FIRST_FILES)
 
 
@@ -194,3 +223,37 @@ def _making(reads: _Reads, types: Sequence[str]) -> list[str]:
         if line.running:
             made += [key for key in line.products if PRODUCT_TYPES.get(key) in types]
     return made
+
+
+async def priced_rows(
+    answer: dict[str, FamilyOfWork],
+    reads: _Reads,
+    alone: Collection[str],
+    standing: Mapping[str, int],
+    lengths: Lengths,
+    figures: dict[str, Priced],
+    *,
+    counting: Collection[Family],
+    unread: FilesToRead | None,
+    recount: float | None,
+    pool_bound: bool,
+) -> dict[str, FamilyOfWork]:
+    """Each row's time left, with what it was priced from in `figures`; as it is with no pool."""
+    if reads.ledger is None or reads.pool is None:
+        return answer
+    work, kinds = less_standing(reads.work, reads.kinds or {}, standing, reads.arriving)
+    return await priced_together(
+        answer,
+        work,
+        kinds,
+        reads.ledger,
+        reads.pool.concurrency,
+        pool_bound,
+        alone,
+        counting=counting,
+        figures=figures,
+        unread=unread,
+        recount=recount,
+        carried=await made_elsewhere(reads, work, kinds, lengths, unread),
+        frames=frames_left(reads.lines, lengths, reads.ledger),
+    )

@@ -480,21 +480,26 @@ class Reads(SwitchboardReads):
         rows = await self._kept_read(
             ("live_by_press", *asked), lambda: self._db.fetch_all(LIVE_BY_PRESS, asked)
         )
-        return [
-            LiveWork(
+        found: dict[tuple[object, ...], LiveWork] = {}
+        for row in rows:
+            kind, _, seconds = str(row["kind"]).partition(":")
+            named = _products_named(row["products"])
+            one = LiveWork(
                 type=str(row["type"]),
                 pressed=bool(row["pressed"]),
-                products=await made_by(row["type"], named := _products_named(row["products"])),
+                products=await made_by(row["type"], named),
                 named=bool(named),
                 count=int(row["n"]),
                 since=int(row["since"]),
                 folders=bool(row["folders"]),
                 running=int(row["running"]),
-                kind=str(row["kind"]),
+                kind=kind,
                 parked=int(row["parked"]),
+                lengths={int(seconds): int(row["n"])} if seconds else {},
             )
-            for row in rows
-        ]
+            key = (one.type, one.pressed, one.products, one.named, one.folders, one.kind)
+            found[key] = one if key not in found else found[key].and_the(one)
+        return list(found.values())
 
     async def pressed_since(self, job_types: Sequence[str], since: int) -> list[PressedWork]:
         """Every file's row of these types, of the runs over some files made since `since` (seconds),

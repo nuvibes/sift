@@ -25,6 +25,7 @@ from sift.kernel.jobs import (
 )
 from sift.kernel.jobs.families import Family
 from sift.kernel.jobs.ledger import Ledger, report_text
+from sift.kernel.jobs.time_left import ANY_KIND
 from sift.kernel.media_sources import NoReadableCopy
 from sift.kernel.tests.jobs_helpers import (
     WORKER,
@@ -86,6 +87,72 @@ async def test_a_pool_with_a_ledger_tells_it_what_each_job_was_about(
     assert run.jobs_done == 1 and run.jobs_failed == 0
     assert run.files["video"].n == 3 and run.files["video"].bytes == 4096
     assert run.worker_ms > 0
+
+
+async def _nothing(_context: JobContext) -> None:
+    return None
+
+
+@pytest.mark.integration
+async def test_a_video_is_priced_by_the_frames_read_of_it(
+    job_queue: JobQueue,
+    temp_db: Database,
+    content_store: ContentStore,
+    library_store: LibraryStore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Twelve seconds of video are twelve frames of a face scan, and one of a thumbnail."""
+    monkeypatch.setattr(registry, "_FAMILIES", {})
+    for job_type, family in (("face_scan", Family.IDENTIFY), ("thumbnail", Family.GENERATE)):
+        register_handler(job_type, _nothing, name=job_type, family=family)
+    asset_id = new_id()
+    await temp_db.execute(
+        "INSERT INTO assets (id, identity, identity_version, media_type, duration_ms, added_at)"
+        " VALUES (?, ?, 1, 'video', 12000, 1700000000)",
+        (asset_id, f"digest-{asset_id}"),
+    )
+    for job_type in ("face_scan", "thumbnail"):
+        await job_queue.enqueue(job_type, {"asset_id": asset_id})
+    ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
+    pool = WorkerPool(
+        job_queue,
+        concurrency=1,
+        poll_interval=0.01,
+        capabilities=SystemCapabilities(content=content_store, library=library_store),
+        ledger=ledger,
+    )
+    await pool.start()
+    try:
+        await drain(job_queue)
+    finally:
+        await pool.stop()
+    assert ledger.frames_each(("face_scan", "video")) == 12
+    assert ledger.frames_each(("thumbnail", "video")) == 1
+
+
+@pytest.mark.integration
+async def test_a_task_of_a_page_of_files_is_priced_a_file(
+    job_queue: JobQueue, temp_db: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fifty files and the 200 frames read of them: not one file that took fifty files' time."""
+    monkeypatch.setattr(registry, "_FAMILIES", {})
+
+    async def page(context: JobContext) -> None:
+        await context.set_units(50, frames=200)
+
+    register_handler("a_page", page, name="A page", family=Family.FINGERPRINT)
+    await job_queue.enqueue("a_page")
+    ledger = Ledger(temp_db, families_of=worker_pool.registered_families())
+    pool = WorkerPool(job_queue, concurrency=1, poll_interval=0.01, ledger=ledger)
+    await pool.start()
+    try:
+        await drain(job_queue)
+    finally:
+        await pool.stop()
+    item = ("a_page", "unknown")
+    assert ledger.frames_each(item) == 4
+    (a_frame,) = ledger.timed("a_page")
+    assert ledger.prices() == {item: a_frame, ("a_page", ANY_KIND): a_frame}
 
 
 @pytest.mark.integration

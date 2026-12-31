@@ -38,7 +38,7 @@ from sift.kernel.jobs.task_state import (
     LastRun,
     NoEnd,
 )
-from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT, made_elsewhere, recorded
+from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT, priced_rows, recorded
 from sift.slices.media_jobs.activity_waits import LATER_WORDS as LATER_WORDS
 from sift.slices.media_jobs.activity_waits import NO_ROOM as NO_ROOM
 from sift.slices.media_jobs.activity_waits import NOTHING_WAITING as NOTHING_WAITING
@@ -59,9 +59,10 @@ from sift.slices.media_jobs.activity_waits import held_words as held_words
 from sift.slices.media_jobs.activity_waits import later_of as later_of
 from sift.slices.media_jobs.activity_waits import over_folders as over_folders
 from sift.slices.media_jobs.activity_wire import KindOfWork, Later, NamedFolder, PartOfWork
+from sift.slices.media_jobs.frames_left import VideoLengths
 from sift.slices.media_jobs.parked_work import less_the_parked, with_a_turn, with_the_parked
 from sift.slices.media_jobs.pass_row import FamilyOfWork
-from sift.slices.media_jobs.pooled import FIRST_FILES, RAN_WITHIN, Priced, priced_together, say
+from sift.slices.media_jobs.pooled import FIRST_FILES, RAN_WITHIN, Priced, say
 from sift.slices.media_jobs.pooled import LAST_RAN as _RAN
 from sift.slices.media_jobs.presses import Presses
 from sift.slices.media_jobs.router_controls import (
@@ -71,7 +72,7 @@ from sift.slices.media_jobs.router_controls import (
     runs,
     switched_off,
 )
-from sift.slices.media_jobs.work_coming import less_standing, with_unread
+from sift.slices.media_jobs.work_coming import with_unread
 
 AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
 _HOLD: dict[str, object] = {
@@ -224,6 +225,7 @@ async def _families(
     coming: Mapping[str, int] | None = None,
     lasts: Mapping[str, LastRun] | None = None,
     failed: Mapping[str, Failed] | None = None,
+    videos: VideoLengths | None = None,
 ) -> dict[str, FamilyOfWork]:
     """The long passes, each with its estimate, its reason and what it may do. `presses` alone
     describe a family whose live work is theirs; `unread` is what the walks have still to read;
@@ -261,22 +263,11 @@ async def _families(
     answer = ending(pictured_in_the_read(answer, alone), since, ledger, alone)
     figures: dict[str, Priced] = {}
     answer = not_running(answer if known else _uncounted(answer), pool, put_off or {}, ledger)
-    if known and ledger is not None and pool is not None:
-        work, kinds = less_standing(work, kinds, standing_by_type, reads.arriving)
-        answer = await priced_together(
-            answer,
-            work,
-            kinds,
-            ledger,
-            pool.concurrency,
-            pool_bound,
-            alone,
-            counting=_counting(unread),
-            figures=figures,
-            unread=unread,
-            recount=recount,
-            carried=await made_elsewhere(reads, work, unread),
-        )
+    if known:
+        price = partial(priced_rows, unread=unread, recount=recount, pool_bound=pool_bound)
+        price = partial(price, counting=_counting(unread))
+        lengths = (videos or VideoLengths({}, {})).where(standing_by_type)
+        answer = await price(answer, reads, alone, standing_by_type, lengths, figures)
     answer = await _told(answer, alone, unread, pace, ledger, figures)
     return recorded(_held_by_the_benchmark(answer), reads, own, coming or {}, unread, since)
 
@@ -703,6 +694,7 @@ async def _of_presses(
         at_once=at_once,
         tasks=press.tasks,
         since=press.since,
+        frames=press.frames,
     )
 
 

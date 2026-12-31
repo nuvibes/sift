@@ -17,7 +17,7 @@ import json
 import re
 import time
 import weakref
-from collections.abc import AsyncIterator, Iterable, Sequence
+from collections.abc import AsyncIterator, Iterable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -26,6 +26,7 @@ import structlog
 
 from sift.kernel.db import Connection, Database
 from sift.kernel.db_writer import PagePacer
+from sift.kernel.sql_splice import splice
 
 log = structlog.get_logger(__name__)
 
@@ -62,6 +63,17 @@ BUILD_TASK = "backlog.build"
 #: touched the library) answers "not kept" and leaves the marks to the paced fold: a press then
 #: starts a run that weighs itself rather than paying for the whole library's marks.
 READ_MOST_MARKS = 5000
+
+#: A file's kind as these counts keep it: its media kind, and a video's length beside it
+#: (`video:12`), in the steps the sampler's ladder changes at, so what a pass has left can be
+#: priced by the frames it reads (`by_length`).
+KIND_AND_LENGTH = (
+    "CASE WHEN a.media_type <> 'video' OR COALESCE(a.duration_ms, 0) <= 0 THEN a.media_type"
+    " WHEN a.duration_ms <= 20000 THEN 'video:' || ((a.duration_ms + 999) / 1000)"
+    " WHEN a.duration_ms <= 60000 THEN 'video:' || ((a.duration_ms + 2999) / 3000 * 3)"
+    " WHEN a.duration_ms <= 300000 THEN 'video:' || ((a.duration_ms + 9999) / 10000 * 10)"
+    " ELSE 'video:301' END"
+)
 
 _CREATE_CLOCK = """
 CREATE TABLE IF NOT EXISTS backlog_clock (
@@ -159,7 +171,8 @@ class Term:
 
     @property
     def signature(self) -> str:
-        text = json.dumps([self.condition, list(self.params)], default=str)
+        # With how the kinds are kept: a term counted under other kinds is another count.
+        text = json.dumps([KIND_AND_LENGTH, self.condition, list(self.params)], default=str)
         return hashlib.sha256(text.encode()).hexdigest()
 
 
@@ -335,20 +348,35 @@ _PRUNE = (
 )
 
 #: Each term's value for some files; `<<TERMS>>` is `(condition) AS tN`, the constants only.
-_EVALUATE = (
-    "SELECT a.id AS id, a.media_type AS kind, <<TERMS>> FROM assets a"
-    " WHERE a.id IN (SELECT value FROM json_each(?))"
+_EVALUATE = splice(
+    "SELECT a.id AS id, {{KIND}} AS kind, <<TERMS>> FROM assets a"
+    " WHERE a.id IN (SELECT value FROM json_each(?))",
+    KIND=KIND_AND_LENGTH,
 )
 
-_EVALUATE_AFTER = (
-    "SELECT a.id AS id, a.media_type AS kind, <<TERMS>> FROM assets a"
-    " WHERE a.id > ? ORDER BY a.id LIMIT ?"
+_EVALUATE_AFTER = splice(
+    "SELECT a.id AS id, {{KIND}} AS kind, <<TERMS>> FROM assets a"
+    " WHERE a.id > ? ORDER BY a.id LIMIT ?",
+    KIND=KIND_AND_LENGTH,
 )
 
 #: The check: the same terms walked over every file, by kind.
-_WALK = "SELECT a.media_type AS kind, <<SUMS>> FROM assets a GROUP BY a.media_type"
+_WALK = splice("SELECT {{KIND}} AS kind, <<SUMS>> FROM assets a GROUP BY 1", KIND=KIND_AND_LENGTH)
 
 Totals = dict[str, int]
+
+
+def by_length(totals: Mapping[str, int]) -> tuple[dict[str, int], dict[int, int]]:
+    """Files counted by `KIND_AND_LENGTH`, by media kind alone, and the videos of a known length
+    by its seconds."""
+    kinds: dict[str, int] = {}
+    lengths: dict[int, int] = {}
+    for one, n in totals.items():
+        kind, _, seconds = one.partition(":")
+        kinds[kind] = kinds.get(kind, 0) + n
+        if seconds:
+            lengths[int(seconds)] = lengths.get(int(seconds), 0) + n
+    return kinds, lengths
 
 
 def _evaluating(statement: str, terms: Sequence[Term]) -> tuple[str, list[Any]]:

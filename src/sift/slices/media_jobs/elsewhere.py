@@ -20,6 +20,8 @@ class Elsewhere:
     maker: Family
     files: dict[str, int] = field(default_factory=dict)
     tasks: dict[Task, int] = field(default_factory=dict)
+    #: The mean frames one of those tasks reads of its file, where known.
+    frames: dict[Task, float] = field(default_factory=dict)
 
     @property
     def left(self) -> int:

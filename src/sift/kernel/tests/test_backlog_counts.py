@@ -26,10 +26,11 @@ from sift.kernel.content import (
     lacks_fingerprint,
     wanted_outside,
 )
-from sift.kernel.content.backlog import Term, Totals
+from sift.kernel.content.backlog import Term, Totals, by_length
 from sift.kernel.content.identity import RECIPE_VERSIONS
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
+from sift.kernel.sampling import sample_frames
 from sift.testing.eventually import EVENTUALLY_SECONDS
 from sift.testing.fixtures import LibraryRoot
 from sift.testing.owed import wanting
@@ -230,7 +231,7 @@ async def test_a_read_with_nothing_to_fold_leaves_the_writer_alone_until_its_ask
     await kept.totals([term])
     await kept.settled()
 
-    assert await kept.totals([term]) == [{"video": 1}]
+    assert await kept.totals([term]) == [{"video:5": 1}]
     assert kept._folding is None, "a read with nothing marked took the writer"
 
     await temp_db.execute("UPDATE backlog_terms SET asked_at = asked_at - ?", (7200,))
@@ -335,7 +336,7 @@ async def test_a_read_the_snapshot_cannot_answer_never_waits_on_the_writer(
     assert writes == 0, "a read that could not answer took the writer before it answered"
     await kept.settled()
     assert writes > 0
-    assert await kept.totals([term]) == [{"video": 1}]
+    assert await kept.totals([term]) == [{"video:5": 1}]
 
     read = backlog._read_counts
 
@@ -348,7 +349,7 @@ async def test_a_read_the_snapshot_cannot_answer_never_waits_on_the_writer(
     assert writes == 0
     await kept.settled()
     monkeypatch.setattr(backlog, "_read_counts", read)
-    assert await kept.totals([term]) == [{"video": 1}]
+    assert await kept.totals([term]) == [{"video:5": 1}]
 
 
 async def test_a_fold_of_many_marks_is_a_page_per_write(
@@ -557,8 +558,8 @@ async def test_a_count_nobody_asks_for_a_week_no_longer_keeps_the_marks(
     assert await kept.totals([left]) is None
     await kept.settled()
     assert await kept.totals([asked, left]) == [
-        {"video": len(await temp_db.fetch_all("SELECT 1 FROM assets"))},
-        {"video": 1},
+        {"video:5": len(await temp_db.fetch_all("SELECT 1 FROM assets"))},
+        {"video:5": 1},
     ]
 
 
@@ -584,7 +585,7 @@ async def test_a_term_another_reader_is_building_is_walked(
     term = Term("1")
     await kept.totals([term])
     await kept.settled()
-    assert await kept.totals([term]) == [{"video": 1}]
+    assert await kept.totals([term]) == [{"video:5": 1}]
     kept._building.add(term.signature)
     assert await kept.totals([term]) is None
 
@@ -654,7 +655,7 @@ async def test_a_build_that_fails_is_started_again_by_the_next_asker(
     monkeypatch.setattr(backlog, "_apply", applied)
     assert await content_store._kept.totals([term]) is None, "started again, walked meanwhile"
     await content_store._kept.settled()
-    assert await content_store._kept.totals([term]) == [{"video": 1}]
+    assert await content_store._kept.totals([term]) == [{"video:5": 1}]
 
 
 async def test_more_terms_than_are_kept_are_walked(
@@ -828,7 +829,7 @@ async def _due_read(size: int, tmp_path: Path, holds: list[str]) -> tuple[list[s
 
         database.read, database.write = read, write  # type: ignore[method-assign]
         holds.clear()
-        assert await kept.totals([term]) == [{"video": size}]
+        assert await kept.totals([term]) == [{"video:5": size}]
         assert not holds, "the read took the writer"
         assert not any("GROUP BY" in sql for sql, _ in told), "the read walked the library"
         database.read, database.write = reading, writing  # type: ignore[method-assign]
@@ -874,7 +875,7 @@ async def test_a_check_walks_on_a_read_snapshot_with_the_writer_free(
         return await checked(*args)
 
     monkeypatch.setattr(backlog, "_checked", held)
-    assert await kept.totals([term]) == [{"video": 1}]
+    assert await kept.totals([term]) == [{"video:5": 1}]
     await walking.wait()
     try:
         async with asyncio.timeout(EVENTUALLY_SECONDS), temp_db.write():
@@ -938,3 +939,27 @@ async def test_a_split_asked_off_the_kept_counts_never_walks_the_library(
     assert await content_store.count_lacking_by_kind(
         terms, kept_only=True
     ) == await walker.count_lacking_by_kind(terms)
+
+
+async def test_the_videos_a_term_holds_are_counted_by_length_and_follow_a_change_of_it(
+    temp_db: Database, content_store: ContentStore, library_root: LibraryRoot
+) -> None:
+    """In the steps a sampler's frames change at, so the count alone says how many it will read."""
+    lengths = {1: 1, 11_000: 11, 20_000: 20, 20_001: 21, 60_000: 60, 60_001: 70, 9_000_000: 301}
+    files = [await _file(temp_db, library_root) for _ in lengths]
+    await _file(temp_db, library_root, "image")
+    for asset_id, long in zip(files, lengths, strict=True):
+        await temp_db.execute("UPDATE assets SET duration_ms = ? WHERE id = ?", (long, asset_id))
+    kept, term = content_store._kept, Term("a.probed_at IS NOT NULL")
+    await kept.totals([term])
+    await kept.settled()
+    (totals,) = await kept.totals([term]) or [{}]
+    assert by_length(totals) == (
+        {"video": len(files), "image": 1},
+        dict.fromkeys(lengths.values(), 1),
+    )
+    for long, steps in lengths.items():
+        assert len(sample_frames(max(long, 1000))) == len(sample_frames(steps * 1000))
+    await temp_db.execute("UPDATE assets SET duration_ms = 5000 WHERE id = ?", (files[-1],))
+    (moved,) = await kept.totals([term]) or [{}]
+    assert by_length(moved)[1] == {1: 1, 11: 1, 20: 1, 21: 1, 60: 1, 70: 1, 5: 1}

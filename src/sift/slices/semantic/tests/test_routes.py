@@ -989,9 +989,11 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
         clearing=0,
     )
 
+    left: dict[str, object] = {"image": SimpleNamespace(files=10, lengths={})}
+
     class Content:
         async def count_lacking_by_kind(self, lacks: object, **_: object) -> dict[str, object]:
-            return {"image": SimpleNamespace(files=10)}
+            return left
 
     class Service:
         content = Content()
@@ -1041,6 +1043,10 @@ async def test_the_switch_over_is_timed_from_the_pace_and_the_workers() -> None:
 
     assert await timed(Ledger(None), request) == time_left.measured(60.0, None, 2)
     assert await timed(Ledger(None), alone) == time_left.measured(60.0, None, 1)
+    # A video is as many pictures as the frames read of it: eleven of one this long.
+    left["video"] = SimpleNamespace(files=2, lengths={11: 2})
+    assert await timed(Ledger(None), request) == time_left.measured(192.0, None, 2)
+    del left["video"]
     assert await timed(Ledger(4.0), request) == time_left.measured(60.0, 4.0, 2)
     # The kinds as this run's minutes priced them, not the live price alone.
     assert await timed(Ledger(4.0, moved=15.0), request) == time_left.measured(150.0, 4.0, 2)

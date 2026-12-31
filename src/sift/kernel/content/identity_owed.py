@@ -7,7 +7,7 @@ import json
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from sift.kernel.content.backlog import Totals, one_snapshot
+from sift.kernel.content.backlog import Totals, by_length, one_snapshot
 from sift.kernel.content.identity_counts import (
     _COUNT_COMING_OF,
     _COUNT_LACKING_BY_KIND,
@@ -45,6 +45,10 @@ class Owed:
     coming: int = 0
     """The files not read yet that will want it."""
     done: int = 0
+    lengths: Mapping[int, int] = field(default_factory=dict)
+    """Of `left`, the videos of a known length by its seconds."""
+    lengths_under_way: Mapping[int, int] = field(default_factory=dict)
+    """The same of `under_way`."""
 
     @property
     def waiting(self) -> int:
@@ -96,9 +100,13 @@ class Owing(Counts):
                 lacking = await self._among(connection, one.lack, {*making, *read})
                 # Made again for a file that has it: left until its task ends, and not done.
                 again = await self._among(connection, one.made, making)
+                left, lengths = by_length(_added(totals[n], again))
+                going, lengths_going = by_length(_added(lacking, again))
                 found[key] = Owed(
-                    left=_added(totals[n], again),
-                    under_way=_added(lacking, again),
+                    left=left,
+                    under_way=going,
+                    lengths=lengths,
+                    lengths_under_way=lengths_going,
                     coming=0 if one.coming is None else await self._coming(connection, one),
                     done=max(0, sum(totals[len(lacks) + n].values()) - sum(again.values())),
                 )

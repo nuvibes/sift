@@ -838,7 +838,10 @@ async def test_the_count_by_kind_splits_the_same_count_by_media_kind(
     thumbs = lacks_derivative([DerivativeKind.THUMB])
     assert thumbs is not None
     split = await store.count_lacking_by_kind([thumbs])
-    assert split == {"video": Lacking(each=(2,), files=2), "image": Lacking(each=(2,), files=2)}
+    assert split == {
+        "video": Lacking(each=(2,), files=2, lengths={1: 2}),
+        "image": Lacking(each=(2,), files=2),
+    }
     whole = await store.count_lacking([thumbs])
     assert sum(one.files for one in split.values()) == whole.files
     assert await store.count_lacking_by_kind([]) == {}
