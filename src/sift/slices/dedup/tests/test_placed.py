@@ -120,7 +120,10 @@ def test_a_removed_folders_group_is_no_group_at_its_address(client: TestClient) 
 
     answer = client.get(f"/api/dedup/groups/phash/{min(first, second)}")
     assert answer.status_code == 404
-    assert answer.json()["detail"] == "No group matches that address at the current settings."
+    assert (
+        answer.json()["detail"]
+        == "Sift couldn't find that group. It may have changed with your duplicate settings."
+    )
 
 
 # --- at the service: which pairs count, and what a group is without one of its files -------------

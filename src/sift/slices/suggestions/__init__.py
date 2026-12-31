@@ -75,7 +75,7 @@ register_schedule(
     ScheduledTask(
         id="suggestions",
         title="Suggest People from your folders",
-        explain="Suggests a person for a folder that holds one person's files, for you to confirm.",
+        explain="Suggests a Person for folders Sift thinks are named after someone.",
         job_type=SUGGESTION_SCAN,
         set_in="importing",
     )

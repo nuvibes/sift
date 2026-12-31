@@ -216,7 +216,7 @@ def test_a_picked_person_deleted_since_is_left_out_and_the_rest_still_go(
         "/api/faces/packs/export", json={"name": "north library", "person_ids": ["p2"]}
     )
     assert alone.status_code == 409
-    assert "No person in your library" in alone.json()["detail"]
+    assert "Nobody in your library has facial fingerprints to export." in alone.json()["detail"]
 
 
 def test_a_person_kept_local_never_leaves_in_a_file_nor_does_their_name(
@@ -299,7 +299,7 @@ def test_nobody_to_carry_is_refused_in_words_and_recognition_off_counts_nobody(
     turn_on(client)
     nobody = client.post("/api/faces/packs/export", json={"name": "x", "entry_ids": ["gone"]})
     assert nobody.status_code == 409
-    assert "No person in your library" in nobody.json()["detail"]
+    assert "Nobody in your library has facial fingerprints to export." in nobody.json()["detail"]
 
 
 def test_two_libraries_files_both_stay_where_two_files_of_one_name_replace(

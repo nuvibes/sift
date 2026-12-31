@@ -1568,7 +1568,7 @@ async def test_a_scan_naming_somebody_reaches_the_guest_that_person_was_shared_w
     await store.reconcile_people(clip.asset.id)
 
     assert await _stamp(temp_db, guest.id) > after_naming, (
-        "the guest's picture addresses still work after the person who reached them was withdrawn"
+        "the guest's picture addresses still work after the Person who reached them was withdrawn"
     )
 
 

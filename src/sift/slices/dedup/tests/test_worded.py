@@ -76,17 +76,16 @@ def test_a_file_the_disk_kept_is_named_on_the_line_with_the_way_to_it() -> None:
         _file("01C", "dunes.mkv"),
     )
     assert said.more == (
-        "Of 3 files that look alike, one was kept and 1 was deleted from your disk. "
-        "Deleting can't be undone.",
+        "Of 3 similar files, you kept one and permanently deleted 1 from your disk.",
     )
 
 
 @pytest.mark.parametrize(
     ("removed", "copies", "said"),
     [
-        (["01B", "01C"], 4, "4 copies of 2 files were deleted"),
-        (["01B"], 2, "2 copies of 1 file were deleted"),
-        (["01B", "01C"], None, "2 were deleted"),
+        (["01B", "01C"], 4, "4 copies of 2 files"),
+        (["01B"], 2, "2 copies of 1 file"),
+        (["01B", "01C"], None, "2"),
     ],
 )
 def test_the_line_counts_every_copy_the_disk_lost(
@@ -95,7 +94,7 @@ def test_the_line_counts_every_copy_the_disk_lost(
     payload = {"group": ["01A", "01B", "01C"], "kept": "01A", "removed": removed}
     told = _group({**payload, **({"copies": copies} if copies else {})}, {})
     assert told is not None
-    assert f"one was kept and {said} from your disk. " in str(told.more[0])
+    assert f"you kept one and permanently deleted {said} from your disk." in str(told.more[0])
 
 
 def test_every_file_the_disk_kept_is_named_however_many() -> None:
@@ -151,9 +150,9 @@ def test_a_receipt_that_names_no_group_or_stands_for_several_keeps_its_stored_ti
 def test_a_copy_at_the_top_of_a_library_is_named_with_no_folder() -> None:
     said = _worded(
         {"asset_id": "01A", "rel_path": "dunes.mp4"},
-        "dunes.mp4 was deleted from your disk. The deletion freed 5.0 kB.",
+        "dunes.mp4 was deleted from your disk. This freed up 5.0 kB.",
     )
     assert said is not None
     assert "".join(str(one) for one in said.more) == (
-        "The copy dunes.mp4 was deleted from your disk. The deletion freed 5.0 kB."
+        "The copy dunes.mp4 was deleted from your disk. This freed up 5.0 kB."
     )

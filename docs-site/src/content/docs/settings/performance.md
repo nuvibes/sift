@@ -142,26 +142,26 @@ Pressing Not now on the suggestion stops Sift from showing it. You can still dow
 
 <a id="faces.machine_budget"></a>
 
-### How much recognition uses
+### Facial recognition system usage
 
-Choose how much of the computer running Sift face recognition uses.
+Choose how much of the computer running Sift facial recognition can use.
 
-When recognition runs is set under Tasks.
+To choose when facial recognition runs, use Tasks.
 
-- **Path**: [Settings > Performance > How much recognition uses](/settings/performance#faces.machine_budget)
+- **Path**: [Settings > Performance > Facial recognition system usage](/settings/performance#faces.machine_budget)
 - **Default**: Share
 - **Choices**: Share, Fixed number
-- **Share**: Uses the share you set below
-- **Fixed number**: Checks as many files at the same time as you choose
+- **Share**: Uses the percentage you set below
+- **Fixed number**: Checks the number of files you choose at the same time
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="faces.core_share"></a>
 
 ### Share of the PC running Sift to use
 
-Choose the share recognition may use, because using all of the computer running Sift slows other programs.
+Set how much of the computer facial recognition can use. Using all of it slows down your other apps.
 
-Automatic is the share the benchmark measured, or half until the benchmark has run. In eco mode, recognition gets this share of the smaller amount Sift uses then. You set that amount in [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share).
+Automatic uses the benchmark's result, or half until you run the benchmark. In eco mode, this is a percentage of the lower limit in [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share).
 
 - **Path**: [Settings > Performance > Share of the PC running Sift to use](/settings/performance#faces.core_share)
 - **Default**: Automatic
@@ -170,13 +170,13 @@ Automatic is the share the benchmark measured, or half until the benchmark has r
 
 <a id="faces.thread_count"></a>
 
-### Files searched at the same time
+### Files processed at the same time
 
-Choose how many files recognition checks at the same time when it uses a Fixed number.
+Set how many files facial recognition processes at the same time when you choose Fixed number.
 
-This number holds whatever else the computer running Sift is doing. Choose a number only if you measured recognition yourself and want a different number from Sift's.
+Sift uses this number even when the computer running Sift is busy. Only change it if you tested facial recognition yourself.
 
-- **Path**: [Settings > Performance > Files searched at the same time](/settings/performance#faces.thread_count)
+- **Path**: [Settings > Performance > Files processed at the same time](/settings/performance#faces.thread_count)
 - **Default**: Automatic
 - **Range**: Automatic to 64
 - **Who can change it**: admins, for everyone who uses your library

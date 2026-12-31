@@ -61,7 +61,7 @@ def note_of(tally: Tally, mode: Mode, *, finished: bool) -> str:
     """What a run did, in a sentence or two."""
     copies = f"{tally.removed:,} extra {'copy' if tally.removed == 1 else 'copies'}"
     if tally.removed == 0:
-        said = "No extra copy was removed."
+        said = "Sift didn't find any extra copies to remove."
     elif mode == "sift":
         said = f"Removed {copies} from Sift."
     else:
@@ -70,7 +70,7 @@ def note_of(tally: Tally, mode: Mode, *, finished: bool) -> str:
         stayed = "copy" if len(tally.left) == 1 else "copies"
         said += f" {len(tally.left):,} {stayed} stayed."
     if not finished:
-        said += " Stopped before every file was checked."
+        said += " Stopped before Sift checked every file."
     return said
 
 
@@ -90,12 +90,15 @@ async def extra_copies(
     pressed = context.job.requested_by is not None
     armed = await copies.armed()
     if armed is None or await settings.get_app(KEY) != armed.mode:
-        await context.set_note("Removing extra copies is turned off, so nothing was removed.")
+        await context.set_note(
+            "Remove extra copies automatically is off, so Sift didn't remove anything."
+        )
         return
     actor = await viewers.load_viewer(armed.by_user, show_hidden=True)
     if actor is None or not actor.is_admin:
         await context.set_note(
-            "The person who turned on removing extra copies is no longer an admin, so nothing was removed."
+            "The person who turned on Remove extra copies automatically isn't an admin anymore,"
+            " so Sift didn't remove anything."
         )
         return
     started = copies.now()

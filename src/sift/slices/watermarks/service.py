@@ -131,10 +131,7 @@ class WatermarkService:
             return False, None
         models = await self.models()
         if not models.installed():
-            return False, (
-                "The watermark models aren't downloaded yet, because Sift doesn't come with "
-                "them. Download the models once, from their publisher, to read watermarks."
-            )
+            return False, ("You need to download the watermark models first.")
         broken = models.broken
         if broken is not None:
             return False, broken
@@ -224,7 +221,7 @@ class WatermarkService:
                     asset_id,
                     PRODUCT,
                     code="no_picture",
-                    reason="This file has no picture Sift can read, so there's no watermark to look at.",
+                    reason="This file doesn't contain a picture Sift can check for a watermark.",
                 )
                 log.info("watermarks.gave_up", asset_id=asset_id, code="no_picture")
             # Never probed: left for the next scan to probe.

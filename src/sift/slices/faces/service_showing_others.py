@@ -65,7 +65,7 @@ class _Answered:
             )
         return (
             f"You removed {name} from {_files(reached)}",
-            f"The faces in {files} are named as other people. Undo puts {name} on {files} "
+            f"The faces in {files} are named as other People. Undo puts {name} on {files} "
             f"again. {end}",
         )
 

@@ -57,7 +57,10 @@ def test_one_deleted_meanwhile_ends_the_task_in_its_own_words(
     client: TestClient, shoot: Shoot
 ) -> None:
     admin = sign_in(client)
-    with pytest.raises(JobFailedPermanently, match="couldn't be found"):
+    with pytest.raises(
+        JobFailedPermanently,
+        match=r"Sift couldn't find that Photo Set\. It may have been deleted\.",
+    ):
         carry_out_a_page(
             client, "photo_set_items", admin, [shoot.first], photo_set_id=NEVER_EXISTED, add=True
         )

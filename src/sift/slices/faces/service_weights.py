@@ -24,13 +24,15 @@ from sift.slices.faces.store import Remeasured
 log = get_logger(__name__)
 
 #: What a job waiting for the models says; the readiness answer's sentence, declared here.
-MODELS_NOT_INSTALLED = "The recognition models haven't been downloaded yet. This will run as soon as they are downloaded."
+MODELS_NOT_INSTALLED = (
+    "Sift hasn't downloaded the facial recognition models yet. This task runs after"
+    " the download finishes."
+)
 
 #: What a refused press says when the models are missing: it queued nothing, so it promises no run.
 MODELS_MISSING_REFUSAL = (
-    "Sift hasn't downloaded the {family} recognition models yet, so nothing was started. Choose"
-    " Download the models in Settings > Faces, or copy the model files to the computer running"
-    " Sift."
+    "You need to download the {family} facial recognition models first. Use Download"
+    " the models in Settings > Faces, or copy the files to the computer running Sift."
 )
 
 #: The first page of measuring again, small because nothing has been timed yet.

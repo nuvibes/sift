@@ -864,7 +864,7 @@ async def test_with_the_feature_off_a_press_is_refused_by_the_switch_not_the_mod
     refused = await service.cannot_scan()
 
     assert refused is not None
-    assert refused.startswith("Face recognition is turned off.")
+    assert refused.startswith("Facial recognition is off.")
     assert "downloaded" not in refused
 
 

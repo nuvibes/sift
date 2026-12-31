@@ -109,7 +109,7 @@ class Faces:
         self.read.append(folder.name)
         self.sources.append(source)
         if folder.name == self.unmodelled:
-            raise WeightError("the detector model hasn't been installed yet")
+            raise WeightError("the detector model hasn't been downloaded yet")
         report = self.reports.get(folder.name)
         if report is None:
             report = PersonReport(name=folder.name, added=1)
@@ -190,7 +190,7 @@ def test_a_folder_past_the_cap_is_refused_in_words_before_any_face_is_read(
     root = gallery(tmp_path / "Gallery", "Ada Lumen", "Wren Halloway")
     faces = Faces()
 
-    with pytest.raises(JobFailedPermanently, match="Import the folder in parts"):
+    with pytest.raises(JobFailedPermanently, match=r"pictures. Import it in smaller parts."):
         run(Context(granted(root), given=root), faces)
 
     assert faces.read == []
@@ -240,12 +240,12 @@ def test_models_gone_part_way_end_the_import_for_good_and_keep_who_landed(tmp_pa
     asked: list[object] = []
 
     with pytest.raises(
-        JobFailedPermanently, match=r"^The detector model hasn't been installed yet\.$"
+        JobFailedPermanently, match=r"^The detector model hasn't been downloaded yet\.$"
     ):
         run(context, faces, asked)
 
     assert faces.read == ["Ada Lumen", "Wren Halloway"]
-    assert asked == [context.queue], "the person held before the failure is never recognized"
+    assert asked == [context.queue], "the Person held before the failure is never recognized"
     assert not root.exists(), "the copy of the upload outlived its task"
 
 
@@ -262,7 +262,9 @@ def test_with_recognition_off_nothing_is_read(tmp_path: Path) -> None:
     root = gallery(tmp_path / "Gallery", "Ada Lumen")
     faces = Faces(on=False)
 
-    with pytest.raises(JobFailedPermanently, match="turned off"):
+    with pytest.raises(
+        JobFailedPermanently, match=r"Facial recognition is off, so Sift didn't import the folder."
+    ):
         run(Context(granted(root), given=root), faces)
 
     assert faces.read == []
@@ -272,7 +274,10 @@ def test_a_folder_given_back_since_the_press_is_not_read(tmp_path: Path) -> None
     root = gallery(tmp_path / "Gallery", "Ada Lumen")
     faces = Faces()
 
-    with pytest.raises(JobFailedPermanently, match="no longer has the folder"):
+    with pytest.raises(
+        JobFailedPermanently,
+        match=r"Sift doesn't have access to this folder anymore. Choose it again.",
+    ):
         run(Context(granted(root)), faces)
 
     assert faces.read == []
@@ -292,12 +297,14 @@ def test_a_folder_that_leads_out_of_its_grant_is_not_read(tmp_path: Path) -> Non
 
 
 def test_a_staged_name_that_is_not_a_staged_folder_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(JobFailedPermanently, match="doesn't have the folder for this import"):
+    with pytest.raises(
+        JobFailedPermanently, match=r"Sift doesn't have access to this folder. Choose it again."
+    ):
         run(Context({"staged": "elsewhere"}), Faces(scratch=tmp_path))
 
 
 def test_a_folder_that_has_gone_is_said_in_words(tmp_path: Path) -> None:
-    with pytest.raises(JobFailedPermanently, match="couldn't read the folder"):
+    with pytest.raises(JobFailedPermanently, match=r". Check that it still exists."):
         run(Context({"grant": "g0", "within": "gone"}, given=tmp_path), Faces())
 
 
@@ -323,12 +330,12 @@ def test_the_report_says_the_photos_left_out_and_why_and_the_folders_to_check() 
         tally.add(empty)
 
     assert tally.said() == (
-        "Kept 1 face from 1 person. 10 photos left out: 6 that can't be read, "
-        "2 with no face, 1 too blurred, 1 almost the same as another. "
-        "6 folders with no usable photos: Folder 0, Folder 1, Folder 2, Folder 3, Folder 4 and "
-        "1 more. 1 folder with fewer than 5 usable photos: Ada Lumen. Sift recognizes a person "
-        "more reliably from 5 or more usable photos, so add clear photos of those people, each "
-        "alone and facing the camera."
+        "Kept 1 face from 1 person. 10 photos left out: 6 that can't be read, 2 "
+        "with no face, 1 too blurred, 1 almost the same as another. 6 folders with "
+        "no usable photos: Folder 0, Folder 1, Folder 2, Folder 3, Folder 4 and 1 "
+        "more. 1 folder with fewer than 5 usable photos: Ada Lumen. Sift "
+        "recognizes someone more reliably with 5 or more photos. Add clear photos "
+        "of those People, each alone facing the camera."
     )
 
 
@@ -352,11 +359,9 @@ def test_the_report_counts_the_files_that_are_no_photo_and_a_folder_that_holds_n
     tally.add(PersonReport(name="Wren Halloway", not_photos=[Path("b.txt"), Path("c.gif")]))
 
     assert one == (
-        "No new faces were kept. Skipped 1 file that isn't a photo Sift can read. 1 folder with no "
-        "photos: Ada Lumen. Sift recognizes a person more reliably from 5 or more usable photos, "
-        "so add clear photos of that person, alone and facing the camera."
+        "Sift didn't add any new faces. Skipped 1 file that isn't a supported photo. 1 folder with no photos: Ada Lumen. Sift recognizes someone more reliably with 5 or more photos. Add clear photos of that Person, alone facing the camera."
     )
-    assert "Skipped 3 files that aren't photos Sift can read. " in tally.said()
+    assert "Skipped 3 files that aren't supported photos. " in tally.said()
     assert "2 folders with no photos: Ada Lumen and Wren Halloway. " in tally.said()
 
 

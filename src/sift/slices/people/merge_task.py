@@ -61,7 +61,7 @@ def note_of(kind: str, merged: int, into: str | None) -> str:
     if merged == 0 or into is None:
         return "Nothing to merge."
     if kind == PERSON:
-        what = "person" if merged == 1 else "people"
+        what = "Person" if merged == 1 else "People"
     else:
         what = "Site" if merged == 1 else "Sites"
     return f"Merged {merged:,} {what} into {into}."
@@ -78,7 +78,7 @@ async def carry_out(
     recognized: Callable[[str], Awaitable[None]],
 ) -> None:
     """Carry out every merge into the task's survivor that is under way."""
-    keeping = context.require_str("keeping", "This task needs the person or Site that's kept.")
+    keeping = context.require_str("keeping", "This task needs the Person or Site that's kept.")
     going = await merging.into(database, kind, keeping)
     left = sum([await merge_paged.bar_of(database, kind, one.id) for one in going])
     # More can be left than was marked: files filed since, or a mark that counted fewer kinds.
@@ -136,5 +136,5 @@ def register(
     async def sites(context: JobContext) -> None:
         await carry(context, SITE)
 
-    register_handler(MERGE_PEOPLE, people, name="Merging people", family=Family.OTHER)
+    register_handler(MERGE_PEOPLE, people, name="Merging People", family=Family.OTHER)
     register_handler(MERGE_SITES, sites, name="Merging Sites", family=Family.OTHER)

@@ -57,7 +57,7 @@ def _confirmation_receipt(applied: Applied) -> tuple[str, str, str]:
     if applied.faces:
         parts.append(plural(applied.faces, "face", "faces") + " named")
     if applied.created:
-        parts.append("a new person added")
+        parts.append("a new Person added")
     if applied.alias:
         parts.append("the folder's spelling saved as an alias")
     if applied.username_linked:
@@ -86,7 +86,7 @@ def _ignore_receipt(ignored: Ignored) -> tuple[str, str, str]:
     }
     return (
         f"You discarded the folder name {ignored.proposed}",
-        f"Sift won't suggest a folder called {ignored.proposed} again.",
+        f"Sift won't suggest folders called {ignored.proposed} again.",
         json.dumps(payload),
     )
 
@@ -154,7 +154,7 @@ class ConfirmMixin(FolderRuleMixin):
                 None,
             )
             if existing is None:  # pragma: no cover (add_claim only refuses an existing row)
-                raise NotFound("That folder couldn't be named.")
+                raise NotFound("Sift couldn't name that folder.")
             async with self._store.write() as connection:
                 await self._store.forget_rejection_on(connection, key)
                 await self._store.reopen_on(connection, existing.id)
@@ -165,7 +165,7 @@ class ConfirmMixin(FolderRuleMixin):
             (one for one in await self._store.claims_for(folder_id) if one.name_key == key), None
         )
         if fresh is None:  # pragma: no cover (it was just written)
-            raise NotFound("That folder couldn't be named.")
+            raise NotFound("Sift couldn't name that folder.")
         return await self.confirm(viewer, fresh.id)
 
     async def confirm(self, viewer: Viewer, claim_id: str, *, skip: Sequence[str] = ()) -> Applied:
@@ -175,9 +175,9 @@ class ConfirmMixin(FolderRuleMixin):
         """
         claim = await self._store.claim(claim_id)
         if claim is None or claim.state != "pending":
-            raise NotFound("That suggestion has already been answered.")
+            raise NotFound("You already answered that suggestion.")
         if await self._access.get_folder(viewer, claim.folder_id) is None:
-            raise NotFound("That suggestion has already been answered.")
+            raise NotFound("You already answered that suggestion.")
 
         # A Site folder is a different answer, not a variation on this one. It proposes a
         # SITE, and its people come one per file out of the filenames, so confirming it must
@@ -499,12 +499,10 @@ class ConfirmMixin(FolderRuleMixin):
             if len(found) == 1:
                 return found[0], False
             if len(found) > 1:
-                raise SuggestionError("More than one person has that name. Choose which one.")
+                raise SuggestionError("You have more than one Person with that name. Choose one.")
             person_id = await create_person_on(connection, claim.proposed, made=by_sift(VIA_FOLDER))
             if person_id is None:  # pragma: no cover (a claim is never filed under an empty name)
-                raise SuggestionError(
-                    "That name has no letters or numbers in it. Enter another name."
-                )
+                raise SuggestionError("Enter a name with at least one letter or number.")
             # A new person is on People on every admin's other tabs.
             announce(EVERY_ADMIN, About.LIBRARY)
             return person_id, True
@@ -527,9 +525,9 @@ class ConfirmMixin(FolderRuleMixin):
         """Not a person. Remembered permanently and by name, so it never comes back."""
         claim = await self._store.claim(claim_id)
         if claim is None or claim.state != "pending":
-            raise NotFound("That suggestion has already been answered.")
+            raise NotFound("You already answered that suggestion.")
         if await self._access.get_folder(viewer, claim.folder_id) is None:
-            raise NotFound("That suggestion has already been answered.")
+            raise NotFound("You already answered that suggestion.")
         async with self._store.write() as connection:
             await self._store.reject_name_on(connection, claim.name_key)
             settled = await self._store.settle_on(connection, claim.id, "rejected")

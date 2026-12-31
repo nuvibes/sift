@@ -842,8 +842,9 @@ async def test_a_press_is_refused_naming_the_chosen_models_when_they_are_not_dow
     refused = await service.cannot_scan()
 
     assert refused is not None
-    assert refused.startswith("Sift hasn't downloaded the Permissive recognition models yet")
-    assert "nothing was started" in refused
+    assert refused.startswith(
+        "You need to download the Permissive facial recognition models first."
+    )
 
     monkeypatch.setattr(weights, "installed", lambda _settings, weight: True)
     assert await service.cannot_scan() is None

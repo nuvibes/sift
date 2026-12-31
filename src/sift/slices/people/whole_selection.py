@@ -26,13 +26,13 @@ from sift.slices.people.service import PeopleService
 PEOPLE: Final = "people"
 SITES: Final = "sites"
 
-PERSON_GONE: Final = "That person couldn't be found. The person may have been deleted."
-SITE_GONE: Final = "That Site couldn't be found. It may have been deleted."
+PERSON_GONE: Final = "Sift couldn't find that Person. They may have been deleted."
+SITE_GONE: Final = "Sift couldn't find that Site. It may have been deleted."
 
 
 def _people_words(asked: Mapping[str, Any], *, done: bool) -> Words:
     people = asked["person_ids"]
-    named = Kept("person", people[0], "a person") if len(people) == 1 else f"{len(people):,} people"
+    named = Kept("person", people[0], "a Person") if len(people) == 1 else f"{len(people):,} People"
     put, took, stop = ("Added ", "Removed ", ".") if done else ("Add ", "Remove ", "")
     verb, onto = (put, "to") if asked["add"] else (took, "from")
     return Words(f" {onto} {{n}} file{stop}", f" {onto} {{n}} files{stop}", (verb, named))

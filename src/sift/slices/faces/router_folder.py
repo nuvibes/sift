@@ -149,7 +149,10 @@ def _drop_the_chosen_folder(paths: Sequence[PurePosixPath]) -> list[PurePosixPat
 
 
 def _too_many_files() -> str:
-    return f"That's more than {folder_import.MAX_FOLDER_FILES:,} files. Import the folder in parts."
+    return (
+        f"That's more than {folder_import.MAX_FOLDER_FILES:,} files. Import the folder in"
+        " smaller parts."
+    )
 
 
 def _unstage(folder: Path) -> None:
@@ -199,7 +202,7 @@ async def import_reference_folder_by_path(
     if not covering:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
-            "Sift doesn't have access to that folder. Choose the folder again to give Sift access.",
+            "Sift doesn't have access to that folder. Choose it again.",
         )
     grant = covering[0]
     within = folder.relative_to(Path(grant.abs_path)).as_posix()
@@ -265,7 +268,7 @@ async def import_reference_folder(
             if written > folder_import.MAX_FOLDER_BYTES:
                 raise HTTPException(
                     status.HTTP_413_CONTENT_TOO_LARGE,
-                    "That folder is larger than Sift can import in one go. Import the folder in parts.",
+                    "That folder is too large. Import it in smaller parts.",
                 )
             # Off the loop: a request that writes a gallery from the loop stops every other
             # request and every stream for the lot.

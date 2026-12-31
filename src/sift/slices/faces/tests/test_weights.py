@@ -192,7 +192,7 @@ async def test_an_archive_without_the_named_model_in_it_is_refused(
 def test_a_model_that_has_not_been_installed_is_reported_as_such(
     tmp_path: Path, settings: Settings
 ) -> None:
-    with pytest.raises(WeightError, match="hasn't been installed"):
+    with pytest.raises(WeightError, match="model hasn't been downloaded yet"):
         weights.verify(settings, make_weight(tmp_path, b"payload"))
 
 
@@ -210,7 +210,7 @@ async def test_a_model_that_changed_on_disk_is_refused_rather_than_loaded(
     installed = weights.path_of(settings, weight)
     installed.write_bytes(payload[:-20])
 
-    with pytest.raises(WeightError, match="isn't the one Sift expects"):
+    with pytest.raises(WeightError, match=r"model on your disk isn't the correct one. Delete"):
         weights.verify(settings, weight)
 
 
@@ -366,7 +366,9 @@ async def test_a_server_that_refuses_is_reported_in_words_somebody_can_act_on(
     weight = make_weight(tmp_path, b"payload")
     session = FakeSession(FakeResponse(404, b""))
 
-    with pytest.raises(WeightError, match="couldn't be downloaded"):
+    with pytest.raises(
+        WeightError, match=r"You can also copy the file to the computer running Sift yourself."
+    ):
         await weights.fetch(settings, weight, session_factory=lambda: session)
 
 

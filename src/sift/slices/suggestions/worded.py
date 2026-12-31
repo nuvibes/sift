@@ -29,7 +29,7 @@ _FILED = {SILENT: ("added", "to"), TAKEN_BACK: ("removed", "from")}
 
 #: How the pass read the username, by the pass that filed it.
 _FROM: dict[str, tuple[str, str]] = {
-    VIA_FILENAME: ("the file name", "the file names"),
+    VIA_FILENAME: ("the filename", "the filenames"),
     VIA_METADATA: ("the photo details", "the photo details"),
 }
 
@@ -150,7 +150,7 @@ def _confirmed_more(written: dict[str, Any]) -> tuple[Piece, ...]:
     if faces:
         parts.append("1 face named" if faces == 1 else f"{faces:,} faces named")
     if _rows(written, "created_people"):
-        parts.append("a new person added")
+        parts.append("a new Person added")
     if written.get("alias"):
         parts.append("the folder's spelling saved as an alias")
     if written.get("username_linked"):

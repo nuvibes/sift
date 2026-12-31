@@ -16,7 +16,7 @@ from sift.slices.photo_sets.service import PhotoSetService
 
 PHOTO_SET_ITEMS: Final = "photo_set_items"
 
-GONE: Final = "That Photo Set couldn't be found. It may have been deleted."
+GONE: Final = "Sift couldn't find that Photo Set. It may have been deleted."
 
 
 def register_actions(actions: Actions, *, service: PhotoSetService, access: Repository) -> None:

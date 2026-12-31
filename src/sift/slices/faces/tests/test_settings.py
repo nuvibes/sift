@@ -330,18 +330,18 @@ def test_the_effort_sentence_says_how_often_a_pass_looks() -> None:
 
     assert len(face_frames(10_000, density=balanced)) == 10
     assert len(face_frames(20_000, density=balanced)) == 20
-    assert "once a second through a clip up to 20 seconds long" in said
+    assert "one frame a second in clips up to 20 seconds long" in said
     assert len(face_frames(300_000, density=balanced)) == 30
-    assert "20 to 30 times through a video up to 5 minutes long" in said
+    assert "20 to 30 frames in videos up to 5 minutes long" in said
     assert len(face_frames(3_600_000, density=balanced)) == 30
-    assert "30 times through anything longer" in said
+    assert "30 frames in longer ones" in said
     assert fast == balanced / 2
     assert len(face_frames(20_000, density=fast)) == 10
-    assert "fast: Looks half as often as Balanced" in said
-    assert "balanced: Looks up to 30 times through each video" in said
+    assert "fast: Checks half as many frames as Balanced" in said
+    assert "balanced: Checks up to 30 frames in each video" in said
     assert face_settings.DEEP_FACTOR == 3.0
     assert len(face_frames(3_600_000, density=face_settings.DEEP_FACTOR)) == 60
-    assert "deep: Looks three times as often, up to 60 times" in said
+    assert "deep: Checks three times as many frames, up to 60," in said
     assert "moment" not in f"{said} {declared.help}"
 
 

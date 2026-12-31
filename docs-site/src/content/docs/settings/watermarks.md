@@ -26,25 +26,25 @@ At the top, you can turn on watermark recognition, see how many files Sift has p
 
 <a id="watermarks.enabled"></a>
 
-### Scan files for Site watermarks
+### Use watermark recognition
 
-Find a Site's watermark printed on a file and add that Site to the file.
+Find Site watermarks in your files, and add each file to its Site.
 
-A watermark shows where a copy came from, never who is in it. Sift ships no watermark models. When you choose Download the models, Sift downloads the PP-OCRv4 mobile pair, published by Baidu as part of PaddleOCR, from Hugging Face. The download is about 12 MB, and the models recognize the Latin alphabet only, so a watermark in another script isn't found.
+A watermark shows where a file came from, not who is in it. Sift doesn't include the watermark models, so click Download the models to download PP-OCRv4 mobile, published by Baidu as part of PaddleOCR, from Hugging Face. The download is about 12 MB. The models only recognize the Latin alphabet.
 
-- **Path**: [Settings > Watermarks > Scan files for Site watermarks](/settings/watermarks#watermarks.enabled)
+- **Path**: [Settings > Watermarks > Use watermark recognition](/settings/watermarks#watermarks.enabled)
 - **Default**: Off
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="watermarks.device"></a>
 
-### Run watermark scans on
+### Run watermark recognition on
 
-Choose whether scans run on the GPU or the CPU, though a GPU is at most a fifth faster.
+Choose whether to use the GPU or the CPU. The GPU is up to 20% faster.
 
 Automatic uses the GPU once GPU support is downloaded, but never a GPU built into the CPU. If the GPU fails or runs out of memory, Sift continues on the CPU and tells you. You can download GPU support in [Settings > Performance](/settings/performance), about 1.3 GB for NVIDIA or 25 MB for AMD. GPU support is kept next to your libraries, so an update doesn't remove it, and needs only a current driver.
 
-- **Path**: [Settings > Watermarks > Run watermark scans on](/settings/watermarks#watermarks.device)
+- **Path**: [Settings > Watermarks > Run watermark recognition on](/settings/watermarks#watermarks.device)
 - **Default**: Automatic
 - **Choices**: Automatic, CPU, NVIDIA GPU, AMD GPU
 - **Automatic**: a GPU if Sift can use one, otherwise the CPU

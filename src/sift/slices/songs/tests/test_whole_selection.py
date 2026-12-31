@@ -53,7 +53,9 @@ def test_one_deleted_meanwhile_ends_the_task_in_its_own_words(
     client: TestClient, clips: Clips
 ) -> None:
     admin = sign_in(client)
-    with pytest.raises(JobFailedPermanently, match="couldn't be found"):
+    with pytest.raises(
+        JobFailedPermanently, match=r"Sift couldn't find that Song. It may have been deleted."
+    ):
         carry_out_a_page(
             client, "song_files", admin, [clips.first], song_id=NEVER_EXISTED, add=True
         )

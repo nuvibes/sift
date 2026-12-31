@@ -34,15 +34,14 @@ def register() -> None:
         scope="app",
         default=False,
         section="Watermarks",
-        label="Scan files for Site watermarks",
-        help="Find a Site's watermark printed on a file and add that Site to the file.",
+        label="Use watermark recognition",
+        help="Find Site watermarks in your files, and add each file to its Site.",
         # Summed from `weights.py`, so it cannot drift from what is fetched.
         disclosure=(
-            "A watermark shows where a copy came from, never who is in it. Sift ships no "
-            "watermark models. When you choose Download the models, Sift downloads "
-            "the PP-OCRv4 mobile pair, published by Baidu as part of PaddleOCR, from Hugging Face. "
-            f"The download is about {_DOWNLOAD}, and the models recognize the Latin alphabet only, "
-            "so a watermark in another script isn't found."
+            "A watermark shows where a file came from, not who is in it. Sift doesn't include"
+            " the watermark models, so click Download the models to download PP-OCRv4 mobile,"
+            " published by Baidu as part of PaddleOCR, from Hugging Face. The download is"
+            f" about {_DOWNLOAD}. The models only recognize the Latin alphabet."
         ),
     )
     register_setting(
@@ -51,23 +50,20 @@ def register() -> None:
         default=DEFAULT_DEVICE,
         default_since=DEFAULT_DEVICE_SINCE,
         section="Watermarks",
-        label="Run watermark scans on",
+        label="Run watermark recognition on",
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
         choice_notes=DEVICE_NOTES,
         # Refused when picked, not inside a job; a validator would also rewrite the stored value.
         refuse=device_refusal(FEATURE),
-        help=(
-            "Choose whether scans run on the GPU or the CPU, though a GPU is at most a fifth "
-            "faster."
-        ),
+        help=("Choose whether to use the GPU or the CPU. The GPU is up to 20% faster."),
         disclosure=DEVICE_DISCLOSURE,
     )
     register_offer(
         Offer(
             key="watermarks",
             feature="Watermarks",
-            purpose="Finds a Site's watermark printed on a file and adds that Site to the file.",
+            purpose="Uses watermark recognition to find out which Site a file came from.",
             namespace=NAMESPACE,
             weights=working_set(),
             switch=ENABLED_KEY,

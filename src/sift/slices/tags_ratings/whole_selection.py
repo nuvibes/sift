@@ -24,12 +24,12 @@ RATING: Final = "rating"
 FAVORITE: Final = "favorite"
 PIN: Final = "pin"
 
-GONE: Final = "That tag couldn't be found. It may have been deleted."
+GONE: Final = "Sift couldn't find that Tag. It may have been deleted."
 
 
 def _tag_words(asked: Mapping[str, Any], put: str, took: str, stop: str) -> Words:
     tags = asked["tag_ids"]
-    named = Kept("tag", tags[0], "a tag") if len(tags) == 1 else f"{len(tags):,} tags"
+    named = Kept("tag", tags[0], "a Tag") if len(tags) == 1 else f"{len(tags):,} Tags"
     verb, onto = (put, "to") if asked["add"] else (took, "from")
     return Words(f" {onto} {{n}} file{stop}", f" {onto} {{n}} files{stop}", (f"{verb} ", named))
 

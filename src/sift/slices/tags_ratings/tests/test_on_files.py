@@ -76,7 +76,7 @@ def test_the_undo_takes_the_tag_off_the_files_the_press_put_it_on_and_no_other(
     sign_in(client)
     dunes = make_tag(client, DUNES)
     _put(client, [library.shared], dunes)
-    assert _line(client) == "You added the tag dunes to shared.mp4"
+    assert _line(client) == "You added the Tag dunes to shared.mp4"
 
     done = _put(client, [library.shared, library.private], dunes)
 
@@ -99,10 +99,10 @@ def test_a_file_s_own_history_gains_the_undo_s_line(client: TestClient, library:
         items = client.get(f"/api/assets/{library.shared}/history").json()["items"]
         return sorted(one["what"] for one in items if DUNES in one["what"])
 
-    added = "You added the tag dunes to shared.mp4"
+    added = "You added the Tag dunes to shared.mp4"
     assert said() == [added]
     _undo(client, receipt)
-    assert said() == [added, "You removed the tag dunes from shared.mp4"]
+    assert said() == [added, "You removed the Tag dunes from shared.mp4"]
 
 
 def test_a_file_tagged_again_since_or_by_a_source_keeps_the_tag(
@@ -134,7 +134,7 @@ def test_a_typed_name_creates_a_tag_that_the_undo_removes_and_says_so(
     then = _put(client, [library.private], made["id"], decision_ids=first["decision_ids"])
 
     assert then["decision_ids"] == first["decision_ids"]
-    assert _line(client) == "You added the tag dunes to 2 files"
+    assert _line(client) == "You added the Tag dunes to 2 files"
     assert _undo(client, first["decision_ids"][0])["said"] == REMOVED_TOO
     assert _tags(client) == []
 

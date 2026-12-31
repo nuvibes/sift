@@ -78,7 +78,10 @@ def test_one_deleted_meanwhile_ends_the_task_in_its_own_words(
     client: TestClient, library: Library
 ) -> None:
     admin = sign_in(client)
-    with pytest.raises(JobFailedPermanently, match="couldn't be found"):
+    with pytest.raises(
+        JobFailedPermanently,
+        match=r"Sift couldn't find that Collection\. It may have been deleted\.",
+    ):
         carry_out_a_page(
             client,
             "collection_items",
@@ -106,7 +109,10 @@ def test_a_guest_fills_only_their_own_with_only_what_they_may_see(
 
     assert said == "Added to the Collection mine: 1 file."
     assert item_ids(client, made) == [library.first]
-    with pytest.raises(JobFailedPermanently, match="couldn't be found"):
+    with pytest.raises(
+        JobFailedPermanently,
+        match=r"Sift couldn't find that Collection\. It may have been deleted\.",
+    ):
         carry_out_a_page(
             client, "collection_items", guest, [library.first], collection_id=admins, add=True
         )

@@ -120,7 +120,10 @@ def test_a_pack_made_by_a_different_model_is_refused_and_says_why() -> None:
     message = str(failure.value)
     assert "some-other-model" in message
     assert RECOGNISER in message
-    assert "so nothing was added" in message
+    assert (
+        ", so Sift didn't import it. Change your model, or ask for a file that uses yours."
+        in message
+    )
 
 
 def test_something_that_is_not_a_pack_is_refused() -> None:
@@ -210,7 +213,10 @@ def test_a_pack_that_does_not_say_how_faces_are_described_is_refused() -> None:
             packs.MANIFEST,
             json.dumps({"format": packs.FORMAT, "recognizer": RECOGNISER, "dimension": 0}),
         )
-    with pytest.raises(PackError, match="doesn't say"):
+    with pytest.raises(
+        PackError,
+        match=r"Sift can't import this file because it doesn't show which model it uses\.",
+    ):
         packs.read(buffer.getvalue(), expect_recognizer=RECOGNISER)
 
 
@@ -948,7 +954,10 @@ async def test_pictures_this_machine_cannot_read_cost_that_person_their_faces_an
 async def test_a_pack_from_the_other_model_is_still_refused_from_a_file(
     service: FaceService,
 ) -> None:
-    with pytest.raises(PackError, match="so nothing was added"):
+    with pytest.raises(
+        PackError,
+        match=r", so Sift didn't import it. Change your model, or ask for a file that uses yours.",
+    ):
         await service.import_pack(a_pack(recognizer="some-other-model"))
 
 
@@ -986,7 +995,10 @@ def test_a_file_that_unpacks_to_far_more_than_it_holds_is_refused_unread(member:
     raw = buffer.getvalue()
     assert len(raw) < 1024 * 1024
 
-    with pytest.raises(packs.PackError, match="unpacks to far more"):
+    with pytest.raises(
+        packs.PackError,
+        match=r"This file is too large to be a facial fingerprints file, so Sift didn't import it.",
+    ):
         packs.read(raw, expect_recognizer="r")
 
 

@@ -45,5 +45,5 @@ async def test_a_scan_that_waits_for_an_import_leaves_no_finished_run(
         "SELECT state, error FROM jobs WHERE type = ?", (DEDUP_SCAN,)
     )
     assert [tuple(row) for row in rows] == [
-        ("queued", "Waiting for the files still being imported.")
+        ("queued", "Waiting for Sift to finish importing files.")
     ]

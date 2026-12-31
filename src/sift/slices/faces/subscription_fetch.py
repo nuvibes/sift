@@ -41,22 +41,19 @@ MOST_HOPS = 5
 _REDIRECTS = frozenset({301, 302, 303, 307, 308})
 _CHUNK = 256 * 1024
 
-NOT_HTTPS = "Use an address that starts with https://. Sift doesn't ask plain http addresses."
-PRIVATE = "That address is on a private or local network, so Sift didn't ask it."
-NO_HOST = "That doesn't look like a web address."
-TOO_LARGE = f"The file is larger than {size_said(MOST_BYTES)}, so Sift didn't import it."
-TOO_SLOW = "The address took too long to answer, so Sift stopped asking."
-TOO_MANY_HOPS = "That address redirects too many times, so Sift stopped asking."
-UNREACHED = "Sift couldn't reach that address."
-NO_ROUTE = (
-    "Downloads are set to use a tunnel that isn't running, so Sift didn't ask the address. Turn "
-    "the tunnel on in Settings > Sites and Tunnels."
-)
+NOT_HTTPS = "Enter an address that starts with https://."
+PRIVATE = "Sift doesn't connect to addresses on a private or local network."
+NO_HOST = "That isn't a valid web address."
+TOO_LARGE = f"Sift didn't import the file because it's larger than {size_said(MOST_BYTES)}."
+TOO_SLOW = "The address took too long to respond."
+TOO_MANY_HOPS = "That address redirects too many times."
+UNREACHED = "Sift couldn't connect to that address."
+NO_ROUTE = "The tunnel for downloads isn't connected. Turn it on in Settings > Sites and Tunnels."
 
 
 def answered(status: int) -> str:
     """What a check that got an error back says."""
-    return f"The address answered with error {status}, so nothing changed."
+    return f"The address returned an error ({status}). Nothing was changed."
 
 
 class Refused(Exception):

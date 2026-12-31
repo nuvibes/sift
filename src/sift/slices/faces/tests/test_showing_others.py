@@ -277,7 +277,7 @@ async def test_a_long_answer_run_as_a_task_is_the_same_yes_with_its_receipt(
 
     await jobs_refuse.answer_filed(cast(JobContext, task), service=service)
 
-    assert task.note == "Removed the person from 2 files."
+    assert task.note == "Removed the Person from 2 files."
     (receipt,) = await _receipts(written)
     assert receipt.title == "You removed Bryn Calloway from 2 files"
     assert await DisagreementsRecords(service).reverse(admin, receipt.id, receipt.payload)
@@ -365,7 +365,7 @@ async def test_a_long_no_from_folders_is_queued_and_its_task_keeps_the_files(
     task = _Pressed(admin.id, payload)
     await jobs_refuse.answer_filed(cast(JobContext, task), service=service)
 
-    assert task.note == "Kept the person on 2 files."
+    assert task.note == "Kept the Person on 2 files."
     assert [(await _source(temp_db, filed.bryn, one))[0] for one in asked] == [None, None]
     (receipt,) = await _receipts(written)
     assert receipt.title == "You kept Bryn Calloway on 2 files"

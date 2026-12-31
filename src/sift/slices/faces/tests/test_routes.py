@@ -548,7 +548,7 @@ def test_a_file_whose_read_gave_up_for_good_says_why_nobody_looked(
     answer carries the read's sentence, and the page offers no press that would wait for ever."""
     turn_on(client)
     sign_in(client)
-    said = "This version of Sift doesn't process the CineForm format."
+    said = "This version of Sift doesn't support the CineForm format."
     first = client.get(f"/api/assets/{scene.asset}/faces")
     assert first.json().get("why_not", "absent") is None, first.text
     write(
@@ -631,7 +631,7 @@ def test_a_face_naming_somebody_the_viewer_has_no_other_way_of_knowing_is_unname
 
     faces = client.get(f"/api/assets/{scene.asset}/faces").json()["faces"]
 
-    assert len(faces) == 1, "the face itself is not concealed by concealing the person in it"
+    assert len(faces) == 1, "the face itself is not concealed by concealing the Person in it"
     assert faces[0]["person_name"] is None
     assert faces[0]["person_id"] is None, (
         "the id was handed over while the name was withheld, which says a concealed person is here"
@@ -1513,7 +1513,7 @@ def test_faces_of_somebody_this_account_may_not_be_told_about_gather_namelessly(
 
     assert card["person_id"] is None
     assert card["person_name"] is None
-    assert card["size"] == 1, "the face itself is not concealed by concealing the person in it"
+    assert card["size"] == 1, "the face itself is not concealed by concealing the Person in it"
 
 
 def test_the_gathered_wall_is_empty_while_recognition_is_off(

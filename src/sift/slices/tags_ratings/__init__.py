@@ -23,10 +23,10 @@ register_setting(
     section="Appearance",
     label="Rating scale",
     disclosure=(
-        "There are no half stars. Sift stores every rating out of 10, so switching loses "
-        "nothing. Three out of five is six out of 10, and switching back shows three again."
+        "Sift saves ratings out of 10, so changing this doesn't affect them. For example,"
+        " three out of five stars becomes six out of 10."
     ),
-    help="Choose how many stars a rating shows.",
+    help="Choose whether you rate files out of five or ten stars.",
     # Not asked at first run: switching is free, so nothing is saved by settling it early.
 )
 

@@ -131,7 +131,7 @@ def test_a_zip_becomes_a_set_of_its_pictures_as_the_persons_own(
     }
     assert _items(client, made["id"]) == pictures
     assert _said(client, pressed.json()["receipt"]) == (
-        "You created the Photo Set beach from a ZIP file"
+        "You created the Photo Set beach from a .zip file"
     )
     listed = client.get(ZIPS, params={"folder": shoot.folder}).json()["zips"]
     assert [one["photo_set_id"] for one in listed] == [made["id"]]
@@ -185,7 +185,7 @@ def test_folders_and_zips_together_are_one_press_and_one_undo(
 
     assert [one["zip"] for one in pressed["created"]] == [None, "beach.zip"]
     assert _said(client, pressed["receipt"]) == (
-        "You created 2 Photo Sets from folders and ZIP files"
+        "You created 2 Photo Sets from folders and .zip files"
     )
     undone = client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo").json()
     assert (undone["put_back"], undone["of"]) == (2, 2)
@@ -217,7 +217,7 @@ def test_several_zips_in_one_press_are_said_as_zips(client: TestClient, shoot: S
     ).json()
 
     assert [one["zip"] for one in pressed["created"]] == list(names)
-    assert _said(client, pressed["receipt"]) == "You created 2 Photo Sets from ZIP files"
+    assert _said(client, pressed["receipt"]) == "You created 2 Photo Sets from .zip files"
 
 
 def test_a_zip_with_no_photo_in_it_is_left_and_said(client: TestClient, shoot: Shoot) -> None:

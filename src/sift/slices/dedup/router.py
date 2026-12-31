@@ -238,11 +238,13 @@ async def _group_at(
         facts = await _facts_of(request, admin, [group])
         if not all(id_ in facts for id_ in group.ids):
             raise HTTPException(
-                status.HTTP_404_NOT_FOUND, "You don't have access to a file in that group."
+                status.HTTP_404_NOT_FOUND,
+                "You don't have access to one of the files in that group.",
             )
         return group, facts
     raise HTTPException(
-        status.HTTP_404_NOT_FOUND, "No group matches that address at the current settings."
+        status.HTTP_404_NOT_FOUND,
+        "Sift couldn't find that group. It may have changed with your duplicate settings.",
     )
 
 

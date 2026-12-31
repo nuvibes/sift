@@ -108,7 +108,7 @@ from sift.slices.songs.whole_selection import SONG_FILES
 
 router = APIRouter(tags=["songs"])
 
-_NOT_FOUND = "That song isn't in your library any more."
+_NOT_FOUND = "That Song isn't in your library anymore."
 
 
 def _service(request: Request) -> SongService:
@@ -462,7 +462,7 @@ def _songs_going(body: MergeSongs) -> list[str]:
     if not going:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Those are the same song. Choose two different songs to merge.",
+            "Those are the same Song. Choose two different ones to merge.",
         )
     return going
 

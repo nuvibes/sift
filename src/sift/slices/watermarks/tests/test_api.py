@@ -118,7 +118,7 @@ def test_an_admin_is_answered_by_every_endpoint_in_the_order_a_fresh_install_mee
 
     refused = client.post("/api/watermarks/models/fetch")
     assert refused.status_code == 409
-    assert "turned off" in refused.text
+    assert "Watermark recognition is off. Turn it on in Settings > Watermarks." in refused.text
     assert not any(kind == WATERMARK_FETCH_MODELS for kind, _ in _queued(client))
 
     forgot = client.delete("/api/watermarks/reads")
@@ -128,7 +128,7 @@ def test_an_admin_is_answered_by_every_endpoint_in_the_order_a_fresh_install_mee
     set_app_setting(_db(client), watermark_settings.ENABLED_KEY, "true")
     body = client.get("/api/watermarks/status").json()
     assert body["enabled"] is True and body["ready"] is False
-    assert "aren't downloaded yet" in body["problem"]
+    assert "You need to download the watermark models first." in body["problem"]
 
     fetching = client.post("/api/watermarks/models/fetch?again=true")
     assert fetching.status_code == 200

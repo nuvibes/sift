@@ -67,9 +67,9 @@ Deletes quarantined files once they are older than the number of days you set.
 
 ### How similar duplicates must be
 
-Choose how close two files must be before Sift shows them as duplicates.
+Choose how similar files need to be before Sift shows them as duplicates.
 
-Choose Exact to see only files that look the same, and Low to see files that are merely similar. Lower levels find more duplicates and show more pairs that aren't. For a GIF, Low allows 6 of its 30 frames to differ.
+Exact only finds files that look identical. Low finds the most duplicates, but also more files that aren't. For a GIF, Low allows 6 of its 30 frames to be different.
 
 - **Path**: [Settings > Maintenance > How similar duplicates must be](/settings/maintenance#dedup.level)
 - **Default**: Medium: very similar
@@ -80,9 +80,9 @@ Choose Exact to see only files that look the same, and Low to see files that are
 
 ### Which copy to keep
 
-Choose the copy Sift suggests keeping in each group of duplicates.
+Choose how Sift decides which copy to keep in each group of duplicates.
 
-Sift deletes nothing until you confirm. When two copies tie on your rule, such as two files of the same size, Sift tries the other rules in order. A group no rule can decide waits for you. Higher resolution is the default, because a compressed copy is newer but never looks better.
+Sift doesn't delete anything until you confirm. If two copies are equal, such as two files with the same size, Sift uses the other rules in order. If it still can't decide, you choose. The default is Higher resolution, because a newer copy can be lower quality.
 
 - **Path**: [Settings > Maintenance > Which copy to keep](/settings/maintenance#dedup.keep)
 - **Default**: Higher resolution
@@ -91,13 +91,13 @@ Sift deletes nothing until you confirm. When two copies tie on your rule, such a
 
 <a id="dedup.max_duration_gap_seconds"></a>
 
-### Largest difference in length
+### Maximum difference in length
 
-Show two videos as duplicates only when their lengths differ by this much or less.
+Only show two videos as duplicates if the difference in their length is within this limit.
 
-Two copies of one video run about the same length, so a bigger gap is usually a coincidence. Leave it empty to ignore length. Videos Sift hasn't measured yet are always shown.
+Copies of the same video usually have about the same length, so a larger difference often means they aren't duplicates. Leave this empty to ignore length. Sift always shows videos it hasn't measured yet.
 
-- **Path**: [Settings > Maintenance > Largest difference in length](/settings/maintenance#dedup.max_duration_gap_seconds)
+- **Path**: [Settings > Maintenance > Maximum difference in length](/settings/maintenance#dedup.max_duration_gap_seconds)
 - **Default**: 10 sec
 - **Range**: No limit to 3600 sec
 - **Who can change it**: admins, for everyone who uses your library
@@ -106,9 +106,9 @@ Two copies of one video run about the same length, so a bigger gap is usually a 
 
 ### Remove extra copies automatically
 
-Choose whether Sift removes newer copies of a file stored twice on the same disk.
+Automatically remove newer copies when you have the same file more than once on the same disk.
 
-The copy Sift found first is always kept, and so is a copy that's the only one on its disk or share. When you turn this on, Sift checks every file stored twice, then only new copies it finds.
+Sift always keeps the oldest copy, and any copy that's the only one on its disk or network share. When you turn this on, Sift checks all of your files once, then only new ones.
 
 - **Path**: [Settings > Maintenance > Remove extra copies automatically](/settings/maintenance#dedup.extra_copies)
 - **Default**: Off

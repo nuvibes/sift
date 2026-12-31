@@ -268,7 +268,7 @@ def test_the_line_names_the_copy_and_links_its_folder(
     line = client.get(f"/api/assets/{shelf.asset}/history").json()["items"]
     (said,) = [one for one in line if "extra copy" in one["what"]]
     assert said["more"].startswith(
-        f"The copy {COPY} in the folder {HELD} was deleted from your disk. The deletion freed 5.0 kB."
+        f"The copy {COPY} in the folder {HELD} was deleted from your disk."
     )
     linked = [one["id"] for one in said["more_pieces"] if one["kind"] == "folder"]
     assert linked == ([shelf.folders[HELD]] if written == "new" else [])

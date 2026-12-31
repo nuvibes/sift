@@ -36,7 +36,7 @@ def test_a_tag_says_it_was_made_and_names_itself(client: TestClient) -> None:
     assert answer.status_code == 200
     events = answer.json()["items"]
     assert [event["kind"] for event in events] == ["added"]
-    assert events[0]["what"] == "You added the tag poolside to the library"
+    assert events[0]["what"] == "You added the Tag poolside to the library"
     assert [
         (one["kind"], one["id"], one["text"]) for one in events[0]["pieces"] if one["kind"]
     ] == [("tag", tag, "poolside")]
@@ -111,6 +111,6 @@ def test_a_rename_back_to_a_name_taken_since_is_refused(client: TestClient) -> N
     refused = client.post(f"/api/tags/renames/{undo}/undo")
     assert refused.status_code == 409
     # The words a rename on the wall says for a name in use, said as they stand.
-    assert refused.json()["detail"] == 'There\'s already a tag called "poolside"'
+    assert refused.json()["detail"] == 'You already have a Tag called "poolside"'
     assert refused.headers.get("Sift-Said") == "words"
     assert client.get(f"/api/tags/{tag}").json()["name"] == "lakeside"

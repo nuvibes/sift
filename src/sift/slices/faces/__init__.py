@@ -134,7 +134,7 @@ register_schedule(
     ScheduledTask(
         id="faces",
         title="Identify faces",
-        explain="Looks for faces in new files and matches them to your People.",
+        explain="Uses facial recognition to find faces in new files and match them to your People.",
         job_type=FACE_SCAN,
         needs_starter=True,
         when_default=WHEN_WORK,
@@ -152,8 +152,8 @@ register_schedule(
         id="face-subscriptions",
         title="Check subscribed face fingerprints",
         explain=(
-            "Asks each address you subscribed to for a newer facial fingerprints file, and sends "
-            "it nothing about your library."
+            "Checks the facial fingerprints files you subscribed to for a new version. Sift"
+            " doesn't send anything about your library."
         ),
         job_type=FACE_SUBSCRIPTIONS,
         every=lambda _values: CHECK_EVERY_SECONDS,

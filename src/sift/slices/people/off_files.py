@@ -69,7 +69,7 @@ _STANDING = (
     " FROM workbench_decisions d WHERE d.id = ? AND d.queue = ? AND d.reversed_at IS NULL"
 )
 #: An Undo pressed after the person was deleted: nothing went wrong, and nothing can go back.
-GONE_SAID = "The person was deleted after this change, so Sift has nobody to put back."
+GONE_SAID = "The Person was deleted after this change, so you can't undo it."
 _PUT_BACK = (
     "INSERT OR IGNORE INTO asset_people (asset_id, person_id, source, decided_at, box_id)"
     " VALUES (?, ?, ?, ?, ?) RETURNING asset_id"

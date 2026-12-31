@@ -97,7 +97,7 @@ from sift.slices.tags_ratings.whole_selection import FAVORITE, PIN, RATING, TAGS
 
 router = APIRouter(tags=["tags"])
 
-_NOT_FOUND = "That tag couldn't be found. It may have been deleted."
+_NOT_FOUND = "Sift couldn't find that Tag. It may have been deleted."
 
 
 def _disagreement_seam(request: Request) -> DisagreementSeam:
@@ -116,7 +116,7 @@ def _missing() -> HTTPException:
 def _taken(name: str) -> HTTPException:
     """A name already in use, in the words a rename on the wall says: a hidden tag's name too."""
     return HTTPException(
-        status.HTTP_409_CONFLICT, f'There\'s already a tag called "{name}"', headers=IN_WORDS
+        status.HTTP_409_CONFLICT, f'You already have a Tag called "{name}"', headers=IN_WORDS
     )
 
 
@@ -124,8 +124,7 @@ def _loop() -> HTTPException:
     """A parent that is the tag itself or already filed under it. Said so it can be acted on."""
     return HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "A tag can't be filed under itself or under a tag that's already inside it. "
-        "Choose a tag from another branch.",
+        "A Tag can't belong to itself, or to a Tag that belongs to it. Choose a different Tag.",
     )
 
 
@@ -423,7 +422,7 @@ async def undo_tag_rename(
     except DuplicateTag as taken:
         raise _taken(str(taken)) from None
     if tag_id is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That rename can't be undone now.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You can't undo that rename anymore.")
     await reindexer.queue_many(await service.assets_with(tag_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -499,7 +498,7 @@ async def set_tag_favorite(
     state = await service.set_favorite(viewer, tag_id, favorite=body.favorite)
     if state is None:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That tag couldn't be found. It may have been deleted."
+            status.HTTP_404_NOT_FOUND, "Sift couldn't find that Tag. It may have been deleted."
         )
     return TagStateView(favorite=state.favorite, rating=state.rating)
 
@@ -515,7 +514,7 @@ async def set_tag_pinned(
     """Keep a tag at the top of the Tags wall, for this user; looked up first."""
     if not await service.shown(viewer, tag_id):
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That tag couldn't be found. It may have been deleted."
+            status.HTTP_404_NOT_FOUND, "Sift couldn't find that Tag. It may have been deleted."
         )
     return PinView(
         pinned=await pins.set_pinned(PinnableKind.TAG, tag_id, viewer.id, pinned=body.pinned)
@@ -533,7 +532,7 @@ async def set_tag_rating(
     state = await service.set_rating(viewer, tag_id, rating=body.rating)
     if state is None:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That tag couldn't be found. It may have been deleted."
+            status.HTTP_404_NOT_FOUND, "Sift couldn't find that Tag. It may have been deleted."
         )
     return TagStateView(favorite=state.favorite, rating=state.rating)
 

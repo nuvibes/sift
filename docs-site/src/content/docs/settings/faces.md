@@ -39,13 +39,13 @@ At the top, you can turn on facial recognition, choose how thorough it should be
 
 <a id="faces.enabled"></a>
 
-### Recognize faces in your library
+### Use facial recognition
 
-Group the faces in your library to name each person once, and faces never leave the computer running Sift.
+Find the People in your files. Facial recognition runs on the computer running Sift, and your files never leave it.
 
-Sift ships no face models. When you choose Download the models, Sift downloads the default set, InsightFace buffalo, from the insightface project on GitHub. The download is about 416 MB.
+Sift doesn't include any facial recognition models. Click Download the models to download the default ones, InsightFace buffalo, from the insightface project on GitHub. The download is about 416 MB.
 
-- **Path**: [Settings > Faces > Recognize faces in your library](/settings/faces#faces.enabled)
+- **Path**: [Settings > Faces > Use facial recognition](/settings/faces#faces.enabled)
 - **Default**: Off
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -53,15 +53,15 @@ Sift ships no face models. When you choose Download the models, Sift downloads t
 
 ### Recognition models
 
-Choose a face model by how many faces it finds and what its license allows.
+Choose the facial recognition models. They have different accuracy and licenses.
 
-The makers of Accurate license it for research only, so you decide whether to download it. Changing models measures every face again from the crops Sift kept, and new faces appear after Identify all files again. Facial fingerprints from one model can't be read by the other, so a swap sends face crops instead.
+Accurate is only licensed for research, so you decide whether to use it. If you change models, Sift processes the faces it saved again. Run Identify all files again to find more. Facial fingerprints from one model don't work with the other, so a Swap sends face pictures instead.
 
 - **Path**: [Settings > Faces > Recognition models](/settings/faces#faces.model)
 - **Default**: Accurate
 - **Choices**: Accurate, Permissive
-- **Accurate**: Finds about 98 faces in 100, licensed for research only
-- **Permissive**: Finds about 90 faces in 100, and anyone may use it for anything
+- **Accurate**: Recognizes about 98 in 100 faces. The license only allows research use
+- **Permissive**: Recognizes about 90 in 100 faces. The license allows any use
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="faces.device"></a>
@@ -82,56 +82,56 @@ Automatic uses the GPU once GPU support is downloaded, but never a GPU built int
 
 ### How thorough
 
-Choose how closely Sift looks through each video, because a closer look finds more faces but takes longer.
+Choose how many frames Sift checks in each video. Checking more frames finds more faces, but takes longer.
 
-Sift looks at a photo once, and Balanced looks once a second through a clip up to 20 seconds long. Balanced looks 20 to 30 times through a video up to 5 minutes long, and 30 times through anything longer.
+Balanced checks one frame a second in clips up to 20 seconds long, 20 to 30 frames in videos up to 5 minutes long, and 30 frames in longer ones. Photos only need one check.
 
 - **Path**: [Settings > Faces > How thorough](/settings/faces#faces.effort)
 - **Default**: Balanced
 - **Choices**: Fast, Balanced, Deep
-- **Fast**: Looks half as often as Balanced, and finishes sooner
-- **Balanced**: Looks up to 30 times through each video
-- **Deep**: Looks three times as often, up to 60 times, for people seen only briefly
+- **Fast**: Checks half as many frames as Balanced, and finishes sooner
+- **Balanced**: Checks up to 30 frames in each video
+- **Deep**: Checks three times as many frames, up to 60, to find people shown briefly
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="faces.minimum_quality"></a>
 
-### Lowest face quality to accept
+### Minimum face quality
 
-Choose how clear a face must be before Sift uses it, because unclear faces cause more mistakes.
+Choose how clear a face needs to be. Lower quality finds more faces, but makes more mistakes.
 
-A blurred or turned face is easily mistaken for someone else.
+Sift can mistake a blurry or turned face for someone else.
 
-- **Path**: [Settings > Faces > Lowest face quality to accept](/settings/faces#faces.minimum_quality)
+- **Path**: [Settings > Faces > Minimum face quality](/settings/faces#faces.minimum_quality)
 - **Default**: Balanced
 - **Choices**: Strict, Balanced, Lenient
-- **Strict**: only sharp, square-on faces at least 112 pixels across
-- **Balanced**: Skips most blurred or turned faces, and any under 96 pixels across
-- **Lenient**: Finds more people, and makes more mistakes
+- **Strict**: only sharp faces that look at the camera, at least 112 pixels wide
+- **Balanced**: Skips most blurry or turned faces, and any under 96 pixels wide
+- **Lenient**: Finds more faces, but makes more mistakes
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="faces.file_budget_seconds"></a>
 
-### Longest time on one file
+### Time limit for each file
 
-Limit the time spent on one file, so a long video can't hold up the rest.
+Limit how long Sift spends on one file, so long videos don't hold up the rest.
 
-When the time runs out, Sift remembers where it stopped and finishes the file later.
+When the time runs out, Sift saves its progress and finishes the file later.
 
-- **Path**: [Settings > Faces > Longest time on one file](/settings/faces#faces.file_budget_seconds)
+- **Path**: [Settings > Faces > Time limit for each file](/settings/faces#faces.file_budget_seconds)
 - **Default**: Automatic
 - **Range**: Automatic to 600 sec
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="faces.people_from_files"></a>
 
-### Create people as faces are recognized
+### Create People as faces are recognized
 
-Add a person when faces in your library match someone in a facial fingerprints file or an imported folder.
+Add someone to People when their face matches a facial fingerprints file or a folder you imported.
 
-Turned on, Sift also creates people from the fingerprints you added before. Sift never goes by the name alone, and if the faces already belong to someone here, the fingerprints are added to that person. When off, each group that looks like someone in the file waits for your answer, as people from a swap always do.
+This also applies to facial fingerprints you already imported. Sift matches faces, never only names. If the faces already belong to a Person, Sift adds the facial fingerprints to them. If you turn this off, you confirm each match first, and you always confirm People from a Swap.
 
-- **Path**: [Settings > Faces > Create people as faces are recognized](/settings/faces#faces.people_from_files)
+- **Path**: [Settings > Faces > Create People as faces are recognized](/settings/faces#faces.people_from_files)
 - **Default**: On
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -139,7 +139,7 @@ Turned on, Sift also creates people from the fingerprints you added before. Sift
 
 ### Check subscribed face fingerprints
 
-Asks each address you subscribed to for a newer facial fingerprints file, and sends it nothing about your library.
+Checks the facial fingerprints files you subscribed to for a new version. Sift doesn't send anything about your library.
 
 - **Path**: [Settings > Faces > Check subscribed face fingerprints](/settings/faces#faces.subscribe)
 - **Default**: On a schedule

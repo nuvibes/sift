@@ -86,7 +86,7 @@ async def merge_several(
     if not going:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "You can't merge a person into the same person. Choose a different person to keep.",
+            "You can't merge a Person with themselves. Choose a different Person to keep.",
         )
     for one in going:
         await _require_person(service, viewer, one)
@@ -128,7 +128,7 @@ async def weigh_several(
     if not going:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "You can't merge a person into the same person. Choose a different person to keep.",
+            "You can't merge a Person with themselves. Choose a different Person to keep.",
         )
     for one in going:
         await _require_person(service, viewer, one)
@@ -155,7 +155,7 @@ def _sites_going(body: MergeSeveralSites) -> list[str]:
     if not going:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "You can't merge a Site into itself. Choose a different Site to keep.",
+            "You can't merge a Site with itself. Choose a different Site to keep.",
         )
     return going
 
@@ -223,8 +223,8 @@ async def merge_several_sites(
     except BothHaveALogin as both:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Both of these Sites have cookies saved, and only one can be kept. Delete the "
-            "cookies of one Site first, then merge the two.",
+            "Both Sites have saved cookies, and you can only keep one set. Delete the cookies"
+            " of one Site first.",
         ) from both
     if weighed is None:  # pragma: no cover (every id was resolved a line ago)
         raise _missing()

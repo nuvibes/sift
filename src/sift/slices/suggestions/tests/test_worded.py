@@ -43,7 +43,7 @@ def test_a_filing_names_the_file_the_username_the_site_and_how() -> None:
         Named(kind="asset", id="01A", recorded="a.jpg"),
         " to ",
         Named(kind="username", id="01U", recorded="quillmoss", on_site="Instagram"),
-        " from the file name",
+        " from the filename",
     )
 
 
@@ -78,7 +78,7 @@ def test_a_folded_run_is_worded_as_the_run() -> None:
     said = filenames_said(_receipt(FILED, OLD_TITLE, run=4200, actor_id=VIA_FILENAME))
     assert said is not None
     assert said.said[1] == " added 4,200 files to "
-    assert said.said[-1] == " from the file names"
+    assert said.said[-1] == " from the filenames"
 
 
 def test_a_post_set_is_created_and_an_id_is_an_id() -> None:
@@ -117,7 +117,7 @@ def test_a_filing_that_carried_an_id_says_which() -> None:
         _receipt({**FILED, "number": "10000000001"}, OLD_TITLE, actor_id=VIA_FILENAME)
     )
     assert said is not None
-    assert said.said[-2:] == (" from the file name", " with ID 10000000001")
+    assert said.said[-2:] == (" from the filename", " with ID 10000000001")
 
 
 def test_a_receipt_that_recorded_too_little_is_not_worded_at_all() -> None:

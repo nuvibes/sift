@@ -1019,15 +1019,18 @@ class TestTheCard:
         summary = await queue.survey(admin)
         assert summary.count == 1
         assert summary.title == "Enriched from filenames"
-        assert summary.verb == "files enriched from names"
-        assert summary.verb_one == "file enriched from its name"
+        assert summary.verb == "files assigned by filename"
+        assert summary.verb_one == "file assigned by filename"
         # The way in is the queue's OWN page (`/organize/filenames`, grouped by username),
         # so nothing is declared here: a queue with a panel already has a way in, and saying it
         # twice would be two answers to one question. See the class docstring.
         assert summary.opens is None
         # And the page says how to read it, in the queue's own words. See `Summary.advice`.
         assert summary.advice is not None
-        assert "largest first" in summary.advice
+        assert (
+            "Sorted by the number of files. Check the largest groups first, and undo any files that don't belong."
+            in summary.advice
+        )
 
     async def test_the_vault_shut_takes_its_files_out_of_the_card_and_the_page(
         self,

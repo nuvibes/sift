@@ -139,8 +139,8 @@ class RemovedPackRecords:
                 [
                     _many(
                         waiting,
-                        "person waiting for a matching face",
-                        "people waiting for a matching face",
+                        "Person waiting for a matching face",
+                        "People waiting for a matching face",
                     )
                 ]
                 if waiting

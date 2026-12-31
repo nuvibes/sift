@@ -134,14 +134,14 @@ def note_of(merged: int, into: str | None) -> str:
     """What a merge did, in a sentence."""
     if merged == 0 or into is None:
         return "Nothing to merge."
-    return f"Merged {merged:,} {'song' if merged == 1 else 'songs'} into {into}."
+    return f"Merged {merged:,} {'Song' if merged == 1 else 'Songs'} into {into}."
 
 
 async def run(
     context: JobContext, *, database: Database, service: SongService, reindexer: ReindexSeam
 ) -> None:
     """Carry out every merge into the task's survivor that is under way."""
-    keeping = context.require_str("keeping", "This task needs the song that's kept.")
+    keeping = context.require_str("keeping", "This task needs the Song that's kept.")
     going = await merging.into(database, SONG, keeping)
     total = sum(one.rows for one in going)
     done = max(0, total - sum([await rows_of(database, one.id) for one in going]))
@@ -168,4 +168,4 @@ def register(*, database: Database, service: SongService, reindexer: ReindexSeam
     async def songs(context: JobContext) -> None:
         await run(context, database=database, service=service, reindexer=reindexer)
 
-    register_handler(MERGE_SONGS, songs, name="Merging songs", family=Family.OTHER)
+    register_handler(MERGE_SONGS, songs, name="Merging Songs", family=Family.OTHER)

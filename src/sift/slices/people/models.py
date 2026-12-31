@@ -108,7 +108,7 @@ class PersonWrite(Wire):
     aliases: list[str] | None = Field(default=None, max_length=MAX_ALIASES)
     links: list[str] | None = Field(default=None, max_length=MAX_ALIASES)
 
-    _clean_name = field_validator("name")(_named("a person's name"))
+    _clean_name = field_validator("name")(_named("a Person's name"))
 
     @field_validator("aliases")
     @classmethod
@@ -175,10 +175,10 @@ def web_address(value: str) -> str:
     """One cleaned web address, or a refusal naming what is wrong with it."""
     cleaned = clean_stored_text(value).strip()
     if not cleaned:
-        raise Refused("A link needs an address.")
+        raise Refused("Enter a link.")
     lowered = cleaned.lower()
     if not (lowered.startswith("http://") or lowered.startswith("https://")):
-        raise Refused("A link has to start with http:// or https://.")
+        raise Refused("A link needs to start with http:// or https://.")
     return cleaned
 
 
@@ -301,7 +301,7 @@ class UsernameWrite(Wire):
         if not trimmed:
             return None
         if not trimmed.lower().startswith(("http://", "https://")):
-            raise Refused("A link has to start with http:// or https://.")
+            raise Refused("A link needs to start with http:// or https://.")
         return trimmed
 
 
@@ -365,7 +365,7 @@ class SiteDetailsWrite(Wire):
             if not trimmed:
                 continue
             if not trimmed.lower().startswith(("http://", "https://")):
-                raise Refused("A link has to start with http:// or https://.")
+                raise Refused("A link needs to start with http:// or https://.")
             kept.append(trimmed)
         return kept
 
@@ -400,7 +400,7 @@ class PeopleAssignment(FilesAsked):
     @field_validator("new_name")
     @classmethod
     def _tidy(cls, value: str | None) -> str | None:
-        return None if value is None else _named("a person's name")(value)
+        return None if value is None else _named("a Person's name")(value)
 
     @model_validator(mode="after")
     def _somebody(self) -> Self:

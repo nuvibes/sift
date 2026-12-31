@@ -261,7 +261,7 @@ class TakingBackMixin(LearningMixin):
         asks each question again at the confidence it had been put at; its own words, because the
         reason is not a line that moved but a picture that went.
         """
-        name = await self._store.person_name(person_id) or "a deleted person"
+        name = await self._store.person_name(person_id) or "a deleted Person"
         many = "1 question" if len(went) == 1 else f"{len(went):,} questions"
         await self._record_moved(
             person_id,
@@ -290,7 +290,7 @@ class TakingBackMixin(LearningMixin):
         for person_id, faces in sorted(unsure.items()):
             files = [asset_id for _track, asset_id, _sure in faces]
             await self._store.unlearn_recognitions(person_id, files)
-            name = await self._store.person_name(person_id) or "a deleted person"
+            name = await self._store.person_name(person_id) or "a deleted Person"
             one = len(faces) == 1
             found = (
                 f"A new scan found {the_faces(len(faces))} again, not enough like {name}"
@@ -319,7 +319,7 @@ class TakingBackMixin(LearningMixin):
             return
         file = (await files_called(self._store.database, [asset_id])).get(asset_id, "a file")
         for person_id, faces in sorted(lost.items()):
-            name = await self._store.person_name(person_id) or "a deleted person"
+            name = await self._store.person_name(person_id) or "a deleted Person"
             none = "A new scan of the file found no face to put the name back on"
             where = (
                 f"{none}, so {name} is no longer on the file."

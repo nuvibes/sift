@@ -39,7 +39,7 @@ from sift.slices.people.service import (
     Site,
 )
 
-_NOT_FOUND = "Sift couldn't find what you asked for. It may have been deleted."
+_NOT_FOUND = "Sift couldn't find that item. It may have been deleted."
 
 
 def _disagreement_seam(request: Request) -> DisagreementSeam:
@@ -59,8 +59,7 @@ def _site_loop() -> HTTPException:
     """A parent that is the Site itself or already part of it. Said so it can be acted on."""
     return HTTPException(
         status.HTTP_422_UNPROCESSABLE_CONTENT,
-        "A Site can't be part of itself or of a Site that's already part of it. "
-        "Choose a Site from another network.",
+        "A Site can't belong to itself, or to a Site that belongs to it. Choose a different Site.",
         # The field the refusal is about, so the form says it beside Part of and not at its foot.
         headers={"Sift-Field": "parent"},
     )

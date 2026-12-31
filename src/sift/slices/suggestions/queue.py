@@ -56,7 +56,7 @@ class FolderQueue:
     band = Band.DECISION
     group = FOLDERS_GROUP
     group_title = "Folders"
-    purpose = "Folders whose names look like a person or a Site, for you to confirm."
+    purpose = "Folders whose names Sift thinks could be a Person or a Site."
     reversible = True
 
     def __init__(self, service: SuggestionService) -> None:
@@ -154,9 +154,9 @@ class FiledQueue:
             verb="folders added",
             verb_one="folder added",
             decision=(
-                "Sift added these folders to a person because their faces or name already match. "
-                "Press Undo on a folder to remove that person from its files, and Sift won't add "
-                "that folder again."
+                "Sift added these folders automatically because it already recognized the Person."
+                " Click Undo to remove the Person from a folder's files. Sift won't add that"
+                " folder again."
             ),
             icon="folder_supervised",
             # The rows, not their file counts (see `filed_total`).
@@ -200,11 +200,11 @@ class ShowingOthersQueue:
     """Files a pass filed for somebody that show only other people: a question per folder."""
 
     name = SHOWING_OTHERS
-    title = "Filed, but showing other people"
+    title = "May be the wrong Person"
     band = Band.DECISION
     group = FOLDERS_GROUP
     group_title = None
-    purpose = "Files added to a person where every face is named as another person."
+    purpose = "Files that may be assigned to the wrong Person."
     #: No receipt carries this name: an answer here is recorded, and undone, as the faces' own.
     reversible = False
 
@@ -222,9 +222,8 @@ class ShowingOthersQueue:
             verb="folders to check",
             verb_one="folder to check",
             decision=(
-                "Sift added these files to a person, but every face on them is named as "
-                "another person. Yes removes the person from the files, and No keeps the "
-                "person on them."
+                "Sift added these files to a Person, but every face in them has someone else's"
+                " name. Yes removes the Person from the files, and No keeps them."
             ),
             icon="person_alert",
             count=await self._service.showing_others_total(viewer),
@@ -249,7 +248,7 @@ class FiledFromFilenamesQueue:
     band = Band.LOG
     group = None
     group_title = None
-    purpose = "Files Sift added to a username because of their names."
+    purpose = "Files Sift assigned to a username based on the filename."
     reversible = True
 
     def __init__(self, service: SuggestionService) -> None:
@@ -266,12 +265,12 @@ class FiledFromFilenamesQueue:
         return Summary(
             name=FILENAMES_QUEUE,
             title=self.title,
-            verb="files enriched from names",
-            verb_one="file enriched from its name",
+            verb="files assigned by filename",
+            verb_one="file assigned by filename",
             decision=(
-                "These files have a Site's username, post or ID in their names, so Sift added each "
-                "file to that username. A username tells you where a file came from, not who is in "
-                "it."
+                "Sift assigned these files to a username because the filename contains the"
+                " username, a post or an ID. A username shows where a file came from, not who is"
+                " in it."
             ),
             icon=GLYPH,
             count=filed,
@@ -313,8 +312,8 @@ class FiledFromFilenamesQueue:
 
 
 FILED_ADVICE = (
-    "Grouped by username, largest first. Check the largest groups, and undo any file that doesn't "
-    "belong."
+    "Sorted by the number of files. Check the largest groups first, and undo any"
+    " files that don't belong."
 )
 
 

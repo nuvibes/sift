@@ -76,7 +76,7 @@ def test_a_song_acoustid_named_is_on_the_wall_with_its_files_counted(
     assert client.get(f"/api/assets/{clips.first}").json()["song_id"] == song
     assert (
         _history(client, song)[-1]
-        == "Sift named the song Blue - Marla Quist on first.mp4 from AcoustID"
+        == "Sift named the Song Blue - Marla Quist on first.mp4 from AcoustID"
     )
 
 
@@ -159,8 +159,8 @@ def test_a_file_put_on_a_song_by_hand_moves_from_its_other_song_and_comes_off_ag
     assert (off.json()["changed"], off.json()["only"]["name"]) == (1, "second.mp4")
     assert field_of(client, clips.second) is None
     lines = _history(client, blue)
-    assert "You named the song Blue on second.mp4" in lines
-    assert "You removed the song Blue from second.mp4" in lines
+    assert "You named the Song Blue on second.mp4" in lines
+    assert "You removed the Song Blue from second.mp4" in lines
 
 
 def test_merging_songs_moves_their_files_and_keeps_the_recording(

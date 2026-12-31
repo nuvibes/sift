@@ -35,7 +35,7 @@ def test_one_person_is_named_and_many_are_counted() -> None:
     assert many.said == (
         DOER,
         " removed ",
-        "2 people",
+        "2 People",
         " from 2,000 files, where Sift had only asked",
     )
     assert _worded({"files": 0, "people": {}}) is None

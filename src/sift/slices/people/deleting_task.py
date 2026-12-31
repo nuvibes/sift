@@ -121,5 +121,5 @@ def register(
         await carry(context, SITE)
 
     # One of each at a time: a second run has nothing the first would not take.
-    register_handler(DELETE_PEOPLE, people, name="Deleting people", family=Family.OTHER, alone=True)
+    register_handler(DELETE_PEOPLE, people, name="Deleting People", family=Family.OTHER, alone=True)
     register_handler(DELETE_SITES, sites, name="Deleting Sites", family=Family.OTHER, alone=True)

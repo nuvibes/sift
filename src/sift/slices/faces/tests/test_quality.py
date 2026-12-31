@@ -122,14 +122,14 @@ def test_a_blurred_face_is_refused_and_says_so() -> None:
     verdict = quality.assess(Box(x=0, y=0, width=120, height=120), FRONT_ON, flat_chip())
 
     assert verdict.accepted is False
-    assert verdict.reason == "the face is too blurred to recognize"
+    assert verdict.reason == "the face is too blurry"
 
 
 def test_a_face_turned_away_from_the_camera_is_refused_and_says_so() -> None:
     verdict = quality.assess(Box(x=0, y=0, width=120, height=120), IN_PROFILE, sharp_chip())
 
     assert verdict.accepted is False
-    assert verdict.reason == "the face is turned too far away from the camera"
+    assert verdict.reason == "the face is turned too far from the camera"
 
 
 def test_a_face_cut_mostly_from_outside_the_frame_is_refused_and_says_so() -> None:
@@ -139,7 +139,7 @@ def test_a_face_cut_mostly_from_outside_the_frame_is_refused_and_says_so() -> No
     )
 
     assert verdict.accepted is False
-    assert verdict.reason == "the face runs off the side of the picture"
+    assert verdict.reason == "part of the face is outside the picture"
 
 
 def test_a_square_that_only_grazes_the_edge_is_still_accepted() -> None:
@@ -231,7 +231,7 @@ def test_a_face_that_is_small_on_both_axes_is_still_refused() -> None:
     measured = quality.assess(Box(x=0, y=0, width=60, height=70), FRONT_ON, sharp_chip())
 
     assert not measured.accepted
-    assert measured.reason is not None and "smallest usable" in measured.reason
+    assert measured.reason is not None and "pixels wide, and the minimum is" in measured.reason
 
 
 # --- the two terms measured AFTER a face has been described ---------------------------------------
@@ -311,7 +311,7 @@ def test_every_refusal_is_coded_by_the_check_that_wrote_its_sentence() -> None:
 
     assert (small.failed, blurred.failed) == (Finding.TOO_SMALL, Finding.TOO_BLURRED)
     assert away.failed is Finding.TURNED_AWAY
-    assert away.reason == "the face is turned too far away from the camera"
+    assert away.reason == "the face is turned too far from the camera"
     assert (
         quality.assess(Box(x=0, y=0, width=120, height=120), FRONT_ON, sharp_chip()).failed is None
     )

@@ -17,7 +17,7 @@ from sift.slices.collections.service import CollectionService
 
 COLLECTION_ITEMS: Final = "collection_items"
 
-GONE: Final = "That Collection couldn't be found. It may have been deleted."
+GONE: Final = "Sift couldn't find that Collection. It may have been deleted."
 
 #: What it goes by where a reader is not told its name.
 _A_COLLECTION = "a Collection"

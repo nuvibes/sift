@@ -337,7 +337,9 @@ def test_a_press_with_the_chosen_models_missing_is_refused_and_queues_nothing(
     answer = client.post(press, json=body) if body is not None else client.post(press)
 
     assert answer.status_code == 409
-    assert answer.json()["detail"].startswith("Sift hasn't downloaded the Permissive recognition")
+    assert answer.json()["detail"].startswith(
+        "You need to download the Permissive facial recognition"
+    )
     assert _job_ids(client) == before, "and nothing was queued"
 
 
@@ -952,7 +954,7 @@ def test_far_more_files_than_one_import_will_take_is_answered_in_the_same_words(
     )
 
     assert answer.status_code == 413
-    assert "Import the folder in parts" in answer.json()["detail"]
+    assert "files. Import the folder in smaller parts." in answer.json()["detail"]
 
 
 def test_any_other_refusal_of_the_form_reaches_the_page_as_the_parser_said_it(

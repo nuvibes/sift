@@ -252,7 +252,7 @@ async def test_the_record_counts_people_in_people(service: FaceService, admin: V
     the tab's title over again."""
     found = await PeopleKnownQueue(service).survey(admin)
 
-    assert (found.verb, found.verb_one) == ("people with faces", "person with faces")
+    assert (found.verb, found.verb_one) == ("recognized People", "recognized Person")
 
 
 async def test_an_empty_install_counts_nothing_rather_than_failing(
@@ -924,7 +924,10 @@ async def test_the_first_question_is_the_surest_match_and_the_advice_says_so(
 
     assert [(one.id, one.size) for one in items] == [(SURER_PERSON, 1), (PERSON, 3)]
     assert found.advice is not None
-    assert "surest" in found.advice
+    assert (
+        "The best matches are at the top. Each answer helps Sift recognize that Person better."
+        in found.advice
+    )
     assert "most faces" not in found.advice
 
 

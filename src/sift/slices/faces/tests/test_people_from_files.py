@@ -594,7 +594,7 @@ async def test_undo_of_a_person_made_takes_her_and_her_names_back_and_keeps_the_
     undone = await FingerprintRecords(service).reverse(admin, receipt.id, receipt.payload)
 
     assert not isinstance(undone, bool) and undone.put_back == 1
-    assert not await _people_called(temp_db, "Liora Fenwick"), "the person stayed"
+    assert not await _people_called(temp_db, "Liora Fenwick"), "the Person stayed"
     assert await store.alias_owner("Riss") is None
     back = await store.track(tracks[0])
     assert back is not None and back.person_id is None
@@ -747,7 +747,7 @@ async def test_the_run_matches_again_once_somebody_was_placed(
     await face_jobs.people_from_files(_Context(), service=service)  # type: ignore[arg-type]
 
     assert asked == [0], "one re-match for the run that placed somebody, none for the empty one"
-    assert notes == ["Added 1 person", "No faces matched the facial fingerprints"]
+    assert notes == ["Added 1 person", "No faces matched these facial fingerprints"]
 
 
 def test_making_people_from_fingerprints_is_on_by_default() -> None:
@@ -755,7 +755,7 @@ def test_making_people_from_fingerprints_is_on_by_default() -> None:
 
     declared = get_registered(face_settings.PEOPLE_FROM_FILES_KEY)
     assert declared is not None and declared.default is True
-    assert declared.label == "Create people as faces are recognized"
+    assert declared.label == "Create People as faces are recognized"
 
 
 # --- end to end -----------------------------------------------------------------------------------

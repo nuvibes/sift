@@ -268,7 +268,7 @@ def test_a_merge_keeps_the_attribution_a_person_made_over_the_one_sift_guessed(
     answer = _merge(client, jane, doe)
 
     assert answer.status_code == 200, answer.text
-    assert sources() == {doe: None}, "the person's own decision, not Sift's guess"
+    assert sources() == {doe: None}, "the Person's own decision, not Sift's guess"
 
 
 def test_a_grant_naming_the_person_who_goes_is_forgotten_rather_than_moved(

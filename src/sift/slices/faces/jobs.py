@@ -216,7 +216,7 @@ def _swept(*, queued: int, done: bool) -> str:
     if not done:
         return f"{queued:,} {files} queued to scan so far."
     if queued == 0:
-        return "Everything has already been scanned under these settings."
+        return "Sift already scanned every file with these settings."
     return f"{queued:,} {files} queued to scan."
 
 
@@ -244,7 +244,7 @@ async def floor_pass(context: JobContext, *, service: FaceService) -> None:
     await context.set_note(
         f"{queued:,} {files} queued to scan again for smaller faces."
         if queued
-        else "No file has a face the new smallest size would add."
+        else "Lowering the minimum size didn't add any new faces."
     )
     log.info("faces.floor_pass.queued", files=queued)
 
@@ -260,9 +260,9 @@ async def box_questions(context: JobContext, *, service: FaceService) -> None:
     faces = "face" if asked == 1 else "faces"
     by = say.and_then(sorted(named)) or "a stash-box"
     await context.set_note(
-        f"Asked about {asked:,} {faces} in files {by} matched to a person."
+        f"Asked about {asked:,} {faces} in files {by} matched to a Person."
         if asked
-        else "No face in a file a stash-box matched to a person needed asking about."
+        else "There weren't any faces in files matched by a stash-box that needed your input."
     )
 
 
@@ -285,7 +285,7 @@ async def tile_pass(context: JobContext, *, service: FaceService) -> None:
     await context.set_note(
         f"{queued:,} {files} queued to scan again using the whole picture."
         if queued
-        else "Every photo's faces were already read from the whole picture."
+        else "Sift already scanned every photo at full size."
     )
     log.info("faces.tile_pass.queued", files=queued)
 
@@ -393,9 +393,9 @@ def _placed(*, made: int, claimed: int, asked: int) -> str:
     if claimed:
         parts.append(f"added fingerprints to {people_counted(claimed)} already here")
     if asked:
-        parts.append(f"{asked:,} waiting for your answer")
+        parts.append(f"{asked:,} waiting for your input")
     if not parts:
-        return "No faces matched the facial fingerprints"
+        return "No faces matched these facial fingerprints"
     said = ", ".join(parts)
     return said[0].upper() + said[1:]
 
@@ -517,12 +517,12 @@ def _started(filed: dict[str, list[str]], *, any_came: bool) -> str:
     pictures = sum(len(ids) for ids in filed.values())
     people = sum(1 for ids in filed.values() if ids)
     if not any_came:
-        return "No stash-box sent a picture to use as a starter"
+        return "None of your stash-boxes had a starter picture"
     if pictures == 0:
-        return "No stash-box picture was good enough to use as a starter"
+        return "None of the stash-box pictures were good enough to use"
     return (
         f"Added {pictures:,} starter {'picture' if pictures == 1 else 'pictures'} "
-        f"for {people:,} {'person' if people == 1 else 'people'}"
+        f"for {people:,} {'Person' if people == 1 else 'People'}"
     )
 
 
@@ -585,7 +585,7 @@ class StarterRecords:
         who: tuple[Piece, ...] = (
             (Named(kind="person", id=next(iter(counts))),)
             if len(counts) == 1
-            else (f"{len(counts):,} people",)
+            else (f"{len(counts):,} People",)
         )
         added = f" added {pictures:,} starter {'picture' if pictures == 1 else 'pictures'}"
         where: tuple[Piece, ...] = (f" from {source}",) if source else ()
@@ -621,7 +621,7 @@ class AskedOnlyRecords:
         who: tuple[Piece, ...] = (
             (Named(kind="person", id=str(next(iter(people)))),)
             if len(people) == 1
-            else (f"{len(people):,} people",)
+            else (f"{len(people):,} People",)
         )
         more: tuple[Piece, ...] = (recorded.detail,) if recorded.detail else ()
         return Worded(said=(DOER, " removed ", *who, where), more=more)
@@ -656,7 +656,7 @@ def register_handlers(
         FACE_SCAN,
         lambda context: scan(context, service=service),
         name="Scanning for faces",
-        counts="files looked at for faces",
+        counts="files checked for faces",
         family=Family.IDENTIFY,
         by_itself=True,
     )
@@ -669,7 +669,7 @@ def register_handlers(
     register_handler(
         FACE_REMEASURE,
         lambda context: remeasure(context, service=service),
-        name="Measuring faces with the chosen model",
+        name="Processing faces with the new model",
         family=Family.IDENTIFY,
     )
     register_handler(
@@ -683,14 +683,14 @@ def register_handlers(
     register_handler(
         FACE_WHOLE_PICTURE,
         lambda context: tile_pass(context, service=service),
-        name="Scanning again for faces in photos read in part",
+        name="Scanning photos again at full size",
         family=Family.IDENTIFY,
         alone=True,
     )
     register_handler(
         FACE_BOX_QUESTIONS,
         lambda context: box_questions(context, service=service),
-        name="Asking about faces in files a stash-box matched",
+        name="Checking faces in files matched by a stash-box",
         # Reads stored rows and opens no file: one act, not Identify's pace.
         family=Family.OTHER,
         # One at a time: two copies would read the same faces before either wrote.
@@ -741,7 +741,7 @@ def _register_one_at_a_time(service: FaceService, left_out: LeftOutStore | None)
         lambda context: import_folder(
             context, service=service, ask=_fingerprints_now, left_out=left_out
         ),
-        name="Importing a folder of people",
+        name="Importing a folder of People",
         # Not a pass over library files: it reads a folder of pictures that never join the library.
         family=Family.OTHER,
         # One at a time: two imports of one gallery would read every picture twice.

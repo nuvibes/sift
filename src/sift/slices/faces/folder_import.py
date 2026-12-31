@@ -55,15 +55,15 @@ LEFT_OUT_WORDS: dict[Finding, str] = {
     Finding.TOO_BLURRED: "too blurred",
     Finding.TURNED_AWAY: "facing away",
     Finding.RUNS_OFF_EDGE: "cut off at the edge",
-    Finding.ODD_ONE_OUT: "looking like someone else",
+    Finding.ODD_ONE_OUT: "that look like someone else",
     Finding.NEAR_DUPLICATE: "almost the same as another",
 }
 
 #: What else a report lists, for one and for several, in the order it says them.
 BESIDE_WORDS: dict[Finding, tuple[str, str]] = {
     Finding.NOT_A_PHOTO: (
-        "file that isn't a photo Sift can read",
-        "files that aren't photos Sift can read",
+        "file that isn't a supported photo",
+        "files that aren't supported photos",
     ),
     Finding.NO_PHOTOS: ("folder with no photos", "folders with no photos"),
     Finding.NONE_USABLE: ("folder with no usable photos", "folders with no usable photos"),
@@ -138,13 +138,13 @@ def over_the_caps(listing: FolderListing) -> str | None:
     """The sentence a folder past either cap is refused with, or None when it is within both."""
     if listing.pictures > MAX_FOLDER_FILES:
         return (
-            f"That folder holds more than {MAX_FOLDER_FILES:,} pictures, more than Sift imports in "
-            "one go. Import the folder in parts."
+            f"That folder contains more than {MAX_FOLDER_FILES:,} pictures. Import it in"
+            " smaller parts."
         )
     if listing.size > MAX_FOLDER_BYTES:
         return (
-            f"That folder holds more than {size_said(MAX_FOLDER_BYTES)} of pictures, more than "
-            "Sift imports in one go. Import the folder in parts."
+            f"That folder contains more than {size_said(MAX_FOLDER_BYTES)} of pictures. Import"
+            " it in smaller parts."
         )
     return None
 
@@ -161,7 +161,7 @@ async def _listing_of(root: Path) -> FolderListing:
         listing = await asyncio.to_thread(read_folder, root)
     except OSError as error:
         raise JobFailedPermanently(
-            f"Sift couldn't read the folder {root}. Check that it's still there."
+            f"Sift couldn't open the folder {root}. Check that it still exists."
         ) from error
     refused = over_the_caps(listing)
     if refused:
@@ -208,7 +208,7 @@ class Tally:
         parts = [
             f"Kept {faces} from {people_counted(self.people)}."
             if self.added
-            else "No new faces were kept."
+            else "Sift didn't add any new faces."
         ]
         left = sum(self.left_out.values())
         if left:
@@ -241,10 +241,10 @@ class Tally:
                 said.append(f"{len(names):,} {worded(reason, len(names))}: {_named(names)}.")
         if said:
             one = sum(map(len, self.to_check.values())) == 1
-            whom = "that person, alone" if one else "those people, each alone"
+            whom = "that Person, alone" if one else "those People, each alone"
             said.append(
-                f"Sift recognizes a person more reliably from {tuning.MIN_REFERENCES} or more "
-                f"usable photos, so add clear photos of {whom} and facing the camera."
+                f"Sift recognizes someone more reliably with {tuning.MIN_REFERENCES} or more"
+                f" photos. Add clear photos of {whom} facing the camera."
             )
         return said
 
@@ -298,7 +298,7 @@ async def import_folder(
     try:
         if not await service.enabled():
             raise JobFailedPermanently(
-                "Face recognition is turned off, so the folder wasn't imported."
+                "Facial recognition is off, so Sift didn't import the folder."
             )
         root = await _folder_of(context, service)
         await context.set_note(READING)
@@ -351,9 +351,7 @@ async def _folder_of(context: JobContext, service: FaceService) -> Path:
     staged = context.payload.get("staged")
     if isinstance(staged, str):
         if not staged.startswith(STAGED_PREFIX) or Path(staged).name != staged:
-            raise JobFailedPermanently(
-                "Sift doesn't have the folder for this import. Choose the folder again."
-            )
+            raise JobFailedPermanently("Sift doesn't have access to this folder. Choose it again.")
         return service.scratch_root() / staged
     grant_id = context.require_str("grant", "This task needs to know which folder to import.")
     within = str(context.payload.get("within") or "")
@@ -361,7 +359,7 @@ async def _folder_of(context: JobContext, service: FaceService) -> Path:
     granted = grants.get(grant_id)
     if granted is None:
         raise JobFailedPermanently(
-            "Sift no longer has the folder this import was reading. Choose the folder again."
+            "Sift doesn't have access to this folder anymore. Choose it again."
         )
     folder = await asyncio.to_thread(real_path, granted / within)
     if not inside(folder, granted):

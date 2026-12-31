@@ -70,8 +70,8 @@ def test_a_tag_over_everything_is_one_task_and_one_line_in_history(
     )
     done = _done(client, selected["id"], job)
 
-    assert done["title"] == "Add the tag dunes to 2 files"
-    assert done["note"] == "Added the tag dunes to 2 files."
+    assert done["title"] == "Add the Tag dunes to 2 files"
+    assert done["note"] == "Added the Tag dunes to 2 files."
     tagged = read(db_path(client), "SELECT asset_id FROM asset_tags WHERE tag_id = ?", (tag,))
     assert {row["asset_id"] for row in tagged} == {library.shared, library.private}
     lines = read(
@@ -83,7 +83,7 @@ def test_a_tag_over_everything_is_one_task_and_one_line_in_history(
     assert lines == [{"touched": 2}]
     # Its line takes the whole press back.
     line = client.get("/api/ledger").json()["items"][0]
-    assert "".join(one["text"] for one in line["pieces"]) == "You added the tag dunes to 2 files"
+    assert "".join(one["text"] for one in line["pieces"]) == "You added the Tag dunes to 2 files"
     undone = client.post(f"/api/workbench/decisions/{line['id']}/undo", json={}).json()
     assert (undone["undone"], undone["said"]) == (True, None)
     assert read(db_path(client), "SELECT 1 FROM asset_tags") == []
@@ -205,5 +205,7 @@ def test_a_tag_deleted_meanwhile_ends_the_task_in_its_own_words(
     client: TestClient, library: Library
 ) -> None:
     admin = sign_in(client, "admin")
-    with pytest.raises(JobFailedPermanently, match="tag couldn't be found"):
+    with pytest.raises(
+        JobFailedPermanently, match=r"Sift couldn't find that Tag. It may have been deleted."
+    ):
         carry_out_a_page(client, "tags", admin, [library.shared], tag_ids=[NEVER_EXISTED], add=True)

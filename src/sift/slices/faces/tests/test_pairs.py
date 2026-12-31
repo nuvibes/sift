@@ -223,7 +223,7 @@ async def test_different_people_are_never_asked_about_again_until_it_is_undone(
     (receipt,), _total = await written.recent(limit=5, offset=0)
     assert receipt.id == done.decision_id
     assert receipt.queue == DIFFERENT_PEOPLE_QUEUE
-    assert receipt.title == "You said Bea and Ada are different people"
+    assert receipt.title == "You said Bea and Ada are different People"
     row = await temp_db.fetch_one("SELECT user_id, answer FROM face_pair_answers")
     assert row is not None
     assert tuple(row) == (admin.id, "different")
@@ -275,7 +275,7 @@ def test_history_names_and_links_both_people(service: FaceService) -> None:
     assert [one for one in worded.said if isinstance(one, str)] == [
         " said ",
         " and ",
-        " are different people",
+        " are different People",
     ]
     assert worded.more == ("Sift won't ask.",)
     assert records.worded(_recorded({"people": ["a"]})) is None

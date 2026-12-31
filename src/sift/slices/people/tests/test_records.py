@@ -343,8 +343,7 @@ def test_a_parent_typed_by_name_attaches_to_the_site_that_already_has_it(
 
 
 SITE_LOOP = (
-    "A Site can't be part of itself or of a Site that's already part of it. "
-    "Choose a Site from another network."
+    "A Site can't belong to itself, or to a Site that belongs to it. Choose a different Site."
 )
 
 

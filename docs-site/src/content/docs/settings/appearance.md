@@ -235,9 +235,9 @@ Show shimmering Importing tiles for files being imported, instead of only the co
 
 ### Rating scale
 
-Choose how many stars a rating shows.
+Choose whether you rate files out of five or ten stars.
 
-There are no half stars. Sift stores every rating out of 10, so switching loses nothing. Three out of five is six out of 10, and switching back shows three again.
+Sift saves ratings out of 10, so changing this doesn't affect them. For example, three out of five stars becomes six out of 10.
 
 - **Path**: [Settings > Appearance > Rating scale](/settings/appearance#ratings.scale)
 - **Default**: Five stars

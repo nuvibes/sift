@@ -28,11 +28,8 @@ from sift.slices.faces.service_subscriptions import (
 
 router = APIRouter(tags=["faces"])
 
-GONE = "That subscription is no longer here."
-LOCKED = (
-    "Your saved keys are locked. Enter your password in the box at the top of this page to "
-    "unlock them, then try again."
-)
+GONE = "That subscription isn't here anymore."
+LOCKED = "Your saved keys are locked. Enter your password at the top of this page, then try again."
 
 
 def _subscriptions(request: Request) -> Subscriptions:

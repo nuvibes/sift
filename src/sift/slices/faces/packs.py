@@ -58,9 +58,7 @@ PICTURES = "pictures"
 _UNPACKED_FLOOR = 64 * 1024 * 1024
 _UNPACKED_PER_BYTE = 16
 
-TOO_LARGE = (
-    "This file unpacks to far more than a file of facial fingerprints holds, so it wasn't read."
-)
+TOO_LARGE = "This file is too large to be a facial fingerprints file, so Sift didn't import it."
 
 
 class PackError(Exception):
@@ -69,7 +67,7 @@ class PackError(Exception):
 
 
 #: What every file that is not one of these is told.
-NOT_ONE = "That file isn't a file of facial fingerprints."
+NOT_ONE = "That isn't a facial fingerprints file."
 
 
 @dataclass(frozen=True, slots=True)
@@ -153,8 +151,7 @@ def build(
         for face in person.faces:
             if len(face.vector) != dimension:
                 raise PackError(
-                    "These faces were measured with more than one model, so they can't be shared in "
-                    "one file."
+                    "These faces use more than one model, so you can't export them in one file."
                 )
             entry["faces"].append({"digest": face.digest, "quality": round(face.quality, 4)})
             block.extend(recognize.pack(face.vector))
@@ -189,22 +186,22 @@ def read(raw: bytes, *, expect_recognizer: str, other_model: bool = False) -> Pa
         recognizer_name = str(manifest.get("recognizer") or "")
         if recognizer_name != expect_recognizer and not other_model:
             raise PackError(
-                f"This file was created with the {recognizer_name or 'unknown'} face model and Sift "
-                f"uses {expect_recognizer}, so nothing was added. Switch models, or ask for a file "
-                "created with yours."
+                f"This file uses the {recognizer_name or 'unknown'} model and Sift uses "
+                f"{expect_recognizer}, so Sift didn't import it. Change your model, or ask for a"
+                " file that uses yours."
             )
 
         dimension = int(manifest.get("dimension") or 0)
         if dimension <= 0:
             raise PackError(
-                "This file doesn't say how its faces were measured, so it can't be read."
+                "Sift can't import this file because it doesn't show which model it uses."
             )
 
         block = unpacked.read(VECTORS)
         stride = dimension * 4
         expected = sum(len(person.get("faces") or []) for person in manifest.get("people") or [])
         if len(block) != expected * stride:
-            raise PackError("This file lists more or fewer faces than it holds, so it's damaged.")
+            raise PackError("This file is damaged.")
 
         people: list[PackedPerson] = []
         offset = 0
@@ -272,7 +269,7 @@ def _manifest(unpacked: _Unpacked) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise PackError(NOT_ONE)
     if int(payload.get("format") or 0) not in READABLE:
-        raise PackError("This file was created by a different version of Sift and can't be read.")
+        raise PackError("This file is from a different version of Sift, so Sift can't import it.")
     return payload
 
 

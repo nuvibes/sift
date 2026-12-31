@@ -692,7 +692,7 @@ class TestAnswering:
         )
         answer = client.post(f"/api/suggestions/{claim_id}/confirm", json={"skip": []})
         assert answer.status_code == 400
-        assert "More than one person" in answer.json()["detail"]
+        assert "more than one Person" in answer.json()["detail"]
 
 
 class TestNamingAFolderByHand:
@@ -804,7 +804,7 @@ class TestNamingAFolderByHand:
         answer = client.post(f"/api/suggestions/folder/{folder_id}", json={"name": "Jane Doe"})
 
         assert answer.status_code == 400
-        assert "one person" in answer.json()["detail"]
+        assert "more than one Person" in answer.json()["detail"]
 
     def test_saying_yes_to_a_name_already_said_no_to_reopens_the_same_row(
         self, client: TestClient

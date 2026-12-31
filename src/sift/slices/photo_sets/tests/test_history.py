@@ -296,7 +296,7 @@ def test_the_cover_before_comes_back_while_that_file_is_in_the_set(
     assert refused == {
         "put_back": 0,
         "of": 1,
-        "said": "That picture is no longer in the Photo Set, so it can't be the cover again.",
+        "said": "That photo isn't in the Photo Set anymore, so you can't use it as the cover.",
     }
     assert client.get(f"/api/photo-sets/{set_id}").json()["cover_asset_id"] == shoot.second
 

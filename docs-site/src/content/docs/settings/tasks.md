@@ -120,7 +120,7 @@ Describes new files, so Smart Search can find them by what they show. To stop ne
 
 ### Identify faces
 
-Looks for faces in new files and matches them to your People.
+Uses facial recognition to find faces in new files and match them to your People.
 
 - **Path**: [Settings > Tasks and Activity > Identify faces](/settings/tasks#tasks.faces.when)
 - **When to run**: As files are imported
@@ -130,11 +130,11 @@ Looks for faces in new files and matches them to your People.
 
 <a id="tasks.watermarks.when"></a>
 
-### Read watermarks
+### Recognize watermarks
 
-Checks new files for a watermark, so the Sites on your files stay up to date.
+Uses watermark recognition to find out which Site new files came from.
 
-- **Path**: [Settings > Tasks and Activity > Read watermarks](/settings/tasks#tasks.watermarks.when)
+- **Path**: [Settings > Tasks and Activity > Recognize watermarks](/settings/tasks#tasks.watermarks.when)
 - **When to run**: As files are imported
 - **Choices**: As files are imported, During quiet hours, Only when you press Run now
 - **More in**: [Settings > Watermarks](/settings/watermarks)
@@ -144,7 +144,7 @@ Checks new files for a watermark, so the Sites on your files stay up to date.
 
 ### Find duplicate files
 
-Compares the fingerprints of your files to find exact and near duplicates.
+Compares your files' fingerprints to find exact and near duplicates.
 
 - **Path**: [Settings > Tasks and Activity > Find duplicate files](/settings/tasks#tasks.duplicates.when)
 - **When to run**: As files are imported
@@ -191,7 +191,7 @@ Looks up new files on the stash-boxes you added, once their fingerprints are rea
 
 ### Suggest People from your folders
 
-Suggests a person for a folder that holds one person's files, for you to confirm.
+Suggests a Person for folders Sift thinks are named after someone.
 
 - **Path**: [Settings > Tasks and Activity > Suggest People from your folders](/settings/tasks#tasks.suggestions.when)
 - **When to run**: As files are imported
@@ -322,11 +322,11 @@ Some files store their sound far from their picture, which makes skipping around
 
 <a id="photo_sets.from_archives"></a>
 
-### Create Photo Sets from ZIP files
+### Create Photo Sets from .zip files
 
-Turn a ZIP file with 10 or more photos inside into a Photo Set named after it.
+Create a Photo Set from .zip files with 10 or more photos.
 
-- **Path**: [Settings > Tasks and Activity > Create Photo Sets from ZIP files](/settings/tasks#photo_sets.from_archives)
+- **Path**: [Settings > Tasks and Activity > Create Photo Sets from .zip files](/settings/tasks#photo_sets.from_archives)
 - **Default**: On
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -379,9 +379,9 @@ The computer is kept awake only while work set to run during quiet hours is wait
 
 ### Find usernames in photo details
 
-Look in a photo's details for the name when a file is named with a Site's ID for a username.
+Check a photo's details for a username if its filename only contains an ID.
 
-Sift checks only two fields, Artist and ImageDescription, in a few of that username's photos. It checks them only when no username in your library matches the ID. It never reads a location or anything else in the file. When off, those files wait until you add the ID to a username yourself, and nothing already added is undone.
+Sift checks the Artist and ImageDescription fields of a few photos, and only if it can't find the ID in your library. It doesn't check their location or any other details. If you turn this off, the files wait until you add the ID to a username yourself.
 
 - **Path**: [Settings > Tasks and Activity > Find usernames in photo details](/settings/tasks#suggestions.read_metadata)
 - **Default**: On
@@ -391,9 +391,9 @@ Sift checks only two fields, Artist and ImageDescription, in a few of that usern
 
 ### Add usernames from filenames
 
-Add the Site and username to a file when its name shows them, as downloaders name files.
+Add the Site and username in a filename to the file. Many download tools include these.
 
-When off, Sift ignores filenames, and Sites and usernames already added stay. It uses only the name, so it adds almost no time to a scan, and it never adds People.
+If you turn this off, your existing Sites and usernames stay. This doesn't slow down scans, and it never adds People.
 
 - **Path**: [Settings > Tasks and Activity > Add usernames from filenames](/settings/tasks#suggestions.file_from_filenames)
 - **Default**: On

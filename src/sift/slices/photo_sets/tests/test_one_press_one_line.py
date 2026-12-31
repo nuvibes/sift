@@ -121,12 +121,12 @@ def test_a_zip_made_into_a_set_is_one_history_line(client: TestClient, shoot: Sh
     )
 
     assert pressed.status_code == 200, pressed.text
-    assert _ledger(client) == ["You created the Photo Set three-pictures from a ZIP file"]
+    assert _ledger(client) == ["You created the Photo Set three-pictures from a .zip file"]
     page = client.get("/api/ledger", params={"limit": 100}).json()
     assert [group["words"] for group in page["items"][0]["detail"]] == ["3 files"]
     # Narrowed to the decisions, to Photo Sets or to files, the acts under it are still no lines.
     assert _ledger(client, decisions=True) == [
-        "You created the Photo Set three-pictures from a ZIP file"
+        "You created the Photo Set three-pictures from a .zip file"
     ]
     assert _ledger(client, kind="photo_set") == []
     assert _ledger(client, kind="asset") == []
@@ -195,7 +195,7 @@ def test_a_press_of_many_files_pages_them_under_its_line(client: TestClient, sho
     kept = read(db_path(client), "SELECT receipt_id FROM photo_set_filling")
     assert [one["receipt_id"] for one in kept] == [receipt]
     [line] = client.get("/api/ledger", params={"limit": 100}).json()["items"]
-    assert _said(line) == "You created the Photo Set many from a ZIP file"
+    assert _said(line) == "You created the Photo Set many from a .zip file"
     assert [group["words"] for group in line["detail"]] == ["100 of 130 files"]
     assert (line["files"], line["folded"]) == (130, 1)
     rest = client.get(f"/api/ledger/{receipt}/files", params={"offset": 100}).json()

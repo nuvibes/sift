@@ -49,7 +49,7 @@ ADDRESS_MOST = 2048
 #: ask one publisher in the same second.
 SPREAD_SECONDS = 3600
 
-NEEDS_A_NAME = "Give the subscription a name."
+NEEDS_A_NAME = "Enter a name for the subscription."
 TOO_LONG = "That address is too long."
 
 _RANDOM = SystemRandom()

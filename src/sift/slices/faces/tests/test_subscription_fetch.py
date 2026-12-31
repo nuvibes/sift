@@ -96,7 +96,7 @@ async def test_a_private_address_is_refused_and_never_asked() -> None:
 
 async def test_a_name_that_does_not_exist_is_not_called_private() -> None:
     async def unknown(url: str, here: bool) -> None:
-        raise UrlRejected("That address couldn't be found.", reason="unresolvable")
+        raise UrlRejected("Sift couldn't find that address.", reason="unresolvable")
 
     with pytest.raises(Refused) as refused:
         await fetch(

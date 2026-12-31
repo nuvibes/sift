@@ -170,7 +170,7 @@ async def test_a_settle_over_unchanged_fingerprints_reads_one_row_and_compares_n
 
     await _a_pass(job_queue, service)
     assert compared == [2] and read == [2]
-    assert await _a_pass(job_queue, service) == "Found no new pairs to review."
+    assert await _a_pass(job_queue, service) == "Sift didn't find any new duplicates."
     assert compared == [2] and read == [2], "nothing changed: no fingerprint read, none compared"
     # A write that moves nothing the scan compares is not a change.
     await temp_db.execute("UPDATE assets SET title = 'x' WHERE id = ?", (first.asset.id,))
@@ -315,10 +315,10 @@ async def test_a_scan_is_put_off_an_hour_at_most_and_a_press_never(
 
     assert await at(0) == WAITING_FOR_FILES
     assert await at(POSTPONED_LONGEST_SECONDS - 1) == WAITING_FOR_FILES
-    assert await at(0, requested_by="u1") == "Found no new pairs to review."
+    assert await at(0, requested_by="u1") == "Sift didn't find any new duplicates."
     assert compared == [1], "a press compares while the import runs"
     assert await at(10) == WAITING_FOR_FILES, "the wait starts again"
-    assert await at(10 + POSTPONED_LONGEST_SECONDS) == "Found no new pairs to review."
+    assert await at(10 + POSTPONED_LONGEST_SECONDS) == "Sift didn't find any new duplicates."
     assert compared == [1], "compared nothing: no fingerprint moved since the press"
 
 
@@ -811,7 +811,7 @@ async def test_an_import_that_failed_or_was_canceled_puts_nothing_off(
     )
     writing = await job_queue.enqueue("fingerprint_file", {"asset_id": "a"})
     await temp_db.execute("UPDATE jobs SET state = ? WHERE id = ?", (ended, writing))
-    assert await _a_pass(job_queue, service) == "Found no new pairs to review."
+    assert await _a_pass(job_queue, service) == "Sift didn't find any new duplicates."
 
 
 def test_gifs_sharing_a_frame_are_paired_a_share_at_a_time_with_the_same_pairs(

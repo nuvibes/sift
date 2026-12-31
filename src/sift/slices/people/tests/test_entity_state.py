@@ -296,7 +296,7 @@ def test_a_site_url_has_to_be_one_a_browser_can_safely_follow(client: TestClient
 
     assert refused.status_code == 422, refused.text
     # Said as a sentence about the field, so the form can put it under Links.
-    assert refused.json() == {"detail": "A link has to start with http:// or https://."}
+    assert refused.json() == {"detail": "A link needs to start with http:// or https://."}
     assert refused.headers["Sift-Field"] == "links"
 
 

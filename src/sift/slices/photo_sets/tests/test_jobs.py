@@ -109,7 +109,7 @@ def test_sets_sift_made_under_the_floor_are_dissolved_and_a_persons_are_not(
 
     assert _ids(client) == {theirs, tall}
     assert context.note == (
-        f"Deleted 1 Photo Set with fewer than {MIN_PICTURES} photos. The photos are unchanged."
+        f"Deleted 1 Photo Set with fewer than {MIN_PICTURES} photos. This didn't delete the photos."
     )
     said = context.kept["said"]
     assert said["note"][1] == ["photo_set", short, "1 Photo Set"]

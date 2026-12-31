@@ -491,10 +491,10 @@ def _from(zips: Sequence[str | None]) -> str:
     """Where the sets came from, by whether each had a ZIP file's name."""
     some = sum(1 for one in zips if one)
     if len(zips) == 1:
-        return " from a ZIP file" if some else " from a folder"
+        return " from a .zip file" if some else " from a folder"
     if some == len(zips):
-        return " from ZIP files"
-    mixed = " from folders and ZIP files"  # nosemgrep: sift-no-asset-sql-outside-kernel
+        return " from .zip files"
+    mixed = " from folders and .zip files"  # nosemgrep: sift-no-asset-sql-outside-kernel
     return mixed if some else " from folders"  # nosemgrep: sift-no-asset-sql-outside-kernel
 
 

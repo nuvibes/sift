@@ -16,7 +16,7 @@ from sift.slices.songs.service import SongService
 
 SONG_FILES: Final = "song_files"
 
-GONE: Final = "That song couldn't be found. It may have been deleted."
+GONE: Final = "Sift couldn't find that Song. It may have been deleted."
 
 
 def register_actions(
@@ -33,7 +33,7 @@ def register_actions(
         return await do(song_id, press.files, actor=Actor.user(press.viewer.id), acts=acts)
 
     def thing(song_id: str) -> Kept:
-        return Kept("song", song_id, "a song")
+        return Kept("song", song_id, "a Song")
 
     actions.register(
         Action(

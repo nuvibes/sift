@@ -227,7 +227,7 @@ class LearningMixin(GroupingMixin):
         each person's with her History line in the same write. How many went."""
         gone = 0
         for person_id, over in await self._store.picks_over_cap():
-            name = await self._store.person_name(person_id) or "a deleted person"
+            name = await self._store.person_name(person_id) or "a deleted Person"
             async with self._store.database.write() as connection:
                 taken = await self._store.retire_picks_on(connection, person_id, over)
                 if taken and self._recorder is not None:

@@ -406,7 +406,7 @@ async def test_a_scan_whose_models_vanish_under_it_waits_too() -> None:
             run: str | None = None,
             again: bool = False,
         ) -> ScanStatus:
-            raise WeightError("the detector model hasn't been installed yet")
+            raise WeightError("the detector model hasn't been downloaded yet")
 
     service = Vanishing()
     context = Context(payload={"asset_id": "asset-1", "run": "the-run"})
@@ -1054,7 +1054,7 @@ async def test_a_sweep_that_queued_nothing_says_so_rather_than_finishing_silentl
 
     # The count of files walked is gone: the sweep opens nothing.
     assert context.note is not None
-    assert "already been scanned" in context.note
+    assert "Sift already scanned every file with these settings." in context.note
     assert "40" not in context.note
 
 
@@ -1162,7 +1162,7 @@ def test_a_finished_sweep_gives_the_count_plainly() -> None:
 
 def test_a_sweep_that_found_nothing_to_do_says_so_rather_than_showing_a_zero() -> None:
     assert face_jobs._swept(queued=0, done=True) == (
-        "Everything has already been scanned under these settings."
+        "Sift already scanned every file with these settings."
     )
 
 
@@ -1367,7 +1367,7 @@ async def test_a_link_asks_after_everybody_linked_and_skips_who_no_longer_wants_
     assert door.asked == ["linked-two"]
     assert service.recorded == [{"linked-two": []}]
     assert 0.5 in context.reported and context.reported[-1] == 1.0
-    assert context.note == "No stash-box picture was good enough to use as a starter"
+    assert context.note == "None of the stash-box pictures were good enough to use"
 
 
 @pytest.mark.parametrize(
@@ -1383,7 +1383,7 @@ async def test_a_starter_run_no_picture_came_to_never_says_one_was_refused(door:
 
     assert door.asked == list(door.linked)
     assert context.reported[-1] == 1.0
-    assert context.note == "No stash-box sent a picture to use as a starter"
+    assert context.note == "None of your stash-boxes had a starter picture"
 
 
 async def test_a_download_with_nothing_left_to_fetch_releases_nothing(
@@ -1411,14 +1411,14 @@ async def test_a_download_with_nothing_left_to_fetch_releases_nothing(
 def test_a_starter_run_says_how_many_pictures_it_added_and_for_how_many_people() -> None:
     """The same count History's line gives, in Activity's words."""
     assert (
-        face_jobs._started({"01P": ["a"]}, any_came=True) == "Added 1 starter picture for 1 person"
+        face_jobs._started({"01P": ["a"]}, any_came=True) == "Added 1 starter picture for 1 Person"
     )
     assert face_jobs._started({"01P": ["a", "b"], "01Q": ["c"], "01R": []}, any_came=True) == (
-        "Added 3 starter pictures for 2 people"
+        "Added 3 starter pictures for 2 People"
     )
     assert (
         face_jobs._started({"01P": []}, any_came=True)
-        == "No stash-box picture was good enough to use as a starter"
+        == "None of the stash-box pictures were good enough to use"
     )
 
 

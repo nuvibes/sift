@@ -1319,7 +1319,7 @@ async def test_a_no_stays_a_no_when_its_file_is_scanned_again(
 
     fresh = (await store.tracks_of(clip.asset.id))[0]
     assert fresh.id != refused, "the rescan made a new appearance, which is the whole difficulty"
-    assert fresh.person_id is None, "the person the face was refused as was put back on it"
+    assert fresh.person_id is None, "the Person the face was refused as was put back on it"
     assert (await store.rejections()).get(fresh.id) == {person}
     carried = await temp_db.fetch_one(
         "SELECT created_at FROM face_rejections WHERE track_id = ?", (fresh.id,)

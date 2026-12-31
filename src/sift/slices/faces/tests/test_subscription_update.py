@@ -309,7 +309,7 @@ async def test_a_malformed_file_changes_nothing_and_the_row_says_why(
     row = await subscriptions.one(subscribed)
     assert row is not None
     assert row.outcome == "refused"
-    assert row.said == "That file isn't a file of facial fingerprints."
+    assert row.said == "That isn't a facial fingerprints file."
     assert row.people == 1
 
 

@@ -56,7 +56,7 @@ def test_asking_for_a_card_this_machine_does_not_have_fails_loudly() -> None:
     message = str(failure.value)
     assert "NVIDIA" in message
     # No card: nothing to fetch, so no install is offered.
-    assert "set the device back to CPU" in message
+    assert ", but Sift can't find it. Check its driver, or change the device to CPU." in message
 
 
 def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
@@ -66,7 +66,7 @@ def test_a_card_with_no_software_to_drive_it_fails_differently() -> None:
         resolve_provider("nvidia", machine(cuda=True), [CPU])
 
     message = str(failure.value)
-    assert "until you download GPU support" in message
+    assert ". Until then, choose Automatic or CPU." in message
     assert "Set the device back to the processor" not in message
     assert "in Settings > Performance" in message
 
@@ -82,7 +82,7 @@ def test_a_model_cannot_be_loaded_before_it_has_been_obtained(
     """No model ships with Sift, so this is the ordinary state of a fresh install."""
     runner = Runner(settings, machine())
 
-    with pytest.raises(WeightError, match="hasn't been installed"):
+    with pytest.raises(WeightError, match="model hasn't been downloaded yet"):
         runner.load(CATALOG["accurate.detector"])
 
 

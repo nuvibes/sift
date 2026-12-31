@@ -52,10 +52,10 @@ class LeftoverFacePictures:
     noun = "picture"
     nouns = "pictures"
     detail = (
-        "Cropped faces left behind when a file was scanned again or removed from your "
-        "library. No screen shows these pictures any more."
+        "Delete old face pictures that Sift doesn't use anymore, left over from files you"
+        " scanned again or removed."
     )
-    lost = "The faces you can see are untouched, and so is every reference picture."
+    lost = "This doesn't affect the faces you can see in Sift or any reference pictures."
 
     def __init__(self, resources: Resources) -> None:
         self._db = resources.database

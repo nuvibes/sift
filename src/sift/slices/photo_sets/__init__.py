@@ -48,11 +48,8 @@ register_setting(
     scope="app",
     default=True,
     section="Importing",
-    label="Create Photo Sets from ZIP files",
-    help=(
-        f"Turn a ZIP file with {MIN_PICTURES} or more photos inside into a Photo Set named after "
-        "it."
-    ),
+    label="Create Photo Sets from .zip files",
+    help=(f"Create a Photo Set from .zip files with {MIN_PICTURES} or more photos."),
 )
 
 __all__ = [

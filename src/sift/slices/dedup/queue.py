@@ -69,10 +69,10 @@ class DedupQueue:
     band = Band.DECISION
     group = DUPLICATES_GROUP
     group_title = "Duplicates"
-    purpose = "Choose which copy to keep where files look alike or are stored twice."
+    purpose = "Manage duplicate files."
     #: Mixed: a decision that deleted a file is final.
     reversible = True
-    taken_back = "Undone. Sift can show these files as duplicates again."
+    taken_back = "Undone. Sift can suggest these files as duplicates again."
 
     def __init__(self, service: DedupService, access: Repository, settings: SettingsSeam) -> None:
         self._service = service
@@ -92,16 +92,16 @@ class DedupQueue:
         return Summary(
             name=NAME,
             title=self.title,
-            verb="groups that look alike",
-            verb_one="group that looks alike",
+            verb="groups of similar files",
+            verb_one="group of similar files",
             decision=(
-                "Files that look alike, in groups. Sift marks the copy to keep, and you confirm a "
-                "group or a page at a time."
+                "Groups of similar files. Sift marks the copy it suggests keeping, and you"
+                " confirm one group or a whole page at a time."
                 + (
-                    f" {needs} {'group needs' if needs == 1 else 'groups need'} you to choose the "
-                    "copy."
+                    f" {needs} {'group needs' if needs == 1 else 'groups need'} you to choose which"
+                    " copy to keep."
                     if needs
-                    else " Sift chose the copy in every group."
+                    else " Sift chose a copy to keep in every group."
                     if groups
                     else ""
                 )
@@ -345,7 +345,7 @@ class ReclaimQueue:
     band = Band.CLEANUP
     group = DUPLICATES_GROUP
     group_title = None
-    purpose = "Choose which copy to keep of a file stored in more than one location."
+    purpose = "Manage files you have in more than one location."
     #: A released copy was deleted from disk.
     reversible = False
 
@@ -363,11 +363,11 @@ class ReclaimQueue:
         return Summary(
             name=RECLAIM_NAME,
             title=self.title,
-            verb="files stored more than once",
-            verb_one="file stored more than once",
+            verb="files in more than one location",
+            verb_one="file in more than one location",
             decision=(
-                "Each of these is one file stored in more than one location. Keep one copy and "
-                "delete the others to free disk space, and the file keeps its tags and rating."
+                "Identical files in more than one location. Delete the extra copies to free up"
+                " disk space. The copy you keep keeps the file's Tags and rating."
             ),
             icon="file_copy",
             count=totals.assets,

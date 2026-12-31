@@ -118,7 +118,7 @@ async def odd_files(
     """One page of a folder's files whose faces do not agree, past the ones its row carries."""
     odd = await service.odd_files(viewer, claim_id, limit=limit, offset=offset)
     if odd is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That question is no longer open.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You already answered that question.")
     art = await service.art_of(odd.files, stamp=viewer.cache_stamp)
     return OddFiles(
         files=odd.files,

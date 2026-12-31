@@ -227,11 +227,11 @@ def test_everything_is_filed_under_a_site_and_taken_off_it(
     again = _press(client, "/api/assets/sites", selected, site_ids=[site], add=False)
 
     assert put["title"] == "Add to the Site dunes: 2 files"
-    assert put["note"] == "Added to the Site dunes: 1 file. 1 file needed no change."
+    assert put["note"] == "Added to the Site dunes: 1 file. 1 file was already up to date."
     assert {row["asset_id"] for row in under} == {library.shared, library.private}
     assert took["title"] == "Remove from the Site dunes: 2 files"
     assert took["note"] == "Removed from the Site dunes: 2 files."
-    assert again["note"] == "No files changed. 2 files needed no change."
+    assert again["note"] == "No files changed. 2 files were already up to date."
     assert read(db_path(client), "SELECT asset_id FROM asset_usernames") == []
     assert _acts(client, site) == [("filed", 1), ("filed", 1)]
     [line] = [
@@ -254,7 +254,7 @@ def test_a_file_gone_since_the_selection_is_left_out(client: TestClient, library
     done = _press(client, "/api/assets/people", selected, person_ids=[ada])
 
     assert done["note"] == (
-        "Added Ada Lovelace to 1 file. Sift couldn't reach 1 file, so it was left as it was."
+        "Added Ada Lovelace to 1 file. Sift couldn't open 1 file, so it didn't change it."
     )
 
 
@@ -285,8 +285,8 @@ def test_a_press_that_cannot_be_is_refused_before_anything_is_queued(
 @pytest.mark.parametrize(
     ("action", "asked", "said"),
     [
-        ("people", "person_ids", "person couldn't be found"),
-        ("sites", "site_ids", "Site couldn't be found"),
+        ("people", "person_ids", "Sift couldn't find that Person. They may have been deleted."),
+        ("sites", "site_ids", "Sift couldn't find that Site. It may have been deleted."),
     ],
 )
 def test_one_deleted_meanwhile_ends_the_task_in_its_own_words(

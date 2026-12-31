@@ -97,18 +97,16 @@ def assess(
     reason = None
     failed: Finding | None = None
     if pixels < min_pixels:
-        reason = (
-            f"the face is {pixels} pixels at its largest, and {min_pixels} is the smallest usable"
-        )
+        reason = f"the face is {pixels} pixels wide, and the minimum is {min_pixels}"
         failed = Finding.TOO_SMALL
     elif sharp < min_sharpness:
-        reason = "the face is too blurred to recognize"
+        reason = "the face is too blurry"
         failed = Finding.TOO_BLURRED
     elif front < min_frontality:
-        reason = "the face is turned too far away from the camera"
+        reason = "the face is turned too far from the camera"
         failed = Finding.TURNED_AWAY
     elif containment < min_containment:
-        reason = "the face runs off the side of the picture"
+        reason = "part of the face is outside the picture"
         failed = Finding.RUNS_OFF_EDGE
 
     return Quality(

@@ -52,7 +52,11 @@ def _dissolved(deleted: Sequence[str]) -> list[Run]:
     sets: Run = (
         Kept("photo_set", deleted[0], "1 Photo Set") if one else f"{len(deleted):,} Photo Sets"
     )
-    return ["Deleted ", sets, f" with fewer than {MIN_PICTURES} photos. The photos are unchanged."]
+    return [
+        "Deleted ",
+        sets,
+        f" with fewer than {MIN_PICTURES} photos. This didn't delete the photos.",
+    ]
 
 
 def register_handlers(*, service: PhotoSetService) -> None:

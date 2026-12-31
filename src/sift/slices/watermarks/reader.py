@@ -19,7 +19,7 @@ from sift.kernel.threads import waits_on_storage
 from sift.slices.watermarks import weights
 from sift.slices.watermarks.frames import Stacked
 
-FEATURE = "Reading watermarks"
+FEATURE = "Watermark recognition"
 
 #: The steps' module and functions, by name: the server never imports the picture work.
 FINDER_INPUTS = steps.Step("sift.slices.watermarks.prepare", "finder_inputs")

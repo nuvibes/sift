@@ -30,8 +30,8 @@ DEDUP_SCAN = "dedup_scan"
 #: The passes that write what a scan compares: while any has work left, the import is in flight.
 WRITERS = (Family.SCAN, Family.GENERATE, Family.FINGERPRINT)
 
-NONE_FOUND = "Found no new pairs to review."
-WAITING_FOR_FILES = "Waiting for the files still being imported."
+NONE_FOUND = "Sift didn't find any new duplicates."
+WAITING_FOR_FILES = "Waiting for Sift to finish importing files."
 
 #: The longest a scan is put off for passes still running.
 POSTPONED_LONGEST_SECONDS = 60 * 60

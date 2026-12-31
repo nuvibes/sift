@@ -33,7 +33,7 @@ class UsernameQueue:
     band = Band.DECISION
     group = None
     group_title = None
-    purpose = "Usernames without a person, for you to choose who posts under them."
+    purpose = "Usernames that aren't assigned to a Person yet."
     reversible = True
 
     def __init__(self, service: PeopleService, access: Repository, *, touched: Touched) -> None:
@@ -54,12 +54,12 @@ class UsernameQueue:
         return Summary(
             name=NAME,
             title=self.title,
-            verb="usernames without a person",
-            verb_one="username without a person",
+            verb="usernames without a Person",
+            verb_one="username without a Person",
             # The two kinds of waiting are not counted apart: that is drawn per row.
             decision=(
-                "Choose who posts under each username. Sift couldn't decide these: two people "
-                "share the name, or no one has it yet."
+                "Choose the Person each username belongs to. Sift couldn't assign these because"
+                " two People share the name, or nobody has it yet."
             ),
             icon="person_add",
             count=page.total,
@@ -119,12 +119,12 @@ def join_receipt(recorder: Recorder, user_id: str, *, made: bool = False) -> Joi
         user_id=user_id,
         title=lambda username, person: f"You said {username} is {person}",
         detail=(
-            "The files under the username now belong to the person. Undo removes the username, "
-            "the username's files and the extra name from the person, "
+            "The username's files now belong to the Person. Undo removes the username,"
+            " the username's files and the extra name from the Person, "
             + (
-                "and the person too if nothing else is kept for the person."
+                "and deletes the Person if you haven't added anything else."
                 if made
-                else "who stays in your library."
+                else "but keeps the Person in your library."
             )
         ),
     )

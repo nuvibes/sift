@@ -505,12 +505,12 @@ def receipt_detail(tally: Tally, mode: Mode) -> str:
     kept = f" {copies_said(len(tally.left))} stayed." if tally.left else ""
     if mode == "sift":
         return (
-            f"Extra copies of {files} left Sift and stay on your disk. The oldest copy of each "
-            f"file stays in Sift.{kept}"
+            f"Removed extra copies of {files} from Sift. The copies are still on your disk. Sift kept"
+            f" the oldest copy of each file.{kept}"
         )
     return (
-        f"Extra copies of {files} were deleted from your disk. The oldest copy of each file was "
-        f"kept. Deleting can't be undone.{kept}"
+        f"Permanently deleted extra copies of {files} from your disk. Sift kept the oldest"
+        f" copy of each file.{kept}"
     )
 
 

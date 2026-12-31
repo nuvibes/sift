@@ -102,7 +102,7 @@ from sift.slices.photo_sets.service import (
 )
 from sift.slices.photo_sets.whole_selection import PHOTO_SET_ITEMS
 
-_NOT_FOUND = "That Photo Set couldn't be found. It may have been deleted."
+_NOT_FOUND = "Sift couldn't find that Photo Set. It may have been deleted."
 
 
 def _service(request: Request) -> PhotoSetService:
@@ -491,7 +491,7 @@ async def undo_photo_set_change(
     except CannotTakeBack as refused:
         return PhotoSetUndone(put_back=0, of=1, said=str(refused))
     if undone is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "That change can't be undone now.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "You can't undo that change anymore.")
     if undone.cover_was is not None:
         await forget_displaced(pictures, undone.cover_was)
     if undone.still is not None:

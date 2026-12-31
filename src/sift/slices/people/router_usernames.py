@@ -169,7 +169,7 @@ def _number_taken(other: str | None, site: str | None) -> str:
     where = f"this {site} ID" if site else "this ID"
     who = other.strip() if other else ""
     holder = who if who else "Another username"
-    return f"{holder} already has {where}. These may be the same person, renamed."
+    return f"{holder} already has {where}. These may be the same Person, renamed."
 
 
 async def _type_number(

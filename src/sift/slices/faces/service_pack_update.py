@@ -176,7 +176,7 @@ class PackUpdateMixin(ReferencesMixin, PacksMixin):
 
 
 def _people(count: int) -> str:
-    return f"{count:,} {'person' if count == 1 else 'people'}"
+    return f"{count:,} {'Person' if count == 1 else 'People'}"
 
 
 class UpdatedPackRecords:

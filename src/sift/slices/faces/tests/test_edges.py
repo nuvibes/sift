@@ -668,7 +668,7 @@ def test_a_pack_with_no_manifest_in_it_is_refused() -> None:
     with zipfile.ZipFile(buffer, "w") as bundle:
         bundle.writestr("something-else.txt", "nope")
 
-    with pytest.raises(PackError, match="isn't a file of facial fingerprints"):
+    with pytest.raises(PackError, match=r"That isn't a facial fingerprints file."):
         read(buffer.getvalue(), expect_recognizer="test-recognizer")
 
 
@@ -1394,7 +1394,7 @@ async def test_a_folder_naming_nobody_is_held_rather_than_thrown_away(
 
     person = await make_person(temp_db, "Nobody Yet")
     arrived = await service.claim_for(person, "Nobody Yet")
-    assert arrived == 1, "adding the person did not claim what the folder was holding"
+    assert arrived == 1, "adding the Person did not claim what the folder was holding"
     assert len(await store.references(person)) == 1
     # A FOLDER's face, and it says so, though the folder's faces are held in the same place a
     # pack's are: the claim is the last moment the difference exists.

@@ -302,7 +302,7 @@ async def add_alias(
         alias = await service.add_alias(person_id, body.alias, by=viewer)
     except DuplicateAlias:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, "this person already has that alias"
+            status.HTTP_409_CONFLICT, "this Person already has that alias"
         ) from None
     # An alias is indexed beside the name it belongs to, so adding one changes what every file that
     # person is on will match, and those files can be named.

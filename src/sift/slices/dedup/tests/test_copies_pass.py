@@ -136,7 +136,9 @@ async def test_delete_from_disk_deletes_the_newer_copy_through_the_remover(
     assert not (managed.path / "b" / "new.mp4").exists()
     assert (managed.path / "a" / "old.mp4").exists()
     assert [one["queue"] for one in receipts.written] == [RECLAIM_QUEUE]
-    assert "can't be undone" in receipts.written[0]["detail"]
+    assert (
+        "from your disk. Sift kept the oldest copy of each file." in receipts.written[0]["detail"]
+    )
 
 
 async def test_a_copy_whose_bytes_changed_is_never_deleted_from_disk(

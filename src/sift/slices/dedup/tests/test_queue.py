@@ -134,7 +134,10 @@ async def test_the_card_claims_no_choice_where_there_is_no_group(
 
     await _one_pair(temp_db, managed, add_file)
     await reviewed.scan()
-    assert "Sift chose the copy in every group." in (await panel.survey(admin)).decision
+    assert (
+        "Groups of similar files. Sift marks the copy it suggests keeping, and you "
+        "confirm one group or a whole page at a time."
+    ) in (await panel.survey(admin)).decision
 
 
 async def test_the_card_sends_no_still_that_was_never_built(
@@ -259,7 +262,7 @@ async def test_judging_a_pair_writes_a_receipt_that_says_what_happened(
         "Kept one.jpg and two.png as separate files",
         "Kept two.png and one.jpg as separate files",
     }
-    assert "won't suggest the files as duplicates again" in written[0].detail
+    assert "Sift won't suggest the files as duplicates again." in written[0].detail
 
 
 @pytest.mark.parametrize(
@@ -268,14 +271,13 @@ async def test_judging_a_pair_writes_a_receipt_that_says_what_happened(
         (0, "All 3 files were kept, and Sift won't suggest"),
         (
             1,
-            "Of 3 files that look alike, 2 were kept and 1 wasn't on your disk. Sift won't suggest",
+            "Of 3 similar files, you kept 2, and 1 wasn't on your disk. Sift won't suggest",
         ),
         (
             2,
-            "Of 3 files that look alike, one was kept and 2 weren't on your disk."
-            " Sift won't suggest",
+            "Of 3 similar files, you kept one, and 2 weren't on your disk. Sift won't suggest",
         ),
-        (3, "None of the 3 files that look alike was on your disk. Sift won't suggest"),
+        (3, "None of these 3 similar files were on your disk. Sift won't suggest"),
     ],
 )
 async def test_a_group_kept_counts_the_files_that_are_on_the_disk(
@@ -397,7 +399,7 @@ async def test_undo_refuses_a_decision_that_deleted_a_file(
     called = {first: "one.jpg", second: "two.png"}
     kept, gone = group.ids[0], group.ids[1]
     assert written[0].title == f"Kept {called[kept]}, deleted {called[gone]}"
-    assert "can't be undone" in written[0].detail
+    assert "permanently deleted 1 from your disk" in written[0].detail
     assert panel.is_final(written[0].payload) is True
     assert await panel.reverse(admin, written[0].id, written[0].payload) is False
 
@@ -702,9 +704,9 @@ async def test_letting_a_copy_go_is_written_into_the_record(
     (written,) = (await recorded.recent(limit=10, offset=0))[0]
     assert written.queue == RECLAIM_QUEUE
     assert doomed.rel_path in written.detail
-    assert "can't be undone" in written.detail
+    assert ", with all of the file's details. You can't undo this." in written.detail
     assert "1 other location" in written.detail
-    assert f"The deletion freed {size_said(doomed.size_bytes or 0)}." in written.detail
+    assert f"This freed up {size_said(doomed.size_bytes or 0)}." in written.detail
 
 
 async def test_the_record_points_at_a_file_that_is_still_here(

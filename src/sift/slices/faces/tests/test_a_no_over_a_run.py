@@ -184,7 +184,7 @@ async def test_a_long_no_is_answered_with_its_count_and_runs_as_a_task(
 
     assert await _named(temp_db, bryn) == 0
     assert task.progress[-1] == 1.0 and len(task.progress) > 2
-    assert task.note == f"Marked {FACES} faces as not this person."
+    assert task.note == f"Marked {FACES} faces as not this Person."
     (receipt,) = await _receipts(written)
     assert await IdentifiedRecords(service).reverse(admin, receipt.id, receipt.payload)
     assert await _named(temp_db, bryn) == FACES

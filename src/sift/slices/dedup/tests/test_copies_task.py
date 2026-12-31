@@ -224,7 +224,7 @@ _LEFT = {"l1": ("f1", "changed"), "l2": ("f2", "linked")}
 @pytest.mark.parametrize(
     ("tally", "mode", "finished", "said"),
     [
-        (Tally(), "sift", True, "No extra copy was removed."),
+        (Tally(), "sift", True, "Sift didn't find any extra copies to remove."),
         (Tally(removed=1), "sift", True, "Removed 1 extra copy from Sift."),
         (Tally(removed=1200), "disk", True, "Deleted 1,200 extra copies from disk."),
         (
@@ -237,7 +237,10 @@ _LEFT = {"l1": ("f1", "changed"), "l2": ("f2", "linked")}
             Tally(left=_LEFT),
             "disk",
             False,
-            "No extra copy was removed. 2 copies stayed. Stopped before every file was checked.",
+            (
+                "Sift didn't find any extra copies to remove. 2 copies stayed. Stopped "
+                "before Sift checked every file."
+            ),
         ),
     ],
 )
@@ -312,7 +315,7 @@ async def test_a_cancelled_run_after_a_scan_reports_what_it_did_and_keeps_the_ma
     noted = await temp_db.fetch_one("SELECT note FROM jobs WHERE id = ?", (claimed.id,))
     assert noted is not None
     assert noted["note"] == (
-        "Removed 1 extra copy from Sift. Stopped before every file was checked."
+        "Removed 1 extra copy from Sift. Stopped before Sift checked every file."
     )
 
 

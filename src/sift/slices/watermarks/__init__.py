@@ -27,8 +27,8 @@ settings.register()
 register_schedule(
     ScheduledTask(
         id="watermarks",
-        title="Read watermarks",
-        explain="Checks new files for a watermark, so the Sites on your files stay up to date.",
+        title="Recognize watermarks",
+        explain="Uses watermark recognition to find out which Site new files came from.",
         job_type=WATERMARK_READ,
         needs_starter=True,
         when_default=WHEN_WORK,

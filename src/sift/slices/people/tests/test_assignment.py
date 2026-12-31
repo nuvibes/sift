@@ -492,7 +492,7 @@ def test_detaching_somebody_reaches_the_guest_that_person_was_shared_with(
     assert assign(client, [library.shared], [person_id], add=False).status_code == 200
 
     assert _stamp_of(client, guest) > before_guest, (
-        "the guest's picture addresses still work after the person who reached them was detached"
+        "the guest's picture addresses still work after the Person who reached them was detached"
     )
     assert _stamp_of(client, admin) == before_admin, (
         "the admin's whole grid was thrown away for a change to somebody else's access"

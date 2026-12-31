@@ -747,7 +747,7 @@ def test_an_id_another_username_on_the_site_has_is_a_409_naming_it_never_a_500(
 
     assert clash.status_code == 409, clash.text
     assert clash.json()["detail"] == (
-        "wrenly already has this Instagram ID. These may be the same person, renamed."
+        "wrenly already has this Instagram ID. These may be the same Person, renamed."
     )
     row = read(
         db_path(client), "SELECT number, display_name FROM usernames WHERE id = ?", (new_name,)

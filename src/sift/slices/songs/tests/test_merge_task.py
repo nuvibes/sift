@@ -140,7 +140,7 @@ async def test_the_task_reads_the_mark_says_how_far_it_is_and_is_found_again_aft
 
     assert await count_of(temp_db, _SONGS, (going,)) == 0
     assert await count_of(temp_db, _FIELD, ("Kept Song",)) == FILES
-    assert context.noted == "Merged 1 song into Kept Song."
+    assert context.noted == "Merged 1 Song into Kept Song."
     assert len(reindexed.queued) == FILES
     running = await job_queue.get(job.id)
     assert running is not None and 0 < running.progress <= 0.99
@@ -263,7 +263,7 @@ def test_a_small_merge_is_done_at_the_press_with_no_task(client: TestClient, cli
 
 
 def test_the_task_says_what_it_merged() -> None:
-    assert merge_task.note_of(1, "Kept Song") == "Merged 1 song into Kept Song."
-    assert merge_task.note_of(3, "Kept Song") == "Merged 3 songs into Kept Song."
+    assert merge_task.note_of(1, "Kept Song") == "Merged 1 Song into Kept Song."
+    assert merge_task.note_of(3, "Kept Song") == "Merged 3 Songs into Kept Song."
     assert merge_task.note_of(0, "Kept Song") == "Nothing to merge."
     assert merge_task.note_of(1, None) == "Nothing to merge."

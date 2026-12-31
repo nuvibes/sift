@@ -39,7 +39,7 @@ async def refuse(context: JobContext, *, service: FaceService) -> None:
     done = await service.refuse_standing(viewer, person_id, refusing, progress=context.set_progress)
     await context.set_progress(1.0)
     faces = "face" if done.changed == 1 else "faces"
-    await context.set_note(f"Marked {done.changed:,} {faces} as not this person.")
+    await context.set_note(f"Marked {done.changed:,} {faces} as not this Person.")
 
 
 async def answer_filed(context: JobContext, *, service: FaceService) -> None:
@@ -57,10 +57,10 @@ async def answer_filed(context: JobContext, *, service: FaceService) -> None:
     files = [str(one) for one in named]
     if context.payload.get("keep") is True:
         done = await service.keep_showing_others(viewer, person_id, files)
-        did = "Kept the person on"
+        did = "Kept the Person on"
     else:
         done = await service.take_off_showing_others(viewer, person_id, files)
-        did = "Removed the person from"
+        did = "Removed the Person from"
     await context.set_progress(1.0)
     await context.set_note(f"{did} {done.changed:,} {'file' if done.changed == 1 else 'files'}.")
 
@@ -75,5 +75,5 @@ def register_refusing(service: FaceService) -> None:
     register_handler(
         FACE_FILED_ANSWER,
         lambda context: answer_filed(context, service=service),
-        name="Answering files showing other people",
+        name="Answering files showing other People",
     )

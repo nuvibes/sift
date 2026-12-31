@@ -134,7 +134,7 @@ class SuggestionsQueue(_FaceQueue):
     group = FACES_GROUP
     #: The whole page's name: the queue heading the group names the card.
     group_title = "Faces"
-    purpose = "Confirm who is in your files where Sift isn't sure."
+    purpose = "Make decisions about files Sift has processed using facial recognition."
     reversible = True
 
     async def survey(self, viewer: Viewer) -> Summary:
@@ -152,14 +152,14 @@ class SuggestionsQueue(_FaceQueue):
             verb="questions about faces",
             verb_one="question about faces",
             decision=(
-                "Confirm faces that match people you've already named, or open a group to review "
-                "each face."
+                "Confirm faces that match People you've already named, or open a group to review"
+                " each face."
             ),
             icon="person",
             count=total,
             advice=(
-                "Work from the top. The first is the match Sift is surest of, and each answer "
-                "helps Sift recognize that person."
+                "The best matches are at the top. Each answer helps Sift recognize that Person"
+                " better."
             ),
             preview=tuple(
                 shown
@@ -214,12 +214,14 @@ class ToNameQueue(_FaceQueue):
             title=self.title,
             verb="groups of faces to name",
             verb_one="group of faces to name",
-            decision=("Name a group of look-alike faces. One answer names every face in it."),
+            decision=(
+                "Name a group of similar faces. Your answer applies to every face in the group."
+            ),
             icon="group",
             count=total,
             advice=(
-                "The largest group is first. Naming it teaches Sift the most, and smaller groups "
-                "of the same face join it on their own."
+                "The largest group is first. Naming larger groups helps Sift the most, and"
+                " smaller groups of the same Person then join automatically."
             ),
             preview=tuple(
                 shown
@@ -251,9 +253,11 @@ class PeopleKnownQueue(_FaceQueue):
         return Summary(
             name=PEOPLE_KNOWN,
             title=self.title,
-            verb="people with faces",
-            verb_one="person with faces",
-            decision="Who Sift has faces for, what you confirmed, and what needs your input.",
+            verb="recognized People",
+            verb_one="recognized Person",
+            decision=(
+                "Everyone Sift has faces for, with what you confirmed and what needs your input."
+            ),
             icon="supervised_user_circle",
             count=total,
             preview=tuple(Preview(kind=FACE, id=track_id) for track_id in firsts),

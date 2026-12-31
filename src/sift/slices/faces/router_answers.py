@@ -104,7 +104,7 @@ async def _whom(
             raise _missing()
         return body.person_id, False
     if not str(body.name).strip():
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a name for the new person.")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a name.")
 
     async def shown(person_id: str) -> bool:
         return await service.may_see_person(viewer, person_id)
@@ -128,9 +128,7 @@ async def name_faces(
     if not await service.enabled():
         raise _off()
     if (body.person_id is None) == (body.name is None):
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Choose a person, or enter a new name for these faces."
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a Person, or enter a new name.")
     if not body.track_ids:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select at least one face first.")
     actionable = await service.touchable_faces(viewer, body.track_ids)

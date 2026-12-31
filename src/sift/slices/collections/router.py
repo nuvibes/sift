@@ -109,7 +109,7 @@ from sift.slices.collections.whole_selection import COLLECTION_ITEMS, may_edit
 
 router = APIRouter(tags=["collections"])
 
-_NOT_FOUND = "That Collection couldn't be found. It may have been deleted."
+_NOT_FOUND = "Sift couldn't find that Collection. It may have been deleted."
 
 
 def _service(request: Request) -> CollectionService:

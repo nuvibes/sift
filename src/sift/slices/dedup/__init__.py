@@ -120,11 +120,11 @@ register_setting(
     ),
     section="Maintenance",
     label="How similar duplicates must be",
-    help="Choose how close two files must be before Sift shows them as duplicates.",
+    help="Choose how similar files need to be before Sift shows them as duplicates.",
     disclosure=(
-        "Choose Exact to see only files that look the same, and Low to see files that are merely "
-        "similar. Lower levels find more duplicates and show more pairs that aren't. For a GIF, "
-        "Low allows 6 of its 30 frames to differ."
+        "Exact only finds files that look identical. Low finds the most duplicates, but"
+        " also more files that aren't. For a GIF, Low allows 6 of its 30 frames to be"
+        " different."
     ),
 )
 
@@ -136,12 +136,12 @@ register_setting(
     choice_labels=RULE_LABELS,
     section="Maintenance",
     label="Which copy to keep",
-    help="Choose the copy Sift suggests keeping in each group of duplicates.",
+    help="Choose how Sift decides which copy to keep in each group of duplicates.",
     disclosure=(
-        "Sift deletes nothing until you confirm. When two copies tie on your rule, such as two "
-        "files of the same size, Sift tries the other rules in order. A group no rule can decide "
-        "waits for you. Higher resolution is the default, because a compressed copy is newer but "
-        "never looks better."
+        "Sift doesn't delete anything until you confirm. If two copies are equal, such as"
+        " two files with the same size, Sift uses the other rules in order. If it still"
+        " can't decide, you choose. The default is Higher resolution, because a newer"
+        " copy can be lower quality."
     ),
 )
 
@@ -153,14 +153,16 @@ register_setting(
     maximum=3600,
     unit="sec",
     section="Maintenance",
-    label="Largest difference in length",
+    label="Maximum difference in length",
     automatic_label="No limit",
     disclosure=(
-        "Two copies of one video run about the same length, so a bigger gap is usually a "
-        "coincidence. Leave it empty to ignore length. Videos Sift hasn't measured yet are always "
-        "shown."
+        "Copies of the same video usually have about the same length, so a larger"
+        " difference often means they aren't duplicates. Leave this empty to ignore"
+        " length. Sift always shows videos it hasn't measured yet."
     ),
-    help="Show two videos as duplicates only when their lengths differ by this much or less.",
+    help=(
+        "Only show two videos as duplicates if the difference in their length is within this limit."
+    ),
 )
 
 
@@ -174,11 +176,14 @@ register_setting(
     choice_labels=MODE_LABELS,
     section="Maintenance",
     label="Remove extra copies automatically",
-    help="Choose whether Sift removes newer copies of a file stored twice on the same disk.",
+    help=(
+        "Automatically remove newer copies when you have the same file more than once on"
+        " the same disk."
+    ),
     disclosure=(
-        "The copy Sift found first is always kept, and so is a copy that's the only one on its "
-        "disk or share. When you turn this on, Sift checks every file stored twice, then only new "
-        "copies it finds."
+        "Sift always keeps the oldest copy, and any copy that's the only one on its disk"
+        " or network share. When you turn this on, Sift checks all of your files once,"
+        " then only new ones."
     ),
 )
 
@@ -188,7 +193,7 @@ register_schedule(
     ScheduledTask(
         id="duplicates",
         title="Find duplicate files",
-        explain="Compares the fingerprints of your files to find exact and near duplicates.",
+        explain="Compares your files' fingerprints to find exact and near duplicates.",
         job_type=DEDUP_SCAN,
         set_in="importing",
     )

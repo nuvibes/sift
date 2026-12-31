@@ -119,7 +119,7 @@ class PairsMixin(IdentifiedMixin):
         self, viewer: Viewer, person_ids: Collection[str]
     ) -> dict[str, PersonSuggestion]:
         """Of these people, whom each looks most like of the others this viewer may be shown. An
-        answer that the two are different people does not change who they look like."""
+        answer that the two are different People does not change who they look like."""
         found: dict[str, PersonSuggestion] = {}
 
         def names_one(pair: AlikePair) -> bool:
@@ -134,7 +134,7 @@ class PairsMixin(IdentifiedMixin):
     async def say_different(
         self, viewer: Viewer, person_id: str, other_person_id: str
     ) -> RunAnswered:
-        """No: these two are different people, kept with one receipt and never asked again while
+        """No: these two are different People, kept with one receipt and never asked again while
         it stands. Nothing changed where that is already the answer, or where this viewer may not
         be told of one of them."""
         await self._require_enabled()
@@ -156,10 +156,10 @@ class PairsMixin(IdentifiedMixin):
                     connection,
                     queue=DIFFERENT_PEOPLE_QUEUE,
                     user_id=viewer.id,
-                    title="You said {} and {} are different people".format(
+                    title="You said {} and {} are different People".format(
                         *(named[one].name for one in asked)
                     ),
-                    detail="Sift won't ask about these two people again. Undo makes Sift ask again.",
+                    detail="Sift won't ask about these two People again. Undo makes Sift ask again.",
                     payload=json.dumps({"answer_id": answer_id, "people": asked}),
                     subjects=[Subject(kind="person", id=one) for one in asked],
                 )
@@ -198,12 +198,12 @@ class DifferentPeopleRecords:
         return await self._service.forget_different(str(json.loads(payload)["answer_id"]))
 
     def worded(self, recorded: Recorded) -> Worded | None:
-        """ "You said <person> and <person> are different people"."""
+        """ "You said <person> and <person> are different People"."""
         people = recorded.held().get("people")
         if not isinstance(people, list) or len(people) != 2:
             return None
         one, other = (Named(kind="person", id=str(person)) for person in people)
         return Worded(
-            said=(DOER, " said ", one, " and ", other, " are different people"),
+            said=(DOER, " said ", one, " and ", other, " are different People"),
             more=(recorded.detail,) if recorded.detail else (),
         )

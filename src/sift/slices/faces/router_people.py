@@ -181,7 +181,7 @@ async def use_starters(
     if not people:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Nobody linked to a stash-box that's turned on is waiting for starter pictures.",
+            "Everyone linked to a stash-box already has starter pictures or confirmed faces.",
         )
     job_id = await queue.enqueue(FACE_STARTERS, {"people": people}, requested_by=viewer.id)
     log.info("faces.starter.requested", job_id=job_id, people=len(people))

@@ -36,7 +36,7 @@ def test_deleting_a_person_says_how_many_files_they_were_on(
     assert client.delete(f"/api/people/{ada}").status_code == 204
 
     (line,) = client.get("/api/ledger", params={"verb": "deleted"}).json()["items"]
-    assert "You deleted the person Ada Lumen, who was on 2 files" in _feed(client)
+    assert "You deleted the Person Ada Lumen, who was on 2 files" in _feed(client)
     (opens,) = line["detail"]
     assert (opens["words"], {one["id"] for one in opens["entries"]}) == (
         "2 files",
@@ -50,7 +50,7 @@ def test_deleting_a_person_on_no_file_says_no_count(client: TestClient) -> None:
 
     assert client.delete(f"/api/people/{ada}").status_code == 204
 
-    assert "You deleted the person Ada Lumen" in _feed(client)
+    assert "You deleted the Person Ada Lumen" in _feed(client)
 
 
 def test_a_merge_says_how_many_files_it_brought_in_the_feed_and_on_the_page_of_the_one_going() -> (

@@ -42,7 +42,8 @@ class CopiesRemoved:
     name = REMOVED_QUEUE
     reversible = True
     taken_back = (
-        "Undone. The copies come back with the next scan, and removing extra copies is off."
+        "Undone. The copies come back with the next scan, and Remove extra copies"
+        " automatically is now off."
     )
 
     def __init__(self, copies: ExtraCopies, returning: Returning, settings: SettingsWriter) -> None:

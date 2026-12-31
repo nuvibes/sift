@@ -540,7 +540,7 @@ class DedupService(CarryingMixin):
     async def get(self, candidate_id: str) -> Candidate:
         row = await self._db.fetch_one(_CANDIDATE, (candidate_id,))
         if row is None:
-            raise NotFound("That pair of files is no longer here.")
+            raise NotFound("That pair of files isn't here anymore.")
         return _candidate_from_row(row)
 
     async def _say(self, sql: str, params: Sequence[object]) -> None:
@@ -576,11 +576,11 @@ class DedupService(CarryingMixin):
         """
         for group, keep in asked:
             if keep not in group.ids:
-                raise NotFound("That file isn't part of this group.")
+                raise NotFound("That file isn't in this group.")
             if group.too_big:
                 # A chain whose ends look nothing alike: refused, not judged.
                 raise NotAllowed(
-                    "That chain is too long to decide in one go. Open the chain and choose which files to delete."
+                    "That group is too large to answer in one step. Open it and choose which files to delete."
                 )
 
         settled: list[Settled | None] = [None] * len(asked)
@@ -610,7 +610,7 @@ class DedupService(CarryingMixin):
                 continue
             try:
                 if tried and not await self._remover.is_there(keep):
-                    raise KeptNotThere("The file to keep left the disk.")
+                    raise KeptNotThere("The copy you want to keep isn't on your disk anymore.")
                 tried = True
                 await self._remover.remove(one, mode="disk", actor=actor, waits=False)
             except HeldOpen:
@@ -816,7 +816,7 @@ class DedupService(CarryingMixin):
             raise NotFound("That copy is no longer here.")
         copy = next((one for one in entry.copies if one.location_id == location_id), None)
         if copy is None:
-            raise NotFound("That copy is no longer here.")
+            raise NotFound("That copy isn't here anymore.")
 
         folder = await self._folder_of(copy)
         await self._remover.remove(asset_id, mode="disk", actor=actor, location_id=location_id)
@@ -860,11 +860,11 @@ class DedupService(CarryingMixin):
 
 def _release_left(freed: int | None, kept: int) -> str:
     """What deleting one extra copy left true, said after the copy's name."""
-    size = f" The deletion freed {size_said(freed)}." if freed else ""
+    size = f" This freed up {size_said(freed)}." if freed else ""
     return (
-        f"{DELETED_FROM_DISK}{size} The file is still kept in {kept} other"
-        f" {'location' if kept == 1 else 'locations'}, and everything recorded about the file was"
-        " kept. Deleting can't be undone."
+        f"{DELETED_FROM_DISK}{size} You still have the file in {kept} other "
+        f"{'location' if kept == 1 else 'locations'}, with all of the file's details. You can't"
+        " undo this."
     )
 
 
@@ -896,11 +896,11 @@ def kept_as_separate(files: int, missing: int) -> str:
     if missing == 0:
         return f"All {files} files were kept, and {again}"
     if missing == files:
-        return f"None of the {files} files that look alike was on your disk. {again}"
+        return f"None of these {files} similar files were on your disk. {again}"
     there = files - missing
     return (
-        f"Of {files} files that look alike, {'one was' if there == 1 else f'{there} were'} kept"
-        f" and {missing} {'was' if missing == 1 else 'were'}n't on your disk. {again}"
+        f"Of {files} similar files, you kept {'one' if there == 1 else there}, and "
+        f"{missing} {'was' if missing == 1 else 'were'}n't on your disk. {again}"
     )
 
 
@@ -910,11 +910,7 @@ def deleted_from_group(files: int, gone: int, copies: int = 0) -> str:
     said = str(gone)
     if copies > gone:
         said = f"{copies:,} copies of {gone} {'file' if gone == 1 else 'files'}"
-    return (
-        f"Of {files} files that look alike, one was kept and {said} "
-        f"{'was' if copies <= gone == 1 else 'were'} deleted from your disk. "
-        "Deleting can't be undone."
-    )
+    return f"Of {files} similar files, you kept one and permanently deleted {said} from your disk."
 
 
 def _named(ids: Sequence[str], names: Mapping[str, str]) -> str:

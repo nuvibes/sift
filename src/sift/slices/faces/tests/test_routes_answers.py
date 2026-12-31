@@ -1394,7 +1394,10 @@ def test_the_starter_press_says_its_count_first_and_refuses_to_do_nothing(
     assert client.get("/api/faces/starters").json() == {"people": 0, "who": []}
     refused = client.post("/api/faces/starters")
     assert refused.status_code == 409
-    assert "Nobody linked to a stash-box" in refused.json()["detail"]
+    assert (
+        "Everyone linked to a stash-box already has starter pictures or confirmed faces."
+        in refused.json()["detail"]
+    )
 
 
 class _Agreeing:

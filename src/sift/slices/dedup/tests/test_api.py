@@ -777,7 +777,7 @@ def test_opening_a_group_with_a_vaulted_file_in_it_is_a_404_not_a_short_group(
     answer = client.get(f"/api/dedup/groups/{one['method']}/{one['files'][0]['id']}")
 
     assert answer.status_code == 404
-    assert "don't have access to a file" in answer.json()["detail"]
+    assert "You don't have access to one of the files in that group." in answer.json()["detail"]
 
 
 def test_paging_the_groups_neither_skips_one_nor_shows_one_twice(client: TestClient) -> None:
@@ -1074,7 +1074,7 @@ def test_a_file_stored_twice_goes_with_both_copies_and_they_are_counted(
 
     assert (done["removed"], done["copies"]) == (1, 2)
     [told] = titles(db_path(client), "detail")
-    assert "one was kept and 2 copies of 1 file were deleted from your disk" in told
+    assert "you kept one and permanently deleted 2 copies of 1 file from your disk" in told
     assert on_disk() == {"first", "third", "fourth"}
 
 
