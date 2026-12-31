@@ -14,7 +14,7 @@ from sift.kernel.db import Database
 from sift.kernel.jobs import time_left
 from sift.kernel.jobs.families import Family
 from sift.slices.importing.jobs import GENERATE, GENERATE_FILE, IDENTIFY, IDENTIFY_FILE
-from sift.slices.media_jobs.activity_families import CALCULATING_THE_COUNT
+from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT
 from sift.slices.media_jobs.tests.backlog import Backlog, play
 from sift.slices.media_jobs.tests.replay import TICK
 

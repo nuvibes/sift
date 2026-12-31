@@ -21,7 +21,6 @@ from sift.kernel.jobs.queue_rows import FilesToRead
 from sift.kernel.jobs.switchboard import Switchboard
 from sift.slices.media_jobs.activity_families import (
     AFTER_THE_BENCHMARK,
-    CALCULATING_THE_COUNT,
     PAUSED_FOR_THE_BENCHMARK,
     _counting,
     _families,
@@ -31,6 +30,7 @@ from sift.slices.media_jobs.activity_families import (
     not_known_yet,
     pictured_in_the_read,
 )
+from sift.slices.media_jobs.activity_records import CALCULATING_THE_COUNT
 from sift.slices.media_jobs.pass_row import FamilyOfWork
 from sift.slices.media_jobs.router import KindOfWork
 from sift.slices.media_jobs.share_pace import PACE_WINDOW_SECONDS, PACED_BY_SHARE, ShareWaits
