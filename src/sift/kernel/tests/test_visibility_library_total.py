@@ -20,9 +20,14 @@ from sift.kernel.access.repository.read_file_counts import _VIEWER_STATS
 from sift.kernel.db import Database
 from sift.kernel.ids import new_id
 from sift.kernel.sql_splice import splice
-from sift.kernel.tests.test_visibility_owed_counts import _GRANT, _ROOTS, _ends_true, _pressed
-from sift.kernel.tests.test_visibility_sums import (
+from sift.kernel.tests.test_visibility_owed_counts import (
+    _GRANT,
+    _ROOTS,
     Library,
+    _ends_true,
+    _pressed,
+)
+from sift.kernel.tests.test_visibility_sums import (
     _hidden,
     _kept,
     _looked,
