@@ -1540,6 +1540,27 @@ async def test_a_width_whose_seeks_pass_the_bound_is_not_counted_nor_any_wider()
     assert reason is not None and "each jump inside a file took 0.30 s" in reason.reason
 
 
+async def test_one_reading_with_slow_seeks_costs_a_fast_drive_no_reader() -> None:
+    """A stall while two readers were read left a fast drive at one reader until measured again."""
+
+    class Stalls(Reader):
+        async def __call__(
+            self, files: list[Path], *, at_once: int, salt: int, whole: bool = False
+        ) -> selftest.StorageLevel:
+            first = not whole and at_once not in {width for width, _, _ in self.asked}
+            level = await super().__call__(files, at_once=at_once, salt=salt, whole=whole)
+            return his_storage_level(at_once, 5.0, 0.4) if first and at_once == 2 else level
+
+    curve = await selftest.measure_storage(
+        a_store(),
+        levels=(1, 2, 4),
+        read_level=Stalls({1: 40.0, 2: 80.0, 4: 160.0}),
+        files=[Path(f"f{i}") for i in range(40)],
+    )
+    assert curve.chosen == 4 and curve.too_slow is None
+    assert [round(one.megabytes_per_second) for one in curve.levels] == [40, 80, 160]
+
+
 async def test_a_storage_reading_while_busy_is_thrown_away_and_taken_again() -> None:
     reader = Reader({1: 10.0, 2: 20.0})
     answers = iter([False, True])

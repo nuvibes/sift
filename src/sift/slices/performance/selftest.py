@@ -353,6 +353,26 @@ async def _walked(one: StorageToMeasure, files: Sequence[Path] | None) -> Walked
     return await asyncio.to_thread(walk_sample, list(one.roots))
 
 
+def _too_few(curve: StorageCurve, walked: Walked, small: StorageLevel | None) -> StorageCurve:
+    return replace(
+        curve,
+        failed=TOO_FEW_LARGE if walked.whole else TOO_FEW_FOUND,
+        lasting=walked.whole,
+        small=small,
+        archived_share=walked.archived_share,
+    )
+
+
+def _too_slow(level: StorageLevel) -> bool:
+    return level.at_once > 1 and level.seeks > 0 and not level.quick_enough
+
+
+async def _taken_fairly(reading: Callable[[], Awaitable[StorageLevel]]) -> StorageLevel:
+    """A reading, taken again where its seeks were slow: one stall says nothing of the drive."""
+    level = await reading()
+    return await reading() if _too_slow(level) else level
+
+
 async def measure_storage(
     one: StorageToMeasure,
     *,
@@ -382,25 +402,23 @@ async def measure_storage(
     curve = replace(curve, listed_per_second=walked.listed_per_second)
     if len(sample) < FEWEST_LARGE:
         small = await small_read(walked.small, 1, run_level, one, deadline)
-        return replace(
-            curve,
-            failed=TOO_FEW_LARGE if walked.whole else TOO_FEW_FOUND,
-            lasting=walked.whole,
-            small=small,
-            archived_share=walked.archived_share,
-        )
+        return _too_few(curve, walked, small)
     widths = [width for width in levels if width <= len(sample)]
     turn = {"offset": 0, "salt": 0}
     totals: dict[int, list[float]] = {}
     slow: dict[int, StorageLevel] = {}
 
-    async def work(at_once: int) -> tuple[float, float]:
+    async def reading(at_once: int) -> StorageLevel:
         chosen = [sample[(turn["offset"] + i) % len(sample)] for i in range(at_once)]
         turn["offset"] += at_once
         turn["salt"] += 1
         level = await run_level(chosen, at_once=at_once, salt=turn["salt"])
         quiet.took(level.bytes_read)
-        if at_once > 1 and level.seeks and not level.quick_enough:
+        return level
+
+    async def work(at_once: int) -> tuple[float, float]:
+        level = await _taken_fairly(partial(reading, at_once))
+        if _too_slow(level):
             slow[at_once] = level
             raise choosing.Unfit(SEEKS_TOO_SLOW)
         kept_totals = totals.setdefault(at_once, [0.0, 0.0, 0.0])
