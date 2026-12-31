@@ -11,6 +11,7 @@ from pathlib import Path
 
 from sift.kernel.config import Settings
 from sift.kernel.ingress import ALLOWED_MEDIA, Kind
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media import background_flags, background_threads, seconds
 from sift.slices.media_edit.tuning import (
     AVIF_CRF,
@@ -304,7 +305,7 @@ def still_args(
         *background_flags(settings),
         "-noautorotate",
         "-i",
-        str(source),
+        tool_path(source),
         "-map",
         "0:v:0",
         "-an",
@@ -315,7 +316,7 @@ def still_args(
         "-frames:v",
         "1",
         *fmt.args,
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -362,7 +363,7 @@ def cut_args(
         *background_flags(settings),
         *(["-ss", seconds(start_ms)] if start_ms > 0 else []),
         "-i",
-        str(source),
+        tool_path(source),
         "-t",
         seconds(duration_ms),
         "-map",
@@ -374,7 +375,7 @@ def cut_args(
         *(["-movflags", "+faststart"] if fmt.faststart else []),
         "-f",
         fmt.muxer,
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -467,7 +468,7 @@ def gif_args(
         *background_flags(settings),
         *(["-ss", seconds(start_ms)] if start_ms > 0 else []),
         "-i",
-        str(source),
+        tool_path(source),
         "-t",
         seconds(duration_ms),
         # Named, so a source with audio builds the same command as one without.
@@ -479,5 +480,5 @@ def gif_args(
         str(background_threads(settings)),
         "-f",
         fmt.muxer,
-        str(destination),
+        tool_path(destination),
     ]

@@ -4,6 +4,7 @@ not about ffmpeg."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,6 +22,7 @@ from sift.kernel.content.library import NotWritable, check_folder_writable
 from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
 from sift.kernel.jobs import JobContext, JobQueue, register_handler
+from sift.kernel.long_paths import system_path, write_bytes
 from sift.slices.media_edit.editor import EditService
 from sift.slices.media_edit.service import CompressService
 from sift.slices.organize.service import Organizer
@@ -185,8 +187,8 @@ def add_file(
         data: bytes | None = None,
     ) -> Ingested:
         target = library.path / rel_path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((CORPUS / source).read_bytes() if data is None else data)
+        os.makedirs(system_path(target.parent), exist_ok=True)
+        write_bytes(target, (CORPUS / source).read_bytes() if data is None else data)
 
         parent = rel_path.rsplit("/", 1)[0] if "/" in rel_path else ""
         folder_id: str | None

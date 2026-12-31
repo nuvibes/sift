@@ -5,8 +5,10 @@ The write seam places every file; every call that waits runs on a thread."""
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -24,6 +26,7 @@ from sift.kernel.jobs import JobContext, register_handler
 from sift.kernel.jobs.retrying import WaitingForSpace, is_disk_full
 from sift.kernel.library_write import Placed, Staged
 from sift.kernel.log import get_logger, timing_hook
+from sift.kernel.long_paths import system_path
 from sift.kernel.media import FFmpegError, Source, resolve_decodable, square_pixels
 from sift.kernel.media import run as run_tool
 from sift.kernel.seams import DuplicatePairSeam, LibraryWriteSeam, ReindexSeam
@@ -288,7 +291,7 @@ async def _encode_rung(
                 hdr=facts.hdr,
             )
         )
-    if not await lanes.ask(staged.working, staged.working.exists):
+    if not await lanes.ask(staged.working, partial(os.path.exists, system_path(staged.working))):
         # ffmpeg can exit 0 and write nothing.
         raise ProductionFailed(NOTHING_WRITTEN)
 
@@ -296,7 +299,9 @@ async def _encode_rung(
 async def _require_room(directory: Path, *, facts: plan.SourceFacts, target: int | None) -> None:
     """Wait before starting if the disk has no room; the estimate errs high."""
     expected = target or facts.size_bytes or 0
-    free = (await lanes.ask(directory / "any", partial(shutil.disk_usage, directory))).free
+    free = (
+        await lanes.ask(directory / "any", partial(shutil.disk_usage, system_path(directory)))
+    ).free
     needed = expected + tuning.FREE_SPACE_HEADROOM_BYTES
     if free < needed:
         raise WaitingForSpace(
@@ -324,7 +329,7 @@ async def _run(argv: list[str]) -> None:
 
 
 async def _size_of(path: Path) -> int:
-    return (await lanes.ask(path, path.stat)).st_size
+    return (await lanes.ask(path, partial(os.stat, system_path(path)))).st_size
 
 
 def _checked(produced: Path, settings: Settings, waited: Waited) -> IngressResult:
@@ -334,7 +339,8 @@ def _checked(produced: Path, settings: Settings, waited: Waited) -> IngressResul
         checked = verify_ingress(produced, origin=Origin.SCAN, settings=settings)
     if waited.abandoned:
         # Built by this task a moment ago, and nothing else knows it yet.
-        produced.unlink(missing_ok=True)  # nosemgrep: sift-no-file-removal-outside-delete-trash
+        with suppress(FileNotFoundError):
+            os.unlink(system_path(produced))  # nosemgrep: sift-no-file-removal-outside-delete-trash
         raise Abandoned
     return checked
 
@@ -473,7 +479,9 @@ async def edit(
             await _run(
                 _edit_args(source, staged, request=request, square=square, settings=settings)
             )
-        if not await lanes.ask(staged.working, staged.working.exists):
+        if not await lanes.ask(
+            staged.working, partial(os.path.exists, system_path(staged.working))
+        ):
             # ffmpeg can exit 0 having written nothing.
             raise ProductionFailed(NOTHING_WRITTEN)
         placed = await writer.keep(staged)
@@ -632,7 +640,7 @@ async def compress_sample(
     rung = rungs[index if index is not None else len(rungs) - 1] if rungs else tuning.RUNGS[0]
 
     directory = samples_directory(settings)
-    await asyncio.to_thread(partial(directory.mkdir, parents=True, exist_ok=True))
+    await asyncio.to_thread(partial(os.makedirs, system_path(directory), exist_ok=True))
     destination = directory / f"{context.job.id}.{tuning.COMPATIBLE_CONTAINER}"
 
     at_ms = int((facts.duration_ms or 0) * tuning.SAMPLE_AT_FRACTION)
@@ -640,7 +648,7 @@ async def compress_sample(
         await _run(
             encode.sample_args(source.path, destination, rung=rung, at_ms=at_ms, settings=settings)
         )
-    if not await asyncio.to_thread(destination.exists):
+    if not await asyncio.to_thread(os.path.exists, system_path(destination)):
         raise ProductionFailed(
             "Sift couldn't create a sample from that part of the file. The file may be cut short or "
             "damaged."

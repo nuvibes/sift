@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from sift.kernel.config import Settings
+from sift.kernel.long_paths import tool_path
 from sift.kernel.media import (
     HDR_TO_SDR,
     Encoder,
@@ -54,7 +55,7 @@ def compress_args(
         settings.ffmpeg_path,
         *background_flags(settings),
         "-i",
-        str(source),
+        tool_path(source),
         "-map",
         "0:v:0",
         "-map",
@@ -76,7 +77,7 @@ def compress_args(
         "+faststart",
         "-f",
         tuning.COMPATIBLE_CONTAINER,
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -93,7 +94,7 @@ def rewrap_args(
         settings.ffmpeg_path,
         *background_flags(settings),
         "-i",
-        str(source),
+        tool_path(source),
         "-map",
         "0:v:0",
         "-map",
@@ -105,7 +106,7 @@ def rewrap_args(
         "+faststart",
         "-f",
         tuning.COMPATIBLE_CONTAINER,
-        str(destination),
+        tool_path(destination),
     ]
 
 
@@ -127,7 +128,7 @@ def sample_args(
         "-t",
         f"{tuning.SAMPLE_SECONDS:g}",
         "-i",
-        str(source),
+        tool_path(source),
         "-map",
         "0:v:0",
         "-an",
@@ -146,7 +147,7 @@ def sample_args(
         "+faststart",
         "-f",
         tuning.COMPATIBLE_CONTAINER,
-        str(destination),
+        tool_path(destination),
     ]
 
 

@@ -19,6 +19,7 @@ import os
 from pathlib import Path
 
 from sift.kernel.log import get_logger
+from sift.kernel.long_paths import listed, system_path
 from sift.kernel.tidy import Leftovers, Resources, existing_job_ids, register_tidying
 from sift.slices.media_edit.jobs import samples_directory
 
@@ -47,13 +48,13 @@ class StrandedSamples:
     def _listed(self) -> dict[str, Path]:
         """Every sample on the disk, by the job id it is named after."""
         try:
-            entries = list(os.scandir(self._directory))
+            entries = listed(self._directory)
         except OSError:
             return {}
         found: dict[str, Path] = {}
-        for entry in entries:
+        for path, entry in entries:
             if entry.is_file(follow_symlinks=False):
-                found[Path(entry.name).stem] = Path(entry.path)
+                found[Path(entry.name).stem] = path
         return found
 
     async def _stranded(self) -> list[Path]:
@@ -87,7 +88,7 @@ class StrandedSamples:
 
 def _size(path: Path) -> int:
     try:
-        return path.stat().st_size
+        return os.stat(system_path(path)).st_size
     except OSError:
         return 0
 
@@ -97,7 +98,7 @@ def _remove_all(paths: list[Path]) -> int:
     for path in paths:
         try:
             # Sift's own scratch, under Sift's own cache, named after a job that no longer exists.
-            path.unlink()  # nosemgrep: sift-no-file-removal-outside-delete-trash
+            os.unlink(system_path(path))  # nosemgrep: sift-no-file-removal-outside-delete-trash
             removed += 1
         except OSError:
             continue

@@ -211,6 +211,13 @@ def _entries_in(scope: ast.AST) -> set[str]:
         for one in node.items
         if isinstance(one.optional_vars, ast.Name) and _lists(one.context_expr, set())
     }
+    bound |= {
+        one.id
+        for node in ast.walk(scope)
+        if isinstance(node, ast.Assign) and _lists(node.value, set())
+        for one in node.targets
+        if isinstance(one, ast.Name)
+    }
     for node in ast.walk(scope):
         if isinstance(node, ast.For | ast.comprehension) and _lists(node.iter, bound):
             last = node.target.elts[-1] if isinstance(node.target, ast.Tuple) else node.target
@@ -309,11 +316,7 @@ def bare_inputs(source: str) -> Iterator[int]:
 
 
 #: Whose slice is still owed.
-_INPUTS_OWED = {
-    "slices/media_edit/encode.py",
-    "slices/media_edit/operations.py",
-    "slices/swap/transfer.py",
-}
+_INPUTS_OWED = {"slices/swap/transfer.py"}
 
 
 def test_a_program_is_told_a_path_it_can_open() -> None:
@@ -351,6 +354,7 @@ def test_a_program_is_told_a_path_it_can_open() -> None:
         "tempfile.mkdtemp(dir=folder)",
         "asyncio.to_thread(tempfile.mkdtemp, dir=folder)",
         "for one in os.scandir(system_path(folder)):\n    one.path",
+        "def one():\n    found = os.scandir(system_path(folder))\n    return [one.path for one in found]",
         "with os.scandir(system_path(folder)) as found:\n    [one.path for one in found]",
     ],
 )
