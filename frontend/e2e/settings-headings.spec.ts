@@ -88,6 +88,8 @@ for (const section of SECTIONS) {
 			   day of the log) is not a group boundary, so it is read on its own below. */
 			const shown = (one: Element) => (one as HTMLElement).offsetParent !== null;
 			const heads = [...body.querySelectorAll('.section-heading:not(.band)')].filter(shown);
+			/* A heading over or inside a table says it draws no rule: the table's own lines divide. */
+			const ruled = heads.filter((one) => one.querySelector('.section-rule') !== null);
 			const bands = [...body.querySelectorAll('.section-heading.band')].filter(shown);
 			const drawn = (one: Element) => {
 				const rule = one.querySelector('.section-rule');
@@ -119,15 +121,15 @@ for (const section of SECTIONS) {
 					Infinity,
 					...others.map((one) => parseFloat(getComputedStyle(one).fontSize))
 				),
-				rules: heads.map(drawn),
+				rules: ruled.map(drawn),
 				/* Whether a group of rows stands before the first heading on the same page. The
 				   contract makes a group a heading OR a row, so a heading after an unheaded first
 				   group of rows opens the second group, hairline and all. */
 				rowsBefore: (() => {
-					const first = heads[0];
+					const first = ruled[0];
 					const stack = first?.closest('.section-stack');
 					if (!first || !stack) return false;
-					return [...stack.querySelectorAll('.ruled-row')].some(
+					return [...stack.querySelectorAll('.ruled-row, [role="row"]')].some(
 						(row) =>
 							shown(row) &&
 							(row.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0

@@ -324,8 +324,8 @@ test('the jobs dashboard updates live while a folder is being read', async ({ pa
 	await expect(opener).toBeVisible({ timeout: 20_000 });
 	// The row counts its steps as they finish; it is the nearest thing around the opener to say so.
 	const done = async (): Promise<number> => {
-		const line = await opener.locator('xpath=ancestor::*[contains(., "steps:")][1]').textContent();
-		return Number(/([\d,]+) done/.exec(line ?? '')?.[1]?.replace(/,/g, '') ?? 0);
+		const line = await opener.locator('xpath=ancestor::*[@role="row"][1]').textContent();
+		return Number(/([\d,]+)(?: of [\d,]+)? steps/.exec(line ?? '')?.[1]?.replace(/,/g, '') ?? 0);
 	};
 	await expect.poll(done, { timeout: 30_000 }).toBeGreaterThan(0);
 

@@ -6,6 +6,7 @@ import { type Locator, type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { REGISTRY_HOME, resolveAddress, settingsPath } from '../src/lib/settings-ui/sections';
 import { signInAsAdmin } from './admin';
+import { removePhotos, seedPhotos } from './seed';
 
 /*
  * The settings deep link lands on its row and rings it, through EVERY door, every time.
@@ -206,10 +207,16 @@ const MOVED: { what: string; old: string; lands: string; key: string }[] = [
 
 for (const move of MOVED) {
 	test(`an old address lands on its new home: ${move.what}`, async ({ page }) => {
-		await page.goto(move.old);
+		// Folders draws a folder's own settings once the library has a folder.
+		const seeded = await seedPhotos(page, 'linked', 1);
+		try {
+			await page.goto(move.old);
 
-		await expect(page).toHaveURL(new RegExp(`${move.lands.replace(/[.?]/g, '\\$&')}$`));
-		await rung(page, move.key);
+			await expect(page).toHaveURL(new RegExp(`${move.lands.replace(/[.?]/g, '\\$&')}$`));
+			await rung(page, move.key);
+		} finally {
+			await removePhotos(page, seeded);
+		}
 	});
 }
 
@@ -253,6 +260,7 @@ test('every address settings gives out lands on a row that is seen, or says why 
 	page
 }) => {
 	test.setTimeout(15 * 60_000);
+	const seeded = await seedPhotos(page, 'linked', 1);
 	const answer = await page.request.get('/api/settings');
 	const { sections } = (await answer.json()) as {
 		sections: { name: string; settings?: { key: string; label?: string }[] }[];
@@ -300,6 +308,7 @@ test('every address settings gives out lands on a row that is seen, or says why 
 		else if (!(await lit.isVisible())) unseen.push(`${address}: rung and hidden`);
 		else if (!(await arrives(rungRow))) unseen.push(`${address}: rung off screen`);
 	}
+	await removePhotos(page, seeded);
 	expect(walked.size).toBeGreaterThan(150);
 	expect(unseen).toEqual([]);
 });

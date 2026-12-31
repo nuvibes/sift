@@ -170,7 +170,8 @@ for (const viewport of [
 			await expect(theLines(page).locator('.line')).toHaveCount(logs === 'one log' ? 120 : 121);
 			await expect(lineOf(page, 119)).toBeInViewport({ ratio: 1 });
 			// The page itself stayed where it opened: its tabs are still over the log.
-			await expect(page.getByRole('tab', { name: 'Logs' })).toBeInViewport({ ratio: 1 });
+			// Not to the last fraction of a pixel, which the edge of a scrolling area can round away.
+			await expect(page.getByRole('tab', { name: 'Logs' })).toBeInViewport({ ratio: 0.95 });
 		});
 	}
 

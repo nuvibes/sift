@@ -123,9 +123,20 @@ for (const width of WIDTHS) {
 
 		const { chips, faults, rows } = await page.evaluate(() => {
 			const drawn = (el: Element) => {
+				// Its words, not its box: a name that wraps leaves its box as wide as the whole line.
 				const range = document.createRange();
-				range.selectNodeContents(el);
-				return range.getBoundingClientRect();
+				const boxes: DOMRect[] = [];
+				const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+				while (words.nextNode()) {
+					range.selectNodeContents(words.currentNode);
+					boxes.push(...[...range.getClientRects()].filter((box) => box.width > 0));
+				}
+				if (boxes.length === 0) return el.getBoundingClientRect();
+				const left = Math.min(...boxes.map((box) => box.left));
+				const top = Math.min(...boxes.map((box) => box.top));
+				const right = Math.max(...boxes.map((box) => box.right));
+				const bottom = Math.max(...boxes.map((box) => box.bottom));
+				return new DOMRect(left, top, right - left, bottom - top);
 			};
 			const said = (el: Element) => el.textContent!.replace(/\s+/g, ' ').trim();
 			const found: string[] = [];

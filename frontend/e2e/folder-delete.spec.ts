@@ -84,7 +84,7 @@ async function askToDelete(page: Page, holder: string): Promise<Locator> {
 }
 
 const rowOf = (page: Page, words: string): Locator =>
-	page.getByRole('listitem').filter({ hasText: words }).last();
+	page.getByRole('row').filter({ hasText: words }).last();
 
 for (const [width, height] of [
 	[2286, 1200],
@@ -126,7 +126,8 @@ for (const [width, height] of [
 
 			await page.goto('/settings/tasks?show=now');
 			const row = rowOf(page, 'Delete harbor and the 45 files inside');
-			await expect(row).toContainText('Deleted 45 files from disk.');
+			await row.getByRole('button', { name: /^Show more/ }).click();
+			await expect(page.getByText('Deleted 45 files from disk.')).toBeVisible();
 
 			await page.goto('/settings/tasks?show=history#activity.history');
 			await expect(page.getByText('deleted 45 files from the disk').first()).toBeVisible();

@@ -40,7 +40,8 @@ for (const size of [
 		await signInAsAdmin(page);
 		for (const at of PAGES) {
 			await page.goto(at);
-			expect(await offCentre(page), at).toBeLessThanOrEqual(SLACK);
+			// A page may draw its empty state again as it settles, which a single look would measure gone.
+			await expect.poll(() => offCentre(page), { message: at }).toBeLessThanOrEqual(SLACK);
 		}
 	});
 }

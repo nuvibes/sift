@@ -156,6 +156,21 @@ def test_a_scan_that_meets_a_zip_kept_out_writes_nothing(client: TestClient, sho
     assert writes == []
 
 
+def test_a_zip_with_no_file_in_the_library_is_not_kept_out(
+    client: TestClient, shoot: Shoot
+) -> None:
+    """One of the same name was; this one lies where the library holds nothing."""
+    sign_in(client, "admin")
+    _zip(client, shoot, "beach.zip", MIN_PICTURES)
+    pressed = _by_hand(client, shoot)
+    client.post(f"/api/workbench/decisions/{pressed['receipt']}/undo")
+
+    async def asked(content: ContentStore, service: PhotoSetService) -> str:
+        return str(await is_kept_out(service.database, content, shoot.root, "winter/beach.zip"))
+
+    assert _with_a_database(client, asked) == "False"
+
+
 def test_a_set_sift_dissolves_keeps_no_zip_out(client: TestClient, shoot: Shoot) -> None:
     sign_in(client, "admin")
     pictures = _zip(client, shoot, "beach.zip", MIN_PICTURES)

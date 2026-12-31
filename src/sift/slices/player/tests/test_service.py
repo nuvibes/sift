@@ -678,12 +678,14 @@ def test_no_more_transcodes_run_at_the_same_time_than_this_machine_allows(
     once."""
     sign_in(client)
     asset_id = library.id_of("hevc")
-    path = db_path(client)
+    # The app's own: opened again here, each handler's read would bring an event loop of its own.
+    database = app.state.database
     running = peak = 0
     plain = worker_pool._HANDLERS[TRANSCODE]
 
-    def asked_for() -> int:
-        return int(read(path, "SELECT COUNT(*) AS n FROM jobs WHERE type = 'transcode'")[0]["n"])
+    async def asked_for() -> int:
+        rows = await database.fetch_all("SELECT id FROM jobs WHERE type = 'transcode'")
+        return len(rows)
 
     async def counted(context: JobContext) -> None:
         nonlocal running, peak
@@ -691,7 +693,7 @@ def test_no_more_transcodes_run_at_the_same_time_than_this_machine_allows(
         peak = max(peak, running)
         try:
             # Held until all five are asked for, so nothing but the cap keeps the others out.
-            while await asyncio.to_thread(asked_for) < 5:
+            while await asked_for() < 5:
                 assert time.monotonic() < gives_up, "all five segments were never asked for"
                 await asyncio.sleep(0.01)
             await plain(context)
