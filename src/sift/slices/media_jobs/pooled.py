@@ -139,13 +139,14 @@ def _fitted(
 def _at_its_cost(ledger: Ledger, family: Family, priced: Priced, tasks: float) -> float:
     """`priced`'s worker seconds left, never more than its `tasks` left at the worker seconds a
     task it finished over the same busy seconds: its pace and its tasks a second read over two
-    windows price the work left up to twice over for a minute while its pace climbs."""
+    windows price the work left up to twice over for a minute while its pace climbs. The
+    tasks left cost `Priced.against` as much as those finished."""
     left = priced.work or 0.0
     work = ledger.rate(family, time_left.WORK)
     each = ledger.rate(family, time_left.TASKS)
     if not left or not tasks or work is None or each is None or each.per_second <= 0:
         return left
-    return min(left, tasks * work.per_second / each.per_second)
+    return min(left, tasks * priced.against * work.per_second / each.per_second)
 
 
 def _going_on(ledger: Ledger, family: Family) -> bool:
@@ -446,6 +447,8 @@ class Priced(NamedTuple):
     files: int | None = None
     #: The most worker seconds its pictures with no price yet can add (`pictures_at_most`).
     most: float | None = None
+    #: What a task left costs over what one finished did (`_task_against_done`).
+    against: float = 1.0
 
 
 def _seconds(
@@ -517,6 +520,30 @@ def _seconds(
     return Priced(seconds, counting or not whole, pace, worked, freed, read_seconds)
 
 
+def _task_against_done(
+    ledger: Ledger, family: Family, mine: Mapping[Key, float], prices: Mapping[Key, float]
+) -> float:
+    """What a task of the files left (`mine`) costs over what one of those finished did, by their
+    kinds' prices: a video costs many of a picture. 1.0 with a kind of either not known."""
+    left: dict[str, float] = {}
+    types: dict[str, float] = {}
+    for (job_type, kind), n in mine.items():
+        if n > 0:
+            left[kind] = left.get(kind, 0.0) + n
+            types[job_type] = types.get(job_type, 0.0) + n
+    done = {kind: n for kind, n in ledger.kinds_done(family).items() if n > 0}
+    if len({*left, *done}) < 2:
+        return 1.0
+
+    def each(kinds: Mapping[str, float]) -> float | None:
+        files = {(one, kind): n * w for one, w in types.items() for kind, n in kinds.items()}
+        cost, whole = time_left.priced_part(files, prices)
+        return cost / sum(kinds.values()) if whole and cost > 0 and ANY_KIND not in kinds else None
+
+    ahead, behind = each(left), each(done)
+    return 1.0 if ahead is None or behind is None else ahead / behind
+
+
 def _same_window(
     ledger: Ledger,
     family: Family,
@@ -530,15 +557,15 @@ def _same_window(
     a second finished over those same minutes, times the pace. Items priced at the newest few
     hundred finished, over a pace read across up to an hour, are two samples of different items;
     a task's products are counted as items, so the rate is of tasks. Unchanged with no `tasks`.
-    With the `carried` files at that rate on top: the pass ends with them. Unchanged too with only
-    pictures left (`kinds`) and videos done in those minutes: they were timed as the videos."""
+    With the `carried` files at that rate on top: the pass ends with them. Unchanged too where
+    those minutes did other `kinds` of file."""
     if not tasks and not carried:
         return worked
     within = time_left.rate_over(worked / pace)
     rate = ledger.rate(family, time_left.TASKS, within)
     if rate is None or rate.per_second <= 0:
         return worked
-    if set(kinds) == {"image"} and "video" in ledger.kinds_done(family, within):
+    if kinds and len({*kinds, *ledger.kinds_done(family, within)} - {ANY_KIND}) > 1:
         tasks = None
     own = pace * tasks / rate.per_second if tasks else worked
     return own + pace * (carried or 0.0) / rate.per_second
@@ -858,6 +885,7 @@ def _each_priced(
     price: Callable[..., Priced],
     tasks: Mapping[Family, float | None],
     counting: Collection[Family],
+    ledger: Ledger,
 ) -> dict[Family, Priced]:
     """Each row's figure by itself, before what the others and the pool say of it."""
     figs: dict[Family, Priced] = {}
@@ -875,7 +903,8 @@ def _each_priced(
         most = None
         if said.at_least and family not in counting:
             most = time_left.pictures_at_most(mine, prices)
-        figs[family] = said._replace(files=files_left(row, work), most=most)
+        against = _task_against_done(ledger, family, mine, prices)
+        figs[family] = said._replace(files=files_left(row, work), most=most, against=against)
     return figs
 
 
@@ -930,7 +959,7 @@ async def _priced_each(
     items = {family: sum(mine.values()) for family, mine in own.items()}
     price = partial(_seconds, ledger=ledger, job=job, read_seconds=read_seconds, priced=priced)
     price = partial(price, uncounted=counting, alone=by_itself, spare=spare, items=items)
-    figs = _each_priced(rows, own, read, work, prices, price, tasks, counting)
+    figs = _each_priced(rows, own, read, work, prices, price, tasks, counting, ledger)
     settled = _settled(rows, figs, now := time.monotonic(), ledger)
     figs = _after_the_others(rows, figs, settled, ledger, prices) if spare else figs
     bounds = _bounds(rows, figs, stopped, ledger, settled, work, workers) if pool_bound else {}

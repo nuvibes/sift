@@ -34,16 +34,16 @@ WHOLE = {
         "import-stall-and-eco.csv.gz",
         {
             "scan": (100, [None, 100, 100], 62, 0, 28, 0, 29),
-            "generate": (94, [None, 87, 100], 63, 0, 34, 67, 10),
-            "fingerprint": (94, [None, 88, 100], 64, 0, 22, 65, 10),
+            "generate": (94, [None, 87, 100], 63, 0, 34, 69, 10),
+            "fingerprint": (94, [None, 88, 100], 64, 0, 22, 68, 12),
         },
     ),
     "import-stall-and-eco.csv.gz": (
         "import-without-hold.csv.gz",
         {
             "scan": (97, [88, 100, 100], 90, 0, 39, 49, 5),
-            "generate": (87, [100, 74, 100], 66, 1, 45, 5, 13),
-            "fingerprint": (94, [100, 88, 100], 69, 0, 35, 70, 15),
+            "generate": (87, [100, 74, 100], 66, 1, 39, 2, 8),
+            "fingerprint": (94, [100, 88, 100], 69, 0, 35, 56, 15),
         },
     ),
 }
@@ -181,8 +181,9 @@ MARKED = {
     },
     "import-stall-and-eco.csv.gz": {
         "scan": _mark(19, 95, 84, 79, 0, 0, 1),
-        "generate": _mark(19, 68, 42, 32, 21, 0, 0),
-        "fingerprint": _mark(21, 71, 48, 38, 19, 0, 0),
+        # One of its last minutes less tight: its last files cost more a task than those done.
+        "generate": _mark(19, 68, 37, 26, 21, 0, 0),
+        "fingerprint": _mark(21, 71, 43, 33, 19, 0, 0),
     },
 }
 
@@ -369,6 +370,43 @@ async def test_smart_search_ends_with_the_identify_tasks_that_describe_its_files
     assert times["semantic"] == times["identify"]
     assert sum(quick is not None for _at, quick, _slow in times["semantic"]) == 48
     assert replay.marked(record, said)["identify"] == _mark(10, 80, 80, 80, 20, 0, 0)
+
+
+#: Pictures first, a video among every so many of them, then videos alone, on two workers.
+PICTURES, AMONG, VIDEOS_LAST = 2_000, 25, 240
+#: The worker seconds of each, as a library described with the real models took.
+PICTURE_TOOK, VIDEO_TOOK = 0.7, 8.1
+
+
+def _videos_last(job_type: str) -> replay.Recording:
+    kinds = ["video" if n % AMONG == 0 else "image" for n in range(PICTURES)]
+    free, jobs = [0.0, 0.0], []
+    for kind in [*kinds, *["video"] * VIDEOS_LAST]:
+        worker = free.index(min(free))
+        began = free[worker]
+        free[worker] = began + (VIDEO_TOOK if kind == "video" else PICTURE_TOOK)
+        jobs.append(replay.Job(job_type, kind, 0.0, began, free[worker], True))
+    return replay.Recording(jobs, [])
+
+
+@pytest.mark.parametrize(
+    ("job_type", "family"),
+    [("semantic_describe_beside", "semantic"), ("identify_file", "identify")],
+)
+async def test_the_videos_after_a_run_s_pictures_are_never_priced_as_pictures(
+    temp_db: Database, job_type: str, family: str
+) -> None:
+    """A switch of the Smart Search models pressed with the real ones said 171 to 290 seconds with
+    680 left: its last videos were priced at what its tasks, nearly all pictures, had cost."""
+    record = _videos_last(job_type)
+    said = await replay.replay(record, temp_db, workers=2)
+    end = replay.ends(record)[family]
+    ranged = [one for one in said if one.family == family and one.slow is not None]
+    assert ranged
+    for one in ranged:
+        assert one.quick is not None and one.slow is not None
+        low, high = time_left.window_of(one.quick, one.slow)
+        assert low - time_left.TOLERANCE <= end - one.at <= high + time_left.TOLERANCE, one
 
 
 #: A file is found, read and its picture made every so many seconds, none known of before.

@@ -358,9 +358,9 @@ class Ledger(RunReads, RowsSaid, Estimates):
         if ok and units > 0:
             self._minute(run)[1][(job_type, kind)] += units
             run.worked(time.monotonic(), duration_ms / 1000)
-            self.throughput(run.family).done(
-                time.monotonic(), units, size_bytes or 0, duration_ms / 1000, 1.0
-            )
+            ended, took = time.monotonic(), duration_ms / 1000
+            throughput = self.throughput(run.family)
+            throughput.done(ended, units, size_bytes or 0, took, 1.0, media_type or ANY_KIND)
             alone = run.family is not Family.SCAN and not self._reading
             self._price((job_type, kind), duration_ms / 1000 / units, made, alone, priced)
 

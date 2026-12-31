@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib
 import time
+from collections import Counter
 from types import SimpleNamespace
 from typing import Any
 
@@ -811,6 +812,25 @@ def test_work_outside_the_passes_is_not_their_pool_s_rate() -> None:
     assert pooled._pool_rate(ledger, 60.0, pooled.POOL_OVER) == 0.0
 
 
+def test_a_task_left_costs_what_its_kind_does_against_the_kinds_done() -> None:
+    """A run's last videos after its pictures cost ten times what its tasks had, and its last
+    pictures after its videos a tenth; the same mix, or a kind with no price, costs the same."""
+    done = Counter({"image": 90.0, "video": 10.0})
+    ledger: Any = SimpleNamespace(kinds_done=lambda family: done)
+    prices = {("identify_file", "image"): 1.0, ("identify_file", "video"): 11.0}
+
+    def against(**left: float) -> float:
+        mine = {("identify_file", kind): n for kind, n in left.items()}
+        return pooled._task_against_done(ledger, Family.IDENTIFY, mine, prices)
+
+    assert against(video=5.0) == pytest.approx(5.5)
+    assert against(image=5.0) == pytest.approx(0.5)
+    assert against(image=9.0, video=1.0) == pytest.approx(1.0)
+    assert against(audio=5.0) == 1.0
+    done.clear()
+    assert against(video=5.0) == 1.0, "nothing finished"
+
+
 def test_a_pass_s_work_left_is_never_more_than_its_tasks_at_its_cost_a_task() -> None:
     """Pace and tasks a second read over two windows priced 3,000 worker seconds for 1,000 tasks
     while its tasks cost 2 worker seconds each: 2,000. Under its cost, or with nothing to read,
@@ -824,6 +844,8 @@ def test_a_pass_s_work_left_is_never_more_than_its_tasks_at_its_cost_a_task() ->
     assert (
         pooled._at_its_cost(ledger, Family.IDENTIFY, priced._replace(work=1500.0), 1000) == 1500.0
     )
+    videos_left = priced._replace(work=9000.0, against=4.0)
+    assert pooled._at_its_cost(ledger, Family.IDENTIFY, videos_left, 1000) == 8000.0
     assert pooled._at_its_cost(ledger, Family.IDENTIFY, priced, 0) == 3000.0
     assert pooled._at_its_cost(ledger, Family.IDENTIFY, priced._replace(work=None), 1000) == 0.0
     rates[time_left.TASKS] = 0.0

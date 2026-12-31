@@ -257,6 +257,8 @@ class Throughput:
     def __init__(self) -> None:
         # [minute, busy seconds, items, bytes, worker seconds, tasks]
         self._minutes: deque[list[float]] = deque(maxlen=RATE_MINUTES_HELD)
+        #: Each of those minutes' tasks by kind of file.
+        self._kinds: dict[float, dict[str, float]] = {}
         self._worked_at: float | None = None
         # When a rate was last said to be due (`ready_in`): it is quoted then, and never later.
         self._promised: float | None = None
@@ -264,7 +266,7 @@ class Throughput:
     def _now(self, now: float) -> list[float]:
         minute = now // 60
         while self._minutes and self._minutes[0][0] <= minute - RATE_MINUTES_HELD:
-            self._minutes.popleft()
+            self._kinds.pop(self._minutes.popleft()[0], None)
         if not self._minutes or self._minutes[-1][0] != minute:
             self._minutes.append([minute, 0.0, 0.0, 0.0, 0.0, 0.0])
         return self._minutes[-1]
@@ -272,18 +274,40 @@ class Throughput:
     def busy(self, now: float, seconds: float) -> None:
         if self._worked_at is not None and now - self._worked_at > BATCH_GAP_SECONDS:
             self._minutes.clear()
+            self._kinds.clear()
             self._promised = None
         self._worked_at = now
         self._now(now)[1] += max(0.0, min(seconds, TICK_AT_MOST))
 
     def done(
-        self, now: float, items: float, nbytes: float = 0.0, worked: float = 0.0, tasks: float = 0.0
+        self,
+        now: float,
+        items: float,
+        nbytes: float = 0.0,
+        worked: float = 0.0,
+        tasks: float = 0.0,
+        kind: str = ANY_KIND,
     ) -> None:
         minute = self._now(now)
         minute[2] += items
         minute[3] += nbytes
         minute[4] += worked
         minute[5] += tasks
+        by_kind = self._kinds.setdefault(minute[0], {})
+        by_kind[kind] = by_kind.get(kind, 0.0) + tasks
+
+    def kinds(self, now: float, over: float) -> dict[str, float]:
+        """The tasks finished by kind of file, over the minutes `rate` reads for `over`."""
+        self._now(now)
+        found: dict[str, float] = {}
+        busy = 0.0
+        for minute in reversed(self._minutes):
+            if busy >= over:
+                break
+            busy += minute[1]
+            for kind, n in self._kinds.get(minute[0], {}).items():
+                found[kind] = found.get(kind, 0.0) + n
+        return found
 
     def rate(
         self, now: float, of: int = ITEMS, over: float = RATE_OVER, *, filling: bool = True
@@ -346,6 +370,7 @@ class Throughput:
 
     def clear(self) -> None:
         self._minutes.clear()
+        self._kinds.clear()
         self._worked_at = None
         self._promised = None
 
