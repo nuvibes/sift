@@ -42,7 +42,9 @@ async function open(): Promise<string> {
 it('says a folder is left out, and does not ask for a first one', async () => {
 	answers.hidden = true;
 	const words = await open();
-	expect(words).toContain('Unlock Hidden to include what you hid.');
+	expect(words).toContain(
+		"Some folders aren't shown because Hidden is locked. Unlock Hidden to see all of your folders."
+	);
 	expect(words).not.toContain('No folders yet');
 });
 

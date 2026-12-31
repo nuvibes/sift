@@ -690,7 +690,10 @@
 						{/snippet}
 					</DataRows>
 					{#if library.hiddenLeftOut}
-						<p class="left-out">Unlock Hidden to include what you hid.</p>
+						<p class="left-out">
+							Some folders aren't shown because Hidden is locked. Unlock Hidden to see all of your
+							folders.
+						</p>
 					{/if}
 				{/if}
 			{/if}
