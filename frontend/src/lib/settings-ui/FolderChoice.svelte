@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* A setting that holds a folder, chosen by pointing at it rather than typed. */
+	import { withinSentence } from '$lib/shell/within-sentence';
 	import { Button } from '$lib/components/common';
 	import LabelledRow from '$lib/components/common/LabelledRow.svelte';
 	import PathText from '$lib/components/PathText.svelte';
@@ -27,7 +28,7 @@
 
 	const COPY = {
 		choose: 'Choose\u2026',
-		title: (name: string) => `Choose the ${name.toLowerCase()}`,
+		title: (name: string) => `Choose the ${withinSentence(name)}`,
 		help: "Select folders until you're in the one you want.",
 		use: 'Use this folder'
 	} as const;

@@ -31,7 +31,7 @@ class StrandedSamples:
 
     name = "stranded-samples"
     costly = False
-    title = "Leftover compression samples"
+    title = "Leftover compression previews"
     noun = "sample"
     nouns = "samples"
     detail = "Delete the samples Sift created while you previewed how much to compress a file."

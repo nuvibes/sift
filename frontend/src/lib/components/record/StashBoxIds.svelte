@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { withinSentence } from '$lib/shell/within-sentence';
 	import { webHref } from '$lib/shell/web-href';
 	/*
 	 * WHICH ENTRY in each stash-box this is: the box, the id, and a link to the server's `page_url`
@@ -43,7 +44,7 @@
 	/** The same `gave` the record's hover reads, so the two agree. */
 	function filledIn(one: StashBoxLink): string {
 		const named = (one.gave ?? [])
-			.map((key) => fields.one(subject, key)?.label.toLowerCase())
+			.map((key) => withinSentence(fields.one(subject, key)?.label ?? ''))
 			.filter((label): label is string => Boolean(label));
 		if (named.length === 0) return '';
 		const list =

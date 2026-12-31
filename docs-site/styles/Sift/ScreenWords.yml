@@ -45,7 +45,7 @@ swap:
   '\b(?:un|re|de)?(?:normali|prioriti|summari|minimi|maximi|optimi|synchroni|initiali|authori|reali|apologi|emphasi|finali|categori|customi|visuali|utili|speciali|memori|critici|standardi|capitali|characteri|seriali|saniti|tokeni|locali|randomi|stabili|symboli|materiali|centrali|digiti|generali|personali|publici|rationali|scrutini|synthesi|anonymi|rasteri|parametri|quanti|neutrali|virtuali|economi|sympathi|itemi|moderni|equali|legitimi|penali|polari|familiari)s(?:e|es|ed|ing|ations?|ers?|able)\b': '-ize'
   '\b(?:un|re|dis)?organis(?:e|es|ed|ing|ation|ations|er|ers)\b': 'organize'
   '\bAgreeing\ with\ faces\b': 'Confirming faces'
-  '\bCompression\ samples\ nothing\ can\ show\ you\b': 'Leftover compression samples'
+  '\bCompression\ samples\ nothing\ can\ show\ you\b': 'Leftover compression previews'
   '\bConfirmed\ by\ you\b': 'Named by hand'
   '\bFollow\ Windows\b': 'Same as this device'
   '\bFollow\ the\ default\b': 'Default'

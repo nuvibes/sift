@@ -3,6 +3,7 @@
 	 * A file's record, edited where it is read: the same grid in both modes, every cell reserving a
 	 * control's height, so nothing moves on Edit. Both layouts draw `FieldEditor`.
 	 */
+	import { withinSentence } from '$lib/shell/within-sentence';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { Button, EditMarks, Problem } from '$lib/components/common';
 	import { phoneWidth } from '$lib/components/common/phone-width.svelte';
@@ -98,7 +99,7 @@
 		production_date: 'the date it was shot on',
 		download_url: 'where it was downloaded from'
 	};
-	const addSaid = (one: FieldDescription) => `Add ${SAID[one.key] ?? one.label.toLowerCase()}`;
+	const addSaid = (one: FieldDescription) => `Add ${SAID[one.key] ?? withinSentence(one.label)}`;
 
 	/* Short facts first, the wide ones last across the width: a paragraph's box is four lines. */
 	const WIDE = ['paragraph', 'names', 'links', 'tags', 'accounts', 'sources'];

@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* Maintenance: the dials, the one-off jobs, and the ways in to the piles they govern. */
+	import { withinSentence } from '$lib/shell/within-sentence';
 	import { onMount } from 'svelte';
 	import { jobChanges, libraryChanges, whenChanged } from '$lib/library/changes.svelte';
 	import { describeLastChecked } from '$lib/shell/updates.svelte';
@@ -268,7 +269,7 @@
 					<p class="total">
 						<strong class="data">{tidy.lastRun.removed}</strong>
 						{COPY.deletedFrom(tidy.lastRun.removed, tidy.lastRun.noun, tidy.lastRun.nouns)}
-						{tidy.lastRun.title.toLowerCase()}.
+						{withinSentence(tidy.lastRun.title)}.
 					</p>
 				{/if}
 				<!-- Every kind is listed, including the ones with nothing to remove. -->
@@ -363,7 +364,7 @@
 
 <ConfirmDialog
 	bind:open={tidyOpen}
-	title={tidying ? COPY.tidy.title(tidying.title.toLowerCase()) : ''}
+	title={tidying ? COPY.tidy.title(withinSentence(tidying.title)) : ''}
 	consequence={tidyConsequence}
 	more={tidying?.detail ?? ''}
 	extra={tidyOpens}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* Backup. The paragraph at the top is not decoration and is not there to be tidied away. */
+	import { withinSentence } from '$lib/shell/within-sentence';
 	import { onMount } from 'svelte';
 	import {
 		Button,
@@ -180,7 +181,7 @@
 					one.files === null || one.bytes === null
 						? COPY.measuring
 						: `${filesSaid(one.files)}, ${sayBytes(one.bytes)}`;
-				return `${one.label.charAt(0).toLowerCase()}${one.label.slice(1)} (${size})`;
+				return `${withinSentence(one.label)} (${size})`;
 			})
 			.join(', ');
 	});

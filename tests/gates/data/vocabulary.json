@@ -243,7 +243,7 @@
 		{ "word": "Older runs", "instead": "Runs from older versions", "why": "the same" },
 		{ "word": "Re-matching", "instead": "matching again", "why": "the task is Matching faces to People again" },
 		{ "word": "Agreeing with faces", "instead": "Confirming faces", "why": "a face is Confirmed, so the act is confirming it" },
-		{ "word": "Compression samples nothing can show you", "instead": "Leftover compression samples", "why": "they are leftovers, listed with the others" },
+		{ "word": "Compression samples nothing can show you", "instead": "Leftover compression previews", "why": "they are leftovers, listed with the others" },
 		{ "word": "playthrough", "instead": "Repeat all", "why": "the control is called Repeat all" },
 		{ "word": "Times watched", "instead": "Times viewed", "why": "the count is of views, and photos are not watched" },
 		{ "word": "Stars handed out", "instead": "New in your favorites", "why": "the heart adds a file to favorites; the stars are its rating" },
