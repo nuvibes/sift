@@ -141,6 +141,7 @@ SILENT: dict[str, str] = {
     "kernel.selections.store.drop": "a selection its User cleared, on the screen that cleared it",
     "kernel.selections.store._let_go": "selections a newer one or a day takes the place of; no screen lists them",
     "kernel.selections.store.clear": "selections let go, which nothing reads anymore",
+    "photo_sets.kept_out.is_kept_out": "where a ZIP file kept out lies now, as a scan finds it; no screen lists them",
     "photo_sets.filling._page": "a page of a set being filled; add_on, which it calls on the same connection, announces to whoever may see the set",
     "photo_sets.service._add_page": "a page of files added to a set; add_on, which it calls on the same connection, announces to whoever may see the set",
     "kernel.access.history_press_totals.fill_owed": "sums a press already shown; its line reads the same walked or stored",

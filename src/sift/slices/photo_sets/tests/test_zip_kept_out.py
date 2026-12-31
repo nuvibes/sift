@@ -20,7 +20,7 @@ from sift.kernel.photo_sets import MIN_PICTURES
 from sift.kernel.wiring import part_of_app
 from sift.slices.photo_sets import SERVICE
 from sift.slices.photo_sets.derive import set_from_archive
-from sift.slices.photo_sets.kept_out import ZipFile, keep_out_on
+from sift.slices.photo_sets.kept_out import ZipFile, is_kept_out, keep_out_on
 from sift.slices.photo_sets.schema import initialize_photo_set_undo
 from sift.slices.photo_sets.service import PhotoSetService
 from sift.slices.photo_sets.tests.conftest import Shoot, db_path, read, sign_in, write
@@ -344,3 +344,13 @@ def test_a_zip_whose_folder_left_the_library_has_its_set_deleted_and_nothing_kep
 
     assert read(db_path(client), "SELECT id FROM photo_sets") == []
     assert read(db_path(client), "SELECT zip_name FROM photo_set_kept_out") == []
+
+
+async def test_a_zip_none_of_whose_files_is_in_the_library_is_kept_out_by_nobody(
+    temp_db: Database, content_store: ContentStore
+) -> None:
+    await temp_db.initialize_schema()
+    await temp_db.execute(
+        "INSERT INTO photo_set_kept_out (zip_name, folder_id, kept_at) VALUES ('beach.zip', 'f', 5)"
+    )
+    assert await is_kept_out(temp_db, content_store, "r", "summer/beach.zip") is False
