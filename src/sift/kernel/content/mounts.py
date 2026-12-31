@@ -45,6 +45,7 @@ _SYS_BLOCK = Path("/sys/block")
 
 #: Every other drive type is local or unknown, and unknown reads as local.
 _DRIVE_REMOTE = 4
+_DRIVE_FIXED = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -230,6 +231,20 @@ def _linux_seek_penalty(point: str) -> bool | None:
         except OSError:
             continue
     return None
+
+
+def on_a_fixed_disk(folder: Path) -> bool:
+    """Whether Windows says a folder is on a fixed disk of this PC with a letter of its own, links
+    followed. What it will not say reads as no, where `is_remote` reads it as local."""
+    if not _WINDOWS:
+        return False
+    try:
+        target = real_path(folder, strict=True)
+    except OSError:
+        return False
+    root = _volume_root(target) or ""
+    # A disk mounted in a folder answers with that folder.
+    return len(root) == len("C:\\") and _drive_type(target) == _DRIVE_FIXED
 
 
 def is_remote(path: Path) -> bool:

@@ -31,7 +31,7 @@ from sift.kernel.content import (
     check_rel_path,
     subtree_prefix,
 )
-from sift.kernel.content.mounts import is_remote
+from sift.kernel.content.mounts import is_remote, on_a_fixed_disk
 from sift.kernel.db import Database, Row
 from sift.kernel.ids import new_id
 from sift.kernel.jobs import JobFailedPermanently
@@ -47,7 +47,7 @@ from sift.kernel.library_write import (
     require_root,
 )
 from sift.kernel.log import get_logger
-from sift.kernel.long_paths import system_path, too_long
+from sift.kernel.long_paths import name_too_long, system_path, too_long
 from sift.kernel.paths import PathEscape, confine, same_filesystem
 from sift.kernel.reach import OUT_OF_REACH, VAULT_LOCKED, ConcealedByVault, conceals
 from sift.kernel.storage_waits import NOT_ANSWERING, HeardPath, heard
@@ -690,9 +690,16 @@ class Organizer:
             raise OrganizeRefused(
                 "Sift can't use that name for a file. Choose a different name."
             ) from refusal
-        if too_long(root_path / rel_path):
+        wanted = root_path / rel_path
+        if too_long(wanted) and not await self._written_past_the_limit(wanted):
             raise OrganizeRefused(NAME_TOO_LONG)
-        return await self._confined(root_path, root_path / rel_path)
+        return await self._confined(root_path, wanted)
+
+    async def _written_past_the_limit(self, wanted: Path) -> bool:
+        """Whether Sift writes a file whose path is over the limit there: on a fixed disk of this
+        PC. A share or any other disk has not been tried, so a copy there is still refused."""
+        fixed = partial(on_a_fixed_disk, wanted.parent)
+        return not name_too_long(wanted) and await ask(wanted.parent, fixed)
 
     async def stage_beside(
         self, asset_id: str, *, filename: str, actor: Viewer, location_id: str | None = None

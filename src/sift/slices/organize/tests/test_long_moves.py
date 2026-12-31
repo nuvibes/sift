@@ -8,7 +8,7 @@ fail on any machine when a call is handed the ordinary form of a path."""
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -16,14 +16,20 @@ import pytest
 
 from sift.kernel import long_paths
 from sift.kernel.access import Viewer
-from sift.kernel.content import LibraryStore
+from sift.kernel.content import LibraryStore, mounts
 from sift.kernel.content.transfers import Step, Transfer, TransferStore
 from sift.kernel.db import Database
-from sift.kernel.long_paths import plain_path, system_path, system_tree
+from sift.kernel.long_paths import (
+    plain_path,
+    read_bytes,
+    system_path,
+    system_tree,
+    write_bytes,
+)
 from sift.slices.organize import service as organize_service
 from sift.slices.organize import transfer
 from sift.slices.organize.service import Organizer, OrganizeRefused
-from sift.testing.short_paths import FILE, turn_long_paths_off
+from sift.testing.short_paths import FILE, long_paths_really_off, turn_long_paths_off
 
 from .conftest import CORPUS, Library
 
@@ -231,6 +237,14 @@ def off(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(long_paths, "long_paths_on", lambda: False)
 
 
+@pytest.fixture
+def really_off() -> Iterator[None]:
+    """The whole test, its set-up included, in a process where Windows itself refuses a plain
+    path past the limit: what a PC with the setting off is."""
+    with long_paths_really_off():
+        yield
+
+
 async def _deep_folder(library_store: LibraryStore, library: Library) -> str:
     os.makedirs(system_tree(library.path / DEEP / DEEP), exist_ok=True)
     return (await library_store.upsert_folder(library.root.id, f"{DEEP}/{DEEP}")).id
@@ -283,6 +297,7 @@ async def test_a_rules_move_to_too_long_a_path_makes_no_folder_on_the_way(
 
 @windows
 async def test_a_name_that_makes_the_path_too_long_is_refused_as_a_name(
+    really_off: None,
     organizer: Organizer,
     managed: Library,
     add_file: Callable[..., Any],
@@ -291,19 +306,96 @@ async def test_a_name_that_makes_the_path_too_long_is_refused_as_a_name(
 ) -> None:
     ingested = await add_file(managed, "a.mp4")
     room = FILE - len(str(managed.path)) - 1
-    name = "n" * min(room, 240) + ".mp4"
+    # A name over 200 characters is refused as a name before its path is looked at.
+    name = "n" * min(room, 196) + ".mp4"
     if len(name) <= room:
         pytest.skip("this temporary folder is too near the top of its disk for one name to do it")
 
-    for refused in (
-        organizer.rename(ingested.asset.id, new_name=name, actor=admin),
-        organizer.stage_beside(ingested.asset.id, filename=name, actor=admin),
-    ):
+    with pytest.raises(OrganizeRefused) as told:
+        await organizer.rename(ingested.asset.id, new_name=name, actor=admin)
+
+    assert str(told.value) == organize_service.NAME_TOO_LONG
+    assert files_under(managed.path) == ["a.mp4"]
+
+
+@windows
+async def test_a_copy_past_the_limit_is_built_on_a_disk_of_this_pc(
+    really_off: None,
+    organizer: Organizer,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+) -> None:
+    os.makedirs(system_tree(managed.path / DEEP / DEEP))
+    ingested = await add_file(managed, f"{DEEP}/{DEEP}/a.mp4")
+    assert not await organizer.name_taken_beside(ingested.asset.id, filename="b.mp4", actor=admin)
+    staged = await organizer.stage_beside(ingested.asset.id, filename="b.mp4", actor=admin)
+    write_bytes(staged.working, (CORPUS / "accepted.mp4").read_bytes())
+    placed = await organizer.keep(staged)
+    assert read_bytes(placed.path) == (CORPUS / "accepted.mp4").read_bytes()
+    assert await organizer.name_taken_beside(ingested.asset.id, filename="b.mp4", actor=admin)
+    assert placed.path == managed.path / DEEP / DEEP / "b.mp4"
+    assert files_under(managed.path) == [f"{DEEP}/{DEEP}/a.mp4", f"{DEEP}/{DEEP}/b.mp4"]
+
+
+@windows
+@pytest.mark.parametrize("drive_type", [None, 0, 1, 2, 4, 5, 6])
+async def test_a_copy_past_the_limit_is_refused_anywhere_else(
+    really_off: None,
+    organizer: Organizer,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+    off: None,
+    drive_type: int | None,
+) -> None:
+    """A share (4), a removable disk (2), or one Windows won't describe: none was tried."""
+    os.makedirs(system_tree(managed.path / DEEP / DEEP))
+    ingested = await add_file(managed, f"{DEEP}/{DEEP}/a.mp4")
+    monkeypatch.setattr(mounts, "_drive_type", lambda _path: drive_type)
+
+    for asked in (organizer.stage_beside, organizer.name_taken_beside):
         with pytest.raises(OrganizeRefused) as told:
-            await refused
+            await asked(ingested.asset.id, filename="b.mp4", actor=admin)
         assert str(told.value) == organize_service.NAME_TOO_LONG
 
-    assert files_under(managed.path) == ["a.mp4"]
+    assert files_under(managed.path) == [f"{DEEP}/{DEEP}/a.mp4"]
+
+
+@windows
+async def test_a_copy_that_fits_is_built_on_a_share_as_before(
+    organizer: Organizer,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+    monkeypatch: pytest.MonkeyPatch,
+    off: None,
+) -> None:
+    ingested = await add_file(managed, "a.mp4")
+    monkeypatch.setattr(mounts, "_drive_type", lambda _path: 4)
+
+    staged = await organizer.stage_beside(ingested.asset.id, filename="b.mp4", actor=admin)
+
+    assert staged.filename == "b.mp4"
+
+
+@windows
+async def test_a_copy_whose_name_no_disk_takes_is_refused_on_any(
+    organizer: Organizer,
+    managed: Library,
+    add_file: Callable[..., Any],
+    admin: Viewer,
+) -> None:
+    """Windows counts such a character as two, so 130 of them are past the 255 a name may have."""
+    ingested = await add_file(managed, "a.mp4")
+
+    with pytest.raises(OrganizeRefused) as told:
+        await organizer.stage_beside(
+            ingested.asset.id, filename="\U0001f3d6" * 130 + ".mp4", actor=admin
+        )
+
+    assert str(told.value) == organize_service.NAME_TOO_LONG
 
 
 @windows

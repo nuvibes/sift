@@ -205,6 +205,58 @@ def test_on_windows_a_volume_that_refuses_the_drive_type_answers_nothing(
     assert mounts._drive_type(Path("D:\\library")) is None
 
 
+# --- A fixed disk of this PC, said only where Windows says it
+
+
+@pytest.mark.parametrize(
+    ("root", "drive_type", "fixed"),
+    [
+        ("D:\\", 3, True),
+        ("D:\\", 2, False),
+        ("D:\\", None, False),
+        ("Z:\\", 4, False),
+        ("\\\\nas\\films\\", 4, False),
+        ("C:\\mounted\\", 3, False),
+        (None, 3, False),
+    ],
+)
+def test_a_fixed_disk_is_one_windows_names_by_its_letter(
+    monkeypatch: pytest.MonkeyPatch, root: str | None, drive_type: int | None, fixed: bool
+) -> None:
+    monkeypatch.setattr(mounts, "_WINDOWS", True)
+    monkeypatch.setattr(mounts, "real_path", lambda self, **_k: self)
+    monkeypatch.setattr(mounts, "_volume_root", lambda _path: root)
+    monkeypatch.setattr(mounts, "_drive_type", lambda _path: drive_type)
+    assert mounts.on_a_fixed_disk(Path("library")) is fixed
+
+
+def test_a_folder_is_judged_by_where_its_link_leads(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mounts, "_WINDOWS", True)
+    monkeypatch.setattr(mounts, "real_path", lambda _self, **_k: Path("\\\\nas\\films"))
+    monkeypatch.setattr(mounts, "_volume_root", lambda _path: "D:\\")
+    monkeypatch.setattr(
+        mounts, "_drive_type", lambda path: 4 if str(path).startswith("\\\\") else 3
+    )
+    assert mounts.on_a_fixed_disk(Path("D:\\linked")) is False
+
+
+def test_the_real_lookup_calls_a_temporary_folder_a_fixed_disk_and_a_missing_one_none(
+    tmp_path: Path,
+) -> None:
+    if not mounts._WINDOWS:
+        pytest.skip("no other system is asked")
+    assert mounts.on_a_fixed_disk(tmp_path)
+    assert not mounts.on_a_fixed_disk(tmp_path / "not-there")
+
+
+def test_no_disk_is_asked_about_anywhere_but_on_windows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(mounts, "_WINDOWS", False)
+    monkeypatch.setattr(mounts, "_drive_type", lambda _path: pytest.fail("asked anyway"))
+    assert not mounts.on_a_fixed_disk(tmp_path)
+
+
 # --- The volume root, which the drive type is worked out from
 
 

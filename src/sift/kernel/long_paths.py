@@ -136,9 +136,12 @@ def too_long(path: Path) -> bool:
     """Whether a file at this path is one Windows, or a program Sift hands it to, could not open."""
     if not _WINDOWS:
         return False
-    if any(_length(name) > LONGEST_NAME for name in path.parts[1:]):
-        return True
-    return _length(str(path)) > LONGEST_PATH and not long_paths_on()
+    return name_too_long(path) or (_length(str(path)) > LONGEST_PATH and not long_paths_on())
+
+
+def name_too_long(path: Path) -> bool:
+    """Whether a name on the way is one Windows takes in no form of the path."""
+    return _WINDOWS and any(_length(name) > LONGEST_NAME for name in path.parts[1:])
 
 
 @cache

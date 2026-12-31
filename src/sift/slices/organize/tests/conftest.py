@@ -4,6 +4,7 @@ bytes are afterwards."""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,7 @@ from sift.kernel.content import ContentStore, Ingested, LibraryStore, Root
 from sift.kernel.content.library import NotWritable, check_folder_writable
 from sift.kernel.db import Database
 from sift.kernel.ingress import Origin, verify_ingress
+from sift.kernel.long_paths import system_tree, write_bytes
 from sift.slices.organize.service import Organizer
 from sift.testing.fixtures import FakeClock, create_user
 
@@ -102,8 +104,10 @@ def add_file(
 
     async def add(library: Library, rel_path: str, source: str = "accepted.mp4") -> Ingested:
         target = library.path / rel_path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((CORPUS / source).read_bytes())
+        # Through the seam, as Sift itself would: a plain call past the limit is refused by a
+        # Windows whose long paths are off, and the test would end here.
+        os.makedirs(system_tree(target.parent), exist_ok=True)
+        write_bytes(target, (CORPUS / source).read_bytes())
 
         folder_id = None
         parent = rel_path.rsplit("/", 1)[0] if "/" in rel_path else ""
