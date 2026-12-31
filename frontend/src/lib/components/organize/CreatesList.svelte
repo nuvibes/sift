@@ -95,9 +95,9 @@
 
 <section class="creates">
 	<p class="lede">
-		The stash-box's details name <strong>{counted(names.length)}</strong>
-		{names.length === 1 ? 'entry' : 'entries'} your library doesn't have yet. Select the ones you want
-		Sift to create.
+		The stash-box lists <strong>{counted(names.length)}</strong>
+		{names.length === 1 ? "entry that isn't" : "entries that aren't"} in your library yet. Select the
+		ones you want to create.
 	</p>
 
 	<div class="both">

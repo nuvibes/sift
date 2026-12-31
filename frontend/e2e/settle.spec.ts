@@ -89,7 +89,7 @@ test('taking one box value sets the other aside, says so, and Undo puts it back'
 		expect(fake.asked.map((one) => one.host)).toEqual(['northbox', 'southbox']);
 
 		await page.goto(`/people/${personId}?show=history`);
-		const panel = page.getByRole('region', { name: 'Where a stash-box disagrees' });
+		const panel = page.getByRole('region', { name: "Details that don't match a stash-box" });
 		const rows = panel.locator('tbody tr');
 		/* One row: Southbox agrees with the record, Northbox does not. */
 		await expect(rows).toHaveCount(1);
@@ -97,7 +97,7 @@ test('taking one box value sets the other aside, says so, and Undo puts it back'
 		await expect(rows.first()).toContainText('Auburn');
 		await expect(rows.first()).toContainText('Blonde');
 
-		await rows.first().getByRole('button', { name: 'Take theirs' }).click();
+		await rows.first().getByRole('button', { name: 'Use theirs' }).click();
 
 		/* The row leaves and stays gone: Southbox's now-different answer is set aside, not asked. */
 		await expect(rows).toHaveCount(0);

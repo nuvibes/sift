@@ -370,7 +370,9 @@ describe('what the card asks', () => {
 		const root = await render();
 
 		expect(question(root)).toBe('Is this the Coomer username \u2018nadiav\u2019?');
-		expect(root.textContent).toContain('not to a person');
+		expect(root.textContent).toContain(
+			"Yes adds the files to the username in the folder's name, not to a Person"
+		);
 		expect(root.textContent).not.toContain('a person?');
 		expect(button(root, 'Yes, add to that username')).toBeTruthy();
 		// The third answer names the folder as a PERSON, so on a username row it says so.
@@ -406,12 +408,14 @@ describe('what the row says', () => {
 		});
 		const root = await render();
 
-		expect(root.textContent).toContain('but Sift found no faces in it');
+		expect(root.textContent).toContain(
+			"The folder has a Person's name, but Sift didn't find any faces in it"
+		);
 	});
 
 	it.each([
-		['off', "Face recognition is turned off, so Sift hasn't looked for faces in all of its files"],
-		['not_yet', "Sift hasn't looked for faces in all of its files yet"]
+		['off', "Facial recognition is off, so Sift hasn't checked all of its files for faces"],
+		['not_yet', "Sift hasn't checked all of its files for faces yet"]
 	] as const)(
 		'never says no faces were found where none were looked for: %s',
 		async (faces, said) => {
@@ -467,7 +471,7 @@ describe('what the row says', () => {
 		});
 		const root = await render();
 
-		expect(root.textContent).toContain('almost the same name');
+		expect(root.textContent).toContain('The same face appears throughout this folder');
 	});
 
 	it('draws the count the server gave and never a count of its own', async () => {

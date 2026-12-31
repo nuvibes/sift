@@ -143,7 +143,7 @@ it('asks about every group, closest first, with the ticks the server started the
 	render();
 
 	expect(readable(host.querySelector('h3') as HTMLElement)).toBe(
-		'These 3 groups may be Wren Halloway'
+		'These 3 groups could be Wren Halloway'
 	);
 	expect(rows().map((row) => readable(row))).toEqual([
 		'47 faces \u00b7 58%',
@@ -172,9 +172,9 @@ it('says each reason once, however many groups it is true of', () => {
 	drawn.groups = drawn.groups.map((group) => ({ ...group, reasons: [starter] }));
 	render(vi.fn(), vi.fn(), drawn);
 
-	expect(told().split('Sift compared these groups with')).toHaveLength(2);
+	expect(told().split('Sift compared these groups to')).toHaveLength(2);
 	expect(told()).toContain(
-		"Sift compared these groups with a stash-box's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
+		"Sift compared these groups to a stash-box's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
 	);
 });
 
@@ -261,7 +261,7 @@ it("says a group was compared with a stash-box's pictures, with the percentage i
 
 	expect(rows().map((row) => readable(row))).toEqual(['47 faces \u00b7 58%']);
 	expect(told()).toContain(
-		"Sift compared these groups with Northlight's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
+		"Sift compared these groups to Northlight's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
 	);
 });
 
@@ -281,9 +281,9 @@ it('names every stash-box the pictures came from, once each', () => {
 	}));
 	render(vi.fn(), vi.fn(), drawn);
 
-	expect(told().split('Sift compared these groups with')).toHaveLength(2);
+	expect(told().split('Sift compared these groups to')).toHaveLength(2);
 	expect(told()).toContain(
-		"Sift compared these groups with Northlight's and Southwind's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
+		"Sift compared these groups to Northlight's and Southwind's pictures of Wren Halloway, because you haven't confirmed any of their faces yet."
 	);
 });
 
@@ -292,7 +292,9 @@ it('says what to do with one group in words that fit one', () => {
 	drawn.groups = [drawn.groups[0]];
 	render(vi.fn(), vi.fn(), drawn);
 
-	expect(readable(host.querySelector('h3') as HTMLElement)).toBe('This group may be Wren Halloway');
+	expect(readable(host.querySelector('h3') as HTMLElement)).toBe(
+		'This group could be Wren Halloway'
+	);
 	expect(readable(host.querySelector('.detail') as HTMLElement)).toBe(
 		"Deselect the group if it isn't Wren Halloway."
 	);
@@ -309,7 +311,7 @@ it('draws the closest three groups and counts the rest into her own questions', 
 
 	expect(rows()).toHaveLength(3);
 	expect(host.querySelector('.section-heading')?.textContent?.trim()).toBe(
-		'These 3 groups may be Wren Halloway'
+		'These 3 groups could be Wren Halloway'
 	);
 	const more = host.querySelector<HTMLAnchorElement>('a.others');
 	expect(more?.textContent?.trim()).toBe('and 4 more');
@@ -369,7 +371,7 @@ it('reaches her own questions from the keyboard through its question, the one li
 	);
 	expect(links, 'no link reaches what a press on the card opens').toHaveLength(1);
 	expect(links[0].closest('.section-heading')).not.toBeNull();
-	expect(readable(links[0])).toBe('These 3 groups may be Wren Halloway');
+	expect(readable(links[0])).toBe('These 3 groups could be Wren Halloway');
 });
 
 it('leaves the question as words where "and N more" already links there', () => {

@@ -191,7 +191,7 @@ for (const [press, call] of [
 			await draw();
 			button(press).click();
 			await settle();
-			expect(words(host)).toContain("The match couldn't be saved. Try again.");
+			expect(words(host)).toContain("Sift couldn't save the match. Try again.");
 			button(press).click();
 			await settle();
 			expect(words(host)).not.toContain("The match couldn't be saved");

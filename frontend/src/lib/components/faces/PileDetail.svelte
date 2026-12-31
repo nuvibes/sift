@@ -175,7 +175,7 @@
 						id: `${verb.id}-picked`,
 						label:
 							count === 0
-								? 'Nothing is selected'
+								? 'Nothing selected'
 								: count === 1
 									? 'The one selected'
 									: `The ${counted(count)} selected`,
@@ -203,7 +203,7 @@
 			if (ids.length === 0 || !here.about(of)) return;
 			verb.run?.(ids);
 		} catch {
-			toasts.show("The group couldn't be read. Try again in a moment.", { tone: 'error' });
+			toasts.show("Sift couldn't load the group. Try again in a moment.", { tone: 'error' });
 		}
 	}
 
@@ -306,7 +306,7 @@
 				tone: 'success'
 			});
 		} catch {
-			toasts.show("That person couldn't be created", { tone: 'error' });
+			toasts.show("Sift couldn't create that Person", { tone: 'error' });
 		} finally {
 			if (here.about(of)) busy = false;
 		}
@@ -393,7 +393,7 @@
 				done
 			);
 		} catch {
-			toasts.show("Those faces couldn't be named", { tone: 'error' });
+			toasts.show("Sift couldn't name those faces", { tone: 'error' });
 		} finally {
 			if (here.about(of)) busy = false;
 		}
@@ -413,7 +413,7 @@
 				done
 			);
 		} catch {
-			toasts.show("Those faces couldn't be deleted", { tone: 'error' });
+			toasts.show("Sift couldn't delete those faces", { tone: 'error' });
 		} finally {
 			if (here.about(of)) busy = false;
 		}
@@ -437,7 +437,7 @@
 				done
 			);
 		} catch {
-			toasts.show("Those faces couldn't be moved", { tone: 'error' });
+			toasts.show("Sift couldn't move those faces", { tone: 'error' });
 		} finally {
 			if (here.about(of)) busy = false;
 		}
@@ -478,7 +478,7 @@
 				done
 			);
 		} catch {
-			toasts.show("Those faces couldn't be discarded", { tone: 'error' });
+			toasts.show("Sift couldn't discard those faces", { tone: 'error' });
 		} finally {
 			if (here.about(of)) busy = false;
 		}
@@ -547,12 +547,10 @@
 		</Loading>
 	{:else if missing}
 		<Empty scope="block">
-			This group has been named, discarded or regrouped since this page was opened.
+			Someone named, discarded or changed this group after you opened this page.
 		</Empty>
 	{:else if failed}
-		<Problem
-			message="Sift couldn't load this group. The group is still there, so try again in a moment."
-		/>
+		<Problem message="Sift couldn't load this group. Try again in a moment." />
 	{:else}
 		{#if status === 'open' && (made || offer)}
 			<div class="bar offer">
@@ -664,7 +662,7 @@
 					label="Add as person"
 					icon="person_add"
 					kind="person"
-					plural="people"
+					plural="People"
 					inline
 					ask={askPeople}
 					onpick={(choice) => void name(whoIs(choice))}
@@ -692,7 +690,7 @@
 <ConfirmDialog
 	bind:open={confirmRemove}
 	{...deleteFacesAsks(acting.length)}
-	more="Delete anything that was never a face, or a face too blurred or small to recognize."
+	more="Delete anything that isn't a face, or a face that's too blurry or small to recognize."
 	confirmLabel="Delete permanently"
 	destructive
 	onconfirm={() => void remove()}

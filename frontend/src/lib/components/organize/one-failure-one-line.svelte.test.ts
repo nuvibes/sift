@@ -32,10 +32,10 @@ const fault = () =>
 
 const QUARANTINE = { moved: [], left_alone: [], keep_days: 30 };
 const SCREENS: [string, unknown, string, string, unknown][] = [
-	['Exact duplicates', CopiesPanel, '/reclaim', 'No exact duplicates', { assets: [] }],
-	['Duplicates', DuplicatesPanel, '/dedup/groups', 'Nothing to review', { groups: [] }],
-	['Quarantined files', QuarantinePanel, '/library/quarantine', 'Nothing quarantined', QUARANTINE],
-	['Skipped files', SkippedPanel, '/library/quarantine', 'Nothing skipped', QUARANTINE]
+	['exact duplicates', CopiesPanel, '/reclaim', 'No exact duplicates', { assets: [] }],
+	['duplicates', DuplicatesPanel, '/dedup/groups', 'No duplicates to review', { groups: [] }],
+	['quarantined files', QuarantinePanel, '/library/quarantine', 'Nothing quarantined', QUARANTINE],
+	['skipped files', SkippedPanel, '/library/quarantine', 'Nothing skipped', QUARANTINE]
 ];
 
 let host: HTMLElement;
@@ -87,7 +87,7 @@ describe.each(SCREENS)('%s', (name, panel, path, empty, answer) => {
 		list = fails(new ApiError(503, 'Busy.', 'The library is busy.'));
 		await draw(panel, path);
 
-		expect(alerts()).toEqual([`${name} couldn't be loaded. Reload the page to try again.`]);
+		expect(alerts()).toEqual([`Sift couldn't load ${name}. Reload the page to try again.`]);
 		expect(words(host)).not.toContain(empty);
 	});
 

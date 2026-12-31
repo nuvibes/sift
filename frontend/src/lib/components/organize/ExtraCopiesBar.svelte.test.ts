@@ -105,7 +105,7 @@ it('asks with the count before turning it on, and saves only once confirmed', as
 	await show('off');
 	await pick('Remove from Sift');
 
-	expect(dialog()?.textContent).toContain('3 copies of 2 files leave Sift now');
+	expect(dialog()?.textContent).toContain('3 copies of 2 files are removed from Sift now');
 	expect(shared.post).not.toHaveBeenCalled();
 	press('Remove from Sift');
 	await settle();
@@ -118,7 +118,7 @@ it('asks again before moving from Remove from Sift to Delete from disk', async (
 
 	const said = dialog()?.textContent ?? '';
 	expect(said).toContain('3 copies of 2 files are deleted from your disk now');
-	expect(said).toContain("Deleted copies don't go to the Trash, and you can't restore them.");
+	expect(said).toContain("Deleted copies don't go to the Recycle Bin, so you can't restore them.");
 	expect(shared.post).not.toHaveBeenCalled();
 });
 

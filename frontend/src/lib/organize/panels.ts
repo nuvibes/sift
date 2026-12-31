@@ -89,11 +89,11 @@ export const ADMINS_ONLY = 'Only an admin of this library can use Organize.';
 /** What a contact sheet says on a phone instead, in the words Theater's own refusal uses. */
 export const WIDER_WINDOW = {
 	title: WIDER_WINDOW_TITLE,
-	body: 'Comparing a whole group side by side needs a larger screen. Open this page on a computer or a tablet.'
+	body: 'You need a larger screen to compare duplicates side by side. Open this page on a computer or tablet.'
 };
 
 /** What a contact sheet's card on the board says on a phone, in place of its button. */
-export const ON_A_WIDER_WINDOW = 'Review these on a computer or a tablet.';
+export const ON_A_WIDER_WINDOW = 'Review these on a computer or tablet.';
 
 /* And how to draw ONE ITEM of a queue, for the queues that have something worth opening. */
 const DETAILS: Record<string, Component> = {

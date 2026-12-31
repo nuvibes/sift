@@ -23,7 +23,7 @@ afterEach(() => {
 const DOOR: Door = {
 	label: 'Add as person',
 	icon: 'person',
-	menuLabel: 'Choose a person',
+	menuLabel: 'Choose a Person',
 	menu: createRawSnippet(() => ({ render: () => '<p class="chooser">quillmoss</p>' }))
 };
 
@@ -51,7 +51,7 @@ describe('a door with no other answer', () => {
 			expect(document.querySelector('[role="menu"] .chooser')?.textContent).toBe('quillmoss');
 		});
 		expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(
-			'Choose a person'
+			'Choose a Person'
 		);
 	});
 

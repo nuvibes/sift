@@ -13,11 +13,17 @@ describe('what Discard and Delete ask', () => {
 		expect(discardGroupsAsks(1, 'Ada Lumen').title).toBe(
 			'Discard the group that looks like Ada Lumen?'
 		);
-		expect(discardGroupsAsks(2).consequence).toContain('You can restore the groups there');
+		expect(discardGroupsAsks(2).consequence).toContain(
+			'You can restore the groups in Discarded groups'
+		);
 	});
 
 	it('says which files the faces are not found in again', () => {
-		expect(deletingFacesDoes(2)).toContain('these faces again in the files they came from');
-		expect(deletingFacesDoes(1)).toContain('the face again in the file it came from');
+		expect(deletingFacesDoes(2)).toContain(
+			"This permanently deletes the faces, and Sift won't find them again in those files"
+		);
+		expect(deletingFacesDoes(1)).toContain(
+			"This permanently deletes the face, and Sift won't find it again in that file"
+		);
 	});
 });

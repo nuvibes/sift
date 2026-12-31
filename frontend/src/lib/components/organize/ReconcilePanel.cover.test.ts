@@ -48,7 +48,7 @@ const ROW = {
 };
 
 it.each([
-	['Take theirs', 1, 1],
+	['Use theirs', 1, 1],
 	['Keep yours', 0, 0]
 ])('after %s, the undo draws the question again', async (press, fields, reread) => {
 	mocks.read.mockResolvedValueOnce([ROW]).mockResolvedValueOnce([]).mockResolvedValue([ROW]);

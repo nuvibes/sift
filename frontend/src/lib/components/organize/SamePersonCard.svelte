@@ -25,8 +25,8 @@
 	const names = $derived(card.pair.map((one) => one.name).join(' and '));
 
 	const told = $derived(
-		`Their pictures are ${Math.round((card.best ?? 0) * 100)}% alike. ` +
-			"If they're the same person, you can merge them into one."
+		`Their faces are ${Math.round((card.best ?? 0) * 100)}% similar. ` +
+			"If they're the same Person, you can merge them."
 	);
 
 	/** The faces named as one of them, to look through. */

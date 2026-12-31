@@ -83,7 +83,9 @@ describe('a list that could not be read', () => {
 		listFails = true;
 		await draw();
 
-		expect(problem()).toBe("Names to choose for couldn't be loaded. Reload the page to try again.");
+		expect(problem()).toBe(
+			"Sift couldn't load the names to decide on. Reload the page to try again."
+		);
 		expect(words(host)).not.toContain('Nothing to choose');
 
 		listFails = false;
@@ -104,7 +106,7 @@ describe('a name whose record could not be read', () => {
 
 		await press('quillmoss');
 
-		expect(problem()).toBe("The details for quillmoss couldn't be loaded. Try again.");
+		expect(problem()).toBe("Sift couldn't load the details for quillmoss. Try again.");
 		expect(sheet()).toBeNull();
 		expect(words(host)).toContain('beach');
 

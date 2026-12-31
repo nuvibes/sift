@@ -246,7 +246,7 @@ it('sends the other answer when that is the one pressed', async () => {
 	mocks.disagreementsOf.mockResolvedValue([row()]);
 	await draw();
 
-	press('Take theirs');
+	press('Use theirs');
 
 	expect(mocks.settle).toHaveBeenCalledWith(expect.objectContaining({ key: 'birth_date' }), true);
 });
@@ -258,7 +258,7 @@ it('reads the pile again once one has been settled', async () => {
 	await draw();
 	mocks.disagreementsOf.mockClear();
 
-	press('Take theirs');
+	press('Use theirs');
 	await tick();
 	await tick();
 
@@ -282,7 +282,7 @@ it('says so when the pile could not be read', async () => {
 
 	await draw();
 
-	expect(host.textContent).toContain("Your answer couldn't be saved. Try again.");
+	expect(host.textContent).toContain("Sift couldn't save your answer. Try again.");
 });
 
 it('keeps the other rows on screen while it reloads after a decision', async () => {
@@ -322,7 +322,7 @@ it('takes the row away THE MOMENT it is pressed, before the server has answered'
 	await draw((waiting) => told.push(waiting));
 	mocks.settle.mockReturnValue(new Promise(() => {}));
 
-	press('Take theirs');
+	press('Use theirs');
 
 	expect(host.querySelector('tbody tr')).toBeNull();
 	expect(told.at(-1)).toBe(0);
@@ -350,7 +350,7 @@ it('puts the row back where it stood when the server refuses it, and says so', a
 	let refuse: (error: Error) => void = () => {};
 	mocks.settle.mockReturnValue(new Promise((_, no) => (refuse = no)));
 
-	pressIn('Born', 'Take theirs');
+	pressIn('Born', 'Use theirs');
 	expect(host.textContent).not.toContain('Born');
 	refuse(new Error('offline'));
 	await tick();
@@ -359,7 +359,7 @@ it('puts the row back where it stood when the server refuses it, and says so', a
 
 	const rows = [...host.querySelectorAll('tbody tr th')].map((one) => one.textContent?.trim());
 	expect(rows).toEqual(['Born', 'Height']);
-	expect(host.textContent).toContain("Your answer couldn't be saved. Try again.");
+	expect(host.textContent).toContain("Sift couldn't save your answer. Try again.");
 });
 
 it('does not bring a pressed row back from a read that answers before its write lands', async () => {
@@ -408,7 +408,7 @@ it("says what the receipt says, from the server's own sentence, set-aside boxes 
 	mocks.disagreementsOf.mockResolvedValue([row()]);
 	await draw();
 	const receipt =
-		"Took StashDB's birth_date for Jane: 1991-02-02, where you had 1990-01-01; FansDB's 1992-03-03 set aside";
+		"Used StashDB's birth_date for Jane: 1991-02-02, instead of 1990-01-01; FansDB's 1992-03-03 set aside";
 	mocks.settle.mockResolvedValue({
 		files: 0,
 		fields: 1,
@@ -417,7 +417,7 @@ it("says what the receipt says, from the server's own sentence, set-aside boxes 
 		said: receipt
 	});
 
-	press('Take theirs');
+	press('Use theirs');
 	await tick();
 	await tick();
 
@@ -430,7 +430,7 @@ it('tells the page to read the record again when a press wrote a field onto it',
 	await draw(undefined, onwritten);
 	mocks.settle.mockResolvedValue({ files: 0, fields: 1, created: 0, decision_id: 'd-2' });
 
-	press('Take theirs');
+	press('Use theirs');
 	await tick();
 	await tick();
 
@@ -494,7 +494,7 @@ it('but a real failure is still reported', async () => {
 
 	// `problemFrom` says the one-liner for anything that is not the server's own sentence, which is
 	// what a reader sees; what matters here is that the block is NOT silent about it.
-	expect(host.textContent).toContain("Your answer couldn't be saved. Try again.");
+	expect(host.textContent).toContain("Sift couldn't save your answer. Try again.");
 });
 
 /*

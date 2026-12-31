@@ -16,12 +16,12 @@ export function discardGroupsAsks(groups: number, looksLike?: string): Question 
 		? {
 				title: `Discard ${theGroup(looksLike)}?`,
 				consequence:
-					'The group moves to Discarded, so Sift stops asking who it is. You can restore the group there, and no file is changed.'
+					"Sift stops asking who this is. You can restore the group in Discarded groups. This doesn't change your files."
 			}
 		: {
 				title: `Discard these ${counted(groups)} groups?`,
 				consequence:
-					'The groups move to Discarded, so Sift stops asking who they are. You can restore the groups there, and no file is changed.'
+					"Sift stops asking who these are. You can restore the groups in Discarded groups. This doesn't change your files."
 			};
 }
 
@@ -31,12 +31,12 @@ export function discardFacesAsks(faces: number): Question {
 		? {
 				title: 'Discard this face?',
 				consequence:
-					'This face moves to Discarded as a new group, where you can restore the face. The rest of this group stays, and no file is changed.'
+					"This moves the face to its own group in Discarded groups, where you can restore it. This doesn't change your files."
 			}
 		: {
 				title: `Discard these ${counted(faces)} faces?`,
 				consequence:
-					'These faces move to Discarded as a new group, where you can restore the faces. The rest of this group stays, and no file is changed.'
+					"This moves the faces to their own group in Discarded groups, where you can restore them. This doesn't change your files."
 			};
 }
 
@@ -50,8 +50,8 @@ export function deleteFacesAsks(faces: number): Question {
 /** What deleting this many faces does, whichever screen asks. */
 export function deletingFacesDoes(faces: number): string {
 	return faces === 1
-		? "This face is deleted permanently, and Sift won't find the face again in the file it came from. This can't be undone, and no file is deleted."
-		: "These faces are deleted permanently, and Sift won't find these faces again in the files they came from. This can't be undone, and no file is deleted.";
+		? "This permanently deletes the face, and Sift won't find it again in that file. It doesn't delete the file."
+		: "This permanently deletes the faces, and Sift won't find them again in those files. It doesn't delete the files.";
 }
 
 export function deleteGroupsAsks(groups: number, faces: number, looksLike?: string): Question {

@@ -50,7 +50,7 @@ const APPLIED = {
 	creates: []
 } as unknown as Match;
 
-const NOT_ASKED = "Sift couldn't ask the stash-boxes about this file.";
+const NOT_ASKED = "Sift couldn't look up this file on your stash-boxes.";
 
 let drawn: Record<string, unknown> | null = null;
 const onapplied = vi.fn();
@@ -105,7 +105,7 @@ describe('a file that could not be asked about', () => {
 		await draw();
 
 		expect(problem()).toBe(NOT_ASKED);
-		expect(text()).not.toContain('No stash-box recognized this file');
+		expect(text()).not.toContain('None of your stash-boxes recognized this file');
 		expect(document.querySelector('[aria-busy="true"]')).toBeNull();
 	});
 });
@@ -113,12 +113,12 @@ describe('a file that could not be asked about', () => {
 describe('asking again about a file already answered', () => {
 	it("says why it was refused in the server's words, and keeps the answer it had", async () => {
 		await draw();
-		mocks.enrich.mockResolvedValue('This file is kept local.');
+		mocks.enrich.mockResolvedValue('This file has lookups turned off.');
 
 		await press('Identify again');
 
 		expect(mocks.enrich).toHaveBeenLastCalledWith(['a1'], { quiet: true, again: true });
-		expect(problem()).toBe('This file is kept local.');
+		expect(problem()).toBe('This file has lookups turned off.');
 		expect(text()).toContain('StashDB matched the tide clip');
 		expect(text()).not.toContain('found nothing new');
 	});
@@ -134,7 +134,7 @@ describe('asking again about a file already answered', () => {
 		await press('Identify again');
 
 		expect(problem()).toBeUndefined();
-		expect(text()).toContain('Sift asked again and found nothing new, so this answer stands.');
+		expect(text()).toContain("Sift looked this file up again and didn't find anything new.");
 	});
 });
 
@@ -146,7 +146,7 @@ describe('an answer already applied', () => {
 		await press('Discard');
 
 		expect(mocks.refuse.mock.calls).toEqual([[[APPLIED]]]);
-		expect(problem()).toBe("That match couldn't be discarded.");
+		expect(problem()).toBe("Sift couldn't discard that match.");
 		expect(text()).toContain('StashDB matched the tide clip');
 		expect(button('Discard')?.disabled).toBe(false);
 		expect(mocks.show).not.toHaveBeenCalled();

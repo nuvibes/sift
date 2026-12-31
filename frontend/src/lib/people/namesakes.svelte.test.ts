@@ -69,10 +69,10 @@ it('asks about the person who has it, and adds the faces to them', async () => {
 	await settle();
 
 	expect(heading()).toBe(
-		'Add these faces to Wren Halloway, or create another person of that name?'
+		'Add these faces to Wren Halloway, or create another Person with the same name?'
 	);
 	expect(sentence()).toBe(
-		'Two people can share a name, so check that these faces are the same person.'
+		'Two People can have the same name, so check that these faces are the same Person.'
 	);
 	expect(post).toHaveBeenCalledTimes(1);
 
@@ -111,7 +111,7 @@ it('says the alias somebody was found by', async () => {
 	void question.create('e1', 'Wren Halloway');
 	await settle();
 
-	expect(heading()).toBe('Add these faces to Neve Arbor, or create a person called Wren Halloway?');
+	expect(heading()).toBe('Add these faces to Neve Arbor, or create a Person called Wren Halloway?');
 	expect(sentence()).toBe('Neve Arbor is also known as Wren Halloway.');
 });
 

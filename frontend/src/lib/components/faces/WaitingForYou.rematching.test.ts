@@ -56,9 +56,9 @@ afterEach(() => {
 
 it('says whose face the rest of the library is matched against', () => {
 	expect(matchingSaid('Marisol Vane')).toBe(
-		"Sift is matching the rest of the library against Marisol's face"
+		'Sift is checking your library for more matches for Marisol'
 	);
-	expect(matchingSaid(null)).toBe('Sift is matching the rest of the library against their face');
+	expect(matchingSaid(null)).toBe('Sift is checking your library for more matches');
 });
 
 it('marks her while a re-match is queued or running, and not once it has run', async () => {
@@ -122,6 +122,6 @@ it('draws the mark on her page with the sentence', async () => {
 	flushSync();
 
 	expect(host.querySelector('.working [role="status"]')?.getAttribute('aria-label')).toBe(
-		"Sift is matching the rest of the library against Marisol's face"
+		'Sift is checking your library for more matches for Marisol'
 	);
 });

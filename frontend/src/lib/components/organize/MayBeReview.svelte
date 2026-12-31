@@ -77,8 +77,8 @@
 	/* What the page is about, in the card's own words: a count of faces and who they may be. */
 	const heading = $derived(
 		name === null
-			? 'Faces that may be one person'
-			: `${left === 1 ? 'One face' : `${counted(left)} faces`} that may be ${name}`
+			? 'Faces that could be one Person'
+			: `${left === 1 ? 'One face' : `${counted(left)} faces`} that could be ${name}`
 	);
 
 	/* Who each face's answer names: the person, or "them" until the name has been read. One value,
@@ -159,7 +159,7 @@
 			decided(named, answer.decision_id ?? null);
 			if (here(asked)) await goto(`/organize/${FROM}`);
 		} catch {
-			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
+			toasts.show("Sift couldn't confirm those faces", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -176,8 +176,8 @@
 			const answer = await rejectFace(face.track_id, about.personId);
 			decided(
 				[
-					"That face won't be suggested for ",
-					about.name ? thing('person', about.personId, about.name) : 'this person',
+					"Sift won't suggest that face for ",
+					about.name ? thing('person', about.personId, about.name) : 'this Person',
 					' again'
 				],
 				answer.decision_id ?? null,
@@ -204,13 +204,13 @@
 			const answer = await rejectGroups(personId, [pileId]);
 			decided(
 				answer.changed === 1
-					? "That face won't be suggested for this person again"
-					: `${counted(answer.changed)} faces won't be suggested for this person again`,
+					? "Sift won't suggest that face for this Person again"
+					: `Sift won't suggest those ${counted(answer.changed)} faces for this Person again`,
 				answer.decision_id ?? null
 			);
 			if (here(asked)) await goto(`/organize/${FROM}`);
 		} catch {
-			toasts.show("Those suggestions couldn't be discarded", { tone: 'error' });
+			toasts.show("Sift couldn't discard those suggestions", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -236,15 +236,15 @@
 	{#if loading && faces.length === 0}
 		<PanelLoading of="faces" pressed />
 	{:else if missing}
-		<Empty scope="page" icon="face" title="This group has been answered">
-			This group was named, discarded or regrouped after you opened Organize.
+		<Empty scope="page" icon="face" title="You already answered this group">
+			Someone named, discarded or changed this group after you opened Organize.
 			<a href={`/organize/${FROM}`}>Back to Faces</a>
 		</Empty>
 	{:else if failed}
 		<Problem message="Sift couldn't load this page. Try again in a moment." />
 	{:else if faces.length === 0}
 		<Empty scope="page" icon="face" title="Nothing left to review">
-			Every face in this group has been answered.
+			You reviewed every face in this group.
 			<a href={`/organize/${FROM}`}>Back to Faces</a>
 		</Empty>
 	{:else}

@@ -151,12 +151,12 @@
 	{:else if failed}
 		<Problem
 			{failure}
-			message="Folders added without asking couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load folders added without asking. Reload the page to try again."
 		/>
 	{:else if filed.length === 0}
-		<Empty scope="page" icon="folder_supervised" title="Nothing added without asking">
-			When a folder's faces or name already match a person in your library, Sift adds its files to
-			that person and lists the folder here.
+		<Empty scope="page" icon="folder_supervised" title="No folders added automatically">
+			When Sift already recognizes the Person in a folder, it adds the folder's files to them and
+			lists the folder here.
 		</Empty>
 	{:else}
 		<CardWall>

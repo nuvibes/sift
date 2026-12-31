@@ -89,8 +89,8 @@
 		const waits = taskList.row('scan')?.when === 'press';
 		toasts.show(
 			waits
-				? `Sift will try ${what} again in the next scan, which starts when you press Scan now`
-				: `Sift will try ${what} again in the next scan`,
+				? `Sift tries ${what} again during the next scan, which starts when you click Scan now`
+				: `Sift tries ${what} again during the next scan`,
 			waits
 				? { action: { label: 'Scan now', run: () => void pressTask('scan', 'now') } }
 				: { tone: 'success' }
@@ -143,11 +143,11 @@
 	{:else if !refused.loaded}
 		<Problem
 			failure={refused.failure}
-			message="Skipped files couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load skipped files. Reload the page to try again."
 		/>
 	{:else if refused.skippedCount === 0}
 		<Empty scope="page" icon="rule_folder" title="Nothing skipped">
-			Files Sift can't import, and files you removed from Sift, appear here.
+			No skipped files. Files Sift can't import and files you removed from Sift appear here.
 		</Empty>
 	{:else}
 		{#each refused.leftAlone as root (root.root_id)}
@@ -189,7 +189,7 @@
 		{/each}
 	{/if}
 	{#if refused.loaded && refused.hiddenLeftOut}
-		<p class="left-out">Unlock Hidden to include files removed from Sift.</p>
+		<p class="left-out">Unlock Hidden to include hidden files you removed from Sift.</p>
 	{/if}
 </section>
 

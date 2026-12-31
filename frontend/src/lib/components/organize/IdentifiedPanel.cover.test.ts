@@ -36,7 +36,7 @@ vi.mock('$lib/people/faces.svelte', async (importOriginal) => ({
 }));
 vi.mock('$lib/shell/toasts.svelte', () => ({ toasts: { show: mocks.show } }));
 
-const REFUSED = "Those faces couldn't be confirmed";
+const REFUSED = "Sift couldn't confirm those faces";
 
 function person(id: string, name: string, over: Partial<IdentifiedPerson> = {}): IdentifiedPerson {
 	return {
@@ -136,7 +136,7 @@ describe('a Yes the server refuses', () => {
 		await press(bar(), 'Yes (7)');
 
 		expect(mocks.show.mock.calls).toEqual([[REFUSED, { tone: 'error' }]]);
-		expect(words(bar())).toContain('2 people');
+		expect(words(bar())).toContain('2 People');
 		expect(words(bar())).toContain('Yes (7)');
 	});
 });
@@ -163,7 +163,7 @@ describe('picking people', () => {
 		pointer('pointerdown');
 		await vi.advanceTimersByTimeAsync(400);
 		flushSync();
-		expect(words(bar())).toContain('1 person');
+		expect(words(bar())).toContain('1 Person');
 		expect(words(bar())).toContain('Yes (4)');
 	});
 
@@ -171,15 +171,15 @@ describe('picking people', () => {
 		await shown(BRYN, ESME);
 		pick(0);
 		pick(1);
-		expect(words(bar())).toContain('2 people');
+		expect(words(bar())).toContain('2 People');
 
 		expect(key({ key: 'z', ctrlKey: true }).defaultPrevented).toBe(true);
-		expect(words(bar())).toContain('1 person');
+		expect(words(bar())).toContain('1 Person');
 		key({ key: 'Z', ctrlKey: true, shiftKey: true });
-		expect(words(bar())).toContain('2 people');
+		expect(words(bar())).toContain('2 People');
 
 		expect(key({ key: 'x' }).defaultPrevented).toBe(false);
-		expect(words(bar())).toContain('2 people');
+		expect(words(bar())).toContain('2 People');
 		key({ key: 'Escape' });
 		await vi.waitFor(() => {
 			flushSync();
@@ -195,13 +195,13 @@ describe('a wall with nobody on it', () => {
 
 		expect(mocks.identifiedPeople).toHaveBeenCalledWith(expect.anything(), null, 'marram');
 		expect(host.textContent).toContain('No people match "marram".');
-		expect(host.textContent).not.toContain('Nobody identified yet');
+		expect(host.textContent).not.toContain('Nobody recognized yet');
 	});
 
 	it('says how people come to be here where nothing was searched for', async () => {
 		await shown();
 
-		expect(host.textContent).toContain('Nobody identified yet');
+		expect(host.textContent).toContain('Nobody recognized yet');
 	});
 });
 

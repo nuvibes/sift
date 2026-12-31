@@ -58,7 +58,7 @@ describe('with no rows', () => {
 		mocks.filed.mockResolvedValue([]);
 		await draw();
 
-		expect(document.body.textContent).toContain('Nothing added without asking');
+		expect(document.body.textContent).toContain('No folders added automatically');
 		expect(document.querySelector('[role="alert"]')).toBeNull();
 	});
 
@@ -67,9 +67,9 @@ describe('with no rows', () => {
 		await draw();
 
 		expect(document.querySelector('[role="alert"]')?.textContent).toContain(
-			"Folders added without asking couldn't be loaded. Reload the page to try again."
+			"Sift couldn't load folders added without asking. Reload the page to try again."
 		);
-		expect(document.body.textContent).not.toContain('Nothing added without asking');
+		expect(document.body.textContent).not.toContain('No folders added automatically');
 	});
 });
 

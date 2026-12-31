@@ -264,7 +264,7 @@ describe('deleting faces', () => {
 		dialogButton('Delete permanently').click();
 		await settle();
 
-		expect(said).toContain("Those faces couldn't be deleted");
+		expect(said).toContain("Sift couldn't delete those faces");
 	});
 });
 
@@ -291,7 +291,7 @@ describe('the menu on one face', () => {
 		dialogButton('Discard').click();
 		await settle();
 
-		expect(said).toContain("Those faces couldn't be discarded");
+		expect(said).toContain("Sift couldn't discard those faces");
 	});
 
 	it('moves the face aimed at into a group of its own', async () => {
@@ -322,7 +322,7 @@ describe('the menu on one face', () => {
 		dialogButton('Move 1 face').click();
 		await settle();
 
-		expect(said).toContain("Those faces couldn't be moved");
+		expect(said).toContain("Sift couldn't move those faces");
 	});
 });
 
@@ -438,7 +438,7 @@ describe('a group that looks like somebody in a facial fingerprints file', () =>
 		button('Create a person').click();
 		await settle();
 
-		expect(said).toContain("That person couldn't be created");
+		expect(said).toContain("Sift couldn't create that Person");
 		expect(buttons().some((one) => words(one) === 'Create a person')).toBe(true);
 	});
 });
@@ -451,7 +451,7 @@ describe('when the group cannot be shown', () => {
 		await open();
 
 		expect(document.body.textContent).toContain(
-			'This group has been named, discarded or regrouped since this page was opened.'
+			'Someone named, discarded or changed this group after you opened this page.'
 		);
 	});
 

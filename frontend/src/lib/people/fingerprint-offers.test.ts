@@ -47,7 +47,7 @@ it('reads who is waiting for a face from the waiting list', async () => {
 
 it('names the file a group came from and its faces, or says a fingerprints file when none is named', () => {
 	expect(fingerprintQuestion({ name: 'Wren Halloway' })).toBe(
-		'This group looks like Wren Halloway, from a facial fingerprints file. Create a person for them?'
+		'This group looks like Wren Halloway, from a facial fingerprints file. Create a Person for them?'
 	);
 	expect(fingerprintQuestion({ name: 'Wren Halloway', source: 'Studio Faces', faces: 4 })).toMatch(
 		/^This group looks like Wren Halloway, from Studio Faces \(.*4.*\)\. Create a person for them\?$/

@@ -120,7 +120,7 @@ describe('before there is a list', () => {
 		await draw();
 
 		expect(alerts()).toContain(
-			"Exact duplicates couldn't be loaded. Reload the page to try again."
+			"Sift couldn't load exact duplicates. Reload the page to try again."
 		);
 		expect(host.textContent).not.toContain('No exact duplicates');
 	});

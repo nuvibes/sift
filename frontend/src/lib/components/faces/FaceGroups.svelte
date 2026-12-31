@@ -236,7 +236,7 @@
 				tone: 'success'
 			});
 		} catch {
-			toasts.show("That person couldn't be created", { tone: 'error' });
+			toasts.show("Sift couldn't create that Person", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -257,7 +257,7 @@
 			await load();
 			announceSkipped(named, 'face');
 		} catch {
-			toasts.show("Those faces couldn't be named", { tone: 'error' });
+			toasts.show("Sift couldn't name those faces", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -303,7 +303,7 @@
 				return {
 					...verb,
 					disabled: busy || status !== 'ignored',
-					why: one ? "This group isn't discarded" : "These groups aren't discarded"
+					why: one ? "You haven't discarded this group" : "These groups aren't discarded"
 				};
 			}
 			return { ...verb, disabled: verb.disabled || busy };
@@ -347,7 +347,9 @@
 			await load();
 		} catch {
 			toasts.show(
-				ids.length === 1 ? "That group couldn't be restored" : "Those groups couldn't be restored",
+				ids.length === 1
+					? "Sift couldn't restore that group"
+					: "Sift couldn't restore those groups",
 				{ tone: 'error' }
 			);
 		} finally {
@@ -365,7 +367,7 @@
 		} catch {
 			toasts.show(
 				chosen.length === 1
-					? "That group couldn't be discarded"
+					? "Sift couldn't discard that group"
 					: "Those groups couldn't all be discarded",
 				{ tone: 'error' }
 			);
@@ -389,7 +391,7 @@
 			await restoreGroup(group.id);
 			await load();
 		} catch {
-			toasts.show("That group couldn't be restored", { tone: 'error' });
+			toasts.show("Sift couldn't restore that group", { tone: 'error' });
 		}
 	}
 
@@ -442,7 +444,7 @@
 			selection.clear();
 			await load();
 		} catch {
-			toasts.show("Those faces couldn't be deleted", { tone: 'error' });
+			toasts.show("Sift couldn't delete those faces", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -456,7 +458,7 @@
 		if (status !== 'open') return faceCount(group);
 		return group.size === 1
 			? 'One face, waiting for a name'
-			: `${counted(group.size)} faces look like one person`;
+			: `${counted(group.size)} faces that look like one Person`;
 	}
 
 	/* The declared pile verbs behind the chevron, each asking its own confirmation. */
@@ -497,14 +499,14 @@
 		</CardWall>
 	</Loading>
 {:else if failed}
-	<Problem message="Those groups couldn't be loaded." />
+	<Problem message="Sift couldn't load those groups." />
 {:else if groups.length === 0 && quiet}
 	<!-- Nothing: the host draws one empty state for the whole list. -->
 {:else if groups.length === 0}
 	<Empty scope="block">
 		{status === 'open'
-			? "No faces are waiting for a name. Sift groups faces it doesn't recognize here, so you name a person one time instead of in every file."
-			: 'Nothing has been discarded. Groups you discard stay listed here, and you can restore them.'}
+			? "No unnamed faces. Sift groups faces it doesn't recognize here, so you can name a Person once instead of in every file."
+			: 'No discarded groups yet. You can restore groups you discard here.'}
 	</Empty>
 {:else}
 	<CardWall cards={handed ? measure : paging.cards}>
@@ -576,7 +578,7 @@
 						label="Add as person"
 						icon="person_add"
 						kind="person"
-						plural="people"
+						plural="People"
 						inline
 						ask={askPeople}
 						onpick={(choice) => void name(group, choice)}

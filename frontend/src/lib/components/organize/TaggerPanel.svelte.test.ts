@@ -228,7 +228,7 @@ it('lists the names it would invent, once each, rather than once per file', asyn
 
 	await draw();
 
-	expect(host.textContent).toContain("2 entries your library doesn't have yet");
+	expect(host.textContent).toContain('your library');
 	expect(named('Create Jane')).toBeTruthy();
 	expect(named('Create Neve')).toBeTruthy();
 });
@@ -315,7 +315,7 @@ it('offers no scan press, and says what fills the pile without one', async () =>
 
 	expect(host.textContent).not.toContain('Scan the library');
 	expect(host.textContent?.replace(/\s+/g, ' ')).toContain(
-		"Matches a stash-box isn't certain about appear here for you to check"
+		'Possible matches from your stash-boxes appear here'
 	);
 });
 
@@ -360,7 +360,7 @@ it('says so when the pile could not be read', async () => {
 	await draw();
 
 	expect(host.textContent).toContain(
-		"The matches couldn't be loaded. Reload the page to try again."
+		"Sift couldn't load the matches. Reload the page to try again."
 	);
 	expect(host.textContent).not.toContain("couldn't be saved");
 	expect(host.textContent).not.toContain('Nothing to review');

@@ -128,14 +128,14 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-describe('a person', () => {
+describe('a Person', () => {
 	it('is named on every face by one Yes, with the way to undo it', async () => {
 		mocks.confirmLookAlikes.mockResolvedValue({ changed: 4, offered: 2, decision_id: 'r1' });
 		await render(PERSON);
 		yes().click();
 		await settle();
 		expect(mocks.confirmLookAlikes).toHaveBeenCalledWith('p1');
-		expect(told()).toEqual([['4 faces are Wren Halloway. 2 more were suggested.', 'r1']]);
+		expect(told()).toEqual([['4 faces are Wren HallowaySift found 2 more matches.', 'r1']]);
 	});
 
 	it('is said to be under way where a long Yes goes on as a task', async () => {
@@ -152,7 +152,7 @@ describe('a person', () => {
 		await render(PERSON);
 		await pick('No');
 		expect(mocks.rejectLookAlikes).toHaveBeenCalledWith('p1');
-		expect(told()).toEqual([["That face won't be suggested for this person again", null]]);
+		expect(told()).toEqual([["Sift won't suggest that face for this Person again", null]]);
 	});
 
 	it.each(['No, one at a time', 'Show these faces'])(
@@ -172,7 +172,7 @@ describe('whom else a person looks like', () => {
 
 	it('is said and linked where the likeness is the only reason, which says nothing itself', async () => {
 		await render({ ...like, asked: [{ by: 'match', faces: 4 }] });
-		expect(words(detail()!)).toBe('Also looks like Bryn Calloway.');
+		expect(words(detail()!)).toBe('Could also be Bryn Calloway.');
 		expect(detail()!.querySelector('a')?.getAttribute('href')).toBe('/people/p2');
 	});
 
@@ -181,7 +181,7 @@ describe('whom else a person looks like', () => {
 		await render({ ...like, asked }, { ...PERSON, id: 'p3', asked, also_like: null });
 		const said = [...host.querySelectorAll<HTMLElement>('.detail')].map((one) => words(one));
 		expect(said).toEqual([
-			'4 had a match undone. Also looks like Bryn Calloway.',
+			'4 had a match undone. Could also be Bryn Calloway.',
 			'4 had a match undone.'
 		]);
 	});
@@ -202,7 +202,7 @@ describe('a card of groups', () => {
 		await render(GROUPS);
 		await pick('No');
 		expect(mocks.rejectGroups).toHaveBeenCalledWith('p1', ['g1']);
-		expect(told()).toEqual([["12 faces won't be suggested for this person again", 'r3']]);
+		expect(told()).toEqual([["Sift won't suggest those 12 faces for this Person again", 'r3']]);
 	});
 });
 
@@ -226,10 +226,10 @@ describe('an answer that did not land', () => {
 		await pick('No');
 
 		expect(mocks.show.mock.calls.map(([said]) => said)).toEqual([
-			"Those faces couldn't be confirmed",
-			"Those suggestions couldn't be discarded",
-			"Those faces couldn't be confirmed",
-			"Those suggestions couldn't be discarded"
+			"Sift couldn't confirm those faces",
+			"Sift couldn't discard those suggestions",
+			"Sift couldn't confirm those faces",
+			"Sift couldn't discard those suggestions"
 		]);
 		expect(yes().disabled).toBe(false);
 		expect(mocks.decided).not.toHaveBeenCalled();
@@ -251,7 +251,7 @@ describe('two people who look alike', () => {
 		await render(PAIR);
 		const said = words(host);
 		expect(said).toContain(`Are ${PAIR.pair[0].name} and ${PAIR.pair[1].name} the same person?`);
-		expect(said).toContain('Their pictures are 62% alike.');
+		expect(said).toContain('Their faces are 62% similar.');
 		const links = [...host.querySelectorAll('li a')].map((one) => one.getAttribute('href'));
 		// Somebody with no face named as them stands as their own picture, with no faces to open.
 		expect(links).toEqual(['/organize/known-people/p1?via=faces', '/people/p1', '/people/p2']);
@@ -271,7 +271,7 @@ describe('two people who look alike', () => {
 		mocks.sayDifferent.mockRejectedValue(new Error('down'));
 		await render(PAIR);
 		await pick('Different people');
-		expect(mocks.show).toHaveBeenCalledWith("That answer couldn't be saved", { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledWith("Sift couldn't save that answer", { tone: 'error' });
 		expect(mocks.decided).not.toHaveBeenCalled();
 	});
 

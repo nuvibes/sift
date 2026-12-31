@@ -110,8 +110,8 @@
 		const gone = `Deleted ${copy.path ?? copy.filename} from your disk. `;
 		const file = (text: string) => thing('asset', asset.asset_id, text);
 		return others.length === 1
-			? [gone, 'The copy at ', file(others[0].path ?? others[0].filename), ' is kept.']
-			: [gone, file(others[0].filename), ` keeps its other ${counted(others.length)} copies.`];
+			? [gone, 'You still have the copy at ', file(others[0].path ?? others[0].filename), '.']
+			: [gone, file(others[0].filename), ` still has ${counted(others.length)} other copies.`];
 	}
 
 	async function doRelease() {
@@ -145,7 +145,7 @@
 	);
 	/* "the marked copy", which may be a hand's choice. */
 	const pageConsequence = $derived(
-		`Across ${counted(view.redundancies.length)} ${view.redundancies.length === 1 ? 'file' : 'files'}, Sift keeps the marked copy of each and permanently deletes the other ${pageGoing.length} from your disk, freeing ${pageFrees}. This can't be undone, and every file keeps its tags and rating.`
+		`For ${counted(view.redundancies.length)} ${view.redundancies.length === 1 ? 'file' : 'files'}, Sift keeps the marked copy and permanently deletes the other ${pageGoing.length} from your disk. This frees up ${pageFrees}. Each file keeps its Tags and rating.`
 	);
 
 	function copiesSaid(count: number): string {
@@ -187,8 +187,8 @@
 		const files = view.totalRedundant === 1 ? 'file' : 'files';
 		/* The pager says the position; no second readout. */
 		const shown = '';
-		const hidden = view.concealed > 0 ? ' Some of these files are in Hidden.' : '';
-		return `${formatBytes(view.totalReclaimable)} could be freed across ${counted(view.totalRedundant)} ${files}.${shown}${hidden}`;
+		const hidden = view.concealed > 0 ? ' Some of these files are hidden.' : '';
+		return `${formatBytes(view.totalReclaimable)} could be freed up by deleting extra copies of ${counted(view.totalRedundant)} ${files}.${shown}${hidden}`;
 	});
 </script>
 
@@ -205,11 +205,11 @@
 	{:else if !view.loaded}
 		<Problem
 			failure={view.failure}
-			message="Exact duplicates couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load exact duplicates. Reload the page to try again."
 		/>
 	{:else if view.totalRedundant === 0}
 		<Empty scope="page" icon="file_copy" title="No exact duplicates">
-			No file is stored more than once, so there's nothing to delete.
+			You don't have identical files in more than one location.
 		</Empty>
 	{:else}
 		<!-- The near-duplicate queue's strip. -->
@@ -276,7 +276,7 @@
 										</p>
 
 										{#if copy.location_id === keeper}
-											<p class="kept"><Icon name="check_circle" /> Keeping this one</p>
+											<p class="kept"><Icon name="check_circle" /> Keeping this copy</p>
 										{:else}
 											<div class="acts">
 												<!--
@@ -332,7 +332,7 @@
 	bind:open={releaseOpen}
 	title="Delete this copy?"
 	consequence={releasing
-		? `${releasing.copy.path ?? releasing.copy.filename} is deleted from your disk, freeing ${releaseFrees}, and this can't be undone. The file stays in its other ${releasing.asset.copies.length - 1 === 1 ? 'location' : 'locations'} and keeps its tags and rating.`
+		? `This permanently deletes ${releasing.copy.path ?? releasing.copy.filename} from your disk and frees up ${releaseFrees}. You still have the file in its other ${releasing.asset.copies.length - 1 === 1 ? 'location' : 'locations'}, with its Tags and rating.`
 		: ''}
 	confirmLabel="Delete copy"
 	destructive

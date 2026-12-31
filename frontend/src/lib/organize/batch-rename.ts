@@ -28,7 +28,7 @@ export function startingTemplate(count: number): string {
 /** The two answers to a name that is already taken, in the words the sheet offers them. */
 export const ON_CLASH: { value: OnClash; label: string }[] = [
 	{ value: 'number', label: 'Add the next number' },
-	{ value: 'skip', label: 'Leave that file as it is' }
+	{ value: 'skip', label: "Don't rename the file" }
 ];
 
 /** The order the words are offered in: the ones people reach for first. */
@@ -102,7 +102,7 @@ export function insertWord(
  * what the clashes do, and how many keep their names. */
 export function summary(preview: RenamePreview, onClash: OnClash): string {
 	const said: string[] = [];
-	if (preview.renaming === 0) said.push('No file gets a new name.');
+	if (preview.renaming === 0) said.push('No files get a new name.');
 	else if (preview.renaming === preview.total)
 		said.push(
 			preview.total === 1
@@ -113,21 +113,21 @@ export function summary(preview: RenamePreview, onClash: OnClash): string {
 	if (preview.numbered > 0)
 		said.push(
 			preview.numbered === 1
-				? 'One name was taken, so that file gets the next number added.'
-				: `${counted(preview.numbered)} names were taken, so those files get the next number added.`
+				? 'One name already exists, so Sift adds the next number to it.'
+				: `${counted(preview.numbered)} names already exist, so Sift adds the next number to each one.`
 		);
 	const leftAlone = preview.clashes - preview.numbered;
 	if (onClash === 'skip' && leftAlone > 0)
 		said.push(
 			leftAlone === 1
-				? 'One name is taken, so that file keeps its name.'
-				: `${counted(leftAlone)} names are taken, so those files keep theirs.`
+				? 'One name already exists, so that file keeps its current name.'
+				: `${counted(leftAlone)} names already exist, so those files keep their current names.`
 		);
 	if (preview.refused > 0)
 		said.push(
 			preview.refused === 1
-				? "One file can't be renamed."
-				: `${counted(preview.refused)} files can't be renamed.`
+				? "Sift can't rename one file."
+				: `Sift can't rename ${counted(preview.refused)} files.`
 		);
 	return said.join(' ');
 }
@@ -145,7 +145,9 @@ export function keptSaid(done: RenameDone): ToastPiece[] {
 	if (kept.length === 0) return [];
 	const files = kept.map((one) => ({ id: one.asset_id, name: one.name }));
 	const why =
-		kept.length === 1 ? kept[0].reason : (done.kept_because ?? 'Rename one by itself to see why.');
+		kept.length === 1
+			? kept[0].reason
+			: (done.kept_because ?? 'Rename one of them separately to see why.');
 	return [
 		...filesNamed(files),
 		{ text: kept.length === 1 ? ` kept its name. ${why}` : ` kept their names. ${why}` }
@@ -156,11 +158,11 @@ export function keptSaid(done: RenameDone): ToastPiece[] {
 export function rowNote(row: RenameRow): string | null {
 	switch (row.state) {
 		case 'numbered':
-			return 'Name taken, numbered';
+			return 'Name exists, number added';
 		case 'taken':
 			return 'Name taken';
 		case 'twice':
-			return 'Another file takes this name';
+			return 'Another file already has this name';
 		case 'same':
 			return 'Keeps its name';
 		case 'refused':

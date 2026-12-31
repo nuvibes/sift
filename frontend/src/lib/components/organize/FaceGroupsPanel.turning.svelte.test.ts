@@ -155,7 +155,7 @@ it('says so when the list opened could not be read, and leaves no count of the o
 	goes('faces-to-name?show=small');
 	await answered('refuse');
 	expect(host.querySelector('[role="alert"]')?.textContent).toContain(
-		"The groups couldn't be loaded. Reload the page to try again."
+		"Sift couldn't load the groups. Reload the page to try again."
 	);
 	expect([groups(), loading()]).toEqual([0, false]);
 	expect(pager).toMatchObject({ total: 0 });

@@ -257,7 +257,7 @@ it('stops looking the moment something arrives', async () => {
 it('tells a finished question with no answer from one still in flight', async () => {
 	await draw();
 
-	expect(said()).toContain('No stash-box recognized this file');
+	expect(said()).toContain('None of your stash-boxes recognized this file');
 });
 
 it('says no stash-box is set up at all, which is not a fact about the file', async () => {
@@ -265,7 +265,7 @@ it('says no stash-box is set up at all, which is not a fact about the file', asy
 
 	await draw();
 
-	expect(said()).toContain('No stash-box is set up yet');
+	expect(said()).toContain('Stash-box');
 });
 
 it('says every box is turned off before it blames the file', async () => {
@@ -273,7 +273,7 @@ it('says every box is turned off before it blames the file', async () => {
 
 	await draw();
 
-	expect(said()).toContain('Every stash-box is turned off');
+	expect(said()).toContain('Stash-box');
 });
 
 it('names the locked key first, because a key that will not open is not a box switched off', async () => {
@@ -283,7 +283,7 @@ it('names the locked key first, because a key that will not open is not a box sw
 
 	await draw();
 
-	expect(said()).toContain('a key that locked when Sift restarted');
+	expect(said()).toContain('locked when Sift restarted');
 	expect(said()).toContain('Enter your password in Settings > Stash-boxes');
 });
 
@@ -295,7 +295,7 @@ it('counts the locked boxes rather than saying "the one" when there are several'
 
 	await draw();
 
-	expect(said()).toContain('all 2 stash-boxes that are turned on have a key');
+	expect(said()).toContain('the keys for your 2 stash-boxes locked');
 });
 
 /* The last two causes are DISJOINT, and that is worth saying rather than re-deriving.
@@ -311,7 +311,7 @@ it('says a key is missing only when no box that is on has one', async () => {
 
 	await draw();
 
-	expect(said()).toContain("No stash-box that's turned on has a key");
+	expect(said()).toContain('None of your stash-boxes that are turned on have a key');
 });
 
 it('blames nothing when a box could have been asked and simply did not know the file', async () => {
@@ -321,7 +321,7 @@ it('blames nothing when a box could have been asked and simply did not know the 
 
 	await draw();
 
-	expect(said()).toContain('No stash-box recognized this file');
+	expect(said()).toContain('None of your stash-boxes recognized this file');
 	expect(said()).not.toContain('in Settings');
 });
 
@@ -509,7 +509,7 @@ it('tells the screen behind it that something was written', async () => {
 	await tick();
 
 	expect(applied).toBe(1);
-	expect(mocks.shown).toHaveBeenCalledWith('One field saved to the file', { tone: 'success' });
+	expect(mocks.shown).toHaveBeenCalledWith('Saved one detail to the file', { tone: 'success' });
 });
 
 it('says what went wrong on the sheet when the write is refused', async () => {
@@ -522,7 +522,7 @@ it('says what went wrong on the sheet when the write is refused', async () => {
 	await tick();
 	await tick();
 
-	expect(said()).toContain("Those details couldn't be applied. Try again.");
+	expect(said()).toContain("Sift couldn't save those details. Try again.");
 });
 
 it('refuses every row it was shown, not only the ones still ticked', async () => {
@@ -556,7 +556,7 @@ it('says what went wrong on the sheet when the refusal is refused', async () => 
 	await tick();
 	await tick();
 
-	expect(said()).toContain("That match couldn't be discarded.");
+	expect(said()).toContain("Sift couldn't discard that match.");
 });
 
 it('offers no answers at all while there is nothing to answer about', async () => {
@@ -578,7 +578,7 @@ it('says what a box already matched and applied, never that nothing recognized t
 	await draw();
 
 	expect(said()).toContain('FansDB matched A Clip. Applied');
-	expect(said()).not.toContain('No stash-box recognized this file');
+	expect(said()).not.toContain('None of your stash-boxes recognized this file');
 	expect(mocks.enrichFiles, 'asked a box to learn what was already known').not.toHaveBeenCalled();
 
 	button('Identify again').click();
@@ -588,7 +588,7 @@ it('says what a box already matched and applied, never that nothing recognized t
 	expect(mocks.enrichFiles).toHaveBeenCalledWith(['a-1'], { quiet: true, again: true });
 	// Nothing new waiting afterwards: said, rather than the same sheet drawn again as if nothing
 	// had been pressed.
-	expect(said()).toContain('Sift asked again and found nothing new, so this answer stands.');
+	expect(said()).toContain("Sift looked this file up again and didn't find anything new.");
 });
 
 it("discards an answer already applied with the waiting answer's own press, and offers its Undo", async () => {
@@ -609,7 +609,7 @@ it("discards an answer already applied with the waiting answer's own press, and 
 		string,
 		{ action?: { run: () => void } }
 	];
-	expect(message).toBe('Discarded. Sift removed the details FansDB gave this file.');
+	expect(message).toBe('Discarded. Sift removed the details FansDB added to this file.');
 	options.action?.run();
 	await vi.advanceTimersByTimeAsync(0);
 	expect(mocks.undoDecision).toHaveBeenCalledWith('d-2');

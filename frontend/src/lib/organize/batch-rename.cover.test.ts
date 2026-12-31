@@ -34,7 +34,7 @@ it('says why a row keeps its name, or that another file takes it', () => {
 	const note = (state: RenameRow['state']) =>
 		rowNote({ asset_id: 'a', before: 'a.mp4', after: 'b.mp4', reason: null, state });
 	expect(note('taken')).toBe('Name taken');
-	expect(note('twice')).toBe('Another file takes this name');
+	expect(note('twice')).toBe('Another file already has this name');
 	expect(note('same')).toBe('Keeps its name');
 	expect(note('refused')).toBe("Can't be renamed");
 });

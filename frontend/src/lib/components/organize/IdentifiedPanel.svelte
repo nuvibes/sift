@@ -194,7 +194,7 @@
 			}
 			await load();
 		} catch {
-			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
+			toasts.show("Sift couldn't confirm those faces", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -214,7 +214,7 @@
 			);
 			await load();
 		} catch {
-			toasts.show("Those names couldn't be cleared", { tone: 'error' });
+			toasts.show("Sift couldn't clear those names", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -299,7 +299,7 @@
 			}
 			await load();
 		} catch {
-			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
+			toasts.show("Sift couldn't confirm those faces", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -312,8 +312,8 @@
 {#snippet tabTools()}
 	<span class="tab-tools">
 		<WallControls
-			noun="person"
-			plural="people"
+			noun="Person"
+			plural="People"
 			bind:term
 			onsettled={(typed) => words.write(address.url, typed)}
 		/>
@@ -352,8 +352,8 @@
 		<!-- A search that found nobody says so: a wall narrowed to nothing is not an empty one. -->
 		<Empty scope="page" icon="search">{emptyWallSays('people', addressWords, false, '')}</Empty>
 	{:else if people.length === 0}
-		<Empty scope="page" icon="person" title="Nobody identified yet">
-			People appear here as their faces are named. Start by naming a group under Unnamed faces.
+		<Empty scope="page" icon="person" title="Nobody recognized yet">
+			People appear here after you name their faces. Start with a group in Unnamed faces.
 		</Empty>
 	{:else}
 		<!-- No count of its own: the tab and the pager say it. -->
@@ -487,7 +487,7 @@
 <!-- The bar counts people, the button faces. No refusal here: a selection spans people, with
 no one screen to open. -->
 
-<ActionBar count={picked.length} noun="person" plural="people" onclear={() => selection.clear()}>
+<ActionBar count={picked.length} noun="Person" plural="People" onclear={() => selection.clear()}>
 	{#snippet actions()}
 		<Button tone="primary" disabled={momentary(busy !== null)} onclick={() => void agreeToPicked()}>
 			<Icon name="check" size={16} />

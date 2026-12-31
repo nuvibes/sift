@@ -125,7 +125,7 @@ describe('over a folder', () => {
 		[
 			'in its own where the server gave none',
 			new Error('x'),
-			"The folder's files couldn't be read."
+			"Sift couldn't load the folder's files."
 		]
 	])('says so when the files cannot be read, %s, and plans nothing', async (_, failure, words) => {
 		calls.folder.mockRejectedValue(failure);
@@ -182,7 +182,7 @@ describe('the words in the box', () => {
 
 		calls.preview.mockRejectedValueOnce(new Error('no answer'));
 		await type('{n}');
-		expect(said()).toContain("Sift couldn't work out the new names.");
+		expect(said()).toContain("Sift couldn't create the new names.");
 	});
 
 	it('are answered by the last question asked, whichever answer lands last', async () => {
@@ -206,8 +206,8 @@ describe('a long batch', () => {
 		await show();
 		const more = [...document.querySelectorAll('.more')].map((one) => words(one));
 		expect(more).toEqual([
-			`The first 2 of ${(1200).toLocaleString()} files are shown. The rest follow the same rule.`,
-			'Sift renames these files as a task, so you can keep working. Follow the task in Activity.'
+			`The first 2 of ${(1200).toLocaleString()} files are shown. The rest use the same template.`,
+			'Sift renames these files in the background, so you can keep working. You can follow the task in Activity.'
 		]);
 	});
 });
@@ -218,7 +218,7 @@ describe('a rename that does not land', () => {
 		await show();
 		await submit();
 		expect(props.open).toBe(true);
-		expect(said()).toContain("The files couldn't be renamed.");
+		expect(said()).toContain("Sift couldn't rename the files.");
 		expect(box().disabled).toBe(false);
 		expect(ondone).not.toHaveBeenCalled();
 		expect(calls.toast).not.toHaveBeenCalled();

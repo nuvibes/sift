@@ -107,7 +107,7 @@
 	function saidOf(one: Disagreement, takeTheirs: boolean): string {
 		const field = labelOf(one).toLowerCase();
 		return takeTheirs
-			? `Took ${one.box_name}'s ${field} for ${one.name}: ${theirsOf(one)}, where you had ${mineOf(one)}`
+			? `Used ${one.box_name}'s ${field} for ${one.name}: ${theirsOf(one)}, instead of ${mineOf(one)}`
 			: `Kept your ${field} for ${one.name}: ${mineOf(one)}, not ${one.box_name}'s ${theirsOf(one)}`;
 	}
 
@@ -133,7 +133,7 @@
 	}
 </script>
 
-<section class="pile" aria-label="Where a stash-box disagrees">
+<section class="pile" aria-label="Details that don't match a stash-box">
 	<!-- No heading of its own: the line above already says what these are. -->
 	<Problem message={failed} />
 
@@ -173,7 +173,7 @@
 									Keep yours
 								</Button>
 								<Button type="button" tone="primary" onclick={() => choose(one, true)}>
-									Take theirs
+									Use theirs
 								</Button>
 							</div>
 						</td>

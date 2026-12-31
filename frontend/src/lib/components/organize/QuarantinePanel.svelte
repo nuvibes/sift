@@ -73,12 +73,11 @@
 	{:else if !refused.loaded}
 		<Problem
 			failure={refused.failure}
-			message="Quarantined files couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load quarantined files. Reload the page to try again."
 		/>
 	{:else if refused.moved.length === 0}
 		<Empty scope="page" icon="shield" title="Nothing quarantined">
-			Downloads that turned out not to be the photo or video the Site promised appear here, so they
-			never reach your library.
+			Downloads that turned out not to be a photo or video appear here.
 		</Empty>
 	{:else}
 		<DataRows items={refused.moved} key={(one: Quarantined) => one.id} label="Quarantined files">
@@ -110,7 +109,7 @@
 	bind:open={discardOpen}
 	title="Delete this file?"
 	consequence={discarding
-		? `${discarding.original_name} is permanently deleted from the computer running Sift, which has no other copy. The file was never imported, so your library doesn't change.`
+		? `This permanently deletes ${discarding.original_name} from the computer running Sift. The file isn't in your library.`
 		: ''}
 	confirmLabel="Delete permanently"
 	destructive

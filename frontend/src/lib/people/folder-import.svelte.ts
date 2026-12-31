@@ -10,7 +10,7 @@ import type { components } from '$lib/api/schema';
 const FOLDER_IMPORT = 'face_folder_import';
 
 /** What the row says before the task's own note arrives. */
-export const READING_THE_FOLDER = 'Reading the folder\u2026';
+export const READING_THE_FOLDER = 'Loading the folder\u2026';
 
 type Started = { job_id: string };
 type JobRow = components['schemas']['JobView'];
@@ -39,13 +39,13 @@ export async function importFolderFromDevice(files: File[]): Promise<string> {
 /** The press's refusal, in the words the screen shows. */
 export function refusalOfImport(error: unknown): string {
 	if (error instanceof ApiError && error.status === 409) {
-		return 'Turn on face recognition before importing a folder.';
+		return 'Turn on facial recognition before you import a folder.';
 	}
 	if (error instanceof ApiError && error.status === 413) {
-		return 'That folder is larger than Sift can import in one go. Import the folder in parts.';
+		return 'That folder is too large. Import it in smaller parts.';
 	}
 	if (error instanceof ApiError && error.status === 400 && error.detail) return error.detail;
-	return "Couldn't import that folder. Try again.";
+	return "Sift couldn't import that folder. Try again.";
 }
 
 /** One task's last row, or null when the queue no longer lists it. */
@@ -58,9 +58,9 @@ async function rowOf(jobId: string): Promise<JobRow | null> {
 
 /** How a task that has ended is said on the row: its report, its refusal, or that it stopped. */
 export function endedWith(row: Pick<JobRow, 'state' | 'note' | 'error'> | null): string {
-	if (row === null) return 'The import has finished. Open Activity to see which faces Sift kept.';
+	if (row === null) return 'The import finished. See which faces Sift added in Activity.';
 	if (row.state === 'canceled') {
-		return 'Import canceled. The faces imported before it stopped are kept.';
+		return 'Import canceled. Sift keeps the faces it already imported.';
 	}
 	if (row.state === 'failed') return row.error || "The import couldn't finish.";
 	return row.note || 'The import has finished.';
@@ -100,7 +100,7 @@ class FolderImportWatch extends DownloadWatch {
 				this.folds = row?.state === 'done' ? await foldsOfJob(row.id) : [];
 				return endedWith(row);
 			},
-			"Sift couldn't follow the import. Open Activity to see how the import is going."
+			'Sift lost track of the import. Check it in Activity.'
 		);
 	}
 

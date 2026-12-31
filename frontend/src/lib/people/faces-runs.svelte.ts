@@ -13,7 +13,9 @@ class ModelFetch extends ModelFetchWatch {
 			// Asked afresh: whether the models are here now is the server's answer, however it ended.
 			const state = await faceSettings().catch(() => null);
 			this.settled = state;
-			return state?.ready ? 'The models are installed. Sift can recognize faces now.' : null;
+			return state?.ready
+				? 'Sift downloaded the models. You can use facial recognition now.'
+				: null;
 		});
 	}
 }

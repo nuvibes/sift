@@ -29,18 +29,18 @@ describe('what the plan will do, in words', () => {
 	it('counts what changes, what is numbered and what is left alone', () => {
 		expect(summary(plan(), 'number')).toBe('All 10 files get new names.');
 		expect(summary(plan({ renaming: 7, numbered: 2, clashes: 2 }), 'number')).toBe(
-			'7 of 10 files get new names. 2 names were taken, so those files get the next number added.'
+			'7 of 10 files get new names. 2 names already exist, so Sift adds the next number to each one.'
 		);
 		expect(summary(plan({ renaming: 7, clashes: 3, refused: 1 }), 'skip')).toBe(
-			"7 of 10 files get new names. 3 names are taken, so those files keep theirs. One file can't be renamed."
+			"7 of 10 files get new names. 3 names already exist, so those files keep their current names. Sift can't rename one file."
 		);
-		expect(summary(plan({ renaming: 0 }), 'number')).toBe('No file gets a new name.');
+		expect(summary(plan({ renaming: 0 }), 'number')).toBe('No files get a new name.');
 	});
 
 	it('says why a file does not simply take the new name, and nothing when it does', () => {
 		const row = { asset_id: 'a', before: 'a.mp4', after: 'b.mp4', reason: null };
 		expect(rowNote({ ...row, state: 'renamed' })).toBeNull();
-		expect(rowNote({ ...row, state: 'numbered' })).toBe('Name taken, numbered');
+		expect(rowNote({ ...row, state: 'numbered' })).toBe('Name exists, number added');
 		expect(
 			rowNote({
 				...row,

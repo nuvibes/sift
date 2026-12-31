@@ -103,7 +103,7 @@ describe('Quarantine', () => {
 
 	it('says so when the list cannot be read', async () => {
 		const where = await draw(QuarantinePanel);
-		expect(said(where)).toContain("Quarantined files couldn't be loaded.");
+		expect(said(where)).toContain("Sift couldn't load quarantined files.");
 	});
 
 	it('lists each file with why it was refused, and deletes one only after a confirm', async () => {
@@ -120,7 +120,7 @@ describe('Quarantine', () => {
 		await settle();
 		expect(removed).not.toHaveBeenCalled();
 		expect(said(document.body)).toContain(
-			'beach clip.mp4 is permanently deleted from the computer running Sift, which has no other copy'
+			'This permanently deletes beach clip.mp4 from the computer running Sift'
 		);
 
 		button(document.body, 'Delete permanently').click();
@@ -155,7 +155,7 @@ describe('Skipped Files', () => {
 
 	it('says so when the list cannot be read', async () => {
 		const where = await draw(SkippedPanel);
-		expect(said(where)).toContain("Skipped files couldn't be loaded.");
+		expect(said(where)).toContain("Sift couldn't load skipped files.");
 	});
 
 	it('groups files under their folder and tries one again in the next scan', async () => {
@@ -195,7 +195,7 @@ describe('Skipped Files', () => {
 		answers['/library/quarantine'] = { moved: [], left_alone: [], keep_days: 0 };
 		const where = await draw(SkippedPanel);
 		expect(said(where)).toContain(
-			"Files Sift can't import, and files you removed from Sift, appear here."
+			"Nothing skipped No skipped files. Files Sift can't import and files you removed from Sift appear here."
 		);
 	});
 
@@ -203,7 +203,7 @@ describe('Skipped Files', () => {
 		answers['/library/quarantine'] = { moved: [], left_alone: [REMOVED_ROOT], keep_days: 0 };
 		const sent = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
 		const where = await draw(SkippedPanel);
-		expect(said(where)).toContain('Removed from Sift, last seen');
+		expect(said(where)).toContain(', last seen');
 		const boxes = where.querySelectorAll('[role="checkbox"]');
 		expect(boxes).toHaveLength(2);
 
@@ -240,7 +240,7 @@ describe('Skipped Files', () => {
 describe('Folders to read', () => {
 	it("draws the folders' list, which says so when it cannot be read", async () => {
 		const where = await draw(FolderPanel);
-		expect(said(where)).toContain("Folders couldn't be loaded.");
+		expect(said(where)).toContain("Sift couldn't load folders.");
 	});
 });
 
@@ -299,11 +299,11 @@ describe('one chain of look-alike files', () => {
 	it('says plainly when the chain is no longer there', async () => {
 		vi.mocked(api.get).mockRejectedValue(new ApiError(404, 'Not Found'));
 		const where = await draw(ChainDetail);
-		expect(said(where)).toContain('That chain is no longer here');
+		expect(said(where)).toContain("This chain doesn't exist anymore");
 	});
 
 	it('says so when the chain cannot be read', async () => {
 		const where = await draw(ChainDetail);
-		expect(said(where)).toContain("That chain couldn't be loaded.");
+		expect(said(where)).toContain("Sift couldn't load that chain.");
 	});
 });

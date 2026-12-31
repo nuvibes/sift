@@ -254,7 +254,7 @@ describe('the bar over the faces picked', () => {
 		button('Confirm name').click();
 		await settle();
 
-		expect(said).toContain("Those faces couldn't be confirmed");
+		expect(said).toContain("Sift couldn't confirm those faces");
 	});
 
 	it('asks before deleting, and deletes the faces picked once told to', async () => {
@@ -287,7 +287,7 @@ describe('the bar over the faces picked', () => {
 		dialogButton('Delete permanently').click();
 		await settle();
 
-		expect(said).toContain("Those faces couldn't be deleted");
+		expect(said).toContain("Sift couldn't delete those faces");
 	});
 });
 
@@ -314,7 +314,7 @@ describe('the menu on one face', () => {
 		dialogButton('Discard').click();
 		await settle();
 
-		expect(said).toContain("Those faces couldn't be discarded");
+		expect(said).toContain("Sift couldn't discard those faces");
 	});
 
 	it('clears her name from the face aimed at, in her name', async () => {
@@ -322,7 +322,7 @@ describe('the menu on one face', () => {
 
 		await inMenuOf('f2', 'Clear the name');
 		expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-			"Sift won't suggest Wren Halloway for this face again. Nothing is deleted and no file is touched."
+			"Sift won't suggest Wren Halloway for this face again. This doesn't change your files."
 		);
 		dialogButton('Clear the name Wren Halloway').click();
 		await settle();
@@ -380,7 +380,7 @@ describe('the menu on one face', () => {
 		dialogButton('Clear the name Wren Halloway').click();
 		await settle();
 
-		expect(said).toContain("Those names couldn't be cleared");
+		expect(said).toContain("Sift couldn't clear those names");
 	});
 
 	it('moves the face aimed at into a group of its own', async () => {
@@ -412,7 +412,7 @@ describe('the menu on one face', () => {
 		dialogButton('Move 1 face').click();
 		await settle();
 
-		expect(said).toContain("Those faces couldn't be moved");
+		expect(said).toContain("Sift couldn't move those faces");
 	});
 });
 
@@ -448,7 +448,7 @@ describe('the tab line', () => {
 		button('Yes (2)').click();
 		await settle();
 
-		expect(said).toContain("Those faces couldn't be confirmed");
+		expect(said).toContain("Sift couldn't confirm those faces");
 	});
 
 	it('asks before a No to the page, then takes her name off those faces with a way back', async () => {
@@ -617,7 +617,7 @@ describe('when the faces cannot be shown', () => {
 		};
 		await open();
 
-		expect(document.body.textContent).toContain('These faces have moved');
+		expect(document.body.textContent).toContain('These faces changed');
 	});
 
 	it('says they could not be loaded on any other failure', async () => {
@@ -626,7 +626,7 @@ describe('when the faces cannot be shown', () => {
 		};
 		await open();
 
-		expect(document.body.textContent).toContain("Those faces couldn't be loaded");
+		expect(document.body.textContent).toContain("Sift couldn't load those faces");
 	});
 
 	it('says she is up to date on an empty tab of guesses', async () => {
@@ -640,6 +640,6 @@ describe('when the faces cannot be shown', () => {
 		server.read = (kind) => tab(kind, []);
 		await open('named');
 
-		expect(document.body.textContent).toContain('Faces recognized as this person appear here.');
+		expect(document.body.textContent).toContain('Faces recognized as this Person appear here.');
 	});
 });

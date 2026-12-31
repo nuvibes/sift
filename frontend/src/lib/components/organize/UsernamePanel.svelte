@@ -65,7 +65,7 @@
 			paging.land(page.offset);
 			rememberAnchor(address.url, path, items[0]?.id, page.offset);
 		} catch (error) {
-			failed = faultOr(error, "The usernames couldn't be loaded. Try again.");
+			failed = faultOr(error, "Sift couldn't load the usernames. Try again.");
 		} finally {
 			loading = false;
 		}
@@ -98,8 +98,8 @@
 	 */
 	function asking(one: Username): string {
 		return one.name_candidates > 1
-			? `${counted(one.name_candidates)} people go by this username`
-			: 'Nobody goes by this username yet';
+			? `${counted(one.name_candidates)} People use this username`
+			: 'Nobody has this username yet';
 	}
 
 	/** The Site's shipped mark over the picture's foot, where the pack has one. */
@@ -120,7 +120,7 @@
 	inside
 	title="Usernames to assign"
 	icon="person_add"
-	empty="Nothing to assign. Usernames Sift can't match to one person appear here."
+	empty="No usernames to assign. If Sift can't tell who a username belongs to, it appears here."
 	drawn={items.length}
 	{total}
 	{loading}

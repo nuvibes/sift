@@ -39,9 +39,9 @@
 	const PILES = 7;
 	/* What the empty board says after its first words: what would put something here. */
 	const EMPTY_NEXT =
-		'New questions appear here as files are imported, like a folder named after a person or a ' +
-		'face that may be one of your people.';
-	const EMPTY_SENTENCE = `Sift has done everything it can for you. ${EMPTY_NEXT}`;
+		'New items appear here as you import files, such as a folder named after a Person or ' +
+		'a face Sift thinks it recognizes.';
+	const EMPTY_SENTENCE = `There's nothing to review. ${EMPTY_NEXT}`;
 	/* Whether anything is asking: only once every question is counted, and counted at nought. */
 	const nothingWaiting = $derived(
 		queues.every((one) => one.band !== 'decision' || one.count === 0)
@@ -52,8 +52,8 @@
 
 	$effect(() => {
 		screenBar.publish(mine, {
-			filterable: 'This screen lists things to review, not files',
-			resizable: 'Faces are one size on this screen',
+			filterable: "You can't change this on Organize",
+			resizable: 'Faces only have one size here',
 			playable: "Faces are still pictures, so there's nothing to play"
 		});
 	});
@@ -134,7 +134,7 @@
 				</Empty>
 			{:else}
 				<div class="finished">
-					<Empty scope="block">Nothing needs you right now. {EMPTY_NEXT}</Empty>
+					<Empty scope="block">Nothing needs your input right now. {EMPTY_NEXT}</Empty>
 				</div>
 			{/if}
 		{/if}

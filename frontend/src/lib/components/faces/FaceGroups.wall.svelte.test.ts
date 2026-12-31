@@ -215,12 +215,12 @@ describe('reading the wall', () => {
 		calls.faceGroups.mockRejectedValue(new Error('down'));
 		await render();
 
-		expect(host.textContent).toContain("Those groups couldn't be loaded.");
+		expect(host.textContent).toContain("Sift couldn't load those groups.");
 	});
 
 	it.each([
-		['open', 'No faces are waiting for a name.'],
-		['ignored', 'Nothing has been discarded.']
+		['open', 'No unnamed faces.'],
+		['ignored', 'No discarded groups yet.']
 	])('says what an empty wall of %s groups is for', async (status, sentence) => {
 		calls.faceGroups.mockResolvedValue({ groups: [], total: 0, offset: 0 });
 		await render({ status });
@@ -231,8 +231,8 @@ describe('reading the wall', () => {
 
 describe('when a decision fails', () => {
 	it.each([
-		[1, "That group couldn't be restored"],
-		[2, "Those groups couldn't be restored"]
+		[1, "Sift couldn't restore that group"],
+		[2, "Sift couldn't restore those groups"]
 	])('says so when %i picked could not be restored, and keeps them picked', async (many, said) => {
 		calls.faceGroups.mockResolvedValue({
 			groups: [group('pile-1', 'ignored'), group('pile-2', 'ignored')],
@@ -263,7 +263,7 @@ describe('when a decision fails', () => {
 
 		await press('Create a person');
 
-		expect(calls.shown.mock.calls).toEqual([["That person couldn't be created"]]);
+		expect(calls.shown.mock.calls).toEqual([["Sift couldn't create that Person"]]);
 		expect(host.textContent).toContain('This group looks like Ada Lumen');
 	});
 });

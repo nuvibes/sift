@@ -671,13 +671,13 @@ class Sweep {
 		const files = (read?.items ?? []).map((one) => ({ id: one.id ?? '', name: one.name ?? '' }));
 		const why = this.problem ? ` ${this.problem}` : '';
 		if (!files.some((one) => one.id && one.name))
-			return `${filesSaid(this.failed)} couldn't be read.${why}`;
+			return `Sift couldn't open ${filesSaid(this.failed)}.${why}`;
 		return [
 			...filesNamed(
 				files.map((one) => (one.id ? one : { ...one, name: '' })),
 				this.failed
 			),
-			` couldn't be read.${why}`
+			` couldn't be opened.${why}`
 		];
 	}
 
@@ -686,7 +686,7 @@ class Sweep {
 		// Nothing needed a look. The sweep's own sentence for that says exactly this, is already in
 		// the past tense, and names the reason (the settings), which no sentence here could.
 		if (this.total === 0 && note) return note;
-		const done = 'Sift has finished going through the library.';
+		const done = 'Sift finished scanning your library.';
 		if (this.total === null || this.total === 0) return done;
 		return `${done} ${this.total} ${this.total === 1 ? 'file was' : 'files were'} looked at.`;
 	}
@@ -724,7 +724,7 @@ class Sweep {
 			const still = await faceSettings().catch(() => null);
 			if (still && !still.enabled) {
 				this.#say?.(
-					"Face recognition was turned off, so the files still waiting weren't checked. Faces already found are kept."
+					'Facial recognition was turned off before Sift checked every file. Sift keeps the faces it already found.'
 				);
 				return;
 			}

@@ -113,7 +113,7 @@ it('says which number counts files and which counts subjects', async () => {
 	// `words` collapses the whitespace: what is asserted is the sentence, not where prettier
 	// chose to wrap it.
 	expect(words(host)).toContain('595 files have details from a stash-box');
-	expect(words(host)).toContain('People, Sites and tags');
+	expect(words(host)).toContain('People, Sites and Tags linked to a stash-box');
 });
 
 it('counts one file in the singular', async () => {
@@ -129,7 +129,7 @@ it('says nothing has been enriched rather than drawing an empty list', async () 
 
 	await draw();
 
-	expect(words(host)).toContain('Nothing enriched by a stash-box yet');
+	expect(words(host)).toContain('No stash-box links yet');
 });
 
 it('says so when the ledger could not be read, rather than looking empty', async () => {
@@ -139,7 +139,7 @@ it('says so when the ledger could not be read, rather than looking empty', async
 
 	await draw();
 
-	expect(words(host)).toContain("couldn't be loaded");
+	expect(words(host)).toContain("couldn't load enriched records");
 });
 
 it('reads which kind it shows from the address, so the way back keeps it', async () => {

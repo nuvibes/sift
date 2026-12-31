@@ -276,7 +276,7 @@ describe('naming the faces picked', () => {
 
 		await choose('Wren Halloway');
 
-		expect(said).toEqual(["Those faces couldn't be named"]);
+		expect(said).toEqual(["Sift couldn't name those faces"]);
 		expect(pickedCount()).toBe(1);
 	});
 
@@ -390,7 +390,7 @@ describe('finding the faces to name', () => {
 		await pageMenu('Delete');
 		await press(menuRows().find((one) => words(one) === 'All 3 in this group')!);
 
-		expect(said).toEqual(["The group couldn't be read. Try again in a moment."]);
+		expect(said).toEqual(["Sift couldn't load the group. Try again in a moment."]);
 		expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 	});
 

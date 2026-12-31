@@ -139,8 +139,8 @@
 	/** The card's question whole, so verb and noun agree. */
 	function asked(person: ToCheckItem): string {
 		return person.size === 1
-			? `Does this one face look like ${person.person_name}?`
-			: `Do these ${person.size.toLocaleString()} faces look like ${person.person_name}?`;
+			? `Is this ${person.person_name}?`
+			: `Are these ${person.size.toLocaleString()} faces ${person.person_name}?`;
 	}
 
 	/* How close the best came, as a percentage; nothing where there is no measurement. */
@@ -174,12 +174,12 @@
 			/* Through `decided`, so the toast offers Undo on the receipt. */
 			decided(
 				answer.changed === 1
-					? "That face won't be suggested for this person again"
-					: `${counted(answer.changed)} faces won't be suggested for this person again`,
+					? "Sift won't suggest that face for this Person again"
+					: `Sift won't suggest those ${counted(answer.changed)} faces for this Person again`,
 				answer.decision_id ?? null
 			);
 		} catch {
-			toasts.show("Those suggestions couldn't be discarded", { tone: 'error' });
+			toasts.show("Sift couldn't discard those suggestions", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -202,7 +202,7 @@
 			const answer = await confirmGroups(card.id, pileIds, trackIds);
 			decided(namedFaces(answer, card), answer.decision_id ?? null);
 		} catch {
-			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
+			toasts.show("Sift couldn't confirm those faces", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -216,12 +216,12 @@
 			const answer = await rejectGroups(card.id, pileIds);
 			decided(
 				answer.changed === 1
-					? "That face won't be suggested for this person again"
-					: `${counted(answer.changed)} faces won't be suggested for this person again`,
+					? "Sift won't suggest that face for this Person again"
+					: `Sift won't suggest those ${counted(answer.changed)} faces for this Person again`,
 				answer.decision_id ?? null
 			);
 		} catch {
-			toasts.show("Those suggestions couldn't be discarded", { tone: 'error' });
+			toasts.show("Sift couldn't discard those suggestions", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -250,7 +250,7 @@
 				answer.decision_id ?? null
 			);
 		} catch {
-			toasts.show("That answer couldn't be saved", { tone: 'error' });
+			toasts.show("Sift couldn't save that answer", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -267,7 +267,7 @@
 			}
 			decided(namedFaces(answer, person), answer.decision_id ?? null);
 		} catch {
-			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
+			toasts.show("Sift couldn't confirm those faces", { tone: 'error' });
 		} finally {
 			busy = null;
 		}
@@ -276,8 +276,8 @@
 
 {#snippet searchBox()}
 	<WallControls
-		noun="person"
-		plural="people"
+		noun="Person"
+		plural="People"
 		bind:term
 		onsettled={(typed) => words.write(address.url, typed)}
 	/>
@@ -287,7 +287,7 @@
 {#snippet alsoLike(person: ToCheckItem)}
 	{#if person.also_like}
 		{@const { id, name } = person.also_like}
-		{' '}Also looks like <a href={personHref(id)}>{name}</a>.
+		{' '}Could also be <a href={personHref(id)}>{name}</a>.
 	{/if}
 {/snippet}
 
@@ -300,7 +300,7 @@
 		<Empty scope="page" icon="search">{emptyWallSays('people', addressWords, false, '')}</Empty>
 	{:else if people.length === 0}
 		<Empty scope="page" icon="person" title="Nothing to confirm">
-			Faces that look like people you have confirmed appear here, so one answer names all of them.
+			Faces that look like People you've already named appear here.
 		</Empty>
 	{:else}
 		<CardWall cards={paging.cards}>

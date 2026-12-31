@@ -102,7 +102,7 @@
 				gathered = await folderFiles(folderId);
 			} catch (failure) {
 				if (mine !== opening) return;
-				problem = said(failure, "The folder's files couldn't be read.");
+				problem = said(failure, "Sift couldn't load the folder's files.");
 				return;
 			}
 		} else gathered = assetIds.slice(0, MOST_FILES);
@@ -115,7 +115,7 @@
 			if (gathered.length === 1) found = await copiesOf(gathered[0]);
 		} catch (failure) {
 			if (mine === opening)
-				problem = said(failure, "Sift couldn't read which folders the file is in.");
+				problem = said(failure, "Sift couldn't tell which folders the file is in.");
 			return;
 		}
 		if (mine !== opening) return;
@@ -158,7 +158,7 @@
 			problem = undefined;
 		} catch (failure) {
 			if (mine !== asked) return;
-			problem = said(failure, "Sift couldn't work out the new names.");
+			problem = said(failure, "Sift couldn't create the new names.");
 		}
 	}
 
@@ -192,8 +192,8 @@
 	const heading = $derived(`Rename ${name ?? filesSaid(files.length)}`);
 	const lede = $derived(
 		one
-			? `${name ?? 'The file'} gets a new name built from the words below. Only the name changes, and the file stays in its folder.`
-			: 'Each file gets a name made from the words below. Only the names change, and every file stays in its folder.'
+			? `${name ?? 'The file'} gets a new name from the template below. The file stays in the same folder.`
+			: 'Each file gets a new name from the template below. The files stay in the same folder.'
 	);
 
 	const ready = $derived(plan !== null && plan.renaming > 0 && !busy && !problem);
@@ -209,7 +209,7 @@
 				const renaming = plan?.renaming ?? files.length;
 				const only = renaming === 1 ? plan?.rows.find(moves)?.before : undefined;
 				toasts.show([
-					`Renaming ${only || filesSaid(renaming)} as a task. Follow it in `,
+					`Renaming ${only || filesSaid(renaming)} in the background. Follow it in `,
 					place('Activity', '/settings/tasks?show=now'),
 					...after(kept)
 				]);
@@ -223,11 +223,11 @@
 						: undefined
 				});
 			} else {
-				toasts.show(kept.length > 0 ? kept : 'No file got a new name', { tone: 'error' });
+				toasts.show(kept.length > 0 ? kept : 'No files were renamed', { tone: 'error' });
 			}
 			ondone?.();
 		} catch (failure) {
-			problem = said(failure, "The files couldn't be renamed.");
+			problem = said(failure, "Sift couldn't rename the files.");
 		} finally {
 			busy = false;
 		}
@@ -270,7 +270,7 @@
 		{/if}
 		<Field
 			label={one ? 'New name' : 'New names'}
-			help="Press a word to insert it at the cursor, or type your own text."
+			help="Click a word to add it, or type your own text."
 			error={problem}
 		>
 			{#snippet control({ id, describedBy, invalid })}
@@ -302,7 +302,7 @@
 			</dl>
 		{/if}
 
-		<Field label="When a name is taken">
+		<Field label="If a name already exists">
 			{#snippet control({ id, describedBy })}
 				<Select
 					{id}
@@ -332,13 +332,14 @@
 		</ol>
 		{#if plan.total > plan.rows.length}
 			<p class="more">
-				The first {counted(plan.rows.length)} of {filesSaid(plan.total)} are shown. The rest follow the
-				same rule.
+				The first {counted(plan.rows.length)} of {filesSaid(plan.total)} are shown. The rest use the same
+				template.
 			</p>
 		{/if}
 		{#if plan.as_task}
 			<p class="more">
-				Sift renames these files as a task, so you can keep working. Follow the task in Activity.
+				Sift renames these files in the background, so you can keep working. You can follow the task
+				in Activity.
 			</p>
 		{/if}
 	{/if}

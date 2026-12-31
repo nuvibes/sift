@@ -136,7 +136,7 @@
 			open = true;
 		} catch (error) {
 			if (mine !== pressed) return;
-			problem = faultOr(error, `The details for ${one.name} couldn't be loaded. Try again.`);
+			problem = faultOr(error, `Sift couldn't load the details for ${one.name}. Try again.`);
 		}
 	}
 
@@ -151,14 +151,14 @@
 	{#if failed}
 		<Problem
 			{failure}
-			message="Names to choose for couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load the names to decide on. Reload the page to try again."
 		/>
 	{:else if loading && items.length === 0}
 		<PanelLoading of="rows" />
 	{:else if total === 0}
 		<Empty scope="page" icon="inventory_2" title="Nothing to choose">
-			When a stash-box has more than one entry for a name, the name appears here until you choose
-			the right one.
+			If a name matches more than one stash-box entry, it appears here so you can choose the correct
+			one.
 		</Empty>
 	{:else}
 		<Problem message={problem} />
@@ -187,7 +187,7 @@
 						</Pressable>
 					</span>
 					{#snippet trailing()}
-						<span class="data">{one.candidates} entries, open to choose</span>
+						<span class="data">{one.candidates} entries. Open to choose one</span>
 					{/snippet}
 				</DataRow>
 			{/snippet}

@@ -89,12 +89,12 @@
 		{
 			key: 'suggested',
 			title: 'Needs your input',
-			blurb: "Sift isn't sure about these faces. Confirm the ones that are right."
+			blurb: "Sift isn't sure about these faces. Confirm the correct ones."
 		},
 		{
 			key: 'named',
 			title: 'Recognized',
-			blurb: 'Faces recognized as this person appear here.'
+			blurb: 'Faces recognized as this Person appear here.'
 		}
 	] as const;
 
@@ -315,7 +315,7 @@
 			announceSkipped(answer, 'face');
 			await load();
 		} catch {
-			toasts.show("Those faces couldn't be confirmed", { tone: 'error' });
+			toasts.show("Sift couldn't confirm those faces", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -347,7 +347,7 @@
 				done
 			);
 		} catch {
-			toasts.show("Those faces couldn't be deleted", { tone: 'error' });
+			toasts.show("Sift couldn't delete those faces", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -365,7 +365,7 @@
 				done
 			);
 		} catch {
-			toasts.show("Those faces couldn't be discarded", { tone: 'error' });
+			toasts.show("Sift couldn't discard those faces", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -383,7 +383,7 @@
 				done
 			);
 		} catch {
-			toasts.show("Those faces couldn't be moved", { tone: 'error' });
+			toasts.show("Sift couldn't move those faces", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -405,12 +405,12 @@
 				after: load,
 				back: (count) => [
 					count === 1 ? '1 name is back on ' : `${counted(count)} names are back on `,
-					thing('person', personId, personName ?? 'this person')
+					thing('person', personId, personName ?? 'this Person')
 				]
 			});
 			await load();
 		} catch {
-			toasts.show("Those names couldn't be cleared", { tone: 'error' });
+			toasts.show("Sift couldn't clear those names", { tone: 'error' });
 		} finally {
 			busy = false;
 		}
@@ -485,7 +485,7 @@
 			decided(done.said, done.decision_id, { after: load });
 			await load();
 		} catch {
-			toasts.show(yes ? "Those faces couldn't be confirmed" : "Those names couldn't be cleared", {
+			toasts.show(yes ? "Sift couldn't confirm those faces" : "Sift couldn't clear those names", {
 				tone: 'error'
 			});
 		} finally {
@@ -638,18 +638,16 @@
 	{#if loading && faces.length === 0 && total === 0}
 		<PanelLoading of="faces" />
 	{:else if missing}
-		<Empty scope="page" icon="person" title="These faces have moved">
-			These faces may have been renamed or undone since this page was opened.
+		<Empty scope="page" icon="person" title="These faces changed">
+			Someone renamed these faces or undid a decision after you opened this page.
 		</Empty>
 	{:else if failed}
-		<Problem
-			message="Those faces couldn't be loaded, and they're still there. Try again in a moment."
-		/>
+		<Problem message="Sift couldn't load those faces. Try again in a moment." />
 	{:else if total === 0}
 		<!-- An empty TAB, which is not an empty person. -->
 		<Empty scope="page" icon="person" title={show === 'suggested' ? 'Up to date' : 'No faces yet'}>
 			{show === 'suggested'
-				? 'Sift has no faces to ask about for this person. Faces Sift is unsure about appear here.'
+				? "There aren't any faces that need your input. If Sift isn't sure about a face, it appears here."
 				: showing.blurb}
 		</Empty>
 	{:else}
@@ -733,8 +731,8 @@
 <ConfirmDialog
 	bind:open={confirmUndo}
 	title={clearing.length === 1 ? 'Clear this name?' : `Clear ${clearing.length} names?`}
-	consequence={`Sift won't suggest ${personName || 'that person'} for ${clearing.length === 1 ? 'this face' : 'these faces'} again. ` +
-		'Nothing is deleted and no file is touched.'}
+	consequence={`Sift won't suggest ${personName || 'that Person'} for ${clearing.length === 1 ? 'this face' : 'these faces'} again. ` +
+		"This doesn't change your files."}
 	confirmLabel={personName ? `Clear the name ${personName}` : 'Clear the name'}
 	destructive={false}
 	onconfirm={() => void undo()}
@@ -743,9 +741,9 @@
 <ConfirmDialog
 	bind:open={confirmAside}
 	title="Discard these faces?"
-	consequence={'These faces lose their name and move to Discarded, where you can restore them. Nothing is ' +
-		'deleted and no file is touched.'}
-	more="A face can't be both named and discarded, so it loses its name first."
+	consequence={"This clears the name from these faces and moves them to Discarded groups, where you can restore them. This doesn't " +
+		'change your files.'}
+	more="A face can't have a name and be discarded, so Sift clears the name first."
 	confirmLabel="Discard"
 	destructive={false}
 	onconfirm={() => void setAside()}
@@ -754,7 +752,7 @@
 <ConfirmDialog
 	bind:open={confirmRemove}
 	{...deleteFacesAsks(acting.length)}
-	more="Delete anything that was never a face, or a face too blurred or small to recognize."
+	more="Delete anything that isn't a face, or a face that's too blurry or small to recognize."
 	confirmLabel="Delete permanently"
 	destructive
 	onconfirm={() => void remove()}
@@ -807,9 +805,9 @@
 		? 'Clear the name from this face?'
 		: `Clear the name from ${(pendingNo?.count ?? 0).toLocaleString()} faces?`}
 	consequence={(pendingNo?.count === 1
-		? `The face loses the name, and Sift won't suggest ${personName || 'that person'} for this face again. `
-		: `Each face loses the name, and Sift won't suggest ${personName || 'that person'} for these faces again. `) +
-		'Nothing is deleted, no file is touched, and you can undo this from History.'}
+		? `This clears the name from the face, and Sift won't suggest ${personName || 'that Person'} for it again. `
+		: `This clears the name from these faces, and Sift won't suggest ${personName || 'that Person'} for them again. `) +
+		"This doesn't change your files, and you can undo it in History."}
 	confirmLabel={personName ? `Clear the name ${personName}` : 'Clear the name'}
 	destructive={false}
 	onconfirm={() => {

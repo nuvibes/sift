@@ -67,7 +67,7 @@ describe('what the last pass did', () => {
 			{ reason: 'in_use', count: 1 }
 		];
 		expect(lastPassSaid(last({ left }))).toBe(
-			"The last task removed no copies, and 3 copies stayed: 2 in a folder Sift can't change, 1 open in another program."
+			"The last task didn't remove any copies, and 3 copies stayed: 2 in a read-only folder, 1 in use by another app."
 		);
 	});
 
@@ -101,14 +101,14 @@ describe('the list of copies that stayed', () => {
 		get.mockRejectedValueOnce(new Error('down'));
 		await copies.more(5);
 		expect(copies.left).toHaveLength(1);
-		expect(copies.problem).toBe("The list of copies that stayed couldn't be loaded.");
+		expect(copies.problem).toBe("Sift couldn't load the list of copies it kept.");
 	});
 
 	it('says the panel could not be read until a read lands', async () => {
 		const copies = new ExtraCopies();
 		get.mockRejectedValueOnce(new Error('down'));
 		await copies.load();
-		expect(copies.problem).toBe("Removing extra copies couldn't be loaded.");
+		expect(copies.problem).toBe("Sift couldn't load the extra copies settings.");
 		expect(copies.view).toBeNull();
 		get.mockResolvedValueOnce(view());
 		await copies.load();
@@ -155,7 +155,7 @@ describe('choosing the setting', () => {
 
 	for (const [failure, said] of [
 		[new ApiError(409, 'refused', 'Another task is running.'), 'Another task is running.'],
-		[new Error('down'), "That setting couldn't be changed. Try again."]
+		[new Error('down'), "Sift couldn't change that setting. Try again."]
 	] as const) {
 		it(`says "${said}" when it is refused, and leaves the setting as it was`, async () => {
 			post.mockRejectedValue(failure);

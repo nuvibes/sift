@@ -226,7 +226,7 @@
 			decided(filedUnder(applied, named(row)), applied.decision_id, { after: load });
 			await load();
 		} catch (error) {
-			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
+			toasts.show(error instanceof Error ? error.message : "Sift couldn't save that answer", {
 				tone: 'error',
 				failure: error
 			});
@@ -255,7 +255,7 @@
 			corrected = '';
 			await load();
 		} catch (error) {
-			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
+			toasts.show(error instanceof Error ? error.message : "Sift couldn't save that answer", {
 				tone: 'error',
 				failure: error
 			});
@@ -277,7 +277,7 @@
 			);
 			await load();
 		} catch (error) {
-			toasts.show(error instanceof Error ? error.message : "That answer couldn't be saved", {
+			toasts.show(error instanceof Error ? error.message : "Sift couldn't save that answer", {
 				tone: 'error',
 				failure: error
 			});
@@ -288,15 +288,15 @@
 
 	function why(row: Proposal): string {
 		if (row.evidence === 'face_group') return 'The same face appears throughout this folder';
-		if (row.evidence === 'filenames') return 'Every filename here starts with this word';
+		if (row.evidence === 'filenames') return 'Every filename in this folder starts with this word';
 		/* A username folder files under that username and names nobody (`_confirm_account`). */
 		if (row.evidence === 'username_folder')
-			return "Yes adds the files to the username in the folder's name, not to a person";
+			return "Yes adds the files to the username in the folder's name, not to a Person";
 		if (row.faces === 'off')
-			return "The folder is named like a person. Face recognition is turned off, so Sift hasn't looked for faces in all of its files";
+			return "The folder has a Person's name. Facial recognition is off, so Sift hasn't checked all of its files for faces";
 		if (row.faces === 'not_yet')
-			return "The folder is named like a person. Sift hasn't looked for faces in all of its files yet";
-		return 'The folder is named like a person, but Sift found no faces in it';
+			return "The folder has a Person's name. Sift hasn't checked all of its files for faces yet";
+		return "The folder has a Person's name, but Sift didn't find any faces in it";
 	}
 
 	function filedUnder(applied: { files: number; person_id: string }, name: string): ToastWords {
@@ -359,13 +359,13 @@
 	{#if loading && rows.length === 0}
 		<PanelLoading of="cards" />
 	{:else if failed}
-		<Problem {failure} message="Folders couldn't be loaded. Try again in a moment." />
+		<Problem {failure} message="Sift couldn't load folders. Try again in a moment." />
 	{:else if rows.length === 0}
 		<!-- Empty often because it works: a known person's folder is filed without asking. -->
 		<div class="absence">
 			<Empty scope="block">Nothing to review.</Empty>
 			<p class="quiet">
-				Folders that look like they're named after someone appear here, so you can say who is in
+				Folders that look like they're named after someone appear here, so you can confirm who is in
 				them. Sift adds a folder it already recognizes automatically and lists it under Added
 				without asking.
 			</p>
@@ -410,7 +410,7 @@
 								</p>
 								{#if row.near_miss}
 									<p class="why">
-										A person with almost the same name already exists. Check before you choose Yes.
+										You already have a Person with a similar name. Check before you choose Yes.
 									</p>
 								{/if}
 							</div>
@@ -431,7 +431,7 @@
 						{#if detailed.has(row.id)}
 							{#if row.per_file.length > 0}
 								<fieldset class="odd">
-									<legend>Names found in the filenames. Deselect any to leave them out.</legend>
+									<legend>People from the filenames. Deselect any you want to leave out.</legend>
 									{#each row.per_file as name, at (`${at}:${name}`)}
 										<!-- The whole row is the control; the box is a mark. -->
 										<Pressable
@@ -450,7 +450,8 @@
 							{#if row.dissenting_total > 0}
 								<fieldset class="odd" class:tall={stepping(row.id).shown > SHEET}>
 									<legend>
-										These files don't match the rest. Deselect any you want to leave out.
+										These files don't match the rest of the folder. Deselect any you want to leave
+										out.
 									</legend>
 									<!-- The thumbnails scroll; the legend stays. -->
 									<Scroller>

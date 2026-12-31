@@ -104,8 +104,10 @@ describe('the plan, before anything moves', () => {
 		expect(calls.preview).toHaveBeenCalledWith(['a1', 'a2'], '{name} {n}', 'number', null);
 		const rows = [...document.querySelectorAll('.plan .row')].map((row) => row.textContent);
 		expect(rows[0]).toContain('Trip 1.mp4');
-		expect(rows[1]).toContain('Name taken, numbered');
-		expect(document.querySelector('.summary')?.textContent).toContain('One name was taken');
+		expect(rows[1]).toContain('Name exists, number added');
+		expect(document.querySelector('.summary')?.textContent).toContain(
+			'One name already exists, so Sift adds the next number to it'
+		);
 		expect(calls.apply).not.toHaveBeenCalled();
 	});
 
@@ -139,7 +141,7 @@ describe('the words follow the count', () => {
 		await render(['a1']);
 		const sheet = document.querySelector('.sheet') as HTMLElement;
 		expect(sheet.querySelector('.title')?.textContent).toBe('Rename "one.mp4"');
-		expect(sheet.textContent).toContain('"one.mp4" gets a new name built from the words below.');
+		expect(sheet.textContent).toContain('gets a new name from the template below.');
 		expect(sheet.textContent).not.toContain('Each file');
 		expect(sheet.querySelector('label')?.textContent?.trim()).toBe('New name');
 	});
@@ -149,7 +151,7 @@ describe('the words follow the count', () => {
 		await render(['a1']);
 		const sheet = document.querySelector('.sheet') as HTMLElement;
 		expect(sheet.querySelector('.title')?.textContent).toBe('Rename 1 file');
-		expect(sheet.textContent).toContain('The file gets a new name built from the words below.');
+		expect(sheet.textContent).toContain('gets a new name from the template below.');
 		expect(sheet.textContent).not.toMatch(/this file/i);
 	});
 
@@ -168,7 +170,7 @@ describe('the words follow the count', () => {
 	it('speaks of each file and their names when it renames several', async () => {
 		await render();
 		const sheet = document.querySelector('.sheet') as HTMLElement;
-		expect(sheet.textContent).toContain('Each file gets a name made from the words below.');
+		expect(sheet.textContent).toContain('Each file gets a new name from the template below.');
 		expect(sheet.querySelector('label')?.textContent?.trim()).toBe('New names');
 	});
 
@@ -273,7 +275,7 @@ describe('which copy', () => {
 		calls.copies.mockRejectedValue(new Error('gone'));
 		await render(['a1']);
 		expect(words(document.querySelector('.sheet'))).toContain(
-			"Sift couldn't read which folders the file is in."
+			"Sift couldn't tell which folders the file is in."
 		);
 		expect(calls.preview).not.toHaveBeenCalled();
 	});
@@ -331,20 +333,20 @@ describe('what is said after', () => {
 
 	it('sends somebody to each file where the reasons differ', async () => {
 		expect(await said({ renamed: 2, kept: kept('x', 'y') })).toBe(
-			'Renamed 2 files. x.mp4 and y.mp4 kept their names. Rename one by itself to see why.'
+			'Renamed 2 files. x.mp4 and y.mp4 kept their names. Rename one of them separately to see why.'
 		);
 	});
 
 	it('says which files a task will leave alone, before it runs', async () => {
 		expect(await said({ renamed: 0, first: null, job_id: 'j1', kept: kept('x') })).toBe(
-			`Renaming 2 files as a task. Follow it in Activity. x.mp4 kept its name. ${WHY}`
+			`Renaming 2 files in the background. Follow it in Activity. x.mp4 kept its name. ${WHY}`
 		);
 	});
 
 	it('names the one file a task renames', async () => {
 		calls.preview.mockResolvedValue(answer({ rows: answer().rows.slice(0, 1), renaming: 1 }));
 		expect(await said({ renamed: 0, first: null, job_id: 'j1' })).toBe(
-			'Renaming one.mp4 as a task. Follow it in Activity'
+			'Renaming one.mp4 in the background. Follow it in Activity'
 		);
 	});
 

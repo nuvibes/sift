@@ -173,12 +173,11 @@
 	{#if failed}
 		<Problem
 			{failure}
-			message="Enriched records couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load enriched records. Reload the page to try again."
 		/>
 	{:else if !loading && total === 0 && subject === ''}
-		<Empty scope="page" icon="inventory_2" title="Nothing enriched by a stash-box yet">
-			Every person, Site and tag linked to a stash-box appears here, with the stash-box and the
-			date.
+		<Empty scope="page" icon="inventory_2" title="No stash-box links yet">
+			Every Person, Site and Tag linked to a stash-box appears here.
 		</Empty>
 	{:else}
 		<PanelBar>
@@ -186,10 +185,10 @@
 				{#if files > 0}
 					{files === 1 ? '1 file has' : `${files.toLocaleString()} files have`} details from a stash-box,
 					and you can
-					<a href="/browse?enriched=stash">see them in Browse</a>. The rows below are the People,
-					Sites and tags linked to a stash-box.
+					<a href="/browse?enriched=stash">see them in Browse</a>. Below are the People, Sites and
+					Tags linked to a stash-box.
 				{:else}
-					The People, Sites and tags linked to a stash-box.
+					People, Sites and Tags linked to a stash-box.
 				{/if}
 			</p>
 			<Select label="Which kind" value={subject} options={kindOptions} onValueChange={showKind} />

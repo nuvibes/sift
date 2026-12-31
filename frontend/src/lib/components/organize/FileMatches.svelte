@@ -101,19 +101,19 @@
 	 */
 	const blocked = $derived.by(() => {
 		const all = boxes.items;
-		if (all.length === 0) return 'No stash-box is set up yet.';
+		if (all.length === 0) return "You haven't added a stash-box yet.";
 		const on = all.filter((one) => one.enabled);
-		if (on.length === 0) return 'Every stash-box is turned off.';
+		if (on.length === 0) return 'All of your stash-boxes are off.';
 		const locked = on.filter((one) => one.has_key && !one.key_ready);
 		if (locked.length === on.length) {
 			return (
-				`Sift couldn't look up this file, because ${locked.length === 1 ? "the one stash-box that's turned on has" : `all ${locked.length} stash-boxes that are turned on have`} a key ` +
-				'that locked when Sift restarted. Enter your password in Settings > Stash-boxes to unlock ' +
-				'your keys.'
+				`Sift couldn't look up this file, because the ${locked.length === 1 ? 'key for your stash-box' : `keys for your ${locked.length} stash-boxes`} ` +
+				'locked when Sift restarted. Enter your password in Settings > Stash-boxes to unlock ' +
+				`${locked.length === 1 ? 'it' : 'them'}.`
 			);
 		}
 		if (on.every((one) => !one.has_key)) {
-			return "No stash-box that's turned on has a key.";
+			return 'None of your stash-boxes that are turned on have a key.';
 		}
 		return null;
 	});
@@ -175,7 +175,7 @@
 			await look(file, mine);
 		} catch (error) {
 			if (mine === sitting)
-				problem = faultOr(error, "Sift couldn't ask the stash-boxes about this file.");
+				problem = faultOr(error, "Sift couldn't look up this file on your stash-boxes.");
 		} finally {
 			if (mine === sitting) {
 				asking = false;
@@ -204,7 +204,7 @@
 			if (mine === sitting) unchanged = items.length === 0;
 		} catch (error) {
 			if (mine === sitting)
-				problem = faultOr(error, "Sift couldn't ask the stash-boxes about this file.");
+				problem = faultOr(error, "Sift couldn't look up this file on your stash-boxes.");
 		} finally {
 			if (mine === sitting) {
 				asking = false;
@@ -268,8 +268,8 @@
 			);
 			toasts.show(
 				done.fields === 1
-					? 'One field saved to the file'
-					: `${done.fields} fields saved to the file`,
+					? 'Saved one detail to the file'
+					: `Saved ${done.fields} details to the file`,
 				{
 					tone: 'success'
 				}
@@ -277,7 +277,7 @@
 			onapplied?.();
 			open = false;
 		} catch (error) {
-			problem = faultOr(error, "Those details couldn't be applied. Try again.");
+			problem = faultOr(error, "Sift couldn't save those details. Try again.");
 		} finally {
 			busy = false;
 		}
@@ -295,7 +295,7 @@
 		try {
 			const done = await refuse([one]);
 			const receipt = done.decision_id;
-			toasts.show(`Discarded. Sift removed the details ${one.box_name} gave this file.`, {
+			toasts.show(`Discarded. Sift removed the details ${one.box_name} added to this file.`, {
 				tone: 'info',
 				action: receipt
 					? {
@@ -307,7 +307,7 @@
 			onapplied?.();
 			await begin();
 		} catch (error) {
-			problem = faultOr(error, "That match couldn't be discarded.");
+			problem = faultOr(error, "Sift couldn't discard that match.");
 		} finally {
 			busy = false;
 		}
@@ -332,7 +332,7 @@
 			toasts.show("Discarded. Sift won't suggest this match again.", { tone: 'info' });
 			open = false;
 		} catch (error) {
-			problem = faultOr(error, "That match couldn't be discarded.");
+			problem = faultOr(error, "Sift couldn't discard that match.");
 		} finally {
 			busy = false;
 		}
@@ -342,7 +342,7 @@
 <Modal
 	bind:open
 	title="Stash-box matches for this file"
-	description="Fill in this file's details from a stash-box that recognized its fingerprints."
+	description="Fill in this file's details from a stash-box that recognized it."
 	sheetClass="file-matches"
 >
 	{#snippet children()}
@@ -359,7 +359,7 @@
 		</Problem>
 
 		{#if asking}
-			<Empty scope="block" busy>Looking this file up on each stash-box that's turned on.</Empty>
+			<Empty scope="block" busy>Looking up this file on your stash-boxes.</Empty>
 		{:else if items.length === 0 && settled.length > 0}
 			<!-- A file a box already matched: what it matched and what was done, never "nothing
 			     recognized it". Ask again is in the foot. -->
@@ -378,7 +378,7 @@
 				{/each}
 			</ul>
 			{#if unchanged}
-				<p class="again">Sift asked again and found nothing new, so this answer stands.</p>
+				<p class="again">Sift looked this file up again and didn't find anything new.</p>
 			{/if}
 		{:else if items.length === 0 && (blocked || problem)}
 			<!-- Said above, in the Problem, so not twice in two tones. A refusal the server sent
@@ -389,8 +389,8 @@
 			     a finished question with no answer, the other is a question still in flight. -->
 			<Empty scope="block">
 				{looked
-					? 'No stash-box recognized this file. This usually means no one has submitted it yet, not that anything is wrong.'
-					: "Sift hasn't looked this file up yet."}
+					? 'None of your stash-boxes recognized this file. This usually means nobody has submitted it yet.'
+					: "Sift hasn't looked up this file yet."}
 			</Empty>
 		{:else}
 			<ul class="rows">

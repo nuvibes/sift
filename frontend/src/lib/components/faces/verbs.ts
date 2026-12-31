@@ -12,10 +12,9 @@ export const DISCARD_ICON: IconName = 'remove';
 
 /** One sentence each, for the card's tooltip and the question each press asks; keyed by id. */
 export const ONE_FACE_SAYS: Readonly<Record<'set-aside' | 'remove', string>> = {
-	'set-aside':
-		'Discard this face so Sift stops asking who it is. The face moves to Discarded, where you can restore it.',
+	'set-aside': 'Stop Sift from asking who this is. You can restore the face in Discarded groups.',
 	remove:
-		"Permanently delete something that isn't a face, or one too blurred to recognize. The file itself isn't changed."
+		"Permanently delete this if it isn't a face, or if it's too blurry to recognize. This doesn't change the file."
 };
 
 export function oneFaceSays(id: string): string | undefined {

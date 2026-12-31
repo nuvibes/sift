@@ -87,13 +87,13 @@ describe('the No dialog agrees with how many faces it is about', () => {
 	/* One selected face is not told "every one of them". */
 	it('says the one face, not every one of them, when there is one', () => {
 		expect(source).toContain(
-			"pendingNo?.count === 1\n\t\t? `The face loses the name, and Sift won't suggest ${personName || 'that person'} for this face again. `"
+			"This clears the name from the face, and Sift won't suggest ${personName || 'that Person'} for it again"
 		);
 	});
 
 	it('keeps the plural sentence for several', () => {
 		expect(source).toContain(
-			": `Each face loses the name, and Sift won't suggest ${personName || 'that person'} for these faces again. `)"
+			"This clears the name from these faces, and Sift won't suggest ${personName || 'that Person'} for them again"
 		);
 	});
 });

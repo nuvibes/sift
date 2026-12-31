@@ -31,17 +31,17 @@
 	);
 	const asks = $derived.by(() => {
 		if (several) {
-			return `Add these faces to someone called ${question.name}, or create another person of that name?`;
+			return `You already have a Person called ${question.name}. Add these faces to them, or create another Person with the same name?`;
 		}
 		if (byAlias) {
-			return `Add these faces to ${chosen?.name}, or create a person called ${question.name}?`;
+			return `Add these faces to ${chosen?.name}, or create a Person called ${question.name}?`;
 		}
-		return `Add these faces to ${chosen?.name}, or create another person of that name?`;
+		return `Add these faces to ${chosen?.name}, or create another Person with the same name?`;
 	});
 	const help = $derived(
 		byAlias
 			? `${chosen?.name} is also known as ${question.name}.`
-			: 'Two people can share a name, so check that these faces are the same person.'
+			: 'Two People can have the same name, so check that these faces are the same Person.'
 	);
 </script>
 

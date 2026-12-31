@@ -184,11 +184,11 @@ describe('a dial moved', () => {
 	});
 
 	it("says the server's words when it is refused, until a later one is taken", async () => {
-		mocks.put.mockRejectedValueOnce(new ApiError(422, 'Refused', 'That choice is not offered.'));
+		mocks.put.mockRejectedValueOnce(new ApiError(422, 'Refused', 'That choice is not included.'));
 		await draw();
 
 		await pick('Which copy to keep', 'Newer file');
-		expect(alerts()).toEqual(['That choice is not offered.']);
+		expect(alerts()).toEqual(['That choice is not included.']);
 		expect(shapes()).toBe(2);
 
 		await pick('How similar duplicates must be', 'Loose');
@@ -246,8 +246,8 @@ it('brings the group the address points at into view, and only once', async () =
 });
 
 it.each([
-	['failed', 'The last comparison stopped with a problem 5 minutes ago.'],
-	['canceled', 'The last comparison was stopped 5 minutes ago.']
+	['failed', 'The last check for duplicates failed 5 minutes ago.'],
+	['canceled', 'The last check for duplicates was canceled 5 minutes ago.']
 ])('says the last comparison %s, never that the files were compared', async (outcome, said) => {
 	const last = { ended_at: Math.floor(Date.now() / 1000) - 300, outcome, said: null };
 	vi.spyOn(taskList, 'row').mockReturnValue({ id: 'duplicates', last } as unknown as ReturnType<
@@ -257,5 +257,5 @@ it.each([
 	await draw();
 
 	expect(words(host.querySelector('.standing'))).toContain(said);
-	expect(host.textContent).not.toContain('Sift last compared your files');
+	expect(host.textContent).not.toContain('Last checked for duplicates');
 });

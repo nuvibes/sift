@@ -194,9 +194,7 @@ describe('what is said when a run ends', () => {
 	}
 
 	it('says the library was gone through when recognition is still on', async () => {
-		expect(await ranToTheEnd({ enabled: true })).toBe(
-			'Sift has finished going through the library.'
-		);
+		expect(await ranToTheEnd({ enabled: true })).toBe('Sift finished scanning your library.');
 	});
 
 	it('names a file it could not read, links it, and opens onto the others', async () => {
@@ -227,7 +225,7 @@ describe('what is said when a run ends', () => {
 			vi.useRealTimers();
 		}
 
-		expect(wordsOf(said[0])).toContain("clip 0.mp4 and 2 more couldn't be read.");
+		expect(wordsOf(said[0])).toContain("clip 0.mp4 and 2 more couldn't be opened.");
 		expect(said[0]).toContainEqual({ text: 'clip 0.mp4', kind: 'asset', id: 'a0' });
 		expect(JSON.stringify(said[0])).toContain('clip 2.mp4');
 	});
@@ -242,12 +240,12 @@ describe('what is said when a run ends', () => {
 		});
 
 		expect(said).not.toMatch(/queued/i);
-		expect(said).toBe('Sift has finished going through the library. 40 files were looked at.');
+		expect(said).toBe('Sift finished scanning your library. 40 files were looked at.');
 	});
 
 	it('counts one file as one file', async () => {
 		expect(await ranToTheEnd({ enabled: true, note: '1 file queued to scan.', queued: 1 })).toBe(
-			'Sift has finished going through the library. 1 file was looked at.'
+			'Sift finished scanning your library. 1 file was looked at.'
 		);
 	});
 
@@ -270,8 +268,8 @@ describe('what is said when a run ends', () => {
 		const said = await ranToTheEnd({ enabled: false });
 
 		expect(said).toMatch(/turned off/i);
-		expect(said).not.toMatch(/finished going through the library/i);
-		expect(said).toMatch(/already found are kept/i);
+		expect(said).not.toMatch(/Sift finished scanning your library/i);
+		expect(said).toMatch(/Sift keeps the faces it already found/i);
 	});
 
 	it('still announces the ending when the settings answer cannot be read', async () => {
@@ -309,7 +307,7 @@ describe('what is said when a run ends', () => {
 			vi.useRealTimers();
 		}
 
-		expect(said).toBe('Sift has finished going through the library. 40 files were looked at.');
+		expect(said).toBe('Sift finished scanning your library. 40 files were looked at.');
 	});
 });
 

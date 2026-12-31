@@ -70,8 +70,8 @@
 	/** The files left out of the question until their last face has a name. */
 	function waits(count: number): string {
 		return count === 1
-			? '1 more has a face with no name yet'
-			: `${count.toLocaleString()} more have a face with no name yet`;
+			? '1 more has an unnamed face'
+			: `${count.toLocaleString()} more have an unnamed face`;
 	}
 
 	function folders(count: number): string {
@@ -121,12 +121,11 @@
 	{:else if failed}
 		<Problem
 			{failure}
-			message="Files showing other people couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load files showing other people. Reload the page to try again."
 		/>
 	{:else if people.length === 0}
-		<Empty scope="page" icon="person_alert" title="No files showing other people">
-			Sift lists a folder here when it added a file to a person and every face on the file is named
-			as another person.
+		<Empty scope="page" icon="person_alert" title="No files with the wrong Person">
+			If every face in a Person's files has someone else's name, Sift lists the folder here.
 		</Empty>
 	{:else}
 		<CardWall>
@@ -184,7 +183,7 @@
 							</div>
 						{:else}
 							<p class="why">
-								Each folder here is named for {person.person}, so answer each in its row.
+								These folders are named after {person.person}. Answer each one separately.
 							</p>
 						{/if}
 						<div class="folder-rows">
@@ -194,7 +193,7 @@
 									folderSteps.of(person.person_id, () => person.rows.length).shown
 								)}
 								key={(one: OthersFolder) => one.folder_id}
-								label="Folders with files showing other people, added to {person.person}"
+								label="Folders that may be assigned to the wrong Person, added to {person.person}"
 							>
 								{#snippet row(one: OthersFolder)}
 									<DataRow compact>
@@ -203,7 +202,7 @@
 												<span class="path">{one.path || one.folder}</span>
 											</Tooltip>
 											{#if one.named_for}
-												<span class="note">The folder is named for {person.person}</span>
+												<span class="note">The folder is named after {person.person}</span>
 											{/if}
 										</span>
 										{#snippet trailing()}

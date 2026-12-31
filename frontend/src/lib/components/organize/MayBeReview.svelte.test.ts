@@ -111,7 +111,7 @@ it('names the group by its size and who it may be, with a Yes and a No on every 
 	await render();
 
 	expect(mocks.faceGroup).toHaveBeenCalledWith('pile-1', { limit: 60, offset: 0 }, 'person-1');
-	expect(words(host.querySelector('.page-header h1'))).toBe('3 faces that may be Wren Halloway');
+	expect(words(host.querySelector('.page-header h1'))).toBe('3 faces that could be Wren Halloway');
 	expect(host.querySelectorAll('.faces li')).toHaveLength(3);
 	expect(
 		host.querySelectorAll('button[aria-label="Yes, this face is Wren Halloway"]')

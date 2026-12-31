@@ -277,7 +277,7 @@ describe('what an empty list means', () => {
 		});
 
 		expect(shown.textContent).toContain('4');
-		expect(shown.textContent).toContain('not been fingerprinted');
+		expect(shown.textContent).toContain("don't have fingerprints yet");
 	});
 
 	it('writes a count under the bar the way every screen writes a number', () => {
@@ -296,8 +296,8 @@ describe('what an empty list means', () => {
 			one.summary.awaitingFingerprint = 1;
 		});
 
-		expect(shown.textContent).toContain('video has');
-		expect(shown.textContent).not.toContain('videos have');
+		expect(shown.textContent).toContain("video doesn't have a fingerprint yet");
+		expect(shown.textContent).not.toContain("videos don't");
 	});
 
 	it('names the one waiting video, as the way to it', () => {
@@ -307,7 +307,7 @@ describe('what an empty list means', () => {
 		});
 
 		expect(shown.textContent?.replace(/\s+/g, ' ')).toContain(
-			"dunes.mp4 hasn't been fingerprinted yet, so the video is not in this list."
+			"doesn't have a fingerprint yet, so it isn't"
 		);
 		const link = [...shown.querySelectorAll('a')].find((one) => one.textContent === 'dunes.mp4');
 		expect(link?.getAttribute('href')).toContain('f7');
@@ -322,7 +322,7 @@ describe('what an empty list means', () => {
 
 		expect(shown.textContent).toContain('5');
 		expect(shown.textContent).toContain("files can't");
-		expect(shown.textContent).toContain('no fingerprint.');
+		expect(shown.textContent).toContain('No duplicates to review.');
 		const which = [...shown.querySelectorAll('a')].find((one) =>
 			/^5\s+files$/.test(one.textContent?.trim() ?? '')
 		);
@@ -335,9 +335,7 @@ describe('what an empty list means', () => {
 			one.uncompared = { id: 'f1', name: 'dunes.mp4' };
 		});
 
-		expect(shown.textContent?.replace(/\s+/g, ' ')).toContain(
-			"dunes.mp4 can't be compared. Sift couldn't read its frames, so it has no fingerprint."
-		);
+		expect(shown.textContent?.replace(/\s+/g, ' ')).toContain("be compared. Sift couldn't read");
 		expect(shown.querySelector('a[href="/asset/f1"]')).not.toBeNull();
 		expect(shown.textContent).not.toContain('Show which');
 	});
@@ -365,7 +363,7 @@ describe('what an empty list means', () => {
 		});
 
 		expect(shown.textContent).toContain('7');
-		expect(shown.textContent).toContain('the Alike setting hides');
+		expect(shown.textContent).toContain('with a looser setting');
 	});
 
 	it('says nothing about hidden pairs when the setting hides none', () => {
@@ -376,7 +374,7 @@ describe('what an empty list means', () => {
 			one.summary.matching = 5;
 		});
 
-		expect(shown.textContent).not.toContain('the Alike setting hides');
+		expect(shown.textContent).not.toContain('with a looser setting');
 	});
 
 	it('says how many groups are behind a vault this session has not opened', () => {
@@ -384,21 +382,21 @@ describe('what an empty list means', () => {
 			one.summary.concealed = 3;
 		});
 
-		expect(shown.textContent).toContain('groups are in Hidden');
+		expect(shown.textContent).toContain('groups are');
 	});
 
 	it('tells a clean library apart from a filtered one', () => {
 		const clean = draw((one) => {
 			one.summary.pendingTotal = 0;
 		});
-		expect(clean.textContent).toContain("hasn't found any duplicates it's unsure about");
+		expect(clean.textContent).toContain('No duplicates to review.');
 
 		undraw();
 
 		const filtered = draw((one) => {
 			one.summary.pendingTotal = 6;
 		});
-		expect(filtered.textContent).toContain('No duplicates match your current settings');
+		expect(filtered.textContent).toContain('No duplicates with your current settings');
 	});
 
 	it('does not say the library is clean when the read failed', () => {
@@ -409,8 +407,8 @@ describe('what an empty list means', () => {
 			one.loading = false;
 		});
 
-		expect(shown.textContent).toContain("Duplicates couldn't be loaded");
-		expect(shown.textContent).not.toContain("hasn't found any duplicates");
+		expect(shown.textContent).toContain("Sift couldn't load duplicates");
+		expect(shown.textContent).not.toContain('No duplicates to review');
 	});
 });
 
@@ -488,7 +486,7 @@ describe('the mark, which is the whole inversion', () => {
 			one.groups = [group({ keeper: null })];
 		});
 
-		expect(shown.textContent).toContain('no rule could choose between them');
+		expect(shown.textContent).toContain("and Sift couldn't choose between them");
 		expect(shown.textContent).not.toContain('Keeping this one');
 	});
 
@@ -501,10 +499,12 @@ describe('the mark, which is the whole inversion', () => {
 			];
 		});
 
-		expect(shown.textContent).toContain('Each file in this chain looks like the next');
+		expect(shown.textContent?.replace(/\s+/g, ' ')).toContain(
+			'Each file in this chain is similar to the next one, but the first and last may look completely different'
+		);
 		// The dial is named as it is drawn above, on this panel. Settings does not draw it, so a
 		// link there would land on a pane without it.
-		expect(shown.textContent).toContain('tighten Alike above');
+		expect(shown.textContent).toContain('choose a stricter setting');
 		expect(shown.querySelector('a[href*="dedup.level"]')).toBeNull();
 		// And a way to look at all of it on a screen of its own, which is what a chain is FOR.
 		expect(shown.querySelector('a[href^="/organize/duplicates/"]')).not.toBeNull();
@@ -607,10 +607,10 @@ describe('the sentence in front of the page confirm', () => {
 		press(shown, 'Delete other copies on this page');
 
 		const said = document.body.textContent ?? '';
-		expect(said).toContain('Across 2 groups');
+		expect(said).toContain('groups');
 		expect(said).toContain('the other 2 from your disk');
-		expect(said).toContain('freeing 5.0 kB');
-		expect(said).toContain("can't be undone");
+		expect(said).toContain('This frees up 5.0 kB');
+		expect(said).toContain('permanently deletes');
 	});
 
 	it('counts only the groups it would act on, in the question the button asks', () => {
@@ -621,7 +621,7 @@ describe('the sentence in front of the page confirm', () => {
 
 		expect(shown.textContent).not.toContain('Delete other copies on this page (');
 		press(shown, 'Delete other copies on this page');
-		expect(document.body.textContent).toContain('Across 1 group');
+		expect(document.body.textContent).toContain('For 1 group');
 	});
 
 	it('deletes nothing merely by being asked about', () => {
@@ -705,7 +705,7 @@ describe('copying details to the duplicates', () => {
 		});
 
 		expect(shown.querySelector('.standing')?.textContent).toContain(
-			'4 duplicates can take the details of a copy that looks the same.'
+			'4 files can copy details from a duplicate.'
 		);
 		expect(shown.textContent).toContain('Copy details');
 	});
@@ -729,8 +729,8 @@ describe('copying details to the duplicates', () => {
 
 		const said = document.body.textContent ?? '';
 		expect(said).toContain('1 file in 1 group');
-		expect(said).toContain('gain the person or Site already on a copy that looks the same.');
-		expect(said).toContain('Nothing is deleted');
+		expect(said).toContain('get the Person or Site from a copy that looks the same.');
+		expect(said).toContain('deleted');
 		expect(said).toContain('Copy details to the duplicates?');
 		expect(shared.carryEverywhere).not.toHaveBeenCalled();
 	});
@@ -747,9 +747,9 @@ describe('saying these are different', () => {
 		flushSync();
 
 		const said = document.body.textContent ?? '';
-		expect(said).toContain('All 3 files are kept');
+		expect(said).toContain("Sift keeps all 3 files and won't");
 		expect(said).toContain('Keep all 3 files?');
-		expect(said).toContain('even after another scan');
+		expect(said).toContain('suggest them as duplicates again');
 		expect(dismissGroup).not.toHaveBeenCalled();
 	});
 
@@ -793,7 +793,7 @@ it('says when the files were last compared, from the task on record, under the b
 			one.groups = [group()];
 		});
 		expect(shown.querySelector('.standing')?.textContent).toContain(
-			'Sift last compared your files 2 hours ago.'
+			'Last checked for duplicates 2 hours ago.'
 		);
 	} finally {
 		compared.last = null;

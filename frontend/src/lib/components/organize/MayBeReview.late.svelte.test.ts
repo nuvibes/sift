@@ -119,7 +119,7 @@ it('counts a No that lands late against nothing in the group now open', async ()
 	await settle();
 
 	expect(mocks.rejectFace).toHaveBeenCalledWith('one-1', 'ada');
-	expect(words(host.querySelector('.page-header h1'))).toBe('3 faces that may be Bryn Calloway');
+	expect(words(host.querySelector('.page-header h1'))).toBe('3 faces that could be Bryn Calloway');
 	expect(host.querySelectorAll('.faces li')).toHaveLength(3);
 	expect(JSON.stringify(mocks.show.mock.calls)).toContain('Ada Byron');
 	expect(JSON.stringify(mocks.show.mock.calls)).not.toContain('Bryn Calloway');

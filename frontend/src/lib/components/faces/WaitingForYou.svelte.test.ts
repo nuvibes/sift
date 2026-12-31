@@ -98,9 +98,9 @@ describe('what Sift knows of one person', () => {
 		await draw();
 
 		const line = [...host.querySelectorAll<HTMLAnchorElement>('a.number')].find((one) =>
-			one.textContent?.includes('no name yet')
+			one.textContent?.includes('unnamed face')
 		);
-		expect(line?.textContent?.trim()).toBe('800 files from a folder have a face with no name yet');
+		expect(line?.textContent?.trim()).toBe('800 files from a folder have an unnamed face');
 		expect(line?.getAttribute('href')).toBe('/browse?unnamed_face=p1');
 	});
 
@@ -138,8 +138,8 @@ describe('what Sift knows of one person', () => {
 		}
 
 		expect(said).toEqual([
-			'Open the faces named as them, and clear the name from any that are wrong.',
-			'Faces Sift thinks may be them, awaiting your input.'
+			'See the faces named them, and clear the name from any that are wrong.',
+			'Faces Sift thinks could be them.'
 		]);
 	});
 
@@ -169,12 +169,12 @@ describe('what Sift knows of one person', () => {
 		}
 		expect(host.querySelector('.number')?.textContent?.trim()).toBe('312 faces recognized as Ada');
 		expect(said[0]).toBe(
-			'Open the faces named as Ada Byron, and clear the name from any that are wrong.'
+			'See the faces named Ada Byron, and clear the name from any that are wrong.'
 		);
-		expect(said[1]).toBe('Faces Sift thinks may be Ada Byron, awaiting your input.');
+		expect(said[1]).toBe('Faces Sift thinks could be Ada Byron.');
 	});
 
-	it('does not tell anybody to press words that may be inside a menu', async () => {
+	it('does not tell anybody to press words that could be inside a menu', async () => {
 		/* The card at the other end leads with whichever act has more faces behind it, so a
 		   sentence naming its button could name words that are behind a chevron on this very
 		   person. Where to go is durable; what the control is called is not. */
@@ -226,7 +226,7 @@ describe('what Sift knows of one person', () => {
 		document.body.append(host);
 		mount(WaitingForYou, {
 			target: host,
-			props: { personId: 'p1', help: 'Found with the starter pictures from StashDB.' }
+			props: { personId: 'p1', help: 'Found using the starter pictures from StashDB.' }
 		});
 		await vi.waitFor(() => {
 			flushSync();
@@ -237,7 +237,7 @@ describe('what Sift knows of one person', () => {
 			'9 faces awaiting your input'
 		);
 		expect(host.querySelector('.asks .help')?.textContent).toBe(
-			'Found with the starter pictures from StashDB.'
+			'Found using the starter pictures from StashDB.'
 		);
 		/* The row and its help are one stack, the stack's gap between them, not two loose blocks. */
 		const asks = host.querySelector('.asks') as HTMLElement;

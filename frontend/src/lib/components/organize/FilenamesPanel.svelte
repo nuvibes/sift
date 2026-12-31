@@ -213,11 +213,11 @@
 	{:else if failed}
 		<Problem
 			{failure}
-			message="Files enriched from filenames couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load files enriched from filenames. Reload the page to try again."
 		/>
 	{:else if groups.length === 0}
-		<Empty scope="page" icon="document_scanner" title="Nothing enriched from a filename">
-			When a file's name carries a Site's username, post or ID, Sift adds the file to that username
+		<Empty scope="page" icon="document_scanner" title="No files enriched from filenames">
+			When a filename contains a Site's username, post or ID, Sift assigns the file to that username
 			and lists it here.
 		</Empty>
 	{:else}

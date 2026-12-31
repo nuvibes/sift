@@ -14,15 +14,15 @@ type LeftCopy = components['schemas']['LeftCopyView'];
 
 /* Why a copy stayed, said after its count. */
 const STAYED: Record<string, string> = {
-	read_only: "in a folder Sift can't change",
+	read_only: 'in a read-only folder',
 	storage_unknown: "on a disk Sift couldn't identify",
-	shared_differently: 'shared differently from the copy kept',
+	shared_differently: 'with different sharing from the copy you keep',
 	photo_set: 'in the folder of a Photo Set',
-	kept_unreadable: "the copy kept couldn't be read",
-	changed: 'changed since Sift read it',
-	in_use: 'open in another program',
-	linked: 'reached through a link to another folder',
-	refused: 'refused by the disk'
+	kept_unreadable: "because Sift couldn't open the copy to keep",
+	changed: 'changed after the last scan',
+	in_use: 'in use by another app',
+	linked: 'in a folder linked from somewhere else',
+	refused: 'blocked by the disk'
 };
 
 export function stayedFor(reason: string): string {
@@ -46,25 +46,27 @@ export function askTitle(mode: Mode): string {
 export function askConsequence(mode: Mode, count: ExtraCopiesCount): string {
 	const later =
 		mode === 'disk'
-			? "Deleted copies don't go to the Trash, and you can't restore them."
-			: 'The copies stay on your disk, and Undo in History brings them back to Sift.';
+			? "Deleted copies don't go to the Recycle Bin, so you can't restore them."
+			: 'The copies stay on your disk, and you can undo this in History.';
 	if (count.copies === 0) {
 		return mode === 'disk'
-			? `No extra copy is deleted now, but each one found later is deleted from your disk. ${later}`
-			: `No extra copy leaves Sift now, but each one found later does. ${later}`;
+			? `This doesn't delete anything now, but Sift will delete any extra copies it finds later from your disk. ${later}`
+			: `This doesn't remove anything now, but Sift will remove any extra copies it finds later. ${later}`;
 	}
 	const one = count.copies === 1;
 	const what = `${copies(count.copies)} of ${files(count.files)}`;
 	return mode === 'disk'
-		? `${what} ${one ? 'is' : 'are'} deleted from your disk now, freeing ${formatBytes(count.size_bytes)}, and so is each extra copy found later. ${later}`
-		: `${what} ${one ? 'leaves' : 'leave'} Sift now, and so does each extra copy found later. ${later}`;
+		? `${what} ${one ? 'is' : 'are'} deleted from your disk now, which frees up ${formatBytes(count.size_bytes)}. Sift also deletes extra copies it finds later. ${later}`
+		: `${what} ${one ? 'is' : 'are'} removed from Sift now. Sift also removes extra copies it finds later. ${later}`;
 }
 
 /** Folded under the confirm: which copy stays, and that every copy is checked first. */
 export function askMore(mode: Mode): string {
 	const read =
-		mode === 'disk' ? ' Both copies are read end to end first, and a copy that differs stays.' : '';
-	return `Sift keeps the copy it found first, and any copy that's the only one on its disk or share. Each copy is checked just before it goes, so a few may stay.${read}`;
+		mode === 'disk'
+			? " Sift fully compares both copies first, and keeps them if they're different."
+			: '';
+	return `Sift keeps the oldest copy, and any copy that's the only one on its disk or network share. It checks each copy again before removing it, so it may keep a few.${read}`;
 }
 
 export function askLabel(mode: Mode): string {
@@ -77,7 +79,7 @@ export function lastPassSaid(view: ExtraCopiesView): string {
 	if (!last) return '';
 	const done =
 		last.removed === 0
-			? 'The last task removed no copies'
+			? "The last task didn't remove any copies"
 			: `The last task ${last.mode === 'disk' ? `deleted ${copies(last.removed)} of ${files(last.files)} from your disk, freeing ${formatBytes(last.freed_bytes)}` : `removed ${copies(last.removed)} of ${files(last.files)} from Sift`}`;
 	const stayed = last.left.reduce((sum, one) => sum + one.count, 0);
 	if (stayed === 0) return `${done}.`;
@@ -100,12 +102,12 @@ export class ExtraCopies {
 
 	/** What it does now, and the copies left as far as the list was read before. */
 	load(): Promise<void> {
-		return this.#read(this.left.length, "Removing extra copies couldn't be loaded.");
+		return this.#read(this.left.length, "Sift couldn't load the extra copies settings.");
 	}
 
 	/** The first `wanted` copies left, for a list opened further. */
 	more(wanted: number): Promise<void> {
-		return this.#read(wanted, "The list of copies that stayed couldn't be loaded.");
+		return this.#read(wanted, "Sift couldn't load the list of copies it kept.");
 	}
 
 	async #read(wanted: number, otherwise: string): Promise<void> {
@@ -159,7 +161,7 @@ export class ExtraCopies {
 			await this.load();
 			return true;
 		} catch (error) {
-			this.problem = refusalOf(error, "That setting couldn't be changed. Try again.");
+			this.problem = refusalOf(error, "Sift couldn't change that setting. Try again.");
 			return false;
 		} finally {
 			this.busy = false;

@@ -67,9 +67,9 @@
 	/* The comparison's last run, from its row on Tasks. */
 	const DUPLICATES_TASK = 'duplicates';
 	const COMPARED: RunWords = {
-		ran: (when) => `Sift last compared your files ${when}.`,
-		failed: (when) => `The last comparison stopped with a problem ${when}.`,
-		canceled: (when) => `The last comparison was stopped ${when}.`
+		ran: (when) => `Last checked for duplicates ${when}.`,
+		failed: (when) => `The last check for duplicates failed ${when}.`,
+		canceled: (when) => `The last check for duplicates was canceled ${when}.`
 	};
 
 	/* The three dials this screen owns, read together with the pile they govern; still settings,
@@ -217,7 +217,7 @@
 		const files = `${counted(group.files.length)} files`;
 		if (group.too_big) return `${files} chained together`;
 		const keep = view.keeperOf(group);
-		if (keep === null) return `${files}, and no rule could choose between them`;
+		if (keep === null) return `${files}, and Sift couldn't choose between them`;
 		const going = group.files.filter((one) => one.id !== keep);
 		const copies = copiesIn(going);
 		const gone = copies > going.length ? `${counted(copies)} copies` : counted(going.length);
@@ -306,12 +306,12 @@
 	const keepAllSays = $derived.by(() => {
 		if (!dismissing) return '';
 		const { files } = dismissing;
-		const never = 'suggest them as duplicates again, even after another scan.';
+		const never = 'suggest them as duplicates again.';
 		if (dismissGone === null)
-			return `Sift won't suggest these ${filesSaid(files.length)} as duplicates again, even after another scan.`;
+			return `Sift won't suggest these ${filesSaid(files.length)} as duplicates again.`;
 		const gone = files.filter((one) => !keeping.includes(one));
 		if (gone.length === 0)
-			return `All ${counted(files.length)} files are kept, and Sift won't ${never}`;
+			return `Sift keeps all ${counted(files.length)} files and won't ${never}`;
 		const missing =
 			gone.length === 1
 				? `${nameOf(gone[0])} isn't on your disk.`
@@ -319,9 +319,9 @@
 		if (keeping.length === 0) return `${missing} Sift won't ${never}`;
 		const kept =
 			keeping.length === 1
-				? `The other file, ${nameOf(keeping[0])}, is kept`
-				: `The other ${filesSaid(keeping.length)} are kept`;
-		return `${missing} ${kept}, and Sift won't ${never}`;
+				? `Sift keeps the other file, ${nameOf(keeping[0])},`
+				: `Sift keeps the other ${filesSaid(keeping.length)}`;
+		return `${missing} ${kept} and won't ${never}`;
 	});
 
 	async function doDismiss() {
@@ -374,16 +374,16 @@
 	function missingMessage(missing: GroupFile[]): string | undefined {
 		if (missing.length === 0) return undefined;
 		return missing.length === 1
-			? `The file to keep, ${nameOf(missing[0])}, isn't on your disk, so nothing in its group was deleted. If the file was moved, scan its new folder in Browse, or choose Keep all to take the group off this list.`
-			: `${counted(missing.length)} files to keep aren't on your disk, so nothing in their groups was deleted. If the files were moved, scan their new folders in Browse, or choose Keep all to take each group off this list.`;
+			? `${nameOf(missing[0])} isn't on your disk, so Sift didn't delete anything in its group. If you moved it, scan its new folder in Browse, or choose Keep all to remove the group from this list.`
+			: `${counted(missing.length)} files you want to keep aren't on your disk, so Sift didn't delete anything in their groups. If you moved them, scan their new folders in Browse, or choose Keep all to remove each group from this list.`;
 	}
 
 	/** What to say when a group had moved: not silence. */
 	function movedMessage(unknown: number): string | undefined {
 		if (unknown === 0) return undefined;
 		return unknown === 1
-			? '1 group had already changed and was left alone.'
-			: `${counted(unknown)} groups had already changed and were left alone.`;
+			? 'Sift skipped 1 group because it changed.'
+			: `Sift skipped ${counted(unknown)} groups because they changed.`;
 	}
 
 	/** How many pairs the closeness setting is holding back, if any. */
@@ -409,11 +409,11 @@
 				: '';
 		const carry =
 			view.carry.files > 0
-				? ` ${counted(view.carry.files)} ${view.carry.files === 1 ? 'duplicate' : 'duplicates'} can take the details of a copy that looks the same.`
+				? ` ${counted(view.carry.files)} ${view.carry.files === 1 ? 'file' : 'files'} can copy details from a duplicate.`
 				: '';
 		// With no group there is nothing chosen to speak of: the empty list says so by itself.
 		if (view.summary.total === 0) return `${needs}${carry}`.trim();
-		return `${groups}. Sift chose the copy to keep in ${counted(view.summary.total - view.summary.needsYou)} of them.${needs}${carry}`;
+		return `${groups}. Sift chose which copy to keep in ${counted(view.summary.total - view.summary.needsYou)} of them.${needs}${carry}`;
 	});
 
 	const consequence = $derived.by(() => {
@@ -424,7 +424,7 @@
 		if (deletingOne) {
 			const files = going.length === 1 ? nameOf(going[0]) : `the other ${filesSaid(going.length)}`;
 			const gone = withCopies(files, going.length, copies);
-			return `Sift keeps ${keptName(deleting[0])} and permanently deletes ${gone} from your disk, freeing ${formatBytes(bytes)}. This can't be undone.`;
+			return `Sift keeps ${keptName(deleting[0])} and permanently deletes ${gone} from your disk. This frees up ${formatBytes(bytes)}.`;
 		}
 		const others = `the other ${counted(going.length)}`;
 		const gone = withCopies(
@@ -433,9 +433,9 @@
 			copies
 		);
 		return (
-			`Across ${counted(deleting.length)} ${deleting.length === 1 ? 'group' : 'groups'}, Sift keeps ` +
-			`the marked file and permanently deletes ${gone} from your disk, ` +
-			`freeing ${formatBytes(bytes)}. This can't be undone.`
+			`For ${counted(deleting.length)} ${deleting.length === 1 ? 'group' : 'groups'}, Sift keeps ` +
+			`the marked file and permanently deletes ${gone} from your disk. ` +
+			`This frees up ${formatBytes(bytes)}.`
 		);
 	});
 </script>
@@ -535,14 +535,14 @@
 			<Note>
 				{#if view.summary.awaitingOne}
 					<AssetLink id={view.summary.awaitingOne.id}>{view.summary.awaitingOne.name}</AssetLink>
-					hasn't been fingerprinted yet, so the video is
+					doesn't have a fingerprint yet, so it isn't
 				{:else}
 					<strong class="data">{counted(view.summary.awaitingFingerprint)}</strong>
-					{view.summary.awaitingFingerprint === 1 ? 'video has' : 'videos have'} not been fingerprinted
-					yet, so
-					{view.summary.awaitingFingerprint === 1 ? 'the video is' : 'the videos are'}
+					{view.summary.awaitingFingerprint === 1
+						? "video doesn't have a fingerprint yet, so it isn't"
+						: "videos don't have fingerprints yet, so they aren't"}
 				{/if}
-				not in this list. Sift fingerprints files in the background, and you can follow the task in Activity.
+				in this list. Sift does this in the background, and you can follow the task in Activity.
 			</Note>
 		{/if}
 		<!--
@@ -564,25 +564,22 @@
 					<strong class="data">1</strong> file can't
 				{/if}
 				be compared. Sift couldn't read
-				{view.summary.cannotFingerprint === 1 ? 'its frames' : 'their frames'}, so
-				{view.summary.cannotFingerprint === 1 ? 'it has' : 'they have'} no fingerprint.
+				{view.summary.cannotFingerprint === 1 ? 'its frames' : 'their frames'}.
 			</Note>
 		{/if}
 		{#if hidden > 0}
 			<Note>
 				<strong class="data">{counted(hidden)}</strong>
-				more {hidden === 1 ? 'pair is' : 'pairs are'} waiting that the Alike setting hides.
+				more {hidden === 1 ? 'group appears' : 'groups appear'} with a looser setting.
 				<!-- The dial is on this panel, not in Settings. -->
-				Choose a looser level for Alike above to see them immediately.
+				To see {hidden === 1 ? 'it' : 'them'}, change How similar duplicates must be.
 			</Note>
 		{/if}
 		{#if view.summary.concealed > 0}
 			<Note>
 				<strong class="data">{counted(view.summary.concealed)}</strong>
-				{view.summary.concealed === 1 ? 'group is' : 'groups are'} in Hidden and {view.summary
-					.concealed === 1
-					? 'is'
-					: 'are'} not shown on this page. Unlock Hidden to decide.
+				{view.summary.concealed === 1 ? 'group is' : 'groups are'} hidden and not shown here. Unlock Hidden
+				to review {view.summary.concealed === 1 ? 'it' : 'them'}.
 			</Note>
 		{/if}
 	</div>
@@ -593,17 +590,17 @@
 		<!-- Not "nothing to review": a failed read says nothing about the library. -->
 		<Problem
 			failure={view.failure}
-			message="Duplicates couldn't be loaded. Reload the page to try again."
+			message="Sift couldn't load duplicates. Reload the page to try again."
 		/>
 	{:else if view.groups.length === 0}
 		<Empty scope="block">
 			{#if needsYou}
-				Nothing on this page needs your input. Sift chose the copy to keep in every group.
+				Nothing on this page needs your input. Sift chose which copy to keep in every group.
 			{:else if view.summary.pendingTotal === 0}
-				Nothing to review. Sift hasn't found any duplicates it's unsure about.
+				No duplicates to review.
 			{:else}
-				No duplicates match your current settings. Choose a looser level for Alike above to see
-				more.
+				No duplicates with your current settings. Choose a looser setting for How similar duplicates
+				must be to see more.
 			{/if}
 			<!-- For a library that existed before Sift, where the scan never ran by itself. -->
 			{#snippet action()}
@@ -637,10 +634,10 @@
 							own screen.
 							-->
 							<p class="chain-note">
-								Each file in this chain looks like the next, but the two ends may look nothing
-								alike.
+								Each file in this chain is similar to the next one, but the first and last may look
+								completely different.
 								<a href={chainHref(keyOf(group))}>Open all {group.files.length} and decide</a>, or
-								tighten Alike above to split the chain into smaller groups.
+								choose a stricter setting to split it into smaller groups.
 							</p>
 						{/if}
 
@@ -786,7 +783,7 @@
 <ConfirmDialog
 	bind:open={carryOpen}
 	title="Copy details to the duplicates?"
-	consequence={`${counted(view.carry.files)} ${view.carry.files === 1 ? 'file' : 'files'} in ${counted(view.carry.groups)} ${view.carry.groups === 1 ? 'group' : 'groups'} gain the person or Site already on a copy that looks the same. Nothing is deleted, and you can undo each file separately in History, under Decisions.`}
+	consequence={`${counted(view.carry.files)} ${view.carry.files === 1 ? 'file' : 'files'} in ${counted(view.carry.groups)} ${view.carry.groups === 1 ? 'group' : 'groups'} get the Person or Site from a copy that looks the same. This doesn't delete anything, and you can undo it for each file in History, under Decisions.`}
 	confirmLabel="Copy details"
 	onconfirm={doCarry}
 />

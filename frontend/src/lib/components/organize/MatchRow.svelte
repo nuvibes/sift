@@ -76,7 +76,7 @@
 	function sureness(grade: Match['grade']): string {
 		if (grade === 'certain') return 'Exact fingerprint';
 		if (grade === 'likely') return 'Looks the same and is about as long';
-		return 'Looks the same, length unchecked';
+		return "Looks the same, but Sift couldn't compare the length";
 	}
 </script>
 
@@ -148,7 +148,7 @@
 							<span class="dropped">{short(change.mine)}</span>
 							<Icon name="warning" size={16} />
 							<span class="dropped">{short(change.theirs)}</span>
-							<span class="note">left alone, because the two values disagree</span>
+							<span class="note">not changed, because the two values are different</span>
 						{:else}
 							<span>{short(change.theirs)}</span>
 						{/if}
@@ -156,7 +156,7 @@
 				{/each}
 			</dl>
 		{:else}
-			<Empty scope="block">This match has nothing your file doesn't already have.</Empty>
+			<Empty scope="block">This match doesn't have any new details for your file.</Empty>
 		{/if}
 	</div>
 </li>

@@ -364,7 +364,7 @@ it('says what it counts without a site, rather than trailing a separator', async
 it('says the queue is empty rather than drawing an empty wall', async () => {
 	await draw();
 
-	expect(host.textContent).toContain('Nothing to assign.');
+	expect(host.textContent).toContain('No usernames to assign.');
 });
 
 it('says so when they could not be read, instead of reading as an empty queue', async () => {
@@ -374,7 +374,7 @@ it('says so when they could not be read, instead of reading as an empty queue', 
 
 	await draw();
 
-	expect(host.textContent).toContain("The usernames couldn't be loaded. Try again.");
+	expect(host.textContent).toContain("Sift couldn't load the usernames. Try again.");
 });
 
 it('draws a username an undo put back, without the page being reloaded', async () => {
@@ -382,7 +382,7 @@ it('draws a username an undo put back, without the page being reloaded', async (
 	// announces a library change. The card has to come back on this screen from that alone, not
 	// stay gone until a reload while the server is already listing it.
 	await draw();
-	expect(host.textContent).toContain('Nothing to assign.');
+	expect(host.textContent).toContain('No usernames to assign.');
 
 	mocks.list.mockResolvedValue({ items: [username()], total: 1 });
 	libraryChanges.changed();

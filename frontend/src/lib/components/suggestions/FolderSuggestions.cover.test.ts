@@ -148,7 +148,7 @@ describe('an answer the server refuses', () => {
 		await give();
 
 		expect(mocks.show.mock.calls).toEqual([
-			["That answer couldn't be saved", { tone: 'error', failure: expect.anything() }]
+			["Sift couldn't save that answer", { tone: 'error', failure: expect.anything() }]
 		]);
 	});
 

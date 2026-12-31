@@ -185,7 +185,7 @@ describe("a group's own card", () => {
 		await fromCardMenu('Discard');
 		await confirm('Discard');
 
-		expect(shown).toHaveBeenCalledWith("That group couldn't be discarded");
+		expect(shown).toHaveBeenCalledWith("Sift couldn't discard that group");
 	});
 
 	it('deletes the faces of the group after asking', async () => {
@@ -206,7 +206,7 @@ describe("a group's own card", () => {
 		await fromCardMenu('Delete');
 		await confirm('Delete');
 
-		expect(shown).toHaveBeenCalledWith("Those faces couldn't be deleted");
+		expect(shown).toHaveBeenCalledWith("Sift couldn't delete those faces");
 	});
 });
 
@@ -296,6 +296,6 @@ describe('a discarded group', () => {
 			?.click();
 		await settle();
 
-		expect(shown).toHaveBeenCalledWith("That group couldn't be restored");
+		expect(shown).toHaveBeenCalledWith("Sift couldn't restore that group");
 	});
 });

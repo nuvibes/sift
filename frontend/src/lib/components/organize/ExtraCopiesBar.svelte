@@ -83,7 +83,7 @@
 			<span class="dial-label">Remove extra copies</span>
 			<Hint
 				heading="Remove extra copies automatically"
-				sentence="Choose whether Sift removes newer copies of a file stored twice on the same disk."
+				sentence="Automatically remove newer copies when you have the same file more than once on the same disk."
 			>
 				<Select
 					value={shown}

@@ -115,7 +115,7 @@ it('asks each question in the one card shape, naming the person once', async () 
 
 	const card = host.querySelector('.wall > li');
 	expect(card?.querySelector('.section-heading')?.textContent?.trim()).toBe(
-		'Does this one face look like Ada Lovelace?'
+		'Is this Ada Lovelace?'
 	);
 	/* The likeness is this card's only reason and its heading asks it: no line repeats it. */
 	expect(card?.querySelector('.detail')?.textContent ?? '').toBe('');

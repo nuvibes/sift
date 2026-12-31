@@ -111,7 +111,7 @@ describe('what Try again says', () => {
 		again('Try again with sea/reed.mp4 in the next scan').click();
 		await settle();
 		expect(toasts.items.map((one) => one.message)).toEqual([
-			'Sift will try reed.mp4 again in the next scan'
+			'Sift tries reed.mp4 again during the next scan'
 		]);
 		expect(toasts.items[0].action).toBeUndefined();
 	});
@@ -124,7 +124,7 @@ describe('what Try again says', () => {
 		await settle();
 		const [said] = toasts.items;
 		expect(said.message).toBe(
-			'Sift will try 2 files again in the next scan, which starts when you press Scan now'
+			'Sift tries 2 files again during the next scan, which starts when you click Scan now'
 		);
 		expect(said.action?.label).toBe('Scan now');
 		said.action!.run();
@@ -145,7 +145,7 @@ describe('what Try again says', () => {
 it.each([
 	['a list', 1],
 	['an empty list', 0]
-])('says under %s that files removed from Sift are left out', async (_, listed) => {
+])('says under %s that files you removed it from Sift are left out', async (_, listed) => {
 	const answer = (hidden_left_out: boolean) => ({
 		moved: [],
 		keep_days: 30,
@@ -165,7 +165,7 @@ it.each([
 	mocks.get.mockResolvedValue(answer(true));
 	drawn = mount(SkippedPanel, { target: document.body }) as Record<string, unknown>;
 	await settle();
-	expect(said()).toBe('Unlock Hidden to include files removed from Sift.');
+	expect(said()).toBe('Unlock Hidden to include hidden files you removed from Sift.');
 
 	void unmount(drawn);
 	mocks.get.mockResolvedValue(answer(false));

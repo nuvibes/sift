@@ -15,7 +15,7 @@ describe('a thin person on a chooser', () => {
 	it('is marked with the band the server gave, under twenty confirmed faces', () => {
 		expect(thinChoice(row, { faces: 3, verdict: 'weak' }).strength).toEqual({
 			band: 'weak',
-			said: 'Only 3 confirmed faces, so Sift is less sure of this person'
+			said: "Sift only has 3 confirmed faces, so it's less accurate for this Person"
 		});
 		expect(thinChoice(row, { faces: 7, verdict: 'fair' }).strength?.band).toBe('fair');
 		expect(thinChoice(row, { faces: 19, verdict: 'good' }).strength?.band).toBe('good');
@@ -27,7 +27,9 @@ describe('a thin person on a chooser', () => {
 	});
 
 	it('says one face in the singular', () => {
-		expect(thinSaid(1)).toBe('Only 1 confirmed face, so Sift is less sure of this person');
+		expect(thinSaid(1)).toBe(
+			"Sift only has 1 confirmed face, so it's less accurate for this Person"
+		);
 	});
 });
 
@@ -61,7 +63,7 @@ describe("a group's question", () => {
 
 	it('asks as before where the answer named no source', () => {
 		expect(fingerprintQuestion({ name: 'Liora Fenwick' })).toBe(
-			'This group looks like Liora Fenwick, from a facial fingerprints file. Create a person for them?'
+			'This group looks like Liora Fenwick, from a facial fingerprints file. Create a Person for them?'
 		);
 	});
 });

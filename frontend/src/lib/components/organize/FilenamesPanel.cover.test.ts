@@ -163,16 +163,18 @@ it('says the pile could not be loaded, not that it is empty', async () => {
 	mocks.filings.mockRejectedValue(new Error('down'));
 	await draw();
 	expect(words(host)).toContain(
-		"Files enriched from filenames couldn't be loaded. Reload the page to try again."
+		"Sift couldn't load files enriched from filenames. Reload the page to try again."
 	);
-	expect(words(host)).not.toContain('Nothing enriched from a filename');
+	expect(words(host)).not.toContain('No files enriched from filenames');
 });
 
 it('says what fills the pile while nothing is in it', async () => {
 	mocks.filings.mockResolvedValue(pile());
 	await draw();
-	expect(words(host)).toContain('Nothing enriched from a filename');
-	expect(words(host)).toContain("When a file's name carries a Site's username, post or ID");
+	expect(words(host)).toContain('No files enriched from filenames');
+	expect(words(host)).toContain(
+		"When a filename contains a Site's username, post or ID, Sift assigns the file to that username and lists it here"
+	);
 });
 
 it('reads the pile again after a decision made elsewhere', async () => {
@@ -181,7 +183,7 @@ it('reads the pile again after a decision made elsewhere', async () => {
 	answered.changed();
 	await settle();
 	expect(mocks.filings).toHaveBeenCalledTimes(2);
-	expect(words(host)).toContain('Nothing enriched from a filename');
+	expect(words(host)).toContain('No files enriched from filenames');
 });
 
 it('leaves a still that cannot be drawn out of the opened stills, its file still listed', async () => {

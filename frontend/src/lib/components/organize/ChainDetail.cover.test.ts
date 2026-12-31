@@ -175,7 +175,7 @@ describe('keeping one', () => {
 		expect(shown.join()).toContain('dusk.mp4');
 		await vi.waitFor(() => {
 			flushSync();
-			expect(words(document.body)).toContain('That chain is no longer here');
+			expect(words(document.body)).toContain("This chain doesn't exist anymore");
 		});
 	});
 

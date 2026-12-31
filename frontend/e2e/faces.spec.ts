@@ -145,7 +145,7 @@ test('the switch is drawn as a consent gate, and says what stays on the machine'
 			.getByText('Face recognition is turned off. Turn it on in Settings > Faces.', { exact: true })
 			.first()
 	).toBeVisible();
-	await expect(page.getByText("Couldn't load this list.")).toHaveCount(0);
+	await expect(page.getByText("Sift couldn't load this list.")).toHaveCount(0);
 });
 
 test('switching it on does not claim it is ready, because no model ships with Sift', async ({
@@ -433,7 +433,7 @@ test('a card of more than three groups draws three and links to the others', asy
 	const groups = (await facesToConfirm(page)).nth(2);
 
 	await expect(groups.locator('.strips .faces')).toHaveCount(3);
-	await expect(groups.getByText('These 3 groups may be Orrin Blythe')).toBeVisible();
+	await expect(groups.getByText('These 3 groups could be Orrin Blythe')).toBeVisible();
 	const others = groups.getByRole('link', { name: 'and 2 more', exact: true });
 	await expect(others).toHaveAttribute(
 		'href',

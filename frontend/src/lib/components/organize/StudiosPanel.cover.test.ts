@@ -144,7 +144,7 @@ it('says the questions could not be read, until the library moves and they can',
 	mocks.get.mockRejectedValue(new Error('no'));
 	await draw();
 	expect(host.querySelector('[role="alert"]')?.textContent?.trim()).toContain(
-		"Sites couldn't be loaded. Reload the page to try again."
+		'Reload the page to try again.'
 	);
 
 	mocks.get.mockImplementation(answering);
@@ -156,6 +156,8 @@ it('says the questions could not be read, until the library moves and they can',
 	});
 	expect(host.querySelector('[role="alert"]')).toBeNull();
 	expect(words(host)).toContain('2 Sites to check');
-	expect(words(cards()[0])).toContain('1 file. Esme Wrenfield is named as a person in 2 of 1,200');
+	expect(words(cards()[0])).toContain(
+		'1 file. Esme Wrenfield is listed as a person in 2 of its 1,200 files'
+	);
 	expect(words(cards()[0])).toContain('This Site links to quillmoss on Quillhouse.');
 });

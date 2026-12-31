@@ -146,12 +146,12 @@
 	{#if loading && group === null}
 		<PanelLoading of="faces" />
 	{:else if missing}
-		<Empty scope="page" icon="content_copy" title="That chain is no longer here">
-			You decided about this chain in another window, or the Alike setting changed. Any files left
-			to decide are in Duplicates.
+		<Empty scope="page" icon="content_copy" title="This chain doesn't exist anymore">
+			You already decided this in another window, or the How similar duplicates must be setting
+			changed. Any files left to review are in Duplicates.
 		</Empty>
 	{:else if failed}
-		<Problem {failure} message="That chain couldn't be loaded. Try again in a moment." />
+		<Problem {failure} message="Sift couldn't load that chain. Try again in a moment." />
 	{:else if group}
 		{@const chain = group}
 		<p class="closeness">{describeCloseness(chain)}</p>
@@ -220,7 +220,7 @@
 	name={deletingName}
 	ids={deleting}
 	canDeleteFromDisk={session.isAdmin}
-	unavailableReason="Only an admin can delete files from disk."
+	unavailableReason="Only admins can delete files from disk."
 	onconfirm={(mode: DeleteMode) => void actions.remove(deleting, mode)}
 />
 

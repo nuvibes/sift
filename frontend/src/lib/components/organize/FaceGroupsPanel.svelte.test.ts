@@ -148,7 +148,7 @@ it('asks for the discarded groups where the address says so, and says what they 
 	expect(mocks.toCheck.mock.calls.map((call) => call[1])).toEqual(['ignored']);
 	expect(pagers.at(-1)).toMatchObject({ noun: 'discarded groups' });
 	expect(host.textContent).toContain(
-		"Sift doesn't ask about the groups you discarded. You can restore one at any time."
+		"Sift doesn't ask about groups you discarded. You can restore them at any time."
 	);
 });
 
@@ -265,8 +265,8 @@ it('says groups appear as the scan goes on while a scan still has files to look 
 		vi.unstubAllGlobals();
 	}
 
-	expect(host.textContent).toContain('Sift is still looking for faces in 1,234 files.');
-	expect(host.textContent).toContain('Groups appear here as the scan goes on.');
+	expect(host.textContent).toContain('Sift is still scanning 1,234 files for faces.');
+	expect(host.textContent).toContain('Groups appear here during the scan.');
 	expect(host.textContent).not.toContain('Faces Sift doesn');
 });
 
@@ -276,5 +276,5 @@ it('says what the tab is for once no scan has files left', async () => {
 	await render('faces-to-name');
 
 	expect(host.textContent).toContain('Faces Sift doesn');
-	expect(host.textContent).not.toContain('as the scan goes on');
+	expect(host.textContent).not.toContain('Groups appear here during the scan');
 });

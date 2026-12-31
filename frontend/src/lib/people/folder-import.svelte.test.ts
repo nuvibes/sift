@@ -6,20 +6,24 @@ import { foldsOf, refusalOfImport } from './folder-import.svelte';
 
 it('asks for face recognition to be turned on when the server says it is off', () => {
 	expect(refusalOfImport(new ApiError(409, 'off', 'Face recognition is off.'))).toBe(
-		'Turn on face recognition before importing a folder.'
+		'Turn on facial recognition before you import a folder.'
 	);
 });
 
 it('asks for the folder in parts when it is more than one import takes', () => {
 	expect(refusalOfImport(new ApiError(413, 'too large'))).toBe(
-		'That folder is larger than Sift can import in one go. Import the folder in parts.'
+		'That folder is too large. Import it in smaller parts.'
 	);
 });
 
 it("says try again for anything the server did not word, and a 400's detail as it came", () => {
-	expect(refusalOfImport(new Error('network'))).toBe("Couldn't import that folder. Try again.");
+	expect(refusalOfImport(new Error('network'))).toBe(
+		"Sift couldn't import that folder. Try again."
+	);
 	expect(refusalOfImport(new ApiError(400, 'bad', 'Not a folder.'))).toBe('Not a folder.');
-	expect(refusalOfImport(new ApiError(400, 'bad'))).toBe("Couldn't import that folder. Try again.");
+	expect(refusalOfImport(new ApiError(400, 'bad'))).toBe(
+		"Sift couldn't import that folder. Try again."
+	);
 });
 
 it("titles each fold in the report's own words, its count the files under it", () => {

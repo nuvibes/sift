@@ -285,7 +285,7 @@ it('marks her card while the re-match a Yes asked for runs', async () => {
 	flushSync();
 
 	expect(root.querySelector('.who [role="status"]')?.getAttribute('aria-label')).toBe(
-		"Sift is matching the rest of the library against Wren's face"
+		'Sift is checking your library for more matches for Wren'
 	);
 	expect(said.at(-1)).toEqual([
 		'13 faces are ',

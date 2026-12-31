@@ -129,5 +129,5 @@ it('puts the search box on the tab line, holding the words the address carries',
 	expect(mocks.identifiedPeople).toHaveBeenCalledWith(expect.anything(), null, 'wren');
 	const box = host.querySelector<HTMLInputElement>('.tabline input[type="search"]');
 	expect(box?.value).toBe('wren');
-	expect(box?.placeholder).toBe('Search people');
+	expect(box?.placeholder).toBe('Search People');
 });

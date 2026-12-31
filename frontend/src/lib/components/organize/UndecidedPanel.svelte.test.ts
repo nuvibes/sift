@@ -82,13 +82,13 @@ it('lists the name and how many entries it could not choose between', async () =
 	await draw();
 
 	expect(words(host)).toContain('Neve Arbogast');
-	expect(words(host)).toContain('2 entries, open to choose');
+	expect(words(host)).toContain('2 entries. Open to choose one');
 });
 
 it('says where the choosing is done', async () => {
 	await draw();
 
-	expect(words(host)).toContain('open to choose');
+	expect(words(host)).toContain('Open to choose one');
 });
 
 it('opens the chooser ON THIS PAGE, with what Sift holds read first, and never leaves', async () => {
@@ -112,7 +112,7 @@ it('opens the chooser ON THIS PAGE, with what Sift holds read first, and never l
 	await tick();
 
 	expect(mocks.get).toHaveBeenCalledWith('/stash-boxes/record/person/p-1');
-	expect(document.body.textContent).toContain('Look up in a stash-box');
+	expect(document.body.textContent).toContain('Look up on a stash-box');
 	// And it asked about the row's own name, as the record page's Enrich does.
 	expect(mocks.search).toHaveBeenCalledWith('person', 'Neve Arbogast', 'p-1');
 });
@@ -131,7 +131,9 @@ it('says nothing is waiting rather than drawing an empty list', async () => {
 	await draw();
 
 	expect(words(host)).toContain('Nothing to choose');
-	expect(words(host)).toContain('appears here until you choose the right one');
+	expect(words(host)).toContain(
+		'If a name matches more than one stash-box entry, it appears here so you can choose the correct one'
+	);
 });
 
 it('publishes a pager to the frame and takes it back down', async () => {

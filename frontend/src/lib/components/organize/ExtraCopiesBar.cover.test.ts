@@ -109,7 +109,7 @@ describe('what the last task did', () => {
 		flushSync();
 		await settle();
 		expect(host.querySelector('.last')?.textContent).toBe(
-			"The last task removed 3 copies of 2 files from Sift, and 1 copy stayed: 1 in a folder Sift can't change."
+			'The last task removed 3 copies of 2 files from Sift, and 1 copy stayed: 1 in a read-only folder.'
 		);
 	});
 
@@ -121,9 +121,9 @@ describe('what the last task did', () => {
 		await show();
 		expect(rows()).toHaveLength(2);
 		expect(rows()[0].textContent).toContain('wrenfield_0.mp4');
-		expect(rows()[0].querySelector('.why')?.textContent).toBe("in a folder Sift can't change");
+		expect(rows()[0].querySelector('.why')?.textContent).toBe('in a read-only folder');
 		expect(rows()[1].textContent).toContain('A library folder you removed');
-		expect(rows()[1].querySelector('.why')?.textContent).toBe('open in another program');
+		expect(rows()[1].querySelector('.why')?.textContent).toBe('in use by another app');
 	});
 
 	it('shows a few, and reads the rest from the server as they are asked for', async () => {

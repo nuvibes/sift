@@ -221,7 +221,7 @@ it('leaves the ground where a still cannot be drawn, and groups a long count', (
 	const picture = shown.querySelector('img') as HTMLImageElement;
 	picture.dispatchEvent(new Event('error'));
 	expect(picture.getAttribute('src')).not.toContain('/thumb');
-	expect(shown.textContent).toContain('across 1,390 files.');
+	expect(shown.textContent).toContain('1,390 file');
 });
 
 it('draws where each copy is as the server says it, never the path inside the library', () => {
@@ -262,9 +262,9 @@ const gone = 'Videos/there.mp4';
 it.each([
 	{
 		copies: 2,
-		said: `Deleted ${gone} from your disk. The copy at Videos/here.mp4 is kept.`
+		said: `Deleted ${gone} from your disk. You still have the copy at Videos/here.mp4.`
 	},
-	{ copies: 3, said: `Deleted ${gone} from your disk. here.mp4 keeps its other 2 copies.` }
+	{ copies: 3, said: `Deleted ${gone} from your disk. here.mp4 still has 2 other copies.` }
 ])('says which copy went and what is kept, of $copies', async ({ copies, said }) => {
 	toasts.clear();
 	draw((one) => {

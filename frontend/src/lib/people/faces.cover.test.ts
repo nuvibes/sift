@@ -153,7 +153,7 @@ describe('the end of a scan', () => {
 			error: `DeviceGone: ${REASON}`
 		}));
 		await follow();
-		expect(said).toEqual([`2 files couldn't be read. ${REASON}`]);
+		expect(said).toEqual([`Sift couldn't open 2 files. ${REASON}`]);
 	});
 
 	it('is not claimed when the run can no longer be read', async () => {

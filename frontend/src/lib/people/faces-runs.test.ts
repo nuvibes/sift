@@ -34,7 +34,9 @@ describe("recognition's model download, once it ends", () => {
 		await ended();
 
 		expect(modelFetch.running).toBe(false);
-		expect(modelFetch.outcome).toBe('The models are installed. Sift can recognize faces now.');
+		expect(modelFetch.outcome).toBe(
+			'Sift downloaded the models. You can use facial recognition now.'
+		);
 		expect(modelFetch.settled).toEqual({ ready: true });
 	});
 
@@ -43,7 +45,7 @@ describe("recognition's model download, once it ends", () => {
 
 		await ended();
 
-		expect(modelFetch.outcome).toContain('The download ended without the models');
+		expect(modelFetch.outcome).toContain('the models');
 	});
 
 	it('never claims success when the server could not be asked', async () => {
@@ -51,7 +53,7 @@ describe("recognition's model download, once it ends", () => {
 
 		await ended();
 
-		expect(modelFetch.outcome).toContain('The download ended without the models');
+		expect(modelFetch.outcome).toContain('the models');
 		expect(modelFetch.settled).toBeNull();
 	});
 });

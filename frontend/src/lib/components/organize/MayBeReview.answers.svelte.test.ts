@@ -150,7 +150,7 @@ describe('No, none of this group', () => {
 		await refuseTheGroup();
 		expect(mocks.rejectGroups).toHaveBeenCalledWith('person-1', ['pile-1']);
 		expect(mocks.decided).toHaveBeenCalledWith(
-			"3 faces won't be suggested for this person again",
+			"Sift won't suggest those 3 faces for this Person again",
 			'receipt-2'
 		);
 		expect(mocks.goto).toHaveBeenCalledWith('/organize/faces');
@@ -160,7 +160,7 @@ describe('No, none of this group', () => {
 		mocks.rejectGroups.mockRejectedValue(new Error('no'));
 		await render();
 		await refuseTheGroup();
-		expect(mocks.show).toHaveBeenCalledWith("Those suggestions couldn't be discarded", {
+		expect(mocks.show).toHaveBeenCalledWith("Sift couldn't discard those suggestions", {
 			tone: 'error'
 		});
 		expect(mocks.goto).not.toHaveBeenCalled();
@@ -195,17 +195,17 @@ describe('Undo on a No', () => {
 		await no();
 		const [said, receipt] = mocks.decided.mock.calls[0];
 		expect(said).toEqual([
-			"That face won't be suggested for ",
+			"Sift won't suggest that face for ",
 			expect.objectContaining({ kind: 'person', id: 'person-1' }),
 			' again'
 		]);
 		expect(receipt).toBe('no-f0');
-		expect(heading()).toBe('2 faces that may be Wren Halloway');
+		expect(heading()).toBe('2 faces that could be Wren Halloway');
 
 		await undo();
 
 		expect(drawnIds()).toEqual(['asset-f0', 'asset-f1', 'asset-f2']);
-		expect(heading()).toBe('3 faces that may be Wren Halloway');
+		expect(heading()).toBe('3 faces that could be Wren Halloway');
 	});
 
 	it('brings back the last face of a group with nothing left to review', async () => {
@@ -240,7 +240,7 @@ describe('an answer that did not land', () => {
 		await render();
 		lead()?.click();
 		await settle();
-		expect(mocks.show).toHaveBeenCalledWith("Those faces couldn't be confirmed", { tone: 'error' });
+		expect(mocks.show).toHaveBeenCalledWith("Sift couldn't confirm those faces", { tone: 'error' });
 		expect(mocks.goto).not.toHaveBeenCalled();
 		expect(lead()?.disabled).toBe(false);
 	});
@@ -271,14 +271,14 @@ describe('the page', () => {
 	it('asks about them, not a name, where the person could not be read', async () => {
 		mocks.one.mockRejectedValue(new Error('no'));
 		await render();
-		expect(words(host.querySelector('.page-header h1'))).toBe('Faces that may be one person');
+		expect(words(host.querySelector('.page-header h1'))).toBe('Faces that could be one Person');
 		expect(named('Yes, this face is them')).not.toBeNull();
 	});
 
 	it('says a group already answered is gone, and any other failure as one', async () => {
 		mocks.faceGroup.mockRejectedValue(new ApiError(404, 'not_found', 'gone'));
 		await render();
-		expect(words(host)).toContain('This group has been answered');
+		expect(words(host)).toContain('You already answered this group');
 		void unmount(drawn!);
 		mocks.faceGroup.mockRejectedValue(new Error('no'));
 		await render();
@@ -346,7 +346,7 @@ describe('the page', () => {
 			libraryChanges.changed();
 			await vi.advanceTimersByTimeAsync(2000);
 			flushSync();
-			expect(words(host.querySelector('.page-header h1'))).toBe('One face that may be Wren Hale');
+			expect(words(host.querySelector('.page-header h1'))).toBe('One face that could be Wren Hale');
 
 			mocks.faceGroup.mockRejectedValue(new Error('dropped'));
 			libraryChanges.changed();
@@ -358,7 +358,7 @@ describe('the page', () => {
 			libraryChanges.changed();
 			await vi.advanceTimersByTimeAsync(2000);
 			flushSync();
-			expect(words(host)).toContain('This group has been answered');
+			expect(words(host)).toContain('You already answered this group');
 		} finally {
 			vi.useRealTimers();
 		}
@@ -390,7 +390,7 @@ describe('a group longer than a page', () => {
 		await refuseNext();
 		expect(crops()).toBe(60);
 		expect(drawnIds().at(-1)).toBe('asset-f60');
-		expect(heading()).toBe('61 faces that may be Wren Halloway');
+		expect(heading()).toBe('61 faces that could be Wren Halloway');
 
 		named('Go to the last page')!.click();
 		await settle();
@@ -426,7 +426,7 @@ describe('a group longer than a page', () => {
 		mocks.faceGroup.mockRejectedValue(new Error('dropped'));
 		await refuseNext();
 		expect(crops()).toBe(2);
-		expect(heading()).toBe('2 faces that may be Wren Halloway');
+		expect(heading()).toBe('2 faces that could be Wren Halloway');
 
 		/* A read asked for before the last No, and answered after it, holds that face. */
 		const landing: ((answer: unknown) => void)[] = [];
@@ -458,7 +458,7 @@ describe('a group longer than a page', () => {
 			late(old);
 			await settle();
 			expect(crops()).toBe(2);
-			expect(heading()).toBe('2 faces that may be Wren Halloway');
+			expect(heading()).toBe('2 faces that could be Wren Halloway');
 		} finally {
 			vi.useRealTimers();
 		}

@@ -144,7 +144,7 @@ it('says the row would change nothing when it carries no changes', () => {
 	// An empty list of changes and a row that failed to load look identical without this.
 	draw({ match: match({ changes: [] }) });
 
-	expect(host.textContent).toContain("This match has nothing your file doesn't already have");
+	expect(host.textContent).toContain("This match doesn't have any new details for your file");
 });
 
 it('offers to leave a row out while it is in, and to include it while it is out', () => {
@@ -182,7 +182,7 @@ it('says how sure Sift is, in words that separate an exact hash from a lookalike
 it('separates a lookalike whose length was never checked from one that agrees', () => {
 	draw({ match: match({ grade: 'unsure' }) });
 
-	expect(host.textContent).toContain('Looks the same, length unchecked');
+	expect(host.textContent).toContain("Looks the same, but Sift couldn't compare the length");
 });
 
 it('draws an absent value as a word rather than as an empty space', () => {
@@ -247,7 +247,7 @@ it('leaves a disagreement alone, and says so, where nothing can answer it', () =
 	// would offer a decision that goes nowhere.
 	draw({ match: match({ changes: [conflict()] }), onanswer: undefined });
 
-	expect(host.textContent).toContain('left alone');
+	expect(host.textContent).toContain('not changed, because the two values are different');
 	expect(maybe('Use 1991')).toBeUndefined();
 });
 

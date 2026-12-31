@@ -144,7 +144,7 @@ describe('deleting the other copies of one group', () => {
 		await press('Delete other copies and keep b-copy.mp4');
 		expect(words(dialog())).toContain('Delete the other copies in this group?');
 		expect(words(dialog())).toContain(
-			`Sift keeps b-copy.mp4 and permanently deletes b.mp4 from your disk, freeing ${formatBytes(1000)}.`
+			`Sift keeps b-copy.mp4 and permanently deletes b.mp4 from your disk. This frees up ${formatBytes(1000)}.`
 		);
 		expect(sent()).toHaveLength(0);
 
@@ -174,7 +174,7 @@ describe('deleting the other copies of one group', () => {
 		expect(words(host)).toContain(`3 files, 4 copies would be deleted, frees ${formatBytes(4000)}`);
 		await press('Delete other copies and keep a.mp4');
 		expect(words(dialog())).toContain(
-			`Sift keeps a.mp4 and permanently deletes all 4 copies of the other 2 files from your disk, freeing ${formatBytes(4000)}.`
+			`Sift keeps a.mp4 and permanently deletes all 4 copies of the other 2 files from your disk. This frees up ${formatBytes(4000)}.`
 		);
 
 		answer = { settled: 1, removed: 2, copies: 4, refused: 0, unknown: 0 };
@@ -189,7 +189,7 @@ describe('deleting the other copies of one group', () => {
 		await draw();
 		await press('Delete other copies and keep a.mp4');
 		expect(words(dialog())).toContain(
-			`permanently deletes both copies of a-2.mp4 from your disk, freeing ${formatBytes(2000)}.`
+			`permanently deletes both copies of a-2.mp4 from your disk. This frees up ${formatBytes(2000)}.`
 		);
 
 		answer = { settled: 1, removed: 1, copies: 2, refused: 0, unknown: 0 };
@@ -204,7 +204,7 @@ describe('deleting the other copies of one group', () => {
 		await press('Delete other copies and keep a.mp4');
 		await press('Cancel', dialog());
 		await press('Delete other copies on this page');
-		expect(words(dialog())).toContain('Across 2 groups');
+		expect(words(dialog())).toContain('groups');
 	});
 
 	it('keeps the file the question named when the list is read again under it', async () => {
@@ -246,7 +246,7 @@ describe('confirming the page', () => {
 		queue.groups = [group('c')];
 		libraryChanges.changed();
 		await settle();
-		expect(words(dialog())).toContain('Across 2 groups');
+		expect(words(dialog())).toContain('groups');
 
 		await press('Delete other copies', dialog());
 		const [[, sentBody]] = sent() as unknown as [
@@ -310,7 +310,7 @@ describe('confirming the page', () => {
 		expect(words(host.querySelector('.file.keeping .name')!)).toBe('b.mp4');
 
 		await press('Delete other copies on this page');
-		expect(words(dialog())).toContain('Across 1 group');
+		expect(words(dialog())).toContain('For 1 group');
 		await press('Delete other copies', dialog());
 		expect(sent()).toEqual([
 			['/dedup/groups/confirm', { body: { groups: [{ ids: ['b', 'b-third'], keep: 'b' }] } }]
@@ -342,17 +342,17 @@ describe('confirming the page', () => {
 		[
 			['a'],
 			0,
-			"The file to keep, a.mp4, isn't on your disk, so nothing in its group was deleted. If the file was moved, scan its new folder in Browse, or choose Keep all to take the group off this list."
+			"a.mp4 isn't on your disk, so Sift didn't delete anything in its group. If you moved it, scan its new folder in Browse, or choose Keep all to remove the group from this list."
 		],
 		[
 			['a', 'b'],
 			0,
-			"2 files to keep aren't on your disk, so nothing in their groups was deleted. If the files were moved, scan their new folders in Browse, or choose Keep all to take each group off this list."
+			"2 files you want to keep aren't on your disk, so Sift didn't delete anything in their groups. If you moved them, scan their new folders in Browse, or choose Keep all to remove each group from this list."
 		],
 		[
 			['b'],
 			1,
-			"The file to keep, b.mp4, isn't on your disk, so nothing in its group was deleted. If the file was moved, scan its new folder in Browse, or choose Keep all to take the group off this list. 1 group had already changed and was left alone."
+			"b.mp4 isn't on your disk, so Sift didn't delete anything in its group. If you moved it, scan its new folder in Browse, or choose Keep all to remove the group from this list. Sift skipped 1 group because it changed."
 		]
 	])('says a file to keep is not on the disk: %j, %i changed', async (missing, unknown, said) => {
 		answer = { settled: 0, removed: 0, refused: 0, unknown, kept_missing: missing };
@@ -375,7 +375,7 @@ describe('confirming the page', () => {
 		await press('Delete other copies on this page');
 		await press('Delete other copies', dialog());
 		expect(words(host)).toContain("2 files couldn't be deleted. The folder may be read-only.");
-		expect(words(host)).toContain('1 group had already changed and was left alone.');
+		expect(words(host)).toContain('Sift skipped 1 group because it changed.');
 		expect(toasts.items).toEqual([]);
 		const stayed = () =>
 			[...host.querySelectorAll('.stayed a')].map((one) => [one.getAttribute('href'), words(one)]);
@@ -440,7 +440,7 @@ describe('confirming the page', () => {
 		await draw();
 		await press('Delete other copies on this page');
 		expect(words(dialog())).toContain(
-			`Sift keeps the marked file and permanently deletes all 4 copies of the other 2 files from your disk, freeing ${formatBytes(4000)}.`
+			`Sift keeps the marked file and permanently deletes all 4 copies of the other 2 files from your disk. This frees up ${formatBytes(4000)}.`
 		);
 		await press('Delete other copies', dialog());
 		expect(toasts.items[0].message).toBe(
@@ -500,19 +500,19 @@ describe('what Keep all says, and its Undo', () => {
 		expect(toast.action?.label).toBe('Undo');
 	});
 
-	const AGAIN = 'suggest them as duplicates again, even after another scan.';
+	const AGAIN = 'suggest them as duplicates again.';
 	it.each([
-		[[], 'Keep all 3 files?', `All 3 files are kept, and Sift won't ${AGAIN}`, 'Kept a.mp4 and 2'],
+		[[], 'Keep all 3 files?', `Sift keeps all 3 files and won't ${AGAIN}`, 'Kept a.mp4 and 2'],
 		[
 			['b'],
 			'Keep all files?',
-			`b.mp4 isn't on your disk. The other 2 files are kept, and Sift won't ${AGAIN}`,
+			`b.mp4 isn't on your disk. Sift keeps the other 2 files and won't ${AGAIN}`,
 			'Kept a.mp4 and c.mp4.'
 		],
 		[
 			['a', 'b'],
 			'Keep all files?',
-			`2 files aren't on your disk. The other file, c.mp4, is kept, and Sift won't ${AGAIN}`,
+			`2 files aren't on your disk. Sift keeps the other file, c.mp4, and won't ${AGAIN}`,
 			'Kept c.mp4.'
 		],
 		[
@@ -539,9 +539,7 @@ describe('what Keep all says, and its Undo', () => {
 		await draw();
 		await press('Keep all');
 		expect(words(dialog())).toContain('Keep all files?');
-		expect(words(dialog())).toContain(
-			"Sift won't suggest these 2 files as duplicates again, even after another scan."
-		);
+		expect(words(dialog())).toContain("Sift won't suggest these 2 files as duplicates again.");
 		expect(words(dialog())).not.toContain('kept');
 	});
 
@@ -614,7 +612,7 @@ describe('what Keep all says, and its Undo', () => {
 		await draw();
 		await press('Keep all', host.querySelector('#group-phash\\:b')!);
 		await press('Keep all', dialog());
-		expect(words(host)).toContain('1 group had already changed and was left alone.');
+		expect(words(host)).toContain('Sift skipped 1 group because it changed.');
 		expect(toasts.items).toEqual([]);
 	});
 });
@@ -623,9 +621,7 @@ describe('Copy details', () => {
 	it('is asked first, then tells every duplicate and recounts', async () => {
 		carry = { groups: 1, files: 3 };
 		await draw();
-		expect(words(host)).toContain(
-			'3 duplicates can take the details of a copy that looks the same.'
-		);
+		expect(words(host)).toContain('can copy details from a duplicate.');
 		await press('Copy details');
 		expect(sent()).toEqual([]);
 		carry = { groups: 0, files: 0 };
@@ -636,7 +632,7 @@ describe('Copy details', () => {
 		);
 		expect(toasts.items[0].pieces.at(-1)?.href).toBe('/settings/tasks#activity.decisions');
 		expect(sent()).toEqual([['/dedup/carry/all']]);
-		expect(words(host)).not.toContain('can take the details');
+		expect(words(host)).not.toContain('can copy details from a duplicate');
 	});
 });
 

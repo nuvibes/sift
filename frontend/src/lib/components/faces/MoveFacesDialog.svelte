@@ -61,7 +61,7 @@
 <ConfirmDialog
 	bind:open
 	title={`Where should ${noun} go?`}
-	consequence="Move faces that Sift grouped with the wrong person. Groups you arrange yourself stay as you leave them, even after Sift scans those files again."
+	consequence="Move faces that Sift added to the wrong group. Sift doesn't change them again, even if it scans the files again."
 	confirmLabel={`Move ${noun}`}
 	destructive={false}
 	onconfirm={() => chosen !== undefined && onmove(chosen)}
@@ -76,14 +76,14 @@
 				onclick={() => (chosen = null)}
 			>
 				<span class="label">A new group</span>
-				<span class="quiet small">Takes these faces out of the group they're in now.</span>
+				<span class="quiet small">Moves these faces out of their current group.</span>
 			</Pressable>
 
 			{#if loading}
 				<Skeleton lines={3} />
 			{:else if groups.length === 0}
 				<Empty scope="block">
-					There's no other group to move these faces to. You can only put them in a new group.
+					There aren't any other groups, so you can only move these faces to a new one.
 				</Empty>
 			{:else}
 				<Scroller>

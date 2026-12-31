@@ -179,15 +179,15 @@ it('says plainly that there is no queue of that name, rather than drawing an err
 
 	await render();
 
-	expect(host.textContent).toContain('Nothing in Organize has that name');
-	expect(host.textContent).toContain('The address may be mistyped.');
+	expect(host.textContent).toContain("Sift couldn't find that page in Organize");
+	expect(host.textContent).toContain('Check the address for typos.');
 	expect(host.querySelector('.separator')).toBeNull();
 });
 
 it('draws a queue once the feature behind it is turned on, without a reload', async () => {
 	mocks.board.mockResolvedValue({ queues: [], decisions: [], decided: 0 });
 	await render();
-	expect(host.textContent).toContain('Nothing in Organize has that name');
+	expect(host.textContent).toContain("Sift couldn't find that page in Organize");
 
 	mocks.board.mockResolvedValue({ queues: [queue()], decisions: [], decided: 0 });
 	settingChanges.changed();
@@ -195,7 +195,7 @@ it('draws a queue once the feature behind it is turned on, without a reload', as
 	for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
 	flushSync();
 
-	expect(host.textContent).not.toContain('Nothing in Organize has that name');
+	expect(host.textContent).not.toContain("Sift couldn't find that page in Organize");
 	expect(host.querySelector('.separator')).not.toBeNull();
 	expect(mocks.only).toEqual([]);
 });

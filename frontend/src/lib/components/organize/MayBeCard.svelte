@@ -64,8 +64,8 @@
 	/** The card's question, whole: the verb and the noun agree with the count. */
 	const asking = $derived(
 		shown.length === 1
-			? `This group may be ${name}`
-			: `These ${shown.length.toLocaleString()} groups may be ${name}`
+			? `This group could be ${name}`
+			: `These ${shown.length.toLocaleString()} groups could be ${name}`
 	);
 
 	/** Her own Needs your input, where the groups not drawn are reached. */
@@ -77,7 +77,7 @@
 	const guide = $derived(
 		shown.length === 1
 			? `Deselect the group if it isn't ${name}.`
-			: `The closest groups are first. Deselect any that aren't ${name}.`
+			: `The best matches are first. Deselect any that aren't ${name}.`
 	);
 
 	function faces(count: number): string {
@@ -120,7 +120,7 @@
 			const last = named.pop() ?? 'a stash-box';
 			const before = named.length ? `${named.map((box) => `${box}'s`).join(', ')} and ` : '';
 			said.push(
-				`Sift compared these groups with ${before}${last}'s pictures of ${name}, because you haven't confirmed any of their faces yet.`
+				`Sift compared these groups to ${before}${last}'s pictures of ${name}, because you haven't confirmed any of their faces yet.`
 			);
 		}
 		return said;
@@ -168,7 +168,7 @@
 				most={cells}
 				{across}
 				href={reviewHref(group)}
-				label={`Review the ${faces(group.size)} that may be ${name}, face by face`}
+				label={`Review the ${faces(group.size)} that could be ${name} one at a time`}
 			/>
 		{/each}
 	</div>

@@ -157,7 +157,7 @@
 	onDestroy(() => ontools?.(null));
 
 	const scanLine = $derived(
-		`Sift is still looking for faces in ${scanning.toLocaleString()} ${scanning === 1 ? 'file' : 'files'}.`
+		`Sift is still scanning ${scanning.toLocaleString()} ${scanning === 1 ? 'file' : 'files'} for faces.`
 	);
 
 	/** A chip's words: the number, once it is known, and what they are. */
@@ -188,7 +188,7 @@
 
 <section class="panel">
 	{#if failed && drawn.length === 0}
-		<Problem message="The groups couldn't be loaded. Reload the page to try again." />
+		<Problem message="Sift couldn't load the groups. Reload the page to try again." />
 	{:else if turning || (loading && groups.length === 0)}
 		<PanelLoading of="cards" />
 	{/if}
@@ -199,21 +199,21 @@
 			title={aside ? 'Nothing discarded' : small ? 'No small groups' : 'No unnamed faces'}
 		>
 			{#if aside}
-				A group you discard stays listed here, and you can restore the group at any time.
+				You can restore groups you discard here.
 			{:else if small}
-				Groups of fewer than five faces are kept here, so the main list shows the people who appear
+				Groups with fewer than five faces are here, so the main list shows the People who appear
 				most.
 			{:else if scanning > 0}
-				{scanLine} Groups appear here as the scan goes on.
+				{scanLine} Groups appear here during the scan.
 			{:else}
-				Faces Sift doesn't recognize appear here in groups, so you name a person once rather than
-				hundreds of times.
+				Faces Sift doesn't recognize appear here in groups, so you only need to name each Person
+				once.
 			{/if}
 		</Empty>
 	{:else if groups.length > 0}
 		{#if aside}
 			<p class="said">
-				Sift doesn't ask about the groups you discarded. You can restore one at any time.
+				Sift doesn't ask about groups you discarded. You can restore them at any time.
 			</p>
 		{/if}
 		<!-- Kept through a turn, so what it reads once is not read again for every page. -->

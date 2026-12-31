@@ -191,7 +191,7 @@ describe('when nothing is waiting', () => {
 					queue({ count: 0 }),
 					queue({
 						name: 'skipped',
-						title: 'Skipped files',
+						title: "Sift couldn't load skipped files",
 						count: 0,
 						band: 'log',
 						verb: 'skipped files',
@@ -210,11 +210,15 @@ describe('when nothing is waiting', () => {
 
 		await render();
 
-		expect(names()).toEqual(['Folders that look like somebody', 'Sites', 'Skipped files']);
+		expect(names()).toEqual([
+			'Folders that look like somebody',
+			'Sites',
+			"Sift couldn't load skipped files"
+		]);
 		expect(host.querySelectorAll('.caught-up')).toHaveLength(3);
 		const empty = host.querySelector('.empty') as HTMLElement;
 		expect(empty.classList.contains('block')).toBe(true);
-		expect(words(empty)).toContain('Nothing needs you right now.');
+		expect(words(empty)).toContain('Nothing needs your input right now.');
 		expect(host.textContent).not.toContain('Nothing waiting');
 		expect(host.querySelector('.bone')).toBeNull();
 	});
@@ -242,7 +246,12 @@ describe('when nothing is waiting', () => {
 			answer({
 				queues: [
 					queue({ count: 0 }),
-					queue({ name: 'skipped', title: 'Skipped files', count: 412, band: 'log' })
+					queue({
+						name: 'skipped',
+						title: "Sift couldn't load skipped files",
+						count: 412,
+						band: 'log'
+					})
 				]
 			})
 		);
@@ -252,8 +261,11 @@ describe('when nothing is waiting', () => {
 		const empty = host.querySelector('.empty') as HTMLElement;
 		expect(empty.classList.contains('block')).toBe(true);
 		expect(empty.querySelector('.title')).toBeNull();
-		expect(words(empty)).toContain('Nothing needs you right now.');
-		expect(names()).toEqual(['Folders that look like somebody', 'Skipped files']);
+		expect(words(empty)).toContain('Nothing needs your input right now.');
+		expect(names()).toEqual([
+			'Folders that look like somebody',
+			"Sift couldn't load skipped files"
+		]);
 	});
 });
 
@@ -296,7 +308,12 @@ describe('a pile the board has not counted yet', () => {
 				queues: [
 					queue(uncounted),
 					queue({ name: 'sites', title: 'Sites', count: 0 }),
-					queue({ name: 'skipped', title: 'Skipped files', count: 0, band: 'log' })
+					queue({
+						name: 'skipped',
+						title: "Sift couldn't load skipped files",
+						count: 0,
+						band: 'log'
+					})
 				]
 			})
 		);
@@ -304,19 +321,19 @@ describe('a pile the board has not counted yet', () => {
 		await render();
 
 		expect(host.querySelector('.empty')).toBeNull();
-		expect(host.textContent).not.toContain('Nothing needs you right now.');
+		expect(host.textContent).not.toContain('Nothing needs your input right now.');
 
 		mocks.held.found = answer({
 			queues: [
 				queue({ count: 0 }),
 				queue({ name: 'sites', title: 'Sites', count: 0 }),
-				queue({ name: 'skipped', title: 'Skipped files', count: 0, band: 'log' })
+				queue({ name: 'skipped', title: "Sift couldn't load skipped files", count: 0, band: 'log' })
 			]
 		});
 		flushSync();
 
 		expect(words(host.querySelector('.empty') as HTMLElement)).toContain(
-			'Nothing needs you right now.'
+			'Nothing needs your input right now.'
 		);
 	});
 });
@@ -416,9 +433,9 @@ describe('the piles that are a record rather than a question', () => {
 
 		const empty = host.querySelector('.empty') as HTMLElement;
 		expect(empty.classList.contains('block')).toBe(true);
-		expect(words(empty)).toContain('Nothing needs you right now.');
+		expect(words(empty)).toContain('Nothing needs your input right now.');
 		// What would ask next is a question, and never a group of faces to name.
-		expect(words(empty)).toContain('or a face that may be one of your people.');
+		expect(words(empty)).toContain('or a face Sift thinks it recognizes.');
 		expect(cards()).toHaveLength(1);
 	});
 });
@@ -431,7 +448,7 @@ describe('the bands', () => {
 				queues: [
 					queue(),
 					queue({ name: 'copies', title: 'Exact duplicates', band: 'cleanup' }),
-					queue({ name: 'skipped', title: 'Skipped files', band: 'log' })
+					queue({ name: 'skipped', title: "Sift couldn't load skipped files", band: 'log' })
 				]
 			})
 		);
@@ -443,7 +460,7 @@ describe('the bands', () => {
 		expect(names()).toEqual([
 			'Folders that look like somebody',
 			'Exact duplicates',
-			'Skipped files'
+			"Sift couldn't load skipped files"
 		]);
 	});
 
@@ -888,7 +905,7 @@ describe('every card one size', () => {
 			answer({
 				queues: [
 					queue({ preview: [{ kind: 'asset', id: 'a1', href: null }] }),
-					queue({ name: 'skipped', title: 'Skipped files', band: 'log' }),
+					queue({ name: 'skipped', title: "Sift couldn't load skipped files", band: 'log' }),
 					queue({ name: 'copies', title: 'Exact duplicates', band: 'cleanup' })
 				]
 			})
@@ -912,7 +929,12 @@ describe('every card one size', () => {
 		expect(cards()).toHaveLength(1);
 
 		mocks.board.mockResolvedValue(
-			answer({ queues: [queue(), queue({ name: 'skipped', title: 'Skipped files', band: 'log' })] })
+			answer({
+				queues: [
+					queue(),
+					queue({ name: 'skipped', title: "Sift couldn't load skipped files", band: 'log' })
+				]
+			})
 		);
 		settingChanges.changed();
 		flushSync();

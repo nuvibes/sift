@@ -170,7 +170,7 @@
 			const first = items[0];
 			rememberAnchor(address.url, path, first ? matchKey(first) : null, page.offset);
 		} catch (error) {
-			failed = saveProblem(error, "The matches couldn't be loaded. Reload the page to try again.");
+			failed = saveProblem(error, "Sift couldn't load the matches. Reload the page to try again.");
 		} finally {
 			loading = false;
 		}
@@ -244,13 +244,13 @@
 			scope="page"
 			icon="shoppingmode"
 			title={show === 'answered'
-				? 'Nothing answered yet'
+				? 'No answered matches yet'
 				: answeredFiles > 0
 					? 'Up to date'
 					: 'Nothing to review'}
 		>
 			{#if show === 'answered'}
-				The matches you answer here are listed on this tab.
+				Matches you've already answered appear here.
 			{:else if answeredFiles > 0}
 				<!-- Every recognised file has been answered: 0 here beside a full Enriched tab would
 				     read as a feature nobody had switched on. -->
@@ -259,7 +259,7 @@
 				{answeredFiles === 1 ? 'has' : 'have'} been answered.
 				<a href="/browse?enriched=stash">See them in Browse</a>.
 			{:else}
-				Matches a stash-box isn't certain about appear here for you to check. Turn on lookups in
+				Possible matches from your stash-boxes appear here. Turn on lookups in
 				<SettingLink section="stash-boxes" setting="stash_boxes.scan">
 					Settings > Stash-boxes
 				</SettingLink> first.

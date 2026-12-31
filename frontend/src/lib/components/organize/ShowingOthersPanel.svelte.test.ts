@@ -93,7 +93,7 @@ function yesButtons(): HTMLButtonElement[] {
 
 it('says so when nothing waits', async () => {
 	await draw();
-	expect(said()).toContain('No files showing other people');
+	expect(said()).toContain('No files with the wrong Person');
 });
 
 it('asks about the person over the folders faces alone filed, and says what waits', async () => {
@@ -101,9 +101,9 @@ it('asks about the person over the folders faces alone filed, and says what wait
 	await draw();
 
 	expect(said()).toContain('Bryn Calloway from 4 files in 2 folders?');
-	expect(said()).toContain('1 more has a face with no name yet');
+	expect(said()).toContain('1 more has an unnamed face');
 	expect([...host.querySelectorAll('.note')].map((one) => one.textContent?.trim())).toEqual([
-		'The folder is named for Bryn Calloway'
+		'The folder is named after Bryn Calloway'
 	]);
 });
 
@@ -146,6 +146,6 @@ it('offers no answer over the person when every folder is named for them', async
 
 	expect(yesButtons()).toHaveLength(1);
 	expect(said()).toContain(
-		'Each folder here is named for Bryn Calloway, so answer each in its row.'
+		'These folders are named after Bryn Calloway. Answer each one separately.'
 	);
 });

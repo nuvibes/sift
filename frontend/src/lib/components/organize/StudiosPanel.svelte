@@ -56,13 +56,13 @@
 	/** The line under the question: how many files, and how many of them credit the name. */
 	function studioDetail(one: StudioQuestion): string {
 		const files = one.files === 1 ? '1 file' : `${counted(one.files)} files`;
-		return `${files}. ${one.name} is named as a person in ${counted(one.credited)} of ${counted(one.scenes)} files.`;
+		return `${files}. ${one.name} is listed as a person in ${counted(one.credited)} of its ${counted(one.scenes)} files.`;
 	}
 
 	/** What Yes does, said before it is pressed. */
 	function where(one: StudioQuestion): string {
 		return one.store
-			? `This Site's store page is ${one.handle} on ${one.site}.`
+			? `This Site's store is ${one.handle} on ${one.site}.`
 			: `This Site links to ${one.handle} on ${one.site}.`;
 	}
 
@@ -98,12 +98,12 @@
 
 <section>
 	{#if failed}
-		<Problem {failure} message="These Sites couldn't be loaded. Reload the page to try again." />
+		<Problem {failure} message="Sift couldn't load these Sites. Reload the page to try again." />
 	{:else if loading && items.length === 0}
 		<PanelLoading of="cards" />
 	{:else if total === 0}
 		<Empty scope="page" icon="public" title="No Sites to check">
-			When a stash-box creates a Site that may be one person's own store, it appears here.
+			Sites from a stash-box that Sift thinks could be a username appear here.
 		</Empty>
 	{:else}
 		<p class="count">

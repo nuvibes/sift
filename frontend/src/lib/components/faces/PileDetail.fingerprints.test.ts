@@ -88,7 +88,7 @@ it('asks to make them a person, then links to the person made', async () => {
 	await vi.waitFor(
 		() =>
 			expect(said()).toBe(
-				'This group looks like Liora Fenwick, from a facial fingerprints file. Create a person for them?'
+				'This group looks like Liora Fenwick, from a facial fingerprints file. Create a Person for them?'
 			),
 		{ interval: 1 }
 	);

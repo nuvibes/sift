@@ -7,7 +7,7 @@ import { heldFaces } from '$lib/people/thin-fingerprints';
 /* A group's question: where they came from and how many faces. "Them": no pronoun is stored. */
 export function fingerprintQuestion(offer: Asked): string {
 	if (!offer.source) {
-		return `This group looks like ${offer.name}, from a facial fingerprints file. Create a person for them?`;
+		return `This group looks like ${offer.name}, from a facial fingerprints file. Create a Person for them?`;
 	}
 	const held = offer.faces ? ` (${heldFaces(offer.faces, offer.confirmed)})` : '';
 	return `This group looks like ${offer.name}, from ${offer.source}${held}. Create a person for them?`;

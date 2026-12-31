@@ -86,7 +86,9 @@ it('says a group of their own is the only choice where there is no other', async
 	vi.mocked(api.get).mockResolvedValue({ groups: [GROUPS[0]], total: 1, offset: 0 } as never);
 	await open();
 	expect(choices()).toHaveLength(1);
-	expect(words(document.body)).toContain("There's no other group to move these faces to.");
+	expect(words(document.body)).toContain(
+		"There aren't any other groups, so you can only move these faces to a new one."
+	);
 });
 
 it('forgets what was picked once it is shut', async () => {

@@ -92,7 +92,7 @@
 		return [
 			answer.changed === 1 ? 'One face is ' : `${counted(answer.changed)} faces are `,
 			name ? thing('person', personId, name) : 'named',
-			answer.offered > 0 ? `. ${counted(answer.offered)} more were suggested.` : ''
+			answer.offered > 0 ? `Sift found ${counted(answer.offered)} more matches.` : ''
 		];
 	}
 
@@ -104,7 +104,7 @@
 	): ToastWords {
 		return [
 			`${facesSaid(count)} marked as not `,
-			name ? thing('person', personId, name) : 'this person'
+			name ? thing('person', personId, name) : 'this Person'
 		];
 	}
 
@@ -116,13 +116,13 @@
 	): ToastWords {
 		return [
 			`Marking ${facesSaid(count)} as not `,
-			name ? thing('person', personId, name) : 'this person'
+			name ? thing('person', personId, name) : 'this Person'
 		];
 	}
 
 	export function matchingSaid(name: string | null | undefined): string {
 		const first = name?.trim().split(/\s+/)[0];
-		return `Sift is matching the rest of the library against ${first ? `${first}'s` : 'their'} face`;
+		return `Sift is checking your library for more matches${first ? ` for ${first}` : ''}`;
 	}
 </script>
 
@@ -150,9 +150,9 @@
 	const whom = $derived(name?.trim() || 'them');
 	const asWhom = $derived(name?.trim().split(/\s+/)[0] || 'them');
 	const namedTip = $derived(
-		`Open the faces named as ${whom}, and clear the name from any that are wrong.`
+		`See the faces named ${whom}, and clear the name from any that are wrong.`
 	);
-	const waitingTip = $derived(`Faces Sift thinks may be ${whom}, awaiting your input.`);
+	const waitingTip = $derived(`Faces Sift thinks could be ${whom}.`);
 
 	const ONE = { limit: 1, offset: 0 };
 
@@ -186,7 +186,7 @@
 	/* Neither reaches these faces, so the Files wall filtered to them. */
 	const unnamed = $derived(`/browse?${new URLSearchParams({ unnamed_face: personId })}`);
 	const unnamedTip = $derived(
-		`Files Sift added to ${whom} because of their folder, with a face nobody has named yet.`
+		`Files Sift added to ${whom} by folder name that have an unnamed face.`
 	);
 
 	const anything = $derived(found.named > 0 || found.waiting > 0 || found.unnamed_from_folder > 0);
@@ -233,8 +233,8 @@
 				<Tooltip label={unnamedTip} placement="bottom">
 					<a class="number" href={unnamed}>
 						{found.unnamed_from_folder === 1
-							? '1 file from a folder has a face with no name yet'
-							: `${found.unnamed_from_folder.toLocaleString()} files from a folder have a face with no name yet`}
+							? '1 file from a folder has an unnamed face'
+							: `${found.unnamed_from_folder.toLocaleString()} files from a folder have an unnamed face`}
 					</a>
 				</Tooltip>
 			</p>

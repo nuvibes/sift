@@ -388,7 +388,9 @@ describe('the question on a card', () => {
 		const card = root.querySelector('.wall > li') as HTMLElement;
 
 		expect(card.querySelector('.foot .section-heading')?.textContent?.trim()).toBe('Who is this?');
-		expect(card.querySelector('.foot .detail')?.textContent).toBe('3 faces look like one person');
+		expect(card.querySelector('.foot .detail')?.textContent).toBe(
+			'3 faces that look like one Person'
+		);
 		expect(card.querySelector('.foot .split .lead button')?.textContent).toContain('Add as person');
 
 		card
@@ -429,7 +431,7 @@ describe('the fingerprints question on a card', () => {
 
 		expect(first.querySelector('.foot .section-heading')?.textContent?.trim()).toBe('Who is this?');
 		expect(second.querySelector('.foot .section-heading')?.textContent?.trim()).toBe(
-			'This group looks like Liora Fenwick, from a facial fingerprints file. Create a person for them?'
+			'This group looks like Liora Fenwick, from a facial fingerprints file. Create a Person for them?'
 		);
 		expect(second.querySelector('.foot .split .lead button')?.textContent).toContain(
 			'Create a person'

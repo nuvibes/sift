@@ -132,8 +132,8 @@
 			</Empty>
 		{/if}
 	{:else if absent}
-		<Empty scope="page" title="Nothing in Organize has that name">
-			The address may be mistyped. <a href="/organize">Go back to Organize.</a>
+		<Empty scope="page" title="Sift couldn't find that page in Organize">
+			Check the address for typos. <a href="/organize">Go back to Organize.</a>
 		</Empty>
 	{:else if phoneWidth.yes && needsWiderWindow(name)}
 		<!-- A contact sheet on a phone: said, and the tabs above still lead to the queues that are
