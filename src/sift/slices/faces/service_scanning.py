@@ -160,7 +160,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             await self._give_up(
                 asset_id,
                 code="no_copy",
-                reason="No copy of this file could be read.",
+                reason="Sift couldn't open any copy of this file.",
                 transient=True,
             )
             return await self._settle(asset_id)
@@ -175,7 +175,7 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             await self._give_up(
                 asset_id,
                 code="no_picture",
-                reason="This file has no picture Sift can read, so nothing in it could be looked at.",
+                reason="Sift couldn't find a picture to scan in this file.",
                 transient=False,
             )
             return await self._settle(asset_id)
@@ -205,7 +205,10 @@ class ScanningMixin(WeightsMixin, MatchingMixin, BoxQuestionsMixin):
             await self._give_up(
                 asset_id,
                 code="no_frame_decoded",
-                reason="No moment of this file could be decoded, so nothing in it could be looked at.",
+                reason=(
+                    "Sift couldn't decode any frame of this file, so it couldn't scan the file "
+                    "for faces."
+                ),
                 transient=False,
             )
             return await self._settle(asset_id)

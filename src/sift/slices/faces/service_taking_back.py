@@ -274,8 +274,8 @@ class TakingBackMixin(LearningMixin):
             ),
             detail=(
                 f"The questions come back once {name} has a reference picture. Undo moves "
-                f"{the_faces(len(went))} back to Needs your input now. No file is touched and "
-                "nothing is deleted."
+                f"{the_faces(len(went))} back to Needs your input now. No files are changed "
+                "or deleted."
             ),
         )
 
@@ -307,7 +307,7 @@ class TakingBackMixin(LearningMixin):
                 detail=(
                     f"{found} for Sift to be sure. The {'face is' if one else 'faces are'} now under "
                     f"Needs your input. Undo names {the_faces(len(faces))} as {name} again. "
-                    "No file is touched and nothing is deleted."
+                    "No files are changed or deleted."
                 ),
             )
 
@@ -333,8 +333,8 @@ class TakingBackMixin(LearningMixin):
                 was=Attribution.MATCHED,
                 title=f"Sift didn't find {counted_faces(len(faces))} of {name} again in {file}",
                 detail=(
-                    f"{where} There's no Undo, because no face is left to name. No file is "
-                    "touched and nothing is deleted."
+                    f"{where} There's no Undo, because no face is left to name. No files are "
+                    "changed or deleted."
                 ),
             )
 

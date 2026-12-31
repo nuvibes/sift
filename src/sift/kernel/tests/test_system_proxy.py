@@ -149,8 +149,9 @@ def test_what_a_proxy_failure_says() -> None:
     sign_in = ProxyTrouble("proxy_sign_in")
     assert trouble_of(sign_in) is sign_in
     assert sign_in.after("Sift couldn't read the list") == (
-        "Sift couldn't read the list: the proxy the computer running Sift is set to use asks for a sign-in. "
-        "Write the name and password into the HTTPS_PROXY address, or ask whoever runs the network."
+        "Sift couldn't read the list: the proxy on the computer running Sift requires a sign-in. "
+        "Add the username and password to the HTTPS_PROXY address, or ask your network "
+        "administrator."
     )
     asked = aiohttp.RequestInfo(URL(FEED), "GET", CIMultiDictProxy(CIMultiDict()))
     wanted = aiohttp.ClientHttpProxyError(asked, (), status=407)

@@ -164,7 +164,7 @@ async def test_a_plan_that_keeps_up_runs_its_minute_and_changes_nothing() -> Non
     assert first.kept_up and first.done > 0 and first.megabytes > 0
     assert {"preview 0", "encode 0", "Faces 0", "s"} <= set(work.calls)
     assert together.settled == plan
-    assert together.said()[1] == "Sift kept up, so no number was lowered."
+    assert together.said()[1] == "Sift didn't slow down, so it kept the numbers."
     assert together.applied(advice(3, 1)) == advice(3, 1)
 
 
@@ -176,13 +176,13 @@ async def test_a_window_that_falls_behind_steps_the_plan_down_and_says_so() -> N
     assert together.settled is not None and together.settled.tasks == 4
     assert together.said()[1:] == [
         "At 8 tasks, Sift stopped responding for 0.40 s.",
-        "So Sift lowered tasks to 4 and previews to 1, which wasn't run again.",
+        "So Sift lowered tasks to 4 and previews to 1, but didn't test them again.",
     ]
     moved = {one.key: one for one in together.applied(advice(8, 4))}
     assert moved[selftest.WORKER_COUNT_KEY].suggested == 4
     assert moved[selftest.GENERATION_LIMIT_KEY].suggested == 1
     assert moved[selftest.WORKER_COUNT_KEY].reason.endswith(
-        "Run together with everything else recommended, Sift fell behind at 8, so this is 4."
+        "Sift slowed down with 8 when it tested everything together, so it uses 4."
     )
     calls = len(work.calls)
     await asyncio.sleep(0)
@@ -192,7 +192,10 @@ async def test_a_window_that_falls_behind_steps_the_plan_down_and_says_so() -> N
 async def test_a_step_that_keeps_up_is_where_it_settles() -> None:
     together = await _measure(mt.Plan(tasks=8, previews=4, on_card=False), Counted(), [0.4, 0.1])
     assert together.settled is not None and together.settled.tasks == 6
-    assert together.said()[-1] == "So Sift lowered tasks to 6 and previews to 3, where it kept up."
+    assert (
+        together.said()[-1]
+        == "So Sift lowered tasks to 6 and previews to 3, which didn't slow Sift down."
+    )
 
 
 async def test_a_failed_task_is_falling_behind_and_its_slot_waits_for_the_next_window() -> None:
@@ -222,14 +225,14 @@ async def test_a_storage_that_stops_answering_ends_only_its_reader() -> None:
 
 def test_the_other_reasons_for_falling_behind_are_said() -> None:
     plan = mt.Plan(tasks=1, previews=1, on_card=True)
-    assert mt.Window(plan, 1.0, worst_wait_seconds=0.3).why() == "work waited 0.30 s for a thread"
+    assert mt.Window(plan, 1.0, worst_wait_seconds=0.3).why() == "tasks waited 0.30 s to start"
     assert mt.Window(plan, 1.0, fell_behind=2).why() == "Sift fell behind 2 times"
     assert mt.Window(plan, 1.0, fell_behind=1).why() == "Sift fell behind once"
     assert not mt.Window(plan, 1.0, fell_behind=2).kept_up, "under the worst since the start"
     assert mt.Together().said() == [] and mt.Together().settled is None
     assert mt.Together().applied(advice()) == advice()
     assert mt.Together(failed="no GPU").said() == [
-        "The recommended numbers weren't run together: no GPU."
+        "Sift couldn't test the recommended numbers together: no GPU."
     ]
 
 
@@ -469,7 +472,7 @@ def test_the_plan_settles_on_the_mix_the_search_ended_on() -> None:
     assert settled is not None and (settled.tasks, settled.previews) == (10, 3)
     assert settled.reads[0].at_once == 8
     said = " ".join(together.said())
-    assert "the CPU was full" in said and "Changing tasks 8 to 10 got more done" in said
+    assert "the CPU was fully used" in said and "Changing tasks 8 to 10 was faster" in said
 
 
 def test_advice_moves_to_the_mix_the_search_found_did_more() -> None:
@@ -479,7 +482,7 @@ def test_advice_moves_to_the_mix_the_search_found_did_more() -> None:
     moved = {one.key: one for one in together.applied(advice(8, 2))}
     tasks = moved[selftest.WORKER_COUNT_KEY]
     assert tasks.suggested == 10
-    assert tasks.reason.endswith("10 got more done than 8, so this is 10.")
+    assert tasks.reason.endswith("10 was faster than 8 when Sift tested everything together.")
     assert moved[selftest.GENERATION_LIMIT_KEY].reason == "Measured."
 
 

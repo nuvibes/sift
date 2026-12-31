@@ -25,7 +25,7 @@ The **Connection** line under the box shows the connection each Site uses. Click
 
 Sift saves downloads to your **Download folder**. To change the default folder, use [Settings > Downloads > Download folder](/settings/downloads#downloads.default_folder). To use a different folder for your next download only, click **Options**, then **Download folder**.
 
-If you haven't chosen a default folder, Options shows **Not set, so each download asks**. You then choose a folder each time you paste a link. If you choose a folder outside your library, Sift adds the folder to your library and imports the files in it.
+If you haven't chosen a default folder, Options shows **Not set. Choose a folder for each download.** You then choose a folder each time you paste a link. If you choose a folder outside your library, Sift adds the folder to your library and imports the files in it.
 
 ## Cookies for a Site that needs them
 

@@ -30,6 +30,10 @@ _GROUP = _said("the group", "the groups")
 _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ...] = (
     # First, since phrases below open on "Undo".
     (re.compile(r"\bTaking this back (?=[a-z])"), "Undo "),
+    (
+        re.compile(r"\bNo file is touched and nothing is deleted\."),
+        "No files are changed or deleted.",
+    ),
     # --- faces: the two that name a file come before the ones that name a face
     (re.compile(r"\bThe face in (?P<w>it|them) is named as another person\b"), _FILE),
     (
@@ -68,7 +72,7 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
             r" them\. The faces keep the name; no file is touched\."
         ),
         "Sift never learns from more recognized faces than reference pictures you added or"
-        " confirmed. The faces keep the name, and no file is touched.",
+        " confirmed. The faces keep the name, and no files are changed.",
     ),
     (re.compile(r"\bputs (?=(?:it|them) back (?:there|under Needs your input)\b)"), "moves "),
     (re.compile(r"\btakes it out of the reference\b"), "removes the face from the reference"),
@@ -96,7 +100,7 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
     (re.compile(r"\bThey were (?=Confirmed|Recognized|waiting)"), "The faces were "),
     (re.compile(r"\bEach was recognized\b"), "Each face was recognized"),
     (re.compile(r"\b(?:It is|They are) asked about again once\b"), "The questions come back once"),
-    (re.compile(r"\bwon't offer it as\b"), "won't offer the face as"),
+    (re.compile(r"\bwon't offer it as\b"), "won't suggest the face as"),
     (re.compile(r"\bwhen somebody named its group as\b"), "when the group was named"),
     (re.compile(r"\bwhen somebody named their groups as\b"), "when the groups were named"),
     (re.compile(r"\bnamed its group as\b"), "named the group as"),
@@ -118,7 +122,7 @@ _RETIRED: tuple[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]], ..
         re.compile(
             r"^(?P<many>[\d,]+ faces?) from that group (?:won't|will not) be offered again\b"
         ),
-        r"Sift won't offer the \g<many> again",
+        r"Sift won't suggest the \g<many> again",
     ),
     # --- files
     (

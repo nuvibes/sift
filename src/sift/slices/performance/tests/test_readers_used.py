@@ -138,7 +138,7 @@ def test_the_search_s_number_stands_and_is_kept(tmp_path: Path) -> None:
     assert rates.measurement_from_json(text) == moved
     assert rates.storage_rates(moved)[NAS].at_once == 2
     found = selftest.recommend_share_reads(moved.storages, current={})
-    assert found is not None and "this number got more done" in found.reason
+    assert found is not None and "this number was the fastest" in found.reason
 
 
 def test_the_combined_run_reads_each_storage_at_the_number_used() -> None:
@@ -193,9 +193,9 @@ def test_the_share_s_reason_says_why_it_is_past_the_quickest() -> None:
     found = selftest.recommend_share_reads((SHARE,), current={})
     assert found is not None
     assert "4 files at the same time (1 at the same time 35 MB/s" in found.reason
-    assert "at 8 each jump inside a file took 0.27 s" in found.reason
-    assert "4 at the same time read no measurably slower than 1" in found.reason
-    assert "uses the smaller" not in found.reason
+    assert "with 8, skipping inside a file took 0.27 s" in found.reason
+    assert "Reading 4 at the same time was as fast as 1" in found.reason
+    assert "uses the lower" not in found.reason
     unsure = replace(SHARE, why=choosing.TOO_CLOSE, sure=False)
     found = selftest.recommend_share_reads((unsure,), current={selftest.SHARE_READS_KEY: 4})
     assert found is not None and "couldn't tell for sure" in found.reason

@@ -62,7 +62,7 @@ def register() -> None:
         scope="app",
         default=True,
         section=SECTION,
-        label="Keep the PC running Sift awake",
+        label="Keep the computer running Sift awake",
         disclosure=(
             "This only applies while a task is running or waiting during quiet hours. The"
             " screen can still turn off, and the computer still sleeps if you close its lid"

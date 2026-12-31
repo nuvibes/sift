@@ -76,7 +76,7 @@
 {:else}
 	<PageFrame {crumbs}>
 		<Empty scope="page" icon="lock" title="Only admins can add people">
-			Ask your admin to add the person for you.
+			Ask your admin to add the Person for you.
 		</Empty>
 	</PageFrame>
 {/if}

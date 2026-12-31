@@ -239,7 +239,7 @@ function outcome(task: TaskOverAll | null): { words: string; tone: ToastTone } {
 	if (task === null)
 		return {
 			words: session.isAdmin
-				? 'Sift is still working on those files. You can follow the task under Settings > Tasks and Activity.'
+				? 'Sift is still working on those files. You can follow the task in Settings > Tasks and Activity.'
 				: 'Sift is still working on those files.',
 			tone: 'info'
 		};

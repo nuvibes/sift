@@ -43,7 +43,7 @@ Use **Small groups** to see groups with fewer than five faces, and **Discarded g
 
 ## Duplicates
 
-Manage duplicate files. **Near duplicates** shows groups of similar files and marks the copy Sift suggests keeping. Use the three options at the top to change the results. **Which copy to keep** sets how Sift chooses the best copy. **How similar duplicates must be** sets how similar two files need to look. **Largest difference in length** sets how much the length of two videos can differ.
+Manage duplicate files. **Near duplicates** shows groups of similar files and marks the copy Sift suggests keeping. Use the three options at the top to change the results. **Which copy to keep** sets how Sift chooses the best copy. **How similar duplicates must be** sets how similar two files need to look. **Maximum difference in length** sets how much the length of two videos can differ.
 
 Click **Keep this one instead** to choose a different copy, or **Keep all** to keep every file in the group. **Delete other copies** deletes the rest of the group, and **Delete other copies on this page** does this for every group on the page. **Show groups that need your input** only shows groups where Sift couldn't choose a copy. **Copy details** copies details such as Tags and ratings to the other copies without deleting anything.
 

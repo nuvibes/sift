@@ -480,7 +480,7 @@
 						max={view.summary.maxDurationGapLimit}
 						unit="sec"
 						automatic={view.summary.maxDurationGapWord ?? undefined}
-						label="Largest difference in length"
+						label="Maximum difference in length"
 						disabled={momentary(view.busy)}
 						onchange={(seconds) => moveDial(GAP_SETTING, seconds)}
 					/>{/if}

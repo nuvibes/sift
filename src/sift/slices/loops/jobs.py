@@ -62,10 +62,10 @@ def register_handlers(*, service: LoopService) -> None:
     register_handler(
         LOOP_STILLS,
         lambda context: backfill_stills(context, service=service),
-        name="Generating stills for saved Loops",
+        name="Generating thumbnails for saved Loops",
     )
     register_handler(
         LOOP_WHOLE,
         lambda context: mark_whole(context, service=service),
-        name="Saving a clip as a loop",
+        name="Saving a clip as a Loop",
     )

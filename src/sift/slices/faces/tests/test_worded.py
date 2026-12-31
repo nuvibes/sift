@@ -132,8 +132,8 @@ def test_an_agreement_s_stored_line_is_read_in_today_s_words() -> None:
     """ "leaves those appearance waiting" is read right without a migration, for one and several."""
     stored = (
         "Sift learned from 1 face of theirs. Taking this back leaves those appearance waiting "
-        "under Needs your input, as they were, and removes the pictures. No file is touched and "
-        "nothing is deleted."
+        "under Needs your input, as they were, and removes the pictures. No files "
+        "are changed or deleted."
     )
     one = replace(
         _receipt({"person_id": "01P", "track_ids": ["01T"]}, "You agreed with 1 face for X"),
@@ -144,7 +144,7 @@ def test_an_agreement_s_stored_line_is_read_in_today_s_words() -> None:
     assert said.said == (DOER, " confirmed 1 face as ", Named(kind="person", id="01P"))
     assert today_words(str(said.more[0])) == (
         "Sift learned from 1 face. Undo leaves the face waiting under Needs your input, as before,"
-        " and removes the pictures. No file is touched and nothing is deleted."
+        " and removes the pictures. No files are changed or deleted."
     )
     several = replace(
         _receipt(

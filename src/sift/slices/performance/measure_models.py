@@ -198,8 +198,10 @@ class ModelCurve:
         if self.failed is not None:
             return [f"{self.name} wasn't measured: {self.failed}."]
         said = [
-            f"{self.name} at {one.at_once} at the same time: {one.failed} of its files failed, so "
-            f"it wasn't counted."
+            (
+                f"{self.name} at {one.at_once} at the same time: {one.failed} of the files failed, "
+                "so Sift didn't use this result."
+            )
             for one in self.levels
             if one.failed
         ]
@@ -216,8 +218,8 @@ class ModelCurve:
             said.append(f"{self.name} at {', '.join(busy)} at the same time was {BUSY}.")
         if self.share_key and self.still_gaining:
             said.append(
-                f"{self.name} was still getting quicker at {self.levels[-1].at_once} at the same "
-                f"time, the most this run tries, so no share is suggested for it."
+                f"{self.name} was still getting faster at {self.levels[-1].at_once} at the "
+                "same time, the highest number Sift tests, so Sift doesn't suggest a share."
             )
         return said
 
@@ -612,7 +614,7 @@ def recommend_share(
     best = found.best
     share = min(SHARE_CEILING, max(SHARE_FLOOR, math.ceil(best.at_once * 100 / tasks)))
     scans = max(1, tasks * share // 100)
-    why = f"checking more at the same time added under {round((1 - NEAR_BEST) * 100)}%"
+    why = f"checking more was less than {round((1 - NEAR_BEST) * 100)}% faster"
     sure = (
         how_sure(
             found.why,
@@ -631,9 +633,9 @@ def recommend_share(
         current=current.get(found.share_key, share),
         suggested=share,
         reason=(
-            f"Measured: {found.name} checked {best.files_per_second:.2g} files a second at "
-            f"{best.at_once} at the same time on its device, and {why}. With {tasks} tasks at the same time, "
-            f"{share}% of them is {scans}.{sure}"
+            f"{found.name} checked {best.files_per_second:.2g} files a second with "
+            f"{best.at_once} at the same time, and {why}. With {tasks} tasks at the "
+            f"same time, {share}% is {scans}.{sure}"
         ),
     )
 

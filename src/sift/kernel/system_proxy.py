@@ -30,11 +30,14 @@ PROXY_TROUBLE: dict[TroubleReason, tuple[str, str]] = {
         "Check the proxy settings on the computer running Sift.",
     ),
     "proxy_sign_in": (
-        "the proxy the computer running Sift is set to use asks for a sign-in",
-        "Write the name and password into the HTTPS_PROXY address, or ask whoever runs the network.",
+        "the proxy on the computer running Sift requires a sign-in",
+        (
+            "Add the username and password to the HTTPS_PROXY address, or ask your "
+            "network administrator."
+        ),
     ),
     "proxy_refused": (
-        "the proxy the computer running Sift is set to use didn't let the connection through",
+        "the proxy on the computer running Sift blocked the connection",
         "Check the proxy settings on the computer running Sift.",
     ),
 }

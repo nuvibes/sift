@@ -17,7 +17,7 @@ Benchmark the computer running Sift, set up its GPU, and choose how many tasks r
 - **What the benchmark measured**: see the detailed results, and any that may be inaccurate because other apps were using the computer.
 - **Your drives and shares**: see the speed of every drive and network share in your library, and how many library folders are on each. Click **Details** to see the full results.
 - <a id="performance.smb-signing"></a>**Signing on network shares**: signing stops other people on your network from changing files while Windows transfers them, but it can slow down large files. Click **Turn signing off** to stop requiring it. You can only see this as an admin in the Sift app on the computer running Sift. It also needs a library folder on a network share. See [Turn signing off for a while](/settings/performance#turn-signing-off-for-a-while).
-- **The PC running Sift**: see its CPU, memory and GPU. **More about this** shows more details, such as its driver and what facial recognition, Smart Search and video conversion use. Click **Copy these details** to copy them.
+- **The computer running Sift**: see its CPU, memory and GPU. **More about this** shows more details, such as its driver and what facial recognition, Smart Search and video conversion use. Click **Copy these details** to copy them.
 - <a id="performance.graphics_card"></a>**GPU**: see whether Sift can use your NVIDIA or AMD GPU. Click **Download GPU support** to set it up, and **Test the GPU** to make sure it works.
 - <a id="performance.gpu-remove"></a>**GPU support**: click **Delete GPU support** to free up disk space. Facial recognition, Smart Search and watermark recognition use the CPU instead.
 
@@ -93,25 +93,25 @@ Reading too many files at the same time slows down a network share. Automatic us
 
 <a id="performance.step_back_while_used"></a>
 
-### Use less system resources while you're working
+### Use fewer system resources while you're working
 
 Slow down background tasks while you're using the computer running Sift, or using Sift on any device.
 
 This turns on eco mode while you're using the keyboard or mouse, watching a video or using Sift on any device. Sift goes back to normal after a minute without activity. Detecting the keyboard and mouse only works on Windows.
 
-- **Path**: [Settings > Performance > Use less system resources while you're working](/settings/performance#performance.step_back_while_used)
+- **Path**: [Settings > Performance > Use fewer system resources while you're working](/settings/performance#performance.step_back_while_used)
 - **Default**: On
 - **Who can change it**: admins, for everyone who uses your library
 
 <a id="performance.step_back_while_busy"></a>
 
-### Use less system resources while other programs are busy
+### Use fewer system resources while other apps are busy
 
 Slow down background tasks while other apps are using a lot of the computer running Sift.
 
 This turns on eco mode while other apps are using a lot of the CPU or GPU. Sift goes back to normal after a minute. This only works on Windows.
 
-- **Path**: [Settings > Performance > Use less system resources while other programs are busy](/settings/performance#performance.step_back_while_busy)
+- **Path**: [Settings > Performance > Use fewer system resources while other apps are busy](/settings/performance#performance.step_back_while_busy)
 - **Default**: Off
 - **Who can change it**: admins, for everyone who uses your library
 
@@ -157,13 +157,13 @@ To choose when facial recognition runs, use Tasks.
 
 <a id="faces.core_share"></a>
 
-### Share of the PC running Sift to use
+### Share of the computer running Sift to use
 
 Set how much of the computer facial recognition can use. Using all of it slows down your other apps.
 
 Automatic uses the benchmark's result, or half until you run the benchmark. In eco mode, this is a percentage of the lower limit in [Settings > Performance > System resource usage in eco mode](/settings/performance#performance.step_back_share).
 
-- **Path**: [Settings > Performance > Share of the PC running Sift to use](/settings/performance#faces.core_share)
+- **Path**: [Settings > Performance > Share of the computer running Sift to use](/settings/performance#faces.core_share)
 - **Default**: Automatic
 - **Range**: Automatic to 100 %
 - **Who can change it**: admins, for everyone who uses your library

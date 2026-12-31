@@ -257,7 +257,7 @@ describe('the download folder, not set', () => {
 			await tick();
 		}
 		const row = host.querySelector('[aria-label="Download folder"]');
-		expect(row?.textContent).toContain('Not set, so each download asks');
+		expect(row?.textContent).toContain('Not set. Choose a folder for each download.');
 		expect(row?.textContent?.trim()).not.toBe('Sift');
 		/* A sentence, so the press beside it goes under it before it is cut. */
 		expect(row?.closest('.folder')?.classList.contains('unset')).toBe(true);
@@ -299,7 +299,7 @@ describe('the download folder, when the folders are not read', () => {
 		const row = host.querySelector('[id="downloads.default_folder"]');
 		expect(row?.textContent).not.toContain("couldn't read");
 		expect(row?.querySelector('[aria-label="Download folder"]')?.textContent).toContain(
-			'Not set, so each download asks'
+			'Not set. Choose a folder for each download.'
 		);
 	});
 });

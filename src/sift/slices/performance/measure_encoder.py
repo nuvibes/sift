@@ -171,9 +171,8 @@ class CardCurve:
         said = [] if self.from_library else [f"On the GPU, {NO_LIBRARY_VIDEOS}."]
         said += [
             (
-                f"On the GPU, {one.at_once - one.finished} of {one.at_once} previews generated at "
-                f"the same time failed, so {one.at_once} wasn't counted and no higher number was "
-                "tried."
+                f"{one.at_once - one.finished} of {one.at_once} previews failed when the "
+                "GPU generated them at the same time, so Sift didn't test a higher number."
             )
             for one in self.levels
             if one.finished < one.at_once
@@ -572,13 +571,13 @@ def recommend_previews(
     suggested = max(1, min(best.at_once, tasks))
     widest = max(one.at_once for one in curve.levels)
     if best.at_once == widest and all(one.counted for one in curve.levels):
-        why = "no higher number was tried"
+        why = "Sift didn't test a higher number"
     elif any(not one.counted and one.at_once > best.at_once for one in curve.levels):
-        why = "higher numbers failed, or Sift stopped keeping up"
+        why = "higher numbers failed or slowed Sift down"
     else:
-        why = f"generating more at the same time added under {round((1 - NEAR_BEST) * 100)}%"
+        why = f"generating more was less than {round((1 - NEAR_BEST) * 100)}% faster"
     capped = (
-        f" The number can't be higher than the task count, {tasks}."
+        f" This can't be higher than the number of tasks, which is {tasks}."
         if suggested < best.at_once
         else ""
     )

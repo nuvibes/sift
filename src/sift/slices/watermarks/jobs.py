@@ -79,7 +79,7 @@ def register_handlers(*, service: WatermarkService) -> None:
         name="Reading a watermark",
         # One Identify row with the face pass, with its own count line.
         family=Family.IDENTIFY,
-        counts="files read for watermarks",
+        counts="files checked for watermarks",
         by_itself=True,
     )
     register_handler(

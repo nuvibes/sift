@@ -152,7 +152,7 @@ class Search:
         behind = [one for one in self.tried if one.unfit and not one.step]
         if behind:
             said.append(
-                f"At {behind[0].mix.tasks} tasks {FELL_BEHIND}, so it ran with {first.mix.tasks}."
+                f"At {behind[0].mix.tasks} tasks {FELL_BEHIND}, so Sift used {first.mix.tasks}."
             )
         if first.full:
             said.append(
@@ -160,11 +160,11 @@ class Search:
                 f"{_was(first.full)} fully used."
             )
         elif first.score is not None:
-            said.append("With the suggested numbers running together, nothing was fully used.")
+            said.append("Nothing was fully used while Sift tested the suggested numbers together.")
         moved = [one for one in self.tried if one.kept and one is not first]
         if moved:
             said.append(
-                f"Changing {_listed([one.step for one in moved])} got more done, so Sift chose "
+                f"Changing {_listed([one.step for one in moved])} was faster, so Sift chose "
                 f"{self.settled.described()}."
             )
         else:
@@ -172,7 +172,7 @@ class Search:
             if others:
                 said.append(
                     f"Sift tried {len(others)} other {'mix' if len(others) == 1 else 'mixes'}, one "
-                    f"number at a time, and none made a real difference."
+                    f"number at a time, and none was faster."
                 )
         return said
 

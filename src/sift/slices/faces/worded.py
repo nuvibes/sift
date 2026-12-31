@@ -171,7 +171,7 @@ def identified_said(recorded: Recorded) -> Worded | None:
             was = "was waiting under Needs your input" if asked else "was named"
             under = (
                 f"The face {was}. Undo puts the name back and lets Sift suggest the name"
-                " again. No file is touched and nothing is deleted."
+                " again. No files are changed or deleted."
             )
         return Worded(said=(DOER, *said), more=(under,) if under else ())
     return None

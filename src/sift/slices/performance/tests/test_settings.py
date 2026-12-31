@@ -150,7 +150,7 @@ def test_the_step_back_setting_defaults_on_and_lives_on_performance() -> None:
     assert declared.default is True
     assert declared.section == "Performance"
     assert declared.scope is Scope.APP
-    assert declared.label == "Use less system resources while you're working"
+    assert declared.label == "Use fewer system resources while you're working"
 
 
 def test_the_step_back_share_is_a_quarter_on_every_install_and_lives_on_performance() -> None:

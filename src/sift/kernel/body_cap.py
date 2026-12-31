@@ -37,7 +37,7 @@ _MIB = 1024 * 1024
 COVER = COVER_PICTURE_MAX_BYTES + FORM_ROOM
 #: A recap's frames, as the recap film reads them.
 RECAP_FRAMES = 400 * _MIB + FORM_ROOM
-#: A face fingerprints file, read whole: vectors and names, far below this for any real library.
+#: A facial fingerprints file, read whole: vectors and names, far below this for any real library.
 FACE_PACK = 256 * _MIB
 #: A folder of reference pictures: the folder import's own byte cap, and each file's form headers.
 FACE_FOLDER = 8 * _GIB + 32 * _MIB

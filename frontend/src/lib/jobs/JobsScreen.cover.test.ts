@@ -235,7 +235,7 @@ describe('the Type choice', () => {
 
 		await vi.waitFor(() => {
 			flushSync();
-			expect(words(list())).toBe('No runs of this type in this state.');
+			expect(words(list())).toBe('No runs of this type with this status.');
 		});
 	});
 });

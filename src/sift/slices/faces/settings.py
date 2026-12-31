@@ -342,7 +342,7 @@ def _register_device_use() -> None:
         minimum=AUTOMATIC,
         maximum=100,
         unit="%",
-        label="Share of the PC running Sift to use",
+        label="Share of the computer running Sift to use",
         automatic_label="Automatic",
         disclosure=(
             "Automatic uses the benchmark's result, or half until you run the benchmark. In"

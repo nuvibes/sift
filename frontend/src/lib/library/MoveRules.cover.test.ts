@@ -179,7 +179,7 @@ describe('setting a rule', () => {
 		await until(() => expect(document.querySelector('.ui-select-item')).not.toBeNull());
 		pressWithMouse(
 			[...document.querySelectorAll('.ui-select-item')].find(
-				(one) => words(one) === 'Only when you ask'
+				(one) => words(one) === 'Only when you start the move'
 			)
 		);
 		flushSync();

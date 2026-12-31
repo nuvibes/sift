@@ -60,7 +60,7 @@ def _learned_words(
         f"{'1 reference picture' if given == 1 else f'{given:,} reference pictures'} of {name} "
         f"{'was' if given == 1 else 'were'} added or confirmed by people. Undo removes {faces} "
         "from the reference pictures and clears no name. "
-        "No file is touched and nothing is deleted."
+        "No files are changed or deleted."
     )
     return title, link, detail
 
@@ -239,7 +239,8 @@ class LearningMixin(GroupingMixin):
                         via=VIA_FACES,
                         title=f"Sift removed {many} from the reference pictures of {name}",
                         detail="Sift never learns from more recognized faces than reference "
-                        "pictures you added or confirmed. The faces keep the name, and no file is touched.",
+                        "pictures you added or confirmed. The faces keep the name, and no files "
+                        "are changed.",
                         payload=json.dumps({"person_id": person_id, "references": list(taken)}),
                         subjects=[Subject(kind="person", id=person_id)],
                     )

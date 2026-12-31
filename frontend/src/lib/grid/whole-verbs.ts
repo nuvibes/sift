@@ -29,7 +29,7 @@ export const TAKES: Readonly<Record<string, Takes>> = {
 	unhide: 'everything',
 	play: upTo('play them'),
 	theater: upTo('open them in Theater'),
-	assign: upTo('add them to a person'),
+	assign: upTo('add them to a Person'),
 	site: upTo('add them to a Site'),
 	save: upTo('save them to this device'),
 	rename: upTo('rename them'),

@@ -634,7 +634,7 @@ async def test_the_line_and_what_undo_does_agree_with_the_count(
     assert said.more == (
         more[0],
         ada,
-        more[1] + "No file is touched and nothing is deleted.",
+        more[1] + "No files are changed or deleted.",
     )
     assert off.worded(_recorded(held)) is None
     assert off.worded(_recorded((her,))) is None

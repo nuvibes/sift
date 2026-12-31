@@ -365,13 +365,13 @@ If the end is earlier than the start, quiet hours continue past midnight. They u
 
 <a id="tasks.keep_awake"></a>
 
-### Keep the PC running Sift awake
+### Keep the computer running Sift awake
 
 Stop the computer running Sift from going to sleep while tasks run during quiet hours.
 
 This only applies while a task is running or waiting during quiet hours. The screen can still turn off, and the computer still sleeps if you close its lid or choose Sleep.
 
-- **Path**: [Settings > Tasks and Activity > Keep the PC running Sift awake](/settings/tasks#tasks.keep_awake)
+- **Path**: [Settings > Tasks and Activity > Keep the computer running Sift awake](/settings/tasks#tasks.keep_awake)
 - **Default**: On
 - **Who can change it**: admins, for everyone who uses your library
 

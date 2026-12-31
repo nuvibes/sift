@@ -288,7 +288,7 @@ class OffSites:
 def _undo_said[Name](name: Name, files: int) -> tuple[Name | str, ...]:
     """What the Undo of it puts back."""
     file = "the file" if files == 1 else "the files"
-    kept = " again. No file is touched and nothing is deleted."
+    kept = " again. No files are changed or deleted."
     return (f"Undo puts {file} on the Site ", name, kept)
 
 

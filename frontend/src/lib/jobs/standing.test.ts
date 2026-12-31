@@ -78,7 +78,7 @@ describe("a task's state", () => {
 			{ id: null, name: 'Clips' }
 		];
 		const away = later('put_off', { said: 'Waiting for 2 library folders.', folders });
-		expect([word(away), tone(away)]).toEqual(['Waiting for Films and Clips to answer', 'warn']);
+		expect([word(away), tone(away)]).toEqual(['Waiting to reconnect to Films and Clips', 'warn']);
 		expect(
 			word(later('put_off', { said: 'Waiting for other work on this library to finish.' }))
 		).toBe('Waiting for other work on this library to finish');

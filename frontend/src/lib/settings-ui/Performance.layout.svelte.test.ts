@@ -66,7 +66,7 @@ const SETTINGS: SettingSection = vi.hoisted(() => ({
 		{
 			key: 'performance.step_back_while_used',
 			value: true,
-			label: "Use less system resources while you're working",
+			label: "Use fewer system resources while you're working",
 			help: 'While you are typing, Sift does less.',
 			scope: 'app'
 		},
@@ -132,7 +132,7 @@ function storage(at: number) {
 }
 
 const REASON =
-	'Measured: the computer running Sift encoded 12 clips at the same time without falling behind, 4 clips more than it was finishing at 8. Sift is sure of this number, because each number was read 3 times in turn.';
+	'The computer running Sift encoded 12 clips at the same time without slowing Sift down, 4 clips more than it was finishing at 8. Sift is sure of this number, because each number was read 3 times in turn.';
 
 const TEN_DRIVES = {
 	job_id: null,

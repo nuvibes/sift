@@ -168,7 +168,7 @@ describe('a dial moved', () => {
 	it('takes the largest difference in length in seconds', async () => {
 		await draw();
 		const box = host.querySelector<HTMLInputElement>(
-			'[aria-label="Largest difference in length"]'
+			'[aria-label="Maximum difference in length"]'
 		)!;
 		expect(box.value).toBe('5');
 

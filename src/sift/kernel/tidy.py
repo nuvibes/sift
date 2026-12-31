@@ -555,7 +555,7 @@ class RepackagedCopies:
 
     name = "repackaged-copies"
     costly = False
-    title = "Repackaged copies of videos"
+    title = "Transmuxed copies of videos"
     noun = "copy"
     nouns = "copies"
     detail = (

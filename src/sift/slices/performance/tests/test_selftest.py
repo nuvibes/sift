@@ -180,11 +180,11 @@ def test_a_run_that_reached_the_top_of_the_ladder_says_so_rather_than_claiming_a
     assert turned.at_ceiling is False
 
     words = " ".join(one.reason for one in recommend(ceiling, current={}))
-    assert "the most the test tries" in words
-    assert "finished no more work" not in words
+    assert "The benchmark doesn't test more than" in words
+    assert "was less than 5% faster" not in words
 
     words = " ".join(one.reason for one in recommend(turned, current={}))
-    assert "finished no more work" in words
+    assert "was less than 5% faster" in words
 
 
 def _tasks_reason(measurement: Measurement) -> str:
@@ -198,8 +198,8 @@ def test_the_reason_says_the_ladder_stopped_because_more_finished_no_more_work()
     )
 
     assert reason.startswith(
-        "Measured: the computer running Sift encoded 2 clips at the same time without falling behind, and "
-        "running more than that finished no more work, within 5%."
+        "The computer running Sift encoded 2 clips at the same time without slowing Sift down. "
+        "Running more at the same time was less than 5% faster."
     )
     assert "fell behind" not in reason
 
@@ -211,12 +211,12 @@ def test_the_reason_says_the_ladder_stopped_because_sift_fell_behind_not_for_no_
     )
 
     assert reason.startswith(
-        "Measured: the computer running Sift encoded 2 clips at the same time without falling behind. At 4 "
-        "clips at the same time it finished 30% more work, but Sift fell behind."
+        "The computer running Sift encoded 2 clips at the same time without slowing Sift down. At "
+        "4 clips at the same time the computer did 30% more work, but Sift fell behind."
     )
-    assert "no more work" not in reason
+    assert "% faster" not in reason
     assert "chosen" not in reason, "4 is the task count suggested beside it"
-    assert "so 4 is the 2 clips measured plus 2 for the tasks that aren't" in reason
+    assert "so Sift adds 2 to the 2 it measured" in reason
 
 
 @pytest.mark.parametrize(
@@ -225,18 +225,17 @@ def test_the_reason_says_the_ladder_stopped_because_sift_fell_behind_not_for_no_
         (
             24,
             2,
-            "so 4 is the 2 clips measured plus 2 for the tasks that aren't, a judgment "
-            "rather than something the test measured.",
+            "so Sift adds 2 to the 2 it measured. This part is an estimate.",
         ),
         (
             5,
             2,
-            "so 4 is the 2 clips measured plus 2 for the tasks that aren't, a judgment "
-            "rather than something the test measured, and no more, because one of the 5 threads "
-            "this device reports is kept for everything that isn't a task.",
+            "This part is an estimate. It doesn't add more, because Sift keeps one of "
+            "the computer's "
+            "5 threads free for everything that isn't a task.",
         ),
-        (9, 8, "8 adds nothing for the tasks that aren't encoding, because one of the 9 threads"),
-        (8, 8, "7 is lower than that on purpose: one of the 8 threads"),
+        (9, 8, "Sift doesn't add more for tasks that don't encode, because Sift keeps one of the"),
+        (8, 8, "Sift uses 7, because Sift keeps one of the computer's 8 threads"),
     ],
 )
 def test_the_tasks_reason_says_why_the_number_is_what_it_is(
@@ -572,7 +571,7 @@ def test_the_share_recommendation_says_when_nothing_wider_was_tried() -> None:
     found = selftest.recommend_share_reads([share], current={})
     assert found is not None and found.suggested == selftest_advice.AS_MEASURED
     assert "\\\\nas\\photos: 2 files at the same time" in found.reason
-    assert "no higher number was tried" in found.reason
+    assert "Sift didn't test a higher number" in found.reason
 
 
 def test_a_share_that_keeps_delivering_more_is_read_to_its_widest_level() -> None:
@@ -603,9 +602,9 @@ def test_a_share_that_climbs_within_the_margin_is_read_as_wide_as_it_loses_nothi
     assert share.used is not None and share.used.at_once == 8
     found = selftest.recommend_share_reads([share], current={})
     assert found is not None
-    assert "8 at the same time read no measurably slower than 2" in found.reason
-    assert "no higher number was tried" in found.reason
-    assert "delivered less" not in found.reason
+    assert "Reading 8 at the same time was as fast as 2" in found.reason
+    assert "Sift didn't test a higher number" in found.reason
+    assert "was slower" not in found.reason
     assert (
         "1 at the same time 20 MB/s, 2 at the same time 23 MB/s, 4 at the same time 24 MB/s, 8 at the same time 24 MB/s"
         in found.reason
@@ -624,7 +623,7 @@ def test_a_share_that_really_fell_over_still_says_it_delivered_less() -> None:
     share = a_share(a_storage_level(1, 45), a_storage_level(2, 80), a_storage_level(4, 42))
     found = selftest.recommend_share_reads([share], current={})
     assert found is not None
-    assert "delivered less, not more" in found.reason
+    assert "reading more at the same time was slower" in found.reason
     assert "\\\\nas\\photos: 2 files at the same time" in found.reason
 
 
@@ -977,7 +976,7 @@ def test_the_rule_on_two_kept_runs_and_one_kept_share() -> None:
     assert share.best is not None and share.best.at_once == 4
     assert share.too_slow is not None and share.too_slow.at_once == 8
     reason = selftest.recommend_share_reads([share], current={})
-    assert reason is not None and "each jump inside a file took 0.33 s" in reason.reason
+    assert reason is not None and "skipping inside a file took 0.33 s" in reason.reason
 
 
 def test_a_level_whose_seeks_pass_the_bound_is_never_the_answer_unless_it_is_the_first() -> None:
@@ -1004,8 +1003,8 @@ def test_the_midpoint_is_between_the_best_doubling_and_its_better_neighbour() ->
 def test_the_spread_says_how_sure_the_number_is() -> None:
     sure = selftest.sureness(19.0, 19.8, 19.5, "MB/s")
     unsure = selftest.sureness(15.0, 21.0, 19.5, "MB/s")
-    assert "19 to 19.8 MB/s, 4% apart, inside the 5%" in sure
-    assert "31% apart: wider than the 5%" in unsure
+    assert sure.endswith("19 to 19.8 MB/s, 4% apart.")
+    assert "31% apart. That's more than 5%" in unsure
     assert selftest.sureness(None, None, 19.5, "MB/s") == ""
     assert selftest.sureness(19.5, 19.5, 19.5, "MB/s") == "", "one take has no spread to say"
     measurement = Measurement(cores=16, levels=(replace(a_level(1, 1.0), low=0.9, high=1.1),))
@@ -1024,7 +1023,7 @@ def a_reader(
 def test_a_run_says_where_encoding_stopped_keeping_up() -> None:
     measurement = Measurement(cores=16, levels=(a_level(1, 1.0), a_level(2, 3.0, responsive=False)))
     assert measurement.not_measured() == [
-        "Encoding more than 2 at the same time wasn't tried, because at 2 Sift stopped keeping up."
+        "Sift didn't test encoding more than 2 at the same time, because 2 already slowed Sift down."
     ]
     assert Measurement(cores=16, levels=(a_level(1, 1.0),)).not_measured() == []
 
@@ -1537,7 +1536,7 @@ async def test_a_width_whose_seeks_pass_the_bound_is_not_counted_nor_any_wider()
     slow = curve.too_slow
     assert slow is not None and slow.at_once == 4
     reason = selftest.recommend_share_reads((curve,), current={})
-    assert reason is not None and "each jump inside a file took 0.30 s" in reason.reason
+    assert reason is not None and "skipping inside a file took 0.30 s" in reason.reason
 
 
 async def test_one_reading_with_slow_seeks_costs_a_fast_drive_no_reader() -> None:
@@ -1842,6 +1841,6 @@ async def test_the_chosen_readers_are_checked_on_photos_inside_archives(tmp_path
         storage="\\\\nas\\photos\\", label="NAS", remote=True, archived_share=0.61, archives_at=held
     )
     said = curve.archives_said()
-    assert "61%" in said[0] and said[1].endswith("so 8 suits those photos too.")
+    assert "61%" in said[0] and said[1].endswith("Sift uses 8 for those photos too.")
     worse = replace(curve, archives_at=(8, 2.0, 4, 3.0))
-    assert "fewer would suit those photos better" in worse.archives_said()[1]
+    assert "Fewer reads would be faster for those photos" in worse.archives_said()[1]

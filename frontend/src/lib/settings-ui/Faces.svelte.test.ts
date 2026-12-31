@@ -871,7 +871,7 @@ it('exports only the people picked, the other way round, and remembers the way',
 	);
 	const sheet = document.body.querySelector('[role="dialog"]')!;
 	const only = [...sheet.querySelectorAll<HTMLElement>('[role="radio"]')].find((one) =>
-		one.textContent?.includes('Include only the people you pick')
+		one.textContent?.includes('Include only the People you select')
 	)!;
 	only.click();
 	await vi.waitFor(() => expect(sheet.textContent).toContain('Nobody is included yet'), {

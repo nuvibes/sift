@@ -430,7 +430,7 @@ class DecisionsMixin(PicturesMixin):
                     title=title,
                     detail=(
                         f"Sift learns from {the_faces(len(run))}. Undo {back}, "
-                        "and removes the pictures. No file is touched and nothing is deleted."
+                        "and removes the pictures. No files are changed or deleted."
                     ),
                     payload=json.dumps(
                         {
@@ -715,7 +715,7 @@ class DecisionsMixin(PicturesMixin):
         # "Discarded", the word on the button and the tab.
         title = f"A group of {many} discarded" if ignored else f"A group of {many} restored"
         detail = (
-            f"Sift won't offer the {many} again. Nothing was deleted and no file was touched."
+            f"Sift won't suggest the {many} again. No files were changed or deleted."
             if ignored
             else f"{many} are back among the groups waiting for a name."
         )

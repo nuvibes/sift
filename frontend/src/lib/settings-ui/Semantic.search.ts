@@ -14,7 +14,7 @@ import { NOT_ENOUGH_TO_SAY, sayWindow } from '$lib/shell/when';
 /** Deleting every description, so the next run describes every file again. */
 export const DELETE_INDEX = {
 	name: 'Smart Search index',
-	help: 'Delete every description Sift created, which means every file has to be described again to use Smart Search.'
+	help: 'Delete the Smart Search index. Sift needs to process every file again before you can use Smart Search.'
 };
 
 /** The words the pane writes itself: the status line, the page one level in, and what the
@@ -59,17 +59,17 @@ export const COPY = {
 	leave: 'Sift processes your files in the background, so you can leave this page.',
 	switchOver: {
 		label: 'New Smart Search models',
-		start: 'Describe again',
+		start: 'Process again',
 		now: 'Switch now',
 		more: 'More for the new models',
-		onHold: 'You canceled the tasks for the new models. Click Describe again to continue.',
+		onHold: 'You canceled the tasks for the new models. Click Process again to continue.',
 		nowSays:
 			"Smart Search changes to the new models now and deletes the old index. You can't undo this.",
 		nowMore: "Smart Search can't find files that the new models haven't processed yet.",
 		stop: 'Stop and delete',
 		stopHelp:
 			'Sift stops processing files with the new models and deletes their index. Smart Search keeps its current models.',
-		bar: 'Describing with the new models',
+		bar: 'Processing with the new models',
 		couldNotStart:
 			"Sift couldn't start processing files with the new models. Try again in a moment.",
 		couldNotSwitch: "Sift couldn't change to the new models. Try again in a moment.",
@@ -162,20 +162,20 @@ const OR_SWITCH = 'or Switch now to use the new models anyway.';
 
 /** Files tried with the new models and not described: Sift never switches past them by itself.
  * One file is named in front of it. */
-export const HELD_BACK_ONE = `couldn't be processed with the new models. It may be on a drive that isn't connected. Click Describe again to try again, ${OR_SWITCH}`;
+export const HELD_BACK_ONE = `couldn't be processed with the new models. It may be on a drive that isn't connected. Click Process again to try again, ${OR_SWITCH}`;
 
 export function switchHeldBack(files: number): string {
-	return `${filesSaid(files)} couldn't be processed with the new models. They may be on a drive that isn't connected. Click Describe again to try again, ${OR_SWITCH}`;
+	return `${filesSaid(files)} couldn't be processed with the new models. They may be on a drive that isn't connected. Click Process again to try again, ${OR_SWITCH}`;
 }
 
 /** Files the new models have never tried, with no task queued for them. */
 export function switchUntried(files: number): string {
 	const [are, them] = files === 1 ? ["isn't", 'it'] : ["aren't", 'them'];
-	return `${filesSaid(files)} ${are} processed with the new models yet, and nothing is in the queue. Click Describe again to process ${them}, ${OR_SWITCH}`;
+	return `${filesSaid(files)} ${are} processed with the new models yet, and nothing is in the queue. Click Process again to process ${them}, ${OR_SWITCH}`;
 }
 
 /** Where no file it waits for can be shown to this user: no count and no name. */
-export const HELD_BACK_UNSEEN = `The new models haven't processed some files yet. Click Describe again to process them, ${OR_SWITCH}`;
+export const HELD_BACK_UNSEEN = `The new models haven't processed some files yet. Click Process again to process them, ${OR_SWITCH}`;
 
 /** The files the switch leaves behind, by why, or null for none. */
 export function switchNotWaitedFor(gone: number, unreadable: number): string | null {
@@ -188,14 +188,14 @@ export function switchNotWaitedFor(gone: number, unreadable: number): string | n
 	return said.length > 0 ? `Sift doesn't wait for ${said.join(' or ')}.` : null;
 }
 
-/** Whether files wait with no task for them, so Describe again is the press to offer. */
+/** Whether files wait with no task for them, so Process again is the press to offer. */
 export function switchWaits(over: SemanticSwitch): boolean {
 	const waits = over.untried > 0 || over.held_back > 0 || over.held_back_unseen;
 	return over.on_hold || (over.running_jobs === 0 && waits);
 }
 
 export const HELD_BACK_PAGE = {
-	title: "Files the new models couldn't describe",
+	title: "Files the new models couldn't process",
 	press: 'Show which',
 	aFile: 'A file'
 } as const;

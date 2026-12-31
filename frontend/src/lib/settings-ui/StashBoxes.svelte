@@ -218,8 +218,8 @@
 					<!-- How this box files its creators, said rather than asked. -->
 					<p class="filing">
 						{box.sites_are === 'person'
-							? `${box.name} lists creators as studios, so Sift looks for a person there.`
-							: `${box.name} calls a person a performer and a Site a studio.`}
+							? `${box.name} lists creators as studios, so Sift looks for a Person there.`
+							: `${box.name} calls a Person a performer and a Site a studio.`}
 					</p>
 
 					<!--

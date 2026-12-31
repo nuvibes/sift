@@ -602,7 +602,7 @@ async def allow_rejection(
     root = await library.get_root(root_id)
     if root is None:
         raise HTTPException(
-            status.HTTP_404_NOT_FOUND, "That library folder is no longer part of your library."
+            status.HTTP_404_NOT_FOUND, "That library folder isn't in your library anymore."
         )
     reason = await service.bring_back(root_id=root_id, rel_path=rel_path)
     title, detail = _said_of_one(rel_path, root.name, reason)

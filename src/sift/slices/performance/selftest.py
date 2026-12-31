@@ -138,8 +138,8 @@ CLIP_FRAMES = CLIP_SECONDS * CLIP_RATE
 
 
 #: Why a stage measured less than it would have: its part of the run's time was used.
-OUT_OF_TIME = "its time ran out"
-OUT_OF_TIME_UNTRIED = f"no higher number was tried: {OUT_OF_TIME}."
+OUT_OF_TIME = "it ran out of time"
+OUT_OF_TIME_UNTRIED = f"Sift didn't test a higher number: {OUT_OF_TIME}."
 
 
 # --- taking the measurement ---------------------------------------------------------------------
@@ -338,7 +338,7 @@ STORAGE_FIRST_WIDTHS = 5
 #: Where a storage can't tell, it is read with this many until measured again: careful anywhere.
 CAREFUL_READS = 2
 
-SEEKS_TOO_SLOW = "each jump inside a file took longer than the quarter second a person notices"
+SEEKS_TOO_SLOW = "skipping inside a file took long enough to notice"
 
 
 def _mixed(files: Sequence[Path]) -> list[Path]:

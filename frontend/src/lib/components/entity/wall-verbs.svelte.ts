@@ -150,8 +150,8 @@ export const KIND_FACTS: Record<EntityKind, KindFacts> = {
 		nameLimit: 120,
 		consequence: (rows) =>
 			rows.length === 1
-				? `This removes the Site from ${amount(rows[0], 'the files filed under it')}, and deletes its sharing settings. It doesn't delete the files or People.`
-				: `${offEach(rows, 'these Sites from the files filed under them')} This also deletes their sharing settings. It doesn't delete the files or People.`
+				? `This removes the Site from ${amount(rows[0], 'all of its files')}, and deletes its sharing settings. It doesn't delete the files or People.`
+				: `${offEach(rows, 'these Sites from all of their files')} This also deletes their sharing settings. It doesn't delete the files or People.`
 	},
 	tag: {
 		wall: 'tags',

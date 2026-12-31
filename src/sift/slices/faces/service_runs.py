@@ -181,8 +181,8 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
             person_id,
             title=_said_no(1, name),
             detail=(
-                f"Sift won't offer the face as {name} again. Undo lets Sift ask again. "
-                "No file is touched and nothing is deleted."
+                f"Sift won't suggest the face as {name} again. Undo lets Sift ask again. "
+                "No files are changed or deleted."
             ),
             assets=[face.asset_id],
             payload={
@@ -419,7 +419,7 @@ class RunsMixin(DecisionsMixin, IdentifiedMixin):
                 detail=(
                     f"Sift learned from {pictured} of {name}. Undo leaves "
                     f"{the_faces(len(sure))} {back}, and "
-                    "removes the pictures. No file is touched and nothing is deleted."
+                    "removes the pictures. No files are changed or deleted."
                 ),
                 payload=json.dumps(
                     {

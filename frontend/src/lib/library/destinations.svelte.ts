@@ -67,7 +67,7 @@ export async function saveDownloadFolder(
 
 /* What the download folder reads when none is set, in every place it is shown: Settings,
  * Downloads, and the "Download folder" on the Add button and on the Downloads screen. */
-export const NO_DOWNLOAD_FOLDER = 'Not set, so each download asks';
+export const NO_DOWNLOAD_FOLDER = 'Not set. Choose a folder for each download.';
 
 /** Said wherever the folder list could not be read, so a failed read is never "no folder". */
 export const FOLDERS_UNREAD = "Sift couldn't load your folders. Try again in a moment.";

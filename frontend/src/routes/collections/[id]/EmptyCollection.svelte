@@ -15,5 +15,5 @@
 		Deselect something to see more files.
 	</Empty>
 {:else}
-	<Empty scope="page" icon="box" title="Nothing in here yet">This Collection is empty</Empty>
+	<Empty scope="page" icon="box" title="No files yet">This Collection is empty</Empty>
 {/if}

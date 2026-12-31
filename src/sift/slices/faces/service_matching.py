@@ -335,8 +335,7 @@ def _from_groups_detail(many: str, name: str, faces: int, known_by: int) -> str:
         f"{many} {'was' if one else 'were'} asked about when "
         f"{'the group was' if one else 'the groups were'} named {name}, and "
         f"{'the' if one else 'each'} face looked enough like {name} to name without asking, compared "
-        f"with {_pictures(known_by)}. {_undo_asks(faces, faces)} No file is touched and nothing "
-        "is deleted."
+        f"with {_pictures(known_by)}. {_undo_asks(faces, faces)} No files are changed or deleted."
     )
 
 
@@ -347,8 +346,7 @@ def _matched_detail(many: str, name: str, faces: int, known_by: int, asked: int)
         f"{many} {'was' if one else 'were'} named by comparing "
         f"{the_faces(faces)} with {_pictures(known_by)} of {name}, "
         "without asking you. "
-        f"{_undo_asks(asked, faces)} No file is touched and "
-        "nothing is deleted."
+        f"{_undo_asks(asked, faces)} No files are changed or deleted."
     )
 
 
@@ -696,8 +694,8 @@ class MatchingMixin(RecheckingMixin):
                     detail=(
                         f"The {'face no longer looks' if one else 'faces no longer look'} enough "
                         f"like {name} to ask about: under {round(line * 100)}%. Undo moves "
-                        f"{the_faces(len(faces))} back to Needs your input. No file is "
-                        "touched and nothing is deleted."
+                        f"{the_faces(len(faces))} back to Needs your input. No files are changed or "
+                        "deleted."
                     ),
                     payload=json.dumps(
                         {

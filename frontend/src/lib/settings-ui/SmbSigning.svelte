@@ -1,6 +1,6 @@
 <script lang="ts">
 	/* Signing on network shares on Settings > Performance: changed only in the Sift app's window on
-	 * the PC running Sift, on Windows, for an admin, and only when a library folder is on a network
+	 * the computer running Sift, on Windows, for an admin, and only when a library folder is on a network
 	 * share. Any other window of an admin's says where to set it, while the app there offers it.
 	 * Windows' state is read live each time. */
 	import { faultOr } from '$lib/api/fault';

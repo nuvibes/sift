@@ -301,7 +301,7 @@ describe('how a box files its creators', () => {
 		await shown([{ ...A_BOX, sites_are: 'person' }]);
 
 		expect(host.textContent).toContain(
-			'Box One lists creators as studios, so Sift looks for a person there.'
+			'Box One lists creators as studios, so Sift looks for a Person there.'
 		);
 	});
 });

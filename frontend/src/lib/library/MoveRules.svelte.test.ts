@@ -54,7 +54,7 @@ function press(words: string) {
 
 it('says where each rule sends its files, when, and why it is waiting', async () => {
 	const said = await drawn();
-	expect(said).toContain('To \\\\nas\\Stash, only when you ask.');
+	expect(said).toContain('To \\\\nas\\Stash, only when you start the move.');
 	expect(said).toContain(RULE.said);
 	expect(said).toContain('Each file moves as soon as Sift is done importing and processing it');
 	expect(said).toContain(
@@ -146,7 +146,9 @@ it('marks a rule whose copies are not checked, and leaves a checked one unmarked
 	vi.spyOn(api, 'get').mockImplementation(async (path: string) =>
 		path === '/organize/rules' ? { rules: [{ ...RULE, checked: false }] } : null
 	);
-	expect(await drawn()).toContain('To \\\\nas\\Stash, only when you ask, copies not checked.');
+	expect(await drawn()).toContain(
+		'To \\\\nas\\Stash, only when you start the move, copies not checked.'
+	);
 });
 
 it('sends the check as chosen, on unless turned off', async () => {

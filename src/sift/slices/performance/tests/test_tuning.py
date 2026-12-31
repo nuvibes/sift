@@ -1026,4 +1026,4 @@ async def test_a_run_s_tuning_ends_by_its_deadline_and_says_what_it_left(
         poll=None,
     )
     assert card.runs == []
-    assert late[0].said == ("Faces, Smart Search: not measured, its time ran out.",)
+    assert late[0].said == ("Faces, Smart Search: not measured, it ran out of time.",)

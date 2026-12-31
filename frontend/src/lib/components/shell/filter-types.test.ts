@@ -138,7 +138,7 @@ describe('why a column has nothing in it', () => {
 		expect(emptyColumnSaid('asset', 'left_out')).toBe('No file here has failed.');
 		expect(emptyColumnSaid('asset', 'rating')).toBe("There aren't any files to filter.");
 		expect(emptyColumnSaid('asset', 'gender')).toBe(
-			'No file here has a person with a known gender.'
+			'No file here has a Person with a known gender.'
 		);
 		expect(emptyColumnSaid('person', 'gender')).toBe('No Person here has a known gender.');
 		expect(emptyColumnSaid('person', 'sharing')).toBe(

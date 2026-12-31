@@ -160,7 +160,7 @@ export const COPY = {
 		/* Every kind this version no longer runs, as one choice. */
 		older: 'Runs from older versions',
 		noneOfType: 'No runs of this type.',
-		noneOfTypeInState: 'No runs of this type in this state.',
+		noneOfTypeInState: 'No runs of this type with this status.',
 		noneInState: 'No tasks with this status.'
 	},
 	/* Beside the running count in eco mode or turbo mode: the sidebar leaf's words. */
@@ -184,9 +184,9 @@ export const COPY = {
 			: `${filesSaid(read)} read`,
 	/* The folders a task waits for, each the way to it. */
 	waitsFor: (folders: readonly ToastPiece[]): ToastPiece[] => [
-		{ text: 'Waiting for ' },
+		{ text: 'Waiting to reconnect to ' },
 		...allNamed(folders),
-		{ text: ' to answer.' }
+		{ text: '.' }
 	],
 	/* More of a family's steps than the first page held. */
 	moreSteps: 'Show more steps',

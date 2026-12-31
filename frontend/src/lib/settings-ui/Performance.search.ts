@@ -39,7 +39,7 @@ export const COPY = {
 	suggesting: 'Suggest downloading the models',
 	hardware: {
 		thisDevice: 'This device',
-		sifts: 'The PC running Sift',
+		sifts: 'The computer running Sift',
 		copy: 'Copy',
 		copied: 'Copied',
 		copyDetails: 'Copy these details',

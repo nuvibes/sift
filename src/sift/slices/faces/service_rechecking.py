@@ -142,8 +142,7 @@ class RecheckingMixin(TakingBackMixin):
             detail=(
                 f"Measured with the new recognition model, {the_faces(len(faces))} "
                 f"{'is' if one else 'are'} not enough like {name} for Sift to be sure. Undo names "
-                f"{the_faces(len(faces))} as {name} again. No file is touched and nothing is "
-                "deleted."
+                f"{the_faces(len(faces))} as {name} again. No files are changed or deleted."
             ),
         )
 
@@ -173,7 +172,7 @@ class RecheckingMixin(TakingBackMixin):
             act=NOT_FOUND_AGAIN,
             was=Attribution.MATCHED,
             title=title,
-            detail=f"{why} There's no Undo, because no face is left to name. No file is touched.",
+            detail=f"{why} There's no Undo, because no face is left to name. No files are changed.",
         )
 
     async def _names_no_longer_clear(

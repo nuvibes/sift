@@ -38,13 +38,13 @@ Smart Search uses an AI model that runs on the computer running Sift. Sift doesn
 
 <a id="semantic.device"></a>
 
-### Run descriptions on
+### Run Smart Search on
 
 Choose whether to use the GPU or the CPU. The GPU is faster.
 
 Automatic uses the GPU after you download GPU support, but not a GPU built into the CPU. If the GPU fails or runs out of memory, Sift uses the CPU and tells you. You can download GPU support in [Settings > Performance](/settings/performance). It's about 1.3 GB for NVIDIA or 25 MB for AMD, needs an up-to-date driver, and stays installed when Sift updates.
 
-- **Path**: [Settings > Smart Search > Run descriptions on](/settings/semantic#semantic.device)
+- **Path**: [Settings > Smart Search > Run Smart Search on](/settings/semantic#semantic.device)
 - **Default**: Automatic
 - **Choices**: Automatic, CPU, NVIDIA GPU, AMD GPU
 - **Automatic**: Uses the GPU if Sift supports it, and the CPU if it doesn't

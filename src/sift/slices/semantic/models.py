@@ -49,7 +49,7 @@ class SemanticSwitch(Wire):
     held_back_file: HeldBackFile | None = None
     #: Whether the switch waits, and for no file this viewer may see.
     held_back_unseen: bool = False
-    #: Its tasks were canceled: nothing walks until Describe again or Run now is pressed.
+    #: Its tasks were canceled: nothing walks until Process again or Run now is pressed.
     on_hold: bool = False
 
 

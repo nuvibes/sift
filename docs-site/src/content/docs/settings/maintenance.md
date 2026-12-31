@@ -29,7 +29,7 @@ Each item under **Cleanup** has its own **Delete** button:
 - **Files gone from disk**: files that a scan couldn't find in your library folders. Sift looks for each file again before deleting its record, and skips folders it can't connect to.
 - Tasks that failed too many times and stopped retrying.
 - **Leftover thumbnails and previews**: thumbnails and previews of files that aren't in your library.
-- **Repackaged copies of videos**: copies Sift created so videos play smoothly when you skip through them. This only appears while the repair setting is off.
+- **Transmuxed copies of videos**: copies Sift created so videos play smoothly when you skip through them. This only appears while the repair setting is off.
 - Smart Search data for files that aren't in your library.
 - Smart Search data from a model you stopped using.
 - **Face pictures from earlier scans**: old face pictures that Sift doesn't use.

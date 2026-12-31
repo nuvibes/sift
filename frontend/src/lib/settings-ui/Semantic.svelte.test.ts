@@ -338,7 +338,7 @@ it('draws nothing but the switch and where it stands until somebody turns it on'
 });
 
 it.each([
-	['files to describe again', { described_by_another_model: 5 }, {}, 'the previous model'],
+	['files to process again', { described_by_another_model: 5 }, {}, 'the previous model'],
 	['files being described', {}, { running: true, done: 40, left: 60, fraction: 0.4 }, '40 of 100'],
 	['a run that stopped', {}, { stopped: true, left: 60 }, '40 files']
 ])('says nothing of %s while it is off', async (_what, stands, run, words) => {
@@ -662,7 +662,7 @@ it('offers the new models with what they gain and cost, and starts nothing until
 	expect(words).not.toContain('on this device');
 	expect(startSemanticSwitch).not.toHaveBeenCalled();
 
-	button('Describe again')?.click();
+	button('Process again')?.click();
 	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
 });
 
@@ -745,11 +745,11 @@ async function atRest(over: Record<string, unknown>) {
 
 it('says which files were tried and not described, and offers to try them again', async () => {
 	expect(await atRest({ waiting: 10, held_back: 10 })).toContain(
-		"10 files couldn't be processed with the new models. They may be on a drive that isn't connected. Click Describe again to try again, or Switch now to use the new models anyway."
+		"10 files couldn't be processed with the new models. They may be on a drive that isn't connected. Click Process again to try again, or Switch now to use the new models anyway."
 	);
 	expect(button('Switch now')).toBeUndefined();
 
-	button('Describe again')?.click();
+	button('Process again')?.click();
 	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
 });
 
@@ -761,7 +761,7 @@ it.each([
 
 	expect(said).toContain(words);
 	expect(said).not.toContain("couldn't be processed");
-	expect(button('Describe again')).toBeDefined();
+	expect(button('Process again')).toBeDefined();
 	switchRow()?.querySelector<HTMLButtonElement>('[aria-label="More for the new models"]')?.click();
 	flushSync();
 	const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')];
@@ -786,7 +786,7 @@ it('offers Switch now alone while files are being described', async () => {
 	await atRest({ waiting: 10, running_jobs: 4 });
 
 	expect(button('Switch now')).toBeDefined();
-	expect(button('Describe again')).toBeUndefined();
+	expect(button('Process again')).toBeUndefined();
 });
 
 it('opens the files that hold the switch back from their count', async () => {
@@ -803,7 +803,7 @@ it('opens the files that hold the switch back from their count', async () => {
 
 	button('Show which')?.click();
 	await vi.waitFor(() => expect(semanticHeldBack).toHaveBeenCalledWith(50, 0), { interval: 1 });
-	expect(drilldown.title).toBe("Files the new models couldn't describe");
+	expect(drilldown.title).toBe("Files the new models couldn't process");
 	drilldown.close();
 });
 
@@ -845,7 +845,7 @@ it('counts and names nothing where no file that holds the switch back may be sho
 	expect(switchRow()?.textContent).not.toMatch(/\d+ files?/);
 });
 
-it('says a canceled pass is on hold, and Describe again carries it on', async () => {
+it('says a canceled pass is on hold, and Process again carries it on', async () => {
 	await render(
 		status({
 			enabled: true,
@@ -878,7 +878,7 @@ it('says a canceled pass is on hold, and Describe again carries it on', async ()
 	);
 	expect(now).toBeDefined();
 
-	button('Describe again')?.click();
+	button('Process again')?.click();
 	await vi.waitFor(() => expect(startSemanticSwitch).toHaveBeenCalledTimes(1), { interval: 1 });
 	expect(switchSemanticNow).not.toHaveBeenCalled();
 });

@@ -32,7 +32,7 @@ from sift.slices.download.tests.jobs_support import (
 pytestmark = pytest.mark.anyio
 
 MOVING = "Moving finished files off it."
-ASK = "They move only when you ask."
+ASK = "They move only when you click Move now."
 
 
 class _Halfway:

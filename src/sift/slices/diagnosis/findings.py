@@ -118,7 +118,7 @@ def network(facts: Facts) -> Finding | None:
         name="network",
         claimed_ms=outside,
         headline="The connection between this device and Sift was slow.",
-        figure=f"{took(outside)} on the way, against {took(inside)} for Sift to answer "
+        figure=f"{took(outside)} on the connection, and {took(inside)} for Sift to respond "
         f"{counted(len(hit), 'request', 'requests')}.",
         context=connection_measured(facts) or "Sift answered quickly.",
     )
@@ -304,7 +304,7 @@ def others_busy(facts: Facts) -> Finding | None:
             f" the GPU, with {round(memory)}% of memory free."
         ),
         context=(
-            "To slow down Sift's tasks when this happens, turn on Use less system resources"
+            "To slow down Sift's tasks when this happens, turn on Use fewer system resources"
             " while other programs are busy."
         ),
         link={"section": PERFORMANCE, "setting": "performance.step_back_while_busy"},

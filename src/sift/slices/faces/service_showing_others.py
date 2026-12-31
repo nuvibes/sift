@@ -56,7 +56,7 @@ class _Answered:
     def _said(self, reached: int) -> tuple[str, str]:
         name = self._name
         files = "the file" if reached == 1 else "the files"
-        end = "No file is touched and nothing is deleted."
+        end = "No files are changed or deleted."
         if self._kept:
             return (
                 f"You kept {name} on {_files(reached)}",

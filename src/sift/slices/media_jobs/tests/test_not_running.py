@@ -209,7 +209,7 @@ async def test_the_log_counts_the_folders_the_row_names(temp_db: Database) -> No
     with capture_logs() as logs:
         await pooled.say(not_running(row, None, {"scan": _over("Films")}), ledger, {})
     (line,) = [one for one in logs if one["event"] == "ledger.row"]
-    assert line["reason"] == "Waiting for library folders to answer: 1"
+    assert line["reason"] == "Waiting to reconnect to library folders: 1"
 
 
 def test_a_pass_already_said_switched_off_or_held_keeps_its_own_words() -> None:

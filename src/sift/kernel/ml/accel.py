@@ -376,7 +376,7 @@ import numpy, onnxruntime
 from onnxruntime.datasets import get_example
 session = onnxruntime.InferenceSession(get_example(sys.argv[2]), providers=["CUDAExecutionProvider"])
 if "CUDAExecutionProvider" not in session.get_providers():
-    raise SystemExit("the card was refused and the processor was used instead")
+    raise SystemExit("the GPU was refused, so the CPU was used instead")
 name = session.get_inputs()[0].name
 session.run(None, {name: numpy.ones((3, 2), dtype=numpy.float32)})
 print(json.dumps({"ok": True, "version": onnxruntime.__version__}))

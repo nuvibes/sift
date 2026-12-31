@@ -247,7 +247,7 @@ export function askVerb(run: (ids: string[]) => void): Verb {
 /** Each state in words, as the guest who asked reads it. */
 const MINE: Record<MySwapRequest['state'], string> = {
 	waiting: 'Waiting for an admin',
-	expired: 'No answer came within 14 days',
+	expired: 'Nobody answered within 14 days',
 	withdrawn: 'You withdrew this request',
 	declined: 'The admin declined this request',
 	/* Only a request an older Sift ended so: none is ended with nothing left now. */

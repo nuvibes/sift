@@ -778,7 +778,7 @@ def _logged(row: FamilyOfWork) -> str | None:
     """A row's reason for the log, which counts the library folders the row names."""
     if not row.waiting_for:
         return row.reason
-    return f"Waiting for library folders to answer: {len(row.waiting_for)}"
+    return f"Waiting to reconnect to library folders: {len(row.waiting_for)}"
 
 
 async def say(

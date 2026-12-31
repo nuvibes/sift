@@ -241,7 +241,7 @@ def _register_watermarks(products: importing.ProductRegistry, app: FastAPI, want
         lacking_among=marks_service.unread_among,
         build=partial(watermarks.read_one, service=marks_service),
         governed_by=watermarks.WATERMARK_READ,
-        doing="Reading the watermark on",
+        doing="Looking for a watermark on",
         # `read_asset` reads the file every time it is asked.
         again=True,
         cannot_run=partial(marks_cannot_run, marks_service),
@@ -364,7 +364,7 @@ def _register_music(
             # kernel's one-decode reader to prepare.
             before_run=music_service.before_run,
             governed_by=music.AUDIO_FINGERPRINT,
-            doing="Fingerprinting the sound of",
+            doing="Generating a music fingerprint for",
             # A file that has its sound fingerprint is not read again (`MusicService.fingerprint`).
             again=False,
         )

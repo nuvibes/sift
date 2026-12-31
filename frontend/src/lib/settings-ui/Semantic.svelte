@@ -284,7 +284,7 @@
 	runsOn.readOnceKnown(() => enabled && status?.device_checking === true);
 </script>
 
-<!-- Beside Describe again while files wait with no task for them. -->
+<!-- Beside Process again while files wait with no task for them. -->
 {#snippet heldMenu()}
 	<ContextMenuGroup>
 		<ContextMenuItem

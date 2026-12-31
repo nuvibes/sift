@@ -41,7 +41,7 @@
 		sending: 'Uploading the folder to Sift\u2026',
 		cancel: 'Cancel import',
 		canceling: 'Canceling\u2026',
-		bar: 'Importing a folder of people',
+		bar: 'Importing a folder of People',
 		leave:
 			'The import continues if you leave this page. You can follow or cancel it in Activity. If you cancel it, Sift keeps the faces it already imported.'
 	} as const;

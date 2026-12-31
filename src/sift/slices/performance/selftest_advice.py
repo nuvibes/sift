@@ -61,14 +61,13 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
         found = _found_said(measurement, best)
     elif measurement.at_ceiling:
         found = (
-            f"Measured: the computer running Sift was still finishing more work at {measured} "
-            f"encodes at the same time, the most the test tries. So {measured} is the most this "
-            "run can show, not the most the computer can do."
+            f"The computer running Sift encoded {measured} clips at the same time and "
+            f"may be able to do more. The benchmark doesn't test more than {measured}."
         )
     else:
         found = (
-            f"Measured: the computer running Sift encoded {measured} clips at the same time without falling "
-            f"behind{_why_not_wider(measurement.levels, best)}."
+            f"The computer running Sift encoded {measured} clips at the same time "
+            f"without slowing Sift down{_why_not_wider(measurement.levels, best)}."
         )
     found += sureness(best.low, best.high, best.throughput, "encodes a second")
     found += how_sure(
@@ -84,14 +83,12 @@ def recommend(measurement: Measurement, *, current: dict[str, int]) -> list[Reco
 
     if generation < measured:
         preview_reason = (
-            f"{found} The limit is the task count above rather than {measured}, because "
-            "generating a preview is one of those tasks. A limit above the task count would "
-            "never take effect."
+            f"{found} Generating a preview is also a task, so this limit can't be "
+            "higher than the number of tasks."
         )
     else:
         preview_reason = (
-            f"{found} Generating a preview is the same encoding the benchmark measured, so Sift "
-            "uses the measured number as it is."
+            f"{found} Generating a preview uses the same encoding, so Sift uses the same number."
         )
 
     recommendations = [
@@ -126,8 +123,8 @@ def _found_said(measurement: Measurement, best: Level) -> str:
     stalled = next((one for one in measurement.levels if not one.responsive), None)
     behind = f" At {stalled.at_once} Sift fell behind." if stalled is not None else ""
     return (
-        f"Measured: the computer running Sift encoded {best.at_once} clips at the same time without falling "
-        f"behind ({readings}).{behind}"
+        f"The computer running Sift encoded {best.at_once} clips at the same time "
+        f"without slowing Sift down ({readings}).{behind}"
     )
 
 
@@ -137,11 +134,11 @@ def _why_not_wider(levels: Sequence[Level], best: Level) -> str:
     wider = [one for one in levels if one.at_once > best.at_once]
     said = ""
     if any(one.responsive and one.finished for one in wider):
-        said = f", and running more than that finished no more work, within {margin}%"
+        said = f". Running more at the same time was less than {margin}% faster"
     stalled = next((one for one in wider if not one.responsive), None)
     if stalled is not None:
         more = round((stalled.throughput / best.throughput - 1) * 100) if best.throughput else 0
-        did = f" it finished {more}% more work, but" if more > margin else ""
+        did = f" the computer did {more}% more work, but" if more > margin else ""
         said += f". At {stalled.at_once} clips at the same time{did} Sift fell behind"
     return said
 
@@ -149,19 +146,18 @@ def _why_not_wider(levels: Sequence[Level], best: Level) -> str:
 def _tasks_said(jobs: int, measured: int, threads: int) -> str:
     """Why the task count is what it is, beside the clips measured."""
     kept = (
-        f"one of the {threads} threads this device reports is kept for everything that isn't a task"
+        f"Sift keeps one of the computer's {threads} threads free for everything that isn't a task"
     )
     if jobs < measured:
-        return f"{jobs} is lower than that on purpose: {kept}."
+        return f"Sift uses {jobs}, because {kept}."
     if jobs == measured:
-        return f"{jobs} adds nothing for the tasks that aren't encoding, because {kept}."
+        return f"Sift doesn't add more for tasks that don't encode, because {kept}."
     said = (
-        f"Tasks aren't all encoding, so {jobs} is the {measured} clips measured plus "
-        f"{jobs - measured} for the tasks that aren't, a judgment rather than something the "
-        f"test measured"
+        f"Some tasks don't encode, so Sift adds {jobs - measured} to the {measured} "
+        "it measured. This part is an estimate"
     )
     if jobs == threads - 1:
-        return f"{said}, and no more, because {kept}."
+        return f"{said}. It doesn't add more, because {kept}."
     return f"{said}."
 
 
@@ -173,22 +169,22 @@ def _share_said(curve: StorageCurve, best: StorageLevel, used: StorageLevel) -> 
     )
     slow = curve.too_slow
     if curve.searched is not None:
-        why = "with everything else running, this number got more done"
+        why = "this number was the fastest while other tasks were running"
     elif slow is not None:
         why = (
-            f"at {slow.at_once} each jump inside a file took {slow.seconds_per_seek:.2f} s, "
-            "longer than the quarter second a person notices"
+            f"with {slow.at_once}, skipping inside a file took "
+            f"{slow.seconds_per_seek:.2f} s, which is long enough to notice"
         )
     elif used.at_once == curve.levels[-1].at_once:
-        why = "no higher number was tried"
+        why = "Sift didn't test a higher number"
     else:
-        why = "reading more at the same time delivered less, not more"
+        why = "reading more at the same time was slower"
     files = "file" if used.at_once == 1 else "files"
     small = ""
     if used.at_once > best.at_once:
         small = (
-            f" {used.at_once} at the same time read no measurably slower than {best.at_once}, and "
-            "most of the files' reads are small. The number is the widest that loses no speed."
+            f" Reading {used.at_once} at the same time was as fast as {best.at_once}, "
+            "so Sift uses the higher number."
         )
     sure = sureness(best.low, best.high, best.megabytes_per_second, "MB/s")
     if curve.why is not None:
@@ -236,10 +232,10 @@ def recommend_share_reads(
 
 
 ONE_FOR_EVERY_SHARE = (
-    "Automatic reads each share at its own measured number, while a number here is used for every share "
-    "instead."
+    "Automatic uses the measured number for each share. If you set a number "
+    "here, Sift uses it for every share."
 )
 SAME_AS_MEASURED = (
-    "The number set here is already the measured one, so nothing changes. Automatic would use "
-    "each share's own measured number instead."
+    "The number you set is the same as the measured number. Automatic uses the "
+    "measured number for each share."
 )

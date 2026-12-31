@@ -191,7 +191,7 @@ def test_a_worker_that_dies_is_replaced_and_the_step_tried_once_more(
 @pytest.mark.integration
 def test_a_step_past_its_deadline_is_ended_and_not_retried(pool: StepPool) -> None:
     # A step waited out answers; only one ended at its deadline is refused in these words.
-    with pytest.raises(DeviceUnavailable, match="within"):
+    with pytest.raises(DeviceUnavailable, match="longer than"):
         pool.run(ASLEEP, None, {"seconds": 30}, timeout=0.5)
     assert pool.running() == 0
     assert pool.run(WHERE, None, {})["pid"] != os.getpid()
@@ -203,7 +203,7 @@ def test_a_stopped_pool_ends_its_workers_and_starts_none(pool: StepPool) -> None
     held = list(pool._idle)
     pool.stop()
     assert all(one.process.returncode == 0 for one in held), "a worker outlived the stop"
-    with pytest.raises(DeviceUnavailable, match="stopping"):
+    with pytest.raises(DeviceUnavailable, match="shutting down"):
         pool.run(WHERE, None, {})
     pool.reopen()
     assert pool.run(WHERE, None, {})["pid"] != os.getpid()
@@ -311,7 +311,7 @@ def test_a_worker_that_cannot_start_frees_its_place(monkeypatch: pytest.MonkeyPa
         raise OSError("not here")
 
     monkeypatch.setattr(subprocess, "Popen", no_process)
-    with pytest.raises(DeviceUnavailable, match="couldn't be started"):
+    with pytest.raises(DeviceUnavailable, match="couldn't start"):
         steps.start_worker()
 
 
@@ -329,7 +329,7 @@ def test_a_worker_that_never_says_hello_is_ended(monkeypatch: pytest.MonkeyPatch
         raise TimeoutError
 
     monkeypatch.setattr(steps._Worker, "ask", silent)
-    with pytest.raises(DeviceUnavailable, match="didn't answer"):
+    with pytest.raises(DeviceUnavailable, match="stopped responding"):
         steps.start_worker()
 
 

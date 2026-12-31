@@ -56,7 +56,7 @@ def register() -> None:
     )
     remove_setting(
         MODEL_KEY,
-        label="Description models",
+        label="Smart Search models",
         why=(
             "One set of models runs on every device now. Compact found the right answer less "
             "often, and Full gives the same answers as the one set."
@@ -68,7 +68,7 @@ def register() -> None:
         default=DEFAULT_DEVICE,
         default_since=DEFAULT_DEVICE_SINCE,
         section="Smart Search",
-        label="Run descriptions on",
+        label="Run Smart Search on",
         choices=DEVICES,
         choice_labels=DEVICE_LABELS,
         choice_notes=DEVICE_NOTES,

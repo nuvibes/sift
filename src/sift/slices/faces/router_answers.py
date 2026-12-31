@@ -455,7 +455,7 @@ async def set_aside_faces(
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> FacesDecided:
     """Set some faces aside as a pile of their own under Discarded: listed, reversible, out of
-    every regrouping. Nothing is deleted and no file is touched."""
+    every regrouping. Nothing is deleted and no files are changed."""
     if not await service.enabled():
         raise _off()
     if not body.track_ids:
@@ -515,7 +515,7 @@ async def remove_faces(
 
     For a detection that was never a face or a worthless crop. The description and its quality
     measurements are kept, so the next scan drops the same thing silently. No undo, so it is an
-    admin's. No file is touched.
+    admin's. No files are changed.
     """
     if not await service.enabled():
         raise _off()

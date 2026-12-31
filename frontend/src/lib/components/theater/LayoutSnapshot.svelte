@@ -41,7 +41,7 @@
 	function orderWords(sort: string | null): string {
 		const value = sort || CELL_DEFAULT_ORDER;
 		const label = CELL_ORDERS.find((one) => one.value === value)?.label ?? value;
-		return value === RANDOM ? `${label}, a fresh shuffle each time` : label;
+		return value === RANDOM ? `${label}, in a new random order each time` : label;
 	}
 
 	// The same fall-backs `Cell` takes on load, so a row never promises what loading will not give.

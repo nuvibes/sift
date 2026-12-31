@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { counted } from '$lib/entity/entity-counts';
 	/*
-	 * Files a stash-box recognized, and the one press that settles a page of them.
+	 * Files recognized by a stash-box, and the one press that settles a page of them.
 	 *
 	 * A list of rows rather than a wall of cards, the opposite choice from Handles Waiting: a
 	 * handle is recognised by the picture under it, while a match is a claim about what would be
@@ -226,7 +226,7 @@
 	}
 </script>
 
-<section class="pile" aria-label="Files a stash-box recognized">
+<section class="pile" aria-label="Files recognized by a stash-box">
 	<!-- No heading and no lede of its own: the page's title names the pile and the page's lede
 	     (the queue's own sentence, from the server) says what it is for, Auto-enrich and all. A
 	     second paragraph here would say it again in a smaller type. -->

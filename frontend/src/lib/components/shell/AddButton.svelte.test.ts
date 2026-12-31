@@ -278,7 +278,7 @@ describe('the folder chooser', () => {
 		await vi.waitFor(() => {
 			flushSync();
 			expect(panel()?.querySelector('.ui-select-value')?.textContent).toContain(
-				'Not set, so each download asks'
+				'Not set. Choose a folder for each download.'
 			);
 		});
 	});

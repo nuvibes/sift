@@ -230,7 +230,7 @@
 			subject: 'person',
 			count: people.loaded ? people.total : undefined,
 			resizable: true,
-			playable: "Open a person to play the files they're on",
+			playable: 'Open a Person to play their files',
 			/* The orders, for everybody. */
 			sorts: look.offered([...UNIVERSAL_SORTS, ...ENTITY_OPINION_SORTS]),
 			sort: people.sort,

@@ -103,11 +103,11 @@ the catalog.
 
 ### Compact and Full
 
-[`Settings > Smart Search > Description models`](https://nuvibes.github.io/sift/settings/semantic/#semantic.model)
+[`Settings > Smart Search > Smart Search models`](https://nuvibes.github.io/sift/settings/semantic/#semantic.model)
 offers two choices. The table compares them
 over ten photographs and ten plain descriptions of what's in them.
 
-| Description models | Download | Time a picture, one core | Right answer first |
+| Smart Search models | Download | Time a picture, one core | Right answer first |
 |---|---|---|---|
 | Compact (the default) | about 380 MB | about 0.1 s | 10 of 10, both directions |
 | Full | about 1.5 GB | about 0.15 s | 10 of 10, both directions |

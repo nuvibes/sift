@@ -784,7 +784,7 @@ async def tune_all(
                     "when the computer is quiet."
                 )
             else:
-                why = DISTURBED if room > 0 else "its time ran out"
+                why = DISTURBED if room > 0 else "it ran out of time"
                 said = f"{left}: not measured, {why}."
             found.setdefault(one.name, Tuning(name=one.name, card=card))
             found[one.name] = replace(found[one.name], said=(*found[one.name].said, said))

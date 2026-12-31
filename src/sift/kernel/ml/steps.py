@@ -412,7 +412,9 @@ def start_worker(warm: Step | None = None) -> _Worker:
     try:
         process = long_lived.started_contained(start, background=True)
     except OSError as error:
-        raise DeviceUnavailable(f"A preparation process couldn't be started ({error}).") from error
+        raise DeviceUnavailable(
+            f"Sift couldn't start preparing files for the model ({error})."
+        ) from error
     threading.Thread(
         target=relay, args=(process.stderr, process.pid), name="ml-steps-log", daemon=True
     ).start()
@@ -429,10 +431,12 @@ def start_worker(warm: Step | None = None) -> _Worker:
         )
     except (TimeoutError, OSError, ValueError) as error:
         worker.end(patience=0)
-        raise DeviceUnavailable(f"A preparation process didn't respond ({error}).") from error
+        raise DeviceUnavailable(
+            f"Preparing files for the model stopped responding ({str(error) or type(error).__name__})."
+        ) from error
     if said is None or "error" in said:
         worker.end(patience=0)
-        raise DeviceUnavailable("A preparation process couldn't start.")
+        raise DeviceUnavailable("Sift couldn't start preparing files for the model.")
     worker.priority = PriorityHandle(int(said.get("pid") or process.pid))
     if priority is Priority.BACKGROUND:
         step_aside(process)
@@ -509,9 +513,10 @@ class StepPool:
                     reply = worker.ask(frame, timeout)
                 except TimeoutError:
                     self._drop(worker, patience=0)
+                    log.warning("ml.steps.timed_out", step=step.name, seconds=timeout)
                     raise DeviceUnavailable(
-                        f"A preparation process didn't finish {step.name} within "
-                        f"{timeout:.0f} seconds and was stopped."
+                        "Sift stopped preparing a file because the file took longer than "
+                        f"{timeout:.0f} seconds."
                     ) from None
                 except (OSError, ValueError) as error:
                     reply, how = None, str(error)
@@ -533,7 +538,9 @@ class StepPool:
         with self._ready:
             while True:
                 if self._stopped:
-                    raise DeviceUnavailable("Sift is stopping, so no preparation is started.")
+                    raise DeviceUnavailable(
+                        "Sift is shutting down, so it didn't start preparing the file."
+                    )
                 if self._idle:
                     worker = self._idle.pop()
                     self._busy.add(worker)
@@ -544,7 +551,7 @@ class StepPool:
                 times = max(times, GROUP.among)
                 left = began + WAIT_FOR_A_WORKER_SECONDS * times - time.monotonic()
                 if left <= 0:
-                    raise DeviceUnavailable("Every preparation process stayed busy.")
+                    raise DeviceUnavailable("Sift was too busy to prepare the file.")
                 self._ready.wait(left)
             # Counted before the start, so two asks never start more than the size.
             self._starting += 1

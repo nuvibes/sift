@@ -168,14 +168,14 @@ async def read_sample(
     """The few seconds a sample job produced, found by the job's own id and nothing else a caller
     sent."""
     if not is_id(job_id):
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such sample.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that preview.")
     job = await queue.get(job_id)
     if job is None or job.type != COMPRESS_SAMPLE:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "There's no such sample.")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sift couldn't find that preview.")
 
     path = samples_directory(settings) / f"{job_id}.{COMPATIBLE_CONTAINER}"
     if job.state in (JobState.FAILED, JobState.CANCELED):
-        raise HTTPException(status.HTTP_410_GONE, "Sift couldn't create that sample.")
+        raise HTTPException(status.HTTP_410_GONE, "Sift couldn't create that preview.")
     # Until its task ends, the file on disk is a part of the sample.
     if job.state is not JobState.DONE or not await asyncio.to_thread(path.is_file):
         raise HTTPException(

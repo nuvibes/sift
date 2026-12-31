@@ -295,7 +295,7 @@ def test_a_block_shared_by_a_step_past_its_deadline_is_let_go(
     pool: StepPool, tmp_path: Path
 ) -> None:
     mark = tmp_path / "name"
-    with pytest.raises(DeviceUnavailable, match="within"):
+    with pytest.raises(DeviceUnavailable, match="longer than"):
         pool.run(FAILS, None, {"mark": str(mark), "how": "sleep"}, timeout=3)
     assert eventually_gone(mark.read_text())
 

@@ -184,7 +184,7 @@ for (const width of [1600, 900, 420]) {
 		await page.setViewportSize({ width, height: 1000 });
 		const body = await open(page, 'downloads');
 		const said = body.locator('.folder.unset .ui-select-value');
-		await expect(said).toHaveText('Not set, so each download asks');
+		await expect(said).toHaveText('Not set. Choose a folder for each download.');
 		expect(await said.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
 	});
 }

@@ -121,7 +121,7 @@ const MACHINE = {
 const SMART_SEARCH: SettingSection = {
 	name: 'Smart Search',
 	settings: [
-		{ key: 'semantic.device', value: 'nvidia', label: 'Run descriptions on', scope: 'app' }
+		{ key: 'semantic.device', value: 'nvidia', label: 'Run Smart Search on', scope: 'app' }
 	]
 };
 const IDENTIFY: SettingSection = {
@@ -209,7 +209,7 @@ describe('the performance screen', () => {
 				{
 					key: 'performance.step_back_while_used',
 					value: true,
-					label: "Use less system resources while you're working",
+					label: "Use fewer system resources while you're working",
 					help: 'While you are typing or moving the mouse, Sift runs half as many tasks.',
 					scope: 'app'
 				}
@@ -217,7 +217,7 @@ describe('the performance screen', () => {
 		};
 		await render([stepBack]);
 
-		expect(host.textContent).toContain("Use less system resources while you're working");
+		expect(host.textContent).toContain("Use fewer system resources while you're working");
 		const toggle = host.querySelector<HTMLElement>('[role="switch"]');
 		expect(toggle?.getAttribute('aria-checked')).toBe('true');
 		toggle!.click();
@@ -233,7 +233,7 @@ describe('the performance screen', () => {
 				{
 					key: 'performance.step_back_while_used',
 					value: true,
-					label: "Use less system resources while you're working",
+					label: "Use fewer system resources while you're working",
 					help: 'While you are typing or moving the mouse, Sift uses a share of this device.',
 					scope: 'app'
 				},
@@ -1151,12 +1151,6 @@ describe('testing this machine', () => {
 		expect(reason.querySelector('p')?.textContent).toBe('Measured directly.');
 	});
 
-	it('gives no line of help to a reason that is not a measurement', async () => {
-		const judged = { ...MEASURED.recommendations[0], reason: 'A judgment, not a reading.' };
-		await withTest({ ...MEASURED, recommendations: [judged] });
-		expect(panel()?.querySelector('.suggestion .help')).toBeNull();
-	});
-
 	it('draws the change from one number to the next with the arrow character', async () => {
 		await withTest(MEASURED);
 
@@ -1802,7 +1796,7 @@ describe('the machine blocks', () => {
 			gpu_cards: [{ name: 'AMD Radeon(TM) Graphics', vram_bytes: 2_147_483_648 }]
 		});
 
-		expect(shown.textContent).toContain('The PC running Sift');
+		expect(shown.textContent).toContain('The computer running Sift');
 		expect(shown.textContent).toContain('This device');
 		const block = shown.querySelector('[data-testid="local-hardware"]')?.textContent ?? '';
 		expect(block).toContain('A laptop processor');
@@ -1824,7 +1818,7 @@ describe('the machine blocks', () => {
 	it('does not call the server "this machine" when read in a browser', async () => {
 		const shown = await drawn(null, false);
 
-		expect(shown.textContent).toContain('The PC running Sift');
+		expect(shown.textContent).toContain('The computer running Sift');
 		expect(shown.textContent).not.toContain('This device');
 		expect(shown.querySelector('[data-testid="local-hardware"]')).toBeNull();
 	});

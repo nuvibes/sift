@@ -10,7 +10,7 @@ Benchmark the computer running Sift, set up its GPU, and choose how many tasks r
 - **What the benchmark measured**: see the detailed results, and any that may be inaccurate because other apps were using the computer.
 - **Your drives and shares**: see the speed of every drive and network share in your library, and how many library folders are on each. Click **Details** to see the full results.
 - <a id="performance.smb-signing"></a>**Signing on network shares**: signing stops other people on your network from changing files while Windows transfers them, but it can slow down large files. Click **Turn signing off** to stop requiring it. You can only see this as an admin in the Sift app on the computer running Sift. It also needs a library folder on a network share. See [Turn signing off for a while](/settings/performance#turn-signing-off-for-a-while).
-- **The PC running Sift**: see its CPU, memory and GPU. **More about this** shows more details, such as its driver and what facial recognition, Smart Search and video conversion use. Click **Copy these details** to copy them.
+- **The computer running Sift**: see its CPU, memory and GPU. **More about this** shows more details, such as its driver and what facial recognition, Smart Search and video conversion use. Click **Copy these details** to copy them.
 - <a id="performance.graphics_card"></a>**GPU**: see whether Sift can use your NVIDIA or AMD GPU. Click **Download GPU support** to set it up, and **Test the GPU** to make sure it works.
 - <a id="performance.gpu-remove"></a>**GPU support**: click **Delete GPU support** to free up disk space. Facial recognition, Smart Search and watermark recognition use the CPU instead.
 

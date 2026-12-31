@@ -154,7 +154,7 @@ class ClearGroupsMixin(MayBeMixin):
                 detail=(
                     f"Each group was compared as a whole with {len(pictures)} reference pictures "
                     f"of {name}. Undo takes the name off every face, and Sift names none of "
-                    "the faces again without asking. No file is touched and nothing is deleted."
+                    "the faces again without asking. No files are changed or deleted."
                 ),
                 payload=json.dumps(
                     {

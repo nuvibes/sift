@@ -697,7 +697,7 @@ export class AssetActions<Item extends Actionable> {
 			if (!how.keepSelection) this.#selection.clear();
 			return done;
 		} catch (error) {
-			toasts.show("Sift couldn't add the person to the files", { tone: 'error', failure: error });
+			toasts.show("Sift couldn't add the Person to the files", { tone: 'error', failure: error });
 			return null;
 		}
 	}
@@ -813,7 +813,7 @@ export class AssetActions<Item extends Actionable> {
 				sayable([
 					'Moving ',
 					this.#oneOf(went, queued),
-					' to another drive. You can follow the move under Settings > Tasks and Activity.'
+					' to another drive. You can follow the move in Settings > Tasks and Activity.'
 				]),
 				{ tone: 'success' }
 			);

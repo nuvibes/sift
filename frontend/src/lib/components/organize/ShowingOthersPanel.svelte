@@ -96,7 +96,7 @@
 					{ tone: 'success' }
 				);
 			} else if (!done.decision_id) {
-				toasts.show('There was nothing left to answer');
+				toasts.show('There was nothing left to review');
 			} else {
 				decided(
 					said === 'yes'

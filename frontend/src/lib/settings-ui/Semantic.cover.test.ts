@@ -350,7 +350,7 @@ describe('moving to the new models', () => {
 		);
 	});
 
-	it('offers Switch now beside Describe again while it is on hold, and asks first', async () => {
+	it('offers Switch now beside Process again while it is on hold, and asks first', async () => {
 		await draw(status({ switch: going({ on_hold: true, running_jobs: 0 }) }));
 
 		pressWithMouse(host.querySelector(`[aria-label="${COPY.switchOver.more}"]`));

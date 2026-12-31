@@ -333,19 +333,19 @@ const LACKS: Record<string, Lacks | Partial<Record<Subject, Lacks>>> = {
 	left_out: 'has failed',
 	released: 'has a release date',
 	network: { asset: 'is from a Site in a network', site: 'is in a network' },
-	gender: { asset: 'has a person with a known gender', person: 'has a known gender' },
-	hair: { asset: 'has a person with a known hair color', person: 'has a known hair color' },
-	eyes: { asset: 'has a person with a known eye color', person: 'has a known eye color' },
-	ethnicity: { asset: 'has a person with a known ethnicity', person: 'has a known ethnicity' },
+	gender: { asset: 'has a Person with a known gender', person: 'has a known gender' },
+	hair: { asset: 'has a Person with a known hair color', person: 'has a known hair color' },
+	eyes: { asset: 'has a Person with a known eye color', person: 'has a known eye color' },
+	ethnicity: { asset: 'has a Person with a known ethnicity', person: 'has a known ethnicity' },
 	nationality: {
-		asset: 'has a person with a known nationality',
+		asset: 'has a Person with a known nationality',
 		person: 'has a known nationality'
 	},
-	breasts: { asset: 'has a person with a known breast type', person: 'has a known breast type' },
-	height: { asset: 'has a person with a known height', person: 'has a known height' },
-	age: { asset: 'has a person with a known age', person: 'has a known age' },
+	breasts: { asset: 'has a Person with a known breast type', person: 'has a known breast type' },
+	height: { asset: 'has a Person with a known height', person: 'has a known height' },
+	age: { asset: 'has a Person with a known age', person: 'has a known age' },
 	career_start_year: {
-		asset: 'has a person with a known career start',
+		asset: 'has a Person with a known career start',
 		person: 'has a known career start'
 	},
 	pmv_creator: EVERY_CARD,

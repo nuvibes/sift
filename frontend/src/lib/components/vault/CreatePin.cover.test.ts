@@ -62,7 +62,7 @@ describe('a PIN that was not saved', () => {
 
 		await submit();
 
-		expect(said()).toBe("Sift couldn't be reached. Try again.");
+		expect(said()).toBe("Sift isn't responding. Try again.");
 		expect([password().value, pin().value]).toEqual(['the password', '246810']);
 		expect(save()?.disabled).toBe(false);
 		expect(vaultPrompt.creating).toBe('first');

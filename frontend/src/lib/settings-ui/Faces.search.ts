@@ -165,8 +165,8 @@ export const COPY = {
 		/** The two ways the sheet starts, chosen at its head and remembered for the account. */
 		wayLabel: 'Who to include',
 		ways: {
-			except: 'Include everyone, except the people you pick',
-			only: 'Include only the people you pick'
+			except: 'Include everyone, except the People you select',
+			only: 'Include only the People you select'
 		},
 		/** The line under the title: who is in the file as the sheet opens, and what a tick does. */
 		pickSubject: (way: 'except' | 'only', everyone: number) =>

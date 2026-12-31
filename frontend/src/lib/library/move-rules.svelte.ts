@@ -33,7 +33,7 @@ export const MOVE_COPY = {
 	when: 'When',
 	timings: [
 		{ value: 'finished', label: 'As files finish' },
-		{ value: 'pressed', label: 'Only when you ask' }
+		{ value: 'pressed', label: 'Only when you start the move' }
 	] as { value: Timing; label: string }[],
 	checked: 'Check each copy before removing the original',
 	checkedHelp:
@@ -47,7 +47,7 @@ export const MOVE_COPY = {
 	goneBoth: "Sift can't move files, because these folders aren't in your library.",
 	toward: (target: string) => `To ${target}`,
 	asTheyFinish: 'as files finish',
-	onlyPressed: 'only when you ask',
+	onlyPressed: 'only when you start the move',
 	moveNow: 'Move now',
 	moveAll: 'Move all now',
 	remove: 'Remove',

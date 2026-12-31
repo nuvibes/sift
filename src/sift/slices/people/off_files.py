@@ -446,7 +446,7 @@ def _undo_said[Name](name: Name, files: int, faces: int) -> tuple[Name | str, ..
     """What went with the file, and what Undo puts back."""
     file = "the file" if files == 1 else "the files"
     face = "the face" if faces == 1 else "the faces"
-    kept = ". No file is touched and nothing is deleted."
+    kept = ". No files are changed or deleted."
     if not faces:
         return ("Undo puts ", name, f" on {file} again{kept}")
     return (

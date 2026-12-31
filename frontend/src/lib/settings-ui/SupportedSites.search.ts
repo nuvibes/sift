@@ -15,7 +15,7 @@ export const COPY = {
 	requiredSays: 'You need to add cookies to download anything.',
 	partialSays: 'You can download public files without cookies, but other files need them.',
 	notNeededSays: 'You can download everything without cookies.',
-	unreachable: "Couldn't reach Sift. Check that it's still running.",
+	unreachable: "Sift isn't responding. Check that it's still running.",
 	/* What Show N more counts under the table. */
 	noun: 'Sites',
 	columns: {

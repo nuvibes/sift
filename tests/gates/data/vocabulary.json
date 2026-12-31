@@ -456,11 +456,11 @@
 	],
 
 	"allowed_sentences": {
-		"_why": "Sentences where a wrong word is right. A phrase rather than a file, so an exemption covers the sentence somebody argued for. \"Check subscribed face fingerprints\" is that task's name, chosen for it. The first two are the stash-box connections pane saying how a box files its entries: the one place whose SUBJECT is somebody else's vocabulary.",
+		"_why": "Sentences where a wrong word is right. A phrase rather than a file, so an exemption covers the sentence somebody argued for. \"Check subscribed facial fingerprints\" is that task's name, chosen for it. The first two are the stash-box connections pane saying how a box files its entries: the one place whose SUBJECT is somebody else's vocabulary.",
 		"phrases": [
       "lists creators as studios",
-      "calls a person a performer and a Site a studio",
-      "Check subscribed face fingerprints",
+      "calls a Person a performer and a Site a studio",
+      "Check subscribed facial fingerprints",
       "Tunnel server",
       "Discord server",
       "guest account",
@@ -739,7 +739,7 @@
 		{ "pattern": "\\byour computer\\b", "example": "Files stay on your computer.", "passes": "Files stay on this device." },
 		{ "pattern": "\\bthe computer (?:your library is on|Sift runs on|that holds it)\\b", "example": "Sign in on the computer your library is on.", "passes": "Sign in on the computer running Sift." },
 		{ "pattern": "\\bthe device Sift runs on\\b", "example": "Free space on the device Sift runs on", "passes": "Free space on this device" },
-		{ "pattern": "\\bthe PC\\b(?! running Sift\\b)", "case": true, "example": "Restart the PC.", "passes": "Keep the PC running Sift awake" },
+		{ "pattern": "\\b[Tt]he PC\\b", "case": true, "example": "Restart the PC.", "passes": "Keep the computer running Sift awake" },
 		{ "pattern": "\\bthis machine\\b", "example": "Free space on this machine", "passes": "Free space on this device" }
 	],
 	"fluff": [

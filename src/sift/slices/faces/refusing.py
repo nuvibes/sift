@@ -62,7 +62,7 @@ def refusal_detail(name: str, faces: int, *, named: bool) -> str:
     return (
         f"The {'face was' if one else 'faces were'} {stood}. Undo puts "
         f"{name} back on {the_faces(faces)} and lets Sift suggest {name} again. "
-        "No file is touched and nothing is deleted."
+        "No files are changed or deleted."
     )
 
 

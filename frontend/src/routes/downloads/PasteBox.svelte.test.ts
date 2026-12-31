@@ -268,7 +268,7 @@ it('asks where a paste goes instead of sending it when no folder is set', async 
 	// And the page is told, so it opens its Options where Download folder is.
 	expect(onask).toHaveBeenCalledOnce();
 	// The unset default is said in the chooser's own words, the same phrase Settings uses.
-	expect(NO_DOWNLOAD_FOLDER).toBe('Not set, so each download asks');
+	expect(NO_DOWNLOAD_FOLDER).toBe('Not set. Choose a folder for each download.');
 });
 
 it('sends a paste once a folder is chosen for it', async () => {

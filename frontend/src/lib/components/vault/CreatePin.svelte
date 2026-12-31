@@ -63,7 +63,7 @@
 				return;
 			}
 		} catch (caught) {
-			error = faultOr(caught, "Sift couldn't be reached. Try again.");
+			error = faultOr(caught, "Sift isn't responding. Try again.");
 			return;
 		} finally {
 			working = false;

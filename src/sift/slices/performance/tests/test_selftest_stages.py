@@ -38,8 +38,8 @@ def _level(at_once: int, megabytes: float, seeks: int = 100) -> StorageLevel:
 
 def test_a_tie_or_a_number_it_could_not_tell_is_said_so() -> None:
     tie = how_sure(choosing.TIE, sure=True, rounds=3, low=1.0, high=2.0, unit="MB/s")
-    assert "read 3 times in turn, between 1 and 2 MB/s" in tie
-    assert tie.endswith("so Sift uses the smallest of those numbers.")
+    assert "tested each number 3 times, between 1 and 2 MB/s" in tie
+    assert tie.endswith("so Sift uses the lowest one.")
     busy = how_sure(choosing.BUSY, sure=False, rounds=3, low=None, high=None, unit="MB/s")
     assert busy.startswith(f" Sift couldn't tell for sure: {CANT_TELL[choosing.BUSY]}.")
     assert "odd reason" in how_sure(
@@ -61,8 +61,8 @@ def test_a_share_chosen_in_turns_says_how_sure_and_why_not_wider() -> None:
     assert best is not None and best.at_once == 2 and used == best
     said = selftest_advice._share_said(curve, best, used)
     assert "2 files at the same time" in said
-    assert "reading more at the same time delivered less, not more." in said
-    assert "Sift is sure of this number, because each number was read 3 times in turn" in said
+    assert "reading more at the same time was slower." in said
+    assert "Sift tested each number 3 times" in said
 
 
 def test_archived_photos_never_read_alone_get_only_their_share() -> None:

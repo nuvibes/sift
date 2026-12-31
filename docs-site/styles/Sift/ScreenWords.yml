@@ -6,12 +6,11 @@ ignorecase: true
 nonword: true
 swap:
   '(?:[^\s.!?]+\s+){40,}[^\s.!?]+': 'two sentences: 40 words at most, and most are far shorter'
-  '(?<!Check\ subscribed\ )\bface\ fingerprints\b': 'facial fingerprints'
   '(?<!VPN )(?<!proxy )(?<!WireGuard )\bservers?\b(?! boost level)': 'this device (a VPN or proxy server, and a Discord server boost level, keep the word)'
   '(?<![-=<>!])(?:->|<-|=>)(?![-=<>])': 'the arrow character (\u2192 or \u2190 in a script, &rarr; or &larr; in markup)'
   '(?<![.\w])zip (?:files?|archives?)\b': '.zip file'
   '(?<!\bin )(?<!\btake )(?<!\btakes )(?<!\btook )(?<!\btake the )(?<!\btakes the )(?<!\btook the )(?<!\bin the first )(?<!\bhas no )\bplaces?\b': 'location (in place, takes place, took the place of, in the first place and has no place in are sentences of their own)'
-  '(?<!calls\ a\ person\ a\ performer\ and\ a\ Site\ a\ )\bstudio\b': 'Site'
+  '(?<!calls\ a\ Person\ a\ performer\ and\ a\ Site\ a\ )\bstudio\b': 'Site'
   '(?<!lists\ creators\ as\ )\bstudios\b': 'Site'
   '(?<=\S)\.\.\.(?!\.)': 'the ellipsis character (\u2026 in a script, &hellip; in markup)'
   ', (?:whatever|whoever|whichever(?! comes first))\b': 'leave it out, or a sentence that names the cases'
@@ -99,6 +98,7 @@ swap:
   '\bface\ description\b': 'facial fingerprint'
   '\bface\ descriptions\b': 'facial fingerprints'
   '\bface\ fingerprint\b': 'facial fingerprint'
+  '\bface\ fingerprints\b': 'facial fingerprints'
   '\bface\ pack\b': 'file of facial fingerprints'
   '\bface\ packs\b': 'files of facial fingerprints'
   '\bfavourite': 'favorite'

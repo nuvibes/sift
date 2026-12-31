@@ -580,7 +580,7 @@ class DedupService(CarryingMixin):
             if group.too_big:
                 # A chain whose ends look nothing alike: refused, not judged.
                 raise NotAllowed(
-                    "That group is too large to answer in one step. Open it and choose which files to delete."
+                    "That group is too large to resolve in one step. Open it and choose which files to delete."
                 )
 
         settled: list[Settled | None] = [None] * len(asked)

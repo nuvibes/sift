@@ -57,7 +57,7 @@ _HELD = "held"
 
 #: Said on the check once somebody canceled the switch-over's tasks: it waits for a press.
 SWITCH_ON_HOLD = (
-    "You canceled the tasks for the new models. To continue, click Describe again in"
+    "You canceled the tasks for the new models. To continue, click Process again in"
     " Settings > Smart Search. To keep your current models, click Stop and delete."
 )
 
@@ -284,8 +284,8 @@ def _tried_said(tried: Sequence[str]) -> list[Run]:
     return [
         files,
         f" couldn't be processed with the new models. {they} may be on a drive that"
-        " isn't connected. Sift tries again the next time it starts, or when you click"
-        " Describe again in Settings > Smart Search.",
+        " isn't connected. Sift tries again the next time it starts, or when you "
+        "click Process again in Settings > Smart Search.",
     ]
 
 
@@ -325,7 +325,7 @@ async def describe(
 
 
 async def tile_pass(context: JobContext, *, service: SemanticService, tiles: WholePicture) -> None:
-    """Describe again, from the whole picture, every HEIF still described from one tile."""
+    """Process again, from the whole picture, every HEIF still described from one tile."""
     if not await service.enabled():
         log.info("semantic.job.skipped", job=SEMANTIC_WHOLE_PICTURE, reason="switched off")
         return
@@ -343,7 +343,7 @@ async def tile_pass(context: JobContext, *, service: SemanticService, tiles: Who
     await context.set_progress(1.0)
     photos = "photo" if queued == 1 else "photos"
     await context.set_note(
-        f"{queued:,} {photos} queued to describe again from the whole picture."
+        f"{queued:,} {photos} queued to process again using the whole picture."
         if queued
         else "Sift already processed every photo at full size."
     )

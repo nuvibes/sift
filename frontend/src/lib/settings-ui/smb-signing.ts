@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /* Windows' signing requirement for network shares, as the desktop app reads and changes it
  * (`desktop/src/signing.ts`): the words, what an answer says, and when the reminder is owed.
- * Changed only in the Sift app's window on the PC running Sift, by an admin. */
+ * Changed only in the Sift app's window on the computer running Sift, by an admin. */
 
 import { api } from '$lib/api/client';
 import type { components } from '$lib/api/schema';
@@ -33,7 +33,7 @@ interface SigningBridge {
 	keepSmbSigningOff: (() => Promise<boolean>) | null;
 }
 
-/** The two verbs, where this window has them: the app on the PC running Sift, never a browser
+/** The two verbs, where this window has them: the app on the computer running Sift, never a browser
  *  and never a window showing Sift on another computer. */
 export function signingBridge(): SigningBridge | null {
 	const sift = typeof window === 'undefined' ? undefined : window.sift;

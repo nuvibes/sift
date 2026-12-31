@@ -74,7 +74,7 @@ from sift.slices.media_jobs.router_controls import (
 )
 from sift.slices.media_jobs.work_coming import with_unread
 
-AFTER_THE_BENCHMARK = "Waits until the benchmark's done."
+AFTER_THE_BENCHMARK = "Waiting for the benchmark to finish."
 _HOLD: dict[str, object] = {
     "time_unknown": AFTER_THE_BENCHMARK,
     "no_end": None,

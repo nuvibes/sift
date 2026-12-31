@@ -389,7 +389,7 @@
 								<div class="suggestion" data-key={one.key}>
 									<LabelledRow
 										label={one.label}
-										help={one.reason.startsWith('Measured') ? COPY.measure.measuredHere : undefined}
+										help={COPY.measure.measuredHere}
 										disclosure={one.reason}
 										looseColumn
 									>

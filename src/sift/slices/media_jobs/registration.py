@@ -101,7 +101,7 @@ _COUNTED: dict[str, str] = {
 #: Tasks and family.
 _THE_REST: tuple[tuple[str, Any, str, Family], ...] = (
     (THUMBNAIL, thumbnail, "Generating thumbnail", Family.GENERATE),
-    (LOOP_THUMBNAIL, loop_thumbnail, "Generating a still for a loop", Family.GENERATE),
+    (LOOP_THUMBNAIL, loop_thumbnail, "Generating a thumbnail for a Loop", Family.GENERATE),
     (SPRITE, sprite, "Generating scrubber strips", Family.GENERATE),
     (REMUX, remux, "Creating a copy of a video that plays smoothly when you skip", Family.GENERATE),
     (

@@ -66,7 +66,7 @@ const LATER: Record<Schemas['LaterFor'], (later: Later, now: number) => string> 
 	settling: () => 'Waiting for changes to the library to finish',
 	put_off: ({ said, folders }) =>
 		folders.length > 0
-			? `Waiting for ${joined(folders.map((one) => one.name))} to answer`
+			? `Waiting to reconnect to ${joined(folders.map((one) => one.name))}`
 			: said.replace(/\.$/, '')
 };
 

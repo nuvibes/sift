@@ -151,7 +151,7 @@ register_schedule(
 register_schedule(
     ScheduledTask(
         id="face-subscriptions",
-        title="Check subscribed face fingerprints",
+        title="Check subscribed facial fingerprints",
         explain=(
             "Checks the facial fingerprints files you subscribed to for a new version. Sift"
             " doesn't send anything about your library."

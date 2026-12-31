@@ -137,7 +137,7 @@ class Window:
         if self.worst_lag_seconds >= TOO_BUSY_SECONDS:
             return f"Sift stopped responding for {self.worst_lag_seconds:.2f} s"
         if self.worst_wait_seconds >= TOO_BUSY_SECONDS:
-            return f"work waited {self.worst_wait_seconds:.2f} s for a thread"
+            return f"tasks waited {self.worst_wait_seconds:.2f} s to start"
         return f"Sift fell behind {_times(self.fell_behind)}"
 
 
@@ -179,21 +179,28 @@ class Together:
 
     def said(self) -> list[str]:
         if self.failed is not None:
-            return [f"The recommended numbers weren't run together: {self.failed}."]
+            return [f"Sift couldn't test the recommended numbers together: {self.failed}."]
         settled = self.settled
         if settled is None:
             return []
         first = self.windows[0].plan
         said = [
-            f"Everything recommended ran together for {round(self.seconds)} s: {first.described()}."
+            (
+                "Sift tested all of the recommended numbers together for "
+                f"{round(self.seconds)} s: {first.described()}."
+            )
         ]
         behind = next((one for one in self.windows if not one.kept_up), None)
         if behind is None:
-            said.append("Sift kept up, so no number was lowered.")
+            said.append("Sift didn't slow down, so it kept the numbers.")
         elif settled.tasks == behind.plan.tasks:
             said.append(f"Even at {settled.tasks} task, {behind.why()}.")
         else:
-            again = "where it kept up" if self.windows[-1].kept_up else "which wasn't run again"
+            again = (
+                "which didn't slow Sift down"
+                if self.windows[-1].kept_up
+                else "but didn't test them again"
+            )
             said.append(f"At {behind.plan.tasks} tasks, {behind.why()}.")
             said.append(
                 f"So Sift lowered tasks to {settled.tasks} and previews to {settled.previews}, "
@@ -217,14 +224,13 @@ class Together:
             cap = caps.get(one.key)
             if cap is not None and cap < one.suggested and not searched:
                 why = (
-                    f" Run together with everything else recommended, Sift fell behind at "
-                    f"{one.suggested}, so this is {cap}."
+                    f" Sift slowed down with {one.suggested} when it tested everything "
+                    f"together, so it uses {cap}."
                 )
                 one = replace(one, suggested=cap, reason=one.reason + why)
             elif cap is not None and cap != one.suggested and searched:
                 why = (
-                    f" Run together with everything else recommended, {cap} got more done than "
-                    f"{one.suggested}, so this is {cap}."
+                    f" {cap} was faster than {one.suggested} when Sift tested everything together."
                 )
                 one = replace(one, suggested=cap, reason=one.reason + why)
             moved.append(one)

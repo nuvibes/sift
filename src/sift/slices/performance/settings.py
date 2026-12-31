@@ -236,7 +236,7 @@ def _register_step_back() -> None:
         scope="app",
         default=True,
         section="Performance",
-        label="Use less system resources while you're working",
+        label="Use fewer system resources while you're working",
         disclosure=(
             "This turns on eco mode while you're using the keyboard or mouse, watching a"
             " video or using Sift on any device. Sift goes back to normal after a minute"
@@ -252,7 +252,7 @@ def _register_step_back() -> None:
         scope="app",
         default=False,
         section="Performance",
-        label="Use less system resources while other programs are busy",
+        label="Use fewer system resources while other apps are busy",
         disclosure=(
             "This turns on eco mode while other apps are using a lot of the CPU or GPU. Sift"
             " goes back to normal after a minute. This only works on Windows."

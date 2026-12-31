@@ -194,7 +194,7 @@ async def test_a_width_whose_files_fail_is_not_counted_and_said(tmp_path: Path) 
     assert (four.failed, four.files_per_second) == (2, 0)
     assert curve.best is not None and curve.best.at_once < 4
     assert curve.said() == [
-        f"Faces at 4 at the same time: {four.failed} of its files failed, so it wasn't counted."
+        f"Faces at 4 at the same time: {four.failed} of the files failed, so Sift didn't use this result."
     ]
 
 
@@ -219,7 +219,7 @@ LAST = mm.ModelLevel(at_once=4, seconds=2.0, finished=4)
             False,
             1,
             False,
-            ["Faces at 4 at the same time: 1 of its files failed, so it wasn't counted."],
+            ["Faces at 4 at the same time: 1 of the files failed, so Sift didn't use this result."],
         ),
         (
             Figure(4, unfit="4 of 4 files failed"),
@@ -227,7 +227,7 @@ LAST = mm.ModelLevel(at_once=4, seconds=2.0, finished=4)
             False,
             4,
             False,
-            ["Faces at 4 at the same time: 4 of its files failed, so it wasn't counted."],
+            ["Faces at 4 at the same time: 4 of the files failed, so Sift didn't use this result."],
         ),
         (
             Figure(4, (), 2),
@@ -254,7 +254,7 @@ LAST = mm.ModelLevel(at_once=4, seconds=2.0, finished=4)
             True,
             1,
             True,
-            ["Faces at 4 at the same time: 1 of its files failed, so it wasn't counted."],
+            ["Faces at 4 at the same time: 1 of the files failed, so Sift didn't use this result."],
         ),
     ],
     ids=["timed", "disturbed", "some", "all", "busy", "no time", "timed then failed"],
@@ -479,13 +479,13 @@ def test_recognition_share_gives_the_files_at_once_its_model_did_best_at() -> No
     found = mm.recommend_share([curve], tasks=20, current={mm.RECOGNITION_SHARE_KEY: 50})
     assert found is not None
     assert (found.key, found.current, found.suggested) == (mm.RECOGNITION_SHARE_KEY, 50, 10)
-    assert "at 2 at the same time" in found.reason and "added under 5%" in found.reason
-    assert "10% of them is 2" in found.reason
+    assert "with 2 at the same time" in found.reason and "was less than 5% faster" in found.reason
+    assert "10% is 2" in found.reason
     gaining = a_curve(a_level(1, 1.0), a_level(4, 3.0))
     assert mm.recommend_share([gaining], tasks=6, current={}) is None
     assert gaining.said() == [
-        "Faces was still getting quicker at 4 at the same time, the most this run tries, so no "
-        "share is suggested for it."
+        "Faces was still getting faster at 4 at the same time, the highest number Sift tests, so "
+        "Sift doesn't suggest a share."
     ]
 
 

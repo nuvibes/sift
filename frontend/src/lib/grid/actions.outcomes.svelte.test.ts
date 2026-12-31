@@ -90,7 +90,7 @@ const VERBS: [
 	[
 		'assign',
 		() => vi.spyOn(people, 'assign').mockRejectedValue(new Error('no')),
-		"Sift couldn't add the person to the files"
+		"Sift couldn't add the Person to the files"
 	],
 	[
 		'site',
@@ -156,7 +156,7 @@ describe('moving to a folder', () => {
 		await wall().actions.move(['a', 'b'], 'd1');
 		expect(said()).toEqual([
 			'Moved one file',
-			'Moving 2 files to another drive. You can follow the move under Settings > Tasks and Activity.',
+			'Moving 2 files to another drive. You can follow the move in Settings > Tasks and Activity.',
 			'It is open'
 		]);
 	});
@@ -173,7 +173,7 @@ describe('moving to a folder', () => {
 		post.mockResolvedValueOnce({ ...WROTE, changed: 0, queued: 1, left: [] } as never);
 		await wall().actions.move(['a'], 'd1');
 		expect(said().at(-1)).toBe(
-			'Moving a.mp4 to another drive. You can follow the move under Settings > Tasks and Activity.'
+			'Moving a.mp4 to another drive. You can follow the move in Settings > Tasks and Activity.'
 		);
 	});
 

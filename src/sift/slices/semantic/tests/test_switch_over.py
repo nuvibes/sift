@@ -606,7 +606,7 @@ async def test_the_pass_hands_out_each_file_and_switches_once_every_one_is_descr
     await jobs.switch_check(done, service=service)  # type: ignore[arg-type]
     assert await service.library_set() == LibrarySet(reading=weights.STANDARD)
     assert queue.settled[-1] == jobs.SEMANTIC_CLEAR
-    assert done.note is not None and "switched" in done.note
+    assert done.note is not None and "changed to" in done.note
 
 
 async def test_a_cancel_of_its_tasks_holds_the_switch_over_until_somebody_asks(
@@ -666,7 +666,7 @@ async def test_a_file_tried_and_not_described_is_waited_for_with_no_walk_after_i
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
     """A walk after a walk would hand it out for ever; the check says what waits and the library
-    reads on, with Describe again and Switch now there for the person."""
+    reads on, with Process again and Switch now there for the person."""
     from sift.slices.semantic import jobs
 
     service = wired.service
@@ -687,7 +687,7 @@ async def test_a_file_tried_and_not_described_is_waited_for_with_no_walk_after_i
 TRIED = (
     " couldn't be processed with the new models. {they} may be on a drive "
     "that isn't connected. Sift tries again the next time it starts, or when "
-    "you click Describe again in Settings > Smart Search."
+    "you click Process again in Settings > Smart Search."
 )
 
 

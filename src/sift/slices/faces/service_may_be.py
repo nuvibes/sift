@@ -707,8 +707,8 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
                     f"{counted_faces(len(confirmed))} "
                     f"{'is' if len(confirmed) == 1 else 'are'} now Confirmed, and Sift "
                     f"learned from {counted_faces(pictures)}.{others} Undo clears "
-                    "the name from every face and removes the pictures. No file is touched and "
-                    "nothing is deleted."
+                    "the name from every face and removes the pictures. No files are changed "
+                    "or deleted."
                 ),
                 payload=json.dumps(
                     {
@@ -747,9 +747,9 @@ class MayBeMixin(DecisionsMixin, GroupingMixin, VisibilityMixin):
             person_id,
             title=f"You said {grouped} {'is' if groups == 1 else 'are'} not {name}",
             detail=(
-                f"Sift won't offer the {counted_faces(len(refusing))} in the "
+                f"Sift won't suggest the {counted_faces(len(refusing))} in the "
                 f"{'group' if groups == 1 else 'groups'} as {name} again. Undo lets "
-                "Sift ask again. No file is touched and nothing is deleted."
+                "Sift ask again. No files are changed or deleted."
             ),
             assets=[track.asset_id for track in refusing],
             payload={

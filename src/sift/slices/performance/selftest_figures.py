@@ -71,16 +71,16 @@ def sureness(low: float | None, high: float | None, figure: float, unit: str) ->
     margin = round((1 - NEAR_BEST) * 100)
     said = f" The readings ranged from {low:.3g} to {high:.3g} {unit}, {apart}% apart"
     if apart > margin:
-        return f"{said}: wider than the {margin}% the choice rests on, so another run may differ."
-    return f"{said}, inside the {margin}% the choice rests on."
+        return f"{said}. That's more than {margin}%, so the result may be different next time."
+    return f"{said}."
 
 
 #: Why a choice could not be made, said after "Sift couldn't tell".
 CANT_TELL = {
     choosing.BUSY: f"{choosing.DISTURBED} for most of the time it had",
-    choosing.OUT_OF_TIME: "its time ran out before it had read each number often enough",
-    choosing.TOO_CLOSE: "the readings varied too much to tell the numbers apart",
-    choosing.NONE_FIT: "none of the numbers it tried finished without Sift falling behind",
+    choosing.OUT_OF_TIME: "it ran out of time before it tested each number enough times",
+    choosing.TOO_CLOSE: "the results varied too much to compare the numbers",
+    choosing.NONE_FIT: "every number it tested slowed Sift down",
 }
 
 
@@ -100,20 +100,15 @@ def how_sure(
         if why == choosing.TIE:
             margin = round((1 - NEAR_BEST) * 100)
             return (
-                f" Sift is sure of this number, because each number was read {rounds} times in "
-                f"turn{between}. The best numbers did the same work within {margin}%, so Sift "
-                "uses the smallest of those numbers."
+                f" Sift tested each number {rounds} times{between}. The best numbers were "
+                f"within {margin}% of each other, so Sift uses the lowest one."
             )
         if why == choosing.SMALLER:
             return (
-                f" Sift is sure of this number, because each number was read {rounds} times in "
-                f"turn{between}. No larger number was measurably better, so Sift uses the smaller "
-                "one, because doing more at the same time would gain nothing."
+                f" Sift tested each number {rounds} times{between}. Higher numbers weren't "
+                "faster, so Sift uses the lower one."
             )
-        return (
-            f" Sift is sure of this number, because each number was read {rounds} times in "
-            f"turn{between}. No higher number was measurably better."
-        )
+        return f" Sift tested each number {rounds} times{between}. Higher numbers weren't faster."
     return (
         f" Sift couldn't tell for sure: {CANT_TELL.get(why, why)}. Sift keeps this number until "
         "the benchmark runs again."
@@ -281,20 +276,24 @@ class StorageCurve:
         said = [
             (
                 f"On {self.name}, about {self.archived_share:.0%} of the photos are inside archives. "
-                "The Photos opened per second figure counts those photos too, each read out of its "
-                "archive."
+                "Photos opened per second includes those photos."
             )
         ]
         if self.archives_at is not None:
             wide, at_wide, half, at_half = self.archives_at
             holds = at_wide >= at_half * NEAR_BEST
             said.append(
-                f"Photos inside archives opened {at_wide:.1f} a second with {wide} reading at the "
-                f"same time and {at_half:.1f} with {half}, so "
+                (
+                    f"Sift opened {at_wide:.1f} photos inside archives a second with {wide} "
+                    f"reads at the same time, and {at_half:.1f} with {half}. "
+                )
                 + (
-                    f"{wide} suits those photos too."
+                    f"Sift uses {wide} for those photos too."
                     if holds
-                    else f"fewer would suit those photos better, but {wide} was kept for the files around them."
+                    else (
+                        f"Fewer reads would be faster for those photos, but {wide} is faster for "
+                        "your other files."
+                    )
                 )
             )
         return said
@@ -410,8 +409,8 @@ class Measurement:
         last = self.levels[-1] if self.levels else None
         if last is not None and not last.responsive:
             said.append(
-                f"Encoding more than {last.at_once} at the same time wasn't tried, because at "
-                f"{last.at_once} Sift stopped keeping up."
+                f"Sift didn't test encoding more than {last.at_once} at the same time, "
+                f"because {last.at_once} already slowed Sift down."
             )
         said += [f"On {one.name}, {one.unmeasured}" for one in self.storages if one.unmeasured]
         said += _busy("Encoding", self.levels)
