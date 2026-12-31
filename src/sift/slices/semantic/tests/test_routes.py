@@ -669,6 +669,27 @@ def test_a_library_on_compact_is_offered_the_switch_and_it_begins_only_on_a_pres
     assert client.delete("/api/semantic/switch").status_code == 409
 
 
+def test_stopping_the_switch_hands_back_the_files_only_the_new_set_described(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sift.slices.semantic.jobs import SEMANTIC_DESCRIBE
+    from sift.slices.semantic.service import SemanticService
+
+    async def alone(_self: SemanticService) -> list[str]:
+        return ["only-the-new-set"]
+
+    sign_in(client, "admin")
+    switch_on(client)
+    on_compact(client)
+    client.post("/api/semantic/switch")
+    monkeypatch.setattr(SemanticService, "described_beside_alone", alone)
+
+    assert client.delete("/api/semantic/switch").status_code == 200
+
+    asked = client.get("/api/jobs", params={"type": SEMANTIC_DESCRIBE, "fold": "false"}).json()
+    assert len(asked["jobs"]) == 1
+
+
 def test_every_press_of_the_switch_says_its_files_are_to_be_counted_anew(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:

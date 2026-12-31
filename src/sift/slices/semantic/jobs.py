@@ -308,8 +308,8 @@ async def describe(
     context: JobContext, *, service: SemanticService, settles_into: Sequence[str] = ()
 ) -> None:
     """Describe one file, then ask for the passes that read descriptions (`settles_into`), and
-    during a switch-over for the check, which hands the new set out beside it: a batch of imports
-    asks once, and none is read twice here."""
+    during a switch-over for the check, as the file may be the last the new set lacked: a batch of
+    imports asks once."""
     if not await service.enabled():
         log.info("semantic.job.skipped", job=SEMANTIC_DESCRIBE, reason="switched off")
         return
@@ -318,8 +318,8 @@ async def describe(
     frames = await service.describe_asset(asset_id)
     if frames:
         await context.queue.settle_into(settles_into)
-        if (await service.library_set()).beside is not None:
-            await context.queue.settle_into([SEMANTIC_SWITCH_CHECK])
+    if (await service.library_set()).beside is not None:
+        await context.queue.settle_into([SEMANTIC_SWITCH_CHECK])
     await context.set_progress(1.0)
     log.info("semantic.described", asset_id=asset_id, frames=frames)
 

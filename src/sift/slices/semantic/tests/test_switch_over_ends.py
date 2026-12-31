@@ -168,15 +168,15 @@ async def test_a_library_left_part_way_is_finished_by_its_next_start(
 
 
 @pytest.mark.regression
-async def test_files_imported_during_the_switch_over_end_with_both_sets(
+async def test_files_imported_during_the_switch_over_are_described_once_with_the_new_set(
     library: Library,
     ids: list[str],
     content_store: ContentStore,
     settings: Settings,
     tmp_path: Path,
 ) -> None:
-    """The import describes with the set searches read, once, and asks for the look that hands out
-    the new set beside it: one look for the batch, never a second reading in the import."""
+    """The import describes with the new set alone, and asks for the look that ends the switch-over:
+    one look for the batch, and no task of the switch-over's own for any of them."""
     await library.finished_long_ago(jobs.SEMANTIC_SWITCH)
     library.refusing.add("still1.jpg")
     new = await files(content_store, settings, tmp_path, 4, first=10)
@@ -185,8 +185,8 @@ async def test_files_imported_during_the_switch_over_end_with_both_sets(
         await library.queue.enqueue(jobs.SEMANTIC_DESCRIBE, {"asset_id": asset_id})
     await library.run()
 
-    assert [await library.has(one) for one in new] == [(True, True)] * 4
-    assert len(await library.ran(jobs.SEMANTIC_DESCRIBE_BESIDE)) == len(new) + len(ids)
+    assert [await library.has(one) for one in new] == [(False, True)] * 4
+    assert len(await library.ran(jobs.SEMANTIC_DESCRIBE_BESIDE)) == len(ids)
     # One look for the four imports and one for the files it handed out.
     assert len(await library.ran(jobs.SEMANTIC_SWITCH_CHECK)) == 2
     assert await library.service.library_set() == UNDER_WAY, "one file is still to describe"

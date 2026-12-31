@@ -33,6 +33,7 @@ from sift.slices.semantic.jobs import (
     SEMANTIC_FORGET,
     SEMANTIC_SWITCH,
     SEMANTIC_SWITCH_CHECK,
+    SWITCH_PAGE,
     ask_for_walk,
     on_hold,
 )
@@ -270,11 +271,16 @@ async def stop_switch(
     ahead: Annotated[WorkAhead, Depends(wiring.work_ahead)],
     viewer: Annotated[Viewer, Depends(require_admin)],
 ) -> SwitchStarted:
-    """Stop describing with the new models and remove what they made; the library reads on."""
+    """Stop describing with the new models and remove what they made; the library reads on. The
+    files only they described are described with the models read."""
+    alone = await service.described_beside_alone()
     if not await service.stop_switch():
         raise _no_switch()
     await queue.cancel_types([SEMANTIC_SWITCH, SEMANTIC_DESCRIBE_BESIDE, SEMANTIC_SWITCH_CHECK])
     ahead.moved_by_hand(SEMANTIC_DESCRIBE_BESIDE)
+    for at in range(0, len(alone), SWITCH_PAGE):
+        page = [{"asset_id": one} for one in alone[at : at + SWITCH_PAGE]]
+        await queue.enqueue_many(SEMANTIC_DESCRIBE, page, dedupe=True, requested_by=viewer.id)
     job_id = await queue.enqueue(SEMANTIC_CLEAR, {}, dedupe=True, requested_by=viewer.id)
     return SwitchStarted(job_id=job_id)
 

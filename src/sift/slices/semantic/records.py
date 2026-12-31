@@ -96,6 +96,9 @@ _LACKS_DESCRIPTION = (
     " AND i.indexed_at >= COALESCE(a.probed_at, 0) * 1000)"
 )
 
+#: Described by neither of two, while a switch-over is under way.
+_LACKS_BOTH = f"({_LACKS_DESCRIPTION} AND {_LACKS_DESCRIPTION})"
+
 #: Described by this model at any time, also before the file was last read.
 _EVER_DESCRIBED = (
     "EXISTS (SELECT 1 FROM semantic_indexed e WHERE e.asset_id = a.id AND e.revision = ?)"
@@ -282,6 +285,10 @@ class Records:
     def lack(self, revision: str) -> Lack:
         """Not described by this model, as a condition for the content store's library count."""
         return Lack(_LACKS_DESCRIPTION, (revision,))
+
+    def lack_both(self, reading: str, beside: str) -> Lack:
+        """Described by neither the set read nor the one a switch-over writes."""
+        return Lack(_LACKS_BOTH, (reading, beside))
 
     def ever(self, revision: str) -> Lack:
         """Described by this model, however long ago, as a condition beside `lack`'s."""

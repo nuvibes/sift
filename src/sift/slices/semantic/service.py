@@ -564,9 +564,8 @@ class SemanticService:
 
         An admin's comes off the library's kept counts: None while they are being built, rather
         than a walk of every file on the poll that finds them missing."""
-        embedder = await self.embedder()
         # One count in the kernel, the Build sheet's own term, so the two numbers agree.
-        lack = replace(self._records.lack(embedder.revision), product=VerdictProduct.MEANING)
+        lack = replace(await self._still_lacks(), product=VerdictProduct.MEANING)
         if viewer.is_admin:
             kept = await self._content.count_lacking_visible_kept(viewer.id, [lack])
             return None if kept is None else kept.files
@@ -593,9 +592,17 @@ class SemanticService:
         readiness = await self.readiness()
         if not readiness.ready:
             return set()
-        embedder = await self.embedder()
         # The term the count keeps, asked of these files: one rule for the sheet and the page.
-        return await self._content.true_among(self._records.lack(embedder.revision), asset_ids)
+        return await self._content.true_among(await self._still_lacks(), asset_ids)
+
+    async def _still_lacks(self) -> Lack:
+        """Not described by the set read, nor by the one a switch-over writes: during one a new file
+        is described with the new set alone (`describe_asset`), and is owed nothing after."""
+        revision = (await self.embedder()).revision
+        beside = (await self.library_set()).beside
+        if beside is None:
+            return self._records.lack(revision)
+        return self._records.lack_both(revision, weights.revision_of(beside))
 
     async def lack(self) -> Lack | None:
         """Not described by the configured model, as a term of the Build's count; None while off."""
@@ -604,8 +611,7 @@ class SemanticService:
         readiness = await self.readiness()
         if not readiness.ready:
             return None
-        embedder = await self.embedder()
-        return self._records.lack(embedder.revision)
+        return await self._still_lacks()
 
     async def described_count(self, viewer: Viewer | None = None) -> int:
         """How many files the configured model has described; an older model's do not count.
@@ -633,11 +639,20 @@ class SemanticService:
         return await self._store.count()
 
     async def describe_asset(self, asset_id: str) -> int:
-        """Read one file, describe its moments and keep them; an unreadable file gets a verdict."""
+        """Read one file, describe its moments and keep them; an unreadable file gets a verdict.
+
+        During a switch-over with the new set alone, so no file is described twice; before its
+        models are here the file is left to the switch-over's own walk."""
         readiness = await self._readiness_for_work()
         if not readiness.ready:
             return 0
-        return await self._describe_with(asset_id, await self.embedder())
+        beside = await self.beside_embedder()
+        if beside is None:
+            return await self._describe_with(asset_id, await self.embedder())
+        if not beside.installed():
+            log.info("semantic.describe.left_to_the_switch", asset_id=asset_id)
+            return 0
+        return await self._describe_with(asset_id, beside)
 
     async def describe_beside(self, asset_id: str) -> int:
         """Describe one file with the set a switch-over writes, beside the set searches read;
@@ -737,6 +752,16 @@ class SemanticService:
             return []
         return await self._records.held_back_ids(
             weights.revision_of(chosen.reading), weights.revision_of(chosen.beside)
+        )
+
+    async def described_beside_alone(self) -> list[str]:
+        """The files only the set written beside has described: owed the set read once a
+        switch-over is stopped. Empty with none under way."""
+        chosen = await self.library_set()
+        if chosen.beside is None:
+            return []
+        return await self._records.held_back_ids(
+            weights.revision_of(chosen.beside), weights.revision_of(chosen.reading)
         )
 
     async def held_by_reach(self) -> dict[Reach, list[str]]:

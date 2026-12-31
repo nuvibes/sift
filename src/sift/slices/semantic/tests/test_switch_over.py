@@ -357,11 +357,11 @@ async def test_stopping_the_switch_over_removes_what_it_made_and_reads_on(
     assert await service.stop_switch() is False
 
 
-async def test_a_file_that_arrives_during_the_pass_is_described_for_both(
+async def test_a_file_that_arrives_during_the_pass_is_described_with_the_new_set_alone(
     wired: Wired, content_store: ContentStore, settings: Settings, tmp_path: Path
 ) -> None:
-    """The ordinary describe writes the set read; the pass's walk finds it lacking the new set;
-    after the switch the ordinary describe writes the new set, so none is missed."""
+    """No file is described twice: the ordinary describe writes the new set, the pass's walk leaves
+    the file out, and nothing owes it the old one. After the switch the same describe goes on."""
     service = wired.service
     ids = await files(content_store, settings, tmp_path, 2)
     await service.describe_asset(ids[0])
@@ -370,8 +370,11 @@ async def test_a_file_that_arrives_during_the_pass_is_described_for_both(
     await service.describe_asset(ids[1])
 
     page, _, done = await service.beside_page(after="", limit=10)
-    assert sorted(page) == sorted(ids) and done
-    assert await service._records.described(ids[1], COMPACT) is not None
+    assert page == [ids[0]] and done
+    assert await service._records.described(ids[1], COMPACT) is None
+    assert await service._records.described(ids[1], STANDARD) is not None
+    assert await service.waiting_among(ids) == set()
+    assert await service.described_beside_alone() == [ids[1]]
     for asset_id in page:
         await service.describe_beside(asset_id)
     assert (await service.beside_page(after="", limit=10))[0] == []
@@ -381,6 +384,29 @@ async def test_a_file_that_arrives_during_the_pass_is_described_for_both(
     assert await service.waiting_among(later) == set(later)
     await service.describe_asset(later[0])
     assert await service._records.described(later[0], STANDARD) is not None
+
+
+async def test_a_file_that_arrives_before_the_new_models_is_left_to_the_pass(
+    wired: Wired,
+    content_store: ContentStore,
+    settings: Settings,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The new models still downloading: the file is not described with the old ones meanwhile, and
+    the pass's walk hands it out."""
+    service = wired.service
+    (new,) = await files(content_store, settings, tmp_path, 1)
+    await service.begin_switch()
+    beside = await service.beside_embedder()
+    assert beside is not None
+    with monkeypatch.context() as patched:
+        patched.setattr(beside, "installed", lambda: False)
+        assert await service.describe_asset(new) == 0
+
+    assert await service._records.described(new, COMPACT) is None
+    assert (await service.beside_page(after="", limit=10))[0] == [new]
+    assert await service.waiting_among([new]) == {new}
 
 
 async def test_a_file_deleted_half_way_leaves_nothing_of_either_set(
