@@ -643,7 +643,7 @@ class Deleter:
         resumed: bool = False,
         starting: Callable[[list[str]], Awaitable[None]] | None = None,
         progress: FolderProgress | None = None,
-        wait: HeldWait | None = None,
+        wait: HeldWait,
     ) -> FolderCleared:
         """`remove_folder`, with the files the disk kept told rather than raised.
 
@@ -652,7 +652,7 @@ class Deleter:
         the one Sift recorded. `starting` is told each page before its first file goes; `progress`
         how many files were reached and which of the page went, and it may stop the delete between
         pages: the folder then stays with the files not reached, and the same call later finishes
-        it, `resumed` where files went before. With `wait`, the files a program had open are tried
+        it, `resumed` where files went before. By `wait`, the files a program had open are tried
         again before the folders go."""
         folder = await self._folder_to_delete(folder_id, actor)
         # A file of it with another copy elsewhere stays in the library: what kept it out of
@@ -678,7 +678,7 @@ class Deleter:
         if left:
             reached = len(copies) - len(left)
             log.info("delete.folder_stopped", folder_id=folder_id, reached=reached)
-        elif wait is not None:
+        else:
             left = await run.wait(replace(wait, tasks=self._tasks))
         if left:
             return run.cleared(left=left)

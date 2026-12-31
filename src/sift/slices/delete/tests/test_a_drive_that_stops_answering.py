@@ -4,6 +4,7 @@ and a task waits for the drive and carries on with nothing lost from its count."
 
 from __future__ import annotations
 
+import os
 from collections.abc import Awaitable, Callable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
@@ -15,7 +16,7 @@ from sift.kernel.access import Repository, Viewer
 from sift.kernel.content import ContentStore, FolderRow, LibraryStore
 from sift.kernel.jobs import JobQueue
 from sift.kernel.tests.silent_disk import SilentDisk
-from sift.slices.delete import service
+from sift.slices.delete import service, unlinking
 from sift.slices.delete.clearing import Clearing
 from sift.slices.delete.refusals import FOLDER_SILENT, SILENT, SILENT_MANY, DeleteRefused, why_kept
 from sift.slices.delete.service import Deleter
@@ -183,3 +184,49 @@ async def test_a_folders_task_waits_though_the_drive_answers_the_next_question()
     pressed = Clearing({"clip": []}, {}, silent, recorded=False)
     assert await pressed.pages() == ()
     assert list(pressed.kept) == ["clip"], "a press says so instead"
+
+
+async def test_a_drive_that_stops_answering_is_not_there_and_has_changed_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The delete itself then says that the drive does not answer."""
+
+    async def silent(path: Path, question: Callable[[], object]) -> object:
+        raise lanes.StoppedAnswering(path, "drive")
+
+    assert await unlinking.answers_there(tmp_path) is True
+    assert await unlinking.changed_since({}) == []
+    monkeypatch.setattr(unlinking, "ask", silent)
+    assert await unlinking.answers_there(tmp_path) is False
+    copy: Any = object()
+    assert await unlinking.changed_since({"a": [(copy, tmp_path / "a.mp4")]}) == []
+
+
+@pytest.mark.parametrize("goes", [True, False])
+async def test_a_folder_that_went_after_its_drive_was_given_up_on_is_put_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, goes: bool
+) -> None:
+    folder = tmp_path / "empty"
+    folder.mkdir()
+    made: list[Path] = []
+    mkdir = os.mkdir
+
+    async def given_up_on(
+        _path: Path, do: Callable[[], object], undo: Callable[[], object]
+    ) -> None:
+        do()
+        undo()
+
+    def put_back(path: Path) -> None:
+        made.append(path)
+        mkdir(path)
+
+    def remove(path: Path) -> bool:
+        if goes:
+            path.rmdir()
+        return goes
+
+    monkeypatch.setattr(unlinking, "or_undone", given_up_on)
+    monkeypatch.setattr(os, "mkdir", put_back)
+    assert await unlinking.directory_off(folder, remove) is goes
+    assert folder.is_dir() and len(made) == int(goes)

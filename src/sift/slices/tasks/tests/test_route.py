@@ -587,6 +587,8 @@ def test_a_press_says_the_benchmark_runs_first_on_a_device_never_measured(
 
     monkeypatch.setattr(wiring.part_of_app(client.app, tasks.SERVICE), "_measured", measured)  # type: ignore[arg-type]
     assert says("generate") is False
+    monkeypatch.setattr(wiring.part_of_app(client.app, tasks.SERVICE), "_measured", None)  # type: ignore[arg-type]
+    assert says("generate") is False, "with nobody to ask, nothing is said to come first"
 
 
 def test_run_all_starts_what_can_start_and_says_why_the_rest_did_not(client: TestClient) -> None:

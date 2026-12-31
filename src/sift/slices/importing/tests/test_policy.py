@@ -148,6 +148,7 @@ async def test_a_job_nothing_governs_always_runs(
     policy = policy_over(preferences, content_store, RootPreferences(temp_db))
 
     assert await policy.allows("probe") is True
+    assert await policy.allowed_among("probe", ["a", "b"]) == {"a", "b"}
     assert preferences.asked == [], "an ungoverned job read a setting"
 
 

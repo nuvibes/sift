@@ -25,6 +25,7 @@ from sift.kernel import db_library
 from sift.kernel.config import Settings
 from sift.kernel.content import LibraryStore
 from sift.kernel.db import Database
+from sift.kernel.long_paths import listed
 from sift.slices.backup import naming
 from sift.slices.backup import packing as backup_packing
 from sift.slices.backup import service as backup_service
@@ -700,3 +701,19 @@ def test_a_carried_file_taken_away_while_packing_is_left_out_and_the_backup_is_m
     with zipfile.ZipFile(destination) as archive:
         packed = [name for name in archive.namelist() if name.startswith("detected/")]
     assert packed == ["detected/kept.jpg"]
+
+
+def test_a_carried_file_gone_as_its_folder_is_listed_is_not_named(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "in").mkdir()
+    for name in ("in/kept.jpg", "gone.jpg"):
+        (tmp_path / name).write_bytes(b"face")
+
+    def taken_meanwhile(folder: Path) -> list[Any]:
+        found = list(listed(folder))
+        (folder / "gone.jpg").unlink(missing_ok=True)
+        return found
+
+    monkeypatch.setattr(backup_packing, "listed", taken_meanwhile)
+    assert backup_packing._files_under(tmp_path) == [tmp_path / "in" / "kept.jpg"]

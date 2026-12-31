@@ -8,7 +8,7 @@ from datetime import date
 
 import pytest
 
-from sift.slices.insights import recaps
+from sift.slices.insights import recaps, recaps_draw
 from sift.slices.insights.recaps import PeriodKind, period_of
 from sift.slices.insights.recaps_models import Recap, RecapCard
 from sift.slices.insights.tests.conftest import World
@@ -194,3 +194,21 @@ async def test_a_year_of_little_draws_none_of_them(world: World) -> None:
     kinds = [one.kind for one in cards]
     assert "before_after" not in kinds and "race" not in kinds and "mosaic" not in kinds
     assert kinds[-1] == "closing" and "heatmap" in kinds
+
+
+async def test_the_closing_card_stays_without_the_person_a_reader_took_out(world: World) -> None:
+    await a_year(world)
+    recap_id = await year_recap(world)
+    found = await world.db.fetch_one("SELECT body FROM recaps WHERE id = ?", (recap_id,))
+    assert found is not None
+    cards = recaps_draw.kept_cards(str(found["body"]))
+    viewer = reader(world, unlocked=True)
+
+    def labels(left_out: frozenset[str]) -> list[str]:
+        out = recaps_draw._draw(cards, YEAR, viewer, {}, NEW_YEAR, left_out)
+        assert out is not None and out.cards[-1].kind == "closing"
+        return [one.label for one in out.cards[-1].figures]
+
+    whole = labels(frozenset())
+    assert "Top person" in whole
+    assert labels(frozenset({HER})) == [one for one in whole if one != "Top person"]

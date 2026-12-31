@@ -6,6 +6,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -13,11 +14,13 @@ import pytest
 
 from sift.kernel.access import Viewer
 from sift.kernel.content import ContentStore, LibraryStore
+from sift.kernel.ids import new_id
 from sift.kernel.ingress import ALLOWED_MEDIA
 from sift.kernel.library_write import LibraryWriteRefused, check_may_change
 from sift.slices.delete import unwritable
 from sift.slices.delete.refusals import NOT_ALLOWED_TO, NOT_ALLOWED_TO_MANY, DeleteRefused
 from sift.slices.delete.service import Deleter
+from sift.slices.delete.unwritable import kept_in_their_folder
 
 from .conftest import Library
 
@@ -196,3 +199,15 @@ async def test_a_folder_that_takes_nothing_new_goes_with_its_files(
     await deleter.remove_folder(folder.id, actor=admin)
 
     assert not (managed.path / "clips").exists()
+
+
+async def test_every_copy_of_a_library_folder_that_is_gone_says_why_it_stays(
+    deleter: Deleter, managed: Library, add_file: Any, content_store: ContentStore
+) -> None:
+    held = await add_file(managed, "kept.mp4")
+    (copy,) = await content_store.locations(held.asset.id)
+    nowhere = replace(copy, root_id=new_id())
+
+    said = await kept_in_their_folder(deleter._library, content_store, [nowhere])
+
+    assert said.keys() == {copy.id} and said[copy.id]

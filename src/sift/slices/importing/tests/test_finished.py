@@ -102,6 +102,20 @@ async def test_a_folder_that_turns_work_on_is_waited_for_while_the_library_has_i
     }
 
 
+async def test_nothing_is_asked_about_a_product_no_file_lacks(
+    content_store: ContentStore, library_root: LibraryRoot, settings: Settings
+) -> None:
+    a = await a_probed_file(library_root, content_store, settings, "a.mp4")
+    registry = registry_of(Made("pictures", {a}), Made("faces", set()))
+    faces = registry.get("faces")
+    assert faces is not None
+    registry._products["faces"] = dataclasses.replace(faces, governed_by="face_scan")
+    policy = _Policy()
+
+    assert await unfinished_among(registry, content_store, [a], wanted=policy.allowed_among) == {a}
+    assert policy.asked == []
+
+
 class _Refusing:
     """A folder policy whose folders refuse one job type."""
 

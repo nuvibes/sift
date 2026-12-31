@@ -25,7 +25,12 @@ from sift.slices.performance import measure_models as mm
 from sift.slices.performance import selftest
 from sift.slices.performance.choosing import Figure
 from sift.slices.performance.models import model_views
-from sift.slices.performance.rates import measurement_to_json, more_from_json
+from sift.slices.performance.rates import (
+    measurement_to_json,
+    more_from_json,
+    numbers_from_json,
+    unsure_from_json,
+)
 from sift.slices.performance.selftest import Measurement
 from sift.testing.eventually import EVENTUALLY_SECONDS, HELD_SECONDS
 
@@ -790,3 +795,9 @@ def test_a_feature_that_hands_frames_to_a_step_is_timed_through_that_step() -> N
     ]
     with pytest.raises(ValueError, match="not run by a step"):
         mm.stepped(stand, mm.Ask(a_weight(), (1, 3, 8, 8)), np.zeros((1, 8, 8, 3), np.uint8))
+
+
+@pytest.mark.parametrize("text", ["not json", "[]", '{"numbers": 3, "unsure": 3}'])
+def test_a_kept_benchmark_that_cannot_be_read_claims_nothing(text: str) -> None:
+    assert numbers_from_json(text) == {}
+    assert unsure_from_json(text) is None
