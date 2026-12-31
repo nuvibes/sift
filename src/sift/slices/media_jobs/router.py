@@ -60,6 +60,7 @@ from sift.kernel.wire import Wire, details_on, pieces_of
 from sift.kernel.wiring import ACCESS, DATABASE, LEDGER, LIBRARY, part_or_none
 from sift.slices.auth import csrf_protect, current_viewer, require_admin
 from sift.slices.media_jobs import pooled
+from sift.slices.media_jobs.activity_chores import updating_users
 from sift.slices.media_jobs.activity_families import (
     LATER_WORDS,
     Away,
@@ -470,7 +471,7 @@ async def _page(
             key: one.view(with_refused(one.record, products_of(Family(key)), refused or {}))
             for key, one in tasks.families.items()
         },
-        housekeeping=tasks.chores,
+        housekeeping=[*tasks.chores, *updating_users(database)],
         importing=await importing_said(database, shown, *tasks.importing),
         **stepping_back_now(),
         paused=pool is not None and pool.holding.held_all,

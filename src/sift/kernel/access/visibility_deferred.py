@@ -5,11 +5,17 @@ decided in afterwards."""
 from __future__ import annotations
 
 import json
+import weakref
 from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from sift.kernel.access import viewer_leftover, visibility_owing
 from sift.kernel.access import visibility_tables as vt
 from sift.kernel.db import Connection, Row
+
+if TYPE_CHECKING:
+    from sift.kernel.db import Database
 
 #: A widening too large to decide while its press waits (`DEFER_FROM` pairs or more): its pairs
 #: are filed after it, a page at a time from `after` on, so a guest sees less than was granted until
@@ -234,3 +240,55 @@ async def filed(connection: Connection, filing: Row) -> None:
     """A filing over, its files decided and its covers picked; unless a press started it again."""
     key = (filing["user_id"], filing["object_type"], filing["object_id"], filing["after"])
     await connection.execute(_FILED, key)
+
+
+# --- how far the pages are -----------------------------------------------------------------------
+
+#: The files a move left waiting.
+FILES_WAITING = "SELECT COUNT(*) AS n FROM visibility_move_files"
+# A file owed to several Users is one, and a page counts it for them all.
+_FILES_LEFT = (
+    "SELECT (SELECT COUNT(DISTINCT asset_id) FROM visibility_owed)"  # noqa: S608
+    " + (SELECT COUNT(*) FROM visibility_refill r CROSS JOIN viewer_assets v"
+    " ON v.user_id = r.user_id AND v.asset_id > r.after)"
+    " + (" + FILES_WAITING + ") AS files, EXISTS (" + ANY_FILING + ") AS filing"
+)
+
+
+@dataclass(slots=True)
+class Updating:
+    """A large press's pages as they go: the files left, of the most there were."""
+
+    left: int
+    of: int
+    #: Whether a filing is still finding files, so no number is all of them.
+    filing: bool
+
+
+_UPDATING: weakref.WeakKeyDictionary[Database, Updating] = weakref.WeakKeyDictionary()
+
+
+def updating(database: Database) -> Updating | None:
+    """What a large press left that its pages are at now, as last measured; None for a small one."""
+    return _UPDATING.get(database)
+
+
+async def measure(database: Database) -> bool:
+    """Read how far the pages are; whether there is anything to show, `DEFER_FROM` files at first."""
+    # nosemgrep: sift-no-string-built-sql (module constants)
+    row = await database.fetch_one(_FILES_LEFT)
+    left, filing = (0, False) if row is None else (int(row["files"]), bool(row["filing"]))
+    known = _UPDATING.get(database)
+    if known is None:
+        if left < DEFER_FROM and not filing:
+            return False
+        known = _UPDATING[database] = Updating(left, left, filing)
+    # Files owed since are more to do, and take nothing off what is done.
+    known.of += max(0, left - known.left)
+    known.left, known.filing = left, filing
+    return True
+
+
+def ended(database: Database) -> bool:
+    """The pages are over; whether they were shown."""
+    return _UPDATING.pop(database, None) is not None

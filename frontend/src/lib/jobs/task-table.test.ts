@@ -328,6 +328,17 @@ describe('the figures of a row', () => {
 		});
 	});
 
+	it('counts the files left of what is no task, and offers no press for it', () => {
+		const going = record({ state: 'working', done: 1000, total: 4000 });
+		const page = queuePage({
+			housekeeping: [choreOf('update_users', 'Update what Users see', going)]
+		});
+		expect(row('update_users', page)).toMatchObject({
+			...{ count: { said: '1,000 of 4,000 files', share: 25 }, chip: { state: 'running' } },
+			...{ going: false, cancels: false, which: [], run: null, runs: false }
+		});
+	});
+
 	it('take the newest last run of the passes a stage is', () => {
 		const last = (ended_at: number) => ({
 			...{ ended_at, seconds: 60, outcome: 'done' as const, said: null }

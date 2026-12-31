@@ -21,7 +21,7 @@ import math
 import time
 import weakref
 from bisect import bisect_right
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -420,15 +420,28 @@ async def _next_page(database: Database, paced: Paced) -> bool:
     return more
 
 
-async def until_no_move_waits(database: Database) -> None:
+async def until_no_move_waits(
+    database: Database, settled: Callable[[int], Awaitable[None]] | None = None
+) -> None:
     """The pages run here until no move waits. For a task of many writes whose next one would
     read every waiting file in its own write: a move past the most kept, or the Site or folder a
-    move left going."""
+    move left going. `settled` is told of the files each page read out."""
     paced = PACED()
+    waited = 0 if settled is None else await _waiting(database)
     while await database.fetch_one(vm.ANY_WAITING) is not None:
         # A move with no file left is let go by its page, so this ends.
         await next_page(database, paced)
+        if settled is not None:
+            left = await _waiting(database)
+            if left < waited:
+                await settled(waited - left)
+            waited = left
         await asyncio.sleep(paced.pause)
+
+
+async def _waiting(database: Database) -> int:
+    (row,) = await database.fetch_all(vd.FILES_WAITING)
+    return int(row["n"])
 
 
 #: Off in a test that drives the pages itself, one at a time.
@@ -493,6 +506,31 @@ async def wake(connection: Connection) -> None:
         after_commit(lambda: _start(database))
 
 
+#: How often a run measures how far it is, in seconds.
+MEASURED_EVERY = 1.0
+
+
+async def _measure(database: Database, last: float) -> float:
+    """How far a large press's pages are, measured again once a moment for Activity; when it was."""
+    from sift.kernel.audience import EVERY_ADMIN
+    from sift.kernel.changes import About, announce_now
+
+    now = time.monotonic()
+    if now - last < MEASURED_EVERY:
+        return last
+    if await vd.measure(database):
+        announce_now(EVERY_ADMIN, About.JOBS)
+    return now
+
+
+def _measured(database: Database) -> None:
+    from sift.kernel.audience import EVERY_ADMIN
+    from sift.kernel.changes import About, announce_now
+
+    if vd.ended(database):
+        announce_now(EVERY_ADMIN, About.JOBS)
+
+
 #: The name of the task that runs the pages.
 PAGES_TASK = "visibility.pages"
 
@@ -513,11 +551,14 @@ async def _run(database: Database) -> None:
     # Started by whichever write left a page owed: a request's context would make every page its.
     foreground.in_the_background()
     paced = PACED()
+    measured = -math.inf
     try:
         while database in _ASKED:
             _ASKED.discard(database)
+            measured = await _measure(database, measured)
             more = await _a_page(database, paced)
             while more:
+                measured = await _measure(database, measured)
                 await asyncio.sleep(paced.pause)
                 more = await _a_page(database, paced)
         _PRESSED.discard(database)
@@ -525,6 +566,8 @@ async def _run(database: Database) -> None:
         # Taken up again by the next write that leaves a page owed, or the next start; a database
         # closed under the pages ends them the same way.
         log.warning("visibility.pages_stopped", error=repr(failure))
+    finally:
+        _measured(database)
 
 
 before_commit(wake)

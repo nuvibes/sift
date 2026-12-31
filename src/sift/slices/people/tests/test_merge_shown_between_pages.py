@@ -329,6 +329,25 @@ async def test_no_write_of_a_merge_settles_more_files_of_a_move_than_a_page(
     assert max(settled) == SETTLED, f"one write settled {max(settled)} files"
 
 
+async def test_the_bar_moves_with_each_page_that_settles_a_username(
+    temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The files of one large Username are most of a Site's bar, and one write moves it."""
+    _pages_by_hand(monkeypatch)
+    found = await _Merge(temp_db, access, SITE).build()
+    told: list[int] = []
+
+    async def moved(rows: int) -> None:
+        told.append(rows)
+
+    await merge_paged.begin_sites(
+        temp_db, losing=[found.going], keeping=found.kept, actor=Actor.user(found.admin.id)
+    )
+    await merge_paged.carry_out(temp_db, access, SITE, found.kept, moved=moved)
+    settled = [rows for rows in told if rows > FEW]
+    assert max(settled) <= SETTLED and sum(settled) > MANY - SETTLED
+
+
 async def test_a_total_reads_low_only_while_a_username_moved_to_the_site_kept_is_settling(
     temp_db: Database, access: Repository, monkeypatch: pytest.MonkeyPatch
 ) -> None:

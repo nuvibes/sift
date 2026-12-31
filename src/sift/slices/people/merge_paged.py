@@ -245,17 +245,23 @@ async def _site_pages(
             await site_merge.fold_twin(connection, gone=gone, keep=keep)
         await moved(1)
 
-    #: The files of the username moved last, on the bar once they are settled.
+    #: The files of the username moved last, on the bar as they are settled.
     settling = 0
+
+    async def settled(files: int) -> None:
+        nonlocal settling
+        mine = min(files, settling)
+        settling -= mine
+        if mine:
+            await moved(mine)
 
     async def usernames(_size: int) -> int:
         nonlocal settling
         # Nobody waits for this move, so the files of the one before are settled first: past the
         # most moves kept, a username's own write would read them all.
-        await visibility_refill.until_no_move_waits(database)
-        if settling:
-            settled, settling = settling, 0
-            await moved(settled)
+        await visibility_refill.until_no_move_waits(database, settled)
+        # Those few that waited for no page.
+        await settled(settling)
         files = await _next_username(database, losing=losing, keeping=keeping)
         settling = files or 0
         return 0 if files is None else 1

@@ -112,7 +112,8 @@ export const COPY = {
 		fingerprint: 'Reads a fingerprint of each new file, so Sift can find copies of it.',
 		download: 'Downloads the files you ask for from Sites.',
 		transcode: "Converts videos your browser can't play into copies it can.",
-		swap_session: 'Sends files to other people who use Sift, and receives theirs.'
+		swap_session: 'Sends files to other people who use Sift, and receives theirs.',
+		update_users: 'Updates the files and totals each User sees after a large change.'
 	},
 	/* The opened row. */
 	about: (title: string) => `About ${title}`,

@@ -236,17 +236,22 @@ const PASSES: Record<NonNullable<Which['family']>, true> = {
 	other: true
 };
 
+/* Work that is no task of the queue: its row counts files, and nothing pauses or cancels it. */
+const NO_TASK: ReadonlySet<string> = new Set(['update_users']);
+
 function choreRow(chore: Schemas['Chore'], now: number): TaskRow {
 	const line = { key: chore.job_type, title: chore.label, pass: false, record: chore.record };
+	const alone = NO_TASK.has(chore.job_type);
 	return {
 		...factsOf([line], undefined, now),
+		...(alone ? { going: false, cancels: false, count: countOf({ ...line, pass: true }) } : {}),
 		id: chore.job_type,
 		title: chore.label,
 		help: COPY.does[chore.job_type as keyof typeof COPY.does] ?? '',
-		runs: true,
+		runs: !alone,
 		when: '',
 		ready: false,
-		which: [{ type: chore.job_type }],
+		which: alone ? [] : [{ type: chore.job_type }],
 		run: null,
 		task: null,
 		parts: []

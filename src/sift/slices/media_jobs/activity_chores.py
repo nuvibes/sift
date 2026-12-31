@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from sift.kernel.access import visibility_deferred
+from sift.kernel.db import Database
 from sift.kernel.jobs import JobQueue, JobState, TaskRun, WorkerPool, WorkKind, WorkSummary
 from sift.kernel.jobs.failure_words import in_plain_words, retry_helps
 from sift.kernel.jobs.families import HOUSEKEEPING, Family, own_estimate
@@ -172,3 +174,27 @@ async def _housekeeping(
             Chore(job_type=chore.job_type, label=chore.label, record=record, task=chore.task)
         )
     return rows
+
+
+#: What a large change to what Users see leaves to do is no task of the queue: its pages run on
+#: their own, so nothing pauses or cancels them. Named here for its row alone.
+UPDATES_USERS = "update_users"
+
+
+def updating_users(database: Database | None) -> list[Chore]:
+    """Its row while its pages run, and none at rest."""
+    going = None if database is None else visibility_deferred.updating(database)
+    if going is None:
+        return []
+    # Files still being found: what is counted so far is not all of them.
+    left, done = (0, 0) if going.filing else (going.left, going.of - going.left)
+    record = record_of(
+        Facts(
+            going_on=True,
+            left=Left(coming=left),
+            done=done,
+            ends=Ends(unknown=NoEnd.NOT_PRICED),
+        )
+    )
+    label = "Update what Users see"
+    return [Chore(job_type=UPDATES_USERS, label=label, record=record, task=None)]
