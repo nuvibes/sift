@@ -137,7 +137,7 @@ async def test_a_copy_that_reads_back_different_is_never_named_and_the_file_stay
     added = await add_file(managed, "clip.mp4")
     monkeypatch.setattr(transfer, "read_back", lambda path: (0, "not what was copied"))
 
-    with pytest.raises(OrganizeRefused, match="didn't match"):
+    with pytest.raises(OrganizeRefused, match="copy was damaged"):
         await _moved_out(organizer, library_store, added, second_managed, admin)
 
     assert _copies(managed.path, second_managed.path) == [managed.path / "clip.mp4"]

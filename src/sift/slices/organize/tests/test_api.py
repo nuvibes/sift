@@ -446,7 +446,7 @@ def test_a_guest_is_told_the_actions_are_not_theirs(
     body = client.get(f"/api/assets/{ASSET_ID}/organize").json()
 
     assert body["can_organize"] is False
-    assert "Only an admin" in body["reason"]
+    assert "Only admins" in body["reason"]
     assert body["copies"] == [], "a guest was told where the file is stored"
 
 

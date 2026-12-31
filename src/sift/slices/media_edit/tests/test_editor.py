@@ -170,7 +170,7 @@ async def test_a_photograph_is_not_cut(
 ) -> None:
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
     await _shape(temp_db, original.asset.id)
-    with pytest.raises(Refused, match="not cut"):
+    with pytest.raises(Refused, match="not trim it"):
         await editor.verdict(
             original.asset.id,
             asking(operation=Operation.TRIM, start_ms=0, duration_ms=1_000),
@@ -375,7 +375,7 @@ async def test_a_clip_that_runs_past_the_end_is_refused(
         viewer=admin,
     )
     assert answer.allowed is False
-    assert "past the end" in (answer.reason or "")
+    assert "after the end" in (answer.reason or "")
 
 
 async def test_a_clip_that_starts_after_the_end_is_refused(
@@ -501,7 +501,7 @@ async def test_a_clip_longer_than_the_ceiling_is_refused_and_offered_the_trim(
         viewer=admin,
     )
     assert answer.allowed is False
-    assert "at most" in (answer.reason or "")
+    assert "up to 5 minutes" in (answer.reason or "")
     # The refusal names the way to take a longer piece, because there is one.
     assert "Trim" in (answer.reason or "")
 
@@ -853,7 +853,7 @@ async def test_the_rules_are_asked_again_when_the_button_is_pressed(
     """
     original = await add_file(managed, "photo.jpg", source="accepted.jpg")
     await _shape(temp_db, original.asset.id, width=800, height=600)
-    with pytest.raises(Refused, match="pixels across"):
+    with pytest.raises(Refused, match="pixels wide"):
         await editor.start(
             original.asset.id, asking(operation=Operation.RESIZE, width=4000), viewer=admin
         )

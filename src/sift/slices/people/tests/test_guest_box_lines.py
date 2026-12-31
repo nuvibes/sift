@@ -222,7 +222,7 @@ def test_a_guest_is_told_no_name_or_id_of_what_they_may_not_be_shown(
     for name in ("site", "tag", "linked"):
         assert "harbour network" in answers[name], name
     for name in ("site", "person", "linked"):
-        assert "a tag" in answers[name], name
+        assert "a Tag" in answers[name], name
     assert "a username" in answers["person"]
     assert "seagrass" in answers["person tags"] and "seagrass" in answers["site tags"]
 
@@ -246,9 +246,9 @@ def test_a_nameless_thing_is_said_by_its_kind_once(client: TestClient, library: 
     one, admin = _as_guest(client, library)
     asyncio.run(_unlinked_from_the_file(db_path(client), admin, library.shared, one.hidden_tag))
     answers = _answers(client, one, library)
-    assert "removed a tag from shared.mp4" in answers["file"]
+    assert "removed a Tag from shared.mp4" in answers["file"]
     for text in answers.values():
-        assert "the username a username" not in text and "the tag a tag" not in text
+        assert "the username a username" not in text and "the Tag a Tag" not in text
 
 
 async def _unlinked_from_the_file(path: Path, admin: str, asset: str, tag: str) -> None:

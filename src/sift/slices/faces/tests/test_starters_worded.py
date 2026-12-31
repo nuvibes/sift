@@ -37,7 +37,7 @@ def test_sift_added_them_from_the_boxes_for_the_people_counted() -> None:
         " added 3 starter pictures",
         " from FansDB and StashDB",
         " for ",
-        "2 people",
+        "2 People",
     )
     one = _worded({"references": {"01P": ["a"], "01Q": []}, "boxes": ["StashDB"]})
     assert one is not None
@@ -87,7 +87,7 @@ def test_on_one_persons_page_the_line_is_the_part_about_them() -> None:
     )
     # Somebody else's page, or a page the run did not add to, keeps the run's own line.
     elsewhere = _worded(run, page=("person", "01Z"))
-    assert elsewhere is not None and "2 people" in elsewhere.said
+    assert elsewhere is not None and "2 People" in elsewhere.said
 
 
 def test_a_run_this_build_cannot_read_keeps_its_stored_title() -> None:

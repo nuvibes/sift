@@ -79,9 +79,9 @@ def test_a_folder_refusal_says_folder() -> None:
 @pytest.mark.parametrize("name", ["CON", "con", "PRN.mp4", "COM1", "LPT9", "nul.txt"])
 def test_a_name_windows_reserves_is_refused_on_every_site(name: str) -> None:
     """A name Windows reserves is refused everywhere: libraries move between machines."""
-    with pytest.raises(InvalidFilename, match="reserved"):
+    with pytest.raises(InvalidFilename, match="reserves"):
         check_filename(name)
-    with pytest.raises(InvalidFilename, match="reserved"):
+    with pytest.raises(InvalidFilename, match="reserves"):
         check_folder_name(name)
 
 

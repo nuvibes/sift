@@ -685,7 +685,7 @@ def test_a_library_that_is_not_there_is_refused_by_name(
         _copy_into_folder(source, root, "")
 
     assert root.name in str(refusal.value)
-    assert "attached" in str(refusal.value)
+    assert "drive is connected" in str(refusal.value)
     assert not root_path.exists(), "the missing library was recreated instead of being reported"
 
 

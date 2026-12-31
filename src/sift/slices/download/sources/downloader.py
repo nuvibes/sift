@@ -392,7 +392,7 @@ class Downloader:
         if catalog.cookie_need(record, tool_chosen=tool_chosen) is not catalog.CookieNeed.REQUIRED:
             return
         raise CookiesNeeded(
-            f"{record.site} needs cookies for this download. Add them, and the download"
+            f"{record.site} needs cookies for this download. Add cookies, and the download"
             " continues automatically.",
             code=CODE_COOKIES_REQUIRED,
         )
@@ -638,7 +638,7 @@ class Downloader:
                 " you're signed in, and the download continues automatically."
             )
         return (
-            f"{self._site(url)} needs cookies to show this post. Add them, and the download"
+            f"{self._site(url)} needs cookies to show this post. Add cookies, and the download"
             " continues automatically."
         )
 

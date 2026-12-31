@@ -281,7 +281,7 @@ def test_a_press_that_cannot_run_here_says_why_as_a_conflict(client: TestClient)
     answer = client.post(f"{TASKS}/enrichment/run", json={"at": "now"})
 
     assert answer.status_code == 409
-    assert "turned off" in answer.json()["detail"]
+    assert "is off" in answer.json()["detail"]
 
 
 def test_a_task_says_its_parts_and_a_press_on_a_part_it_lacks_is_refused(
@@ -641,5 +641,5 @@ def test_a_task_has_one_name_wherever_it_is_said(client: TestClient) -> None:
         assert names[declared.job_type or ""] == declared.title
     assert FAMILY_LABELS[Family.SEMANTIC] == titles["smart-search"]
     checked = get_schedule("face-subscriptions")
-    assert checked is not None and checked.title == "Check subscribed face fingerprints"
+    assert checked is not None and checked.title == "Check subscribed facial fingerprints"
     assert names[checked.job_type or ""] == checked.title

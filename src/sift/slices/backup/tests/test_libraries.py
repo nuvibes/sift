@@ -271,7 +271,7 @@ async def test_a_place_sift_cannot_write_in_is_refused_and_nothing_is_made(
     place.mkdir()
     monkeypatch.setattr(libraries, "is_writable", lambda folder, *, making: folder != place)
 
-    with pytest.raises(BadPlace, match="can't write"):
+    with pytest.raises(BadPlace, match="can't save files"):
         await service.create("Work", MAKER, place=str(place))
     assert not (place / "Work").exists()
 
@@ -708,7 +708,7 @@ async def test_a_library_sift_cannot_write_to_is_refused_before_anything_is_aske
     database = a_library(prepared_db, service.folder / "ReadOnly" / "data")
     monkeypatch.setattr(libraries, "is_writable", lambda _path: False)
 
-    with pytest.raises(NotALibrary, match="can't write"):
+    with pytest.raises(NotALibrary, match="permission to change"):
         await service.open(library_id(database.parent))
     assert supervisor.asked == []
 

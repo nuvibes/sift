@@ -414,7 +414,7 @@ def test_starting_an_edit_that_will_not_work_is_a_conflict_with_its_own_sentence
     )
 
     assert response.status_code == 409
-    assert "past the end" in response.json()["detail"]
+    assert "after the end" in response.json()["detail"]
 
 
 def test_a_guest_asking_about_an_edit_is_told_there_is_no_such_file(

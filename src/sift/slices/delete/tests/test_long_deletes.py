@@ -104,7 +104,7 @@ async def test_a_deep_file_the_disk_keeps_stays_in_sift(
     deep = await add("a.mp4")
     with (
         open_whole(managed.path / deep.rel_path, "rb"),
-        pytest.raises(DeleteRefused, match="open"),
+        pytest.raises(DeleteRefused, match="is using the file"),
     ):
         await deleter.remove_folder(folder.id, actor=admin)
     assert there(managed.path / deep.rel_path)

@@ -128,7 +128,7 @@ async def test_off_reads_and_removes_nothing(
     await _run(context, spy, "off", admin)
     assert spy.calls == []
     noted = await temp_db.fetch_one("SELECT note FROM jobs WHERE id = ?", (claimed.id,))
-    assert noted is not None and "turned off" in noted["note"]
+    assert noted is not None and "is off" in noted["note"]
 
 
 async def test_a_setting_moved_outside_the_panel_reads_as_off(

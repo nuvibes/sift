@@ -92,7 +92,7 @@ def test_a_file_put_in_hidden_leaves_the_name_and_the_counts(
     client.post("/api/assets/delete", json={"asset_ids": both, "mode": "disk"})
     [before] = _listed(client)
     assert (before["state"], before["ending"], before["reason"]) == ("done", "partly", None)
-    assert before["note"].startswith("Deleted clip.mp4 from disk. inside.mp4 has moved or is gone.")
+    assert before["note"].startswith("Deleted clip.mp4 from disk. Sift couldn't find inside.mp4.")
 
     hide_for(client.app.state.database.path, "asset", AN_ASSET_INSIDE, user_id)  # type: ignore[attr-defined]
 

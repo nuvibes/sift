@@ -189,7 +189,7 @@ async def test_the_task_reads_the_mark_says_how_far_it_is_and_is_found_again_aft
 
     assert await count_of(temp_db, _PEOPLE, (going,)) == 0
     assert await count_of(temp_db, _ON, (kept,)) == FILES
-    assert context.noted == "Merged 1 person into Bryn Calloway."
+    assert context.noted == "Merged 1 Person into Bryn Calloway."
     # Told once, when the last page has moved: what faces are asked about is worked out again.
     assert reindexed.into == [kept]
     assert len(reindexed.queued) == FILES
@@ -542,7 +542,7 @@ def test_a_page_of_the_record_is_never_cut_to_an_act_or_two() -> None:
 
 
 def test_the_task_says_what_it_merged() -> None:
-    assert merge_task.note_of(PERSON, 2, "Bryn Calloway") == "Merged 2 people into Bryn Calloway."
+    assert merge_task.note_of(PERSON, 2, "Bryn Calloway") == "Merged 2 People into Bryn Calloway."
     assert merge_task.note_of(SITE, 1, "alphasite") == "Merged 1 Site into alphasite."
     assert merge_task.note_of(SITE, 3, "alphasite") == "Merged 3 Sites into alphasite."
     assert merge_task.note_of(PERSON, 0, "Bryn Calloway") == "Nothing to merge."

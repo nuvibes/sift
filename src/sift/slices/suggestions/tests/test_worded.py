@@ -198,7 +198,7 @@ def test_a_yes_on_a_folder_is_a_sentence_naming_the_person_and_the_folder() -> N
         " to ",
         Named(kind="person", id="01P", recorded="quillmoss"),
     )
-    assert said.more == ("A new person added, 1 other folder with the same name answered too.",)
+    assert said.more == ("A new Person added, 1 other folder with the same name answered too.",)
 
 
 def test_a_yes_naming_a_site_or_a_no_keeps_its_stored_words() -> None:

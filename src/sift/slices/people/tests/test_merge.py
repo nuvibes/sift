@@ -1169,7 +1169,7 @@ def test_what_came_over_is_named_five_and_then_counted(
         "1 username (janedoe on Another Studio)",
         "7 other names (Ash, Bay, Cove, Dune, Elm and 2 more)",
         "1 link (Another Studio)",
-        "1 tag (seaside)",
+        "1 Tag (seaside)",
     ]
 
 

@@ -639,10 +639,10 @@ async def test_each_file_taken_in_is_a_history_line_that_says_what_came_and_what
         (DOER, " imported the facial fingerprints file from Night Shift")
     ] * 2
     assert [one and one.more for one in said] == [
-        ("The file has 2 people, and 2 are new.",),
+        ("The file has 2 People, and 2 are new.",),
         (
-            "The file has 1 person, and 0 are new.",
-            "The file no longer has 1 person, so Sift removed the faces that came with the file.",
+            "The file has 1 Person, and 0 are new.",
+            "The file no longer has 1 Person, so Sift removed the faces that came with the file.",
         ),
     ]
 
@@ -655,7 +655,7 @@ async def test_a_file_taken_in_draws_no_picture_and_has_no_undo_of_its_own() -> 
     assert await records.pictures_of(None, payload) == ()
     assert await records.reverse(None, "01R", payload) is False
     worded = records.worded(_recorded(payload))
-    assert worded is not None and worded.more == ("The file has 3 people, and 1 is new.",)
+    assert worded is not None and worded.more == ("The file has 3 People, and 1 is new.",)
     for unread in (
         "{not json",
         '{"from": "Night Shift", "people": 3}',

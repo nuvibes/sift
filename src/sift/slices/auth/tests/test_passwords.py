@@ -67,7 +67,7 @@ def test_a_breached_password_is_rejected_even_if_it_meets_the_shape() -> None:
 
 
 def test_an_absurdly_long_password_is_rejected() -> None:
-    with pytest.raises(PasswordPolicyError, match="at most"):
+    with pytest.raises(PasswordPolicyError, match="or fewer"):
         validate_password("A1!" + "a" * 2000)
 
 

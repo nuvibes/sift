@@ -482,7 +482,7 @@ async def test_undo_of_a_file_whose_contents_changed_since_is_refused(
         (other.asset.id, added.location.id),
     )
 
-    with pytest.raises(OrganizeRefused, match="changed since"):
+    with pytest.raises(OrganizeRefused, match="changed after it moved"):
         await organizer.undo(done.move_id, actor=admin)
 
     assert (managed.path / "holiday.mp4").is_file()

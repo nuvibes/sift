@@ -134,7 +134,7 @@ def test_this_machine_with_a_network_has_a_way_out() -> None:
 
 
 async def test_a_url_with_no_host_is_refused() -> None:
-    with pytest.raises(UrlRejected, match="web address"):
+    with pytest.raises(UrlRejected, match="valid link"):
         await guard_url("http:///just/a/path", follow=_terminal)
 
 

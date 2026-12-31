@@ -96,7 +96,7 @@ def test_a_person_is_put_on_everything_by_one_task_and_one_line(
     done = _press(client, "/api/assets/people", selected, person_ids=[ada])
 
     assert done["title"] == "Add Ada Lovelace to 2 files"
-    assert done["note"] == "Added Ada Lovelace to 1 file. 1 file needed no change."
+    assert done["note"] == "Added Ada Lovelace to 1 file. 1 file was already up to date."
     on = read(db_path(client), "SELECT asset_id FROM asset_people WHERE person_id = ?", (ada,))
     assert {row["asset_id"] for row in on} == {library.shared, library.private}
     assert _acts(client, ada) == [("linked", 1), ("linked", 1)]
@@ -134,7 +134,7 @@ def test_a_person_taken_off_everything_goes_back_on_every_file_by_one_undo(
     done = _press(client, "/api/assets/people", selected, person_ids=[ada], add=False)
 
     assert done["title"] == "Remove Ada Lovelace from 3 files"
-    assert done["note"] == "Removed Ada Lovelace from 2 files. 1 file needed no change."
+    assert done["note"] == "Removed Ada Lovelace from 2 files. 1 file was already up to date."
     gone = _standing(client)
     assert gone["asset_people"] == [] and gone["face_tracks"][0]["person_id"] is None
     # A file she was never on says nothing about her afterwards.
@@ -160,8 +160,8 @@ def test_each_of_two_people_has_a_line_and_an_undo_of_their_own(
     done = _press(client, "/api/assets/people", selected, person_ids=people, add=False)
 
     assert (done["title"], done["note"]) == (
-        "Remove 2 people from 2 files",
-        "Removed 2 people from 2 files.",
+        "Remove 2 People from 2 files",
+        "Removed 2 People from 2 files.",
     )
     receipts = _receipts(client)
     assert len(receipts) == 2
